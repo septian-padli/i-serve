@@ -1,0 +1,185 @@
+# Product Requirements
+
+> Version: 1.0 | Baseline: 2026-12-07 | Status: Baseline with open academic/technical dependencies
+> Product name: TBD | Source register and status vocabulary: [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)
+
+## 1. Purpose and Scope
+
+Specify observable product behavior for the responsive AI-assisted English learning web application supporting *Beyond the Menu*. This is the implementation and QA baseline, not an expansion of the signed proposal. `C` = CONTRACTUAL (S1); `I` = INTERNAL (S7); `P` = PROPOSED. OPEN/BLOCKED items appear in §10. An internal decision is not evidence of client approval; validate material or academic changes with the appropriate owner.
+
+In scope: six modules below, three independently assessed voice activities, lecturer content management and research monitoring. Implement and test two researcher-selected units/scenarios initially; support additional units/scenarios through the existing content model.
+
+Out of scope: full textbook digitization, writing submissions, reservation/order/payment systems, peer feedback or reflection submission, permanent recording archive, native mobile apps, gamification, external LMS integration, complex rubric builder and direct Excel/PDF export. Additional requirements follow change control.
+
+## 2. Roles and Learning Model
+
+| Capability | Student | Lecturer |
+|---|---|---|
+| Register / sign in | Self-register; Google or email/password | Provisioned/invited account; Google or email/password |
+| View learning content | Published, available content | Manage content and availability |
+| Practice and review results | Own sessions and results | Monitor student results |
+| Manage users | Own account/session access | Manage student accounts/status; invite lecturers |
+| Research monitoring/export | No access | All students during pilot; authorized CSV export |
+
+Role names: Student (Mahasiswa), Lecturer (Dosen). No third administrator role. Provisioning mechanisms must not create a student-accessible privilege escalation path.
+
+```mermaid
+flowchart TD
+    U[Unit] -->|contains one or more| S[Scenario]
+    U --> M[Learning material]
+    S --> C[Conversation - optional]
+    S --> A[Activity - optional]
+    S --> V[Vocab Focus - optional]
+    C --> T[Practice session / attempt]
+    A --> T
+    V --> T
+    T --> R[Activity-specific result]
+```
+
+This conceptual hierarchy is internal, not a database schema. Unit/Scenario organize content; Activity type identifies a distinct workflow. A session records one student's attempt at one configured activity; Vocab item retries are sub-attempts, not new full sessions. See open dependencies for scoring and persistence details.
+
+## 3. Functional Requirements and Acceptance Criteria
+
+Each row contains an implementation requirement and its minimum observable acceptance check. Grouped checks remain traceable to their unique IDs. A check dependent on an OPEN academic decision must use labeled fixtures until approved criteria exist.
+
+### M01 — Core System & User Management (S1 §4.1, §3; S7 Q5–8)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-101 C | Provide responsive web foundation with modern, intuitive UI and dominant purple aligned with FBSB UNY. | Core workflows are usable on agreed mobile/desktop browsers and conform to the approved visual design. |
+| FR-102 C | Support registration, login and logout using Google or email/password. | Each supported authentication flow succeeds with valid credentials; invalid access is rejected; logout invalidates the app session. |
+| FR-103 C+I | Allow Student self-registration and immediate activation after successful registration, without Lecturer approval. | A successfully registered Student can access authorized learning features without an approval queue; cannot choose Lecturer role. |
+| FR-104 I | Provision the first Lecturer through a restricted internal process and invite subsequent Lecturers. | An authorized provisioning/invitation flow creates a Lecturer; ordinary registration cannot grant this role. |
+| FR-105 C | Support account and status management and enforce Student/Lecturer permissions. | Lecturer can manage accounts/status; restricted users and direct unauthorized requests are denied protected actions. |
+| FR-106 C | Support password reset and secure session management. | Valid reset flow permits password recovery; invalid/expired recovery credentials and invalid sessions do not grant access. |
+| FR-107 I | Support English and Indonesian UI with language switcher. | Both locales are selectable and supported UI labels/messages follow the chosen locale; English exercise content remains unchanged. |
+
+### M02 — Learning Content & Scenario Management (S1 §4.2, §4.7; S7 Q9–14, Q20)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-201 C+I | Lecturer manages units, materials and multiple scenarios per unit; supports rich text, images, tables and external media links. | Authorized Lecturer can create/edit/manage content and availability; valid supported content renders for students. |
+| FR-202 C | Manage Conversation reference dialogues, context, roles, objectives, meaning and rules. | Saved scenario data can be retrieved and supplied to its Conversation session. |
+| FR-203 C | Manage Activity question banks with questions and reference answers/expected answer points. | Lecturer can maintain questions and expected answer data; only eligible questions enter a practice session. |
+| FR-204 C | Manage Vocab reference words, phrases or sentences. | Lecturer can maintain reference texts for selection and pronunciation assessment. |
+| FR-205 C | Configure learning parameters and activity availability per content configuration. | Any combination of supported activity types is possible; activities without content or disabled activities are not offered. |
+| FR-206 I | Use Draft/Published status with readiness validation. | Draft content is not accessible to students; published content is available only when enabled and valid; invalid activity publication is rejected. |
+| FR-207 I | Enforce a minimum of five valid eligible questions before publishing an Activity. | With fewer than five valid questions, publication of that Activity fails; unrelated valid activities remain available where configured. |
+| FR-208 I | Permit free selection of available units and activities without prerequisites. | Student can select any published, enabled, valid activity without completing another unit first. |
+| FR-209 C | Support addition of units/scenarios via management features beyond the two initial implementations. | A Lecturer can add a new valid unit/scenario using existing activity types without a code change specific to that content. |
+
+### M03 — AI Conversation & Role-Play (S1 §4.3; S7 Q15–19)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-301 C | Capture and process Student microphone audio; produce audible AI responses. | Supported device can submit speech and play the Virtual Guest response; microphone/audio failures are handled visibly. |
+| FR-302 C | Generate dynamic responses grounded in scenario reference, context, roles, objectives, meaning and rules, not a rigid script. | Representative variations in Student replies yield relevant guest responses within the scenario and its approved facts/rules. |
+| FR-303 C | Manage session context and monitor objective completion. | Multi-turn interaction retains relevant context; completion is evaluated against scenario objectives. |
+| FR-304 C+I | Manage interaction state and scenario-defined initiator (AI or Student). | Session follows its configured initiator and exposes understandable interaction status. |
+| FR-305 I | End a session through Finish, objective completion, inactivity or maximum duration. | Each configured terminal condition stops further conversation and finalizes the session once; exact timing and incomplete-session assessment policy remain open. |
+| FR-306 C | Evaluate completed Conversation sessions after the session using academic rubric; calculate score and written feedback. | Final result follows the approved rubric and is associated with the correct attempt; no final score is fabricated on assessment failure. |
+| FR-307 C | Handle audio and AI service failures. | Permission, network, timeout and provider failures produce a recoverable or clearly terminated state without duplicate final results. |
+
+Voice transport, interaction style (push-to-talk/automatic/continuous), transcript display and exact limits remain OPEN. No particular STT/LLM/TTS or realtime implementation is mandated.
+
+### M04 — AI Activity & Spoken Response Assessment (S1 §4.4; S7 Q20–22)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-401 C | Randomly select exactly five distinct questions from the configured eligible bank per session. | Each started valid session has five unique source question IDs; no AI-generated substitution or duplicate is introduced. |
+| FR-402 C | Deliver questions as audio and capture/process spoken answers. | Each selected question can be heard and the Student's spoken answer is associated with that question. |
+| FR-403 C | Manage question sequence, progress and session completion. | Progress reflects answered questions; the completed five-answer session retains the correct question-answer mapping. |
+| FR-404 C | Evaluate all answers after the five questions are answered, based on question context and academic rubric. | Final assessment is produced only after all required answers; score and written feedback reflect approved criteria. |
+| FR-405 C | Permit repeat sessions with varied question combinations when the eligible bank allows. | Repeating sessions draws from the eligible bank, allowing different combinations where possible; no guarantee of globally unique sets. |
+
+Replay and re-recording policies, answer time limits and incomplete-attempt behavior require researcher confirmation. Technical failures are distinct from academic attempts and must not silently consume academic retries.
+
+### M05 — Vocab Focus & Pronunciation Practice (S1 §4.5; S7 Q23–24)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-501 C | Select and display reference words, phrases or sentences from the configured content pool. | Each presented item belongs to the eligible pool and is paired with its correct reference text. |
+| FR-502 C | Capture Student reading audio and assess pronunciation against the reference text. | Valid audio is assessed against the selected reference; result and feedback are displayed for the item. |
+| FR-503 C | Check approved minimum standard and allow re-reading when below it. | Below-threshold reading follows the approved retry rule; meeting threshold follows the approved progression rule. |
+| FR-504 C+I | Support configured item count and retry rules; Lecturer can manage permitted training parameters while scoring formula remains system-configured. | Valid authorized parameter changes affect new sessions; unapproved scoring formula changes are not possible through the Lecturer UI. |
+| FR-505 C | Calculate Vocab Focus score according to the approved rule. | Session score matches the approved aggregation for the recorded item outcomes and retries. |
+| FR-506 C | Permit repeat sessions with content variation when the pool allows. | Repeated sessions select from valid reference texts and allow variation when sufficient content exists. |
+
+Item count, assessment aspects, minimum score, retry limit, exhaustion behavior and aggregation are not invented by developers. Final validation of FR-503–505 is blocked until approved rules are available.
+
+### M06 — Learning Results & Research Monitoring (S1 §4.6; S7 Q7, Q26–30)
+
+| ID / status | Requirement | Acceptance criterion |
+|---|---|---|
+| FR-601 C+I | Persist completed attempts for all three activity types; record failed/cancelled session status separately. | Completed attempts appear once in history; failed/cancelled status is distinguishable and not represented as a successful scored attempt. |
+| FR-602 C | Record Student association, unit, scenario, activity type and practice time. | Each result is attributable to the correct Student, content and session. |
+| FR-603 C | Present independent scores, written feedback and assessment details. | Each activity result is shown separately; no unsupported combined score is calculated. |
+| FR-604 C | Provide Student result history and details. | Student can view their own eligible attempts/results and cannot retrieve another Student's data. |
+| FR-605 C+I | Provide Lecturer monitoring, Student/activity lists and detailed results for all students during pilot. | Authorized Lecturer can inspect Student results across the pilot; Student cannot access Lecturer monitoring. |
+| FR-606 C | Filter monitoring by Student, unit, activity type and period. | Individual and combined filters return matching records only. |
+| FR-607 C | Export authorized learning results in CSV for research. | Valid CSV opens in standard analysis tools and includes the agreed dataset fields and scope; exact columns/granularity remain open. |
+| FR-608 I | Associate results with content, rubric, prompt and model versions. | A historical result remains attributable to the versions used at assessment time after configuration changes. |
+
+## 4. Cross-Activity Business Rules and Assessment
+
+| ID / status | Rule and acceptance check |
+|---|---|
+| BR-001 C | All three activities are independently optional; no content means no available practice entry. Verify each availability combination. |
+| BR-002 C+I | Scoring follows researcher-approved criteria, aspects, weights and rules; rubrics are system configuration rather than a complex rubric builder. Validate with approved examples. |
+| BR-003 C | Conversation and Activity final assessment occur after session completion; Vocab evaluates readings and computes a separate session score. Verify timing and score independence. |
+| BR-004 I | Completed historical results retain their assessment context; updates affect new attempts rather than silently rewriting old results. Verify after content/rubric change. |
+| BR-005 P | Where the approved formula is deterministic, compute it in application logic and validate AI outputs against the permitted score schema/ranges. Approve detailed design before implementation. |
+| BR-006 C+I | No permanent voice recordings; transcript persistence requires approval. Verify raw audio is excluded from permanent results, logs and backups. |
+
+## 5. Non-Functional Requirements
+
+| ID / status | Requirement and verification |
+|---|---|
+| NFR-001 C | Responsive, usable web UI aligned with FBSB UNY purple identity; verify agreed viewport/browser and visual acceptance matrix. |
+| NFR-002 C+I | Bilingual UI and English exercise content; verify both locales across supported journeys. |
+| NFR-003 C | Secure authentication, authorization, account/session controls and confidentiality; test unauthorized direct access and disabled accounts. |
+| NFR-004 C | Handle audio/provider failures without misleading success or corrupt results; verify error and recovery paths. |
+| NFR-005 C | Minimize audio processing/storage lifetime; no permanent audio retention; verify temporary storage, logging and backups. |
+| NFR-006 P | Establish measurable latency, concurrency, accessibility, backup/restore and reliability targets after PoC/design; record evidence in test strategy. |
+| NFR-007 I+P | Maintain assessment traceability (I); define consistency/quality metrics and human-reviewed benchmarks with researcher (P). |
+
+## 6. User Journeys
+
+Student: register/sign in → select published unit/scenario → select available activity → microphone practice → complete and assess → view independent score/feedback → review history or repeat. Lecturer: sign in → manage users/content → validate and publish activities → monitor/filter results → inspect detail → export CSV. Detailed screens/routes belong to [DESIGN.md](DESIGN.md) and [sitemap.yaml](sitemap.yaml).
+
+## 7. Failure and Data Handling
+
+- Proposed session lifecycle: in progress → completed/failed/cancelled, with assessment state tracked distinctly from interaction state; exact transitions follow AI/system design.
+- Reject invalid/unavailable content and unauthorized requests; do not expose draft data, another student's results or private scoring configuration to students.
+- Handle microphone denial, silence, interrupted playback, network/provider failure and duplicate submissions; do not fabricate scores or mark incomplete Activity sessions as completed.
+- Preserve completed result integrity and version identifiers; define retries, idempotency and recovery in architecture/API and testing documents.
+- Do not infer actual table/menu/service facts from unrelated sample charts or let AI invent facts needed for academic grading.
+
+## 8. Research Data and Privacy
+
+Required result data: Student association, unit/scenario, activity type, timestamp, attempt history, score, feedback and assessment detail. Internal traceability adds content/rubric/prompt/model versions and failed/cancelled status. Retention follows the research period specified by the client; exact duration, deletion, consent, transcript handling, provider policies and CSV fields require confirmation. Raw voice is temporary only; external recording evidence in the book is not an in-app archive requirement. Use synthetic data for development until real data processing is authorized.
+
+## 9. Delivery and Acceptance
+
+Initial release covers all six software modules and the two agreed units/scenarios. Week 4 functional prototype supports client/promoter evaluation; week 8 final acceptance requires functional testing, agreed academic validation, regression, UAT, deployment readiness, documentation and handover. The client receives authorized source code, configuration/access, database/data and relevant documents/assets after agreed handover conditions. Support in-scope bugs through pilot, at most one month after handover. Detailed tests map to FR/BR/NFR IDs in [TEST_STRATEGY.md](TEST_STRATEGY.md); AI benchmarks and academic calibration belong in [AI_EVALUATION.md](AI_EVALUATION.md).
+
+## 10. Open Decisions and Dependencies
+
+| ID | Status | Owner | Decision / affected requirements |
+|---|---|---|---|
+| O-01 | OPEN | Researcher | Select two initial units/scenarios and approve content packages, contextual reference facts and rules (FR-201–209, FR-302). |
+| O-02 | OPEN | Researcher | Provide valid question bank/answer points and Vocab text pool (FR-203–204, FR-401, FR-501). |
+| O-03 | BLOCKED | Researcher + team | Final assessment validation pending approved rubrics, scoring aspects, weights, score scales, thresholds, formulas and calibration examples (FR-306, FR-404, FR-503–505). |
+| O-04 | OPEN | Team + researcher | Voice experience, transcript UI, inactivity/max duration, objective completion and incomplete-session assessment (FR-301–307). |
+| O-05 | OPEN | Researcher | Activity question replay, answer re-recording, answer limits and incomplete-attempt policy (FR-402–404). |
+| O-06 | OPEN | Researcher | Vocab item count, threshold, retry limits, exhaustion action and aggregation (FR-503–506); scoring validation blocked by O-03. |
+| O-07 | OPEN | Researcher + team | Transcript persistence, consent, exact retention/deletion and external recording evidence; provider data handling (BR-006, NFR-005, §8). |
+| O-08 | OPEN | Researcher | CSV columns, format, export granularity and required assessment evidence (FR-603, FR-607). |
+| O-09 | OPEN | Team | Email verification/account linking, invitation lifecycle, status transitions and locale persistence (FR-102–107). |
+| O-10 | OPEN | Researcher + team | Pilot size, workload, latency/concurrency targets and supported browser matrix (NFR-001, NFR-006). |
+| O-11 | OPEN | Team | AI/provider/architecture choices, actual VPS sizing, operational limits, credit allocation and recovery policy (NFR-004–007). |
+| O-12 | OPEN | Researcher + team | Material/asset handling details, published-content versioning and final feedback language (FR-201, FR-608, FR-306/404/502). |
+
+## 11. Change Control and Traceability
+
+Contractual requirement rows trace to S1 sections in their module headings; internal additions trace to S7 questionnaire numbers. Academic references (S2) guide approved content, not unapproved grading rules. Mark new proposals separately; do not implement scope additions without impact review and required agreement. In-scope minor refinements and bug fixes follow the agreed development process. Record material decisions in [DECISIONS.md](DECISIONS.md); update requirements, design, API, data and test references together. Do not mark OPEN/BLOCKED academic validation as complete until the researcher supplies and approves the dependency.
