@@ -1,1 +1,221 @@
-coming soon
+schema_version: '1.0.0'
+document: i-serve Application Sitemap
+repository: i-serve
+status: INTERNAL
+scope: Initial research-supporting learning application
+purpose: Define high-level application routes, navigation and page responsibilities.
+source_of_truth:
+  - PROJECT_CONTEXT.md
+  - docs/REQUIREMENTS.md
+  - docs/DESIGN.md
+
+routing:
+  student_prefix: /app
+  lecturer_prefix: /admin
+  login: /login
+  post_login_redirect:
+    student: /app
+    lecturer: /admin
+  dynamic_identifiers: slug
+  locale_prefix: false
+  unknown_route: not_found
+  access_denied: authorization_error_without_sensitive_data
+  unauthenticated_protected_access: redirect_to_login
+
+public:
+  access: public
+  layout: public
+  pages:
+    - id: landing
+      path: /
+      title: Landing
+      purpose: Introduce the application and provide entry to sign-in and registration.
+      sections: [product_overview, authentication_entry]
+    - id: login
+      path: /login
+      title: Login
+      layout: authentication
+      access: guest
+      purpose: Shared sign-in for Student and Lecturer accounts.
+      sections: [sign_in, password_recovery_entry]
+    - id: register
+      path: /register
+      title: Student Registration
+      layout: authentication
+      access: guest
+      purpose: Allow Student self-registration without Lecturer privileges.
+      sections: [registration, sign_in_entry]
+    - id: forgot_password
+      path: /forgot-password
+      title: Forgot Password
+      layout: authentication
+      purpose: Request password recovery.
+      sections: [recovery_request]
+    - id: reset_password
+      path: /reset-password
+      title: Reset Password
+      layout: authentication
+      purpose: Reset a password using valid recovery authorization.
+      sections: [password_reset]
+    - id: invite
+      path: /invite
+      title: Lecturer Invitation
+      layout: authentication
+      purpose: Accept a valid authorized Lecturer invitation.
+      sections: [invitation_acceptance, account_setup]
+
+student:
+  access: student
+  layout: student
+  navigation:
+    - {page: student_home, label: Home, icon: house}
+    - {page: student_learning, label: Learning, icon: book-open}
+    - {page: student_history, label: History, icon: history}
+    - {page: student_settings, label: Settings, icon: settings}
+  pages:
+    - id: student_home
+      path: /app
+      title: Home
+      purpose: Summarize personal learning activity and provide quick access.
+      sections: [welcome, overall_statistics, activity_statistics, continue_learning, recent_activities]
+    - id: student_learning
+      path: /app/learning
+      title: Learning
+      purpose: Explore published, available learning units and personal unit statistics.
+      sections: [unit_catalog, unit_statistics]
+    - id: student_history
+      path: /app/history
+      title: Learning History
+      purpose: Review personal practice sessions and assessment results.
+      sections: [filters, session_history]
+    - id: student_settings
+      path: /app/settings
+      title: Account Settings
+      purpose: Manage personal account settings and preferences.
+      sections: [profile, preferences, security, sign_out]
+  detail_routes:
+    - id: student_unit_detail
+      path: /app/learning/[unitSlug]
+      parent: student_learning
+      title: Unit Detail
+      purpose: Access learning materials, scenarios and available activities in one page.
+      sections: [overview, unit_statistics, objectives, materials, scenarios, available_activities, activity_statistics]
+    - id: student_conversation
+      path: /app/learning/[unitSlug]/[scenarioSlug]/conversation
+      parent: student_unit_detail
+      title: AI Conversation
+      layout: focused
+      purpose: Practice a scenario through interactive conversation with a Virtual Guest.
+      sections: [scenario_context, voice_interface, session_controls]
+    - id: student_activity
+      path: /app/learning/[unitSlug]/[scenarioSlug]/activity
+      parent: student_unit_detail
+      title: AI Activity
+      layout: focused
+      purpose: Answer five selected questions orally and complete the practice session.
+      sections: [question_progress, question_audio, voice_response, session_controls]
+    - id: student_vocab_focus
+      path: /app/learning/[unitSlug]/[scenarioSlug]/vocab-focus
+      parent: student_unit_detail
+      title: Vocab Focus
+      layout: focused
+      purpose: Practice pronunciation against configured reference texts.
+      sections: [item_progress, reference_text, voice_response, pronunciation_feedback, session_controls]
+    - id: student_result_detail
+      path: /app/history/[sessionSlug]
+      parent: student_history
+      title: Assessment Result
+      purpose: Review an individual activity result or eligible session outcome.
+      sections: [session_overview, session_status, score, assessment_breakdown, feedback]
+
+lecturer:
+  access: lecturer
+  layout: lecturer
+  navigation:
+    - {page: lecturer_dashboard, label: Dashboard, icon: layout-dashboard}
+    - {page: lecturer_learning, label: Learning, icon: book-open}
+    - {page: lecturer_users, label: Users, icon: users}
+    - {page: lecturer_results, label: Results, icon: chart-no-axes-combined}
+    - {page: lecturer_settings, label: Settings, icon: settings}
+  pages:
+    - id: lecturer_dashboard
+      path: /admin
+      title: Dashboard
+      purpose: Monitor learning activity across the authorized pilot population.
+      sections: [overall_statistics, student_statistics, unit_statistics, activity_statistics, recent_activities]
+    - id: lecturer_learning
+      path: /admin/learning
+      title: Learning Management
+      purpose: Manage units and inspect learning activity per unit.
+      sections: [unit_catalog, publication_status, unit_statistics]
+    - id: lecturer_users
+      path: /admin/users
+      title: User Management
+      purpose: Manage Student accounts and authorized Lecturer invitations.
+      sections: [student_list, lecturer_list, account_status, lecturer_invitations]
+    - id: lecturer_results
+      path: /admin/results
+      title: Learning Results
+      purpose: Monitor individual practice outcomes and export authorized research data.
+      sections: [result_statistics, filters, session_results, csv_export]
+    - id: lecturer_settings
+      path: /admin/settings
+      title: Account Settings
+      purpose: Manage personal account settings and preferences.
+      sections: [profile, preferences, security, sign_out]
+  detail_routes:
+    - id: lecturer_unit_create
+      path: /admin/learning/create
+      parent: lecturer_learning
+      title: Create Unit
+      purpose: Create a learning unit.
+      sections: [unit_information, objectives, materials]
+    - id: lecturer_unit_detail
+      path: /admin/learning/[unitSlug]
+      parent: lecturer_learning
+      title: Unit Management
+      purpose: Manage unit content, scenarios, publication and learning statistics.
+      sections: [unit_information, objectives, materials, scenarios, unit_statistics, publication]
+    - id: lecturer_scenario_create
+      path: /admin/learning/[unitSlug]/scenarios/create
+      parent: lecturer_unit_detail
+      title: Create Scenario
+      purpose: Create a scenario within its parent unit.
+      sections: [scenario_information, context, objectives]
+    - id: lecturer_scenario_detail
+      path: /admin/learning/[unitSlug]/scenarios/[scenarioSlug]
+      parent: lecturer_unit_detail
+      title: Scenario Management
+      purpose: Manage scenario content and all three optional AI activity configurations in one page.
+      sections: [scenario_information, context, objectives, conversation_configuration, activity_question_bank, vocab_focus_configuration, activity_availability, publication, scenario_statistics, activity_statistics]
+    - id: lecturer_user_detail
+      path: /admin/users/[userSlug]
+      parent: lecturer_users
+      title: User Detail
+      purpose: Inspect user information and permitted account operations; monitor Student learning activity.
+      sections: [user_information, account_status, student_statistics, student_history]
+    - id: lecturer_result_detail
+      path: /admin/results/[sessionSlug]
+      parent: lecturer_results
+      title: Result Detail
+      purpose: Inspect an authorized Student session and its individual assessment outcome.
+      sections: [student_information, session_overview, session_status, score, assessment_breakdown, feedback]
+
+global_policies:
+  - Protected pages and operations require server-side role, account-status and resource authorization.
+  - Student registration cannot grant Lecturer access; invitation acceptance requires valid authorized invitation; first Lecturer provisioning remains restricted.
+  - Students access only their own sessions, results and statistics, and published, enabled, valid learning content. Verify availability and unit-scenario relationships on direct access.
+  - Lecturers monitor all Students within the pilot scope; account actions follow approved role permissions.
+  - Assessment results remain independent by activity; statistics use eligible, comparable records only, never a combined academic score across activities.
+  - Missing scores and failed or cancelled sessions must not be represented as successful scored attempts or fabricated zero scores.
+  - Loading, empty, unavailable and error states must be distinguishable; follow DESIGN.md for interaction patterns.
+  - English and Indonesian interface locales share the same paths; exercise content remains English.
+
+implementation_notes:
+  - Navigation entries reference page IDs; detail routes inherit group access and layout unless explicitly overridden. Parent denotes information hierarchy, not a required intermediate URL.
+  - The authentication layout is a logical group only; its visual layout and invitation/recovery flow details remain OPEN.
+  - Slugs identify resources within their appropriate scope; exact generation, uniqueness, rename and stability policies remain OPEN. User and session slugs must not expose personal or sensitive data. Reserve static route segments such as create.
+  - Student unit detail includes scenarios; there is no standalone Student scenario page. Lecturer scenario management includes all activity configurations without extra configuration routes.
+  - Focused practice omits primary navigation during sessions; completed practice links to the shared Student result route. History can be scoped to unit, scenario and activity.
+  - Statistics are embedded in existing pages; exact metrics, aggregation, duration and score comparability rules require separate specification and applicable researcher approval.
+  - Sections describe information responsibilities, not UI components, form fields, endpoints, schema or academic rules. Use REQUIREMENTS.md and DESIGN.md as the authoritative references; unresolved dependencies remain OPEN or BLOCKED.
