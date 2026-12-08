@@ -25,7 +25,7 @@ Define the shared visual language and UI/UX patterns for the AI-assisted English
 | Motion | Functional animations and transitions; use CSS for simple states. |
 | DM Sans | Single typeface for all application interfaces and learning content. |
 
-These choices are `INTERNAL` decisions accepted by the project lead and supersede the earlier OPEN UI-library entry in Project Context. Next.js remains the main framework. Verify component compatibility and licensing before installation/handover. ElevenLabs UI does not select an AI provider, SDK or voice transport. Package versions, underlying primitives, editor, chart, form and localization libraries are not selected here.
+These choices are `INTERNAL` decisions accepted by the project lead and supersede the earlier OPEN UI-library entry in Project Context. Next.js remains the main framework. Verify component compatibility and licensing before installation/handover. ElevenLabs UI does not select an AI provider, SDK or voice transport. Supporting form-management and rich text editor selections are governed by [ARCHITECTURE.md](ARCHITECTURE.md), SYS-16–17: React Hook Form and Tiptap, respectively. Exact package versions, underlying component primitives, charting library and localization implementation remain undecided.
 
 ## 3. Color System
 

@@ -37,18 +37,21 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Rationale:** Keep the initial system manageable for a two-developer team; the earlier Go/React split is no longer the binding baseline.
 - **Consequences:** Supporting architecture, runtime and language details, database, authentication, AI services, background processing and package versions remain open. This does not prohibit justified supporting services after approval.
 - **References:** [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) §8, [sitemap.yaml](sitemap.yaml).
+- **Supersession note:** Supporting architecture, language/runtime, package manager, database, authentication, AI provider and background-processing decisions have been partially resolved by ADR-018–023. Refer to ADR-026 for the selected testing approach and quality gates. Next.js remains the accepted application framework. Exact dependency versions and applicable compatibility checks remain `OPEN`.
 
 ### ADR-005 — Self-hosted infrastructure direction (`INTERNAL`)
 - **Decision:** Use a self-hosted VPS as the planning baseline, with authorized access to client-owned service accounts as required by the existing agreement.
 - **Rationale:** Align technical planning with the agreed operational and handover arrangements.
 - **Consequences:** VPS sizing, provider, deployment topology, security controls and verified operational procedures remain to be specified; no infrastructure is claimed to be provisioned by this decision.
 - **References:** [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) §§8–9, [README.md](../README.md).
+- **Supersession note:** ADR-024 establishes the single-VPS, Docker Compose, Cloudflare DNS and Cloudflare R2 infrastructure baseline. VPS provider and sizing, ingress configuration, operational procedures and applicable verification remain `OPEN`.
 
 ### ADR-006 — Roles and account access (`INTERNAL`)
 - **Decision:** Maintain exactly two product roles: Student and Lecturer. Student self-registration activates the account; initial Lecturer provisioning is restricted and subsequent Lecturer onboarding is by authorized invitation. Lecturers monitor all Students within the pilot scope.
 - **Rationale:** Support straightforward student onboarding and authorized research monitoring while preventing public privilege escalation.
 - **Consequences:** Enforce role, account-status and resource authorization server-side. Students access only their own results and statistics. Auth library, verification, linking, invitation lifecycle and exact status transitions remain open.
 - **References:** [REQUIREMENTS.md](REQUIREMENTS.md) M01/M06, O-09; [sitemap.yaml](sitemap.yaml).
+- **Supersession note:** Better Auth has been selected through ADR-022. The existing Student and Lecturer roles remain unchanged. Account verification, linking, invitation lifecycle and exact account-status transitions remain `OPEN`.
 
 ### ADR-007 — Learning content hierarchy (`INTERNAL`)
 - **Decision:** Model Unit → one or more Scenarios → optional Conversation, Activity and Vocab Focus. Use Draft/Published readiness checks and support rich text, images, tables and external media links. Students freely choose available published activities. Initially implement/test two researcher-selected units or scenarios.
@@ -73,6 +76,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Rationale:** Retain component flexibility and consistent design while limiting unnecessary UI dependencies.
 - **Consequences:** ElevenLabs UI is not a decision to use ElevenLabs AI services, SDK or voice transport. Check library compatibility and licensing before installation. Supporting editor, chart, form and localization libraries are not selected.
 - **References:** [DESIGN.md](DESIGN.md) §2.
+- **Supersession note:** ADR-021 selects React Hook Form and Tiptap for form management and rich text editing. The existing UI component foundation remains valid. Charting, localization implementation, exact package versions and applicable compatibility checks remain undecided.
 
 ### ADR-011 — Visual language and accessibility (`INTERNAL`)
 - **Decision:** Use DM Sans, Fuchsia 700 primary, Blue 900 secondary, Zinc neutrals, light mode only, 8px base radius, subtle elevation, balanced density and default Tailwind type scale (learning body at least 16px at default root size). Use restrained motion with more expressive voice states; target WCAG 2.2 AA, keyboard navigation and reduced motion.
@@ -132,7 +136,7 @@ Record material decisions, their rationale and consequences without duplicating 
 
 ### ADR-020 — Hybrid Assessment and Deterministic Scoring (`INTERNAL`)
 - **Decision:** Treat provider outputs as evidence or rubric judgments rather than authoritative final scores. Validate structured provider outputs in the backend (using Zod per SYS-08) and compute deterministic score calculations, weighting, aggregation, classification and threshold rules in application logic according to researcher-approved formulas. Withhold Conversation overall score and CEFR estimate when required evidence is insufficient (`NE`), and prevent Vocab Focus Gemini feedback from altering calculated scores.
-- **Rationale:** Guarantee deterministic reproducibility, reject invalid provider/client payloads, and keep academic scoring rules under backend control.
+- **Rationale:** Ensure deterministic score calculation from identical validated scoring inputs and rubric configuration, while preserving traceability of potentially variable AI-generated judgments. Reject invalid provider/client payloads and keep academic scoring rules under backend control.
 - **Consequences:** Technical scoring architecture is confirmed (`BR-005` updated to `INTERNAL`), while supplied Conversation rubric weights/bands, Activity dimensions/weights and Vocab formulas/thresholds/retries remain `BLOCKED` pending researcher approval.
 - **References:** [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §6; [REQUIREMENTS.md](REQUIREMENTS.md) BR-002, BR-003, BR-005, O-03, O-06; ADR-008.
 - **Supersedes / updates:** Upgrades `BR-005` from `PROPOSED` to `INTERNAL`.

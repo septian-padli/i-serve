@@ -142,7 +142,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Apply AI_ARCHITECTURE.md POC-01–06: Live voice, LLM evaluation, Azure evidence, TTS/audio, end-to-end integrity and operational workload. Record reproducible evidence, costs, limitations and failure handling. A failed Bun integration requires team review, not an automatic Node.js switch.
 - Measure representative concurrency, audio/assessment latency, queue age, disk/memory pressure and recovery on the chosen VPS. Set targets with the team after workload confirmation; no capacity commitment is implied.
 - Final grading validation remains BLOCKED by approved rubrics, evidence sufficiency and calibration (especially Activity and Vocab). AI_EVALUATION.md defines the research validation protocol; a successful mock or API smoke test is not academic acceptance.
-- Before pilot: confirm initial content, consent/retention/provider handling, approved scoring and frozen evaluation versions, workload and support matrix, privacy cleanup and applicable UAT. Track O-01–12 in Requirements rather than creating competing decisions.
+- Before pilot: confirm initial content, consent/retention/provider handling, approved scoring and frozen evaluation versions, workload and support matrix, privacy cleanup and applicable UAT. Track applicable OPEN and BLOCKED dependencies in [REQUIREMENTS.md](REQUIREMENTS.md) §10, including O-13 for embedded learning statistics, rather than creating competing decision registers.
 
 ## 11. QA Evidence, Defects and UAT
 
