@@ -116,6 +116,69 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Consequences:** No unrelated investigation/refactoring or speculative documentation updates. Material technical, scope, cost and security decisions require approval. Report actual verification and blockers; maintain affected documents in the same change where practical.
 - **References:** [AGENTS.md](../AGENTS.md) §§2–12; [README.md](../README.md).
 
+### ADR-018 — AI Provider Allocation and Independent Activity Pipelines (`INTERNAL`)
+- **Decision:** Allocate two vendors across four capabilities: Google Gemini Live (full-duplex Virtual Guest for Conversation only), Google Gemini LLM (contextual rubric evaluation for Conversation/Activity and final feedback only for Vocab Focus), Google Gemini TTS (pre-generated, Lecturer-reviewed Activity question audio and conditional Vocab example audio), and Microsoft Azure Speech Pronunciation Assessment (acoustic pronunciation/fluency evidence across all three activities). Keep the three activity pipelines independent.
+- **Rationale:** Match each provider capability to a focused pedagogical and technical responsibility without per-turn LLM judging in Conversation, per-item LLM feedback in Vocab, or unnecessary Live usage in Activity/Vocab.
+- **Consequences:** Exact Gemini model IDs, Google API platform/tier, SDKs, Azure assessment modes/locale, Activity Azure timing, Vocab audio connection path and academic rubrics remain `OPEN` or `BLOCKED` pending PoC and researcher approval.
+- **References:** [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §§2–5, CON-01–15, ACT-01–16, VOC-01–20; [REQUIREMENTS.md](REQUIREMENTS.md) M03–M05.
+- **Supersedes / updates:** Partially supersedes the `OPEN` AI-provider entries in ADR-004 and §3.
+
+### ADR-019 — Realtime Conversation and Evidence Processing (`INTERNAL`)
+- **Decision:** Implement AI Conversation with natural full-duplex voice interaction, Student interruption (barge-in), scenario-configurable initiator (AI or Student), a backend WebSocket proxy to Gemini Live, versioned scenario-grounded system prompts, and asynchronous post-session Azure speech evidence and Gemini evaluation. Attempt authorized session resumption where viable; otherwise record interrupted/failed outcomes without false completion.
+- **Rationale:** Support natural hospitality role-play while keeping provider credentials server-side, excluding AI speech from Student pronunciation evidence, and decoupling evaluation from live turn latency.
+- **Consequences:** Transcript visibility/persistence, exact inactivity/maximum-duration limits, objective validation details and incomplete-session assessment policy remain `OPEN`.
+- **References:** [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §3, CON-01–15; [REQUIREMENTS.md](REQUIREMENTS.md) FR-301–307, O-04; [DESIGN.md](DESIGN.md) §9.
+- **Supersedes / updates:** Supersedes the earlier `OPEN` Conversation voice-mode and transport statements in ADR-004, Requirements M03 and Design §9.
+
+### ADR-020 — Hybrid Assessment and Deterministic Scoring (`INTERNAL`)
+- **Decision:** Treat provider outputs as evidence or rubric judgments rather than authoritative final scores. Validate structured provider outputs in the backend (using Zod per SYS-08) and compute deterministic score calculations, weighting, aggregation, classification and threshold rules in application logic according to researcher-approved formulas. Withhold Conversation overall score and CEFR estimate when required evidence is insufficient (`NE`), and prevent Vocab Focus Gemini feedback from altering calculated scores.
+- **Rationale:** Guarantee deterministic reproducibility, reject invalid provider/client payloads, and keep academic scoring rules under backend control.
+- **Consequences:** Technical scoring architecture is confirmed (`BR-005` updated to `INTERNAL`), while supplied Conversation rubric weights/bands, Activity dimensions/weights and Vocab formulas/thresholds/retries remain `BLOCKED` pending researcher approval.
+- **References:** [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §6; [REQUIREMENTS.md](REQUIREMENTS.md) BR-002, BR-003, BR-005, O-03, O-06; ADR-008.
+- **Supersedes / updates:** Upgrades `BR-005` from `PROPOSED` to `INTERNAL`.
+
+### ADR-021 — Modular Monolith and Application Technology Stack (`INTERNAL`)
+- **Decision:** Structure the application as a single-repository modular monolith using Next.js Full Stack, TypeScript, Bun runtime and Bun package manager, REST with Next.js Route Handlers, Zod validation, Pino structured logging, native Next.js data fetching (TanStack Query when justified), Zustand, React Hook Form and Tiptap.
+- **Rationale:** Keep shared domain logic, type safety and operational footprint manageable for a two-developer team without distributed-service complexity.
+- **Consequences:** Bun is the intended application runtime as well as package manager; do not silently substitute Node.js. Exact package versions, i18n library/locale persistence, email delivery and Bun runtime compatibility require PoC verification.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–5, §10, SYS-01–03, SYS-06–08, SYS-14–18, SYS-25; [CODING_STANDARDS.md](CODING_STANDARDS.md) §§2–7.
+- **Supersedes / updates:** Partially supersedes the `OPEN` language, runtime, package manager and supporting-library statements in ADR-004 and ADR-010.
+
+### ADR-022 — Authentication and Data Persistence Foundation (`INTERNAL`)
+- **Decision:** Use self-hosted Better Auth for authentication (email/password and Google OAuth integrated with i-serve role, invitation and account-status rules) and PostgreSQL with Drizzle ORM for authoritative relational persistence.
+- **Rationale:** Provide integrated session/auth primitives and typed SQL/migrations within the modular monolith without adding a separate managed auth server.
+- **Consequences:** Enforce session validity, account status, role and ownership server-side across all HTTP, action and WebSocket boundaries. Physical database schema (`DATABASE.md`), PostgreSQL version/driver, Better Auth plugin/OAuth configuration and email delivery transport remain `OPEN`.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2, 6–7, SYS-04–06; [REQUIREMENTS.md](REQUIREMENTS.md) FR-102–106, O-09; ADR-006.
+- **Supersedes / updates:** Partially supersedes the `OPEN` database, ORM and auth-library statements in ADR-004 and ADR-006.
+
+### ADR-023 — Durable Background Jobs and Realtime Gateway (`INTERNAL`)
+- **Decision:** Use `pg-boss` backed by PostgreSQL for durable asynchronous jobs (post-session assessment, TTS preparation, final Vocab feedback and cleanup) and a dedicated `ws` WebSocket gateway in the same repository for long-lived Conversation audio connections. Exclude Redis from the initial stack unless a concrete need is demonstrated and approved.
+- **Rationale:** Isolate long-lived audio WebSockets from standard Next.js request handling and use PostgreSQL for durable job orchestration without operating a separate message broker.
+- **Consequences:** Queue schemas, worker concurrency, WebSocket handshake details and Bun compatibility gates for `pg-boss` and `ws` require PoC verification.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–3, §8, §10, SYS-09–11; [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) CON-12, ACT-14.
+- **Supersedes / updates:** Partially supersedes the `OPEN` background-processing and realtime transport statements in ADR-004.
+
+### ADR-024 — Single-VPS Infrastructure and Cloudflare R2 (`INTERNAL`)
+- **Decision:** Deploy isolated staging and production environments alongside local development using Docker Compose on a single VPS with Cloudflare DNS, and use Cloudflare R2 via AWS SDK for JavaScript v3 for persistent learning assets, reviewed TTS audio and encrypted database backups with restore testing.
+- **Rationale:** Keep deployment and client-owned infrastructure predictable for a single-VPS baseline while storing persistent objects and backups off local VPS disk.
+- **Consequences:** Temporary Student audio storage (`SYS-12`; do not assume R2), reverse proxy selection (`SYS-20`), Cloudflare proxy/TLS mode (`SYS-21`), VPS provider/sizing, backup schedule/RPO/RTO and `DEPLOYMENT.md` procedures remain `OPEN`.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–3, §7, §§9–10, SYS-12–13, SYS-19–24; [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §9; ADR-005.
+- **Supersedes / updates:** Partially supersedes the `OPEN` deployment topology and persistent-storage statements in ADR-005.
+
+### ADR-025 — Coding Standards and Engineering Tooling (`INTERNAL`)
+- **Decision:** Standardize on ESLint and Prettier, feature-first module organization, Route Handler → Service → Data Access layering (abstractions only when justified), consistent file/symbol/database naming conventions, strict TypeScript with Zod validation at external boundaries, and standardized REST status/error conventions.
+- **Rationale:** Maintain readability, type safety and consistent patterns across two developers and coding agents.
+- **Consequences:** Exact ESLint/Prettier configurations, package versions and API endpoint envelopes (`api-spec.yaml`) remain `OPEN` until initialization and API specification.
+- **References:** [CODING_STANDARDS.md](CODING_STANDARDS.md) CS-01–06; [ARCHITECTURE.md](ARCHITECTURE.md) §§4–5.
+- **Supersedes / updates:** Operationalizes engineering conventions referenced in ADR-002 and ADR-017.
+
+### ADR-026 — Risk-Based Testing and Quality Gates (`INTERNAL`)
+- **Decision:** Adopt Playwright for browser E2E testing, risk-based coverage without an arbitrary global percentage target, mocked AI providers for routine automated tests, controlled real-provider tests for PoC/smoke/evaluation, and staged quality gates (PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E, regression and applicable release verification).
+- **Rationale:** Focus verification effort on security, assessment correctness, historical integrity, privacy and core user journeys proportionate to a two-developer team.
+- **Consequences:** Unit/integration testing framework (`SYS-26` / `TS-01`), exact tool versions, CI job definitions and measurable performance/browser-matrix targets remain `OPEN`; academic validation remains `BLOCKED` by `O-03`/`O-06`.
+- **References:** [TEST_STRATEGY.md](TEST_STRATEGY.md) TS-01–06, §§2–10; [ARCHITECTURE.md](ARCHITECTURE.md) SYS-26, §11.
+- **Supersedes / updates:** Partially supersedes the `OPEN` testing and CI statements in ADR-004 and §3.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
@@ -123,14 +186,14 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 | Area | Status | Owner / dependency |
 |---|---|---|
 | Official product name and final brand assets | OPEN | Project lead / team; client confirmation where applicable |
-| Language/runtime, package manager, database, ORM, authentication, supporting UI libraries | OPEN | Team; architecture evaluation |
-| AI providers/models, voice transport and session mechanics | OPEN | Team + researcher; proof of concept and approved educational behavior |
-| Initial content, scoring rubrics, thresholds, retry rules and feedback | OPEN / BLOCKED | Researcher; approved content and calibration evidence |
-| Transcript display/persistence, consent, retention, provider handling and export fields | OPEN | Researcher + team; research/privacy requirements |
-| Authentication layout, slug lifecycle and statistics definitions | OPEN | Team + researcher where academic rules apply |
-| VPS sizing, deployment topology, operational limits, CI/CD and recovery | OPEN | Team; workload and infrastructure evaluation |
+| Exact package/runtime versions, Bun PoC, PostgreSQL driver, i18n library, email delivery and unit/integration test runner | OPEN | Team; PoC and initialization (core stack partially superseded by ADR-021–026) |
+| Exact Gemini models/SDKs, Azure assessment modes/locale, Activity Azure timing and Vocab audio path | OPEN | Team + researcher; PoC and evaluation (core providers superseded by ADR-018–019) |
+| Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
+| Transcript display/persistence, session limits, temporary audio storage, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
+| Authentication layout, slug lifecycle and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
+| VPS sizing/provider, reverse proxy, Cloudflare proxy mode, CI job definitions and backup/recovery targets | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-20–21) |
 
-The current UI foundation supersedes the earlier OPEN UI-library entries in README and Project Context. The new codename, fifteen-file documentation map, navigation and statistics baseline require targeted synchronization in their owning documents. This initial register does not edit those documents or claim the placeholders are implemented.
+ADR-018–026 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling and browser E2E testing. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
 
 ## 4. Future Decision Entry Template
 

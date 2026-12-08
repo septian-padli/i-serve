@@ -23,7 +23,7 @@ Verify the six software modules, the three independent assessment pipelines and 
 | TS-05 | PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E and regression | INTERNAL |
 | TS-06 | Risk-based manual QA, requirement traceability, critical-flow cases, regression checklist and UAT | INTERNAL |
 
-SYS-26 in ARCHITECTURE.md is now partially resolved by Playwright selection; the unit/integration framework remains OPEN. ESLint and Prettier are selected in CODING_STANDARDS.md. Exact versions, component-testing tools, coverage reporting and CI job definitions remain OPEN.
+Consistent with ARCHITECTURE.md SYS-26 (`INTERNAL` + `OPEN`), Playwright is selected for browser E2E while the unit/integration testing framework remains `OPEN`. ESLint and Prettier are selected in CODING_STANDARDS.md (CS-01), and TS-02–06 establish risk-based coverage, mocked AI routine tests, controlled real-provider tests and PR/staging quality gates. Exact versions, component-testing tools, coverage reporting and CI job definitions remain `OPEN`.
 
 ## 3. Test Levels and Coverage
 
@@ -53,7 +53,7 @@ This matrix is a planning minimum, not executed cases. Refine into focused cases
 | M03: FR-301–307 | Full-duplex voice, both initiators, context grounding, barge-in, objective/manual/limit termination, resumption, post-session assessment, errors and duplicate finalization. |
 | M04: FR-401–405 | Exactly five distinct eligible questions; reviewed TTS audio; correct question-answer mapping and progress; assessment only after five answers; repeat variation when possible. |
 | M05: FR-501–506 | Eligible reference texts; immediate item assessment and feedback; correct reference association; configured threshold/retry/aggregation; separate session score and repeated variation. |
-| M06: FR-601–608, BR-004 | Persist once, correct Student/unit/scenario/type/time; history and access; independent results; Lecturer filters and CSV; immutable historical assessment context after version changes. |
+| M06: FR-601–609, BR-004 | Persist once, correct Student/unit/scenario/type/time; history and access; independent results; embedded personal and pilot-wide statistics in existing sitemap pages using eligible comparable records without fabricated zeros or combined scores; Lecturer filters and CSV; immutable historical assessment context after version changes. |
 | Cross-activity: BR-002/003/005 | Approved formulas, correct assessment timing, validated provider outputs, independent score scales and explicit insufficient-evidence/failure states. |
 | Privacy: BR-006, NFR-005 | Temporary audio only; no unauthorized transcript persistence; cleanup across success, cancellation, failure and expiry; exclude raw audio from backups/logs/artifacts. |
 | Quality: NFR-001–004/006/007 | Responsive/accessibility and locale checks; direct access denial; provider recovery; measured performance/reliability and restore tests; version traceability and academic validation. |

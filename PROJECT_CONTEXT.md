@@ -1,7 +1,7 @@
 # Project Context
 
 > Version: 1.0 | Baseline: 2026-12-07 | Status: Active planning baseline
-> Audience: Developers and coding agents | Repository documentation | Product name: TBD
+> Audience: Developers and coding agents | Project codename: i-serve | Product name: TBD
 
 ## 1. Purpose
 
@@ -13,7 +13,7 @@ This document is the concise technical and product context for the project. Read
 
 ## 2. Project Identity and Objectives
 
-- Product name: `TBD`. "AI English Learning" is the working description used in the proposal, not a selected product brand.
+- Project codename: `i-serve`. Product name: `TBD`. "AI English Learning" is the working description used in the proposal, not a selected product brand.
 - Product: responsive, bilingual (English/Indonesian) AI-assisted English learning web application.
 - Domain: English for Hospitality, specifically restaurant service and Food & Beverage.
 - Academic context: a supporting learning medium for doctoral research using the *Beyond the Menu* module.
@@ -99,10 +99,14 @@ Structured writing submissions, peer feedback, reflection forms, permanent audio
 
 | Area | Decision / status |
 |---|---|
-| Main framework | Next.js (`INTERNAL`); full-stack direction accepted, architecture details remain open. |
-| Language, database, ORM, auth library, UI library | `OPEN`; evaluate during architecture planning. |
-| AI models, providers, audio transport and voice UX | `OPEN`; evaluate quality, cost, privacy and reliability before selection. |
-| Hosting | Self-hosted VPS baseline (`INTERNAL`); actual sizing, provider and deployment topology are open. |
+| Architecture & framework | Modular monolith, single repository; Next.js Full Stack (`INTERNAL`). |
+| Language, runtime & package manager | TypeScript on Bun runtime and Bun package manager (`INTERNAL`); exact versions and runtime compatibility require PoC verification (`OPEN`). |
+| Database & ORM | PostgreSQL and Drizzle ORM (`INTERNAL`); physical schema (`DATABASE.md`), PostgreSQL version/driver and migration details remain `OPEN`. |
+| Authentication & UI foundation | Self-hosted Better Auth; shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, selected ElevenLabs UI visual components only, Zustand, React Hook Form and Tiptap (`INTERNAL`); email delivery, i18n library and auth layout remain `OPEN`. |
+| API, validation, jobs & realtime | REST with Next.js Route Handlers, Zod, `pg-boss` on PostgreSQL and dedicated `ws` WebSocket gateway (`INTERNAL`); Redis is not included initially (`INTERNAL`). |
+| AI providers & voice interaction | Gemini Live (Conversation full-duplex voice, barge-in, scenario-configurable initiator, backend WebSocket proxy), Gemini LLM (rubric evaluation and Vocab final feedback), Gemini TTS (reviewed Activity question audio), Azure Speech (pronunciation/fluency evidence) and backend deterministic scoring (`INTERNAL`). Exact model IDs, Azure modes/locale, SDKs, transcript display/persistence, exact duration/inactivity limits, incomplete-session assessment and academic rubrics remain `OPEN` / `BLOCKED`. |
+| Storage, logging & testing | Cloudflare R2 via AWS SDK v3, Pino, ESLint, Prettier, Playwright and GitHub Actions (`INTERNAL`); temporary student audio storage and unit/integration test runner remain `OPEN`. |
+| Hosting & infrastructure | Single VPS, Cloudflare DNS, Docker Compose, isolated local/staging/production environments and encrypted DB backups to R2 (`INTERNAL`); VPS sizing, provider, reverse proxy, Cloudflare proxy mode and operational configuration remain `OPEN`. |
 | Infrastructure period | Three months from development start, covering development and pilot (`CONTRACTUAL`). |
 | Project service accounts | Client-owned from the outset; developers use authorized access (`CONTRACTUAL`). |
 | AI operations | Development usage and initial pilot credit covered by the team; extra pilot top-ups and continued use follow the agreed client arrangements. Initial allocation is open. |
@@ -143,10 +147,10 @@ The final proposal was approved on 2026-12-03; the handover reports the initial 
 |---|---|---|
 | Initial units, scenario package, question bank and vocabulary | Researcher | `OPEN`; select two initial units/scenarios and approve usable content. |
 | Rubrics, scoring, thresholds and academic retry policies | Researcher | `BLOCKED` for final scoring validation; supply approved rules and reference examples. |
-| Voice UX, session limits and transcript display | Team + researcher | `OPEN`; evaluate PoC and educational impact. |
+| Voice UX, session limits and transcript display | Team + researcher | Confirmed (`INTERNAL`): full-duplex Conversation, barge-in, scenario-configurable initiator and backend WebSocket proxy. `OPEN`: transcript display, exact duration/inactivity limits, incomplete-session assessment and other unresolved academic presentation policies. |
 | Research export granularity, consent, retention and recording evidence | Researcher + team | `OPEN`; settle before processing real pilot data. |
 | Pilot enrollment and usage assumptions | Researcher + team | `OPEN`; validate capacity and budget model. |
-| Database, architecture, provider selection, VPS and initial credit | Team | `OPEN`; document joint decisions after research/PoC. |
+| Runtime PoC, model/SDK details, temporary audio, VPS specs and initial credit | Team | Core database (PostgreSQL/Drizzle), architecture (Next.js/Bun, `pg-boss`, `ws`, R2) and AI providers (Gemini, Azure Speech) are selected (`INTERNAL`). `OPEN`: exact model IDs, SDKs, Bun compatibility PoC, temporary audio storage, VPS provider/sizing, reverse proxy, unit/integration test runner and initial credit allocation. |
 
 ## 12. Key Risks and Controls
 

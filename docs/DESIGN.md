@@ -1,7 +1,7 @@
 # Design System & User Experience
 
 > Version: 1.0 | Status: Internal design baseline | Date: 2026-12-07
-> Product name: TBD | Appearance: Light only | Languages: English and Indonesian
+> Project codename: i-serve | Product name: TBD | Appearance: Light only | Languages: English and Indonesian
 
 ## 1. Purpose and Design Principles
 
@@ -127,7 +127,7 @@ Reuse shadcn primitives and shared feature components. Do not expose draft mater
 
 - Desktop: Context + Voice layout, with approved scenario information beside the Virtual Guest interface. Mobile: focused voice layout with accessible context on demand where academically permitted.
 - Support scenario-defined initiator and a visible Finish action; other termination triggers follow the approved rules. Confirm disruptive exit where needed.
-- Voice mode (push-to-talk, automatic or continuous), transcript visibility, time limits and incomplete-session treatment remain OPEN; do not hardcode them in the UI. Final assessment is post-session.
+- Use the selected natural full-duplex voice interaction model with Student interruption (barge-in) and immediate cancellation of stale AI playback, alongside asynchronous post-session assessment. Transcript visibility, exact inactivity/maximum-duration limits and incomplete-session treatment remain `OPEN`; do not hardcode them in the UI.
 
 ### AI Activity (FR-401–405)
 
@@ -141,10 +141,11 @@ Reuse shadcn primitives and shared feature components. Do not expose draft mater
 - Show item progress, minimum-standard outcome and retry controls when applicable. Item count, thresholds, retry limits, exhaustion and score aggregation follow approved rules, not design defaults.
 - Display the final Vocab Focus session result separately from other activities.
 
-### Results and Research Monitoring (FR-601–608)
+### Results and Research Monitoring (FR-601–609)
 
 - Student results: score summary and written feedback per approved assessment aspect, with attempt context and history. Failed/cancelled attempts must be distinguishable from completed scored attempts.
 - Lecturer results: student/activity lists, filters by Student, unit, activity and period, detail views and authorized CSV export. Keep scores independent; do not invent a combined score or unsupported analytics.
+- Embedded statistics: display personal overall, unit and activity statistics for Students and pilot-wide, Student, unit, scenario and activity statistics for Lecturers within the existing pages defined in [sitemap.yaml](sitemap.yaml), without adding a separate Analytics or Statistics route. Statistics use eligible comparable records only and keep missing/NE/failed outcomes distinct from zero; exact metric definitions remain `OPEN`.
 - Do not assume score scale, grading bands, transcript display/storage, feedback language or export granularity; render approved data and preserve privacy. Researcher validation remains required.
 
 ## 10. Motion and Interaction States
@@ -169,7 +170,7 @@ Reuse shadcn primitives and shared feature components. Do not expose draft mater
 | Status | Owner | Decision / dependency |
 |---|---|---|
 | OPEN | Team | Authentication layout, final logo/assets, selected component primitives and package compatibility. |
-| OPEN | Team + researcher | Voice interaction model, transcript display, limits, approved scenario hints and question text visibility (Requirements O-04/O-05). |
+| OPEN | Team + researcher | Activity/Vocab recording mechanisms, transcript display, session limits, approved scenario hints and question text visibility (Requirements O-04/O-05); Conversation full-duplex voice with barge-in is `INTERNAL`. |
 | BLOCKED | Researcher + team | Final assessment UI validation until approved rubric, scoring scale, retry/exhaustion rules and reference examples exist (O-03/O-06). |
 | OPEN | Researcher + team | Initial content, feedback language, data retention, export fields, locale persistence and supported browser matrix (O-01/O-07–10/O-12). |
 

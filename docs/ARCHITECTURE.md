@@ -51,7 +51,7 @@ The following register records all 26 system architecture answers from 2026-12-0
 | SYS-23 | Environments | Local development; isolated staging and production on one VPS | INTERNAL |
 | SYS-24 | Backup | Encrypted database backups to R2; tested restores | INTERNAL |
 | SYS-25 | Logging | Pino | INTERNAL |
-| SYS-26 | Testing | Test framework/browser tooling undecided | OPEN |
+| SYS-26 | Testing | Playwright for browser E2E (INTERNAL); unit/integration runner and exact versions undecided (OPEN) | INTERNAL + OPEN |
 
 Use Bun for execution as well as dependency management. Pin compatible dependency and runtime versions after PoC; do not silently substitute Node.js. No dedicated broker, vector database, Kubernetes, managed auth server or second VPS is required. Exact VPS provider, OS, sizing, PostgreSQL version/driver and dependency versions remain OPEN.
 
@@ -190,7 +190,7 @@ Documentation review (2026-12-08), not a runtime test. The selected stack is pla
 | Storage | OPEN: temporary audio storage (SYS-12), TTL, deletion, consent, transcript retention and approved evidence (O-07/08/12). |
 | Frontend | OPEN: i18n library (SYS-18), locale persistence, editor format/extensions, cache/store conventions and exact accessibility/browser checks. |
 | Infrastructure | OPEN: reverse proxy (SYS-20), Cloudflare proxy/TLS mode (SYS-21), VPS spec, environment domains, container layout, secrets, backup schedule/RPO/RTO and resource budgets (O-10/11). |
-| Quality | OPEN: test tools (SYS-26), workload, performance targets and CI gates. Vitest/Playwright remain candidates only. |
+| Quality | OPEN: unit/integration testing framework (SYS-26), exact versions/auxiliary tools, workload, performance targets and CI job definitions. Playwright (E2E), ESLint/Prettier (CODING_STANDARDS.md CS-01), risk-based coverage, mocked AI routine tests and controlled real-provider tests (TEST_STRATEGY.md TS-02–06) are INTERNAL. |
 | AI processing | OPEN: Azure modes and locale, recording modes, Activity Azure timing, Vocab audio path, exact models and SDKs, limits and reference audio availability/playback; AI_ARCHITECTURE.md governs the full register. |
 | Academic | BLOCKED: final Conversation calibration, Activity and Vocab rubrics, approved scoring/evidence sufficiency, retries, thresholds and progression. Researcher approval for replay, text visibility, transcript display, incomplete/resume policies and Vocab reference audio is still required (O-01–08/12). |
 

@@ -2,7 +2,7 @@
 
 > Applies to the entire repository unless a compatible, more specific instruction applies.
 > Audience: Any coding agent assisting the two-developer team.
-> Working baseline: 2026-12-07 | Product name: TBD
+> Project codename: i-serve | Working baseline: 2026-12-07 | Product name: TBD
 
 ## 1. Mission
 
@@ -132,10 +132,12 @@ The normal branch model is `main` + `dev` + short-lived `feature/*` and `fix/*` 
 
 Update only the documentation affected by a change to approved behavior, interfaces, technical decisions or operational instructions, in the same change where practical.
 
+- A material decision change must update its authoritative document, affected cross-document summaries, and impacted requirement or test references within the same change when applicable.
 - Keep Project Context concise; place detailed product rules in Requirements and detailed technical contracts in their designated files.
-- Record approved material decisions and rationale in `docs/DECISIONS.md` rather than silently redefining the baseline.
+- Record material decisions, rationale and supersession in `docs/DECISIONS.md` rather than silently redefining the baseline or maintaining competing independent decision registers for the same subject.
 - Update impacted requirement IDs, API/schema contracts, tests and design references when they change; do not synchronize unrelated documents speculatively.
-- Mark missing decisions `OPEN` or `BLOCKED`, with an owner and dependency where relevant. Keep proposals distinct from approvals.
+- Preserve unresolved (`OPEN` or `BLOCKED`) decisions and academic dependencies with an owner and dependency where relevant. Keep proposals distinct from approvals.
+- Verify cross-document consistency before marking a documentation or implementation task complete.
 - Do not duplicate the backlog or issue status across Markdown files.
 - Do not modify external source documents without explicit authorization.
 

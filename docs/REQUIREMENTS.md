@@ -1,7 +1,7 @@
 # Product Requirements
 
 > Version: 1.0 | Baseline: 2026-12-07 | Status: Baseline with open academic/technical dependencies
-> Product name: TBD | Source register and status vocabulary: [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)
+> Project codename: i-serve | Product name: TBD | Source register and status vocabulary: [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)
 
 ## 1. Purpose and Scope
 
@@ -80,7 +80,7 @@ Each row contains an implementation requirement and its minimum observable accep
 | FR-306 C | Evaluate completed Conversation sessions after the session using academic rubric; calculate score and written feedback. | Final result follows the approved rubric and is associated with the correct attempt; no final score is fabricated on assessment failure. |
 | FR-307 C | Handle audio and AI service failures. | Permission, network, timeout and provider failures produce a recoverable or clearly terminated state without duplicate final results. |
 
-Voice transport, interaction style (push-to-talk/automatic/continuous), transcript display and exact limits remain OPEN. No particular STT/LLM/TTS or realtime implementation is mandated.
+Conversation uses natural full-duplex voice interaction, Student interruption of AI speech (barge-in), scenario-configurable initiator, a backend WebSocket proxy with a dedicated realtime gateway, and asynchronous post-session assessment (`INTERNAL` per [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) CON-01–04/12 and [ARCHITECTURE.md](ARCHITECTURE.md) SYS-11). Transcript visibility, transcript persistence, exact inactivity/maximum-duration limits, objective validation details and incomplete-session assessment policy remain `OPEN`.
 
 ### M04 — AI Activity & Spoken Response Assessment (S1 §4.4; S7 Q20–22)
 
@@ -119,6 +119,7 @@ Item count, assessment aspects, minimum score, retry limit, exhaustion behavior 
 | FR-606 C | Filter monitoring by Student, unit, activity type and period. | Individual and combined filters return matching records only. |
 | FR-607 C | Export authorized learning results in CSV for research. | Valid CSV opens in standard analysis tools and includes the agreed dataset fields and scope; exact columns/granularity remain open. |
 | FR-608 I | Associate results with content, rubric, prompt and model versions. | A historical result remains attributable to the versions used at assessment time after configuration changes. |
+| FR-609 I | Provide embedded learning statistics for Students and authorized Lecturers within existing learning, dashboard, user detail and results pages, according to [sitemap.yaml](sitemap.yaml) and approved statistic definitions. | Students view own overall, per-unit and per-activity statistics and authorized Lecturers view pilot-wide, per-Student, per-unit, per-scenario and per-activity statistics in existing pages with no separate Analytics/Statistics route; access respects role, ownership and pilot scope; statistics use eligible comparable records only, keep activity scores independent, and do not misrepresent failed, cancelled, pending or insufficient-evidence outcomes as successful scored attempts or zero scores. |
 
 ## 4. Cross-Activity Business Rules and Assessment
 
@@ -128,7 +129,7 @@ Item count, assessment aspects, minimum score, retry limit, exhaustion behavior 
 | BR-002 C+I | Scoring follows researcher-approved criteria, aspects, weights and rules; rubrics are system configuration rather than a complex rubric builder. Validate with approved examples. |
 | BR-003 C | Conversation and Activity final assessment occur after session completion; Vocab evaluates readings and computes a separate session score. Verify timing and score independence. |
 | BR-004 I | Completed historical results retain their assessment context; updates affect new attempts rather than silently rewriting old results. Verify after content/rubric change. |
-| BR-005 P | Where the approved formula is deterministic, compute it in application logic and validate AI outputs against the permitted score schema/ranges. Approve detailed design before implementation. |
+| BR-005 I | The backend validates provider assessment evidence and judgments against the applicable approved rubric and output constraints. Deterministic score calculations, weighting, aggregation, classification and threshold rules are computed by application logic according to researcher-approved formulas; provider outputs and client-supplied scores are not accepted as authoritative final academic results. Verify that invalid provider output cannot produce a valid final score, approved formulas produce deterministic results, Conversation `NE` withholds overall score and CEFR estimate when required evidence is insufficient, Vocab Focus Gemini feedback cannot alter calculated scores, and results remain independent across activities. |
 | BR-006 C+I | No permanent voice recordings; transcript persistence requires approval. Verify raw audio is excluded from permanent results, logs and backups. |
 
 ## 5. Non-Functional Requirements
@@ -170,15 +171,16 @@ Initial release covers all six software modules and the two agreed units/scenari
 | O-01 | OPEN | Researcher | Select two initial units/scenarios and approve content packages, contextual reference facts and rules (FR-201–209, FR-302). |
 | O-02 | OPEN | Researcher | Provide valid question bank/answer points and Vocab text pool (FR-203–204, FR-401, FR-501). |
 | O-03 | BLOCKED | Researcher + team | Final assessment validation pending approved rubrics, scoring aspects, weights, score scales, thresholds, formulas and calibration examples (FR-306, FR-404, FR-503–505). |
-| O-04 | OPEN | Team + researcher | Voice experience, transcript UI, inactivity/max duration, objective completion and incomplete-session assessment (FR-301–307). |
+| O-04 | OPEN | Team + researcher | Transcript UI, transcript persistence, exact inactivity/max duration limits, objective validation details and incomplete-session assessment (FR-301–307); full-duplex voice, barge-in, scenario-configurable initiator and backend WebSocket proxy are confirmed (`INTERNAL`). |
 | O-05 | OPEN | Researcher | Activity question replay, answer re-recording, answer limits and incomplete-attempt policy (FR-402–404). |
 | O-06 | OPEN | Researcher | Vocab item count, threshold, retry limits, exhaustion action and aggregation (FR-503–506); scoring validation blocked by O-03. |
 | O-07 | OPEN | Researcher + team | Transcript persistence, consent, exact retention/deletion and external recording evidence; provider data handling (BR-006, NFR-005, §8). |
 | O-08 | OPEN | Researcher | CSV columns, format, export granularity and required assessment evidence (FR-603, FR-607). |
 | O-09 | OPEN | Team | Email verification/account linking, invitation lifecycle, status transitions and locale persistence (FR-102–107). |
 | O-10 | OPEN | Researcher + team | Pilot size, workload, latency/concurrency targets and supported browser matrix (NFR-001, NFR-006). |
-| O-11 | OPEN | Team | AI/provider/architecture choices, actual VPS sizing, operational limits, credit allocation and recovery policy (NFR-004–007). |
+| O-11 | OPEN | Team | Exact AI model/SDK selections, temporary audio storage, actual VPS sizing, operational limits, credit allocation and recovery policy (NFR-004–007); core AI providers and system architecture are selected (`INTERNAL` in [ARCHITECTURE.md](ARCHITECTURE.md) and [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md)). |
 | O-12 | OPEN | Researcher + team | Material/asset handling details, published-content versioning and final feedback language (FR-201, FR-608, FR-306/404/502). |
+| O-13 | OPEN | Researcher + team | Embedded learning statistics definitions: exact metrics, aggregation formulas, eligible attempt definitions, practice-duration measurement, score comparability and applicable academic approval (FR-609). |
 
 ## 11. Change Control and Traceability
 

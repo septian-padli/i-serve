@@ -1,6 +1,6 @@
 # AI English Learning
 
-> Product name: TBD | Working description: AI English Learning
+> Project codename: i-serve | Product name: TBD | Working description: AI English Learning
 > Status: Documentation-first planning | Baseline: 2026-12-07
 
 ## 1. Overview
@@ -9,7 +9,7 @@ This project is a responsive, bilingual, AI-assisted English learning web applic
 
 The application provides contextual speaking practice, rubric-based assessment, actionable feedback and structured learning results for research monitoring. It is a supporting learning medium, not a complete digital textbook or learning management system.
 
-The product name has not yet been selected. This README uses the working description until an official name is agreed.
+The product name has not yet been selected. This README uses the project codename `i-serve` and the working description until an official name is agreed.
 
 ## 2. Core Features
 
@@ -39,19 +39,23 @@ The researcher determines academic content, rubrics, scoring rules and research 
 
 ## 4. Technology Stack
 
-| Area | Current baseline |
+| Area | Current baseline (`INTERNAL` unless noted) |
 |---|---|
-| Application framework | Next.js; full-stack direction accepted internally. |
-| Hosting | Self-hosted VPS baseline; sizing and deployment topology TBD. |
-| Language and runtime versions | TBD. |
-| Package manager | TBD. |
-| Database and ORM | TBD. |
-| Authentication and UI libraries | TBD. |
-| AI models, providers and voice pipeline | TBD; subject to research and proof of concept. |
-| Testing tools and CI/CD | TBD. |
-| Source control and work tracking | Git workflow; GitHub Issues & Projects. |
+| Architecture & framework | Modular monolith, single repository; Next.js Full Stack. |
+| Language, runtime & package manager | TypeScript on Bun runtime and Bun package manager (runtime compatibility pending PoC). |
+| Database & ORM | PostgreSQL with Drizzle ORM; physical schema (`DATABASE.md`) and driver/version details `OPEN`. |
+| Authentication | Self-hosted Better Auth; email delivery transport and account/session policies `OPEN`. |
+| API & validation | REST with Next.js Route Handlers and Zod. |
+| Background jobs & realtime | `pg-boss` backed by PostgreSQL; dedicated `ws` WebSocket gateway in the same repository. |
+| UI foundation | shadcn/ui (customized), Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, and selected ElevenLabs UI visual components only (not an AI provider). |
+| Frontend state, forms & editor | Native Next.js fetching (TanStack Query when justified), Zustand, React Hook Form, Tiptap; i18n library `OPEN`. |
+| AI providers & responsibilities | Google Gemini Live (full-duplex Conversation voice), Google Gemini LLM (contextual rubric evaluation and Vocab final feedback), Google Gemini TTS (reviewed Activity question audio; Vocab examples conditional), Microsoft Azure Speech Pronunciation Assessment (acoustic speech evidence), and backend deterministic scoring. Exact model IDs, Azure modes/locale, SDKs and academic rubrics remain `OPEN` / `BLOCKED`. |
+| Object storage & logging | Cloudflare R2 via AWS SDK for JavaScript v3 (persistent assets, generated audio, encrypted backups); Pino for structured redacted logging; temporary student audio storage `OPEN`. |
+| Testing & CI/CD | Playwright for browser E2E, ESLint and Prettier, and GitHub Actions; unit/integration test framework and exact versions `OPEN`. |
+| Hosting & deployment | Single VPS, Cloudflare DNS, Docker Compose, and isolated local/staging/production environments; VPS sizing, reverse proxy, Cloudflare proxy mode and operational configuration `OPEN`. |
+| Source control & work tracking | Git workflow; GitHub Issues & Projects. |
 
-Refer to [Architecture](docs/ARCHITECTURE.md), [AI Architecture](docs/AI_ARCHITECTURE.md) and [Decisions](docs/DECISIONS.md) for approved choices as they become available. Historical technology proposals are not binding defaults.
+Selected technologies are internal baseline decisions, distinct from unresolved package versions, detailed configurations and runtime compatibility verification. Refer to [Architecture](docs/ARCHITECTURE.md), [AI Architecture](docs/AI_ARCHITECTURE.md), [Coding Standards](docs/CODING_STANDARDS.md), [Test Strategy](docs/TEST_STRATEGY.md) and [Decisions](docs/DECISIONS.md) for detailed specifications. Historical technology proposals are not binding defaults.
 
 ## 5. Repository Structure
 
@@ -76,7 +80,7 @@ project-root/
     └── api-spec.yaml
 ```
 
-Application directories, configuration files and scripts will be documented after the framework and technical baseline are established. The YAML placeholders are not yet usable route or API specifications.
+Application directories, configuration files and scripts will be documented after Next.js initialization. [docs/sitemap.yaml](docs/sitemap.yaml) is an established `INTERNAL` information architecture and route specification, whereas [docs/api-spec.yaml](docs/api-spec.yaml), [docs/DATABASE.md](docs/DATABASE.md) and [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md) remain placeholders. Application routing and API implementation have not yet been completed.
 
 ## 6. Getting Started
 
@@ -94,12 +98,12 @@ For developers joining now:
 
 | Operation | Status |
 |---|---|
-| Runtime and package manager installation | Pending stack confirmation. |
-| Dependency installation | Pending application initialization. |
-| Local development and production build | Pending verified project scripts. |
-| Lint, type checking and testing | Pending tooling configuration. |
-| Database migration and seed | Pending database design and tooling. |
-| Deployment | Pending infrastructure configuration and deployment documentation. |
+| Runtime and package manager installation | Bun selected (`INTERNAL`); exact pinned versions and runtime compatibility pending PoC and initialization. |
+| Dependency installation | Stack baseline selected; pending application initialization (`package.json` and lockfile). |
+| Local development and production build | Pending application initialization and verified project scripts. |
+| Lint, type checking and testing | TypeScript, ESLint, Prettier and Playwright selected (`INTERNAL`); unit/integration runner (`OPEN`) and tooling configuration pending initialization. |
+| Database migration and seed | PostgreSQL and Drizzle ORM selected (`INTERNAL`); schema (`DATABASE.md`) and initialization pending. |
+| Deployment | Single VPS and Docker Compose selected (`INTERNAL`); infrastructure configuration and deployment documentation pending. |
 
 Replace these entries with verified prerequisites, commands and expected behavior once they are available. Do not treat placeholder instructions as executable setup steps.
 
@@ -170,6 +174,6 @@ Transfer credentials securely outside the repository and follow the agreed hando
 
 ## 11. Current Status
 
-The documentation baseline exists; application implementation and runtime setup are not claimed complete. The initial academic units, approved rubrics, voice experience, pilot capacity and several data-handling decisions remain open.
+The documentation and internal technical/UI baseline exist; application implementation, Next.js initialization and runtime compatibility verification are not claimed complete. The initial academic units, approved rubrics, transcript/limit policies, pilot capacity and several operational/data-handling decisions remain open.
 
 For current decisions and blockers, consult [Project Context](PROJECT_CONTEXT.md), [Requirements](docs/REQUIREMENTS.md), [Decisions](docs/DECISIONS.md) and the project issue board. This README is a living entry point, not a substitute for those specifications.

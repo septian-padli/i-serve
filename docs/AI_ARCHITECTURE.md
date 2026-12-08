@@ -7,7 +7,7 @@
 
 Define the logical AI architecture for the three independent speaking-practice activities supporting *Beyond the Menu*. This document governs provider responsibilities, evidence flows and assessment processing, not UI component details, physical database schemas, HTTP contracts or new academic rules.
 
-- [Project Context](../PROJECT_CONTEXT.md): scope, authority, privacy and delivery constraints; [Requirements](REQUIREMENTS.md): FR-201–209, FR-301–307, FR-401–405, FR-501–506, FR-601–608, BR-001–006 and NFR-003–007.
+- [Project Context](../PROJECT_CONTEXT.md): scope, authority, privacy and delivery constraints; [Requirements](REQUIREMENTS.md): FR-201–209, FR-301–307, FR-401–405, FR-501–506, FR-601–609, BR-001–006 and NFR-003–007.
 - [Design](DESIGN.md) and [Sitemap](sitemap.yaml): focused practice screens, activity-specific results and existing navigation; [Decisions](DECISIONS.md): rationale and decision history.
 - Academic reference: *iSERVE | CEFR-informed Speaking Assessment Rubric* (`iSERVE_CEFR_Rubric_with_Scoring_Example.docx`), supplied by the researcher. The document describes locally proposed weights and bands that require validation. The team's screenshot analysis identifies the Activity and Vocab rubric gaps; the separate analysis document could not be accessed. Keep private academic originals outside the repository.
 - `INTERNAL` means confirmed by the project lead, subject to applicable joint/team and academic approval. `PROPOSED` means not accepted yet; `OPEN` means undecided; `BLOCKED` means dependent work cannot be finalized. Requirements retain authority over scope. Use synthetic fixtures until real participant processing is authorized.
@@ -23,7 +23,7 @@ Define the logical AI architecture for the three independent speaking-practice a
 | Speech evidence | Microsoft Azure Speech Pronunciation Assessment | Acoustic pronunciation/fluency evidence for all three activities; exact mode and locale are OPEN. |
 | Scoring and persistence | i-serve backend | Validate evidence, enforce approved rules, compute scores and persist authoritative outcomes. |
 
-There are two selected vendors and four service capabilities. Exact API platform (Gemini Developer API or Vertex AI), model IDs, region, SDKs and account/billing configuration are OPEN. ElevenLabs UI is a visual component choice only, not an additional AI provider. The diagram below is a logical design; process boundaries and deployment topology are not yet selected.
+There are two selected vendors and four service capabilities. Exact API platform (Gemini Developer API or Vertex AI), model IDs, region, SDKs and account/billing configuration are OPEN. ElevenLabs UI is a visual component choice only, not an additional AI provider. The diagram below is a logical design; [Architecture](ARCHITECTURE.md) selects a modular monolith with a dedicated `ws` gateway (SYS-01/11), `pg-boss` on PostgreSQL (SYS-09), Zod (SYS-08), Cloudflare R2 for persistent storage (SYS-13) and single-VPS Docker Compose deployment (SYS-19/23), while physical container layout, queue schema, worker concurrency and temporary Student audio storage remain `PROPOSED` or `OPEN`.
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ Conversation and Activity use LLM rubric judgments as inputs to scoring. Vocab s
 | CON-09 | OPEN | Azure assessment mode; compare candidates with Activity during PoC. |
 | CON-10 | INTERNAL | LLM receives transcript, Azure metrics, scenario and rubric; original Student audio only if necessary and permitted. |
 | CON-11 | INTERNAL | Gemini produces six rubric ratings; backend computes the weighted score and estimate under the approved rubric. |
-| CON-12 | INTERNAL | Asynchronous post-session assessment; job technology remains OPEN. |
+| CON-12 | INTERNAL | Asynchronous post-session assessment using pg-boss backed by PostgreSQL (ARCHITECTURE.md SYS-09). |
 | CON-13 | INTERNAL | If evidence is insufficient (NE), withhold overall score and CEFR estimate; retain valid status/feedback subject to policy. |
 | CON-14 | INTERNAL | Attempt session resumption; otherwise record interrupted/failed outcome without false completion. |
 | CON-15 | INTERNAL + OPEN | Configurable models; pin approved configuration for each evaluation period after PoC. Exact models remain OPEN. |
@@ -145,7 +145,7 @@ flowchart TD
 ```
 
 - Use only eligible, published questions from the configured bank; enforce the five-question publication minimum, server-side distinct random selection, stable question/answer pairing and selection snapshot. Repeated sessions can vary when the bank permits; no guarantee of globally unique sets or AI-generated replacement questions.
-- TTS is intended for controlled recitation [G4]. Associate generated audio and review state with the exact question text/version and voice/model configuration. A changed text invalidates the old approval; a regenerated asset must be reviewed before use. Storage location, file format, voice, accent, pace and version invalidation implementation remain OPEN. Treat this as part of content preparation, not a separate learning feature.
+- TTS is intended for controlled recitation [G4]. Associate generated audio and review state with the exact question text/version and voice/model configuration. A changed text invalidates the old approval; a regenerated asset must be reviewed before use. Cloudflare R2 is the selected persistent object storage service for generated question audio (ARCHITECTURE.md §7, SYS-13); object layout, access policy, file format, voice, accent, pace and version invalidation implementation remain OPEN. Treat this as part of content preparation, not a separate learning feature.
 - Collect Student audio separately per question. Validate submissions before advancing progress; retain authorized evidence only for necessary processing. Do not determine replay, text visibility, re-recording, recording controls or answer limits until the relevant policy is established.
 - Azure supplies speech metrics and recognized-text evidence where supported. Exact transcription approach, processing timing, segmentation and assessment mode are OPEN. Do not use reference answer points as mandatory verbatim pronunciation text. Allow semantically equivalent responses under the approved rubric.
 - Final assessment occurs only after five valid answers. Provide the LLM all question versions, reference points, attributed answer evidence, speech metrics and the approved Activity rubric. Assess the session as a whole, not five separately graded answers averaged without authorization. Preserve answer-level evidence linkage. No scored successful result for an incomplete/failed session unless a separately approved policy explicitly permits it.
@@ -205,7 +205,7 @@ flowchart TD
 
 ## 6. Shared Assessment and Scoring Contract
 
-**INTERNAL:** provider outputs are evidence or judgments; backend validates and computes deterministic academic results. Assessment is versioned per activity; no combined unit score. **PROPOSED:** normalized output contract with activity/session ID, rubric version, criterion ID, rating or evidence status, supporting turn/answer/item references, feedback, speech metric provenance and quality indicators. Validate structured output against a schema and domain constraints [G5–G6]. Exact schema belongs to API/data specifications; no validation library is selected.
+**INTERNAL:** provider outputs are evidence or judgments; backend validates and computes deterministic academic results. Assessment is versioned per activity; no combined unit score. **PROPOSED:** normalized output contract with activity/session ID, rubric version, criterion ID, rating or evidence status, supporting turn/answer/item references, feedback, speech metric provenance and quality indicators. Validate structured output with Zod (ARCHITECTURE.md SYS-08) against schema and domain constraints [G5–G6]; exact API/data schemas belong to api-spec.yaml and DATABASE.md.
 
 ### 6.1 Conversation Rubric Formula (supplied academic reference)
 
@@ -239,7 +239,7 @@ stateDiagram-v2
     Failed --> [*]
 ```
 
-`PROPOSED` conceptual state model, not a database enum: track interaction state separately from assessment state (`pending`, `processing`, `completed`, `withheld`, `failed`, `not_applicable`). Vocab item evaluation is immediate during Active; final feedback is tracked separately from its completed score. Conversation/Activity final evaluation is asynchronous after interaction ends. Exact state transitions, job durability, incomplete outcome policies, and retry budgets remain OPEN.
+`PROPOSED` conceptual state model, not a database enum: track interaction state separately from assessment state (`pending`, `processing`, `completed`, `withheld`, `failed`, `not_applicable`). Vocab item evaluation is immediate during Active; final feedback is tracked separately from its completed score. Conversation/Activity final evaluation is asynchronous after interaction ends, using `pg-boss` on PostgreSQL (ARCHITECTURE.md SYS-09). Exact state transitions, queue schema, worker concurrency, incomplete outcome policies and retry budgets remain OPEN.
 
 - Backend owns session identity, authorization, eligible content, version snapshots, timestamps, submission sequence and terminal transitions. Propose idempotent creation/finalization, answer/item submission keys, duplicate-job protection and concurrency checks; no second final result on retry. Do not trust client-supplied scores or provider responses submitted by an untrusted browser as authoritative without verification.
 - Conversation uses backend WebSocket proxy. Provider connection/session limits and resumption support are model-dependent [G1–G3]; use authorized resumption where viable, detect gaps, and prevent duplicated audio/turns. Do not promise seamless recovery. Activity retains submitted evidence only within valid session lifetime; Vocab retains authorized completed item outcomes. Resume neither feature if policy or evidence expiry forbids it.
@@ -265,7 +265,7 @@ stateDiagram-v2
 | Usage / operational metadata | PROPOSED: minimal request IDs, timings, provider/model, units consumed, outcome and cost metadata; no raw speech or transcript logging. |
 | Credentials / resumption handles | Restricted server-side secrets or short-lived session artifacts; never in public code, URLs, results or diagnostic logs. |
 
-- Server-side authorization and ownership checks are mandatory for protected sessions, provider access, results and Lecturer monitoring. Client-owned service accounts and least-privilege access remain the baseline. `PROPOSED`: transport encryption, restricted temporary storage with expiry/sweeper, input size/rate checks and removal from backups, traces, crash dumps and diagnostic exports. Exact storage/TTL, retention/deletion, threat model and consent remain OPEN; verify deletion for crash/retry paths.
+- Server-side authorization and ownership checks are mandatory for protected sessions, provider access, results and Lecturer monitoring. Client-owned service accounts and least-privilege access remain the baseline. `PROPOSED`: transport encryption, restricted temporary storage with expiry/sweeper, input size/rate checks and removal from backups, traces, crash dumps and diagnostic exports. Temporary Student audio storage mechanism (ARCHITECTURE.md SYS-12; do not assume R2), exact TTL, retention/deletion, threat model and consent remain OPEN; verify deletion for crash/retry paths.
 - Provider handling is separate from application deletion: Gemini Developer API paid terms exclude product-improvement use of prompts/responses but permit limited safety logging; unpaid terms differ [G7]. Azure's speech privacy documentation states no retention for pronunciation assessment [M2]. Verify selected account/tier/region, logging, optional file upload/cleanup, subprocessors/data transfer and applicable consent before real data. Do not infer zero retention or academic approval from provider capability. Use approved synthetic/nonparticipant evidence for PoC until authorized.
 
 ## 10. Cost Controls and Operational Observability (`PROPOSED`)
@@ -287,7 +287,7 @@ stateDiagram-v2
 | Speech processing | OPEN / Team + researcher | Azure modes for all features, locale, Activity processing timing, recording modes, Vocab audio connection, evidence segmentation and STT validation. |
 | Model/provider configuration | OPEN / Team | Model candidates, Google API platform, region, SDKs, TTS voice/pace and pinned versions; quality/cost/privacy PoC (O-11/12). |
 | Privacy, evidence/export and consent | OPEN / Researcher + team | Transcript persistence, exact retention, consent, provider terms, feedback language, CSV granularity and approved evidence fields (O-07/08/12). |
-| Capacity and infrastructure | OPEN / Team | Pilot size, browser matrix, latency targets, usage/credit, queue, temporary storage, WebSocket hosting and reliability (O-10/11). |
+| Capacity and infrastructure | OPEN / Team | Pilot size, browser matrix, latency targets, usage/credit, temporary Student audio storage (SYS-12), reverse proxy/Cloudflare proxy mode (SYS-20–21) and reliability/recovery configuration (O-10/11); `pg-boss` on PostgreSQL (SYS-09), dedicated `ws` gateway (SYS-11) and single-VPS Docker Compose (SYS-19/23) are INTERNAL. |
 
 ## 12. Proof of Concept and Release Gates
 
