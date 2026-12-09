@@ -1,5 +1,7 @@
 # Validation Report — 2026-12-09
 
+> **Historical specification-phase snapshot (2026-12-09).** This report records contract validation performed before application implementation. Its `NOT RUN` rows describe that phase only; implementation-dependent checks were later executed at G0 revision `41de28cf1396fcd69fe8d60821440186486847dc5b4ea0328cb14abb14773368` on a disposable database: `contracts:test` (196), `db:test` (42), `auth:test` (19) and `test:integration` (17). Original rows are retained unchanged as historical evidence. This report does not claim a remote CI run.
+
 ## Executed checks
 
 ```text
