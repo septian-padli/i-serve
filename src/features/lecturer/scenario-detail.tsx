@@ -7,9 +7,9 @@ import { Plus, Trash2 } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { createEmptyLecturerScenarioConfig } from '@/features/prototype/lecturer-config';
+import { useLecturerScenarioConfig } from '@/features/prototype/lecturer-hooks';
 import {
   evaluateScenarioReadiness,
-  useLecturerScenarioConfig,
   usePrototypeActions,
   useScenario,
   useSessions,

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   LECTURER_EMAIL,
+  LECTURER_NAME,
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
@@ -118,7 +119,7 @@ const STUDENT_ID: RouteCase[] = [
 ];
 
 const LECTURER_EN: RouteCase[] = [
-  { path: '/admin', heading: 'Signed in as QA T Lecturer' },
+  { path: '/admin', heading: `Signed in as ${LECTURER_NAME}` },
   { path: '/admin/learning', heading: 'Learning Management' },
   { path: '/admin/learning/create', heading: 'Create Unit' },
   { path: '/admin/learning/telephone-courtesy', heading: 'Telephone Courtesy' },
@@ -141,7 +142,7 @@ const LECTURER_EN: RouteCase[] = [
 ];
 
 const LECTURER_ID: RouteCase[] = [
-  { path: '/admin?locale=id', heading: 'Masuk sebagai QA T Lecturer' },
+  { path: '/admin?locale=id', heading: `Masuk sebagai ${LECTURER_NAME}` },
   { path: '/admin/learning?locale=id', heading: 'Pengelolaan Pembelajaran' },
   { path: '/admin/learning/create?locale=id', heading: 'Buat Unit' },
   {
