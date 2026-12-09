@@ -148,10 +148,7 @@ async function callAuthRaw(
 }
 
 /** Builds an ASCII JSON body padded to an exact byte length. */
-function jsonBodyOfSize(
-  base: Record<string, string>,
-  size: number,
-): string {
+function jsonBodyOfSize(base: Record<string, string>, size: number): string {
   const empty = JSON.stringify({ ...base, pad: '' });
   const body = JSON.stringify({
     ...base,
@@ -161,6 +158,50 @@ function jsonBodyOfSize(
     throw new Error('jsonBodyOfSize produced an unexpected byte length');
   }
   return body;
+}
+
+function streamedRequest(
+  path: string,
+  body: ReadableStream<Uint8Array>,
+  headers: Record<string, string>,
+): Request {
+  return new Request(`${BASE_URL}/api/auth${path}`, {
+    method: 'POST',
+    headers: {
+      origin: BASE_URL,
+      'content-type': 'application/json',
+      ...headers,
+    },
+    body,
+    duplex: 'half',
+  } as RequestInit);
+}
+
+/** Infinite-looking JSON stream that counts bytes actually pulled. */
+function countingJsonStream(email: string) {
+  const encoder = new TextEncoder();
+  let started = false;
+  let pulled = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (pulled > 1024 * 1024) {
+          controller.close();
+          return;
+        }
+        const chunk = started
+          ? new Uint8Array(8192).fill(0x78)
+          : encoder.encode(
+              `{"email":"${email}","password":"${password}","name":"Body Cap Stream","pad":"`,
+            );
+        started = true;
+        pulled += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { stream, pulled: () => pulled };
 }
 
 beforeAll(async () => {
@@ -210,19 +251,39 @@ describe('auth configuration', () => {
 describe('auth request body transport cap', () => {
   const limit = 64 * 1024;
 
-  test('accepts a body of exactly 64 KiB', async () => {
+  test('accepts exactly 64 KiB with a truthful length', async () => {
     const body = jsonBodyOfSize({}, limit);
-    const response = await callAuthRaw('/sign-out', body);
+    const response = await callAuthRaw('/sign-out', body, (request) => {
+      request.headers.set('content-length', String(limit));
+    });
     expect(response.status).toBe(200);
   });
 
-  test('rejects a 64 KiB + 1 sign-up with 413 before user creation', async () => {
+  test('accepts exactly 64 KiB without a declared length', async () => {
+    const body = jsonBodyOfSize({}, limit);
+    const response = await callAuthRaw('/sign-out', body, (request) => {
+      request.headers.delete('content-length');
+    });
+    expect(response.status).toBe(200);
+  });
+
+  test('accepts a small body without a declared length', async () => {
+    const body = JSON.stringify({});
+    const response = await callAuthRaw('/sign-out', body, (request) => {
+      request.headers.delete('content-length');
+    });
+    expect(response.status).toBe(200);
+  });
+
+  test('rejects a truthful 64 KiB + 1 sign-up before user creation', async () => {
     const email = `cap-over.${Date.now()}@example.test`;
     const body = jsonBodyOfSize(
       { email, password, name: 'Body Cap Student' },
       limit + 1,
     );
-    const response = await callAuthRaw('/sign-up/email', body);
+    const response = await callAuthRaw('/sign-up/email', body, (request) => {
+      request.headers.set('content-length', String(limit + 1));
+    });
     expect(response.status).toBe(413);
     expect(response.headers.get('content-type')).toBe(
       'application/problem+json',
@@ -241,7 +302,50 @@ describe('auth request body transport cap', () => {
     expect(users).toHaveLength(0);
   });
 
-  test('rejects a 64 KiB + 1 sign-in with 413 and no new session', async () => {
+  test('rejects an over-cap sign-up that declares a small length', async () => {
+    const email = `cap-mislead.${Date.now()}@example.test`;
+    const body = jsonBodyOfSize(
+      { email, password, name: 'Body Cap Student' },
+      limit + 1,
+    );
+    const response = await callAuthRaw('/sign-up/email', body, (request) => {
+      request.headers.set('content-length', '10');
+    });
+    expect(response.status).toBe(413);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('PAYLOAD_TOO_LARGE');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('rejects an over-cap sign-in that declares a small length', async () => {
+    const email = `cap-mislead-signin.${Date.now()}@example.test`;
+    const { id } = await insertAuthUser(email, 'Body Cap Student');
+    const db = auth.getAuthDb();
+    const before = await db
+      .select()
+      .from(schema.authSessions)
+      .where(eq(schema.authSessions.userId, id));
+
+    const body = jsonBodyOfSize({ email, password }, limit + 1);
+    const response = await callAuthRaw('/sign-in/email', body, (request) => {
+      request.headers.set('content-length', '10');
+    });
+    expect(response.status).toBe(413);
+
+    const after = await db
+      .select()
+      .from(schema.authSessions)
+      .where(eq(schema.authSessions.userId, id));
+    expect(after).toHaveLength(before.length);
+  });
+
+  test('rejects an over-cap sign-in with 413 and no new session', async () => {
     const email = `cap-signin.${Date.now()}@example.test`;
     const { id } = await insertAuthUser(email, 'Body Cap Student');
     const db = auth.getAuthDb();
@@ -282,6 +386,28 @@ describe('auth request body transport cap', () => {
     expect(users).toHaveLength(0);
   });
 
+  test('bounds reads and cancels an over-cap stream', async () => {
+    const email = `cap-stream.${Date.now()}@example.test`;
+    const counted = countingJsonStream(email);
+    const response = await authRoute.POST(
+      streamedRequest('/sign-up/email', counted.stream, {
+        'content-length': '10',
+      }),
+    );
+    expect(response.status).toBe(413);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('PAYLOAD_TOO_LARGE');
+    // One 8 KiB chunk and the request prefix may be prefetched before cancel.
+    expect(counted.pulled()).toBeLessThanOrEqual(limit + 2 * 8192);
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
   test('rejects a malformed content length safely', async () => {
     const email = `cap-malformed.${Date.now()}@example.test`;
     const body = JSON.stringify({
@@ -302,6 +428,20 @@ describe('auth request body transport cap', () => {
       .from(schema.users)
       .where(eq(schema.users.email, email));
     expect(users).toHaveLength(0);
+  });
+
+  test('rejects an unreadable body safely', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('body stream failed'));
+      },
+    });
+    const response = await authRoute.POST(
+      streamedRequest('/sign-up/email', body, { 'content-length': '10' }),
+    );
+    expect(response.status).toBe(400);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('VALIDATION_FAILED');
   });
 });
 
@@ -336,7 +476,11 @@ describe('student registration and canonical profile', () => {
     expect(profile.role).toBe('student');
     expect(profile.status).toBe('active');
     expect(profile.slug).toMatch(/^usr-[A-Za-z0-9_-]{22,}$/);
-    expect(profiles.isUuidV7(profile.id)).toBe(true);
+    expect(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        profile.id,
+      ),
+    ).toBe(true);
 
     const profilesForUser = await db
       .select()
