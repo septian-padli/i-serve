@@ -10,6 +10,7 @@ import {
   formatUtcTimestamp,
 } from '@/features/dashboard/dashboard-shared';
 import {
+  toSessionSummary,
   usePrototypeActions,
   useSessions,
   useUsers,
@@ -126,27 +127,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       cell: (session) => (
         <SessionOutcomeDisplay
           locale={locale}
-          summary={{
-            status: {
-              sessionSlug: session.canonicalSlug,
-              activityType: session.activityType,
-              interactionStatus: session.interactionStatus,
-              endReason: session.endReason,
-              assessmentStatus: session.assessmentStatus,
-              feedbackStatus: session.feedbackStatus,
-              stateRevision: session.stateRevision,
-              startedAt: session.startedAt,
-              endedAt: session.endedAt,
-              createdAt: session.createdAt,
-              updatedAt: session.updatedAt,
-              pollAfterMs: session.pollAfterMs,
-            },
-            unitSlug: session.unitSlug,
-            scenarioSlug: session.scenarioSlug,
-            unitTitle: session.unitTitle,
-            scenarioTitle: session.scenarioTitle,
-            finalScore: session.finalScore,
-          }}
+          summary={toSessionSummary(session)}
         />
       ),
     },

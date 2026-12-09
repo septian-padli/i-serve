@@ -15,9 +15,18 @@ const SESSION_REFRESH_SECONDS = 60 * 60 * 24;
 
 export type AuthService = Auth<BetterAuthOptions>;
 
+/**
+ * Secure cookies follow the parsed auth URL scheme. The environment schema
+ * rejects URLs that neither `http:` nor `https:`, so an invalid value never
+ * reaches here.
+ */
+export function isSecureAuthUrl(value: string): boolean {
+  return new URL(value).protocol === 'https:';
+}
+
 function createAuth(): AuthService {
   const environment = getServerEnvironment();
-  const secureCookies = environment.BETTER_AUTH_URL.startsWith('https://');
+  const secureCookies = isSecureAuthUrl(environment.BETTER_AUTH_URL);
 
   const options: BetterAuthOptions = {
     baseURL: environment.BETTER_AUTH_URL,

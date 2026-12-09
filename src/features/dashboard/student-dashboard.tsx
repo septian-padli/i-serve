@@ -7,7 +7,12 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
-import { toUnitPublic, usePrototype } from '@/features/prototype';
+import { summarizeSessions } from '@/features/student/student-helpers';
+import {
+  toSessionSummary,
+  toUnitPublic,
+  usePrototype,
+} from '@/features/prototype';
 import {
   DemoNotice,
   EmptyState,
@@ -31,9 +36,7 @@ import {
   type ActivityType,
   type DashboardIdentity,
   type DashboardState,
-  type SessionSummary,
   type StatisticsView,
-  type StudentDashboardData,
   type SyntheticStudentActivitySummary,
 } from './types';
 
@@ -41,7 +44,6 @@ export interface StudentDashboardProps {
   profile?: DashboardIdentity;
   identity?: DashboardIdentity;
   locale?: UiLocale;
-  data?: StudentDashboardData | null;
   state?: DashboardState;
   isLoading?: boolean;
   error?: string | null;
@@ -67,7 +69,6 @@ export function StudentDashboard({
   profile,
   identity,
   locale = 'en',
-  data,
   state = 'ready',
   isLoading = false,
   error = null,
@@ -92,7 +93,7 @@ export function StudentDashboard({
       ? 'loading'
       : error
         ? 'error'
-        : state === 'empty' || data === null
+        : state === 'empty'
           ? 'empty'
           : state;
 
@@ -132,38 +133,25 @@ export function StudentDashboard({
   );
 
   const liveOverallMetrics = React.useMemo(() => {
-    const total = ownSessions.length;
-    const scored = ownSessions.filter(
-      (session) =>
-        session.assessmentStatus === 'completed' && session.finalScore !== null,
-    ).length;
-    const withoutScore = Math.max(0, total - scored);
-    const pending = ownSessions.filter(
-      (session) =>
-        session.assessmentStatus === 'pending' ||
-        session.assessmentStatus === 'processing',
-    ).length;
-    const withheld = ownSessions.filter(
-      (session) => session.assessmentStatus === 'withheld',
-    ).length;
-    const failedOrCancelled = ownSessions.filter(
-      (session) =>
-        session.interactionStatus === 'failed' ||
-        session.interactionStatus === 'cancelled',
-    ).length;
-
+    const stats = summarizeSessions(ownSessions);
     return [
-      { label: copy.common.totalSessionsLabel, value: String(total) },
-      { label: copy.common.scoredSessionsLabel, value: String(scored) },
+      { label: copy.common.totalSessionsLabel, value: String(stats.total) },
+      { label: copy.common.scoredSessionsLabel, value: String(stats.scored) },
       {
         label: copy.common.nonScoredSessionsLabel,
-        value: String(withoutScore),
+        value: String(stats.withoutScore),
       },
-      { label: copy.common.pendingSessionsLabel, value: String(pending) },
-      { label: copy.common.withheldSessionsLabel, value: String(withheld) },
+      {
+        label: copy.common.pendingSessionsLabel,
+        value: String(stats.pending),
+      },
+      {
+        label: copy.common.withheldSessionsLabel,
+        value: String(stats.withheld),
+      },
       {
         label: copy.common.failedOrCancelledLabel,
-        value: String(failedOrCancelled),
+        value: String(stats.failedOrCancelled),
       },
     ];
   }, [copy.common, ownSessions]);
@@ -171,8 +159,6 @@ export function StudentDashboard({
   const liveActivitySummaries = React.useMemo<
     readonly SyntheticStudentActivitySummary[]
   >(() => {
-    if (data) return data.activityStatistics;
-
     return ACTIVITY_ORDER.map((activityType) => {
       const matching = ownSessions.filter(
         (session) => session.activityType === activityType,
@@ -241,45 +227,14 @@ export function StudentDashboard({
         },
       };
     });
-  }, [
-    data,
-    ownSessions,
-    prototypeState.activeUserSlug,
-    prototypeState.statistics,
-  ]);
+  }, [ownSessions, prototypeState.activeUserSlug, prototypeState.statistics]);
 
   const recentRows = React.useMemo(() => {
-    if (data) {
-      return data.recentActivities.map((summary) => ({
-        routeSlug: summary.status.sessionSlug,
-        summary,
-      }));
-    }
     return ownSessions.slice(0, 5).map((session) => {
-      const summary: SessionSummary = {
-        status: {
-          sessionSlug: session.canonicalSlug,
-          activityType: session.activityType,
-          interactionStatus: session.interactionStatus,
-          endReason: session.endReason,
-          assessmentStatus: session.assessmentStatus,
-          feedbackStatus: session.feedbackStatus,
-          stateRevision: session.stateRevision,
-          startedAt: session.startedAt,
-          endedAt: session.endedAt,
-          createdAt: session.createdAt,
-          updatedAt: session.updatedAt,
-          pollAfterMs: session.pollAfterMs,
-        },
-        unitSlug: session.unitSlug,
-        scenarioSlug: session.scenarioSlug,
-        unitTitle: session.unitTitle,
-        scenarioTitle: session.scenarioTitle,
-        finalScore: session.finalScore,
-      };
+      const summary = toSessionSummary(session);
       return { routeSlug: session.slug, summary };
     });
-  }, [data, ownSessions]);
+  }, [ownSessions]);
 
   const canOpenLearning = availableSet.has('/app/learning');
   const canOpenHistory = availableSet.has('/app/history');

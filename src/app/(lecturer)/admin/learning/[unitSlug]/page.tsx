@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
 import { UnitDetail } from '@/features/lecturer/unit-detail';
+
+export const metadata: Metadata = {
+  title: 'Lecturer unit',
+};
 
 export const dynamic = 'force-dynamic';
 

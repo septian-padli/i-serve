@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  readFileSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 
 const NEXT_DIR = resolve(process.cwd(), '.next');
 const STATIC_CHUNKS = join(NEXT_DIR, 'static', 'chunks');
+const APP_DIR = join(NEXT_DIR, 'server', 'app');
+const SOURCE_APP_DIR = resolve(process.cwd(), 'src', 'app');
 
 const LECTURER_ONLY_TOKENS = [
   'createInitialLecturerScenarioConfigs',
@@ -18,6 +26,32 @@ const LECTURER_ONLY_TOKENS = [
   'expectedPoints',
 ];
 
+const EDITOR_MARKER = 'prosemirror-view';
+const LECTURER_SHELL_MARKER = 'w-[4.5rem]';
+// `max-w-36 truncate` appears in both shells, so the Student header class string
+// is the marker that can actually prove StudentShell is absent from Lecturer chunks.
+const STUDENT_SHELL_MARKER =
+  'mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5';
+
+/** Routes that mount the rich-text editor; `prosemirror-view` is valid there. */
+const EDITOR_MANIFEST_SUFFIXES = [
+  join('admin', 'learning', 'create', 'page_client-reference-manifest.js'),
+  join('admin', 'learning', '[unitSlug]', 'page_client-reference-manifest.js'),
+  join(
+    'admin',
+    'learning',
+    '[unitSlug]',
+    'scenarios',
+    '[scenarioSlug]',
+    'page_client-reference-manifest.js',
+  ),
+];
+
+interface ChunkSource {
+  readonly name: string;
+  readonly source: string;
+}
+
 function collectFiles(directory: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(directory)) {
@@ -31,12 +65,20 @@ function collectFiles(directory: string): string[] {
   return files;
 }
 
-function studentClientReferenceManifests(): string[] {
-  const appDir = join(NEXT_DIR, 'server', 'app');
-  return collectFiles(appDir).filter(
+/** Expected page count from the route tree, not a hard-coded number. */
+function sourcePageCount(segment: '(student)' | '(lecturer)'): number {
+  return collectFiles(join(SOURCE_APP_DIR, segment)).filter((file) =>
+    file.endsWith(`${sep}page.tsx`),
+  ).length;
+}
+
+function clientReferenceManifests(
+  segment: '(student)' | '(lecturer)',
+): string[] {
+  return collectFiles(APP_DIR).filter(
     (file) =>
       file.endsWith('page_client-reference-manifest.js') &&
-      file.includes(`${join('app', '(student)')}`),
+      file.includes(join('app', segment)),
   );
 }
 
@@ -51,36 +93,131 @@ function clientChunkNamesFromManifest(source: string): string[] {
   return [...names].filter((name) => name.length > 0);
 }
 
-test('Student production client manifests exclude Lecturer-only configuration and answers', () => {
-  const manifests = studentClientReferenceManifests();
-  expect(manifests.length, 'Student route client-reference manifests').toBe(9);
-
-  const chunkNames = new Set<string>();
+function chunkNamesFor(manifests: string[]): Set<string> {
+  const names = new Set<string>();
   for (const manifest of manifests) {
     for (const name of clientChunkNamesFromManifest(
       readFileSync(manifest, 'utf8'),
     )) {
-      chunkNames.add(name);
+      names.add(name);
     }
   }
-  expect(chunkNames.size).toBeGreaterThan(0);
+  return names;
+}
 
-  const loadedChunks: string[] = [];
-  for (const name of chunkNames) {
+function readChunkSources(
+  names: Iterable<string>,
+  scope: string,
+): ChunkSource[] {
+  const chunks: ChunkSource[] = [];
+  for (const name of names) {
     const path = join(STATIC_CHUNKS, name);
-    let source: string;
     try {
-      source = readFileSync(path, 'utf8');
+      chunks.push({ name, source: readFileSync(path, 'utf8') });
     } catch {
-      throw new Error(`Student manifest references a missing chunk: ${path}`);
-    }
-    loadedChunks.push(path);
-    for (const token of LECTURER_ONLY_TOKENS) {
-      expect(
-        source.includes(token),
-        `${name} exposes Lecturer-only token "${token}" to Student clients`,
-      ).toBe(false);
+      throw new Error(`${scope} manifest references a missing chunk: ${path}`);
     }
   }
-  expect(loadedChunks.length).toBe(chunkNames.size);
+  return chunks;
+}
+
+function chunksContaining(chunks: ChunkSource[], token: string): string[] {
+  return chunks
+    .filter((chunk) => chunk.source.includes(token))
+    .map((chunk) => chunk.name);
+}
+
+function assertChunksExclude(
+  chunks: ChunkSource[],
+  token: string,
+  scope: string,
+): void {
+  expect(
+    chunksContaining(chunks, token),
+    `${scope} chunks must not expose "${token}"`,
+  ).toEqual([]);
+}
+
+function isEditorManifest(manifest: string): boolean {
+  return EDITOR_MANIFEST_SUFFIXES.some((suffix) => manifest.endsWith(suffix));
+}
+
+test('Student production client manifests exclude Lecturer-only configuration and answers', () => {
+  const manifests = clientReferenceManifests('(student)');
+  expect(manifests.length, 'Student route client-reference manifests').toBe(
+    sourcePageCount('(student)'),
+  );
+
+  const chunks = readChunkSources(chunkNamesFor(manifests), 'Student');
+  expect(chunks.length).toBeGreaterThan(0);
+
+  for (const token of LECTURER_ONLY_TOKENS) {
+    assertChunksExclude(chunks, token, 'Student');
+  }
+  assertChunksExclude(chunks, EDITOR_MARKER, 'Student');
+  assertChunksExclude(chunks, LECTURER_SHELL_MARKER, 'Student');
+  expect(
+    chunksContaining(chunks, STUDENT_SHELL_MARKER).length,
+    'Student chunks should carry the Student shell marker so the cross-role check is meaningful',
+  ).toBeGreaterThan(0);
+});
+
+test('Lecturer production client manifests keep Student shell and editor code out of non-editor routes', () => {
+  const manifests = clientReferenceManifests('(lecturer)');
+  expect(manifests.length, 'Lecturer route client-reference manifests').toBe(
+    sourcePageCount('(lecturer)'),
+  );
+
+  const lecturerChunks = readChunkSources(chunkNamesFor(manifests), 'Lecturer');
+  expect(lecturerChunks.length).toBeGreaterThan(0);
+  assertChunksExclude(lecturerChunks, STUDENT_SHELL_MARKER, 'Lecturer');
+  expect(
+    chunksContaining(lecturerChunks, LECTURER_SHELL_MARKER).length,
+    'Lecturer chunks should carry the Lecturer shell marker so the cross-role check is meaningful',
+  ).toBeGreaterThan(0);
+
+  const editorChunkNames = new Set<string>();
+  const nonEditorChunkNames = new Set<string>();
+  for (const manifest of manifests) {
+    const target = isEditorManifest(manifest)
+      ? editorChunkNames
+      : nonEditorChunkNames;
+    for (const name of clientChunkNamesFromManifest(
+      readFileSync(manifest, 'utf8'),
+    )) {
+      target.add(name);
+    }
+  }
+
+  const nonEditorChunks = readChunkSources(
+    nonEditorChunkNames,
+    'Non-editor Lecturer',
+  );
+  const editorChunks = readChunkSources(editorChunkNames, 'Editor Lecturer');
+  assertChunksExclude(nonEditorChunks, EDITOR_MARKER, 'Non-editor Lecturer');
+  expect(
+    chunksContaining(editorChunks, EDITOR_MARKER).length,
+    'Editor routes should carry the editor marker so the separation check is meaningful',
+  ).toBeGreaterThan(0);
+});
+
+test('Bundle guard catches a deliberately injected cross-role marker', () => {
+  const probeName = '__r07-marker-probe.js';
+  const probePath = join(STATIC_CHUNKS, probeName);
+  writeFileSync(
+    probePath,
+    `const marker = ${JSON.stringify(LECTURER_SHELL_MARKER)};`,
+  );
+  try {
+    const probeChunks = readChunkSources([probeName], 'Probe');
+    expect(() =>
+      assertChunksExclude(probeChunks, LECTURER_SHELL_MARKER, 'Probe'),
+    ).toThrow();
+  } finally {
+    try {
+      unlinkSync(probePath);
+    } catch {
+      // The probe file may already be gone; nothing else to clean up.
+    }
+  }
 });

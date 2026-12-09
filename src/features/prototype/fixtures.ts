@@ -1,3 +1,4 @@
+import { toSessionSummary } from './adapters';
 import type {
   PrototypeActivityType,
   PrototypeAssessment,
@@ -8,7 +9,6 @@ import type {
   PrototypeResult,
   PrototypeScenario,
   PrototypeSession,
-  PrototypeSessionSummary,
   PrototypeStatistics,
   PrototypeStatisticsView,
   PrototypeUnit,
@@ -462,30 +462,6 @@ function findSession(slug: string): PrototypeSession {
   return session;
 }
 
-function toSummary(session: PrototypeSession): PrototypeSessionSummary {
-  return {
-    status: {
-      sessionSlug: session.canonicalSlug,
-      activityType: session.activityType,
-      interactionStatus: session.interactionStatus,
-      endReason: session.endReason,
-      assessmentStatus: session.assessmentStatus,
-      feedbackStatus: session.feedbackStatus,
-      stateRevision: session.stateRevision,
-      startedAt: session.startedAt,
-      endedAt: session.endedAt,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      pollAfterMs: session.pollAfterMs,
-    },
-    unitSlug: session.unitSlug,
-    scenarioSlug: session.scenarioSlug,
-    unitTitle: session.unitTitle,
-    scenarioTitle: session.scenarioTitle,
-    finalScore: session.finalScore,
-  };
-}
-
 function completedAssessment(
   finalScore: string,
   feedback: string,
@@ -563,7 +539,7 @@ function resultFor(
   return {
     meta: fixtureMeta(`result-${sessionSlug}`),
     sessionSlug,
-    summary: toSummary(session),
+    summary: toSessionSummary(session),
     versions: VERSION_PINS,
     assessment,
     speechMetrics: [],

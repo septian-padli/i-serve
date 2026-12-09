@@ -1,3 +1,4 @@
+import { DEFAULT_UI_LOCALE, isUiLocale } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 
 export type PageSearchParams = Promise<
@@ -8,7 +9,7 @@ export function resolveLocale(
   value: string | string[] | undefined,
   preferred?: UiLocale | null,
 ): UiLocale {
-  return value === 'id' || value === 'en' ? value : (preferred ?? 'en');
+  return isUiLocale(value) ? value : (preferred ?? DEFAULT_UI_LOCALE);
 }
 
 export function localeHref(path: string, locale: UiLocale): string {

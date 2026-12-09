@@ -7,7 +7,6 @@ import {
   countDistinctEligibleQuestions,
   usePrototypeActions,
   type PrototypeActivityQuestion,
-  type PrototypeAudioPreviewStatus,
   type PrototypeLecturerQuestionDetail,
   type PrototypeLecturerScenarioConfig,
   type PrototypeScenario,
@@ -24,20 +23,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
-
-const AUDIO_CYCLE: readonly PrototypeAudioPreviewStatus[] = [
-  'not_generated',
-  'pending',
-  'ready',
-  'failed',
-];
-
-function nextAudioStatus(
-  current: PrototypeAudioPreviewStatus,
-): PrototypeAudioPreviewStatus {
-  const idx = AUDIO_CYCLE.indexOf(current);
-  return AUDIO_CYCLE[(idx + 1) % AUDIO_CYCLE.length] ?? 'not_generated';
-}
+import { nextAudioStatus } from './shared';
 
 export function ScenarioActivityTab({
   scenario,

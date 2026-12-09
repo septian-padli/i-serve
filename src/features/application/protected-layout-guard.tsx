@@ -18,8 +18,15 @@ export async function ProtectedRoleGuard({
 }) {
   const result = await requireRoleForRequest(role);
   if (!result.ok) {
-    if (result.failure.status === 401) redirect(localeHref('/login', 'en'));
-    return <ProtectedAccessDenied locale="en" status={result.failure.status} />;
+    const locale = result.failure.preferredLocale ?? 'en';
+    if (result.failure.status === 401) redirect(localeHref('/login', locale));
+    return (
+      <ProtectedAccessDenied
+        locale={locale}
+        status={result.failure.status}
+        actualRole={result.failure.actualRole}
+      />
+    );
   }
   return children(result.identity.profile);
 }

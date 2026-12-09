@@ -52,7 +52,6 @@ export {
   RichTextContent,
   type RichTextContentProps,
 } from './rich-text-content';
-export { RichTextEditor, type RichTextEditorProps } from './rich-text-editor';
 export { Tabs, type TabsProps, type TabItem } from './tabs';
 export { ResponsiveNav, type ResponsiveNavProps } from './responsive-nav';
 export {

@@ -226,7 +226,7 @@ export function VocabFocusPractice({
 
   return (
     <PracticeFrame
-      title={scenario.title}
+      title={copy.common.activityNames.vocab_focus}
       subtitle={unit.title}
       progressLabel={copy.vocab.progressLabel(completedCount, items.length)}
       locale={locale}

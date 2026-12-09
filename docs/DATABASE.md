@@ -274,8 +274,8 @@ Better Auth verification/reset challenges. **Ownership: Better Auth (illustrativ
 | `identifier` | `text` | NN | none | Library challenge identifier. |
 | `value` | `text` | NN | none | Sensitive challenge value managed by library. |
 | `expires_at` | `timestamptz` | NN | none | Expiry. |
-| `created_at` | `timestamptz` | N | library | Creation time, generator decides nullability. |
-| `updated_at` | `timestamptz` | N | library | Modification time, generator decides nullability. |
+| `created_at` | `timestamptz` | NN | library | Creation time, library default. |
+| `updated_at` | `timestamptz` | NN | library | Modification time, library default. |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -681,7 +681,7 @@ Versioned common settings for all activity types. **Ownership: application.**
 
 **Row checks:** version_no > 0; valid activity type; training_parameters object; schema_version > 0.
 
-**Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
+**Indexes:** PK/UQ and FK left-prefix baseline; `activity_configuration_versions_ai_config_idx` on `ai_configuration_version_id` (leading column of the composite AI configuration FK); no other additional index required initially.
 
 **Cross-row / lifecycle rules:** Service ensures same type as parent and AI config; exact one matching subtype at seal; draft may be incomplete. Bind applicable AI configuration version at publish; only approved configuration may be enabled for real scoring. Configuration content changes copy-on-write, including child questions and reference rows. Lock parent during copy/publish. A content-only draft may have NULL AI bundle. At seal require a sealed matching bundle; a preparation/fixture bundle is not authorization to process real participants or issue academic scores.
 
@@ -774,7 +774,7 @@ Question rows owned by one immutable Activity configuration version. **Ownership
 
 **Indexes:** (configuration_version_id,eligible); audio_asset_id.
 
-**Cross-row / lifecycle rules:** At seal, eligible row requires valid question, answer reference or points and ready approved TTS whose source digest matches exact text/voice config. No reuse by reference to mutable question. Copy unchanged logical keys across versions; generate new IDs per row. Distinct session questions use source rows from one configuration; prohibit duplicate logical keys. Draft edit can invalidate audio link.
+**Cross-row / lifecycle rules:** The seal trigger enforces the >=5 eligible-question count and related structural checks only; it does not enforce per-row ready/approved TTS or source-digest matching. Per-row TTS eligibility and audio requirements remain OPEN/BLOCKED service and selection requirements, verified outside the count-only trigger. No reuse by reference to mutable question. Copy unchanged logical keys across versions; generate new IDs per row. Distinct session questions use source rows from one configuration; prohibit duplicate logical keys. Draft edit can invalidate audio link.
 
 #### `vocab_references`
 Version-owned reference words, phrases or sentences. **Ownership: application.**
@@ -971,7 +971,7 @@ AI Activity session subtype, binds exact bank version. **Ownership: application.
 
 **Row checks:** Global type, nullability and identifier rules apply; no extra row-specific CHECK.
 
-**Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
+**Indexes:** PK/UQ and FK left-prefix baseline; `activity_sessions_config_idx` on `configuration_version_id`; no other additional index required initially.
 
 **Cross-row / lifecycle rules:** Subtype must match activity. Exactly five distinct eligible question rows selected randomly before activation; no per-session AI-generated question. Selection fixed thereafter. Progress derived from accepted answer slots, not a mutable duplicated counter.
 
@@ -1031,7 +1031,7 @@ Vocab Focus session subtype with pinned reference pool. **Ownership: application
 
 **Row checks:** target_item_count >0.
 
-**Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
+**Indexes:** PK/UQ and FK left-prefix baseline; `vocab_sessions_config_idx` on `configuration_version_id`; no other additional index required initially.
 
 **Cross-row / lifecycle rules:** Subtype must match vocab_focus. Effective count must equal pinned approved policy. Selection may be upfront or incremental per approved strategy; completion and count validation depend on O-06. No new full session on retry.
 
@@ -1836,7 +1836,7 @@ Do not implement cross-table queries inside CHECK constraints. Use FKs and UNIQU
 | INV-04 | Published pointer refers to same identity and sealed version | Composite FK + pointer update trigger validates sealed_at; lock parent and version. NULL pointer unpublishes without deleting version. |
 | INV-05 | A sealed version and children cannot be edited/deleted through ordinary DML | BEFORE UPDATE/DELETE guards on versions and owned children; allow draft→sealed once; asset membership and question/vocab rows locked by seal. Controlled, audited privacy removal only through separately privileged approved path. |
 | INV-06 | Exactly one matching activity configuration subtype | Parent type composite FK; deferred constraint trigger on seal/child changes validates one matching child; draft may be incomplete; reject wrong subtype even in draft. |
-| INV-07 | Published Activity has >=5 eligible distinct valid questions with exact reviewed TTS | Parent lock; count and validation at publication/enable/start; immutable bank and audio references. Invalid Activity does not disable unrelated valid types. |
+| INV-07 | Published Activity has >=5 eligible distinct valid questions; per-row reviewed TTS is a separate service requirement | Parent lock; the seal trigger enforces the count and structural checks at publication/enable/start, not per-row ready/approved TTS or source-digest matching; those TTS eligibility/audio checks remain OPEN/BLOCKED service and selection requirements. Immutable bank and audio references. Invalid Activity does not disable unrelated valid types. |
 | INV-08 | Vocab has valid pool and policy | Publication/start validates item count, selection, reference audio, approved thresholds/retries/rubric; no default for OPEN values. |
 | INV-09 | R2 references consistent and authorized | Direct FK or material link FK; compare link set to parsed document; verify actual MIME, bytes, immutable asset and approved digest. Ref changes and seal under owner lock. |
 | INV-10 | Session content closure belongs to one scenario/unit and matching activity/AI config | Start transaction with consistent snapshot; lock profile/unit/scenario/config identities in stable order, then read pointers; validate pinned version relationships and approved policy, insert session+matching subtype/selection. Database trigger on insert/update validates ownership closure. Never resolve historical content through latest pointers. |
@@ -1945,7 +1945,7 @@ Example speech detail is appropriate only for approved reference-word evidence; 
 | Worker recovery | Session `(interaction_status,updated_at)`; result `(status,updated_at)`; temporary expiry index; usage status/time. |
 | Asset cleanup | Asset state/time and inverse FKs; no deleting referenced assets; verify R2 and database consistency. |
 
-Avoid indexing all columns. Add B-tree indexes on all referencing FK tuples unless a left-prefix existing key covers them; composite FK index column order follows referencing tuple where required. For nullable unique pointers, normal UNIQUE permits multiple NULL; partial uniqueness where stated avoids ambiguity. GIN only if measured JSON search need; do not expose arbitrary JSON predicate API. No partitioning, materialized views, read replicas, dedicated search DB or data warehouse initially. Reassess after workload PoC. For monitoring filter combinations, avoid building all index permutations; inspect plans and representative volume. Bound page size and streaming CSV memory; exact limits API/Deployment. Use role/ownership/pilot checks in service; CSV columns/granularity O-08, include historical versions and safe result metadata when approved, no raw audio/transcript/PII beyond authorization. Prevent CSV spreadsheet formula injection, sanitize output, use consistent time zone and null representation. No combined score or final score for failed/NE. Distinguish status-only sessions by left joining result; never turn NULL into zero.
+The three approved leading FK indexes (`activity_configuration_versions_ai_config_idx`, `activity_sessions_config_idx`, `vocab_sessions_config_idx`) cover FK columns that no PK/UQ left prefix covers; add no further index without EXPLAIN evidence. Avoid indexing all columns. Add B-tree indexes on all referencing FK tuples unless a left-prefix existing key covers them; composite FK index column order follows referencing tuple where required. For nullable unique pointers, normal UNIQUE permits multiple NULL; partial uniqueness where stated avoids ambiguity. GIN only if measured JSON search need; do not expose arbitrary JSON predicate API. No partitioning, materialized views, read replicas, dedicated search DB or data warehouse initially. Reassess after workload PoC. For monitoring filter combinations, avoid building all index permutations; inspect plans and representative volume. Bound page size and streaming CSV memory; exact limits API/Deployment. Use role/ownership/pilot checks in service; CSV columns/granularity O-08, include historical versions and safe result metadata when approved, no raw audio/transcript/PII beyond authorization. Prevent CSV spreadsheet formula injection, sanitize output, use consistent time zone and null representation. No combined score or final score for failed/NE. Distinguish status-only sessions by left joining result; never turn NULL into zero.
 
 ## 8. Persisted statistics design and consistency
 
@@ -1954,7 +1954,7 @@ Six separate aggregate tables implement dedicated query grains. `student_statist
 ### 8.1 Data contract (O-13 gate)
 
 - Counts are not grades. `source_session_count` and `scored_session_count` capacity are proposed technical fields; exact metric definitions, eligibility, attempt selection, duration, time windows and comparability remain OPEN. Until approved, use explicitly labeled synthetic data only for statistic validation. A genuine count of zero may be stored; empty/undefined score is NULL/no series, never zero. `status_counts` distinguishes interaction from assessment states; a session can appear once in each separate dimension, not be double-counted within one dimension.
-- `activity_breakdown` keyed by fixed activity type with approved count/non-score metrics. `score_series` array uses explicit `activityType`, `comparisonKey`, `scoreScale`, `eligibleCount` and approved numeric metrics. `comparisonKey` must be derived from researcher-approved compatibility definition (rubric/formula/scale/config/content as needed); default conservative separation by exact assessment version until approval, not pooling dissimilar results. Validate uniqueness of `(activityType,comparisonKey)` within JSON and type match in typed-grain rows. Scores are never combined across activities. For example, average/count/sum fields are only enabled if approved; no implicit choice of best/latest/mean or counting repeats.
+- `activity_breakdown` keyed by fixed activity type with approved count/non-score metrics. The stored object is projected to the `Aggregate.activityBreakdown` array at read time: keys follow the canonical `ActivityType` order (`conversation`, `activity`, `vocab_focus`), empty buckets are omitted, each entry carries `sessionCount` and `scoredSessionCount` serialized as decimal strings, and the array holds at most three entries. This is a wire-format projection of existing storage; the database JSON shape, scoring, metric definitions (O-13) and generated types are unchanged. `score_series` array uses explicit `activityType`, `comparisonKey`, `scoreScale`, `eligibleCount` and approved numeric metrics. `comparisonKey` must be derived from researcher-approved compatibility definition (rubric/formula/scale/config/content as needed); default conservative separation by exact assessment version until approval, not pooling dissimilar results. Validate uniqueness of `(activityType,comparisonKey)` within JSON and type match in typed-grain rows. Scores are never combined across activities. For example, average/count/sum fields are only enabled if approved; no implicit choice of best/latest/mean or counting repeats.
 - `definition_version` identifies the approved aggregation implementation/spec revision. Never present mixed-definition rows as one statistic; replace affected rows via controlled rebuild when definition changes. `metric_details` is an allowlisted versioned object, not arbitrary user-defined metrics. Pilot overall additive non-score counts may sum disjoint type grains. Distinct students, duration semantics and period-filtered or nonadditive metrics cannot be inferred by summing these rows; derive authorized views from source when needed or extend aggregate design with approved requirements. No unsupported cross-type academic average. Exact dashboard metric inventory is O-13; if approved grain cannot fit these six tables, add targeted schema via review, not an incorrect approximation.
 
 ### 8.2 Update/rebuild protocol

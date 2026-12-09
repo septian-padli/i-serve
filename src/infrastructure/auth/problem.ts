@@ -1,10 +1,12 @@
 import { problemSchema, type ProblemCode } from '../../contracts/dto';
 
 const TITLES: Record<number, string> = {
+  400: 'Bad Request',
   401: 'Unauthorized',
   403: 'Forbidden',
   404: 'Not Found',
   405: 'Method Not Allowed',
+  413: 'Payload Too Large',
   429: 'Too Many Requests',
   503: 'Service Unavailable',
 };
@@ -21,7 +23,7 @@ export function requestIdFrom(request: Request): string {
 /** RFC 9457 problem response with the canonical error code and request id. */
 export function problemResponse(
   request: Request,
-  status: 401 | 403 | 404 | 405 | 429 | 503,
+  status: 400 | 401 | 403 | 404 | 405 | 413 | 429 | 503,
   code: ProblemCode,
   detail: string,
 ): Response {

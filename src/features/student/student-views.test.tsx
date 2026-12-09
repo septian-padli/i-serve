@@ -8,7 +8,7 @@ import {
   PathnameContext,
   SearchParamsContext,
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
-import { ProtectedDashboard } from '@/features/application/protected-dashboard';
+import { StudentProtectedDashboard } from '@/features/application/student-protected-dashboard';
 import { StudentDashboard } from '@/features/dashboard';
 import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from '@/features/prototype';
 import type { Profile } from '@/contracts/dto/profile';
@@ -64,12 +64,12 @@ function renderWithStudentShell(
     <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
       <PathnameContext.Provider value="/app">
         <SearchParamsContext.Provider value={new URLSearchParams()}>
-          <ProtectedDashboard
+          <StudentProtectedDashboard
             profile={SYNTHETIC_PROFILE}
             preferredLocale={locale}
           >
             {node}
-          </ProtectedDashboard>
+          </StudentProtectedDashboard>
         </SearchParamsContext.Provider>
       </PathnameContext.Provider>
     </AppRouterContext.Provider>,
@@ -160,6 +160,9 @@ describe('student helpers and slug boundaries', () => {
       scored: 3,
       pendingOrWithheld: 2,
       failedOrCancelled: 2,
+      pending: 1,
+      withheld: 1,
+      withoutScore: 4,
     });
   });
 });

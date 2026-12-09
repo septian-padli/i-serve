@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import type {
+  PrototypeAudioPreviewStatus,
   PrototypeReadinessReport,
   PrototypeScenarioReadinessReport,
 } from '@/features/prototype';
@@ -13,10 +14,20 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { getLecturerCopy } from './copy';
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export { isContentSlug as isValidContentSlug } from '@/features/prototype/store';
 
-export function isValidContentSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug) && slug !== 'create';
+export const AUDIO_CYCLE: readonly PrototypeAudioPreviewStatus[] = [
+  'not_generated',
+  'pending',
+  'ready',
+  'failed',
+];
+
+export function nextAudioStatus(
+  current: PrototypeAudioPreviewStatus,
+): PrototypeAudioPreviewStatus {
+  const idx = AUDIO_CYCLE.indexOf(current);
+  return AUDIO_CYCLE[(idx + 1) % AUDIO_CYCLE.length] ?? 'not_generated';
 }
 
 export function slugifyTitle(title: string): string {

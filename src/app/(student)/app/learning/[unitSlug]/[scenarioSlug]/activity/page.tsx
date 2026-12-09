@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
 import { ActivityPractice } from '@/features/student/activity-practice';
+
+export const metadata: Metadata = {
+  title: 'Activity practice',
+};
 
 export const dynamic = 'force-dynamic';
 

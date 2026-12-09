@@ -3,13 +3,13 @@
 import * as React from 'react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import {
-  LecturerDashboard,
-  type DashboardState,
-  type LecturerDashboardData,
-  type SyntheticLecturerStudentStat,
-  type SyntheticLecturerUnitStat,
-} from '@/features/dashboard';
+import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
+import type {
+  DashboardState,
+  LecturerDashboardData,
+  SyntheticLecturerStudentStat,
+  SyntheticLecturerUnitStat,
+} from '@/features/dashboard/types';
 import {
   toSessionSummary,
   useScenarios,

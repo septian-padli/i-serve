@@ -154,7 +154,7 @@ export function ActivityPractice({
       case 'active':
         return {
           status: isSlotAccepted
-            ? 'finished'
+            ? 'ready'
             : isSlotPlayed
               ? 'listening'
               : 'ready',
@@ -168,7 +168,7 @@ export function ActivityPractice({
       case 'completed-all':
       case 'completed-early':
         return {
-          status: 'processing',
+          status: 'finished',
           label: copy.practice.sessionCompletedTitle,
           detail: copy.activity.progressLabel(answeredCountOnFinish),
         };
@@ -286,7 +286,7 @@ export function ActivityPractice({
 
   return (
     <PracticeFrame
-      title={scenario.title}
+      title={copy.common.activityNames.activity}
       subtitle={unit.title}
       progressLabel={copy.activity.progressLabel(acceptedCount)}
       locale={locale}

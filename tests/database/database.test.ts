@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'bun:test';
 import type { SQL } from 'bun';
 import { getConstructionPlans, fromBunSql } from 'pg-boss';
 import { getSchema } from 'better-auth/db';
@@ -15,6 +22,7 @@ import {
   assertIsolatedTestDatabase,
   isTestDatabaseName,
 } from '../../scripts/database/guard';
+import { runMigrations } from '../../scripts/database/migrate';
 import {
   createConversationActivity,
   createConversationSession,
@@ -79,18 +87,45 @@ let sql: SQL;
 let studentId: string;
 let lecturerId: string;
 
+type DatabaseError = Error & { errno?: string; constraint?: string };
+
 const rejected = async (promise: Promise<unknown>) => {
   try {
     await promise;
   } catch (error) {
-    return error as Error;
+    return error as DatabaseError;
   }
   throw new Error('expected the statement to be rejected');
+};
+
+/**
+ * Asserts the statement was rejected by the intended database guard: Bun SQL
+ * exposes the PostgreSQL SQLSTATE as `errno` (23505 unique, 23514 check,
+ * 23503 foreign key, 23001 restrict violation) and the constraint name where
+ * one exists. Triggers raise 23514/23001 without a constraint, so their
+ * anchored message identifies the guard.
+ */
+const expectRejection = async (
+  promise: Promise<unknown>,
+  expected: { sqlState: string; constraint?: string; message?: RegExp },
+): Promise<DatabaseError> => {
+  const error = await rejected(promise);
+  expect(error.errno).toBe(expected.sqlState);
+  if (expected.constraint !== undefined) {
+    expect(error.constraint).toBe(expected.constraint);
+  }
+  if (expected.message !== undefined) {
+    expect(error.message).toMatch(expected.message);
+  }
+  return error;
 };
 
 beforeAll(async () => {
   sql = createSql();
   await resetAndMigrate(sql);
+});
+
+beforeEach(async () => {
   const student = await createProfile(sql, 'student');
   const lecturer = await createProfile(sql, 'lecturer');
   studentId = student.profileId;
@@ -115,7 +150,7 @@ const conversationFixture = async () => {
 };
 
 describe('migration and catalog', () => {
-  test('applies 41 application tables plus the managed auth core', async () => {
+  test('applies 41 tables including four Better Auth-managed tables', async () => {
     const rows = await sql`
       SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'app' ORDER BY table_name
@@ -126,7 +161,7 @@ describe('migration and catalog', () => {
   });
 
   test('replaying migrations is a no-op', async () => {
-    await resetAndMigrate(sql);
+    await runMigrations(databaseUrl());
     const rows = await sql`
       SELECT count(*)::int AS applied FROM drizzle.__drizzle_migrations
     `;
@@ -134,10 +169,6 @@ describe('migration and catalog', () => {
       migrationsFolder: resolve(import.meta.dir, '../../drizzle'),
     }).length;
     expect(rows[0].applied).toBe(expected);
-    const student = await createProfile(sql, 'student');
-    studentId = student.profileId;
-    const lecturer = await createProfile(sql, 'lecturer');
-    lecturerId = lecturer.profileId;
   });
 
   test('every application table has a primary key', async () => {
@@ -175,10 +206,12 @@ describe('migration and catalog', () => {
     );
 
     const v4 = crypto.randomUUID();
-    const error = await rejected(sql`
-      INSERT INTO app.learning_units (id, slug) VALUES (${v4}, ${`v4-${randomSuffix()}`})
-    `);
-    expect(error.message).toContain('uuidv7');
+    await expectRejection(
+      sql`
+        INSERT INTO app.learning_units (id, slug) VALUES (${v4}, ${`v4-${randomSuffix()}`})
+      `,
+      { sqlState: '23514', constraint: 'learning_units_id_uuidv7_chk' },
+    );
   });
 
   test('declares composite foreign keys, partial indexes and guards', async () => {
@@ -328,21 +361,18 @@ describe('content constraints', () => {
   test('rejects duplicate, reserved and malformed slugs', async () => {
     const slug = `dup-${randomSuffix()}`;
     await sql`INSERT INTO app.learning_units (slug) VALUES (${slug})`;
-    expect(
-      await rejected(
-        sql`INSERT INTO app.learning_units (slug) VALUES (${slug})`,
-      ),
-    ).toBeInstanceOf(Error);
-    expect(
-      await rejected(
-        sql`INSERT INTO app.learning_units (slug) VALUES ('create')`,
-      ),
-    ).toBeInstanceOf(Error);
-    expect(
-      await rejected(
-        sql`INSERT INTO app.learning_units (slug) VALUES ('Invalid Slug')`,
-      ),
-    ).toBeInstanceOf(Error);
+    await expectRejection(
+      sql`INSERT INTO app.learning_units (slug) VALUES (${slug})`,
+      { sqlState: '23505', constraint: 'learning_units_slug_key' },
+    );
+    await expectRejection(
+      sql`INSERT INTO app.learning_units (slug) VALUES ('create')`,
+      { sqlState: '23514', constraint: 'learning_units_slug_chk' },
+    );
+    await expectRejection(
+      sql`INSERT INTO app.learning_units (slug) VALUES ('Invalid Slug')`,
+      { sqlState: '23514', constraint: 'learning_units_slug_chk' },
+    );
   });
 
   test('allows one draft version and rejects a second', async () => {
@@ -353,12 +383,16 @@ describe('content constraints', () => {
       INSERT INTO app.learning_unit_versions (unit_id, version_no, title, materials)
       VALUES (${unit.id}, 1, 'Draft one', ${{ schemaVersion: 1 }}::jsonb)
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         INSERT INTO app.learning_unit_versions (unit_id, version_no, title, materials)
         VALUES (${unit.id}, 2, 'Draft two', ${{ schemaVersion: 1 }}::jsonb)
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23505',
+        constraint: 'learning_unit_versions_one_draft_idx',
+      },
+    );
   });
 
   test('publication requires a sealed same-identity version', async () => {
@@ -370,31 +404,35 @@ describe('content constraints', () => {
       VALUES (${unit.id}, 1, 'Draft', ${{ schemaVersion: 1 }}::jsonb)
       RETURNING id
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.learning_units SET published_version_id = ${draft.id} WHERE id = ${unit.id}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message: /published unit version must be sealed and belong to the unit/,
+      },
+    );
   });
 
   test('sealed versions and their children are immutable', async () => {
-    await resetAndMigrate(sql);
-    const student = await createProfile(sql, 'student');
-    studentId = student.profileId;
-    const lecturer = await createProfile(sql, 'lecturer');
-    lecturerId = lecturer.profileId;
-
     const unit = await createSealedUnit(sql);
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.learning_unit_versions SET title = 'Changed' WHERE id = ${unit.unitVersionId}
-      `),
-    ).toBeInstanceOf(Error);
-    expect(
-      await rejected(
-        sql`DELETE FROM app.learning_unit_versions WHERE id = ${unit.unitVersionId}`,
-      ),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23001',
+        message: /sealed row in app\.learning_unit_versions is immutable/,
+      },
+    );
+    await expectRejection(
+      sql`DELETE FROM app.learning_unit_versions WHERE id = ${unit.unitVersionId}`,
+      {
+        sqlState: '23001',
+        message: /sealed row in app\.learning_unit_versions is immutable/,
+      },
+    );
 
     const scenario = await createSealedScenario(sql, unit.unitId);
     const activity = await createSealedActivity(
@@ -402,25 +440,32 @@ describe('content constraints', () => {
       scenario.scenarioId,
       lecturerId,
     );
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         INSERT INTO app.activity_questions
           (configuration_version_id, question_text, position)
         VALUES (${activity.versionId}, 'Late question?', 6)
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23001',
+        message:
+          /app\.activity_questions belongs to a sealed configuration version/,
+      },
+    );
   });
 
   test('activity cannot seal or publish below five reviewed questions', async () => {
     const unit = await createSealedUnit(sql);
     const scenario = await createSealedScenario(sql, unit.unitId);
-    expect(
-      await rejected(
-        createSealedActivity(sql, scenario.scenarioId, lecturerId, {
-          questions: 4,
-        }),
-      ),
-    ).toBeInstanceOf(Error);
+    await expectRejection(
+      createSealedActivity(sql, scenario.scenarioId, lecturerId, {
+        questions: 4,
+      }),
+      {
+        sqlState: '23514',
+        message: /at least five eligible questions/,
+      },
+    );
   });
 
   test('exactly one matching subtype is required at seal', async () => {
@@ -437,11 +482,16 @@ describe('content constraints', () => {
       VALUES (${activity.id}, 1, 'conversation', ${ai.aiConfigurationVersionId})
       RETURNING id
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.activity_configuration_versions SET sealed_at = now() WHERE id = ${version.id}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message:
+          /conversation configuration requires exactly its matching subtype/,
+      },
+    );
   });
 
   test('publication pointer rejects a version from another identity', async () => {
@@ -461,36 +511,56 @@ describe('content constraints', () => {
       INSERT INTO app.scenarios (unit_id, slug) VALUES (${unit.unitId}, ${`target-${randomSuffix()}`})
       RETURNING id
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.scenarios SET published_version_id = ${foreignVersion.id} WHERE id = ${scenario.id}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message:
+          /published scenario version must be sealed and belong to the scenario/,
+      },
+    );
   });
 });
 
 describe('publication insert coverage', () => {
   test('direct insert cannot set a publication pointer', async () => {
-    const unitError = await rejected(sql`
-      INSERT INTO app.learning_units (slug, published_version_id, slug_locked_at)
-      VALUES (${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
-    `);
-    expect(unitError.message).toContain('cannot be set on insert');
+    await expectRejection(
+      sql`
+        INSERT INTO app.learning_units (slug, published_version_id, slug_locked_at)
+        VALUES (${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
+      `,
+      {
+        sqlState: '23514',
+        message: /publication pointer cannot be set on insert/,
+      },
+    );
 
     const unit = await createSealedUnit(sql);
-    const scenarioError = await rejected(sql`
-      INSERT INTO app.scenarios (unit_id, slug, published_version_id, slug_locked_at)
-      VALUES (${unit.unitId}, ${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
-    `);
-    expect(scenarioError.message).toContain('cannot be set on insert');
+    await expectRejection(
+      sql`
+        INSERT INTO app.scenarios (unit_id, slug, published_version_id, slug_locked_at)
+        VALUES (${unit.unitId}, ${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
+      `,
+      {
+        sqlState: '23514',
+        message: /publication pointer cannot be set on insert/,
+      },
+    );
 
     const scenario = await createSealedScenario(sql, unit.unitId);
-    const activityError = await rejected(sql`
-      INSERT INTO app.activity_configurations
-        (scenario_id, activity_type, enabled, published_version_id)
-      VALUES (${scenario.scenarioId}, 'conversation', false, ${crypto.randomUUID()})
-    `);
-    expect(activityError.message).toContain('cannot be set on insert');
+    await expectRejection(
+      sql`
+        INSERT INTO app.activity_configurations
+          (scenario_id, activity_type, enabled, published_version_id)
+        VALUES (${scenario.scenarioId}, 'conversation', false, ${crypto.randomUUID()})
+      `,
+      {
+        sqlState: '23514',
+        message: /publication pointer cannot be set on insert/,
+      },
+    );
   });
 
   test('sealed subtype and parent identity are immutable', async () => {
@@ -498,29 +568,44 @@ describe('publication insert coverage', () => {
     const scenario = await createSealedScenario(sql, unit.unitId);
     const activity = await createConversationActivity(sql, scenario.scenarioId);
 
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.conversation_configurations
            SET initiator = 'student'
          WHERE configuration_version_id = ${activity.versionId}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23001',
+        message:
+          /app\.conversation_configurations belongs to a sealed configuration version/,
+      },
+    );
 
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.activity_configuration_versions
            SET activity_type = 'activity'
          WHERE id = ${activity.versionId}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23001',
+        message:
+          /app\.activity_configuration_versions column activity_type is immutable/,
+      },
+    );
 
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.activity_configuration_versions
            SET ai_configuration_version_id = NULL
          WHERE id = ${activity.versionId}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23001',
+        message:
+          /sealed row in app\.activity_configuration_versions is immutable/,
+      },
+    );
   });
 
   test('sealed activity version inserted without subtype fails at commit', async () => {
@@ -531,12 +616,14 @@ describe('publication insert coverage', () => {
       INSERT INTO app.activity_configurations (scenario_id, activity_type)
       VALUES (${scenario.scenarioId}, 'conversation') RETURNING id
     `;
-    const error = await rejected(sql`
-      INSERT INTO app.activity_configuration_versions
-        (configuration_id, version_no, sealed_at, activity_type, ai_configuration_version_id)
-      VALUES (${activity.id}, 1, now(), 'conversation', ${ai.aiConfigurationVersionId})
-    `);
-    expect(error.message).toMatch(/matching subtype/);
+    await expectRejection(
+      sql`
+        INSERT INTO app.activity_configuration_versions
+          (configuration_id, version_no, sealed_at, activity_type, ai_configuration_version_id)
+        VALUES (${activity.id}, 1, now(), 'conversation', ${ai.aiConfigurationVersionId})
+      `,
+      { sqlState: '23514', message: /matching subtype/ },
+    );
 
     const rows = await sql`
       SELECT 1 FROM app.activity_configuration_versions
@@ -553,7 +640,7 @@ describe('publication insert coverage', () => {
       INSERT INTO app.activity_configurations (scenario_id, activity_type)
       VALUES (${scenario.scenarioId}, 'conversation') RETURNING id
     `;
-    const error = await rejected(
+    await expectRejection(
       sql.begin(async (tx) => {
         const [version] = await tx`
           INSERT INTO app.activity_configuration_versions
@@ -567,26 +654,35 @@ describe('publication insert coverage', () => {
           VALUES (${version.id}, 'ai', ${{ name: '[SYNTHETIC] Guest' }}::jsonb, 'waiter')
         `;
       }),
+      {
+        sqlState: '23001',
+        message:
+          /app\.conversation_configurations belongs to a sealed configuration version/,
+      },
     );
-    expect(error).toBeInstanceOf(Error);
   });
 });
 
 describe('practice session integrity', () => {
   test('a practice session requires exactly one matching subtype', async () => {
     const fixture = await conversationFixture();
-    const error = await rejected(sql`
-      INSERT INTO app.practice_sessions
-        (student_id, slug, unit_version_id, scenario_version_id,
-         activity_configuration_version_id, activity_type,
-         ai_configuration_version_id, creation_key)
-      VALUES (
-        ${studentId}, ${newSessionSlug()}, ${fixture.unitVersionId},
-        ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
-        'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
-      )
-    `);
-    expect(error.message).toContain('conversation subtype');
+    await expectRejection(
+      sql`
+        INSERT INTO app.practice_sessions
+          (student_id, slug, unit_version_id, scenario_version_id,
+           activity_configuration_version_id, activity_type,
+           ai_configuration_version_id, creation_key)
+        VALUES (
+          ${studentId}, ${newSessionSlug()}, ${fixture.unitVersionId},
+          ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
+          'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
+        )
+      `,
+      {
+        sqlState: '23514',
+        message: /requires exactly one matching conversation subtype/,
+      },
+    );
   });
 
   test('pinned version and activity type must agree', async () => {
@@ -602,8 +698,8 @@ describe('practice session integrity', () => {
       SELECT ai_configuration_version_id
         FROM app.activity_configuration_versions WHERE id = ${activity.versionId}
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         INSERT INTO app.practice_sessions
           (student_id, slug, unit_version_id, scenario_version_id,
            activity_configuration_version_id, activity_type,
@@ -613,25 +709,35 @@ describe('practice session integrity', () => {
           ${fixture.scenarioVersionId}, ${activity.versionId}, 'conversation',
           ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
         )
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message:
+          /activity configuration does not belong to the pinned scenario/,
+      },
+    );
   });
 
   test('session content closure rejects a foreign unit version', async () => {
     const fixture = await conversationFixture();
     const otherUnit = await createSealedUnit(sql);
-    const error = await rejected(sql`
-      INSERT INTO app.practice_sessions
-        (student_id, slug, unit_version_id, scenario_version_id,
-         activity_configuration_version_id, activity_type,
-         ai_configuration_version_id, creation_key)
-      VALUES (
-        ${studentId}, ${newSessionSlug()}, ${otherUnit.unitVersionId},
-        ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
-        'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
-      )
-    `);
-    expect(error.message).toContain('different units');
+    await expectRejection(
+      sql`
+        INSERT INTO app.practice_sessions
+          (student_id, slug, unit_version_id, scenario_version_id,
+           activity_configuration_version_id, activity_type,
+           ai_configuration_version_id, creation_key)
+        VALUES (
+          ${studentId}, ${newSessionSlug()}, ${otherUnit.unitVersionId},
+          ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
+          'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
+        )
+      `,
+      {
+        sqlState: '23514',
+        message: /unit version and scenario version belong to different units/,
+      },
+    );
   });
 
   test('activity activation and finish require five slots and accepted answers', async () => {
@@ -675,13 +781,17 @@ describe('practice session integrity', () => {
         VALUES (${session}, ${activity.versionId}, ${questionId}, ${index + 1})
       `;
     }
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.practice_sessions
            SET interaction_status = 'active', started_at = now()
          WHERE id = ${session}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message: /exactly five selected questions before activation/,
+      },
+    );
   });
 
   test('accepted answers are unique per slot and required before finishing', async () => {
@@ -737,20 +847,25 @@ describe('practice session integrity', () => {
         VALUES (${slotId}, ${`sub-${randomSuffix()}`}, 1, 'accepted', now())
       `;
     }
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         INSERT INTO app.activity_answers
           (session_question_id, submission_key, submission_no, status, accepted_at)
         VALUES (${slotIds[0]}, ${`sub-${randomSuffix()}`}, 2, 'accepted', now())
-      `),
-    ).toBeInstanceOf(Error);
-    expect(
-      await rejected(sql`
+      `,
+      { sqlState: '23505', constraint: 'activity_answers_one_accepted_idx' },
+    );
+    await expectRejection(
+      sql`
         UPDATE app.practice_sessions
            SET interaction_status = 'finished', ended_at = now(), end_reason = 'all_answers'
          WHERE id = ${sessionId}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        message: /five accepted answers before finishing/,
+      },
+    );
   });
 
   test('referenced historical versions cannot be deleted', async () => {
@@ -762,11 +877,13 @@ describe('practice session integrity', () => {
       activityConfigurationVersionId: fixture.activityConfigurationVersionId,
       aiConfigurationVersionId: fixture.aiConfigurationVersionId,
     });
-    expect(
-      await rejected(
-        sql`DELETE FROM app.learning_unit_versions WHERE id = ${fixture.unitVersionId}`,
-      ),
-    ).toBeInstanceOf(Error);
+    await expectRejection(
+      sql`DELETE FROM app.learning_unit_versions WHERE id = ${fixture.unitVersionId}`,
+      {
+        sqlState: '23001',
+        message: /sealed row in app\.learning_unit_versions is immutable/,
+      },
+    );
   });
 });
 
@@ -792,16 +909,21 @@ describe('assessment and vocabulary integrity', () => {
       )
       RETURNING id
     `;
-    expect(
-      await rejected(
-        sql`UPDATE app.assessment_results SET final_score = 99 WHERE id = ${result.id}`,
-      ),
-    ).toBeInstanceOf(Error);
-    expect(
-      await rejected(
-        sql`DELETE FROM app.assessment_results WHERE id = ${result.id}`,
-      ),
-    ).toBeInstanceOf(Error);
+    await expectRejection(
+      sql`UPDATE app.assessment_results SET final_score = 99 WHERE id = ${result.id}`,
+      {
+        sqlState: '23001',
+        message: /assessed result score fields are immutable/,
+      },
+    );
+    await expectRejection(
+      sql`DELETE FROM app.assessment_results WHERE id = ${result.id}`,
+      {
+        sqlState: '23001',
+        message:
+          /assessed result is immutable; use a controlled correction path/,
+      },
+    );
   });
 
   test('completed results require a score and rating status coupling', async () => {
@@ -813,8 +935,8 @@ describe('assessment and vocabulary integrity', () => {
       activityConfigurationVersionId: fixture.activityConfigurationVersionId,
       aiConfigurationVersionId: fixture.aiConfigurationVersionId,
     });
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         INSERT INTO app.assessment_results
           (session_id, rubric_version_id, ai_configuration_version_id, status, assessed_at)
         VALUES (
@@ -823,8 +945,12 @@ describe('assessment and vocabulary integrity', () => {
             WHERE id = ${fixture.aiConfigurationVersionId}),
           ${fixture.aiConfigurationVersionId}, 'completed', now()
         )
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23514',
+        constraint: 'assessment_results_score_presence_chk',
+      },
+    );
   });
 
   test('vocab selected attempt must belong to the same item', async () => {
@@ -898,13 +1024,17 @@ describe('assessment and vocabulary integrity', () => {
       VALUES (${secondItem.id}, ${`sub-${randomSuffix()}`}, 1, 1, 'assessed', 88.5, true, now())
       RETURNING id
     `;
-    expect(
-      await rejected(sql`
+    await expectRejection(
+      sql`
         UPDATE app.vocab_session_items
            SET status = 'passed', resolved_at = now(), selected_attempt_id = ${attempt.id}
          WHERE id = ${firstItem.id}
-      `),
-    ).toBeInstanceOf(Error);
+      `,
+      {
+        sqlState: '23503',
+        constraint: 'vocab_session_items_selected_attempt_fk',
+      },
+    );
   });
 });
 
@@ -943,7 +1073,10 @@ describe('practice subtype session identity', () => {
         `;
       }),
     );
-    expect(error.message).toContain('cannot move between practice sessions');
+    expect(error.errno).toBe('23001');
+    expect(error.message).toMatch(
+      /practice subtype cannot move between practice sessions/,
+    );
 
     const [source] = await sql`
       SELECT count(*)::int AS n FROM app.conversation_sessions
@@ -1011,7 +1144,10 @@ describe('practice subtype session identity', () => {
         `;
       }),
     );
-    expect(error.message).toContain('cannot move between practice sessions');
+    expect(error.errno).toBe('23001');
+    expect(error.message).toMatch(
+      /practice subtype cannot move between practice sessions/,
+    );
 
     const [source] = await sql`
       SELECT count(*)::int AS n FROM app.activity_sessions
@@ -1095,7 +1231,10 @@ describe('practice subtype session identity', () => {
         `;
       }),
     );
-    expect(error.message).toContain('cannot move between practice sessions');
+    expect(error.errno).toBe('23001');
+    expect(error.message).toMatch(
+      /practice subtype cannot move between practice sessions/,
+    );
 
     const [source] = await sql`
       SELECT count(*)::int AS n FROM app.vocab_sessions
@@ -1146,12 +1285,13 @@ describe('canonical opaque slug formats', () => {
       `usr-${'a'.repeat(22)} `,
     ];
     for (const slug of invalid) {
-      expect(
-        await rejected(sql`
+      await expectRejection(
+        sql`
           INSERT INTO app.user_profiles (slug, role, status)
           VALUES (${slug}, 'student', 'inactive')
-        `),
-      ).toBeInstanceOf(Error);
+        `,
+        { sqlState: '23514', constraint: 'user_profiles_slug_chk' },
+      );
     }
   });
 
@@ -1173,9 +1313,10 @@ describe('canonical opaque slug formats', () => {
       `ses-${'a'.repeat(22)}.`,
     ];
     for (const slug of invalid) {
-      expect(
-        await rejected(createConversationSession(sql, fixture, slug)),
-      ).toBeInstanceOf(Error);
+      await expectRejection(createConversationSession(sql, fixture, slug), {
+        sqlState: '23514',
+        constraint: 'practice_sessions_slug_chk',
+      });
     }
   });
 });

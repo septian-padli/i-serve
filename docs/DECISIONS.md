@@ -186,7 +186,7 @@ Record material decisions, their rationale and consequences without duplicating 
 ### ADR-026 — Risk-Based Testing and Quality Gates (`INTERNAL`)
 - **Decision:** Adopt Playwright for browser E2E testing, risk-based coverage without an arbitrary global percentage target, mocked AI providers for routine automated tests, controlled real-provider tests for PoC/smoke/evaluation, and staged quality gates (PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E, regression and applicable release verification).
 - **Rationale:** Focus verification effort on security, assessment correctness, historical integrity, privacy and core user journeys proportionate to a two-developer team.
-- **Consequences:** Unit/integration testing framework (`SYS-26` / `TS-01`), exact tool versions, CI job definitions and measurable performance/browser-matrix targets remain `OPEN`; academic validation remains `BLOCKED` by `O-03`/`O-06`.
+- **Consequences:** Unit/integration testing framework (`SYS-26` / `TS-01`), exact tool versions and measurable performance/browser-matrix targets remain `OPEN`; academic validation remains `BLOCKED` by `O-03`/`O-06`. The CI job definitions are now defined locally in `.github/workflows/quality.yml`, with its three third-party actions pinned to verified commit SHAs, while merge protections, approval configuration and remote green on the exact pull-request head and base remain `OPEN` and unobserved.
 - **References:** [TEST_STRATEGY.md](TEST_STRATEGY.md) TS-01–06, §§2–10; [ARCHITECTURE.md](ARCHITECTURE.md) SYS-26, §11.
 - **Supersedes / updates:** Partially supersedes the `OPEN` testing and CI statements in ADR-004 and §3.
 
@@ -246,7 +246,7 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 | Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
 | Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
 | Authentication layout, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
-| VPS sizing/provider, domain + origin-certificate procedure, CI job definitions and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details) |
+| VPS sizing/provider, domain + origin-certificate procedure and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details) |
 
 ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
 

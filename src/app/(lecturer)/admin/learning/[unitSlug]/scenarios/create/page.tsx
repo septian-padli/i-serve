@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
 import { ScenarioCreate } from '@/features/lecturer/scenario-create';
+
+export const metadata: Metadata = {
+  title: 'Lecturer create scenario',
+};
 
 export const dynamic = 'force-dynamic';
 

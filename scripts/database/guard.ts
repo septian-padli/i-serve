@@ -60,14 +60,51 @@ export function isLoopbackTarget(target: DatabaseTarget): boolean {
   return target.host === 'loopback';
 }
 
+export interface RemoteTestDatabasePolicy {
+  allowRemote: boolean;
+  allowedHosts: readonly string[];
+}
+
+export const ALLOW_REMOTE_TEST_DB = 'ALLOW_REMOTE_TEST_DB';
+export const TEST_DB_ALLOWED_HOSTS = 'TEST_DB_ALLOWED_HOSTS';
+
+/** Reads the explicit remote-test-database opt-in and CI host allowlist. */
+export function readRemoteTestDatabasePolicy(
+  env: Record<string, string | undefined> = process.env,
+): RemoteTestDatabasePolicy {
+  return {
+    allowRemote: env[ALLOW_REMOTE_TEST_DB] === '1',
+    allowedHosts: (env[TEST_DB_ALLOWED_HOSTS] ?? '')
+      .split(',')
+      .map((host) =>
+        host
+          .trim()
+          .toLowerCase()
+          .replace(/^\[|\]$/g, ''),
+      )
+      .filter((host) => host.length > 0),
+  };
+}
+
+/** Remote hosts require an explicit opt-in; a test-named remote DB is never enough. */
+export function isRemoteTestDatabaseAllowed(
+  target: DatabaseTarget,
+  policy: RemoteTestDatabasePolicy,
+): boolean {
+  if (isLoopbackTarget(target)) return true;
+  return policy.allowRemote || policy.allowedHosts.includes(target.host);
+}
+
 /**
  * Requires an explicit, isolated test database. The test URL must be test-named
  * and must not resolve to the same normalized host, port and database as the
- * development URL, even when the two URL spellings differ.
+ * development URL, even when the two URL spellings differ. Non-loopback hosts
+ * are rejected unless explicitly allowed, before any destructive operation.
  */
 export function assertIsolatedTestDatabase(
   testUrl: string,
   devUrl?: string,
+  policy: RemoteTestDatabasePolicy = readRemoteTestDatabasePolicy(),
 ): DatabaseTarget {
   const target = parseDatabaseTarget(testUrl, 'TEST_DATABASE_URL');
   if (!isTestDatabaseName(target.database)) {
@@ -92,6 +129,12 @@ export function assertIsolatedTestDatabase(
         'TEST_DATABASE_URL must not reuse the DATABASE_URL database name',
       );
     }
+  }
+
+  if (!isRemoteTestDatabaseAllowed(target, policy)) {
+    throw new Error(
+      `TEST_DATABASE_URL host "${target.host}" is not loopback; set ${ALLOW_REMOTE_TEST_DB}=1 or list it in ${TEST_DB_ALLOWED_HOSTS} only for an approved CI test database`,
+    );
   }
 
   return target;

@@ -44,12 +44,6 @@ export function createUserSlug(): string {
   return `usr-${crypto.randomUUID().replaceAll('-', '')}`;
 }
 
-export function isUuidV7(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
-}
-
 /** Explicit database-to-wire mapper; the contract schema revalidates the result. */
 export function toProfileDto(row: ProfileRow): Profile {
   return profileSchema.parse({

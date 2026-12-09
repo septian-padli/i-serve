@@ -22,7 +22,6 @@ import {
   ErrorState,
   MetricGrid,
   PageHeader,
-  RichTextEditor,
   SectionCard,
   StatusBadge,
   Tabs,
@@ -31,6 +30,7 @@ import {
   type StatCardProps,
   type TabItem,
 } from '@/components/patterns';
+import { RichTextEditor } from '@/components/patterns/rich-text-editor';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -478,9 +478,7 @@ export function ScenarioDetail({
       label: copy.scenarioDetail.tabs.vocab,
       badge: (
         <StatusBadge
-          status={
-            readiness.eligibleVocabCount >= 1 ? 'ready' : ('neutral' as never)
-          }
+          status={readiness.eligibleVocabCount >= 1 ? 'ready' : 'draft'}
           label={String(readiness.eligibleVocabCount)}
           locale={locale}
           showIcon={false}
@@ -505,19 +503,6 @@ export function ScenarioDetail({
       ),
     },
   ];
-
-  // Ensure vocab badge uses a valid StatusBadgeKind
-  tabItems[3] = {
-    ...tabItems[3]!,
-    badge: (
-      <StatusBadge
-        status={readiness.eligibleVocabCount >= 1 ? 'ready' : 'draft'}
-        label={String(readiness.eligibleVocabCount)}
-        locale={locale}
-        showIcon={false}
-      />
-    ),
-  };
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
 import { VocabFocusPractice } from '@/features/student/vocab-focus-practice';
+
+export const metadata: Metadata = {
+  title: 'Vocab Focus',
+};
 
 export const dynamic = 'force-dynamic';
 

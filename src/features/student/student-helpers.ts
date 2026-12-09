@@ -115,29 +115,44 @@ export function findOwnResult(
 }
 
 export function summarizeSessions(sessions: readonly PrototypeSession[]) {
-  const total = sessions.length;
-  const scored = sessions.filter(
-    (session) =>
-      session.assessmentStatus === 'completed' && session.finalScore !== null,
-  ).length;
-  const pendingOrWithheld = sessions.filter(
-    (session) =>
+  let scored = 0;
+  let pending = 0;
+  let withheld = 0;
+  let failedOrCancelled = 0;
+  for (const session of sessions) {
+    if (
+      session.assessmentStatus === 'completed' &&
+      session.finalScore !== null
+    ) {
+      scored += 1;
+    }
+    if (
       session.assessmentStatus === 'pending' ||
-      session.assessmentStatus === 'processing' ||
-      session.assessmentStatus === 'withheld',
-  ).length;
-  const failedOrCancelled = sessions.filter(
-    (session) =>
+      session.assessmentStatus === 'processing'
+    ) {
+      pending += 1;
+    } else if (session.assessmentStatus === 'withheld') {
+      withheld += 1;
+    }
+    if (
       session.interactionStatus === 'failed' ||
       session.interactionStatus === 'cancelled' ||
-      session.assessmentStatus === 'failed',
-  ).length;
+      session.assessmentStatus === 'failed'
+    ) {
+      failedOrCancelled += 1;
+    }
+  }
+
+  const total = sessions.length;
 
   return {
     total,
     scored,
-    pendingOrWithheld,
+    pendingOrWithheld: pending + withheld,
     failedOrCancelled,
+    pending,
+    withheld,
+    withoutScore: total - scored,
   };
 }
 

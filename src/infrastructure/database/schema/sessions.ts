@@ -265,6 +265,7 @@ export const activitySessions = appSchema.table(
       table.sessionId,
       table.configurationVersionId,
     ),
+    index('activity_sessions_config_idx').on(table.configurationVersionId),
     foreignKey({
       name: 'activity_sessions_session_fk',
       columns: [table.sessionId],
@@ -462,6 +463,7 @@ export const vocabSessions = appSchema.table(
       table.sessionId,
       table.configurationVersionId,
     ),
+    index('vocab_sessions_config_idx').on(table.configurationVersionId),
     foreignKey({
       name: 'vocab_sessions_session_fk',
       columns: [table.sessionId],
