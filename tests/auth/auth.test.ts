@@ -1,0 +1,495 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { SQL } from 'bun';
+import { eq } from 'drizzle-orm';
+import { hashPassword } from 'better-auth/crypto';
+import { problemResponse } from '../../src/infrastructure/auth/problem';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { runMigrations } from '../../scripts/database/migrate';
+import {
+  problemSchema,
+  profileSchema,
+  type Profile,
+} from '../../src/contracts/dto';
+import type { LecturerBootstrapError as LecturerBootstrapErrorInstance } from '../../src/features/identity/lecturer-bootstrap';
+
+const BASE_URL = 'http://localhost:3000';
+const SESSION_EXPIRY_SECONDS = 604800;
+const SESSION_REFRESH_SECONDS = 86400;
+
+const originalDevUrl = process.env.DATABASE_URL;
+const testUrl = process.env.TEST_DATABASE_URL;
+
+if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
+if (!originalDevUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testUrl, originalDevUrl);
+process.env.DATABASE_URL = testUrl;
+
+type AuthModule = typeof import('../../src/infrastructure/auth');
+type SchemaModule = typeof import('../../src/infrastructure/database/schema');
+type ProfileModule = typeof import('../../src/features/identity/profile');
+type BootstrapModule =
+  typeof import('../../src/features/identity/lecturer-bootstrap');
+type GuardModule = typeof import('../../src/infrastructure/auth/guard');
+type AuthRoute = typeof import('../../src/app/api/auth/[...all]/route');
+type MeRoute = typeof import('../../src/app/api/v1/me/route');
+
+let setupSql: SQL;
+let auth: AuthModule;
+let schema: SchemaModule;
+let profiles: ProfileModule;
+let bootstrap: BootstrapModule;
+let guard: GuardModule;
+let authRoute: AuthRoute;
+let meRoute: MeRoute;
+
+const password = 'Correct-Horse-Battery-9';
+const studentEmail = `student.${Date.now()}@example.test`;
+let studentCookie = '';
+
+function cookieHeader(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(';', 1)[0])
+    .filter(Boolean)
+    .join('; ');
+}
+
+async function callAuth(
+  path: string,
+  method: 'GET' | 'POST',
+  init: { body?: unknown; cookie?: string; origin?: string } = {},
+): Promise<Response> {
+  const request = new Request(`${BASE_URL}/api/auth${path}`, {
+    method,
+    headers: {
+      origin: init.origin ?? BASE_URL,
+      ...(init.cookie ? { cookie: init.cookie } : {}),
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
+    },
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+  });
+  return method === 'GET' ? authRoute.GET(request) : authRoute.POST(request);
+}
+
+async function callMe(cookie: string, headers: Record<string, string> = {}) {
+  return meRoute.GET(
+    new Request(`${BASE_URL}/api/v1/me`, {
+      headers: { ...(cookie ? { cookie } : {}), ...headers },
+    }),
+  );
+}
+
+async function signInWithApi(email: string, candidate = password) {
+  const response = await auth.getAuth().api.signInEmail({
+    body: { email, password: candidate },
+    asResponse: true,
+  });
+  return { response, cookie: cookieHeader(response) };
+}
+
+async function profileForAuthUser(authUserId: string) {
+  const db = auth.getAuthDb();
+  const [profile] = await db
+    .select()
+    .from(schema.userProfiles)
+    .where(eq(schema.userProfiles.authUserId, authUserId))
+    .limit(1);
+  return profile;
+}
+
+async function insertAuthUser(
+  email: string,
+  name: string,
+): Promise<{ id: string; password: string }> {
+  const db = auth.getAuthDb();
+  const now = new Date();
+  const id = `auth_${crypto.randomUUID()}`;
+  await db.insert(schema.users).values({
+    id,
+    name,
+    email,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(schema.accounts).values({
+    id: `acc_${crypto.randomUUID()}`,
+    accountId: id,
+    providerId: 'credential',
+    userId: id,
+    password: await hashPassword(password),
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { id, password };
+}
+
+beforeAll(async () => {
+  setupSql = new SQL(testUrl, { max: 2 });
+  await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
+  await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+  await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+  await runMigrations(testUrl);
+  await runMigrations(testUrl);
+
+  // Runtime modules load only after DATABASE_URL points at the auth test
+  // database; static imports would initialize the singleton against dev data.
+  auth = await import('../../src/infrastructure/auth');
+  schema = await import('../../src/infrastructure/database/schema');
+  profiles = await import('../../src/features/identity/profile');
+  bootstrap = await import('../../src/features/identity/lecturer-bootstrap');
+  guard = await import('../../src/infrastructure/auth/guard');
+  authRoute = await import('../../src/app/api/auth/[...all]/route');
+  meRoute = await import('../../src/app/api/v1/me/route');
+});
+
+afterAll(async () => {
+  await auth.closeAuth();
+  await setupSql.close();
+});
+
+describe('auth configuration', () => {
+  test('uses seven-day sessions, 24-hour refresh and no cookie cache', () => {
+    const options = auth.getAuth().options;
+    expect(options.session?.expiresIn).toBe(SESSION_EXPIRY_SECONDS);
+    expect(options.session?.updateAge).toBe(SESSION_REFRESH_SECONDS);
+    expect(options.session?.cookieCache?.enabled).toBe(false);
+    expect(options.rateLimit?.enabled).toBe(true);
+  });
+});
+
+describe('student registration and canonical profile', () => {
+  test('registers an active Student and ignores forged role/status', async () => {
+    const response = await callAuth('/sign-up/email', 'POST', {
+      body: {
+        email: studentEmail,
+        password,
+        name: 'Student One',
+        role: 'lecturer',
+        status: 'inactive',
+      },
+    });
+    expect(response.status).toBe(200);
+    studentCookie = cookieHeader(response);
+    expect(studentCookie.length).toBeGreaterThan(0);
+
+    const setCookie = response.headers.getSetCookie().join('\n');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+
+    const db = auth.getAuthDb();
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+    expect(user).toBeDefined();
+
+    const profile = await profileForAuthUser(user.id);
+    expect(profile).toBeDefined();
+    expect(profile.role).toBe('student');
+    expect(profile.status).toBe('active');
+    expect(profile.slug).toMatch(/^usr-[A-Za-z0-9_-]{22,}$/);
+    expect(profiles.isUuidV7(profile.id)).toBe(true);
+
+    const profilesForUser = await db
+      .select()
+      .from(schema.userProfiles)
+      .where(eq(schema.userProfiles.authUserId, user.id));
+    expect(profilesForUser).toHaveLength(1);
+  });
+
+  test('rejects duplicate email without a second profile', async () => {
+    const response = await callAuth('/sign-up/email', 'POST', {
+      body: {
+        email: studentEmail,
+        password,
+        name: 'Duplicate Student',
+      },
+    });
+    expect(response.status).not.toBe(200);
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+    expect(users).toHaveLength(1);
+    const profilesForUser = await db
+      .select()
+      .from(schema.userProfiles)
+      .where(eq(schema.userProfiles.authUserId, users[0].id));
+    expect(profilesForUser).toHaveLength(1);
+  });
+
+  test('serves canonical Profile with no-store, request id and strong ETag', async () => {
+    const response = await callMe(studentCookie, {
+      'x-request-id': 'auth-test-request',
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-request-id')).toBe('auth-test-request');
+
+    const etag = response.headers.get('etag');
+    expect(etag).toMatch(/^"[A-Za-z0-9_-]{43}"$/);
+
+    const body = await response.json();
+    const profile: Profile = profileSchema.parse(body);
+    expect(profile.email).toBe(studentEmail);
+    expect(profile.role).toBe('student');
+    expect(profile.status).toBe('active');
+
+    const conditional = await callMe(studentCookie, {
+      'if-none-match': etag ?? '',
+    });
+    expect(conditional.status).toBe(304);
+  });
+});
+
+describe('login, logout and native handler boundary', () => {
+  test('logs in and invalidates the session on logout', async () => {
+    const login = await callAuth('/sign-in/email', 'POST', {
+      body: { email: studentEmail, password },
+    });
+    expect(login.status).toBe(200);
+    const cookie = cookieHeader(login);
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const before = await callMe(cookie);
+    expect(before.status).toBe(200);
+
+    const session = await callAuth('/get-session', 'GET', { cookie });
+    expect(session.status).toBe(200);
+    const sessionBody = (await session.json()) as { user?: { email?: string } };
+    expect(sessionBody.user?.email).toBe(studentEmail);
+
+    const logout = await callAuth('/sign-out', 'POST', { cookie });
+    expect(logout.status).toBe(200);
+
+    const after = await callMe(cookie);
+    expect(after.status).toBe(401);
+    const problem = problemSchema.parse(await after.json());
+    expect(problem.code).toBe('UNAUTHENTICATED');
+    expect(after.headers.get('cache-control')).toBe('no-store');
+    expect(after.headers.get('x-request-id')).toBeTruthy();
+  });
+
+  test('rejects an untrusted origin before creating a session', async () => {
+    const response = await callAuth('/sign-in/email', 'POST', {
+      body: { email: studentEmail, password },
+      origin: 'https://evil.example',
+    });
+    expect(response.status).toBe(403);
+    expect(cookieHeader(response)).toBe('');
+  });
+
+  test('blocks unapproved identity mutation endpoints', async () => {
+    const { cookie } = await signInWithApi(studentEmail);
+    const response = await callAuth('/update-user', 'POST', {
+      body: { name: 'Hijacked Name' },
+      cookie,
+    });
+    expect(response.status).toBe(403);
+
+    const db = auth.getAuthDb();
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+    expect(user.name).toBe('Student One');
+
+    const link = await callAuth('/link-social', 'POST', {
+      body: { provider: 'google' },
+      cookie,
+    });
+    expect(link.status).toBe(403);
+  });
+});
+
+describe('authorization guards', () => {
+  test('denies an inactive account even with a valid session', async () => {
+    const { cookie } = await signInWithApi(studentEmail);
+    const db = auth.getAuthDb();
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+
+    await db
+      .update(schema.userProfiles)
+      .set({ status: 'inactive', updatedAt: new Date() })
+      .where(eq(schema.userProfiles.authUserId, user.id));
+
+    const response = await callMe(cookie);
+    expect(response.status).toBe(403);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('ACCOUNT_INACTIVE');
+
+    const session = await guard.getCurrentIdentity(new Headers({ cookie }));
+    expect(session.ok).toBe(false);
+    if (!session.ok) {
+      expect(session.failure.code).toBe('ACCOUNT_INACTIVE');
+    }
+
+    await db
+      .update(schema.userProfiles)
+      .set({ status: 'active', updatedAt: new Date() })
+      .where(eq(schema.userProfiles.authUserId, user.id));
+  });
+
+  test('denies the wrong role and allows the matching role', async () => {
+    const { cookie } = await signInWithApi(studentEmail);
+    const headers = new Headers({ cookie });
+
+    const denied = await guard.requireRole(headers, ['lecturer']);
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) {
+      expect(denied.failure.status).toBe(403);
+      expect(denied.failure.code).toBe('PERMISSION_DENIED');
+    }
+
+    const allowed = await guard.requireRole(headers, ['student']);
+    expect(allowed.ok).toBe(true);
+  });
+
+  test('rejects an expired session', async () => {
+    const { cookie } = await signInWithApi(studentEmail);
+    const db = auth.getAuthDb();
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+    await db
+      .update(schema.authSessions)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.authSessions.userId, user.id));
+
+    const response = await callMe(cookie);
+    expect(response.status).toBe(401);
+  });
+
+  test('rejects a revoked session', async () => {
+    const { cookie } = await signInWithApi(studentEmail);
+    const db = auth.getAuthDb();
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, studentEmail));
+    await db
+      .delete(schema.authSessions)
+      .where(eq(schema.authSessions.userId, user.id));
+
+    const response = await callMe(cookie);
+    expect(response.status).toBe(401);
+  });
+
+  test('fails closed for an orphan auth user and reconciles idempotently', async () => {
+    const email = `orphan.${Date.now()}@example.test`;
+    const { id } = await insertAuthUser(email, 'Orphan Student');
+    const { cookie } = await signInWithApi(email);
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const denied = await callMe(cookie);
+    expect(denied.status).toBe(403);
+    const problem = problemSchema.parse(await denied.json());
+    expect(problem.code).toBe('PERMISSION_DENIED');
+
+    const first = await profiles.reconcileMissingStudentProfiles(
+      auth.getAuthDb(),
+    );
+    expect(first).toBeGreaterThanOrEqual(1);
+    const repaired = await profiles.findProfileByAuthUserId(
+      auth.getAuthDb(),
+      id,
+    );
+    expect(repaired?.row.role).toBe('student');
+    expect(repaired?.row.status).toBe('active');
+
+    const allowed = await callMe(cookie);
+    expect(allowed.status).toBe(200);
+
+    const second = await profiles.reconcileMissingStudentProfiles(
+      auth.getAuthDb(),
+    );
+    expect(second).toBe(0);
+  });
+});
+
+describe('restricted Lecturer bootstrap', () => {
+  test('creates exactly one Lecturer under concurrent attempts', async () => {
+    const stamp = Date.now();
+    const results = await Promise.allSettled([
+      bootstrap.bootstrapFirstLecturer({
+        email: `lecturer.a.${stamp}@example.test`,
+        password: 'Lecturer-Password-1',
+        name: 'First Lecturer',
+      }),
+      bootstrap.bootstrapFirstLecturer({
+        email: `lecturer.b.${stamp}@example.test`,
+        password: 'Lecturer-Password-2',
+        name: 'Second Lecturer',
+      }),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    const rejected = results.filter((result) => result.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const failure = rejected[0] as PromiseRejectedResult;
+    expect(failure.reason).toBeInstanceOf(bootstrap.LecturerBootstrapError);
+    expect((failure.reason as LecturerBootstrapErrorInstance).code).toBe(
+      'LECTURER_EXISTS',
+    );
+
+    const db = auth.getAuthDb();
+    const lecturers = await db
+      .select()
+      .from(schema.userProfiles)
+      .where(eq(schema.userProfiles.role, 'lecturer'));
+    expect(lecturers).toHaveLength(1);
+    expect(lecturers[0].status).toBe('active');
+
+    const lecturerEmail = (fulfilled[0] as PromiseFulfilledResult<Profile>)
+      .value.email;
+    const { cookie } = await signInWithApi(
+      lecturerEmail,
+      lecturerEmail.includes('.a.')
+        ? 'Lecturer-Password-1'
+        : 'Lecturer-Password-2',
+    );
+    const lecturerAccess = await guard.requireRole(new Headers({ cookie }), [
+      'lecturer',
+    ]);
+    expect(lecturerAccess.ok).toBe(true);
+  });
+});
+
+describe('rate limiting boundary', () => {
+  test('returns 429 after the configured /ok limit in development', async () => {
+    const first = await callAuth('/ok', 'GET');
+    const second = await callAuth('/ok', 'GET');
+    const third = await callAuth('/ok', 'GET');
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(third.status).toBe(429);
+  });
+});
+
+describe('problem response mapping', () => {
+  test('serializes a 503 dependency failure as RFC 9457', async () => {
+    const response = problemResponse(
+      new Request(`${BASE_URL}/api/v1/me`),
+      503,
+      'TECHNICAL_FAILURE',
+      'Identity lookup unavailable',
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get('content-type')).toBe(
+      'application/problem+json',
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('TECHNICAL_FAILURE');
+    expect(problem.requestId).toBeTruthy();
+  });
+});
