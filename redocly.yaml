@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # WebSocket event schemas are consumed by docs/contracts/realtime, not HTTP operations.
+  no-unused-components: warn
