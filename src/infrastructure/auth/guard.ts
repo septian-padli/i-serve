@@ -16,6 +16,10 @@ export interface IdentityFailure {
   status: 401 | 403 | 503;
   code: ProblemCode;
   detail: string;
+  /** Present only when the profile is already known (role mismatch/inactive). */
+  preferredLocale?: Profile['preferredLocale'];
+  /** Present only when the profile is already known (role mismatch/inactive). */
+  actualRole?: Role;
 }
 
 export type IdentityResult =
@@ -26,8 +30,15 @@ function failure(
   status: IdentityFailure['status'],
   code: ProblemCode,
   detail: string,
+  known?: {
+    preferredLocale: Profile['preferredLocale'];
+    actualRole: Role;
+  },
 ): IdentityResult {
-  return { ok: false, failure: { status, code, detail } };
+  return {
+    ok: false,
+    failure: { status, code, detail, ...(known ?? {}) },
+  };
 }
 
 /**
@@ -50,7 +61,10 @@ export async function getCurrentIdentity(
       return failure(403, 'PERMISSION_DENIED', 'Account is not provisioned');
     }
     if (found.row.status !== 'active') {
-      return failure(403, 'ACCOUNT_INACTIVE', 'Account is inactive');
+      return failure(403, 'ACCOUNT_INACTIVE', 'Account is inactive', {
+        preferredLocale: found.profile.preferredLocale,
+        actualRole: found.profile.role,
+      });
     }
 
     return {
@@ -67,13 +81,6 @@ export async function getCurrentIdentity(
   }
 }
 
-/** Protected-access guard: a valid session plus an active canonical profile. */
-export async function requireIdentity(
-  headers: Headers,
-): Promise<IdentityResult> {
-  return getCurrentIdentity(headers);
-}
-
 /** Protected-access guard with an explicit product-role check. */
 export async function requireRole(
   headers: Headers,
@@ -82,7 +89,10 @@ export async function requireRole(
   const result = await getCurrentIdentity(headers);
   if (!result.ok) return result;
   if (!roles.includes(result.identity.profile.role)) {
-    return failure(403, 'PERMISSION_DENIED', 'Role is not permitted');
+    return failure(403, 'PERMISSION_DENIED', 'Role is not permitted', {
+      preferredLocale: result.identity.profile.preferredLocale,
+      actualRole: result.identity.profile.role,
+    });
   }
   return result;
 }

@@ -12,6 +12,63 @@ const ALLOWED_POST: Record<string, true> = {
   '/sign-in/email': true,
   '/sign-out': true,
 };
+const MAX_AUTH_BODY_BYTES = 64 * 1024;
+
+function payloadTooLarge(request: Request): Response {
+  return problemResponse(
+    request,
+    413,
+    'PAYLOAD_TOO_LARGE',
+    'Request body exceeds the 64 KiB transport limit',
+  );
+}
+
+/**
+ * Transport-level cap for allowed auth POST paths. A declared Content-Length
+ * is checked directly; when absent (for example chunked) the body clone is
+ * consumed with a hard byte bound, so an unbounded body is never read.
+ */
+async function enforceAuthBodyLimit(
+  request: Request,
+): Promise<Response | null> {
+  const declared = request.headers.get('content-length');
+  if (declared !== null) {
+    if (!/^\d+$/.test(declared)) {
+      return problemResponse(
+        request,
+        400,
+        'VALIDATION_FAILED',
+        'Content-Length must be a non-negative integer',
+      );
+    }
+    return Number(declared) > MAX_AUTH_BODY_BYTES
+      ? payloadTooLarge(request)
+      : null;
+  }
+
+  const reader = request.clone().body?.getReader();
+  if (!reader) return null;
+
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return null;
+      total += value.byteLength;
+      if (total > MAX_AUTH_BODY_BYTES) {
+        await reader.cancel();
+        return payloadTooLarge(request);
+      }
+    }
+  } catch {
+    return problemResponse(
+      request,
+      400,
+      'VALIDATION_FAILED',
+      'Request body could not be read',
+    );
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -126,6 +183,11 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       'PERMISSION_DENIED',
       'Authentication endpoint is not enabled',
     );
+  }
+
+  if (method === 'POST') {
+    const limited = await enforceAuthBodyLimit(request);
+    if (limited) return limited;
   }
 
   if (method === 'POST' && path === SIGN_UP_PATH) {

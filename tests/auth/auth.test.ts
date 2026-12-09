@@ -130,6 +130,39 @@ async function insertAuthUser(
   return { id, password };
 }
 
+async function callAuthRaw(
+  path: string,
+  body: string,
+  prepare?: (request: Request) => void,
+): Promise<Response> {
+  const request = new Request(`${BASE_URL}/api/auth${path}`, {
+    method: 'POST',
+    headers: {
+      origin: BASE_URL,
+      'content-type': 'application/json',
+    },
+    body,
+  });
+  prepare?.(request);
+  return authRoute.POST(request);
+}
+
+/** Builds an ASCII JSON body padded to an exact byte length. */
+function jsonBodyOfSize(
+  base: Record<string, string>,
+  size: number,
+): string {
+  const empty = JSON.stringify({ ...base, pad: '' });
+  const body = JSON.stringify({
+    ...base,
+    pad: 'x'.repeat(size - empty.length),
+  });
+  if (Buffer.byteLength(body) !== size) {
+    throw new Error('jsonBodyOfSize produced an unexpected byte length');
+  }
+  return body;
+}
+
 beforeAll(async () => {
   setupSql = new SQL(testUrl, { max: 2 });
   await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
@@ -161,6 +194,114 @@ describe('auth configuration', () => {
     expect(options.session?.updateAge).toBe(SESSION_REFRESH_SECONDS);
     expect(options.session?.cookieCache?.enabled).toBe(false);
     expect(options.rateLimit?.enabled).toBe(true);
+  });
+
+  test('derives the secure cookie flag from the parsed URL scheme', () => {
+    expect(auth.isSecureAuthUrl('https://example.test')).toBe(true);
+    expect(auth.isSecureAuthUrl('HTTPS://example.test')).toBe(true);
+    expect(auth.isSecureAuthUrl('http://example.test')).toBe(false);
+    expect(() => auth.isSecureAuthUrl('not-a-url')).toThrow();
+    expect(auth.getAuth().options.advanced?.useSecureCookies).toBe(
+      auth.isSecureAuthUrl(process.env.BETTER_AUTH_URL as string),
+    );
+  });
+});
+
+describe('auth request body transport cap', () => {
+  const limit = 64 * 1024;
+
+  test('accepts a body of exactly 64 KiB', async () => {
+    const body = jsonBodyOfSize({}, limit);
+    const response = await callAuthRaw('/sign-out', body);
+    expect(response.status).toBe(200);
+  });
+
+  test('rejects a 64 KiB + 1 sign-up with 413 before user creation', async () => {
+    const email = `cap-over.${Date.now()}@example.test`;
+    const body = jsonBodyOfSize(
+      { email, password, name: 'Body Cap Student' },
+      limit + 1,
+    );
+    const response = await callAuthRaw('/sign-up/email', body);
+    expect(response.status).toBe(413);
+    expect(response.headers.get('content-type')).toBe(
+      'application/problem+json',
+    );
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(problem.status).toBe(413);
+    expect(problem.detail ?? '').not.toContain('pad');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('rejects a 64 KiB + 1 sign-in with 413 and no new session', async () => {
+    const email = `cap-signin.${Date.now()}@example.test`;
+    const { id } = await insertAuthUser(email, 'Body Cap Student');
+    const db = auth.getAuthDb();
+    const before = await db
+      .select()
+      .from(schema.authSessions)
+      .where(eq(schema.authSessions.userId, id));
+
+    const body = jsonBodyOfSize({ email, password }, limit + 1);
+    const response = await callAuthRaw('/sign-in/email', body);
+    expect(response.status).toBe(413);
+
+    const after = await db
+      .select()
+      .from(schema.authSessions)
+      .where(eq(schema.authSessions.userId, id));
+    expect(after).toHaveLength(before.length);
+  });
+
+  test('rejects an over-cap body with no declared length', async () => {
+    const email = `cap-chunked.${Date.now()}@example.test`;
+    const body = jsonBodyOfSize(
+      { email, password, name: 'Body Cap Student' },
+      limit + 1,
+    );
+    const response = await callAuthRaw('/sign-up/email', body, (request) => {
+      request.headers.delete('content-length');
+    });
+    expect(response.status).toBe(413);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('PAYLOAD_TOO_LARGE');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('rejects a malformed content length safely', async () => {
+    const email = `cap-malformed.${Date.now()}@example.test`;
+    const body = JSON.stringify({
+      email,
+      password,
+      name: 'Body Cap Student',
+    });
+    const response = await callAuthRaw('/sign-up/email', body, (request) => {
+      request.headers.set('content-length', 'not-a-number');
+    });
+    expect(response.status).toBe(400);
+    const problem = problemSchema.parse(await response.json());
+    expect(problem.code).toBe('VALIDATION_FAILED');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
   });
 });
 
@@ -424,6 +565,8 @@ describe('authorization guards', () => {
     expect(session.ok).toBe(false);
     if (!session.ok) {
       expect(session.failure.code).toBe('ACCOUNT_INACTIVE');
+      expect(session.failure.actualRole).toBe('student');
+      expect(session.failure.preferredLocale).toBeNull();
     }
 
     await db
@@ -441,6 +584,8 @@ describe('authorization guards', () => {
     if (!denied.ok) {
       expect(denied.failure.status).toBe(403);
       expect(denied.failure.code).toBe('PERMISSION_DENIED');
+      expect(denied.failure.actualRole).toBe('student');
+      expect(denied.failure.preferredLocale).toBeNull();
     }
 
     const allowed = await guard.requireRole(headers, ['student']);
