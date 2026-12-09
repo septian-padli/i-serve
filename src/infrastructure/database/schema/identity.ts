@@ -12,7 +12,7 @@ import {
 import {
   appSchema,
   createdAt,
-  isOpaqueSlug,
+  isUserSlug,
   oneOf,
   uuidPk,
   updatedAt,
@@ -190,7 +190,7 @@ export const userProfiles = appSchema.table(
       'user_profiles_locale_chk',
       sql`${table.preferredLocale} IS NULL OR ${table.preferredLocale} IN ('en', 'id')`,
     ),
-    check('user_profiles_slug_chk', isOpaqueSlug(table.slug)),
+    check('user_profiles_slug_chk', isUserSlug(table.slug)),
   ],
 );
 

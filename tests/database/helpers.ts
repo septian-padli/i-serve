@@ -1,5 +1,6 @@
 import { SQL } from 'bun';
 import { runMigrations } from '../../scripts/database/migrate';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 
 let randomCounter = 0;
 const randomSuffix = () =>
@@ -12,13 +13,17 @@ export function databaseUrl(): string {
   if (!url) {
     throw new Error('TEST_DATABASE_URL is required for database tests');
   }
-  if (url === process.env.DATABASE_URL) {
-    throw new Error(
-      'TEST_DATABASE_URL must target a separate database from DATABASE_URL',
-    );
-  }
+  assertIsolatedTestDatabase(url, process.env.DATABASE_URL);
   return url;
 }
+
+/** Canonical opaque UserSlug: `usr-` plus 128-bit random token. */
+export const newUserSlug = () =>
+  `usr-${crypto.randomUUID().replaceAll('-', '')}`;
+
+/** Canonical opaque SessionSlug: `ses-` plus 128-bit random token. */
+export const newSessionSlug = () =>
+  `ses-${crypto.randomUUID().replaceAll('-', '')}`;
 
 export function createSql(): SQL {
   return new SQL(databaseUrl(), { max: 2 });
@@ -45,7 +50,7 @@ export async function createProfile(
   `;
   const [profile] = await sql`
     INSERT INTO app.user_profiles (auth_user_id, slug, role, status)
-    VALUES (${authUserId}, ${`usr_${suffix}`}, ${role}, 'active')
+    VALUES (${authUserId}, ${newUserSlug()}, ${role}, 'active')
     RETURNING id
   `;
   return { profileId: profile.id, authUserId };
@@ -246,6 +251,7 @@ export async function createConversationSession(
     activityConfigurationVersionId: string;
     aiConfigurationVersionId: string;
   },
+  slug = newSessionSlug(),
 ): Promise<string> {
   return sql.begin(async (tx) => {
     const [session] = await tx`
@@ -254,7 +260,7 @@ export async function createConversationSession(
          activity_configuration_version_id, activity_type,
          ai_configuration_version_id, creation_key)
       VALUES (
-        ${fixture.studentId}, ${`sess_${randomSuffix()}`}, ${fixture.unitVersionId},
+        ${fixture.studentId}, ${slug}, ${fixture.unitVersionId},
         ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
         'conversation', ${fixture.aiConfigurationVersionId},
         ${`create-${randomSuffix()}`}

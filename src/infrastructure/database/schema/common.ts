@@ -79,12 +79,13 @@ export const isHexDigest64 = (column: AnyPgColumn): SQL =>
 export const isPublicSlug = (column: AnyPgColumn): SQL =>
   sql`${column} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND ${column} <> 'create'`;
 
-/**
- * Opaque non-PII user/session slug. The service generates at least 128 bits of
- * entropy as `prefix_<random base32>`; the database only enforces shape.
- */
-export const isOpaqueSlug = (column: AnyPgColumn): SQL =>
-  sql`${column} ~ '^[a-z][a-z0-9_]{15,79}$'`;
+/** Canonical opaque UserSlug: `usr-` plus at least 22 URL-safe characters. */
+export const isUserSlug = (column: AnyPgColumn): SQL =>
+  sql`${column} ~ '^usr-[A-Za-z0-9_-]{22,}$'`;
+
+/** Canonical opaque SessionSlug: `ses-` plus at least 22 URL-safe characters. */
+export const isSessionSlug = (column: AnyPgColumn): SQL =>
+  sql`${column} ~ '^ses-[A-Za-z0-9_-]{22,}$'`;
 
 /** Compile-time string literal list for DDL; never a bind parameter. */
 export const stringLiterals = (values: readonly string[]): SQL =>

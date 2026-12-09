@@ -15,6 +15,13 @@
       "when": 1796789255213,
       "tag": "0001_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796789916279,
+      "tag": "0002_canonical_slugs",
+      "breakpoints": true
     }
   ]
 }
