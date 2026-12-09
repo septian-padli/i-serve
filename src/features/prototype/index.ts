@@ -32,6 +32,7 @@ export {
   evaluateUnitReadiness,
   evaluateScenarioReadiness,
   countDistinctEligibleQuestions,
+  countEligibleVocab,
 } from './store';
 export {
   useUnits,

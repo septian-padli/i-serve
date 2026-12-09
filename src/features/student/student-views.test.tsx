@@ -160,6 +160,9 @@ describe('student helpers and slug boundaries', () => {
       scored: 3,
       pendingOrWithheld: 2,
       failedOrCancelled: 2,
+      pending: 1,
+      withheld: 1,
+      withoutScore: 4,
     });
   });
 });

@@ -23,13 +23,13 @@ import {
   ErrorState,
   MetricGrid,
   PageHeader,
-  RichTextEditor,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
   type RichTextDocument,
   type StatCardProps,
 } from '@/components/patterns';
+import { RichTextEditor } from '@/components/patterns/rich-text-editor';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';

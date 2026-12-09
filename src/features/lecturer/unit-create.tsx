@@ -13,12 +13,12 @@ import {
 import {
   ConfirmDialog,
   PageHeader,
-  RichTextEditor,
   SectionCard,
   StatusBadge,
   createEmptyMaterialDocument,
   type RichTextDocument,
 } from '@/components/patterns';
+import { RichTextEditor } from '@/components/patterns/rich-text-editor';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';

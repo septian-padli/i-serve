@@ -14,6 +14,7 @@ import type {
   PrototypeContentStatus,
   PrototypeLecturerScenarioConfig,
   PrototypeLecturerScenarioConfigPatch,
+  PrototypeLecturerVocabDetail,
   PrototypeMaterial,
   PrototypePracticeStartInput,
   PrototypeReadinessIssue,
@@ -28,6 +29,7 @@ import type {
   PrototypeUnit,
   PrototypeUnitDraftInput,
   PrototypeUnitDraftPatch,
+  PrototypeVocabReference,
 } from './types';
 
 export type PrototypeStoreAction =
@@ -164,6 +166,17 @@ export function countDistinctEligibleQuestions(
   return seenKeys.size;
 }
 
+export function countEligibleVocab(
+  vocabReferences: readonly PrototypeVocabReference[],
+  vocabDetails?: Readonly<Record<string, PrototypeLecturerVocabDetail>>,
+): number {
+  return vocabReferences.filter((item) => {
+    if (item.text.trim().length === 0) return false;
+    const detail = vocabDetails?.[item.key];
+    return detail ? detail.eligible : true;
+  }).length;
+}
+
 function hasMaterialContent(material: PrototypeMaterial): boolean {
   const visit = (nodes: PrototypeMaterial['content']): boolean => {
     for (const node of nodes) {
@@ -242,11 +255,10 @@ export function evaluateScenarioReadiness(
   const eligibleQuestionCount = countDistinctEligibleQuestions(
     scenario.questions,
   );
-  const eligibleVocabCount = scenario.vocabReferences.filter((item) => {
-    if (item.text.trim().length === 0) return false;
-    const detail = config?.vocabDetails[item.key];
-    return detail ? detail.eligible : true;
-  }).length;
+  const eligibleVocabCount = countEligibleVocab(
+    scenario.vocabReferences,
+    config?.vocabDetails,
+  );
 
   const activityTypes: readonly PrototypeActivityType[] = [
     'conversation',

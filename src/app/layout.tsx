@@ -3,7 +3,7 @@ import '@fontsource-variable/dm-sans';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'i-serve',
+  title: { default: 'i-serve', template: '%s — i-serve' },
   description: 'English learning for hospitality and food service.',
 };
 

@@ -14,10 +14,7 @@ export {
   SessionOutcomeDisplay,
   SyntheticSampleBanner,
 } from './dashboard-shared';
-export {
-  createSyntheticLecturerDashboardFixture,
-  createSyntheticStudentDashboardFixture,
-} from './synthetic-fixtures';
+export { createSyntheticLecturerDashboardFixture } from './synthetic-fixtures';
 export {
   getDashboardCommonCopy,
   type DashboardCommonCopy,
@@ -43,7 +40,6 @@ export {
   type ScoreSeries,
   type SessionSummary,
   type StatisticsView,
-  type StudentDashboardData,
   type SyntheticContinueLearningItem,
   type SyntheticFixtureMeta,
   type SyntheticLecturerStudentStat,

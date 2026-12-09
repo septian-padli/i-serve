@@ -39,6 +39,7 @@ export function AuthShell({
 
   return (
     <div
+      lang={locale}
       className={cn(
         'flex min-h-dvh flex-col bg-background text-foreground',
         className,

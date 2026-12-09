@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { summarizeSessions } from '@/features/student/student-helpers';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
@@ -140,41 +141,34 @@ export function ResultMonitoring() {
     activityFilter !== 'all' ||
     periodFilter !== 'all';
 
+  const sessionStats = summarizeSessions(filteredSessions);
+
   const summaryStats: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total cocok' : 'Matching sessions',
-      value: filteredSessions.length,
+      value: sessionStats.total,
       tone: 'primary',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: filteredSessions.filter((s) => s.finalScore !== null).length,
+      value: sessionStats.scored,
     },
     {
       label: locale === 'id' ? 'Menunggu' : 'Pending',
-      value: filteredSessions.filter(
-        (s) =>
-          s.assessmentStatus === 'pending' ||
-          s.assessmentStatus === 'processing',
-      ).length,
+      value: sessionStats.pending,
     },
     {
       label: locale === 'id' ? 'Ditahan (NE)' : 'Withheld (NE)',
-      value: filteredSessions.filter((s) => s.assessmentStatus === 'withheld')
-        .length,
+      value: sessionStats.withheld,
     },
     {
       label: locale === 'id' ? 'Gagal / dibatalkan' : 'Failed / cancelled',
-      value: filteredSessions.filter(
-        (s) =>
-          s.interactionStatus === 'failed' ||
-          s.interactionStatus === 'cancelled',
-      ).length,
+      value: sessionStats.failedOrCancelled,
       tone: 'muted',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Without score',
-      value: filteredSessions.filter((s) => s.finalScore === null).length,
+      value: sessionStats.withoutScore,
       tone: 'muted',
     },
   ];

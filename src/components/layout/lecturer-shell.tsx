@@ -70,6 +70,7 @@ export function LecturerShell({
 
   return (
     <div
+      lang={locale}
       className={cn('flex min-h-dvh bg-background text-foreground', className)}
     >
       <SkipLink label={copy.actions.skipToContent} />

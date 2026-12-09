@@ -1,6 +1,7 @@
 import { evaluateScenarioReadiness } from './store';
 import {
   countDistinctEligibleQuestions,
+  countEligibleVocab,
   failure,
   findUnit,
   isContentSlug,
@@ -253,11 +254,10 @@ export function applyLecturerAction(
           return { state, result: failure('insufficient_questions') };
         }
         if (action.activityType === 'vocab_focus') {
-          const eligibleVocab = scenario.vocabReferences.filter((item) => {
-            if (item.text.trim().length === 0) return false;
-            const detail = config?.vocabDetails[item.key];
-            return detail ? detail.eligible : true;
-          }).length;
+          const eligibleVocab = countEligibleVocab(
+            scenario.vocabReferences,
+            config?.vocabDetails,
+          );
           if (eligibleVocab < 1) {
             return { state, result: failure('invalid_transition') };
           }
