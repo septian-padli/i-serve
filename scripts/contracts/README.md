@@ -75,9 +75,20 @@ Coverage is deliberately split:
   Canonical `Problem` fixtures are reused verbatim; authored cases cover required keys, strict
   objects, formats, ranges and nullability for the scoped DTOs.
 
-Format validators are conservative RFC 3986/RFC 3339 equivalents. JSON Schema remains the
-authority; parity tests compare Zod acceptance with Ajv on all scoped cases. Semantic checks
-(ownership, status, academic ranges) are out of scope for structural contracts.
+Format validators are differential-tested against the pinned Ajv 2020 / ajv-formats 3.0.1 full
+formats; Ajv is never a runtime dependency. URI and URI-reference validation parses components,
+rejects malformed percent octets and broken IPv6/IPvFuture literals, and matches the reference on
+the committed matrix (absolute mailto/urn/http URIs, relative references, empty authority forms
+the reference accepts). Email mirrors the reference's full-format regex: a dotted domain is
+required, single-character TLDs and hyphens inside labels are accepted, while unicode, quoted
+locals and IP-literal domains are rejected. Date-time mirrors the reference's accepted syntax,
+including lowercase `t`/`z`, space separators, `+07`/`+0700` offsets and leap seconds; those are
+ajv-formats leniencies beyond strict RFC 3339, kept so runtime and reference acceptance agree.
+The runtime intentionally stays stricter than the reference for a few
+non-RFC regex quirks (raw `"` characters and brackets in path segments outside a valid
+authority), which the committed matrix does not adopt. JSON Schema remains the authority; parity covers the committed
+differential cases, not every possible input. Semantic checks (ownership, status, academic
+ranges) are out of scope for structural contracts.
 
 ## Boundaries
 
