@@ -144,6 +144,116 @@ export interface PrototypePracticeState {
   readonly currentPosition: number | null;
 }
 
+export interface PrototypeConversationDialogueLine {
+  readonly speaker: 'student' | 'guest';
+  readonly text: string;
+}
+
+export interface PrototypeConversationRule {
+  readonly key: string;
+  readonly text: string;
+}
+
+export interface PrototypeSimulationFact {
+  readonly key: string;
+  readonly description: string;
+  readonly value: string;
+}
+
+export interface PrototypeConversationConfig {
+  readonly initiator: 'student' | 'ai';
+  readonly studentRole: string;
+  readonly guestProfile: {
+    readonly name: string;
+    readonly brief: string | null;
+    readonly personality: readonly string[];
+    readonly preferences: readonly string[];
+    readonly requirements: readonly string[];
+  };
+  readonly referenceDialogues: readonly PrototypeConversationDialogueLine[];
+  readonly meaning: string | null;
+  readonly rules: readonly PrototypeConversationRule[];
+  readonly simulationFacts: readonly PrototypeSimulationFact[];
+  readonly inactivityLimitMs: string | null;
+  readonly maxDurationMs: string | null;
+}
+
+export interface PrototypeActivityConfig {
+  readonly replayLimit: number | null;
+  readonly showQuestionText: boolean | null;
+  readonly maxAnswerDurationMs: string | null;
+  readonly maxAnswerSubmissions: number | null;
+}
+
+export interface PrototypeVocabConfig {
+  readonly itemCount: number | null;
+  readonly minimumScore: string | null;
+  readonly maxAcademicAttempts: number | null;
+  readonly referenceAudioEnabled: boolean | null;
+  readonly referenceAudioReplayLimit: number | null;
+}
+
+export type PrototypeAudioPreviewStatus =
+  'not_generated' | 'pending' | 'ready' | 'failed';
+
+export interface PrototypeLecturerQuestionDetail {
+  readonly referenceAnswer: string | null;
+  readonly expectedPoints: readonly string[];
+  readonly audioStatus: PrototypeAudioPreviewStatus;
+}
+
+export interface PrototypeLecturerVocabDetail {
+  readonly eligible: boolean;
+  readonly audioStatus: PrototypeAudioPreviewStatus;
+}
+
+/**
+ * Lecturer-only scenario configuration and answer references.
+ * Kept isolated from Student public projections so reference answers,
+ * guest rules, and internal notes never enter Student DTOs.
+ */
+export interface PrototypeLecturerScenarioConfig {
+  readonly objectives: readonly PrototypeObjective[];
+  readonly notes: PrototypeMaterial | null;
+  readonly conversation: PrototypeConversationConfig;
+  readonly activityConfig: PrototypeActivityConfig;
+  readonly questionDetails: Readonly<
+    Record<string, PrototypeLecturerQuestionDetail>
+  >;
+  readonly vocabConfig: PrototypeVocabConfig;
+  readonly vocabDetails: Readonly<Record<string, PrototypeLecturerVocabDetail>>;
+}
+
+export interface PrototypeReadinessIssue {
+  readonly code:
+    | 'missing_title'
+    | 'missing_material'
+    | 'missing_context'
+    | 'no_objectives'
+    | 'no_scenarios'
+    | 'no_published_scenarios'
+    | 'insufficient_questions'
+    | 'no_eligible_vocab';
+  readonly path: string;
+  readonly blocking: boolean;
+}
+
+export interface PrototypeReadinessReport {
+  readonly ready: boolean;
+  readonly issues: readonly PrototypeReadinessIssue[];
+}
+
+export interface PrototypeScenarioReadinessReport extends PrototypeReadinessReport {
+  readonly eligibleQuestionCount: number;
+  readonly eligibleVocabCount: number;
+  readonly activities: readonly {
+    readonly activityType: PrototypeActivityType;
+    readonly enabled: boolean;
+    readonly ready: boolean;
+    readonly issues: readonly PrototypeReadinessIssue[];
+  }[];
+}
+
 export interface PrototypeState {
   readonly activeUserSlug: string | null;
   readonly units: readonly PrototypeUnit[];
@@ -153,6 +263,9 @@ export interface PrototypeState {
   readonly users: readonly PrototypeUser[];
   readonly statistics: PrototypeStatistics;
   readonly practice: PrototypePracticeState | null;
+  readonly lecturerScenarioConfigs: Readonly<
+    Record<string, PrototypeLecturerScenarioConfig>
+  >;
 }
 
 export type PrototypeActionFailure =
@@ -192,6 +305,8 @@ export interface PrototypeUnitDraftInput {
   readonly slug: string;
   readonly title: string;
   readonly summary?: string | null;
+  readonly objectives?: PrototypeObjective[];
+  readonly material?: PrototypeMaterial;
 }
 
 export interface PrototypeUnitDraftPatch {
@@ -206,6 +321,8 @@ export interface PrototypeScenarioDraftInput {
   readonly unitSlug: string;
   readonly title: string;
   readonly summary?: string | null;
+  readonly context?: string;
+  readonly objectives?: PrototypeObjective[];
 }
 
 export interface PrototypeScenarioDraftPatch {
@@ -215,6 +332,18 @@ export interface PrototypeScenarioDraftPatch {
   readonly activities?: PrototypeActivityAvailability[];
   readonly questions?: PrototypeActivityQuestion[];
   readonly vocabReferences?: PrototypeVocabReference[];
+}
+
+export interface PrototypeLecturerScenarioConfigPatch {
+  readonly objectives?: readonly PrototypeObjective[];
+  readonly notes?: PrototypeMaterial | null;
+  readonly conversation?: Partial<PrototypeConversationConfig>;
+  readonly questionDetails?: Readonly<
+    Record<string, PrototypeLecturerQuestionDetail>
+  >;
+  readonly vocabDetails?: Readonly<
+    Record<string, PrototypeLecturerVocabDetail>
+  >;
 }
 
 export interface PrototypeSessionStatusPatch {
@@ -234,12 +363,31 @@ export interface PrototypeActions {
     unitSlug: string,
     patch: PrototypeUnitDraftPatch,
   ): PrototypeActionResult;
+  setUnitStatus(
+    unitSlug: string,
+    status: PrototypeContentStatus,
+  ): PrototypeActionResult;
+  deleteUnitDraft(unitSlug: string): PrototypeActionResult;
   createScenarioDraft(
     input: PrototypeScenarioDraftInput,
   ): PrototypeActionResult;
   updateScenarioDraft(
     scenarioSlug: string,
     patch: PrototypeScenarioDraftPatch,
+  ): PrototypeActionResult;
+  setScenarioStatus(
+    scenarioSlug: string,
+    status: PrototypeContentStatus,
+  ): PrototypeActionResult;
+  deleteScenarioDraft(scenarioSlug: string): PrototypeActionResult;
+  updateLecturerScenarioConfig(
+    scenarioSlug: string,
+    patch: PrototypeLecturerScenarioConfigPatch,
+  ): PrototypeActionResult;
+  setScenarioActivityAvailability(
+    scenarioSlug: string,
+    activityType: PrototypeActivityType,
+    available: boolean,
   ): PrototypeActionResult;
   startPractice(input: PrototypePracticeStartInput): PrototypeStartResult;
   recordQuestionPlayed(position: number): PrototypeActionResult;
