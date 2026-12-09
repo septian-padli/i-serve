@@ -2,27 +2,35 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import {
+  BookOpen,
+  ChartNoAxesCombined,
+  Plus,
+  Settings,
+  Users,
+} from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
+import { localeHref } from '@/features/application/locale';
 import { PageHeader } from '@/components/layout/page-header';
+import {
+  DataTable,
+  DemoNotice,
+  MetricGrid,
+  SectionCard,
+  StatusBadge,
+  type DataTableColumn,
+  type StatCardProps,
+} from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { getDashboardCopy } from './dashboard-copy';
+import { getLecturerDashboardCopy } from './lecturer-dashboard-copy';
 import {
   ActivityStatsGrid,
   ActivityTypeBadge,
   DashboardStateView,
-  OverallCountsSummary,
   SessionOutcomeDisplay,
-  SyntheticSampleBanner,
   formatUtcTimestamp,
 } from './dashboard-shared';
 import { createSyntheticLecturerDashboardFixture } from './synthetic-fixtures';
@@ -31,6 +39,8 @@ import {
   type DashboardIdentity,
   type DashboardState,
   type LecturerDashboardData,
+  type SyntheticLecturerStudentStat,
+  type SyntheticLecturerUnitStat,
 } from './types';
 
 export interface LecturerDashboardProps {
@@ -43,8 +53,18 @@ export interface LecturerDashboardProps {
   error?: string | null;
   onRetry?: () => void;
   availableRoutes?: readonly string[];
+  resolveResultHref?: (canonicalSessionSlug: string) => string;
   className?: string;
 }
+
+const DEFAULT_LECTURER_ROUTES = [
+  '/admin',
+  '/admin/learning',
+  '/admin/learning/create',
+  '/admin/users',
+  '/admin/results',
+  '/admin/settings',
+] as const;
 
 export function LecturerDashboard({
   profile,
@@ -55,15 +75,16 @@ export function LecturerDashboard({
   isLoading = false,
   error = null,
   onRetry,
-  availableRoutes = [],
+  availableRoutes,
+  resolveResultHref,
   className,
 }: LecturerDashboardProps) {
-  const copy = getDashboardCopy(locale);
+  const copy = getLecturerDashboardCopy(locale);
   const uiCopy = getUiCopy(locale);
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
   const availableSet = React.useMemo(
-    () => new Set(availableRoutes),
+    () => new Set(availableRoutes ?? DEFAULT_LECTURER_ROUTES),
     [availableRoutes],
   );
 
@@ -83,8 +104,188 @@ export function LecturerDashboard({
       : null;
 
   const canManageLearning = availableSet.has('/admin/learning');
+  const canCreateUnit =
+    availableSet.has('/admin/learning/create') || canManageLearning;
   const canManageUsers = availableSet.has('/admin/users');
   const canViewResults = availableSet.has('/admin/results');
+  const canOpenSettings = availableSet.has('/admin/settings');
+
+  const overallMetrics = React.useMemo<StatCardProps[]>(() => {
+    const aggregate = resolvedData?.overallStatistics.aggregate;
+    if (!aggregate) return [];
+    const total = Number(aggregate.sourceSessionCount);
+    const scored = Number(aggregate.scoredSessionCount);
+    const pending =
+      Number(aggregate.statusCounts.assessment.pending ?? '0') +
+      Number(aggregate.statusCounts.assessment.processing ?? '0');
+    const withheld = Number(aggregate.statusCounts.assessment.withheld ?? '0');
+    const failedOrCancelled =
+      Number(aggregate.statusCounts.interaction.failed ?? '0') +
+      Number(aggregate.statusCounts.interaction.cancelled ?? '0');
+    return [
+      {
+        label: copy.common.totalSessionsLabel,
+        value: total,
+        tone: 'primary',
+      },
+      {
+        label: copy.common.scoredSessionsLabel,
+        value: scored,
+      },
+      {
+        label: copy.common.pendingSessionsLabel,
+        value: pending,
+      },
+      {
+        label: copy.common.withheldSessionsLabel,
+        value: withheld,
+      },
+      {
+        label: copy.common.failedOrCancelledLabel,
+        value: failedOrCancelled,
+        tone: 'muted',
+      },
+      {
+        label: copy.common.nonScoredSessionsLabel,
+        value: Math.max(0, total - scored),
+        tone: 'muted',
+      },
+    ];
+  }, [copy.common, resolvedData]);
+
+  const studentColumns = React.useMemo<
+    DataTableColumn<SyntheticLecturerStudentStat>[]
+  >(
+    () => [
+      {
+        id: 'participant',
+        header: copy.lecturer.columns.participant,
+        isRowHeader: true,
+        cell: (row) => (
+          <div className="space-y-0.5">
+            <p className="font-medium text-foreground">{row.studentLabel}</p>
+            <p className="text-xs text-muted-foreground">{row.studentSlug}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'conversation',
+        header: copy.lecturer.columns.conversation,
+        align: 'right',
+        cell: (row) => row.conversationSessions,
+      },
+      {
+        id: 'activity',
+        header: copy.lecturer.columns.activity,
+        align: 'right',
+        cell: (row) => row.activitySessions,
+      },
+      {
+        id: 'vocabFocus',
+        header: copy.lecturer.columns.vocabFocus,
+        align: 'right',
+        cell: (row) => row.vocabFocusSessions,
+      },
+      {
+        id: 'nonScored',
+        header: copy.lecturer.columns.nonScored,
+        align: 'right',
+        cell: (row) => (
+          <span className="text-muted-foreground">{row.nonScoredSessions}</span>
+        ),
+      },
+      {
+        id: 'lastActivity',
+        header: copy.lecturer.columns.lastActivity,
+        cell: (row) => (
+          <span className="text-xs text-muted-foreground">
+            {formatUtcTimestamp(row.lastActivityAt, locale)}
+          </span>
+        ),
+      },
+      ...(canManageUsers
+        ? [
+            {
+              id: 'action',
+              header: copy.lecturer.columns.action,
+              align: 'right' as const,
+              cell: (row: SyntheticLecturerStudentStat) => (
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
+                  >
+                    {copy.lecturer.inspectUserAction}
+                  </Link>
+                </Button>
+              ),
+            },
+          ]
+        : []),
+    ],
+    [canManageUsers, copy.lecturer, locale],
+  );
+
+  const unitColumns = React.useMemo<
+    DataTableColumn<SyntheticLecturerUnitStat>[]
+  >(
+    () => [
+      {
+        id: 'unit',
+        header: copy.lecturer.columns.unit,
+        isRowHeader: true,
+        cell: (row) => (
+          <div className="space-y-0.5">
+            <p className="font-medium text-foreground">{row.unitTitle}</p>
+            <p className="text-xs text-muted-foreground">
+              {copy.lecturer.columns.scenarios}: {row.scenarioCount}
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: 'status',
+        header: copy.lecturer.columns.status,
+        cell: (row) => (
+          <StatusBadge status={row.publicationStatus} locale={locale} />
+        ),
+      },
+      {
+        id: 'conversation',
+        header: copy.lecturer.columns.conversation,
+        align: 'right',
+        cell: (row) => row.conversationSessions,
+      },
+      {
+        id: 'activity',
+        header: copy.lecturer.columns.activity,
+        align: 'right',
+        cell: (row) => row.activitySessions,
+      },
+      {
+        id: 'vocabFocus',
+        header: copy.lecturer.columns.vocabFocus,
+        align: 'right',
+        cell: (row) => row.vocabFocusSessions,
+      },
+      ...(canManageLearning
+        ? [
+            {
+              id: 'action',
+              header: copy.lecturer.columns.action,
+              align: 'right' as const,
+              cell: (row: SyntheticLecturerUnitStat) => (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={localeHref(row.href, locale)}>
+                    {copy.lecturer.manageUnitAction}
+                  </Link>
+                </Button>
+              ),
+            },
+          ]
+        : []),
+    ],
+    [canManageLearning, copy.lecturer, locale],
+  );
 
   return (
     <div className={cn('space-y-8', className)}>
@@ -95,16 +296,34 @@ export function LecturerDashboard({
             : copy.lecturer.pageTitle
         }
         description={copy.lecturer.welcomeSubtitle}
+        status={
+          resolvedIdentity ? (
+            <Badge variant="secondary">
+              {uiCopy.roles[resolvedIdentity.role]}
+            </Badge>
+          ) : null
+        }
         actions={
           resolvedIdentity ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
-                {uiCopy.roles[resolvedIdentity.role]}
-              </Badge>
-              {resolvedIdentity.email ? (
-                <span className="text-xs text-muted-foreground">
-                  {resolvedIdentity.email}
-                </span>
+              {canCreateUnit ? (
+                <Button asChild size="sm">
+                  <Link href={localeHref('/admin/learning/create', locale)}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    <span>{copy.lecturer.createUnitAction}</span>
+                  </Link>
+                </Button>
+              ) : null}
+              {canViewResults ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={localeHref('/admin/results', locale)}>
+                    <ChartNoAxesCombined
+                      className="size-4"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.lecturer.viewResultsAction}</span>
+                  </Link>
+                </Button>
               ) : null}
             </div>
           ) : null
@@ -124,278 +343,209 @@ export function LecturerDashboard({
         />
       ) : (
         <>
-          <SyntheticSampleBanner locale={locale} />
+          <DemoNotice
+            variant="synthetic"
+            title={copy.common.sampleBannerTitle}
+            description={copy.common.sampleBannerBody}
+            locale={locale}
+          />
 
-          <section aria-labelledby="lecturer-overall-heading">
-            <h2 id="lecturer-overall-heading" className="sr-only">
-              {copy.lecturer.overallTitle}
-            </h2>
-            <OverallCountsSummary
-              locale={locale}
-              statistics={resolvedData.overallStatistics}
-              title={copy.lecturer.overallTitle}
-              description={copy.lecturer.overallDescription}
-            />
-          </section>
-
-          <section
-            aria-labelledby="lecturer-activity-stats-heading"
-            className="space-y-4"
+          <nav
+            aria-label={copy.lecturer.quickActionsLabel}
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-1">
-                <h2
-                  id="lecturer-activity-stats-heading"
-                  className="text-xl font-semibold tracking-tight text-foreground"
-                >
-                  {copy.lecturer.activityStatsTitle}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {copy.lecturer.activityStatsDescription}
-                </p>
-              </div>
-              <Badge variant="warning">{copy.common.sampleBadge}</Badge>
+            {canManageLearning ? (
+              <Link
+                href={localeHref('/admin/learning', locale)}
+                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <BookOpen
+                  className="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{copy.lecturer.manageLearningAction}</span>
+              </Link>
+            ) : null}
+            {canManageUsers ? (
+              <Link
+                href={localeHref('/admin/users', locale)}
+                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Users
+                  className="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{copy.lecturer.manageUsersAction}</span>
+              </Link>
+            ) : null}
+            {canViewResults ? (
+              <Link
+                href={localeHref('/admin/results', locale)}
+                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <ChartNoAxesCombined
+                  className="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{copy.lecturer.viewResultsAction}</span>
+              </Link>
+            ) : null}
+            {canOpenSettings ? (
+              <Link
+                href={localeHref('/admin/settings', locale)}
+                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Settings
+                  className="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{copy.lecturer.settingsAction}</span>
+              </Link>
+            ) : null}
+          </nav>
+
+          <SectionCard
+            title={copy.lecturer.overallTitle}
+            description={copy.lecturer.overallDescription}
+            badge={<StatusBadge status="synthetic" locale={locale} />}
+          >
+            <div className="space-y-4">
+              <MetricGrid items={overallMetrics} columns={6} />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.common.noCombinedScoreNote}
+              </p>
             </div>
+          </SectionCard>
+
+          <SectionCard
+            title={copy.lecturer.activityStatsTitle}
+            description={copy.lecturer.activityStatsDescription}
+            badge={<StatusBadge status="synthetic" locale={locale} />}
+          >
             <ActivityStatsGrid
               locale={locale}
               items={resolvedData.activityStatistics.activities}
             />
-          </section>
+          </SectionCard>
 
-          <section
-            aria-labelledby="lecturer-unit-stats-heading"
-            className="space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <h2
-                  id="lecturer-unit-stats-heading"
-                  className="text-xl font-semibold tracking-tight text-foreground"
-                >
-                  {copy.lecturer.unitStatsTitle}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {copy.lecturer.unitStatsDescription}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="warning">{copy.common.sampleBadge}</Badge>
-                {canManageLearning ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/admin/learning">
-                      {copy.lecturer.manageLearningAction}
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {resolvedData.unitStatistics.map((unit) => (
-                <Card key={unit.unitSlug}>
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <CardTitle className="text-base">
-                        {unit.unitTitle}
-                      </CardTitle>
-                      <Badge
-                        variant={
-                          unit.publicationStatus === 'published'
-                            ? 'success'
-                            : 'neutral'
-                        }
-                      >
-                        {uiCopy.statuses[unit.publicationStatus]}
-                      </Badge>
-                    </div>
-                    <CardDescription>
-                      {copy.lecturer.columns.scenarios}: {unit.scenarioCount}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <dl className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="rounded-md border border-border bg-background p-2">
-                        <dt className="text-muted-foreground">
-                          {copy.lecturer.columns.conversation}
-                        </dt>
-                        <dd className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-                          {unit.conversationSessions}
-                        </dd>
-                      </div>
-                      <div className="rounded-md border border-border bg-background p-2">
-                        <dt className="text-muted-foreground">
-                          {copy.lecturer.columns.activity}
-                        </dt>
-                        <dd className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-                          {unit.activitySessions}
-                        </dd>
-                      </div>
-                      <div className="rounded-md border border-border bg-background p-2">
-                        <dt className="text-muted-foreground">
-                          {copy.lecturer.columns.vocabFocus}
-                        </dt>
-                        <dd className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-                          {unit.vocabFocusSessions}
-                        </dd>
-                      </div>
-                    </dl>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-
-          <section
-            aria-labelledby="lecturer-student-stats-heading"
-            className="space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <h2
-                  id="lecturer-student-stats-heading"
-                  className="text-xl font-semibold tracking-tight text-foreground"
-                >
-                  {copy.lecturer.studentStatsTitle}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {copy.lecturer.studentStatsDescription}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="warning">{copy.common.sampleBadge}</Badge>
-                {canManageUsers ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/admin/users">
-                      {copy.lecturer.manageUsersAction}
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
-            <Card>
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label={copy.lecturer.studentStatsTitle}
-                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/50 text-xs font-semibold text-muted-foreground">
-                      <th scope="col" className="px-4 py-3">
-                        {copy.lecturer.columns.participant}
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-right">
-                        {copy.lecturer.columns.conversation}
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-right">
-                        {copy.lecturer.columns.activity}
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-right">
-                        {copy.lecturer.columns.vocabFocus}
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-right">
-                        {copy.lecturer.columns.nonScored}
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        {copy.lecturer.columns.lastActivity}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {resolvedData.studentStatistics.map((row) => (
-                      <tr key={row.studentSlug}>
-                        <th
-                          scope="row"
-                          className="px-4 py-3 font-medium text-foreground"
-                        >
-                          {row.studentLabel}
-                        </th>
-                        <td className="px-4 py-3 text-right tabular-nums text-foreground">
-                          {row.conversationSessions}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums text-foreground">
-                          {row.activitySessions}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums text-foreground">
-                          {row.vocabFocusSessions}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                          {row.nonScoredSessions}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">
-                          {formatUtcTimestamp(row.lastActivityAt, locale)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </section>
-
-          <section
-            aria-labelledby="lecturer-recent-heading"
-            className="space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <h2
-                  id="lecturer-recent-heading"
-                  className="text-xl font-semibold tracking-tight text-foreground"
-                >
-                  {copy.lecturer.recentTitle}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {copy.lecturer.recentDescription}
-                </p>
-              </div>
-              {canViewResults ? (
+          <SectionCard
+            title={copy.lecturer.unitStatsTitle}
+            description={copy.lecturer.unitStatsDescription}
+            badge={<StatusBadge status="synthetic" locale={locale} />}
+            actions={
+              canManageLearning ? (
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/admin/results">
+                  <Link href={localeHref('/admin/learning', locale)}>
+                    {copy.lecturer.manageLearningAction}
+                  </Link>
+                </Button>
+              ) : null
+            }
+          >
+            <DataTable
+              columns={unitColumns}
+              rows={resolvedData.unitStatistics}
+              getRowKey={(row) => row.unitSlug}
+              caption={copy.lecturer.unitStatsTitle}
+              mobileLayout="cards"
+              locale={locale}
+            />
+          </SectionCard>
+
+          <SectionCard
+            title={copy.lecturer.studentStatsTitle}
+            description={copy.lecturer.studentStatsDescription}
+            badge={<StatusBadge status="synthetic" locale={locale} />}
+            actions={
+              canManageUsers ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={localeHref('/admin/users', locale)}>
+                    {copy.lecturer.manageUsersAction}
+                  </Link>
+                </Button>
+              ) : null
+            }
+          >
+            <DataTable
+              columns={studentColumns}
+              rows={resolvedData.studentStatistics}
+              getRowKey={(row) => row.studentSlug}
+              caption={copy.lecturer.studentStatsTitle}
+              mobileLayout="cards"
+              locale={locale}
+            />
+          </SectionCard>
+
+          <SectionCard
+            title={copy.lecturer.recentTitle}
+            description={copy.lecturer.recentDescription}
+            actions={
+              canViewResults ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={localeHref('/admin/results', locale)}>
                     {copy.lecturer.viewResultsAction}
                   </Link>
                 </Button>
-              ) : null}
-            </div>
-
-            <div className="space-y-3">
+              ) : null
+            }
+          >
+            <div className="divide-y divide-border rounded-lg border border-border">
               {resolvedData.recentActivities.map((entry) => (
-                <Card key={entry.session.status.sessionSlug}>
-                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">
-                          {entry.studentName}
-                        </span>
-                        <ActivityTypeBadge
-                          locale={locale}
-                          activityType={entry.session.status.activityType}
-                        />
-                        <span className="text-xs text-muted-foreground">
-                          {formatUtcTimestamp(
-                            entry.session.status.createdAt,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                      <p className="text-sm font-medium text-foreground">
-                        {entry.session.scenarioTitle}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {entry.session.unitTitle}
-                      </p>
+                <div
+                  key={entry.session.status.sessionSlug}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {entry.studentName}
+                      </span>
+                      <ActivityTypeBadge
+                        locale={locale}
+                        activityType={entry.session.status.activityType}
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {formatUtcTimestamp(
+                          entry.session.status.createdAt,
+                          locale,
+                        )}
+                      </span>
                     </div>
+                    <p className="text-sm font-medium text-foreground">
+                      {entry.session.scenarioTitle}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {entry.session.unitTitle}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
                     <SessionOutcomeDisplay
                       locale={locale}
                       summary={entry.session}
                     />
-                  </CardContent>
-                </Card>
+                    {canViewResults ? (
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          href={
+                            resolveResultHref
+                              ? resolveResultHref(
+                                  entry.session.status.sessionSlug,
+                                )
+                              : localeHref(
+                                  `/admin/results/${entry.session.status.sessionSlug}`,
+                                  locale,
+                                )
+                          }
+                        >
+                          {copy.lecturer.inspectResultAction}
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               ))}
             </div>
-          </section>
+          </SectionCard>
         </>
       )}
     </div>

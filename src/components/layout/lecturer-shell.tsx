@@ -1,19 +1,18 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
-import { buildLecturerNavItems, isNavItemActive } from '@/lib/ui/navigation';
+import { buildLecturerNavItems } from '@/lib/ui/navigation';
 import type { NavItemConfig, UiIdentity, UiLocale } from '@/lib/ui/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
+import { ResponsiveNav } from '@/components/patterns/responsive-nav';
 import { BrandMark } from './brand-mark';
 import { LanguageSwitcher } from './language-switcher';
-import { NavIcon } from './nav-icon';
 import { SkipLink } from './skip-link';
 
 export interface LecturerShellProps {
@@ -29,89 +28,9 @@ export interface LecturerShellProps {
   onSignOut?: () => void;
   signOutLoading?: boolean;
   defaultCollapsed?: boolean;
+  banner?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
-}
-
-interface SidebarNavListProps {
-  items: readonly NavItemConfig[];
-  pathname: string;
-  collapsed: boolean;
-  comingSoonLabel: string;
-  onNavigate?: () => void;
-}
-
-function SidebarNavList({
-  items,
-  pathname,
-  collapsed,
-  comingSoonLabel,
-  onNavigate,
-}: SidebarNavListProps) {
-  return (
-    <ul className="flex flex-col gap-1">
-      {items.map((item) => {
-        const active = isNavItemActive(pathname, item);
-
-        if (item.disabled) {
-          return (
-            <li key={item.id}>
-              <span
-                aria-disabled="true"
-                title={
-                  collapsed
-                    ? `${item.label} (${item.unavailableLabel ?? comingSoonLabel})`
-                    : undefined
-                }
-                className={cn(
-                  'flex min-h-11 cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground opacity-65',
-                  collapsed && 'justify-center px-2',
-                )}
-              >
-                <NavIcon name={item.icon} className="size-4 shrink-0" />
-                {!collapsed ? (
-                  <>
-                    <span className="min-w-0 flex-1 truncate">
-                      {item.label}
-                    </span>
-                    <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {item.unavailableLabel ?? comingSoonLabel}
-                    </span>
-                  </>
-                ) : null}
-              </span>
-            </li>
-          );
-        }
-
-        return (
-          <li key={item.id}>
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring',
-                collapsed && 'justify-center px-2',
-                active
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                  : 'text-sidebar-foreground hover:bg-muted',
-              )}
-            >
-              <NavIcon name={item.icon} className="size-4 shrink-0" />
-              {!collapsed ? (
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              ) : (
-                <span className="sr-only">{item.label}</span>
-              )}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 export function LecturerShell({
@@ -127,6 +46,7 @@ export function LecturerShell({
   onSignOut,
   signOutLoading = false,
   defaultCollapsed = false,
+  banner,
   className,
   children,
 }: LecturerShellProps) {
@@ -208,11 +128,12 @@ export function LecturerShell({
               </Button>
             </div>
           ) : null}
-          <SidebarNavList
+          <ResponsiveNav
+            variant="sidebar"
             items={resolvedNavItems}
             pathname={pathname}
+            locale={locale}
             collapsed={collapsed}
-            comingSoonLabel={copy.nav.comingSoon}
           />
         </nav>
 
@@ -260,11 +181,11 @@ export function LecturerShell({
         side="left"
       >
         <nav aria-label={copy.landmarks.sidebarNav}>
-          <SidebarNavList
+          <ResponsiveNav
+            variant="drawer"
             items={resolvedNavItems}
             pathname={pathname}
-            collapsed={false}
-            comingSoonLabel={copy.nav.comingSoon}
+            locale={locale}
             onNavigate={() => setMobileMenuOpen(false)}
           />
         </nav>
@@ -311,7 +232,7 @@ export function LecturerShell({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="default"
               className="lg:hidden"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
@@ -349,8 +270,9 @@ export function LecturerShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8"
+          className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 outline-none sm:px-6 sm:py-8"
         >
+          {banner}
           {children}
         </main>
       </div>

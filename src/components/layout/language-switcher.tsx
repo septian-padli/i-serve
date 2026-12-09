@@ -41,7 +41,7 @@ export function LanguageSwitcher({
       {UI_LOCALES.map((itemLocale) => {
         const isActive = locale === itemLocale;
         const itemClass = cn(
-          'inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-8 sm:min-w-8',
+          'inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-9 sm:min-w-9',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
           isActive
             ? 'bg-accent text-accent-foreground'

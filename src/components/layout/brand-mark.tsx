@@ -46,6 +46,7 @@ export function BrandMark({
       className={cn(
         'inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-md px-1 py-1',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        compact && 'min-w-11 justify-center',
         className,
       )}
     >

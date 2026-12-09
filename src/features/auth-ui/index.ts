@@ -3,14 +3,28 @@ export {
   AuthUnavailablePanel,
   type AuthUnavailablePanelProps,
 } from './auth-unavailable-panel';
+export {
+  ForgotPasswordForm,
+  type ForgotPasswordFormProps,
+} from './forgot-password-form';
+export { InvitePanel, type InvitePanelProps } from './invite-panel';
 export { LoginForm, type LoginFormProps } from './login-form';
 export { RegisterForm, type RegisterFormProps } from './register-form';
+export {
+  ResetPasswordForm,
+  type ResetPasswordFormProps,
+} from './reset-password-form';
 export {
   BETTER_AUTH_MAX_PASSWORD_LENGTH,
   BETTER_AUTH_MIN_PASSWORD_LENGTH,
   createLoginSchema,
+  createRecoverySchema,
   createRegisterSchema,
+  createResetPreviewSchema,
+  type RecoveryFormValues,
+  type ResetPreviewFormValues,
 } from './schemas';
+export { classifyAuthLinkToken, type AuthLinkTokenState } from './token-state';
 export { getAuthCopy, type AuthCopy } from './auth-copy';
 export type {
   AuthCapabilityAvailability,
