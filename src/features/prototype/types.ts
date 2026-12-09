@@ -263,7 +263,7 @@ export interface PrototypeState {
   readonly users: readonly PrototypeUser[];
   readonly statistics: PrototypeStatistics;
   readonly practice: PrototypePracticeState | null;
-  readonly lecturerScenarioConfigs: Readonly<
+  readonly lecturerScenarioConfigs?: Readonly<
     Record<string, PrototypeLecturerScenarioConfig>
   >;
 }

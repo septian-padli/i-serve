@@ -114,17 +114,17 @@ export interface PrototypeActionOutcome {
 const SYNTHETIC_NOW = '2026-12-09T12:00:00Z';
 const CONTENT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function isContentSlug(value: string): boolean {
+export function isContentSlug(value: string): boolean {
   return CONTENT_SLUG.test(value) && value !== 'create';
 }
 
-function success(
+export function success(
   extra: Pick<PrototypeActionResult, 'sessionSlug' | 'questionCount'> = {},
 ): PrototypeActionResult {
   return { ok: true, ...extra };
 }
 
-function failure(reason: PrototypeActionFailure): PrototypeActionResult {
+export function failure(reason: PrototypeActionFailure): PrototypeActionResult {
   return { ok: false, reason };
 }
 
@@ -311,11 +311,13 @@ export function evaluateScenarioReadiness(
   };
 }
 
+export type PrototypeStateExtension = Partial<
+  Pick<PrototypeState, 'lecturerScenarioConfigs'>
+>;
+
 export function createPrototypeState(
   activeUserSlug: string | null = PROTOTYPE_SLUGS.users.student,
-  lecturerScenarioConfigs: Readonly<
-    Record<string, PrototypeLecturerScenarioConfig>
-  > = {},
+  extension: PrototypeStateExtension = {},
 ): PrototypeState {
   return {
     activeUserSlug,
@@ -330,11 +332,11 @@ export function createPrototypeState(
     users: [...PROTOTYPE_FIXTURES.users],
     statistics: createPrototypeStatistics(activeUserSlug),
     practice: null,
-    lecturerScenarioConfigs,
+    ...extension,
   };
 }
 
-function findUnit(state: PrototypeState, slug: string) {
+export function findUnit(state: PrototypeState, slug: string) {
   return state.units.find((unit) => unit.slug === slug);
 }
 
@@ -491,9 +493,28 @@ function updateAssessmentStatus(
   };
 }
 
+export type PrototypeLecturerAction = Extract<
+  PrototypeStoreAction,
+  {
+    type:
+      | 'deleteUnitDraft'
+      | 'createScenarioDraft'
+      | 'setScenarioStatus'
+      | 'deleteScenarioDraft'
+      | 'updateLecturerScenarioConfig'
+      | 'setScenarioActivityAvailability';
+  }
+>;
+
+export type PrototypeLecturerHandler = (
+  state: PrototypeState,
+  action: PrototypeLecturerAction,
+) => PrototypeActionOutcome;
+
 export function applyPrototypeAction(
   state: PrototypeState,
   action: PrototypeStoreAction,
+  lecturerHandler?: PrototypeLecturerHandler,
 ): PrototypeActionOutcome {
   switch (action.type) {
     case 'reset':
@@ -606,107 +627,6 @@ export function applyPrototypeAction(
         result: success(),
       };
     }
-    case 'deleteUnitDraft': {
-      const unit = findUnit(state, action.unitSlug);
-      if (unit === undefined) {
-        return { state, result: failure('unit_not_found') };
-      }
-      if (
-        unit.status !== 'draft' ||
-        state.sessions.some((session) => session.unitSlug === unit.slug)
-      ) {
-        return { state, result: failure('invalid_transition') };
-      }
-      const removedScenarioSlugs = new Set(
-        state.scenarios
-          .filter((scenario) => scenario.unitSlug === unit.slug)
-          .map((scenario) => scenario.slug),
-      );
-      if (
-        state.sessions.some((session) =>
-          removedScenarioSlugs.has(session.scenarioSlug),
-        )
-      ) {
-        return { state, result: failure('invalid_transition') };
-      }
-      const nextConfigs = { ...state.lecturerScenarioConfigs };
-      for (const slug of removedScenarioSlugs) {
-        delete nextConfigs[slug];
-      }
-      return {
-        state: {
-          ...state,
-          units: state.units.filter((item) => item.slug !== unit.slug),
-          scenarios: state.scenarios.filter(
-            (scenario) => scenario.unitSlug !== unit.slug,
-          ),
-          lecturerScenarioConfigs: nextConfigs,
-        },
-        result: success(),
-      };
-    }
-    case 'createScenarioDraft': {
-      if (!isContentSlug(action.input.slug)) {
-        return { state, result: failure('invalid_slug') };
-      }
-      if (findUnit(state, action.input.unitSlug) === undefined) {
-        return { state, result: failure('unit_not_found') };
-      }
-      if (
-        state.scenarios.some((scenario) => scenario.slug === action.input.slug)
-      ) {
-        return { state, result: failure('slug_in_use') };
-      }
-      return {
-        state: {
-          ...state,
-          scenarios: [
-            {
-              meta: {
-                isSynthetic: true,
-                source: 'synthetic_fixture',
-                persisted: false,
-                fixtureId: `draft-scenario-${action.input.slug}`,
-              },
-              slug: action.input.slug,
-              unitSlug: action.input.unitSlug,
-              title: action.input.title,
-              summary: action.input.summary ?? null,
-              context: action.input.context ?? '',
-              status: 'draft',
-              activities: [
-                {
-                  activityType: 'conversation',
-                  available: false,
-                  unavailableReason:
-                    'Draft scenarios are not available to students.',
-                },
-                {
-                  activityType: 'activity',
-                  available: false,
-                  unavailableReason:
-                    'Draft scenarios are not available to students.',
-                },
-                {
-                  activityType: 'vocab_focus',
-                  available: false,
-                  unavailableReason:
-                    'Draft scenarios are not available to students.',
-                },
-              ],
-              questions: [],
-              vocabReferences: [],
-            },
-            ...state.scenarios,
-          ],
-          lecturerScenarioConfigs: {
-            ...state.lecturerScenarioConfigs,
-            [action.input.slug]: action.input.configuration,
-          },
-        },
-        result: success(),
-      };
-    }
     case 'updateScenarioDraft': {
       const scenario = state.scenarios.find(
         (item) => item.slug === action.scenarioSlug,
@@ -740,176 +660,15 @@ export function applyPrototypeAction(
         result: success(),
       };
     }
-    case 'setScenarioStatus': {
-      const scenario = state.scenarios.find(
-        (item) => item.slug === action.scenarioSlug,
-      );
-      if (scenario === undefined) {
-        return { state, result: failure('scenario_not_found') };
-      }
-      if (action.status === 'published') {
-        const config = state.lecturerScenarioConfigs[scenario.slug];
-        const readiness = evaluateScenarioReadiness(scenario, config);
-        if (!readiness.ready) {
-          const hasInsufficientQuestions = readiness.issues.some(
-            (issue) => issue.code === 'insufficient_questions',
-          );
-          return {
-            state,
-            result: failure(
-              hasInsufficientQuestions
-                ? 'insufficient_questions'
-                : 'invalid_transition',
-            ),
-          };
-        }
-      }
-      return {
-        state: {
-          ...state,
-          scenarios: state.scenarios.map((item) =>
-            item.slug === scenario.slug
-              ? { ...item, status: action.status }
-              : item,
-          ),
-        },
-        result: success(),
-      };
-    }
-    case 'deleteScenarioDraft': {
-      const scenario = state.scenarios.find(
-        (item) => item.slug === action.scenarioSlug,
-      );
-      if (scenario === undefined) {
-        return { state, result: failure('scenario_not_found') };
-      }
-      if (
-        scenario.status !== 'draft' ||
-        state.sessions.some((session) => session.scenarioSlug === scenario.slug)
-      ) {
-        return { state, result: failure('invalid_transition') };
-      }
-      const nextConfigs = { ...state.lecturerScenarioConfigs };
-      delete nextConfigs[scenario.slug];
-      return {
-        state: {
-          ...state,
-          scenarios: state.scenarios.filter(
-            (item) => item.slug !== scenario.slug,
-          ),
-          lecturerScenarioConfigs: nextConfigs,
-        },
-        result: success(),
-      };
-    }
-    case 'updateLecturerScenarioConfig': {
-      const scenario = state.scenarios.find(
-        (item) => item.slug === action.scenarioSlug,
-      );
-      if (scenario === undefined) {
-        return { state, result: failure('scenario_not_found') };
-      }
-      if (scenario.status !== 'draft') {
-        return { state, result: failure('invalid_transition') };
-      }
-      const existing = state.lecturerScenarioConfigs[scenario.slug];
-      if (existing === undefined) {
-        return { state, result: failure('invalid_transition') };
-      }
-      const updatedConfig: PrototypeLecturerScenarioConfig = {
-        ...existing,
-        objectives: action.patch.objectives ?? existing.objectives,
-        notes:
-          action.patch.notes === undefined
-            ? existing.notes
-            : action.patch.notes,
-        conversation: action.patch.conversation
-          ? {
-              ...existing.conversation,
-              ...action.patch.conversation,
-              guestProfile: action.patch.conversation.guestProfile
-                ? {
-                    ...existing.conversation.guestProfile,
-                    ...action.patch.conversation.guestProfile,
-                  }
-                : existing.conversation.guestProfile,
-              inactivityLimitMs: null,
-              maxDurationMs: null,
-            }
-          : existing.conversation,
-        questionDetails:
-          action.patch.questionDetails ?? existing.questionDetails,
-        vocabDetails: action.patch.vocabDetails ?? existing.vocabDetails,
-      };
-      return {
-        state: {
-          ...state,
-          lecturerScenarioConfigs: {
-            ...state.lecturerScenarioConfigs,
-            [scenario.slug]: updatedConfig,
-          },
-        },
-        result: success(),
-      };
-    }
-    case 'setScenarioActivityAvailability': {
-      const scenario = state.scenarios.find(
-        (item) => item.slug === action.scenarioSlug,
-      );
-      if (scenario === undefined) {
-        return { state, result: failure('scenario_not_found') };
-      }
-      if (scenario.status !== 'draft') {
-        return { state, result: failure('invalid_transition') };
-      }
-      const config = state.lecturerScenarioConfigs[scenario.slug];
-      if (action.available) {
-        if (
-          action.activityType === 'activity' &&
-          countDistinctEligibleQuestions(scenario.questions) < 5
-        ) {
-          return { state, result: failure('insufficient_questions') };
-        }
-        if (action.activityType === 'vocab_focus') {
-          const eligibleVocab = scenario.vocabReferences.filter((item) => {
-            if (item.text.trim().length === 0) return false;
-            const detail = config?.vocabDetails[item.key];
-            return detail ? detail.eligible : true;
-          }).length;
-          if (eligibleVocab < 1) {
-            return { state, result: failure('invalid_transition') };
-          }
-        }
-        if (
-          action.activityType === 'conversation' &&
-          scenario.context.trim().length === 0
-        ) {
-          return { state, result: failure('invalid_transition') };
-        }
-      }
-      const nextActivities = scenario.activities.map((item) =>
-        item.activityType === action.activityType
-          ? {
-              ...item,
-              available: action.available,
-              unavailableReason: action.available
-                ? null
-                : 'Disabled by lecturer configuration.',
-            }
-          : item,
-      );
-      return {
-        state: {
-          ...state,
-          scenarios: state.scenarios.map((item) =>
-            item.slug === scenario.slug
-              ? { ...item, activities: nextActivities }
-              : item,
-          ),
-        },
-        result: success(),
-      };
-    }
+    case 'deleteUnitDraft':
+    case 'createScenarioDraft':
+    case 'setScenarioStatus':
+    case 'deleteScenarioDraft':
+    case 'updateLecturerScenarioConfig':
+    case 'setScenarioActivityAvailability':
+      return lecturerHandler === undefined
+        ? { state, result: failure('invalid_transition') }
+        : lecturerHandler(state, action);
     case 'startPractice':
       return startPractice(
         state,
@@ -1175,11 +934,10 @@ export interface PrototypeStore {
 
 export function createPrototypeStore(
   initialUserSlug: string | null = PROTOTYPE_SLUGS.users.student,
-  initialLecturerConfigs: Readonly<
-    Record<string, PrototypeLecturerScenarioConfig>
-  > = {},
+  initialStateExtension: PrototypeStateExtension = {},
+  lecturerHandler?: PrototypeLecturerHandler,
 ): PrototypeStore {
-  let state = createPrototypeState(initialUserSlug, initialLecturerConfigs);
+  let state = createPrototypeState(initialUserSlug, initialStateExtension);
   const listeners = new Set<() => void>();
   return {
     getState: () => state,
@@ -1190,7 +948,7 @@ export function createPrototypeStore(
       };
     },
     dispatch: (action) => {
-      const outcome = applyPrototypeAction(state, action);
+      const outcome = applyPrototypeAction(state, action, lecturerHandler);
       state = outcome.state;
       for (const listener of listeners) listener();
       return outcome.result;

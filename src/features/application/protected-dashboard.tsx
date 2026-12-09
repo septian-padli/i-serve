@@ -11,7 +11,10 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { StudentShell } from '@/components/layout/student-shell';
 import { LecturerShell } from '@/components/layout/lecturer-shell';
 import { PROTOTYPE_SLUGS, PrototypeProvider } from '@/features/prototype';
-import type { PrototypeLecturerScenarioConfig } from '@/features/prototype';
+import type {
+  PrototypeLecturerHandler,
+  PrototypeStateExtension,
+} from '@/features/prototype/store';
 import type { Profile } from '@/contracts/dto/profile';
 import type { UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
@@ -63,14 +66,14 @@ const FOCUSED_PRACTICE_ROUTE =
 export function ProtectedDashboard({
   profile,
   preferredLocale,
-  initialLecturerConfigs,
+  initialStateExtension,
+  lecturerHandler,
   children,
 }: {
   profile: Profile;
   preferredLocale: UiLocale | null;
-  initialLecturerConfigs?: Readonly<
-    Record<string, PrototypeLecturerScenarioConfig>
-  >;
+  initialStateExtension?: PrototypeStateExtension;
+  lecturerHandler?: PrototypeLecturerHandler;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
@@ -123,7 +126,8 @@ export function ProtectedDashboard({
     <PrototypeProvider
       key={profile.slug}
       initialUserSlug={PROTOTYPE_SLUGS.users.student}
-      initialLecturerConfigs={initialLecturerConfigs}
+      initialStateExtension={initialStateExtension}
+      lecturerHandler={lecturerHandler}
     >
       <ProtectedSessionContext.Provider value={session}>
         {focused ? (

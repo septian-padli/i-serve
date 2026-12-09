@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from './fixtures';
 import { createEmptyLecturerScenarioConfig } from './lecturer-config';
 import { createInitialLecturerScenarioConfigs } from './lecturer-fixtures';
+import { applyLecturerAction } from './lecturer-store';
 import {
   applyPrototypeAction,
   createPrototypeState,
@@ -16,14 +17,13 @@ function run(
   state: PrototypeState,
   action: PrototypeStoreAction,
 ): PrototypeActionOutcome {
-  return applyPrototypeAction(state, action);
+  return applyPrototypeAction(state, action, applyLecturerAction);
 }
 
 function initial(): PrototypeState {
-  return createPrototypeState(
-    PROTOTYPE_SLUGS.users.student,
-    createInitialLecturerScenarioConfigs(),
-  );
+  return createPrototypeState(PROTOTYPE_SLUGS.users.student, {
+    lecturerScenarioConfigs: createInitialLecturerScenarioConfigs(),
+  });
 }
 
 describe('practice selection and transitions', () => {
@@ -542,7 +542,7 @@ describe('lecturer readiness, publication and config persistence', () => {
       enabled.state.scenarios.find(
         (item) => item.slug === 'new-order-scenario',
       )!,
-      enabled.state.lecturerScenarioConfigs['new-order-scenario'],
+      enabled.state.lecturerScenarioConfigs?.['new-order-scenario'],
     );
     expect(readiness.ready).toBe(true);
     expect(readiness.eligibleQuestionCount).toBe(5);
@@ -578,7 +578,7 @@ describe('lecturer readiness, publication and config persistence', () => {
     });
     expect(updated.result.ok).toBe(true);
     const config =
-      updated.state.lecturerScenarioConfigs[
+      updated.state.lecturerScenarioConfigs?.[
         PROTOTYPE_SLUGS.scenarios.orderTaking
       ];
     expect(config?.conversation.studentRole).toBe('Senior Server');
@@ -605,7 +605,7 @@ describe('lecturer readiness, publication and config persistence', () => {
     );
     expect(start.state.practice?.activityType).toBe('vocab_focus');
     const vocabConfig =
-      start.state.lecturerScenarioConfigs[
+      start.state.lecturerScenarioConfigs?.[
         PROTOTYPE_SLUGS.scenarios.menuExplanation
       ]?.vocabConfig;
     expect(vocabConfig?.itemCount).toBeNull();

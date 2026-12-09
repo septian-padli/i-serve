@@ -1,7 +1,7 @@
 # System Architecture
 
 > Version: 1.0 | Baseline: 2026-12-08 | Codename: i-serve | Product name: TBD
-> Status: Confirmed internal architecture baseline with explicit open decisions and compatibility gates. No implementation or infrastructure provisioning is claimed.
+> Status: Confirmed internal architecture baseline with explicit open decisions and compatibility gates. The current UI prototype implements the sitemap routes against synthetic in-memory state; it does not establish AI/provider runtime compatibility, academic validity or deployment provisioning.
 
 ## 1. Purpose and Authority
 

@@ -3,7 +3,6 @@
 import { usePrototype } from './provider';
 import type {
   PrototypeActions,
-  PrototypeLecturerScenarioConfig,
   PrototypeResult,
   PrototypeScenario,
   PrototypeSession,
@@ -33,12 +32,6 @@ export function useScenario(
   return usePrototype().state.scenarios.find(
     (scenario) => scenario.slug === scenarioSlug,
   );
-}
-
-export function useLecturerScenarioConfig(
-  scenarioSlug: string,
-): PrototypeLecturerScenarioConfig | undefined {
-  return usePrototype().state.lecturerScenarioConfigs[scenarioSlug];
 }
 
 export function useSessions(): readonly PrototypeSession[] {

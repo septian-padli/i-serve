@@ -3,10 +3,12 @@
 import type { ReactNode } from 'react';
 import type { Profile } from '@/contracts/dto/profile';
 import { createInitialLecturerScenarioConfigs } from '@/features/prototype/lecturer-fixtures';
+import { applyLecturerAction } from '@/features/prototype/lecturer-store';
 import type { UiLocale } from '@/lib/ui/types';
 import { ProtectedDashboard } from './protected-dashboard';
 
 const LECTURER_CONFIGS = createInitialLecturerScenarioConfigs();
+const INITIAL_STATE = { lecturerScenarioConfigs: LECTURER_CONFIGS };
 
 /**
  * Lecturer-only entry to the persistent prototype shell. Keeping the Lecturer
@@ -25,7 +27,8 @@ export function LecturerProtectedDashboard({
     <ProtectedDashboard
       profile={profile}
       preferredLocale={preferredLocale}
-      initialLecturerConfigs={LECTURER_CONFIGS}
+      initialStateExtension={INITIAL_STATE}
+      lecturerHandler={applyLecturerAction}
     >
       {children}
     </ProtectedDashboard>

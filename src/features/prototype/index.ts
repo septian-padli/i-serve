@@ -38,7 +38,6 @@ export {
   useUnit,
   useScenarios,
   useScenario,
-  useLecturerScenarioConfig,
   useSessions,
   useSession,
   useResults,
