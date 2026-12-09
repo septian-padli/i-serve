@@ -7,3 +7,4 @@ test-results
 docs/contracts/generated
 src/contracts/generated
 verification
+next-env.d.ts

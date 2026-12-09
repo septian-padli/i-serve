@@ -143,6 +143,21 @@ Development and test databases have separate persistent volumes. Database tests 
 | Isolated database regression | `bun run db:test` |
 | Canonical contracts, fixtures, scoped Zod parity, generated type drift and API lint | `bun run contracts:verify` |
 | Contract regression | `bun run contracts:test` |
+| Database-backed authentication regression | `bun run auth:test` |
+| Restricted first-Lecturer provisioning | `bun run auth:bootstrap` |
+| Recover missing Student profiles without changing existing roles/status | `bun run auth:reconcile` |
+| QA compatibility and health tests | `bun run test:integration` with a dedicated `iserve_qa_test` URL |
+| Browser smoke against production build | `bun run test:e2e` with a dedicated `iserve_e2e_test` URL |
+
+### Accounts and Verification
+
+`/register` creates an active Student with real database-backed credentials; `/login` supports both roles. Signed-in users reach `/app` or `/admin` according to their server-verified profile. The dashboards contain clearly labeled synthetic examples, not real learning results. Logout revokes the database session. A role mismatch shows an authorization error; missing or revoked sessions redirect to login.
+
+For the first Lecturer, set `BOOTSTRAP_LECTURER_EMAIL`, `BOOTSTRAP_LECTURER_PASSWORD` and `BOOTSTRAP_LECTURER_NAME` in your private environment, then run `bun run auth:bootstrap`. No account is seeded automatically. The command refuses if any Lecturer already exists and does not expose a public role-selection API. Remove these credential variables after provisioning. Use authorized local development identities only; invitation provisioning is not implemented.
+
+Run database/auth groups separately using `TEST_DATABASE_URL`; both reset the isolated application schemas. For QA integration, create a separate local database named `iserve_qa_test`, then point `TEST_DATABASE_URL` at it. For browser checks, create `iserve_e2e_test`, set `E2E_DATABASE_URL` and the three synthetic Lecturer bootstrap variables, install Chromium with `bunx playwright install chromium`, run `bun run build`, then `bun run test:e2e`. These test databases use the test PostgreSQL service, not the development service. Create them with an authorized local SQL client; never rename or reset existing shared databases. The E2E setup applies migrations and uses the restricted bootstrap, without auth mocks. The default browser server port is `3100`; set `E2E_PORT` when occupied. `E2E_BASE_URL` reuses an explicitly supplied running test server, whose database and trusted origin must match.
+
+`/api/health` checks web liveness without requiring auth configuration. `/api/health/ready` performs a bounded PostgreSQL query and returns `503 application/problem+json` when unavailable. Neither endpoint exposes connection details. The Quality workflow runs the same focused foundation groups and Chromium journeys on PRs. `format:check` covers implementation/tooling files; canonical specification and generated-file drift have separate contract gates.
 
 The pinned baseline is Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Better Auth 1.7.30, Drizzle ORM 0.45.4, and PostgreSQL 18.3 (`postgres:18.3-trixie`, arm64 verified). All application scripts execute with Bun. PostgreSQL 18 supplies native UUIDv7 generation. Production database and session policies remain separate decisions.
 

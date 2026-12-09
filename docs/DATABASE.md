@@ -1,8 +1,8 @@
 # Database Design — i-serve
 
 > Version: 1.0 | Baseline: 2026-12-09 | Project codename: i-serve | Product name: TBD
-> Status: project-lead-confirmed database decisions with proposed physical schema for team review; academic validation and pinned-version compatibility remain OPEN/BLOCKED.
-> Repository baseline: `main` at `a72b8d84533319394bb8cb9fae3cc0a7bc59c2bc4afee17ca1a0110c746515d1` (read-only review). No application, migrations or infrastructure are created by this document.
+> Status: physical schema implemented for the local application foundation; academic rules, production operation and unimplemented service workflows remain OPEN/BLOCKED.
+> Design origin: `main` at `a72b8d84533319394bb8cb9fae3cc0a7bc59c2bc4afee17ca1a0110c746515d1`. Executable schema and reviewed migrations now live in `src/infrastructure/database/schema` and `drizzle`.
 
 ## 1. Purpose, authority and source discovery
 
@@ -1995,9 +1995,13 @@ No global `deleted_at`, archive state or Trash feature. Deactivation is access c
 
 Core user/account/session/verification contracts are documented in §4 as illustrative mapped names/fields. Generate schema using pinned Better Auth configuration and Drizzle adapter; reconcile actual physical names, nullability, defaults, ID type, FK actions, indexes and plugin tables. App profile UUIDv7 decouples library ID from business identity. Do not manually redesign tokens/password schema or impose UUIDv7 on library IDs unless supported/tested. App profile role/status is authoritative, avoid duplicate Better Auth role/status additional fields unless required by approved adapter/plugin with a single source of truth. Use restricted migration role; safe idempotent profile creation, fail closed until consistent. No Redis secondary storage. Email transport, OAuth linking/verification/session/expiry and invitation policy OPEN. Managed fields listed are a version-independent baseline, not a promise that future plugin schemas contain no extra fields.
 
+Local foundation reconciliation: Better Auth **1.7.30**, Drizzle ORM **0.45.4**, and `usePlural: true` produce `app.users`, `app.accounts`, `app.sessions`, and `app.verifications`. Managed physical columns retain library camelCase names (`userId`, `createdAt`, `emailVerified`, etc.), unlike the illustrative snake_case dictionary above. Verification timestamps are non-null in the pinned core. Generated-schema parity is covered by the database tests. Application profile fields remain snake_case; no duplicate auth email/name/password or plugin role store is introduced.
+
 ### 10.2 Drizzle and Bun native SQL
 
 Use selected Bun runtime and Drizzle Bun SQL integration. Verify pinned stable/compatible versions, UUIDv7 generator, transaction rollback, savepoints if needed, numeric precision/BigInt and timestamp encoding, `jsonb` shape round trips (no double encoding), partial unique indexes, composite FKs, deferrable constraint triggers and connection pooling. PostgreSQL 18 supports native uuidv7 but release remains OPEN. Application UUIDv7 generation is an alternative if release lacks native function; no silent v4 fallback. All runtime processes (Next, realtime, worker) have bounded pools; total connections plus queue/migration/admin reserve must fit DB capacity, exact budget based on PoC. No automatic Node switch on compatibility failure; report to team.
+
+Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Four reviewed migrations cover the 41 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
 
 ### 10.3 pg-boss
 
@@ -2072,8 +2076,8 @@ All current FRs have an explicit storage or non-storage mapping. `Covered by des
 | O-10/O-11 | OPEN | Pilot size, capacity/browser targets, model/SDK/locale/mode, temporary storage/TTL, VPS/credit and recovery. Driver now selected but PoC required. |
 | O-12 | PARTIALLY RESOLVED / OPEN | Immutable published versions selected; exact format/approval/versioning granularity/feedback language and assets remain open where specified. |
 | O-13 | OPEN | Statistics metrics, exact grain beyond current supported scope, comparability and eligibility; definition version gate. |
-| DB version/UUID | OPEN | PostgreSQL release, actual generator and compatibility. PostgreSQL 18 native uuidv7 candidate only. |
-| Managed schema | OPEN | Better Auth pinned schema and pg-boss migration/transaction adapter; actual optional plugin tables. |
+| DB version/UUID | LOCAL VERIFIED / PRODUCTION OPEN | Local PostgreSQL 18.3 with native uuidv7 and Bun 1.3.14/Drizzle 0.45.4 verified; production release and operational budgets unresolved. |
+| Managed schema | PARTIALLY VERIFIED / OPEN | Better Auth 1.7.30 core schema reconciled and parity-tested; pg-boss queue runtime/transaction compatibility and production migration policy require their own evidence. |
 | S5 source | BLOCKED | Additional analysis inaccessible (404/403). Review once shared; reconcile any approved additional requirements before final academic validation. |
 | Pilot scope | PROPOSED | One authorized pilot population per environment; confirm no additional cohort/tenant isolation requirement. |
 | Physical design review | PROPOSED | Team review this 41-table design, trigger feasibility, immutable/corrective lifecycle and integration into current docs. |

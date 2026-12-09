@@ -1,7 +1,7 @@
 # Test Strategy
 
 > Version: 1.0 | Baseline: 2026-12-08 | Codename: i-serve
-> Status: INTERNAL quality strategy; test implementation, executions and release acceptance remain pending.
+> Status: INTERNAL quality strategy with executable local foundation checks; academic validation and release acceptance remain pending.
 
 ## 1. Purpose and Scope
 
@@ -24,6 +24,10 @@ Verify the six software modules, the three independent assessment pipelines and 
 | TS-06 | Risk-based manual QA, requirement traceability, critical-flow cases, regression checklist and UAT | INTERNAL |
 
 Consistent with ARCHITECTURE.md SYS-26 (`INTERNAL` + `OPEN`), Playwright is selected for browser E2E while the unit/integration testing framework remains `OPEN`. ESLint and Prettier are selected in CODING_STANDARDS.md (CS-01), and TS-02–06 establish risk-based coverage, mocked AI routine tests, controlled real-provider tests and PR/staging quality gates. Exact versions, component-testing tools, coverage reporting and CI job definitions remain `OPEN`.
+
+The application foundation executes its focused unit/integration checks with the already selected Bun runtime's native test runner. This is a scoped implementation choice, not approval of an additional testing framework or a claim that future academic workflows are covered. `tests/database` verifies the reviewed physical schema against disposable PostgreSQL; `tests/contracts` checks canonical artifacts and the implemented DTO scope; `tests/auth` exercises actual Better Auth persistence and role/status/session boundaries; `tests/integration` covers health/readiness, Pino redaction, pg-boss/Bun SQL and ws compatibility. Run these groups separately: database/auth groups reset their isolated test schemas, and integration requires its own `iserve_qa_test` database.
+
+`e2e` uses Playwright against the real production Bun application and a separate `iserve_e2e_test` database, without authentication mocks. The Quality GitHub workflow installs the frozen Bun lockfile, creates isolated databases, checks implementation formatting/lint/types/contracts, runs focused tests, builds and executes Chromium smoke journeys. Existing specification prose, canonical artifacts and generated files are outside implementation Prettier scope; their structural and drift gates remain independent. CI execution must be observed for the actual PR head before approval; defining the workflow is not a passing CI result.
 
 ## 3. Test Levels and Coverage
 
