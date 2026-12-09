@@ -4,11 +4,17 @@ import { getConstructionPlans, fromBunSql } from 'pg-boss';
 import { getSchema } from 'better-auth/db';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { eq } from 'drizzle-orm';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { resolve } from 'node:path';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import {
   learningUnitVersions,
   learningUnits,
 } from '../../src/infrastructure/database/schema';
+import {
+  assertIsolatedTestDatabase,
+  isTestDatabaseName,
+} from '../../scripts/database/guard';
 import {
   createConversationActivity,
   createConversationSession,
@@ -18,6 +24,9 @@ import {
   createSealedScenario,
   createSealedUnit,
   createSql,
+  databaseUrl,
+  newSessionSlug,
+  newUserSlug,
   randomSuffix,
   resetAndMigrate,
 } from './helpers';
@@ -121,7 +130,10 @@ describe('migration and catalog', () => {
     const rows = await sql`
       SELECT count(*)::int AS applied FROM drizzle.__drizzle_migrations
     `;
-    expect(rows[0].applied).toBe(2);
+    const expected = readMigrationFiles({
+      migrationsFolder: resolve(import.meta.dir, '../../drizzle'),
+    }).length;
+    expect(rows[0].applied).toBe(expected);
     const student = await createProfile(sql, 'student');
     studentId = student.profileId;
     const lecturer = await createProfile(sql, 'lecturer');
@@ -457,6 +469,109 @@ describe('content constraints', () => {
   });
 });
 
+describe('publication insert coverage', () => {
+  test('direct insert cannot set a publication pointer', async () => {
+    const unitError = await rejected(sql`
+      INSERT INTO app.learning_units (slug, published_version_id, slug_locked_at)
+      VALUES (${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
+    `);
+    expect(unitError.message).toContain('cannot be set on insert');
+
+    const unit = await createSealedUnit(sql);
+    const scenarioError = await rejected(sql`
+      INSERT INTO app.scenarios (unit_id, slug, published_version_id, slug_locked_at)
+      VALUES (${unit.unitId}, ${`insert-${randomSuffix()}`}, ${crypto.randomUUID()}, now())
+    `);
+    expect(scenarioError.message).toContain('cannot be set on insert');
+
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activityError = await rejected(sql`
+      INSERT INTO app.activity_configurations
+        (scenario_id, activity_type, enabled, published_version_id)
+      VALUES (${scenario.scenarioId}, 'conversation', false, ${crypto.randomUUID()})
+    `);
+    expect(activityError.message).toContain('cannot be set on insert');
+  });
+
+  test('sealed subtype and parent identity are immutable', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activity = await createConversationActivity(sql, scenario.scenarioId);
+
+    expect(
+      await rejected(sql`
+        UPDATE app.conversation_configurations
+           SET initiator = 'student'
+         WHERE configuration_version_id = ${activity.versionId}
+      `),
+    ).toBeInstanceOf(Error);
+
+    expect(
+      await rejected(sql`
+        UPDATE app.activity_configuration_versions
+           SET activity_type = 'activity'
+         WHERE id = ${activity.versionId}
+      `),
+    ).toBeInstanceOf(Error);
+
+    expect(
+      await rejected(sql`
+        UPDATE app.activity_configuration_versions
+           SET ai_configuration_version_id = NULL
+         WHERE id = ${activity.versionId}
+      `),
+    ).toBeInstanceOf(Error);
+  });
+
+  test('sealed activity version inserted without subtype fails at commit', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const ai = await createSealedAiBundle(sql, 'conversation');
+    const [activity] = await sql`
+      INSERT INTO app.activity_configurations (scenario_id, activity_type)
+      VALUES (${scenario.scenarioId}, 'conversation') RETURNING id
+    `;
+    const error = await rejected(sql`
+      INSERT INTO app.activity_configuration_versions
+        (configuration_id, version_no, sealed_at, activity_type, ai_configuration_version_id)
+      VALUES (${activity.id}, 1, now(), 'conversation', ${ai.aiConfigurationVersionId})
+    `);
+    expect(error.message).toMatch(/matching subtype/);
+
+    const rows = await sql`
+      SELECT 1 FROM app.activity_configuration_versions
+       WHERE configuration_id = ${activity.id}
+    `;
+    expect(rows).toHaveLength(0);
+  });
+
+  test('children cannot be added after a sealed direct insert', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const ai = await createSealedAiBundle(sql, 'conversation');
+    const [activity] = await sql`
+      INSERT INTO app.activity_configurations (scenario_id, activity_type)
+      VALUES (${scenario.scenarioId}, 'conversation') RETURNING id
+    `;
+    const error = await rejected(
+      sql.begin(async (tx) => {
+        const [version] = await tx`
+          INSERT INTO app.activity_configuration_versions
+            (configuration_id, version_no, sealed_at, activity_type, ai_configuration_version_id)
+          VALUES (${activity.id}, 1, now(), 'conversation', ${ai.aiConfigurationVersionId})
+          RETURNING id
+        `;
+        await tx`
+          INSERT INTO app.conversation_configurations
+            (configuration_version_id, initiator, guest_profile, student_role)
+          VALUES (${version.id}, 'ai', ${{ name: '[SYNTHETIC] Guest' }}::jsonb, 'waiter')
+        `;
+      }),
+    );
+    expect(error).toBeInstanceOf(Error);
+  });
+});
+
 describe('practice session integrity', () => {
   test('a practice session requires exactly one matching subtype', async () => {
     const fixture = await conversationFixture();
@@ -466,7 +581,7 @@ describe('practice session integrity', () => {
          activity_configuration_version_id, activity_type,
          ai_configuration_version_id, creation_key)
       VALUES (
-        ${studentId}, ${`sess_${randomSuffix()}`}, ${fixture.unitVersionId},
+        ${studentId}, ${newSessionSlug()}, ${fixture.unitVersionId},
         ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
         'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
       )
@@ -494,7 +609,7 @@ describe('practice session integrity', () => {
            activity_configuration_version_id, activity_type,
            ai_configuration_version_id, creation_key)
         VALUES (
-          ${studentId}, ${`sess_${randomSuffix()}`}, ${fixture.unitVersionId},
+          ${studentId}, ${newSessionSlug()}, ${fixture.unitVersionId},
           ${fixture.scenarioVersionId}, ${activity.versionId}, 'conversation',
           ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
         )
@@ -511,7 +626,7 @@ describe('practice session integrity', () => {
          activity_configuration_version_id, activity_type,
          ai_configuration_version_id, creation_key)
       VALUES (
-        ${studentId}, ${`sess_${randomSuffix()}`}, ${otherUnit.unitVersionId},
+        ${studentId}, ${newSessionSlug()}, ${otherUnit.unitVersionId},
         ${fixture.scenarioVersionId}, ${fixture.activityConfigurationVersionId},
         'conversation', ${fixture.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
       )
@@ -539,7 +654,7 @@ describe('practice session integrity', () => {
            activity_configuration_version_id, activity_type,
            ai_configuration_version_id, creation_key)
         VALUES (
-          ${studentId}, ${`sess_${randomSuffix()}`}, ${unit.unitVersionId},
+          ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
           ${scenario.scenarioVersionId}, ${activity.versionId}, 'activity',
           ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
         )
@@ -588,7 +703,7 @@ describe('practice session integrity', () => {
            activity_configuration_version_id, activity_type,
            ai_configuration_version_id, creation_key)
         VALUES (
-          ${studentId}, ${`sess_${randomSuffix()}`}, ${unit.unitVersionId},
+          ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
           ${scenario.scenarioVersionId}, ${activity.versionId}, 'activity',
           ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
         )
@@ -754,7 +869,7 @@ describe('assessment and vocabulary integrity', () => {
            activity_configuration_version_id, activity_type,
            ai_configuration_version_id, creation_key)
         VALUES (
-          ${studentId}, ${`sess_${randomSuffix()}`}, ${unit.unitVersionId},
+          ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
           ${scenario.scenarioVersionId}, ${version.id}, 'vocab_focus',
           ${ai.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
         )
@@ -790,6 +905,162 @@ describe('assessment and vocabulary integrity', () => {
          WHERE id = ${firstItem.id}
       `),
     ).toBeInstanceOf(Error);
+  });
+});
+
+describe('canonical opaque slug formats', () => {
+  test('accepts canonical user and session slugs', async () => {
+    const userSlug = `usr-${'aB3_-'.repeat(6)}`;
+    await sql`
+      INSERT INTO app.user_profiles (slug, role, status)
+      VALUES (${userSlug}, 'student', 'inactive')
+    `;
+    await sql`
+      INSERT INTO app.user_profiles (slug, role, status)
+      VALUES (${newUserSlug()}, 'student', 'inactive')
+    `;
+
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activity = await createConversationActivity(sql, scenario.scenarioId);
+    const sessionSlug = await createConversationSession(sql, {
+      studentId,
+      unitVersionId: unit.unitVersionId,
+      scenarioVersionId: scenario.scenarioVersionId,
+      activityConfigurationVersionId: activity.versionId,
+      aiConfigurationVersionId: activity.aiConfigurationVersionId,
+    });
+    const [row] = await sql`
+      SELECT slug FROM app.practice_sessions WHERE id = ${sessionSlug}
+    `;
+    expect(row.slug).toMatch(/^ses-[A-Za-z0-9_-]{22,}$/);
+  });
+
+  test('rejects non-canonical user slugs', async () => {
+    const invalid = [
+      `usr_${'a'.repeat(22)}`,
+      `usr-${'a'.repeat(21)}`,
+      `ses-${'a'.repeat(22)}`,
+      `usr-${'a'.repeat(22)}.`,
+      `usr-${'a'.repeat(22)} `,
+    ];
+    for (const slug of invalid) {
+      expect(
+        await rejected(sql`
+          INSERT INTO app.user_profiles (slug, role, status)
+          VALUES (${slug}, 'student', 'inactive')
+        `),
+      ).toBeInstanceOf(Error);
+    }
+  });
+
+  test('rejects non-canonical session slugs', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activity = await createConversationActivity(sql, scenario.scenarioId);
+    const fixture = {
+      studentId,
+      unitVersionId: unit.unitVersionId,
+      scenarioVersionId: scenario.scenarioVersionId,
+      activityConfigurationVersionId: activity.versionId,
+      aiConfigurationVersionId: activity.aiConfigurationVersionId,
+    };
+    const invalid = [
+      `sess_${'a'.repeat(22)}`,
+      `usr-${'a'.repeat(22)}`,
+      `ses-${'a'.repeat(21)}`,
+      `ses-${'a'.repeat(22)}.`,
+    ];
+    for (const slug of invalid) {
+      expect(
+        await rejected(createConversationSession(sql, fixture, slug)),
+      ).toBeInstanceOf(Error);
+    }
+  });
+});
+
+describe('test database target guard', () => {
+  test('accepts an explicit isolated test-named database', () => {
+    expect(
+      assertIsolatedTestDatabase(
+        'postgresql://iserve:secret@127.0.0.1:5433/iserve_test',
+        'postgresql://iserve:secret@127.0.0.1:5432/iserve',
+      ),
+    ).toEqual({ host: 'loopback', port: '5433', database: 'iserve_test' });
+  });
+
+  test('rejects the development database and non-test names', () => {
+    expect(() =>
+      assertIsolatedTestDatabase(
+        'postgresql://iserve:secret@127.0.0.1:5432/iserve',
+        'postgresql://iserve:secret@127.0.0.1:5432/iserve',
+      ),
+    ).toThrow(/test-named database/);
+    expect(() =>
+      assertIsolatedTestDatabase(
+        'postgresql://iserve:secret@127.0.0.1:5433/iserve',
+        'postgresql://iserve:secret@127.0.0.1:5432/iserve',
+      ),
+    ).toThrow(/test-named database/);
+  });
+
+  test('rejects an equivalent URL spelling of the development database', () => {
+    expect(() =>
+      assertIsolatedTestDatabase(
+        'postgres://iserve:secret@localhost:5432/iserve_test/',
+        'postgresql://iserve:secret@127.0.0.1/iserve_test',
+      ),
+    ).toThrow(/same database/);
+    expect(() =>
+      assertIsolatedTestDatabase(
+        'postgresql://iserve:secret@db.example:5432/iserve_test',
+        'postgresql://iserve:secret@127.0.0.1:5432/iserve_test',
+      ),
+    ).toThrow(/database name/);
+  });
+
+  test('rejects malformed test targets and unsafe environment override', () => {
+    expect(() =>
+      assertIsolatedTestDatabase('mysql://localhost:3306/iserve_test'),
+    ).toThrow(/postgres/);
+    expect(() =>
+      assertIsolatedTestDatabase('postgresql://localhost:5432'),
+    ).toThrow(/exactly one database/);
+
+    const previous = process.env.TEST_DATABASE_URL;
+    try {
+      process.env.TEST_DATABASE_URL = process.env.DATABASE_URL;
+      expect(() => databaseUrl()).toThrow();
+    } finally {
+      process.env.TEST_DATABASE_URL = previous;
+    }
+  });
+
+  test('seed CLI requires an explicit safe target', () => {
+    const repoRoot = resolve(import.meta.dir, '../..');
+    const run = (args: string[], databaseUrl: string) =>
+      Bun.spawnSync({
+        cmd: ['bun', 'scripts/database/seed.ts', ...args],
+        cwd: repoRoot,
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+        stdout: 'ignore',
+        stderr: 'ignore',
+      });
+
+    expect(run([], process.env.TEST_DATABASE_URL!).exitCode).toBe(1);
+    expect(run(['--dev'], process.env.TEST_DATABASE_URL!).exitCode).toBe(1);
+    expect(
+      run(['--test'], 'postgresql://iserve:secret@db.example/iserve_test')
+        .exitCode,
+    ).toBe(1);
+  });
+
+  test('classifies test-named databases', () => {
+    expect(isTestDatabaseName('iserve_test')).toBe(true);
+    expect(isTestDatabaseName('iserve-test')).toBe(true);
+    expect(isTestDatabaseName('test')).toBe(true);
+    expect(isTestDatabaseName('testing')).toBe(false);
+    expect(isTestDatabaseName('iserve')).toBe(false);
   });
 });
 

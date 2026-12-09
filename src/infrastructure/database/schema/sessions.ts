@@ -19,7 +19,7 @@ import {
   countBigint,
   createdAt,
   jsonColumn,
-  isOpaqueSlug,
+  isSessionSlug,
   isUuidV7,
   nonEmptyText,
   oneOf,
@@ -173,7 +173,7 @@ export const practiceSessions = appSchema.table(
       .onDelete('restrict')
       .onUpdate('restrict'),
     check('practice_sessions_id_uuidv7_chk', isUuidV7(table.id)),
-    check('practice_sessions_slug_chk', isOpaqueSlug(table.slug)),
+    check('practice_sessions_slug_chk', isSessionSlug(table.slug)),
     check(
       'practice_sessions_type_chk',
       oneOf(table.activityType, ACTIVITY_TYPES),

@@ -10,14 +10,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-iserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:-iserve}
-      POSTGRES_INITDB_ARGS: "--data-checksums"
+      POSTGRES_INITDB_ARGS: '--data-checksums'
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:${POSTGRES_DEV_PORT:-5434}:5432'
     volumes:
       - iserve-pgdata-dev:/var/lib/postgresql
     healthcheck:
-      test:
-        ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -29,13 +28,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-iserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: iserve_test
-      POSTGRES_INITDB_ARGS: "--data-checksums"
+      POSTGRES_INITDB_ARGS: '--data-checksums'
     ports:
-      - "127.0.0.1:5433:5432"
+      - '127.0.0.1:${POSTGRES_TEST_PORT:-5433}:5432'
     volumes:
       - iserve-pgdata-test:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d iserve_test"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d iserve_test']
       interval: 5s
       timeout: 5s
       retries: 20

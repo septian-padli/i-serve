@@ -1,6 +1,17 @@
 import { SQL } from 'bun';
+import {
+  isLoopbackTarget,
+  isTestDatabaseName,
+  parseDatabaseTarget,
+} from './guard';
 
 const SYNTHETIC_UNIT_SLUG = 'synthetic-foundation-unit';
+
+const USAGE =
+  'Usage: bun scripts/database/seed.ts --dev | --test | --confirm\n' +
+  '  --dev      local loopback development database\n' +
+  '  --test     local loopback test-named database\n' +
+  '  --confirm  explicit confirmation for any other DATABASE_URL';
 
 /**
  * Seeds one explicitly synthetic, unpublished Unit/Scenario/Conversation draft.
@@ -115,11 +126,56 @@ export async function seedSyntheticDraft(
 }
 
 if (import.meta.main) {
+  const flags = Bun.argv.slice(2);
+  const modes = [
+    flags.includes('--dev') ? 'development' : null,
+    flags.includes('--test') ? 'test' : null,
+    flags.includes('--confirm') ? 'confirmed' : null,
+  ].filter(
+    (mode): mode is 'development' | 'test' | 'confirmed' => mode !== null,
+  );
+
+  if (modes.length !== 1) {
+    console.error(USAGE);
+    process.exit(1);
+  }
+  const mode = modes[0];
+
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error('DATABASE_URL is required');
     process.exit(1);
   }
+
+  const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
+  if (mode === 'development') {
+    if (!isLoopbackTarget(target)) {
+      console.error('--dev targets a loopback development database only');
+      process.exit(1);
+    }
+    if (isTestDatabaseName(target.database)) {
+      console.error('--dev refuses a test-named database; use --test');
+      process.exit(1);
+    }
+  }
+  if (mode === 'test') {
+    if (!isLoopbackTarget(target)) {
+      console.error('--test targets a loopback test database only');
+      process.exit(1);
+    }
+    if (!isTestDatabaseName(target.database)) {
+      console.error(
+        '--test requires a test-named database such as iserve_test',
+      );
+      process.exit(1);
+    }
+  }
+  if (mode === 'confirmed' && !isLoopbackTarget(target)) {
+    console.warn(
+      `WARNING: seeding non-loopback database "${target.database}" after explicit --confirm`,
+    );
+  }
+
   const sql = new SQL(databaseUrl, { max: 1 });
   try {
     const result = await seedSyntheticDraft(sql);
