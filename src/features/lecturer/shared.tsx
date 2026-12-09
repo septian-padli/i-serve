@@ -1,12 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
-import { localeHref } from '@/features/application/locale';
 import type {
   PrototypeReadinessReport,
   PrototypeScenarioReadinessReport,
@@ -28,50 +25,6 @@ export function slugifyTitle(title: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-/**
- * In-page route strip preserving locale across all 5 top-level Lecturer sections.
- */
-export function LecturerRouteStrip({ locale }: { locale: UiLocale }) {
-  const pathname = usePathname() ?? '/admin';
-  const copy = getLecturerCopy(locale).nav;
-  const links = [
-    { href: '/admin', label: copy.dashboard, exact: true },
-    { href: '/admin/learning', label: copy.learning, exact: false },
-    { href: '/admin/users', label: copy.users, exact: false },
-    { href: '/admin/results', label: copy.results, exact: false },
-    { href: '/admin/settings', label: copy.settings, exact: false },
-  ] as const;
-
-  return (
-    <nav
-      aria-label={copy.workspaceNavLabel}
-      className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-xs"
-    >
-      {links.map((item) => {
-        const active = item.exact
-          ? pathname === item.href
-          : pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={localeHref(item.href, locale)}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:min-h-9',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              active
-                ? 'bg-primary-subtle font-semibold text-accent-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 export function LecturerSyntheticBanner({ locale }: { locale: UiLocale }) {

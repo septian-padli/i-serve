@@ -32,7 +32,7 @@ import {
 } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { LecturerRouteStrip, LecturerSyntheticBanner } from './shared';
+import { LecturerSyntheticBanner } from './shared';
 
 const PAGE_SIZE = 5;
 const SYNTHETIC_REFERENCE_MS = Date.parse('2026-12-09T12:00:00Z');
@@ -298,8 +298,6 @@ export function ResultMonitoring() {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.results.title}
         description={copy.results.description}

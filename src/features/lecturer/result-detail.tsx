@@ -25,11 +25,7 @@ import {
 } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  LecturerRouteStrip,
-  LecturerSyntheticBanner,
-} from './shared';
+import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
 
 export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
   const { locale } = useProtectedSession();
@@ -47,7 +43,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
   if (!session) {
     return (
       <div className="space-y-6">
-        <LecturerRouteStrip locale={locale} />
         <ErrorState
           title={copy.resultDetail.notFoundTitle}
           description={copy.resultDetail.notFoundDescription}
@@ -89,8 +84,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={`${session.unitTitle}: ${session.scenarioTitle}`}
         description={session.slug}
@@ -353,7 +346,8 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
                 className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
               >
                 <span className="font-medium text-foreground">
-                  {item.position}. {item.questionText}
+                  {item.position}.{' '}
+                  {item.questionText ?? copy.resultDetail.questionTextHidden}
                 </span>
                 <StatusBadge
                   status={

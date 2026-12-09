@@ -1,4 +1,5 @@
 import type {
+  PrototypeActivityType,
   PrototypeAssessment,
   PrototypeActivityQuestion,
   PrototypeFixtureMeta,
@@ -530,9 +531,11 @@ function historicalQuestions(
   return scenario.questions
     .filter((item) => item.eligible)
     .slice(0, 5)
-    .map((item, index) => ({
+    .map((_item, index) => ({
       position: index + 1,
-      questionText: item.text,
+      // O-05/ACT-05 stays OPEN: historical question text is unavailable,
+      // even though the in-session practice UI displays the bank question.
+      questionText: null,
       acceptedSubmissionNo: accepted ? 1 : null,
       submissions: accepted
         ? [
@@ -708,6 +711,77 @@ const readyView: PrototypeStatisticsView = {
   status: 'ready',
   aggregate: readyAggregate,
 };
+const INTERACTION_STATUS_KEYS = [
+  'created',
+  'active',
+  'interrupted',
+  'finished',
+  'failed',
+  'cancelled',
+] as const;
+const ASSESSMENT_STATUS_KEYS = [
+  'pending',
+  'processing',
+  'completed',
+  'withheld',
+  'failed',
+  'not_applicable',
+] as const;
+/**
+ * Per-activity counts derive from the same synthetic fixture sessions used by
+ * the unit table. No score aggregate is invented while O-13 stays unresolved.
+ */
+function activityStatisticsView(
+  ownerSlug: string,
+  activityType: PrototypeActivityType,
+): PrototypeStatisticsView {
+  const scoped = sessions.filter(
+    (session) =>
+      session.ownerSlug === ownerSlug && session.activityType === activityType,
+  );
+  if (scoped.length === 0) return unavailableView;
+  const interaction = Object.fromEntries(
+    INTERACTION_STATUS_KEYS.map((status) => [
+      status,
+      String(
+        scoped.filter((session) => session.interactionStatus === status).length,
+      ),
+    ]),
+  ) as NonNullable<
+    NonNullable<PrototypeStatisticsView['aggregate']>['statusCounts']
+  >['interaction'];
+  const assessment = Object.fromEntries(
+    ASSESSMENT_STATUS_KEYS.map((status) => [
+      status,
+      String(
+        scoped.filter((session) => session.assessmentStatus === status).length,
+      ),
+    ]),
+  ) as NonNullable<
+    NonNullable<PrototypeStatisticsView['aggregate']>['statusCounts']
+  >['assessment'];
+  const scoredSessionCount = scoped.filter(
+    (session) =>
+      session.assessmentStatus === 'completed' && session.finalScore !== null,
+  ).length;
+  return {
+    status: 'ready',
+    aggregate: {
+      ...readyAggregate,
+      sourceSessionCount: String(scoped.length),
+      scoredSessionCount: String(scoredSessionCount),
+      statusCounts: { interaction, assessment },
+      activityBreakdown: [
+        {
+          activityType,
+          sessionCount: String(scoped.length),
+          scoredSessionCount: String(scoredSessionCount),
+        },
+      ],
+      scoreSeries: [],
+    },
+  };
+}
 
 const pendingView: PrototypeStatisticsView = {
   status: 'pending',
@@ -733,9 +807,18 @@ export function createPrototypeStatistics(
     overall: hasStatistics ? readyView : unavailableView,
     byActivity: hasStatistics
       ? {
-          conversation: readyView,
-          activity: readyView,
-          vocab_focus: pendingView,
+          conversation: activityStatisticsView(
+            PROTOTYPE_SLUGS.users.student,
+            'conversation',
+          ),
+          activity: activityStatisticsView(
+            PROTOTYPE_SLUGS.users.student,
+            'activity',
+          ),
+          vocab_focus: activityStatisticsView(
+            PROTOTYPE_SLUGS.users.student,
+            'vocab_focus',
+          ),
         }
       : {
           conversation: unavailableView,

@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { createEmptyLecturerScenarioConfig } from '@/features/prototype/lecturer-config';
 import {
-  createEmptyLecturerScenarioConfig,
   evaluateScenarioReadiness,
   useLecturerScenarioConfig,
   usePrototypeActions,
@@ -42,7 +42,6 @@ import { ScenarioConversationTab } from './scenario-conversation-tab';
 import { ScenarioVocabTab } from './scenario-vocab-tab';
 import {
   ActionFeedbackAlert,
-  LecturerRouteStrip,
   LecturerSyntheticBanner,
   ReadinessPanel,
 } from './shared';
@@ -88,7 +87,6 @@ export function ScenarioDetail({
   if (!unit || !scenario || scenario.unitSlug !== unit.slug) {
     return (
       <div className="space-y-6">
-        <LecturerRouteStrip locale={locale} />
         <ErrorState
           title={copy.scenarioDetail.notFoundTitle}
           description={copy.scenarioDetail.notFoundDescription}
@@ -523,8 +521,6 @@ export function ScenarioDetail({
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={scenario.title}
         description={scenario.summary ?? undefined}

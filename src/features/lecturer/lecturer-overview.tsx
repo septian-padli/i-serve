@@ -19,7 +19,6 @@ import {
   useUsers,
   type PrototypeActivityType,
 } from '@/features/prototype';
-import { LecturerRouteStrip } from './shared';
 
 const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
@@ -167,7 +166,6 @@ export function LecturerOverview({
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
       <LecturerDashboard
         profile={profile}
         locale={locale}

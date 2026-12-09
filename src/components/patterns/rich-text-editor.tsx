@@ -264,7 +264,7 @@ function ToolbarButton({
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className="size-9 p-0"
+      className="size-11 p-0 sm:size-9"
     >
       {children}
     </Button>
@@ -739,9 +739,6 @@ export function RichTextEditor({
                 className="mx-auto"
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              {copy.assetPlaceholderLabel}
-            </p>
           </div>
           <Dialog
             open={linkOpen}

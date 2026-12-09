@@ -37,7 +37,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
 import {
   ActionFeedbackAlert,
-  LecturerRouteStrip,
   LecturerSyntheticBanner,
   ReadinessPanel,
 } from './shared';
@@ -71,7 +70,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   if (!unit) {
     return (
       <div className="space-y-6">
-        <LecturerRouteStrip locale={locale} />
         <ErrorState
           title={copy.unitDetail.notFoundTitle}
           description={copy.unitDetail.notFoundDescription}
@@ -262,8 +260,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={unit.title}
         description={unit.summary ?? undefined}

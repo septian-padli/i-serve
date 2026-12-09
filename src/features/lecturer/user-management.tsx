@@ -26,11 +26,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  LecturerRouteStrip,
-  LecturerSyntheticBanner,
-} from './shared';
+import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
 
 const PAGE_SIZE = 5;
 
@@ -185,8 +181,6 @@ export function UserManagement() {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.users.title}
         description={copy.users.description}

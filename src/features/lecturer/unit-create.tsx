@@ -26,7 +26,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
 import {
   ActionFeedbackAlert,
-  LecturerRouteStrip,
   LecturerSyntheticBanner,
   isValidContentSlug,
   slugifyTitle,
@@ -159,8 +158,6 @@ export function UnitCreate() {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.unitCreate.title}
         description={copy.unitCreate.description}
