@@ -1938,7 +1938,7 @@ Example speech detail is appropriate only for approved reference-word evidence; 
 | Unit/scenario URL | Unit slug UQ, scenario `(unit_id,slug)` UQ; scope match before resolving available configurations `(scenario_id,activity_type)`. |
 | Lecturer editing | Parent/version_no UQ; partial draft UQ; bank `(configuration_version_id,eligible)` and ordered position UQ. |
 | Session history | `practice_sessions(student_id,created_at DESC,id)` and unique slug. Cursor uses stable `(created_at,id)` pair; created_at is attempted time, approved display/time semantics O-13. |
-| Lecturer results | Filter by Student, unit/scenario identity joined via pinned versions, activity_type, period; indexes on version IDs and time, time/type, Student/time. Keyset pagination; no cross-pilot leak. Use approved time basis (created/started/ended) consistently. |
+| Lecturer results | Filter by Student, unit/scenario identity joined via pinned versions, activity_type, period; indexes on version IDs and time, time/type, Student/time. Offset pagination (`page` / `pageSize` per `docs/contracts/paths/results.yaml` and `docs/contracts/README.md` API-05) with deterministic ordering and stable internal `id` tie-breakers; no cross-pilot leak. Use approved time basis (created/started/ended) consistently. |
 | Result detail | Unique session_id → result; result_id+criterion_id UQ; join versioned rubric; answer/question/item/speech indexes. |
 | Student/user management | `user_profiles(role,status,id)` plus auth email identity lookup; do not search tokens. |
 | Stats dashboard | Dedicated aggregate unique grain indexes; no repeated raw aggregation on ordinary page loads. Filtered research exports use authoritative records, not aggregates. |

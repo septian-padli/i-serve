@@ -107,12 +107,14 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Rationale:** Support readable resource paths, particularly for learning units and scenarios.
 - **Consequences:** Define generation, uniqueness, stability, rename and reserved-segment policies in the data/architecture specifications. User/session slugs must not expose personal or sensitive data. This does not choose database primary keys or replace authorization.
 - **References:** [sitemap.yaml](sitemap.yaml) `routing`, `implementation_notes`.
+- **Supersession note:** ADR-027 and ADR-028 define the slug generation, uniqueness, pre-publish editability, post-publish immutability and opaque user/session slug policies; implementation verification remains pending.
 
 ### ADR-016 — Embedded learning statistics (`INTERNAL`)
 - **Decision:** Integrate statistics into existing pages: personal overall, unit and activity statistics for Students; pilot-wide, Student, unit, scenario and activity statistics for Lecturers. No separate Analytics or Statistics route.
 - **Rationale:** Make learning activity visible in context without expanding the navigation.
 - **Consequences:** Treat specific metrics, duration measurement, aggregation, comparable score groups and eligible attempt definitions as open. Keep scores independent and missing values distinct from zero; specify metrics in Requirements before implementation and obtain applicable academic approval. This decision is not a new contractual commitment.
 - **References:** [sitemap.yaml](sitemap.yaml) `student`, `lecturer`, `global_policies`; [REQUIREMENTS.md](REQUIREMENTS.md) M06/BR-004.
+- **Supersession note:** ADR-028 establishes six dedicated persisted aggregate statistics tables with asynchronous `pg-boss` synchronization and idempotent rebuilds. Specific metrics, eligibility, duration measurement and academic comparability remain `OPEN` (O-13).
 
 ### ADR-017 — Git collaboration and agent autonomy (`INTERNAL`)
 - **Decision:** Use `main`, `dev` and short-lived `feature/*` or `fix/*` branches with pull requests; track work in GitHub Issues & Projects. Agents may make scoped local edits and run relevant checks; commits, pushes, merges, branch changes and deployment require explicit instruction. Produce formal implementation plans only when requested.
@@ -147,13 +149,15 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Consequences:** Bun is the intended application runtime as well as package manager; do not silently substitute Node.js. Exact package versions, i18n library/locale persistence, email delivery and Bun runtime compatibility require PoC verification.
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–5, §10, SYS-01–03, SYS-06–08, SYS-14–18, SYS-25; [CODING_STANDARDS.md](CODING_STANDARDS.md) §§2–7.
 - **Supersedes / updates:** Partially supersedes the `OPEN` language, runtime, package manager and supporting-library statements in ADR-004 and ADR-010.
+- **Supersession note:** ADR-029 and ADR-030 establish the contract-first OpenAPI 3.1, JSON Schema Draft 2020-12, Zod validation, RFC 9457 error, hybrid pagination, realtime YAML and polling conventions.
 
 ### ADR-022 — Authentication and Data Persistence Foundation (`INTERNAL`)
 - **Decision:** Use self-hosted Better Auth for authentication (email/password and Google OAuth integrated with i-serve role, invitation and account-status rules) and PostgreSQL with Drizzle ORM for authoritative relational persistence.
 - **Rationale:** Provide integrated session/auth primitives and typed SQL/migrations within the modular monolith without adding a separate managed auth server.
-- **Consequences:** Enforce session validity, account status, role and ownership server-side across all HTTP, action and WebSocket boundaries. Physical database schema (`DATABASE.md`), PostgreSQL version/driver, Better Auth plugin/OAuth configuration and email delivery transport remain `OPEN`.
+- **Consequences:** Enforce session validity, account status, role and ownership server-side across all HTTP, action and WebSocket boundaries. Physical database schema (`DATABASE.md`), PostgreSQL/Bun/Drizzle exact versions, Better Auth plugin/OAuth configuration and email delivery transport remain `OPEN`.
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2, 6–7, SYS-04–06; [REQUIREMENTS.md](REQUIREMENTS.md) FR-102–106, O-09; ADR-006.
 - **Supersedes / updates:** Partially supersedes the `OPEN` database, ORM and auth-library statements in ADR-004 and ADR-006.
+- **Supersession note:** ADR-027 and ADR-028 select Bun native SQL (`drizzle-orm/bun-sql`), establish the 41-table physical database baseline in `DATABASE.md`, and define Better Auth managed tables plus the application-owned user profile without duplicating identity sources. Exact versions and PoC compatibility remain `OPEN`.
 
 ### ADR-023 — Durable Background Jobs and Realtime Gateway (`INTERNAL`)
 - **Decision:** Use `pg-boss` backed by PostgreSQL for durable asynchronous jobs (post-session assessment, TTS preparation, final Vocab feedback and cleanup) and a dedicated `ws` WebSocket gateway in the same repository for long-lived Conversation audio connections. Exclude Redis from the initial stack unless a concrete need is demonstrated and approved.
@@ -161,6 +165,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Consequences:** Queue schemas, worker concurrency, WebSocket handshake details and Bun compatibility gates for `pg-boss` and `ws` require PoC verification.
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–3, §8, §10, SYS-09–11; [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) CON-12, ACT-14.
 - **Supersedes / updates:** Partially supersedes the `OPEN` background-processing and realtime transport statements in ADR-004.
+- **Supersession note:** ADR-028 and ADR-030 add `pg-boss` asynchronous aggregate statistics synchronization and the lightweight YAML WebSocket protocol (`docs/contracts/realtime/conversation.yaml`) plus bounded-backoff REST polling. Exact `pg-boss` and `ws` Bun compatibility gates remain `OPEN` pending PoC.
 
 ### ADR-024 — Single-VPS Infrastructure and Cloudflare R2 (`INTERNAL`)
 - **Decision:** Deploy isolated staging and production environments alongside local development using Docker Compose on a single VPS with Cloudflare DNS, and use Cloudflare R2 via AWS SDK for JavaScript v3 for persistent learning assets, reviewed TTS audio and encrypted database backups with restore testing.
@@ -172,9 +177,10 @@ Record material decisions, their rationale and consequences without duplicating 
 ### ADR-025 — Coding Standards and Engineering Tooling (`INTERNAL`)
 - **Decision:** Standardize on ESLint and Prettier, feature-first module organization, Route Handler → Service → Data Access layering (abstractions only when justified), consistent file/symbol/database naming conventions, strict TypeScript with Zod validation at external boundaries, and standardized REST status/error conventions.
 - **Rationale:** Maintain readability, type safety and consistent patterns across two developers and coding agents.
-- **Consequences:** Exact ESLint/Prettier configurations, package versions and API endpoint envelopes (`api-spec.yaml`) remain `OPEN` until initialization and API specification.
+- **Consequences:** Exact ESLint/Prettier configurations and package versions remain `OPEN` until initialization.
 - **References:** [CODING_STANDARDS.md](CODING_STANDARDS.md) CS-01–06; [ARCHITECTURE.md](ARCHITECTURE.md) §§4–5.
 - **Supersedes / updates:** Operationalizes engineering conventions referenced in ADR-002 and ADR-017.
+- **Supersession note:** ADR-029 establishes the OpenAPI 3.1, JSON Schema Draft 2020-12, direct typed success, RFC 9457 Problem Details, hybrid pagination and API versioning conventions previously marked `OPEN` here.
 
 ### ADR-026 — Risk-Based Testing and Quality Gates (`INTERNAL`)
 - **Decision:** Adopt Playwright for browser E2E testing, risk-based coverage without an arbitrary global percentage target, mocked AI providers for routine automated tests, controlled real-provider tests for PoC/smoke/evaluation, and staged quality gates (PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E, regression and applicable release verification).
@@ -183,6 +189,34 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [TEST_STRATEGY.md](TEST_STRATEGY.md) TS-01–06, §§2–10; [ARCHITECTURE.md](ARCHITECTURE.md) SYS-26, §11.
 - **Supersedes / updates:** Partially supersedes the `OPEN` testing and CI statements in ADR-004 and §3.
 
+### ADR-027 — Physical Database Design, Identifiers, and Bun Native SQL (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project-lead-confirmed database baseline (`INTERNAL`). Exact package versions, runtime compatibility and team/academic ratification remain `OPEN`.
+- **Decision:** Adopt PostgreSQL with Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`), UUIDv7 for application-owned entity identifiers (managed library IDs follow library compatibility), slug-first external lookups (auto-generated content slugs editable before first publish and immutable thereafter; opaque user/session slugs without PII), shared activity configuration and shared practice sessions with exact-matching subtype tables, hybrid relational storage with selective JSONB, and one application schema (`app`) alongside a separate `pgboss`-managed schema (41-table physical baseline excluding internal `pg-boss` tables).
+- **Rationale:** Keep relational integrity, type-safe Drizzle queries and Bun-native execution unified in one database while decoupling public slugs and library-managed tables from internal primary keys.
+- **Consequences:** Exact PostgreSQL release, Bun/Drizzle versions, connection pool sizing, migration coordination and `drizzle-orm/bun-sql` runtime PoC remain `OPEN`. Do not claim Bun SQL runtime compatibility is verified until tested.
+- **References:** [DATABASE.md](DATABASE.md) §2 (`DB-01–23`), §10.2; [ARCHITECTURE.md](ARCHITECTURE.md) §§7, 10; ADR-015, ADR-022.
+
+### ADR-028 — Immutable Versioning, Data Lifecycle, and Persisted Statistics (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project-lead-confirmed database baseline (`INTERNAL`). Academic rules (O-03, O-06, O-13) and retention policies (O-07) remain `OPEN` / `BLOCKED`.
+- **Decision:** Use immutable published content versions and immutable bundled AI configuration/rubric versions pinned by historical sessions; selective hard delete, account deactivation and protected historical references with no archive feature or global soft delete; Better Auth managed authentication tables paired with an application-owned user profile without duplicating identity sources; six dedicated persisted aggregate statistics tables synchronized asynchronously via `pg-boss` with idempotent recomputation, rebuild and reconciliation; temporary-only Student audio; and Cloudflare R2 for persistent approved learning assets.
+- **Rationale:** Preserve historical research integrity, avoid cross-activity score mixing and keep aggregate reads fast without risking silent regrading or permanent voice retention.
+- **Consequences:** Specific statistics metrics, eligibility, duration measurement and academic comparability remain `OPEN` (O-13). Better Auth generated schema reconciliation and temporary Student audio storage (`SYS-12`) remain `OPEN`.
+- **References:** [DATABASE.md](DATABASE.md) §2 (`DB-11–23`), §§8–10; [REQUIREMENTS.md](REQUIREMENTS.md) O-07, O-12, O-13; ADR-015, ADR-016, ADR-022, ADR-023.
+
+### ADR-029 — Contract-First Modular API and Validation Conventions (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project-lead-confirmed API baseline (`INTERNAL`), with proposed detailed wire contracts for joint engineering review.
+- **Decision:** Adopt contract-first modular OpenAPI 3.1 (`docs/api-spec.yaml` and `docs/contracts/paths/*.yaml`) with JSON Schema Draft 2020-12 (`docs/contracts/common/*.schema.json` and `docs/contracts/schemas/**/*.schema.json`) as the single canonical payload contract, Zod runtime validation with automated contract consistency gates (not Zod-first or Ajv as an application runtime validator), `/api/v1/*` application REST routes, library-owned `/api/auth/*`, `/api/health` and `/api/health/ready` infrastructure endpoints, direct typed success responses, RFC 9457 `application/problem+json` errors for application HTTP routes, hybrid pagination (offset for management, monitoring and learning catalog; cursor/keyset for Student practice history), slug-first routing with documented UUIDv7 exceptions, explicit authorization/projections, strong ETag preconditions (`If-Match` / `If-None-Match: *`), and persisted scoped idempotency bounded by physical database support. Treat `docs/contracts/generated/openapi.bundle.yaml` as a derived artifact, never the canonical source.
+- **Rationale:** Keep HTTP/payload contracts single-sourced, machine-verifiable and aligned with the physical database before application scaffolding.
+- **Consequences:** Exact Better Auth generated wire contract, audio codecs, media size/duration limits, runtime Zod parity execution and TypeScript type generation remain `OPEN` until initialization and PoC.
+- **References:** [api-spec.yaml](api-spec.yaml), [contracts/README.md](contracts/README.md) (`API-01–08`), [contracts/TOOLING.md](contracts/TOOLING.md), [TEST_STRATEGY.md](TEST_STRATEGY.md); ADR-021, ADR-025.
+
+### ADR-030 — Realtime Protocol, Async Polling, and Pre-Scaffolding Deferral (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project-lead-confirmed API and delivery baseline (`INTERNAL`).
+- **Decision:** Define the Conversation WebSocket interface via a lightweight structured YAML protocol (`docs/contracts/realtime/conversation.yaml`) paired with reusable JSON Schemas, and use REST polling with bounded exponential backoff for asynchronous assessment and statistics updates. Incrementally update `ADR-002` so application scaffolding may proceed while `docs/AI_EVALUATION.md` and `docs/DEPLOYMENT.md` remain intentionally deferred.
+- **Rationale:** Unblock application scaffolding once core requirements, architecture, database and API contracts are synchronized, without delaying for calibration/operational documents whose inputs remain pending.
+- **Consequences:** Deferral is non-blocking for basic scaffolding only; `docs/AI_EVALUATION.md` remains mandatory before final academic validation, calibration and acceptance, and `docs/DEPLOYMENT.md` remains mandatory before staging or production deployment. Privacy controls and real-participant restrictions remain in full force during development and PoC.
+- **References:** [contracts/README.md](contracts/README.md) (`API-06`), [contracts/realtime/conversation.yaml](contracts/realtime/conversation.yaml), [AI_EVALUATION.md](AI_EVALUATION.md), [DEPLOYMENT.md](DEPLOYMENT.md); ADR-002, ADR-023.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
@@ -190,14 +224,14 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 | Area | Status | Owner / dependency |
 |---|---|---|
 | Official product name and final brand assets | OPEN | Project lead / team; client confirmation where applicable |
-| Exact package/runtime versions, Bun PoC, PostgreSQL driver, i18n library, email delivery and unit/integration test runner | OPEN | Team; PoC and initialization (core stack partially superseded by ADR-021–026) |
+| Exact package/runtime versions, Bun SQL PoC compatibility, i18n library, email delivery and unit/integration test runner | OPEN | Team; PoC and initialization (core stack and driver partially superseded by ADR-021–029) |
 | Exact Gemini models/SDKs, Azure assessment modes/locale, Activity Azure timing and Vocab audio path | OPEN | Team + researcher; PoC and evaluation (core providers superseded by ADR-018–019) |
 | Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
-| Transcript display/persistence, session limits, temporary audio storage, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
-| Authentication layout, slug lifecycle and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
-| VPS sizing/provider, reverse proxy, Cloudflare proxy mode, CI job definitions and backup/recovery targets | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-20–21) |
+| Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
+| Authentication layout, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
+| VPS sizing/provider, reverse proxy, Cloudflare proxy mode, CI job definitions and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-20–21) |
 
-ADR-018–026 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling and browser E2E testing. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
+ADR-018–030 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling and browser E2E testing. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
 
 ## 4. Future Decision Entry Template
 

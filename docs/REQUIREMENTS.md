@@ -178,9 +178,9 @@ Initial release covers all six software modules and the two agreed units/scenari
 | O-08 | OPEN | Researcher | CSV columns, format, export granularity and required assessment evidence (FR-603, FR-607). |
 | O-09 | OPEN | Team | Email verification/account linking, invitation lifecycle, status transitions and locale persistence (FR-102–107). |
 | O-10 | OPEN | Researcher + team | Pilot size, workload, latency/concurrency targets and supported browser matrix (NFR-001, NFR-006). |
-| O-11 | OPEN | Team | Exact AI model/SDK selections, temporary audio storage, actual VPS sizing, operational limits, credit allocation and recovery policy (NFR-004–007); core AI providers and system architecture are selected (`INTERNAL` in [ARCHITECTURE.md](ARCHITECTURE.md) and [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md)). |
-| O-12 | OPEN | Researcher + team | Material/asset handling details, published-content versioning and final feedback language (FR-201, FR-608, FR-306/404/502). |
-| O-13 | OPEN | Researcher + team | Embedded learning statistics definitions: exact metrics, aggregation formulas, eligible attempt definitions, practice-duration measurement, score comparability and applicable academic approval (FR-609). |
+| O-11 | OPEN | Team | Exact AI model/SDK selections, temporary audio storage, actual VPS sizing, operational limits, credit allocation, recovery policy and `drizzle-orm/bun-sql` compatibility PoC (NFR-004–007); Bun native SQL driver (`DATABASE.md` DB-03), core AI providers and system architecture are selected (`INTERNAL` in [ARCHITECTURE.md](ARCHITECTURE.md), [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md)). |
+| O-12 | OPEN | Researcher + team | Material/asset handling details, academic approval and final feedback language (FR-201, FR-608, FR-306/404/502); immutable published-content versioning and slug lifecycle design are selected (`INTERNAL` in [DATABASE.md](DATABASE.md), implementation verification pending). |
+| O-13 | OPEN | Researcher + team | Embedded learning statistics definitions: exact metrics, aggregation formulas, eligible attempt definitions, practice-duration measurement, score comparability and applicable academic approval (FR-609); six dedicated persisted aggregate tables and asynchronous `pg-boss` synchronization are selected (`INTERNAL` in [DATABASE.md](DATABASE.md)). |
 
 ## 11. Change Control and Traceability
 

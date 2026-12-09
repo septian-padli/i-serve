@@ -9,7 +9,7 @@ Keep the modular monolith readable, secure and maintainable for two developers a
 
 - Read [Project Context](../PROJECT_CONTEXT.md) and [Agent Instructions](../AGENTS.md) for authority, scope, collaboration and task execution rules.
 - [Architecture](ARCHITECTURE.md) v1.0 governs the stack and runtime; [Requirements](REQUIREMENTS.md) governs product behavior; [AI Architecture](AI_ARCHITECTURE.md) governs AI processing and evidence.
-- Use [Design](DESIGN.md) and [Sitemap](sitemap.yaml) for UI conventions. Database and API contracts belong to [Database](DATABASE.md) and [API specification](api-spec.yaml), not this document.
+- Use [Design](DESIGN.md) and [Sitemap](sitemap.yaml) for UI conventions. Database and API contracts belong to [Database](DATABASE.md), [API specification](api-spec.yaml) and [API contracts](contracts/README.md), not this document.
 - The following decisions are project-lead-confirmed INTERNAL standards, not new contractual requirements. Concrete examples are implementation guidance; unresolved choices remain OPEN. Material changes require approval under AGENTS.md.
 
 | ID | Area | Selected standard |
@@ -96,16 +96,16 @@ src/
 
 ## 7. Backend, API and Error Conventions
 
-- REST with Next.js Route Handlers is the public application API direction. Keep adapters thin: parse → authenticate/authorize → invoke service → serialize response. Server-rendered code may call the same service directly.
-- Use HTTP status codes according to outcome. For example, 400 for invalid input, 401 for missing/invalid authentication, 403 for denied actions, 404 for absent resources, 409 for conflicting state, 429 for enforced rate limits and appropriate 5xx for server/dependency failures. Exact endpoint semantics belong in api-spec.yaml.
-- Use a consistent success payload and machine-readable error code/message with optional safe validation details and correlation identifier. Exact field names/envelopes, pagination, API versioning and async response contracts remain OPEN; do not invent incompatible per-route formats.
+- REST with Next.js Route Handlers is the public application API direction under `/api/v1/*`, with Better Auth owning `/api/auth/*` and infrastructure health routes at `/api/health` and `/api/health/ready` ([api-spec.yaml](api-spec.yaml), [contracts/README.md](contracts/README.md)). Keep adapters thin: parse → authenticate/authorize → invoke service → serialize response. Server-rendered code may call the same service directly.
+- Use HTTP status codes according to outcome. For example, 400 for malformed input/cursor, 401 for missing/invalid authentication, 403 for denied actions, 404 for absent/hidden resources, 409 for conflicting state/intent, 412 for stale preconditions, 413/415 for media limits/types, 422 for schema/domain validation, 428 for missing preconditions, 429 for enforced rate limits and appropriate 5xx for server/dependency failures. Exact endpoint semantics belong in [api-spec.yaml](api-spec.yaml) and `docs/contracts/paths/*.yaml`.
+- Use direct typed `camelCase` JSON success payloads aligned to canonical JSON Schema Draft 2020-12 definitions (with Zod runtime validation and automated contract consistency checks) and RFC 9457 `application/problem+json` error responses containing a stable problem `type`, typed `code`, `status`, safe `detail` and `X-Request-Id` correlation header. Follow hybrid pagination (offset `{items, pagination: {page, pageSize, total}}` for management, monitoring and learning catalog; keyset cursor for Student history), REST polling with bounded backoff for async assessment/statistics, strong ETag preconditions (`If-Match` / `If-None-Match: *`) and persisted scoped idempotency (`Idempotency-Key`) bounded by [DATABASE.md](DATABASE.md). Do not invent incompatible per-route formats; exact Better Auth managed wire details, audio codecs and media limits remain OPEN.
 - Respect Better Auth protocol responses and third-party callbacks; do not force application envelopes onto library-owned protocols, files, streams or WebSocket frames.
 - Map domain errors to transport responses centrally where useful. Never expose stack traces, SQL, provider credentials, raw AI responses or another user's data in error payloads.
 - Validate relationships and account state, not just input shape. Enforce mutation invariants server-side; use explicit transactions for related writes and idempotency for repeated finalization, callbacks and job delivery.
 
 ## 8. Data Access and Storage
 
-- Use PostgreSQL with Drizzle ORM; keep schema definitions and migrations under version control once implemented. DATABASE.md will own exact identifiers, keys, constraints, indexes, slug lifecycle and migrations.
+- Use PostgreSQL with Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`); keep schema definitions and migrations under version control once implemented. [DATABASE.md](DATABASE.md) owns exact identifiers, keys, constraints, indexes, slug lifecycle and migrations.
 - Prefer parameterized queries and explicit projections. Bound list queries; avoid N+1 patterns and unbounded result/export loads. Use constraints and transactions for invariants, not only UI checks.
 - Preserve historical content, rubric, prompt and model version associations. Changing a published configuration must not silently recalculate past results.
 - Use AWS SDK v3 for Cloudflare R2 persistent learning assets, reviewed TTS audio and encrypted backups. Authorize object access server-side; limit presigned URL scope and lifetime if selected.
@@ -133,7 +133,7 @@ src/
 
 - Use existing Git workflow and authority in AGENTS.md; no autonomous commit, push, merge or deployment. Keep diffs focused and update affected specifications/tests in the same change where practical.
 - Verify relevant lint, formatting, type checks and behavioral tests; follow [Test Strategy](TEST_STRATEGY.md) for CI and release gates. Do not report tests that were not run.
-- Preserve OPEN/BLOCKED decisions: unit/integration runner, i18n, email, temporary audio storage, ingress/DNS, exact dependency versions, SDKs, schema/API contracts and academic parameters.
+- Preserve OPEN/BLOCKED decisions: unit/integration runner, i18n, email, temporary audio storage, ingress/DNS, exact dependency versions, SDKs, exact managed-auth wire details, audio codecs/media limits, runtime Zod parity tooling and academic parameters.
 - This document settles six coding decisions; it does not initialize the app or redefine the architecture. Synchronize affected ADRs and older baselines when authorized.
 
 ## 12. Official References

@@ -8,7 +8,7 @@
 Verify the six software modules, the three independent assessment pipelines and research-data integrity with proportionate effort for a two-developer team. Test the two researcher-selected initial units/scenarios and the ability to add further content without code changes. No academic validity or release readiness is implied by this strategy.
 
 - [Requirements](REQUIREMENTS.md) supplies FR/BR/NFR acceptance criteria; [Architecture](ARCHITECTURE.md) v1.0 and [AI Architecture](AI_ARCHITECTURE.md) supply technical behavior and compatibility gates.
-- Use [Design](DESIGN.md), [Sitemap](sitemap.yaml) and eventual [API specification](api-spec.yaml) / [Database](DATABASE.md) for interface and persistence checks. [Coding Standards](CODING_STANDARDS.md) owns implementation conventions; [AGENTS.md](../AGENTS.md) governs task scope and verification reporting.
+- Use [Design](DESIGN.md), [Sitemap](sitemap.yaml), [API specification](api-spec.yaml), [API contracts](contracts/README.md) and [Database](DATABASE.md) for interface and persistence checks. [Coding Standards](CODING_STANDARDS.md) owns implementation conventions; [AGENTS.md](../AGENTS.md) governs task scope and verification reporting.
 - [AI Evaluation](AI_EVALUATION.md) owns academic calibration, model benchmarking and human-rating agreement; this strategy tests software integration and approved scoring rules, not linguistic validity by itself.
 - Use INTERNAL / PROPOSED / OPEN / BLOCKED status vocabulary from [Project Context](../PROJECT_CONTEXT.md). Both developers share testing responsibility; the researcher approves academic criteria and UAT outcomes.
 
@@ -59,6 +59,19 @@ This matrix is a planning minimum, not executed cases. Refine into focused cases
 | Quality: NFR-001–004/006/007 | Responsive/accessibility and locale checks; direct access denial; provider recovery; measured performance/reliability and restore tests; version traceability and academic validation. |
 
 Use deterministic synthetic question pools to test eligibility and uniqueness: fewer than five rejects, exactly five yields all once, greater than five permits variation. Do not require a different set on every repeat. Validate optional activities independently and do not infer academic prerequisites.
+
+### Contract and Schema Verification Gates
+
+Separate contract verification into four distinct stages so static documentation checks are never conflated with runtime, database or academic validation:
+
+| Stage | Verification scope | Status / gating |
+|---|---|---|
+| 1. Static contract validation (executable now) | OpenAPI 3.1 YAML/JSON parsing, modular `$ref` resolution, canonical JSON Schema Draft 2020-12 validation, `schema-registry.json` completeness, `generated/openapi.bundle.yaml` consistency and drift detection, unique `operationId` and path-parameter checks, positive/negative JSON fixture validation, WebSocket control-message schema consistency (`realtime/conversation.yaml`), DB table reference alignment (`x-database-tables`) and requirement traceability (`verification/traceability.yaml`). | Executable offline via `verification/validate_contracts.py` (Python verification helper). Planned Bun CI gates (`@redocly/cli lint` and `openapi-typescript` drift checks per [TOOLING.md](contracts/TOOLING.md)) remain `NOT RUN` / `OPEN` until dependency pinning. |
+| 2. Implementation-dependent contract tests (after scaffolding) | Request/response contract validation across all HTTP statuses and content types, Zod structural parity against canonical JSON Schemas (explicitly avoiding silent keyword drops or runtime Ajv adoption), WebSocket control-message runtime schema validation, and generated TypeScript type drift checks. | `NOT RUN` (requires application initialization, pinned Zod/test runner and route implementation). |
+| 3. Runtime and integration testing (requires DB/runtime) | Binary audio protocol framing and backpressure, server-side authorization and DTO projection enforcement (`x-access`), optimistic concurrency (`If-Match` / `If-None-Match`) and persisted scoped idempotency (`Idempotency-Key`), content/session lifecycle and immutable version-binding validation, and PostgreSQL constraint integration testing (`DATABASE.md` §11.1). | `NOT RUN` (requires PostgreSQL, `drizzle-orm/bun-sql`, Better Auth, `pg-boss` and `ws` runtime). |
+| 4. Academic validation | Rubric calibration, scoring formulas, thresholds, retry/exhaustion policies and human-rated benchmarks in [AI_EVALUATION.md](AI_EVALUATION.md). | `BLOCKED` by `O-03` / `O-06` (`AI_EVALUATION.md` deferred for scaffolding). |
+
+Unit/integration test runner (`TS-01`) and exact tooling versions remain `OPEN` until initialization.
 
 ## 5. AI Integration and Scoring Tests
 
@@ -138,7 +151,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 
 ## 10. PoC, Compatibility and Academic Gates
 
-- Apply ARCHITECTURE.md §10 compatibility matrix: prove Next.js production execution under Bun, Better Auth/Drizzle/driver, pg-boss, `ws`, AWS SDK v3/R2, frontend integrations, Pino and selected Gemini/Azure SDKs with pinned versions.
+- Apply ARCHITECTURE.md §10 compatibility matrix: prove Next.js production execution under Bun, Better Auth/Drizzle/Bun native SQL (`drizzle-orm/bun-sql`), pg-boss, `ws`, AWS SDK v3/R2, frontend integrations, Pino and selected Gemini/Azure SDKs with pinned versions.
 - Apply AI_ARCHITECTURE.md POC-01–06: Live voice, LLM evaluation, Azure evidence, TTS/audio, end-to-end integrity and operational workload. Record reproducible evidence, costs, limitations and failure handling. A failed Bun integration requires team review, not an automatic Node.js switch.
 - Measure representative concurrency, audio/assessment latency, queue age, disk/memory pressure and recovery on the chosen VPS. Set targets with the team after workload confirmation; no capacity commitment is implied.
 - Final grading validation remains BLOCKED by approved rubrics, evidence sufficiency and calibration (especially Activity and Vocab). AI_EVALUATION.md defines the research validation protocol; a successful mock or API smoke test is not academic acceptance.

@@ -1,0 +1,517 @@
+FR-101:
+  operations: []
+  other_contracts:
+  - 'DESIGN.md / TEST_STRATEGY.md: responsive UI and visual acceptance, not an API resource'
+  status: mapped; implementation/academic acceptance not verified
+FR-102:
+  operations:
+  - getMe
+  other_contracts:
+  - 'auth-managed.yaml: email/Google registration/login/logout'
+  status: mapped; implementation/academic acceptance not verified
+FR-103:
+  operations: []
+  other_contracts:
+  - 'auth-managed.yaml: Student self-registration and activation'
+  status: mapped; implementation/academic acceptance not verified
+FR-104:
+  operations:
+  - listInvitations
+  - createInvitation
+  - previewInvitation
+  - acceptInvitation
+  - revokeInvitation
+  other_contracts:
+  - 'auth-managed.yaml: restricted bootstrap and invite-assisted onboarding'
+  status: mapped; implementation/academic acceptance not verified
+FR-105:
+  operations:
+  - getMe
+  - updateMe
+  - listUsers
+  - getUser
+  - setUserStatus
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-106:
+  operations: []
+  other_contracts:
+  - 'auth-managed.yaml: recovery and secure sessions'
+  status: mapped; implementation/academic acceptance not verified
+FR-107:
+  operations:
+  - getMe
+  - updateMe
+  other_contracts:
+  - 'README.md: locale and error localization; UI labels in DESIGN.md'
+  status: mapped; implementation/academic acceptance not verified
+FR-201:
+  operations:
+  - listLearningUnits
+  - getLearningUnit
+  - getLearningScenario
+  - listUnits
+  - createUnit
+  - getManagedUnit
+  - editUnitDraft
+  - deleteUnit
+  - getUnitVersion
+  - publishUnit
+  - discardUnitDraft
+  - listScenarios
+  - createScenario
+  - getManagedScenario
+  - editScenarioDraft
+  - deleteScenario
+  - getScenarioVersion
+  - publishScenario
+  - discardScenarioDraft
+  - listUnitVersions
+  - listScenarioVersions
+  - listConfigVersions
+  - listAssets
+  - createAssetUpload
+  - completeAssetUpload
+  - getAsset
+  - deleteAsset
+  - accessAsset
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-202:
+  operations:
+  - getLearningScenario
+  - getActivityConfig
+  - putActivityConfig
+  - listActivityConfigs
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-203:
+  operations:
+  - getActivityConfig
+  - putActivityConfig
+  - listQuestions
+  - createQuestion
+  - updateQuestion
+  - deleteQuestion
+  - listActivityConfigs
+  - generateQuestionAudio
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-204:
+  operations:
+  - getActivityConfig
+  - putActivityConfig
+  - listVocabReferences
+  - createVocabReference
+  - updateVocabReference
+  - deleteVocabReference
+  - listActivityConfigs
+  - generateVocabReferenceAudio
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-205:
+  operations:
+  - listLearningUnits
+  - getLearningUnit
+  - getLearningScenario
+  - checkUnitReadiness
+  - unpublishUnit
+  - checkScenarioReadiness
+  - unpublishScenario
+  - getActivityConfig
+  - putActivityConfig
+  - deleteActivityConfig
+  - checkActivityReadiness
+  - publishActivityConfig
+  - unpublishActivityConfig
+  - setActivityAvailability
+  - discardActivityDraft
+  - listActivityConfigs
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-206:
+  operations:
+  - listLearningUnits
+  - createUnit
+  - getManagedUnit
+  - editUnitDraft
+  - checkUnitReadiness
+  - publishUnit
+  - unpublishUnit
+  - discardUnitDraft
+  - createScenario
+  - getManagedScenario
+  - editScenarioDraft
+  - checkScenarioReadiness
+  - publishScenario
+  - unpublishScenario
+  - discardScenarioDraft
+  - checkActivityReadiness
+  - publishActivityConfig
+  - unpublishActivityConfig
+  - setActivityAvailability
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-207:
+  operations:
+  - checkUnitReadiness
+  - publishUnit
+  - checkScenarioReadiness
+  - publishScenario
+  - checkActivityReadiness
+  - publishActivityConfig
+  - unpublishActivityConfig
+  - listQuestions
+  - createQuestion
+  - updateQuestion
+  - deleteQuestion
+  - generateQuestionAudio
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-208:
+  operations:
+  - listLearningUnits
+  - getLearningUnit
+  - getLearningScenario
+  - createSession
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-209:
+  operations:
+  - listLearningUnits
+  - listUnits
+  - createUnit
+  - listScenarios
+  - createScenario
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-301:
+  operations:
+  - createSession
+  - issueConversationTicket
+  other_contracts:
+  - 'realtime/conversation.yaml: binary audio and negotiation'
+  status: mapped; implementation/academic acceptance not verified
+FR-302:
+  operations: []
+  other_contracts:
+  - 'realtime/conversation.yaml: versioned scenario grounding and simulated events'
+  status: mapped; implementation/academic acceptance not verified
+FR-303:
+  operations:
+  - getOwnSession
+  - issueConversationTicket
+  other_contracts:
+  - 'realtime/conversation.yaml: objective validation and context'
+  status: mapped; implementation/academic acceptance not verified
+FR-304:
+  operations:
+  - createSession
+  - getSessionStatus
+  - issueConversationTicket
+  other_contracts:
+  - 'realtime/conversation.yaml: initiator, status'
+  status: mapped; implementation/academic acceptance not verified
+FR-305:
+  operations:
+  - finishSession
+  - cancelSession
+  other_contracts:
+  - 'realtime/conversation.yaml: objective/timeout/manual end'
+  status: mapped; implementation/academic acceptance not verified
+FR-306:
+  operations:
+  - getSessionStatus
+  - finishSession
+  other_contracts:
+  - 'README.md: provider DTOs and deterministic scoring'
+  status: mapped; implementation/academic acceptance not verified
+FR-307:
+  operations:
+  - getSessionStatus
+  - cancelSession
+  - resumeSession
+  - issueConversationTicket
+  - lookupAnswer
+  other_contracts:
+  - 'realtime/conversation.yaml: recovery/close codes'
+  status: mapped; implementation/academic acceptance not verified
+FR-401:
+  operations:
+  - createSession
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-402:
+  operations:
+  - listQuestions
+  - createQuestion
+  - updateQuestion
+  - deleteQuestion
+  - generateQuestionAudio
+  - listAssets
+  - getAsset
+  - reviewAsset
+  - accessAsset
+  - playQuestionAudio
+  - submitAnswer
+  - getAnswer
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-403:
+  operations:
+  - getOwnSession
+  - resumeSession
+  - playQuestionAudio
+  - submitAnswer
+  - getAnswer
+  - lookupAnswer
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-404:
+  operations:
+  - getSessionStatus
+  - finishSession
+  - submitAnswer
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-405:
+  operations:
+  - createSession
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-501:
+  operations:
+  - listVocabReferences
+  - createVocabReference
+  - updateVocabReference
+  - deleteVocabReference
+  - generateVocabReferenceAudio
+  - createSession
+  - getOwnSession
+  - playReferenceAudio
+  - submitVocabAttempt
+  - getVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-502:
+  operations:
+  - reviewAsset
+  - accessAsset
+  - playReferenceAudio
+  - submitVocabAttempt
+  - getVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-503:
+  operations:
+  - playReferenceAudio
+  - submitVocabAttempt
+  - getVocabAttempt
+  - lookupVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-504:
+  operations:
+  - putActivityConfig
+  - checkActivityReadiness
+  - listVocabReferences
+  - createVocabReference
+  - updateVocabReference
+  - deleteVocabReference
+  - generateVocabReferenceAudio
+  - submitVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-505:
+  operations:
+  - getSessionStatus
+  - finishSession
+  - submitVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-506:
+  operations:
+  - createSession
+  - resumeSession
+  - lookupVocabAttempt
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-601:
+  operations:
+  - listOwnHistory
+  - getSessionStatus
+  - cancelSession
+  - getOwnResult
+  - listResults
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-602:
+  operations:
+  - createSession
+  - listOwnHistory
+  - listResults
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-603:
+  operations:
+  - getOwnResult
+  - listResults
+  - getLecturerResult
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-604:
+  operations:
+  - listOwnHistory
+  - getOwnSession
+  - getOwnResult
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-605:
+  operations:
+  - listUsers
+  - getUser
+  - listResults
+  - getLecturerResult
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-606:
+  operations:
+  - listResults
+  - exportResults
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-607:
+  operations:
+  - exportResults
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-608:
+  operations:
+  - editUnitDraft
+  - getUnitVersion
+  - editScenarioDraft
+  - getScenarioVersion
+  - listUnitVersions
+  - listScenarioVersions
+  - getConfigVersion
+  - listConfigVersions
+  - createSession
+  - getOwnSession
+  - getOwnResult
+  - getLecturerResult
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+FR-609:
+  operations:
+  - getMyStatistics
+  - getMyUnitStatistics
+  - getMyActivityStatistics
+  - getStudentStatistics
+  - getStudentUnitStatistics
+  - getStudentActivityStatistics
+  - getUnitStatistics
+  - getScenarioStatistics
+  - getActivityStatistics
+  - getPilotStatistics
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+BR-001:
+  operations:
+  - publishActivityConfig
+  - unpublishActivityConfig
+  - setActivityAvailability
+  - createSession
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified
+BR-002:
+  operations: []
+  other_contracts:
+  - 'README.md: approved rubric and formula gates; AI_EVALUATION.md pending'
+  status: mapped; implementation/academic acceptance not verified
+BR-003:
+  operations:
+  - finishSession
+  other_contracts:
+  - 'README.md: evaluation timing per type'
+  status: mapped; implementation/academic acceptance not verified
+BR-004:
+  operations:
+  - editUnitDraft
+  - deleteUnit
+  - getUnitVersion
+  - publishUnit
+  - unpublishUnit
+  - discardUnitDraft
+  - editScenarioDraft
+  - deleteScenario
+  - getScenarioVersion
+  - publishScenario
+  - unpublishScenario
+  - discardScenarioDraft
+  - listUnitVersions
+  - listScenarioVersions
+  - deleteActivityConfig
+  - getConfigVersion
+  - publishActivityConfig
+  - unpublishActivityConfig
+  - discardActivityDraft
+  - deleteQuestion
+  - deleteVocabReference
+  - listConfigVersions
+  - deleteAsset
+  - createSession
+  other_contracts:
+  - DATABASE.md immutable version closure; README publication
+  status: mapped; implementation/academic acceptance not verified
+BR-005:
+  operations:
+  - finishSession
+  - submitVocabAttempt
+  - getOwnResult
+  other_contracts:
+  - ProviderJudgment, DimensionResult, Assessment and VocabFeedbackOnly schemas; semantic scoring gates
+  status: mapped; implementation/academic acceptance not verified
+BR-006:
+  operations:
+  - getOwnResult
+  - exportResults
+  other_contracts:
+  - 'README and realtime protocol: temporary only, cleanup/retention gates'
+  status: mapped; implementation/academic acceptance not verified
+NFR-001:
+  operations: []
+  other_contracts:
+  - 'DESIGN.md / TEST_STRATEGY.md: browser and responsive tests'
+  status: mapped; implementation/academic acceptance not verified
+NFR-002:
+  operations: []
+  other_contracts:
+  - 'README.md and DESIGN.md: UI locale, exercise content unchanged'
+  status: mapped; implementation/academic acceptance not verified
+NFR-003:
+  operations: []
+  other_contracts:
+  - README authorization, auth-managed.yaml, realtime origin/session validation
+  status: mapped; implementation/academic acceptance not verified
+NFR-004:
+  operations: []
+  other_contracts:
+  - Problem schema, lifecycle and recovery rules, realtime protocol
+  status: mapped; implementation/academic acceptance not verified
+NFR-005:
+  operations: []
+  other_contracts:
+  - README temporary media, no raw audio in logs/jobs/backups, O-07 gate
+  status: mapped; implementation/academic acceptance not verified
+NFR-006:
+  operations:
+  - getHealth
+  - getReadiness
+  other_contracts:
+  - Health/readiness and polling/backpressure; target benchmarks and backup tests OPEN
+  status: mapped; implementation/academic acceptance not verified
+NFR-007:
+  operations: []
+  other_contracts:
+  - VersionPins, provenance and normalized evidence contracts; AI_EVALUATION.md pending
+  status: mapped; implementation/academic acceptance not verified

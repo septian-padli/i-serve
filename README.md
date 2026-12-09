@@ -1,7 +1,7 @@
 # AI English Learning
 
 > Project codename: i-serve | Product name: TBD | Working description: AI English Learning
-> Status: Documentation-first planning | Baseline: 2026-12-07
+> Status: Documentation-first planning (pre-scaffolding ready; AI_EVALUATION.md and DEPLOYMENT.md deferred) | Baseline: 2026-12-09
 
 ## 1. Overview
 
@@ -43,9 +43,9 @@ The researcher determines academic content, rubrics, scoring rules and research 
 |---|---|
 | Architecture & framework | Modular monolith, single repository; Next.js Full Stack. |
 | Language, runtime & package manager | TypeScript on Bun runtime and Bun package manager (runtime compatibility pending PoC). |
-| Database & ORM | PostgreSQL with Drizzle ORM; physical schema (`DATABASE.md`) and driver/version details `OPEN`. |
-| Authentication | Self-hosted Better Auth; email delivery transport and account/session policies `OPEN`. |
-| API & validation | REST with Next.js Route Handlers and Zod. |
+| Database & ORM | PostgreSQL with Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`) (`INTERNAL`); physical schema defined in [DATABASE.md](docs/DATABASE.md) (41-table baseline); exact versions, pooling and runtime PoC compatibility `OPEN`. |
+| Authentication | Self-hosted Better Auth (`/api/auth/*`); email delivery transport and account/session policies `OPEN`. |
+| API & validation | Contract-first OpenAPI 3.1 (`/api/v1/*`, `/api/health*`) with Next.js Route Handlers, canonical JSON Schema Draft 2020-12, Zod validation, direct typed success responses and RFC 9457 Problem Details ([api-spec.yaml](docs/api-spec.yaml), [contracts/README.md](docs/contracts/README.md)). |
 | Background jobs & realtime | `pg-boss` backed by PostgreSQL; dedicated `ws` WebSocket gateway in the same repository. |
 | UI foundation | shadcn/ui (customized), Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, and selected ElevenLabs UI visual components only (not an AI provider). |
 | Frontend state, forms & editor | Native Next.js fetching (TanStack Query when justified), Zustand, React Hook Form, Tiptap; i18n library `OPEN`. |
@@ -59,28 +59,48 @@ Selected technologies are internal baseline decisions, distinct from unresolved 
 
 ## 5. Repository Structure
 
-The agreed documentation layout is shown below. Some files remain placeholders until their respective design or engineering stage.
+The current documentation and contract layout is shown below. Fifteen primary documentation files are planned: 13 have substantive design content (including [DATABASE.md](docs/DATABASE.md), [api-spec.yaml](docs/api-spec.yaml), and modular [docs/contracts/](docs/contracts/README.md)), while [AI_EVALUATION.md](docs/AI_EVALUATION.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md) are intentionally deferred and non-blocking for application scaffolding.
 
 ```text
 project-root/
 ├── README.md
 ├── AGENTS.md
 ├── PROJECT_CONTEXT.md
-└── docs/
-    ├── REQUIREMENTS.md
-    ├── DESIGN.md
-    ├── ARCHITECTURE.md
-    ├── DATABASE.md
-    ├── AI_ARCHITECTURE.md
-    ├── CODING_STANDARDS.md
-    ├── TEST_STRATEGY.md
-    ├── AI_EVALUATION.md
-    ├── DECISIONS.md
-    ├── sitemap.yaml
-    └── api-spec.yaml
+├── docs/
+│   ├── REQUIREMENTS.md
+│   ├── DESIGN.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── AI_ARCHITECTURE.md
+│   ├── CODING_STANDARDS.md
+│   ├── TEST_STRATEGY.md
+│   ├── AI_EVALUATION.md         # Deferred (required before final academic validation)
+│   ├── DEPLOYMENT.md            # Deferred (required before staging/production deployment)
+│   ├── DECISIONS.md
+│   ├── sitemap.yaml
+│   ├── api-spec.yaml
+│   └── contracts/
+│       ├── README.md
+│       ├── TOOLING.md
+│       ├── auth-managed.yaml
+│       ├── schema-registry.json
+│       ├── common/              # Shared canonical JSON Schema Draft 2020-12 primitives
+│       ├── schemas/             # Domain canonical JSON Schema Draft 2020-12 payloads
+│       ├── paths/               # Modular OpenAPI 3.1 path items
+│       ├── responses/           # Shared RFC 9457 Problem response
+│       ├── realtime/            # Lightweight WebSocket YAML protocol
+│       ├── fixtures/            # Positive and negative contract test fixtures
+│       └── generated/           # Derived standalone OpenAPI bundle (do not edit manually)
+└── verification/
+    ├── SOURCE_DISCOVERY.md
+    ├── REQUIREMENT_TRACEABILITY.md
+    ├── SEMANTIC_TEST_PLAN.md
+    ├── VALIDATION_REPORT.md
+    ├── traceability.yaml
+    └── validate_contracts.py
 ```
 
-Application directories, configuration files and scripts will be documented after Next.js initialization. [docs/sitemap.yaml](docs/sitemap.yaml) is an established `INTERNAL` information architecture and route specification, whereas [docs/api-spec.yaml](docs/api-spec.yaml), [docs/DATABASE.md](docs/DATABASE.md) and [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md) remain placeholders. Application routing and API implementation have not yet been completed.
+Application directories, configuration files and scripts will be documented after Next.js initialization. Application scaffolding is the next intended phase; Next.js initialization, runtime compatibility verification and academic validation have not yet been completed.
 
 ## 6. Getting Started
 
@@ -102,8 +122,8 @@ For developers joining now:
 | Dependency installation | Stack baseline selected; pending application initialization (`package.json` and lockfile). |
 | Local development and production build | Pending application initialization and verified project scripts. |
 | Lint, type checking and testing | TypeScript, ESLint, Prettier and Playwright selected (`INTERNAL`); unit/integration runner (`OPEN`) and tooling configuration pending initialization. |
-| Database migration and seed | PostgreSQL and Drizzle ORM selected (`INTERNAL`); schema (`DATABASE.md`) and initialization pending. |
-| Deployment | Single VPS and Docker Compose selected (`INTERNAL`); infrastructure configuration and deployment documentation pending. |
+| Database migration and seed | PostgreSQL, Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`) selected (`INTERNAL`); physical schema defined in [DATABASE.md](docs/DATABASE.md); initialization and migrations pending scaffolding and PoC. |
+| Deployment | Single VPS and Docker Compose selected (`INTERNAL`); infrastructure configuration and [DEPLOYMENT.md](docs/DEPLOYMENT.md) deferred until pre-deployment. |
 
 Replace these entries with verified prerequisites, commands and expected behavior once they are available. Do not treat placeholder instructions as executable setup steps.
 
@@ -138,12 +158,14 @@ Detailed conventions belong in [Coding Standards](docs/CODING_STANDARDS.md). Mat
 | [sitemap.yaml](docs/sitemap.yaml) | Application routes, navigation and access requirements. |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical stack, system structure, security and deployment design. |
 | [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md) | AI integration, audio processing, prompts and assessment pipelines. |
-| [DATABASE.md](docs/DATABASE.md) | Data model, relationships, persistence and data lifecycle. |
-| [api-spec.yaml](docs/api-spec.yaml) | API contracts and request/response definitions. |
+| [DATABASE.md](docs/DATABASE.md) | Physical data model, relationships, persistence, statistics grains and data lifecycle. |
+| [api-spec.yaml](docs/api-spec.yaml) & [contracts/](docs/contracts/README.md) | Contract-first OpenAPI 3.1 entry point, modular paths, canonical JSON Schemas and realtime WS protocol. |
 | [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) | Implementation conventions and collaboration standards. |
-| [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Software testing, regression and acceptance verification. |
-| [AI_EVALUATION.md](docs/AI_EVALUATION.md) | AI quality benchmarks, rubric calibration and evaluation evidence. |
+| [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Software testing, contract gates, regression and acceptance verification. |
+| [AI_EVALUATION.md](docs/AI_EVALUATION.md) | AI quality benchmarks, rubric calibration and evaluation evidence (deferred for scaffolding). |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Operational deployment, backup/restore and environment procedures (deferred for scaffolding). |
 | [DECISIONS.md](docs/DECISIONS.md) | Material decisions, alternatives, rationale and change history. |
+| [verification/](verification/VALIDATION_REPORT.md) | Contract source discovery, requirement traceability and offline validation artifacts. |
 
 Update affected documentation alongside implementation or approved decision changes. Track work status in the issue board rather than duplicating the backlog in this README.
 
@@ -174,6 +196,6 @@ Transfer credentials securely outside the repository and follow the agreed hando
 
 ## 11. Current Status
 
-The documentation and internal technical/UI baseline exist; application implementation, Next.js initialization and runtime compatibility verification are not claimed complete. The initial academic units, approved rubrics, transcript/limit policies, pilot capacity and several operational/data-handling decisions remain open.
+Thirteen of the 15 planned primary documentation files (including [DATABASE.md](docs/DATABASE.md), [api-spec.yaml](docs/api-spec.yaml), and modular [docs/contracts/](docs/contracts/README.md)) plus [verification/](verification/VALIDATION_REPORT.md) are established; [AI_EVALUATION.md](docs/AI_EVALUATION.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md) are intentionally deferred and non-blocking for application scaffolding. Application scaffolding is the next intended phase. Next.js initialization, runtime compatibility verification and academic validation are not claimed complete. The initial academic units, approved rubrics, transcript/limit policies, pilot capacity and several operational/data-handling decisions remain open.
 
 For current decisions and blockers, consult [Project Context](PROJECT_CONTEXT.md), [Requirements](docs/REQUIREMENTS.md), [Decisions](docs/DECISIONS.md) and the project issue board. This README is a living entry point, not a substitute for those specifications.

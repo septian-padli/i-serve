@@ -1,6 +1,6 @@
 # Project Context
 
-> Version: 1.0 | Baseline: 2026-12-07 | Status: Active planning baseline
+> Version: 1.0 | Baseline: 2026-12-09 | Status: Active planning baseline (pre-scaffolding ready; AI_EVALUATION.md and DEPLOYMENT.md deferred)
 > Audience: Developers and coding agents | Project codename: i-serve | Product name: TBD
 
 ## 1. Purpose
@@ -101,9 +101,9 @@ Structured writing submissions, peer feedback, reflection forms, permanent audio
 |---|---|
 | Architecture & framework | Modular monolith, single repository; Next.js Full Stack (`INTERNAL`). |
 | Language, runtime & package manager | TypeScript on Bun runtime and Bun package manager (`INTERNAL`); exact versions and runtime compatibility require PoC verification (`OPEN`). |
-| Database & ORM | PostgreSQL and Drizzle ORM (`INTERNAL`); physical schema (`DATABASE.md`), PostgreSQL version/driver and migration details remain `OPEN`. |
-| Authentication & UI foundation | Self-hosted Better Auth; shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, selected ElevenLabs UI visual components only, Zustand, React Hook Form and Tiptap (`INTERNAL`); email delivery, i18n library and auth layout remain `OPEN`. |
-| API, validation, jobs & realtime | REST with Next.js Route Handlers, Zod, `pg-boss` on PostgreSQL and dedicated `ws` WebSocket gateway (`INTERNAL`); Redis is not included initially (`INTERNAL`). |
+| Database & ORM | PostgreSQL, Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`) (`INTERNAL`); physical schema defined in [DATABASE.md](docs/DATABASE.md) (41-table baseline); exact PostgreSQL/Bun/Drizzle versions, pooling, migration coordination and PoC compatibility remain `OPEN`. |
+| Authentication & UI foundation | Self-hosted Better Auth (`/api/auth/*`); shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, selected ElevenLabs UI visual components only, Zustand, React Hook Form and Tiptap (`INTERNAL`); email delivery, i18n library and auth layout remain `OPEN`. |
+| API, validation, jobs & realtime | Contract-first OpenAPI 3.1 (`/api/v1/*`, `/api/health*`) with Next.js Route Handlers, canonical JSON Schema Draft 2020-12, Zod validation, direct typed success responses, RFC 9457 Problem Details, hybrid pagination, `pg-boss` on PostgreSQL and dedicated `ws` WebSocket gateway with lightweight YAML protocol (`INTERNAL`, [api-spec.yaml](docs/api-spec.yaml), [contracts/README.md](docs/contracts/README.md)); Redis is not included initially (`INTERNAL`). |
 | AI providers & voice interaction | Gemini Live (Conversation full-duplex voice, barge-in, scenario-configurable initiator, backend WebSocket proxy), Gemini LLM (rubric evaluation and Vocab final feedback), Gemini TTS (reviewed Activity question audio), Azure Speech (pronunciation/fluency evidence) and backend deterministic scoring (`INTERNAL`). Exact model IDs, Azure modes/locale, SDKs, transcript display/persistence, exact duration/inactivity limits, incomplete-session assessment and academic rubrics remain `OPEN` / `BLOCKED`. |
 | Storage, logging & testing | Cloudflare R2 via AWS SDK v3, Pino, ESLint, Prettier, Playwright and GitHub Actions (`INTERNAL`); temporary student audio storage and unit/integration test runner remain `OPEN`. |
 | Hosting & infrastructure | Single VPS, Cloudflare DNS, Docker Compose, isolated local/staging/production environments and encrypted DB backups to R2 (`INTERNAL`); VPS sizing, provider, reverse proxy, Cloudflare proxy mode and operational configuration remain `OPEN`. |
@@ -111,7 +111,7 @@ Structured writing submissions, peer feedback, reflection forms, permanent audio
 | Project service accounts | Client-owned from the outset; developers use authorized access (`CONTRACTUAL`). |
 | AI operations | Development usage and initial pilot credit covered by the team; extra pilot top-ups and continued use follow the agreed client arrangements. Initial allocation is open. |
 | Workload | Pilot enrollment and concurrency targets are open; historical 10–15 students / peak 5 are assumptions, not capacity commitments. |
-| Repository | Documentation-first; Next.js not initialized as reported by the project lead. |
+| Repository | Documentation-first baseline ready for scaffolding (13 of 15 primary documents substantive; `AI_EVALUATION.md` and `DEPLOYMENT.md` intentionally deferred); Next.js not initialized; application scaffolding is the next intended phase. |
 
 Historical Go/React architecture, provider selections, two-month pilot workload and earlier October–December schedule are `SUPERSEDED` as binding baselines. Recalculate costs separately for Conversation, Activity and Vocab Focus using verified provider terms and actual usage assumptions.
 
@@ -150,7 +150,7 @@ The final proposal was approved on 2026-12-03; the handover reports the initial 
 | Voice UX, session limits and transcript display | Team + researcher | Confirmed (`INTERNAL`): full-duplex Conversation, barge-in, scenario-configurable initiator and backend WebSocket proxy. `OPEN`: transcript display, exact duration/inactivity limits, incomplete-session assessment and other unresolved academic presentation policies. |
 | Research export granularity, consent, retention and recording evidence | Researcher + team | `OPEN`; settle before processing real pilot data. |
 | Pilot enrollment and usage assumptions | Researcher + team | `OPEN`; validate capacity and budget model. |
-| Runtime PoC, model/SDK details, temporary audio, VPS specs and initial credit | Team | Core database (PostgreSQL/Drizzle), architecture (Next.js/Bun, `pg-boss`, `ws`, R2) and AI providers (Gemini, Azure Speech) are selected (`INTERNAL`). `OPEN`: exact model IDs, SDKs, Bun compatibility PoC, temporary audio storage, VPS provider/sizing, reverse proxy, unit/integration test runner and initial credit allocation. |
+| Runtime PoC, model/SDK details, temporary audio, VPS specs and initial credit | Team | Core database (PostgreSQL/Drizzle/`drizzle-orm/bun-sql`), API contracts (`api-spec.yaml` / `docs/contracts/`), architecture (Next.js/Bun, `pg-boss`, `ws`, R2) and AI providers (Gemini, Azure Speech) are selected (`INTERNAL`). `OPEN`: exact model IDs, SDKs, Bun/Bun SQL compatibility PoC, temporary audio storage, VPS provider/sizing, reverse proxy, unit/integration test runner and initial credit allocation. |
 
 ## 12. Key Risks and Controls
 
@@ -170,8 +170,9 @@ The final proposal was approved on 2026-12-03; the handover reports the initial 
 | docs/REQUIREMENTS.md | Product behavior, rules, acceptance criteria and open dependencies. |
 | docs/DESIGN.md / docs/sitemap.yaml | UI/UX, bilingual behavior, routes and navigation. |
 | docs/ARCHITECTURE.md / docs/AI_ARCHITECTURE.md | Technical stack, deployment/security and AI/audio pipelines. |
-| docs/DATABASE.md / docs/api-spec.yaml | Data model, persistence and API contracts. |
-| docs/CODING_STANDARDS.md / docs/TEST_STRATEGY.md | Engineering collaboration, implementation and testing standards. |
-| docs/AI_EVALUATION.md / docs/DECISIONS.md | AI validation plan and decision rationale/history. |
+| docs/DATABASE.md / docs/api-spec.yaml & docs/contracts/ | Physical data model (41 tables), persistence, contract-first OpenAPI 3.1, canonical JSON Schemas and WS YAML protocol. |
+| docs/CODING_STANDARDS.md / docs/TEST_STRATEGY.md | Engineering collaboration, implementation, contract gates and testing standards. |
+| docs/AI_EVALUATION.md / docs/DEPLOYMENT.md | AI validation plan and operational deployment procedures (both intentionally deferred for scaffolding). |
+| docs/DECISIONS.md / verification/ | Material decision history (ADR-001–030) and contract verification artifacts. |
 
 Update specifications and decision records in the same change as affected behavior. Use requirement IDs for implementation and tests. Prefer official documentation and reproducible evidence for technical decisions. Keep work tracking in the agreed issue/task board. Mark unresolved decisions with owners and dependencies; do not silently replace confirmed rules. Obtain client agreement for material scope changes and researcher approval for academic rules.
