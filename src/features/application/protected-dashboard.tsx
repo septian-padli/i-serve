@@ -5,18 +5,17 @@ import {
   useContext,
   useMemo,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { StudentShell } from '@/components/layout/student-shell';
-import { LecturerShell } from '@/components/layout/lecturer-shell';
 import { PROTOTYPE_SLUGS, PrototypeProvider } from '@/features/prototype';
 import type {
   PrototypeLecturerHandler,
   PrototypeStateExtension,
 } from '@/features/prototype/store';
 import type { Profile } from '@/contracts/dto/profile';
-import type { UiLocale } from '@/lib/ui/types';
+import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -39,20 +38,41 @@ export function useProtectedSession(): ProtectedSessionValue {
   return value;
 }
 
-const STUDENT_ROUTES = [
-  '/app',
-  '/app/learning',
-  '/app/history',
-  '/app/settings',
-] as const;
+export interface ProtectedDashboardShellProps {
+  readonly locale: UiLocale;
+  readonly identity: UiIdentity;
+  readonly availableRoutes: readonly string[];
+  readonly localeHrefBuilder: (next: UiLocale) => string;
+  readonly onSignOut: () => void;
+  readonly signOutLoading: boolean;
+  readonly children: ReactNode;
+}
 
-const LECTURER_ROUTES = [
-  '/admin',
-  '/admin/learning',
-  '/admin/users',
-  '/admin/results',
-  '/admin/settings',
-] as const;
+export interface ProtectedDashboardViewProps {
+  readonly profile: Profile;
+  readonly locale: UiLocale;
+}
+
+export type ProtectedDashboardShell =
+  ComponentType<ProtectedDashboardShellProps>;
+export type ProtectedDashboardView = ComponentType<ProtectedDashboardViewProps>;
+
+/**
+ * Role wrapper composition seam. The shared route renders whichever dashboard
+ * its role wrapper supplied, so neither role module imports the other's view.
+ */
+const ProtectedDashboardViewContext =
+  createContext<ProtectedDashboardView | null>(null);
+
+export function useProtectedDashboardView(): ProtectedDashboardView {
+  const view = useContext(ProtectedDashboardViewContext);
+  if (!view) {
+    throw new Error(
+      'useProtectedDashboardView must be used within ProtectedDashboard.',
+    );
+  }
+  return view;
+}
 
 /** Focused practice routes own their header, main landmark and exit controls. */
 const FOCUSED_PRACTICE_ROUTE =
@@ -68,12 +88,20 @@ export function ProtectedDashboard({
   preferredLocale,
   initialStateExtension,
   lecturerHandler,
+  Shell,
+  Dashboard,
+  availableRoutes,
+  focusedPractice = false,
   children,
 }: {
   profile: Profile;
   preferredLocale: UiLocale | null;
   initialStateExtension?: PrototypeStateExtension;
   lecturerHandler?: PrototypeLecturerHandler;
+  Shell: ProtectedDashboardShell;
+  Dashboard: ProtectedDashboardView;
+  availableRoutes: readonly string[];
+  focusedPractice?: boolean;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
@@ -85,14 +113,11 @@ export function ProtectedDashboard({
     new URLSearchParams(search).get('locale') ?? undefined,
     preferredLocale,
   );
-  const lecturer = profile.role === 'lecturer';
-  const focused = !lecturer && FOCUSED_PRACTICE_ROUTE.test(pathname);
-  const availableRoutes = lecturer ? LECTURER_ROUTES : STUDENT_ROUTES;
+  const focused = focusedPractice && FOCUSED_PRACTICE_ROUTE.test(pathname);
   const localeHrefBuilder = useMemo(
     () => (next: UiLocale) => localeHrefWithQuery(pathname, search, next),
     [pathname, search],
   );
-
   async function signOut() {
     setPending(true);
     setError(null);
@@ -113,15 +138,12 @@ export function ProtectedDashboard({
       setPending(false);
     }
   }
-
-  const Shell = lecturer ? LecturerShell : StudentShell;
   const session = useMemo(() => ({ profile, locale }), [profile, locale]);
-  const identity = {
+  const identity: UiIdentity = {
     displayName: profile.name,
     email: profile.email,
     role: profile.role,
   };
-
   return (
     <PrototypeProvider
       key={profile.slug}
@@ -129,34 +151,36 @@ export function ProtectedDashboard({
       initialStateExtension={initialStateExtension}
       lecturerHandler={lecturerHandler}
     >
-      <ProtectedSessionContext.Provider value={session}>
-        {focused ? (
-          <>
-            <DocumentLanguage locale={locale} />
-            {children}
-          </>
-        ) : (
-          <Shell
-            locale={locale}
-            identity={identity}
-            availableRoutes={availableRoutes}
-            localeHrefBuilder={localeHrefBuilder}
-            onSignOut={signOut}
-            signOutLoading={pending}
-          >
-            <DocumentLanguage locale={locale} />
-            {error ? (
-              <p
-                role="alert"
-                className="mb-4 rounded-md border border-destructive p-3 text-destructive"
-              >
-                {error}
-              </p>
-            ) : null}
-            {children}
-          </Shell>
-        )}
-      </ProtectedSessionContext.Provider>
+      <ProtectedDashboardViewContext.Provider value={Dashboard}>
+        <ProtectedSessionContext.Provider value={session}>
+          {focused ? (
+            <>
+              <DocumentLanguage locale={locale} />
+              {children}
+            </>
+          ) : (
+            <Shell
+              locale={locale}
+              identity={identity}
+              availableRoutes={availableRoutes}
+              localeHrefBuilder={localeHrefBuilder}
+              onSignOut={signOut}
+              signOutLoading={pending}
+            >
+              <DocumentLanguage locale={locale} />
+              {error ? (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-md border border-destructive p-3 text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
+              {children}
+            </Shell>
+          )}
+        </ProtectedSessionContext.Provider>
+      </ProtectedDashboardViewContext.Provider>
     </PrototypeProvider>
   );
 }
