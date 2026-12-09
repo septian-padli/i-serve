@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { createEmptyLecturerScenarioConfig } from '@/features/prototype/lecturer-config';
 import {
   usePrototypeActions,
   useScenarios,
@@ -26,7 +27,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
 import {
   ActionFeedbackAlert,
-  LecturerRouteStrip,
   LecturerSyntheticBanner,
   isValidContentSlug,
   slugifyTitle,
@@ -58,7 +58,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   if (!parentUnit) {
     return (
       <div className="space-y-6">
-        <LecturerRouteStrip locale={locale} />
         <ErrorState
           title={copy.scenarioCreate.parentMissingTitle}
           description={copy.scenarioCreate.parentMissingDescription}
@@ -132,15 +131,17 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     }
     if (hasError) return;
 
+    const cleanedObjectives = objectives
+      .map((item) => ({ ...item, text: item.text.trim() }))
+      .filter((item) => item.text.length > 0);
     const outcome = actions.createScenarioDraft({
       slug: trimmedSlug,
       unitSlug: parentUnit.slug,
       title: trimmedTitle,
       summary: summary.trim() ? summary.trim() : null,
       context: trimmedContext,
-      objectives: objectives
-        .map((item) => ({ ...item, text: item.text.trim() }))
-        .filter((item) => item.text.length > 0),
+      objectives: cleanedObjectives,
+      configuration: createEmptyLecturerScenarioConfig(cleanedObjectives),
     });
 
     if (!outcome.ok) {
@@ -166,8 +167,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.scenarioCreate.title}
         description={copy.scenarioCreate.description}

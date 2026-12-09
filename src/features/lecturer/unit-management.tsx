@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { getLecturerCopy } from './copy';
-import { LecturerRouteStrip, LecturerSyntheticBanner } from './shared';
+import { LecturerSyntheticBanner } from './shared';
 
 const PAGE_SIZE = 5;
 
@@ -162,8 +162,6 @@ export function UnitManagement() {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.learning.title}
         description={copy.learning.description}

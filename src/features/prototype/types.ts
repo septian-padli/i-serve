@@ -323,6 +323,8 @@ export interface PrototypeScenarioDraftInput {
   readonly summary?: string | null;
   readonly context?: string;
   readonly objectives?: PrototypeObjective[];
+  /** Lecturer-owned seed; keeps the config template out of Student chunks. */
+  readonly configuration: PrototypeLecturerScenarioConfig;
 }
 
 export interface PrototypeScenarioDraftPatch {

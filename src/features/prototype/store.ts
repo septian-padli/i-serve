@@ -4,7 +4,6 @@ import {
   PROTOTYPE_SLUGS,
   createPrototypeStatistics,
 } from './fixtures';
-import { createEmptyLecturerScenarioConfig } from './lecturer-config';
 import type {
   PrototypeActionFailure,
   PrototypeActionResult,
@@ -702,9 +701,7 @@ export function applyPrototypeAction(
           ],
           lecturerScenarioConfigs: {
             ...state.lecturerScenarioConfigs,
-            [action.input.slug]: createEmptyLecturerScenarioConfig(
-              action.input.objectives ?? [],
-            ),
+            [action.input.slug]: action.input.configuration,
           },
         },
         result: success(),
@@ -815,9 +812,10 @@ export function applyPrototypeAction(
       if (scenario.status !== 'draft') {
         return { state, result: failure('invalid_transition') };
       }
-      const existing =
-        state.lecturerScenarioConfigs[scenario.slug] ??
-        createEmptyLecturerScenarioConfig();
+      const existing = state.lecturerScenarioConfigs[scenario.slug];
+      if (existing === undefined) {
+        return { state, result: failure('invalid_transition') };
+      }
       const updatedConfig: PrototypeLecturerScenarioConfig = {
         ...existing,
         objectives: action.patch.objectives ?? existing.objectives,

@@ -387,6 +387,7 @@ export interface LecturerCopy {
     rubricVersionLabel: string;
     aiConfigVersionLabel: string;
     questionsTitle: string;
+    questionTextHidden: string;
     vocabTitle: string;
     statusPreviewTitle: string;
     statusPreviewDescription: string;
@@ -823,7 +824,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Learning Results',
       description:
         'Filter synthetic pilot results by participant, unit, activity type, and time period.',
-      searchPlaceholder: 'Search by student, unit, scenario, or session...',
+      searchPlaceholder: 'Search student, unit, or scenario...',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
       activityFilterLabel: 'Activity',
@@ -881,6 +882,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       rubricVersionLabel: 'Rubric version ID',
       aiConfigVersionLabel: 'AI configuration ID',
       questionsTitle: 'Activity question evidence',
+      questionTextHidden: 'Question text hidden per O-05 visibility policy',
       vocabTitle: 'Vocab Focus reference items',
       statusPreviewTitle: 'Synthetic assessment status preview',
       statusPreviewDescription:
@@ -1327,7 +1329,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Hasil Pembelajaran',
       description:
         'Saring hasil pilot sintetis berdasarkan peserta, unit, jenis aktivitas, dan periode.',
-      searchPlaceholder: 'Cari mahasiswa, unit, skenario, atau sesi...',
+      searchPlaceholder: 'Cari mahasiswa, unit, atau skenario...',
       studentFilterLabel: 'Mahasiswa',
       unitFilterLabel: 'Unit',
       activityFilterLabel: 'Aktivitas',
@@ -1386,6 +1388,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
       questionsTitle: 'Bukti soal AI Activity',
+      questionTextHidden:
+        'Teks soal disembunyikan sesuai kebijakan visibilitas O-05',
       vocabTitle: 'Item referensi Vocab Focus',
       statusPreviewTitle: 'Pratinjau status penilaian sintetis',
       statusPreviewDescription:

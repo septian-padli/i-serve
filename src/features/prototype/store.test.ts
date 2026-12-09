@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from './fixtures';
+import { createEmptyLecturerScenarioConfig } from './lecturer-config';
 import { createInitialLecturerScenarioConfigs } from './lecturer-fixtures';
 import {
   applyPrototypeAction,
@@ -249,6 +250,7 @@ describe('draft editing', () => {
         slug: 'draft-scenario-one',
         unitSlug: 'draft-unit-one',
         title: 'Draft Scenario One',
+        configuration: createEmptyLecturerScenarioConfig(),
       },
     });
     expect(scenario.result.ok).toBe(true);
@@ -487,6 +489,7 @@ describe('lecturer readiness, publication and config persistence', () => {
         unitSlug: PROTOTYPE_SLUGS.units.menuTalk,
         title: 'New Order Scenario',
         context: 'Synthetic order line.',
+        configuration: createEmptyLecturerScenarioConfig(),
       },
     }).state;
 

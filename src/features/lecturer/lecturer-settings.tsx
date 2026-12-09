@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getLecturerCopy } from './copy';
-import { LecturerRouteStrip } from './shared';
 
 export function LecturerSettings() {
   const { profile, locale } = useProtectedSession();
@@ -23,8 +22,6 @@ export function LecturerSettings() {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={copy.settings.title}
         description={copy.settings.description}
@@ -33,7 +30,11 @@ export function LecturerSettings() {
           { label: copy.nav.settings },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<Badge variant="secondary">{profile.role}</Badge>}
+        status={
+          <Badge variant="secondary">
+            {locale === 'id' ? 'Dosen' : 'Lecturer'}
+          </Badge>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

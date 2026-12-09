@@ -8,7 +8,6 @@ import { useForm } from 'react-hook-form';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -63,9 +62,7 @@ export function ForgotPasswordForm({
   return (
     <Card className={className}>
       <CardHeader className="space-y-2">
-        <div>
-          <Badge variant="neutral">{copy.common.passwordResetAction}</Badge>
-        </div>
+        <div></div>
         {headingLevel === 'h1' ? (
           <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
             {copy.forgot.title}

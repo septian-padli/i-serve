@@ -30,11 +30,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  LecturerRouteStrip,
-  LecturerSyntheticBanner,
-} from './shared';
+import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
   const { locale } = useProtectedSession();
@@ -51,7 +47,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   if (!user) {
     return (
       <div className="space-y-6">
-        <LecturerRouteStrip locale={locale} />
         <ErrorState
           title={copy.userDetail.notFoundTitle}
           description={copy.userDetail.notFoundDescription}
@@ -194,8 +189,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   return (
     <div className="space-y-6">
-      <LecturerRouteStrip locale={locale} />
-
       <PageHeader
         title={user.name}
         description={user.email}
