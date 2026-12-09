@@ -2,6 +2,8 @@ import { toSessionSummary } from './adapters';
 import {
   PROTOTYPE_FIXTURES,
   PROTOTYPE_SLUGS,
+  createEmptyLecturerScenarioConfig,
+  createInitialLecturerScenarioConfigs,
   createPrototypeStatistics,
 } from './fixtures';
 import type {
@@ -11,13 +13,21 @@ import type {
   PrototypeActivityType,
   PrototypeAssessment,
   PrototypeAssessmentStatus,
+  PrototypeContentStatus,
+  PrototypeLecturerScenarioConfig,
+  PrototypeLecturerScenarioConfigPatch,
   PrototypeMaterial,
   PrototypePracticeStartInput,
+  PrototypeReadinessIssue,
+  PrototypeReadinessReport,
+  PrototypeScenario,
   PrototypeScenarioDraftInput,
   PrototypeScenarioDraftPatch,
+  PrototypeScenarioReadinessReport,
   PrototypeSession,
   PrototypeSessionStatusPatch,
   PrototypeState,
+  PrototypeUnit,
   PrototypeUnitDraftInput,
   PrototypeUnitDraftPatch,
 } from './types';
@@ -36,6 +46,15 @@ export type PrototypeStoreAction =
       readonly patch: PrototypeUnitDraftPatch;
     }
   | {
+      readonly type: 'setUnitStatus';
+      readonly unitSlug: string;
+      readonly status: PrototypeContentStatus;
+    }
+  | {
+      readonly type: 'deleteUnitDraft';
+      readonly unitSlug: string;
+    }
+  | {
       readonly type: 'createScenarioDraft';
       readonly input: PrototypeScenarioDraftInput;
     }
@@ -43,6 +62,26 @@ export type PrototypeStoreAction =
       readonly type: 'updateScenarioDraft';
       readonly scenarioSlug: string;
       readonly patch: PrototypeScenarioDraftPatch;
+    }
+  | {
+      readonly type: 'setScenarioStatus';
+      readonly scenarioSlug: string;
+      readonly status: PrototypeContentStatus;
+    }
+  | {
+      readonly type: 'deleteScenarioDraft';
+      readonly scenarioSlug: string;
+    }
+  | {
+      readonly type: 'updateLecturerScenarioConfig';
+      readonly scenarioSlug: string;
+      readonly patch: PrototypeLecturerScenarioConfigPatch;
+    }
+  | {
+      readonly type: 'setScenarioActivityAvailability';
+      readonly scenarioSlug: string;
+      readonly activityType: PrototypeActivityType;
+      readonly available: boolean;
     }
   | {
       readonly type: 'startPractice';
@@ -102,12 +141,176 @@ export function selectEligibleQuestions(
   const selected: PrototypeActivityQuestion[] = [];
   const seenKeys = new Set<string>();
   for (const question of questions) {
-    if (!question.eligible || seenKeys.has(question.key)) continue;
+    if (
+      !question.eligible ||
+      question.text.trim().length === 0 ||
+      seenKeys.has(question.key)
+    ) {
+      continue;
+    }
     seenKeys.add(question.key);
     selected.push(question);
     if (selected.length === 5) break;
   }
   return selected;
+}
+
+export function countDistinctEligibleQuestions(
+  questions: readonly PrototypeActivityQuestion[],
+): number {
+  const seenKeys = new Set<string>();
+  for (const question of questions) {
+    if (!question.eligible || question.text.trim().length === 0) continue;
+    seenKeys.add(question.key);
+  }
+  return seenKeys.size;
+}
+
+function hasMaterialContent(material: PrototypeMaterial): boolean {
+  const visit = (nodes: PrototypeMaterial['content']): boolean => {
+    for (const node of nodes) {
+      if (node.type === 'text' && (node.text ?? '').trim().length > 0) {
+        return true;
+      }
+      if (node.type === 'image' && Boolean(node.attrs?.assetId)) {
+        return true;
+      }
+      if (node.type === 'table') {
+        return true;
+      }
+      if (node.content && visit(node.content)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return visit(material.content);
+}
+
+export function evaluateUnitReadiness(
+  unit: PrototypeUnit,
+  unitScenarios: readonly PrototypeScenario[],
+): PrototypeReadinessReport {
+  const issues: PrototypeReadinessIssue[] = [];
+  if (unit.title.trim().length === 0) {
+    issues.push({ code: 'missing_title', path: 'title', blocking: true });
+  }
+  if (!hasMaterialContent(unit.material)) {
+    issues.push({
+      code: 'missing_material',
+      path: 'material',
+      blocking: true,
+    });
+  }
+  if (unit.objectives.length === 0) {
+    issues.push({
+      code: 'no_objectives',
+      path: 'objectives',
+      blocking: false,
+    });
+  }
+  if (unitScenarios.length === 0) {
+    issues.push({
+      code: 'no_scenarios',
+      path: 'scenarios',
+      blocking: false,
+    });
+  } else if (
+    !unitScenarios.some((scenario) => scenario.status === 'published')
+  ) {
+    issues.push({
+      code: 'no_published_scenarios',
+      path: 'scenarios',
+      blocking: false,
+    });
+  }
+  return {
+    ready: !issues.some((issue) => issue.blocking),
+    issues,
+  };
+}
+
+export function evaluateScenarioReadiness(
+  scenario: PrototypeScenario,
+  config?: PrototypeLecturerScenarioConfig,
+): PrototypeScenarioReadinessReport {
+  const issues: PrototypeReadinessIssue[] = [];
+  if (scenario.title.trim().length === 0) {
+    issues.push({ code: 'missing_title', path: 'title', blocking: true });
+  }
+  if (scenario.context.trim().length === 0) {
+    issues.push({ code: 'missing_context', path: 'context', blocking: true });
+  }
+  const eligibleQuestionCount = countDistinctEligibleQuestions(
+    scenario.questions,
+  );
+  const eligibleVocabCount = scenario.vocabReferences.filter((item) => {
+    if (item.text.trim().length === 0) return false;
+    const detail = config?.vocabDetails[item.key];
+    return detail ? detail.eligible : true;
+  }).length;
+
+  const activityTypes: readonly PrototypeActivityType[] = [
+    'conversation',
+    'activity',
+    'vocab_focus',
+  ];
+
+  const activities = activityTypes.map((activityType) => {
+    const availability = scenario.activities.find(
+      (item) => item.activityType === activityType,
+    );
+    const enabled = availability?.available ?? false;
+    const activityIssues: PrototypeReadinessIssue[] = [];
+
+    if (
+      activityType === 'conversation' &&
+      scenario.context.trim().length === 0
+    ) {
+      activityIssues.push({
+        code: 'missing_context',
+        path: 'activities.conversation',
+        blocking: enabled,
+      });
+    }
+    if (activityType === 'activity' && eligibleQuestionCount < 5) {
+      activityIssues.push({
+        code: 'insufficient_questions',
+        path: 'activities.activity',
+        blocking: enabled,
+      });
+    }
+    if (activityType === 'vocab_focus' && eligibleVocabCount < 1) {
+      activityIssues.push({
+        code: 'no_eligible_vocab',
+        path: 'activities.vocab_focus',
+        blocking: enabled,
+      });
+    }
+
+    if (enabled) {
+      for (const issue of activityIssues) {
+        if (issue.blocking) {
+          issues.push(issue);
+        }
+      }
+    }
+
+    return {
+      activityType,
+      enabled,
+      ready: activityIssues.length === 0,
+      issues: activityIssues,
+    };
+  });
+
+  return {
+    ready: !issues.some((issue) => issue.blocking),
+    issues,
+    eligibleQuestionCount,
+    eligibleVocabCount,
+    activities,
+  };
 }
 
 export function createPrototypeState(
@@ -126,6 +329,7 @@ export function createPrototypeState(
     users: [...PROTOTYPE_FIXTURES.users],
     statistics: createPrototypeStatistics(activeUserSlug),
     practice: null,
+    lecturerScenarioConfigs: createInitialLecturerScenarioConfigs(),
   };
 }
 
@@ -315,7 +519,10 @@ export function applyPrototypeAction(
       if (findUnit(state, action.input.slug) !== undefined) {
         return { state, result: failure('slug_in_use') };
       }
-      const material: PrototypeMaterial = { type: 'doc', content: [] };
+      const material: PrototypeMaterial = action.input.material ?? {
+        type: 'doc',
+        content: [],
+      };
       return {
         state: {
           ...state,
@@ -330,7 +537,7 @@ export function applyPrototypeAction(
               slug: action.input.slug,
               title: action.input.title,
               summary: action.input.summary ?? null,
-              objectives: [],
+              objectives: action.input.objectives ?? [],
               material,
               version: 1,
               status: 'draft',
@@ -372,6 +579,71 @@ export function applyPrototypeAction(
         result: success(),
       };
     }
+    case 'setUnitStatus': {
+      const unit = findUnit(state, action.unitSlug);
+      if (unit === undefined) {
+        return { state, result: failure('unit_not_found') };
+      }
+      if (action.status === 'published') {
+        const unitScenarios = state.scenarios.filter(
+          (scenario) => scenario.unitSlug === unit.slug,
+        );
+        const readiness = evaluateUnitReadiness(unit, unitScenarios);
+        if (!readiness.ready) {
+          return { state, result: failure('invalid_transition') };
+        }
+      }
+      return {
+        state: {
+          ...state,
+          units: state.units.map((item) =>
+            item.slug === unit.slug
+              ? { ...item, status: action.status, updatedAt: SYNTHETIC_NOW }
+              : item,
+          ),
+        },
+        result: success(),
+      };
+    }
+    case 'deleteUnitDraft': {
+      const unit = findUnit(state, action.unitSlug);
+      if (unit === undefined) {
+        return { state, result: failure('unit_not_found') };
+      }
+      if (
+        unit.status !== 'draft' ||
+        state.sessions.some((session) => session.unitSlug === unit.slug)
+      ) {
+        return { state, result: failure('invalid_transition') };
+      }
+      const removedScenarioSlugs = new Set(
+        state.scenarios
+          .filter((scenario) => scenario.unitSlug === unit.slug)
+          .map((scenario) => scenario.slug),
+      );
+      if (
+        state.sessions.some((session) =>
+          removedScenarioSlugs.has(session.scenarioSlug),
+        )
+      ) {
+        return { state, result: failure('invalid_transition') };
+      }
+      const nextConfigs = { ...state.lecturerScenarioConfigs };
+      for (const slug of removedScenarioSlugs) {
+        delete nextConfigs[slug];
+      }
+      return {
+        state: {
+          ...state,
+          units: state.units.filter((item) => item.slug !== unit.slug),
+          scenarios: state.scenarios.filter(
+            (scenario) => scenario.unitSlug !== unit.slug,
+          ),
+          lecturerScenarioConfigs: nextConfigs,
+        },
+        result: success(),
+      };
+    }
     case 'createScenarioDraft': {
       if (!isContentSlug(action.input.slug)) {
         return { state, result: failure('invalid_slug') };
@@ -399,7 +671,7 @@ export function applyPrototypeAction(
               unitSlug: action.input.unitSlug,
               title: action.input.title,
               summary: action.input.summary ?? null,
-              context: '',
+              context: action.input.context ?? '',
               status: 'draft',
               activities: [
                 {
@@ -426,6 +698,12 @@ export function applyPrototypeAction(
             },
             ...state.scenarios,
           ],
+          lecturerScenarioConfigs: {
+            ...state.lecturerScenarioConfigs,
+            [action.input.slug]: createEmptyLecturerScenarioConfig(
+              action.input.objectives ?? [],
+            ),
+          },
         },
         result: success(),
       };
@@ -458,6 +736,175 @@ export function applyPrototypeAction(
           ...state,
           scenarios: state.scenarios.map((item) =>
             item.slug === scenario.slug ? updated : item,
+          ),
+        },
+        result: success(),
+      };
+    }
+    case 'setScenarioStatus': {
+      const scenario = state.scenarios.find(
+        (item) => item.slug === action.scenarioSlug,
+      );
+      if (scenario === undefined) {
+        return { state, result: failure('scenario_not_found') };
+      }
+      if (action.status === 'published') {
+        const config = state.lecturerScenarioConfigs[scenario.slug];
+        const readiness = evaluateScenarioReadiness(scenario, config);
+        if (!readiness.ready) {
+          const hasInsufficientQuestions = readiness.issues.some(
+            (issue) => issue.code === 'insufficient_questions',
+          );
+          return {
+            state,
+            result: failure(
+              hasInsufficientQuestions
+                ? 'insufficient_questions'
+                : 'invalid_transition',
+            ),
+          };
+        }
+      }
+      return {
+        state: {
+          ...state,
+          scenarios: state.scenarios.map((item) =>
+            item.slug === scenario.slug
+              ? { ...item, status: action.status }
+              : item,
+          ),
+        },
+        result: success(),
+      };
+    }
+    case 'deleteScenarioDraft': {
+      const scenario = state.scenarios.find(
+        (item) => item.slug === action.scenarioSlug,
+      );
+      if (scenario === undefined) {
+        return { state, result: failure('scenario_not_found') };
+      }
+      if (
+        scenario.status !== 'draft' ||
+        state.sessions.some((session) => session.scenarioSlug === scenario.slug)
+      ) {
+        return { state, result: failure('invalid_transition') };
+      }
+      const nextConfigs = { ...state.lecturerScenarioConfigs };
+      delete nextConfigs[scenario.slug];
+      return {
+        state: {
+          ...state,
+          scenarios: state.scenarios.filter(
+            (item) => item.slug !== scenario.slug,
+          ),
+          lecturerScenarioConfigs: nextConfigs,
+        },
+        result: success(),
+      };
+    }
+    case 'updateLecturerScenarioConfig': {
+      const scenario = state.scenarios.find(
+        (item) => item.slug === action.scenarioSlug,
+      );
+      if (scenario === undefined) {
+        return { state, result: failure('scenario_not_found') };
+      }
+      if (scenario.status !== 'draft') {
+        return { state, result: failure('invalid_transition') };
+      }
+      const existing =
+        state.lecturerScenarioConfigs[scenario.slug] ??
+        createEmptyLecturerScenarioConfig();
+      const updatedConfig: PrototypeLecturerScenarioConfig = {
+        ...existing,
+        objectives: action.patch.objectives ?? existing.objectives,
+        notes:
+          action.patch.notes === undefined
+            ? existing.notes
+            : action.patch.notes,
+        conversation: action.patch.conversation
+          ? {
+              ...existing.conversation,
+              ...action.patch.conversation,
+              guestProfile: action.patch.conversation.guestProfile
+                ? {
+                    ...existing.conversation.guestProfile,
+                    ...action.patch.conversation.guestProfile,
+                  }
+                : existing.conversation.guestProfile,
+              inactivityLimitMs: null,
+              maxDurationMs: null,
+            }
+          : existing.conversation,
+        questionDetails:
+          action.patch.questionDetails ?? existing.questionDetails,
+        vocabDetails: action.patch.vocabDetails ?? existing.vocabDetails,
+      };
+      return {
+        state: {
+          ...state,
+          lecturerScenarioConfigs: {
+            ...state.lecturerScenarioConfigs,
+            [scenario.slug]: updatedConfig,
+          },
+        },
+        result: success(),
+      };
+    }
+    case 'setScenarioActivityAvailability': {
+      const scenario = state.scenarios.find(
+        (item) => item.slug === action.scenarioSlug,
+      );
+      if (scenario === undefined) {
+        return { state, result: failure('scenario_not_found') };
+      }
+      if (scenario.status !== 'draft') {
+        return { state, result: failure('invalid_transition') };
+      }
+      const config = state.lecturerScenarioConfigs[scenario.slug];
+      if (action.available) {
+        if (
+          action.activityType === 'activity' &&
+          countDistinctEligibleQuestions(scenario.questions) < 5
+        ) {
+          return { state, result: failure('insufficient_questions') };
+        }
+        if (action.activityType === 'vocab_focus') {
+          const eligibleVocab = scenario.vocabReferences.filter((item) => {
+            if (item.text.trim().length === 0) return false;
+            const detail = config?.vocabDetails[item.key];
+            return detail ? detail.eligible : true;
+          }).length;
+          if (eligibleVocab < 1) {
+            return { state, result: failure('invalid_transition') };
+          }
+        }
+        if (
+          action.activityType === 'conversation' &&
+          scenario.context.trim().length === 0
+        ) {
+          return { state, result: failure('invalid_transition') };
+        }
+      }
+      const nextActivities = scenario.activities.map((item) =>
+        item.activityType === action.activityType
+          ? {
+              ...item,
+              available: action.available,
+              unavailableReason: action.available
+                ? null
+                : 'Disabled by lecturer configuration.',
+            }
+          : item,
+      );
+      return {
+        state: {
+          ...state,
+          scenarios: state.scenarios.map((item) =>
+            item.slug === scenario.slug
+              ? { ...item, activities: nextActivities }
+              : item,
           ),
         },
         result: success(),
