@@ -1,0 +1,100 @@
+import { SQL } from 'bun';
+import { e2eDatabaseUrl } from '../../tests/integration/helpers';
+
+interface AuthUserRow {
+  id: string;
+}
+
+interface ProfileRow {
+  id: string;
+  role: string;
+  status: string;
+}
+
+function sqlClient(): SQL {
+  return new SQL(e2eDatabaseUrl(), { max: 1 });
+}
+
+async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
+  const sql = sqlClient();
+  try {
+    return await work(sql);
+  } finally {
+    await sql.close({ timeout: 1 });
+  }
+}
+
+export async function findAuthUserId(email: string): Promise<string | null> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      SELECT id FROM app.users WHERE email = ${email}
+    `) as AuthUserRow[];
+    return rows[0]?.id ?? null;
+  });
+}
+
+export async function findProfile(email: string): Promise<ProfileRow | null> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      SELECT profile.id, profile.role, profile.status
+        FROM app.user_profiles AS profile
+        JOIN app.users AS auth_user ON auth_user.id = profile.auth_user_id
+       WHERE auth_user.email = ${email}
+    `) as ProfileRow[];
+    return rows[0] ?? null;
+  });
+}
+
+async function setStatusByEmail(
+  email: string,
+  status: 'active' | 'inactive',
+): Promise<number> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      UPDATE app.user_profiles AS profile
+         SET status = ${status}
+        FROM app.users AS auth_user
+       WHERE auth_user.id = profile.auth_user_id
+         AND auth_user.email = ${email}
+      RETURNING profile.id
+    `) as ProfileRow[];
+    return rows.length;
+  });
+}
+
+export function setStudentStatus(
+  email: string,
+  status: 'active' | 'inactive',
+): Promise<number> {
+  return setStatusByEmail(email, status);
+}
+
+/** Removes the app profile while keeping the Better Auth identity valid. */
+export async function deleteProfileOnly(email: string): Promise<number> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      DELETE FROM app.user_profiles AS profile
+       USING app.users AS auth_user
+       WHERE auth_user.id = profile.auth_user_id
+         AND auth_user.email = ${email}
+      RETURNING profile.id
+    `) as ProfileRow[];
+    return rows.length;
+  });
+}
+
+/** Removes the synthetic auth identity and its cascaded sessions/accounts. */
+export async function deleteAuthUser(email: string): Promise<number> {
+  return withSql(async (sql) => {
+    await sql`
+      DELETE FROM app.user_profiles AS profile
+       USING app.users AS auth_user
+       WHERE auth_user.id = profile.auth_user_id
+         AND auth_user.email = ${email}
+    `;
+    const rows = (await sql`
+      DELETE FROM app.users WHERE email = ${email} RETURNING id
+    `) as AuthUserRow[];
+    return rows.length;
+  });
+}

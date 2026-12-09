@@ -1,0 +1,359 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Plus, Trash2 } from 'lucide-react';
+import { localeHref } from '@/features/application/locale';
+import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { createEmptyLecturerScenarioConfig } from '@/features/prototype/lecturer-config';
+import {
+  usePrototypeActions,
+  useScenarios,
+  useUnit,
+  type PrototypeObjective,
+} from '@/features/prototype';
+import {
+  ConfirmDialog,
+  ErrorState,
+  PageHeader,
+  SectionCard,
+  StatusBadge,
+} from '@/components/patterns';
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { getLecturerCopy } from './copy';
+import {
+  ActionFeedbackAlert,
+  LecturerSyntheticBanner,
+  isValidContentSlug,
+  slugifyTitle,
+} from './shared';
+
+export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
+  const router = useRouter();
+  const { locale } = useProtectedSession();
+  const copy = getLecturerCopy(locale);
+  const parentUnit = useUnit(unitSlug);
+  const allScenarios = useScenarios();
+  const actions = usePrototypeActions();
+
+  const [title, setTitle] = React.useState('');
+  const [slug, setSlug] = React.useState('');
+  const [slugEdited, setSlugEdited] = React.useState(false);
+  const [summary, setSummary] = React.useState('');
+  const [context, setContext] = React.useState('');
+  const [objectives, setObjectives] = React.useState<PrototypeObjective[]>([]);
+  const [newObjective, setNewObjective] = React.useState('');
+
+  const [titleError, setTitleError] = React.useState<string | null>(null);
+  const [slugError, setSlugError] = React.useState<string | null>(null);
+  const [contextError, setContextError] = React.useState<string | null>(null);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [isDirty, setIsDirty] = React.useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
+
+  if (!parentUnit) {
+    return (
+      <div className="space-y-6">
+        <ErrorState
+          title={copy.scenarioCreate.parentMissingTitle}
+          description={copy.scenarioCreate.parentMissingDescription}
+          action={
+            <Button asChild variant="outline">
+              <Link href={localeHref('/admin/learning', locale)}>
+                {copy.nav.backToLearning}
+              </Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const handleTitleChange = (nextTitle: string) => {
+    setTitle(nextTitle);
+    setTitleError(null);
+    setIsDirty(true);
+    if (!slugEdited) {
+      setSlug(slugifyTitle(nextTitle));
+      setSlugError(null);
+    }
+  };
+
+  const handleAddObjective = () => {
+    const trimmed = newObjective.trim();
+    if (!trimmed) return;
+    setObjectives((prev) => [
+      ...prev,
+      {
+        key: `sc-obj-${prev.length + 1}-${Date.now().toString(36)}`,
+        text: trimmed,
+      },
+    ]);
+    setNewObjective('');
+    setIsDirty(true);
+  };
+
+  const handleCancel = () => {
+    if (isDirty) {
+      setLeaveConfirmOpen(true);
+      return;
+    }
+    router.push(localeHref(`/admin/learning/${parentUnit.slug}`, locale));
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitError(null);
+
+    const trimmedTitle = title.trim();
+    const trimmedSlug = slug.trim();
+    const trimmedContext = context.trim();
+    let hasError = false;
+
+    if (!trimmedTitle) {
+      setTitleError(copy.scenarioCreate.validationTitleRequired);
+      hasError = true;
+    }
+    if (!trimmedContext) {
+      setContextError(copy.scenarioCreate.validationContextRequired);
+      hasError = true;
+    }
+    if (!isValidContentSlug(trimmedSlug)) {
+      setSlugError(copy.scenarioCreate.validationSlugInvalid);
+      hasError = true;
+    } else if (allScenarios.some((item) => item.slug === trimmedSlug)) {
+      setSlugError(copy.scenarioCreate.validationSlugInUse);
+      hasError = true;
+    }
+    if (hasError) return;
+
+    const cleanedObjectives = objectives
+      .map((item) => ({ ...item, text: item.text.trim() }))
+      .filter((item) => item.text.length > 0);
+    const outcome = actions.createScenarioDraft({
+      slug: trimmedSlug,
+      unitSlug: parentUnit.slug,
+      title: trimmedTitle,
+      summary: summary.trim() ? summary.trim() : null,
+      context: trimmedContext,
+      objectives: cleanedObjectives,
+      configuration: createEmptyLecturerScenarioConfig(cleanedObjectives),
+    });
+
+    if (!outcome.ok) {
+      if (outcome.reason === 'slug_in_use') {
+        setSlugError(copy.scenarioCreate.validationSlugInUse);
+      } else if (outcome.reason === 'invalid_slug') {
+        setSlugError(copy.scenarioCreate.validationSlugInvalid);
+      } else {
+        setSubmitError(
+          `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
+        );
+      }
+      return;
+    }
+
+    router.push(
+      localeHref(
+        `/admin/learning/${parentUnit.slug}/scenarios/${trimmedSlug}`,
+        locale,
+      ),
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={copy.scenarioCreate.title}
+        description={copy.scenarioCreate.description}
+        breadcrumbs={[
+          { label: copy.nav.dashboard, href: localeHref('/admin', locale) },
+          {
+            label: copy.nav.learning,
+            href: localeHref('/admin/learning', locale),
+          },
+          {
+            label: parentUnit.title,
+            href: localeHref(`/admin/learning/${parentUnit.slug}`, locale),
+          },
+          { label: copy.scenarioCreate.title },
+        ]}
+        breadcrumbLabel={copy.nav.workspaceNavLabel}
+        status={<StatusBadge status="draft" locale={locale} />}
+      />
+
+      <LecturerSyntheticBanner locale={locale} />
+      <ActionFeedbackAlert feedback={null} error={submitError} />
+
+      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <SectionCard title={copy.scenarioCreate.infoTitle}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="scenario-create-title"
+              label={copy.scenarioCreate.titleLabel}
+              required
+              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+              error={titleError}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={title}
+                  onChange={(event) => handleTitleChange(event.target.value)}
+                  placeholder={copy.scenarioCreate.titlePlaceholder}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="scenario-create-slug"
+              label={copy.scenarioCreate.slugLabel}
+              required
+              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+              description={copy.scenarioCreate.slugDescription}
+              error={slugError}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={slug}
+                  onChange={(event) => {
+                    setSlugEdited(true);
+                    setSlug(event.target.value.toLowerCase());
+                    setSlugError(null);
+                    setIsDirty(true);
+                  }}
+                  placeholder={copy.scenarioCreate.slugPlaceholder}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="scenario-create-summary"
+              label={copy.scenarioCreate.summaryLabel}
+              className="sm:col-span-2"
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={summary}
+                  onChange={(event) => {
+                    setSummary(event.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder={copy.scenarioCreate.summaryPlaceholder}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="scenario-create-context"
+              label={copy.scenarioCreate.contextLabel}
+              description={copy.scenarioCreate.contextDescription}
+              required
+              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+              error={contextError}
+              className="sm:col-span-2"
+            >
+              {(fieldProps) => (
+                <Textarea
+                  {...fieldProps}
+                  rows={4}
+                  value={context}
+                  onChange={(event) => {
+                    setContext(event.target.value);
+                    setContextError(null);
+                    setIsDirty(true);
+                  }}
+                  placeholder={copy.scenarioCreate.contextPlaceholder}
+                />
+              )}
+            </FormField>
+          </div>
+        </SectionCard>
+
+        <SectionCard title={copy.scenarioCreate.objectivesTitle}>
+          <div className="space-y-3">
+            {objectives.map((objective, idx) => (
+              <div
+                key={objective.key}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center"
+              >
+                <Input
+                  aria-label={`${copy.scenarioCreate.objectivesTitle} ${idx + 1}`}
+                  value={objective.text}
+                  onChange={(event) => {
+                    setObjectives((prev) =>
+                      prev.map((item) =>
+                        item.key === objective.key
+                          ? { ...item, text: event.target.value }
+                          : item,
+                      ),
+                    );
+                    setIsDirty(true);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setObjectives((prev) =>
+                      prev.filter((item) => item.key !== objective.key),
+                    );
+                    setIsDirty(true);
+                  }}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  <span>{copy.common.removeItem}</span>
+                </Button>
+              </div>
+            ))}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Input
+                aria-label={copy.scenarioCreate.objectivePlaceholder}
+                value={newObjective}
+                onChange={(event) => setNewObjective(event.target.value)}
+                placeholder={copy.scenarioCreate.objectivePlaceholder}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleAddObjective}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span>{copy.scenarioCreate.addObjective}</span>
+              </Button>
+            </div>
+          </div>
+        </SectionCard>
+
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <Button type="button" variant="outline" onClick={handleCancel}>
+            {copy.common.cancel}
+          </Button>
+          <Button type="submit">{copy.common.createDraft}</Button>
+        </div>
+      </form>
+
+      <ConfirmDialog
+        open={leaveConfirmOpen}
+        onOpenChange={setLeaveConfirmOpen}
+        title={copy.common.unsavedTitle}
+        description={copy.common.unsavedDescription}
+        confirmLabel={copy.common.leaveWithoutSaving}
+        cancelLabel={copy.common.stayAndEdit}
+        variant="destructive"
+        locale={locale}
+        onConfirm={() => {
+          setLeaveConfirmOpen(false);
+          router.push(localeHref(`/admin/learning/${parentUnit.slug}`, locale));
+        }}
+      />
+    </div>
+  );
+}

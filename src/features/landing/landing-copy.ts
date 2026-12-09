@@ -24,6 +24,8 @@ export interface LandingCopy {
     primaryCta: string;
     secondaryCta: string;
     bilingualNote: string;
+    foundationBadge: string;
+    foundationNote: string;
   };
   structureCard: {
     title: string;
@@ -46,6 +48,7 @@ export interface LandingCopy {
     title: string;
     body: string;
     privacyNote: string;
+    privacyLabel: string;
   };
 }
 
@@ -59,15 +62,18 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       secondaryCta: 'Sign in',
       bilingualNote:
         'Interface controls support English and Indonesian. All learning exercises stay in English.',
+      foundationBadge: 'Foundation build',
+      foundationNote:
+        'Account access and role dashboards are live. Voice practice is planned and not connected.',
     },
     structureCard: {
       title: 'How learning content is organized',
       subtitle: 'Flexible unit selection with independent activity tracking',
       hierarchyLabel: 'Content structure',
       hierarchySteps: [
-        '1. Published Unit (e.g. Telephone Courtesy, Menu Talk)',
-        '2. Restaurant & F&B Service Scenario',
-        '3. Optional Practice: Conversation, AI Activity, or Vocab Focus',
+        'Published Unit (e.g. Telephone Courtesy, Menu Talk)',
+        'Restaurant & F&B Service Scenario',
+        'Optional Practice: Conversation, AI Activity, or Vocab Focus',
       ],
       independenceNote:
         'Each activity produces its own assessment record and feedback without forcing a fixed completion order.',
@@ -141,6 +147,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       body: 'This application is a focused speaking-practice medium for the Beyond the Menu module rather than a general-purpose chatbot, full textbook, or restaurant booking system.',
       privacyNote:
         'Student voice recordings are handled temporarily for activity processing and assessment, and are not permanently archived as student audio logs.',
+      privacyLabel: 'Audio privacy',
     },
   },
   id: {
@@ -152,15 +159,18 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       secondaryCta: 'Masuk',
       bilingualNote:
         'Antarmuka tersedia dalam bahasa Inggris dan Indonesia. Seluruh latihan pembelajaran tetap berbahasa Inggris.',
+      foundationBadge: 'Versi fondasi',
+      foundationNote:
+        'Akses akun dan dasbor peran sudah aktif. Latihan suara masih direncanakan dan belum terhubung.',
     },
     structureCard: {
       title: 'Struktur konten pembelajaran',
       subtitle: 'Pemilihan unit fleksibel dengan pencatatan aktivitas terpisah',
       hierarchyLabel: 'Hierarki konten',
       hierarchySteps: [
-        '1. Unit Terbit (mis. Telephone Courtesy, Menu Talk)',
-        '2. Skenario Layanan Restoran & F&B',
-        '3. Aktivitas Opsional: Conversation, AI Activity, atau Vocab Focus',
+        'Unit Terbit (mis. Telephone Courtesy, Menu Talk)',
+        'Skenario Layanan Restoran & F&B',
+        'Aktivitas Opsional: Conversation, AI Activity, atau Vocab Focus',
       ],
       independenceNote:
         'Setiap aktivitas menghasilkan penilaian dan umpan balik tersendiri tanpa urutan kelulusan wajib.',
@@ -234,6 +244,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       body: 'Aplikasi ini berfungsi sebagai media latihan berbicara terfokus untuk modul Beyond the Menu, bukan chatbot serbaguna, buku teks penuh, atau sistem reservasi restoran.',
       privacyNote:
         'Rekaman suara Mahasiswa diproses sementara untuk kebutuhan aktivitas dan penilaian, dan tidak disimpan permanen sebagai arsip audio Mahasiswa.',
+      privacyLabel: 'Privasi audio',
     },
   },
 };

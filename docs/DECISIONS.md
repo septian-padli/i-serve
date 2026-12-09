@@ -170,9 +170,10 @@ Record material decisions, their rationale and consequences without duplicating 
 ### ADR-024 — Single-VPS Infrastructure and Cloudflare R2 (`INTERNAL`)
 - **Decision:** Deploy isolated staging and production environments alongside local development using Docker Compose on a single VPS with Cloudflare DNS, and use Cloudflare R2 via AWS SDK for JavaScript v3 for persistent learning assets, reviewed TTS audio and encrypted database backups with restore testing.
 - **Rationale:** Keep deployment and client-owned infrastructure predictable for a single-VPS baseline while storing persistent objects and backups off local VPS disk.
-- **Consequences:** Temporary Student audio storage (`SYS-12`; do not assume R2), reverse proxy selection (`SYS-20`), Cloudflare proxy/TLS mode (`SYS-21`), VPS provider/sizing, backup schedule/RPO/RTO and `DEPLOYMENT.md` procedures remain `OPEN`.
+- **Consequences:** Temporary Student audio storage (`SYS-12`; do not assume R2), VPS sizing/provider, backup schedule/RPO/RTO and full `DEPLOYMENT.md` procedures remain `OPEN`. Reverse proxy and Cloudflare mode are resolved by ADR-032.
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§2–3, §7, §§9–10, SYS-12–13, SYS-19–24; [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) §9; ADR-005.
 - **Supersedes / updates:** Partially supersedes the `OPEN` deployment topology and persistent-storage statements in ADR-005.
+- **Supersession note:** ADR-032 selects Caddy (container) as ingress and Cloudflare proxied mode; domain/origin-certificate details and rollout procedure remain `OPEN`.
 
 ### ADR-025 — Coding Standards and Engineering Tooling (`INTERNAL`)
 - **Decision:** Standardize on ESLint and Prettier, feature-first module organization, Route Handler → Service → Data Access layering (abstractions only when justified), consistent file/symbol/database naming conventions, strict TypeScript with Zod validation at external boundaries, and standardized REST status/error conventions.
@@ -225,6 +226,14 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Consequences:** Production session policy remains `OPEN`. Google OAuth, password-reset email and Lecturer invitations remain unavailable until the required credentials, delivery transport and O-09 policies are approved. These capabilities must not report simulated success.
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §6, [REQUIREMENTS.md](REQUIREMENTS.md) FR-102–106 / O-09; ADR-022.
 
+### ADR-032 — VPS Ingress Baseline: Caddy Container behind Cloudflare Proxy (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project lead confirmation during VPS configuration.
+- **Context:** SYS-20 and SYS-21 were `OPEN` (ARCHITECTURE §9, ADR-024). The single-VPS host must expose only HTTP/HTTPS via a reverse proxy that supports WebSocket upgrade and safe client-IP handling for Better Auth rate limiting.
+- **Decision:** Use **Caddy** as the ingress reverse proxy, run as a Docker Compose service in `/opt/iserve/proxy` on a shared `iserve-proxy` network, binding only `80/tcp` and `443/tcp`. Use **Cloudflare proxied (orange cloud)** DNS mode for public ingress. UFW allows only SSH (custom port), 80 and 443.
+- **Rationale:** Caddy provides small config surface and native WebSocket upgrade support; container layout matches the SYS-19/SYS-23 Compose boundary. Cloudflare proxied mode hides origin and provides edge DDoS/TLS controls.
+- **Consequences:** Before production traffic, the Caddyfile must (1) route per environment domain to the correct app/realtime upstreams, (2) enable Cloudflare Origin Certificate / Full (Strict) TLS, (3) trust only Cloudflare source ranges for `CF-Connecting-IP` / forwarded headers and overwrite client-supplied `X-Forwarded-For` so Better Auth rate limiting cannot be spoofed (ARCHITECTURE §6), (4) restrict origin access to Cloudflare ranges where practical, and (5) set WebSocket-safe timeouts. Domain names, Origin Certificate material, authenticated origin pulls, and per-environment upstream mapping remain `OPEN`. Staging/production app services are not deployed yet.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§6, §9, SYS-20–21, SYS-23; [DEPLOYMENT.md](DEPLOYMENT.md); ADR-024.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
@@ -237,9 +246,9 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 | Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
 | Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
 | Authentication layout, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
-| VPS sizing/provider, reverse proxy, Cloudflare proxy mode, CI job definitions and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-20–21) |
+| VPS sizing/provider, domain + origin-certificate procedure, CI job definitions and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details) |
 
-ADR-018–030 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling and browser E2E testing. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
+ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
 
 ## 4. Future Decision Entry Template
 

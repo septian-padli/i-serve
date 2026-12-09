@@ -129,8 +129,9 @@ export function isNavItemActive(
   if (item.disabled) {
     return false;
   }
+  const cleanPath = pathname.split(/[?#]/)[0] || '/';
   if (item.matchExact) {
-    return pathname === item.href;
+    return cleanPath === item.href;
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return cleanPath === item.href || cleanPath.startsWith(`${item.href}/`);
 }

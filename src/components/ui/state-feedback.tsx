@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { Button } from './button';
 
 export function Skeleton({
   className,
@@ -96,6 +97,8 @@ export interface ErrorStateProps {
   title: string;
   description: string;
   action?: React.ReactNode;
+  onRetry?: () => void;
+  retryLabel?: string;
   className?: string;
 }
 
@@ -103,8 +106,18 @@ export function ErrorState({
   title,
   description,
   action,
+  onRetry,
+  retryLabel = 'Try again',
   className,
 }: ErrorStateProps) {
+  const resolvedAction =
+    action ??
+    (onRetry ? (
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        {retryLabel}
+      </Button>
+    ) : null);
+
   return (
     <div
       role="alert"
@@ -120,7 +133,7 @@ export function ErrorState({
       <p className="max-w-prose text-sm leading-relaxed text-foreground">
         {description}
       </p>
-      {action ? <div className="pt-1">{action}</div> : null}
+      {resolvedAction ? <div className="pt-1">{resolvedAction}</div> : null}
     </div>
   );
 }

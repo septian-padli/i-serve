@@ -15,6 +15,7 @@ export interface PublicShellProps {
   loginHref?: string;
   registerHref?: string;
   headerActions?: React.ReactNode;
+  banner?: React.ReactNode;
   footerNote?: string;
   className?: string;
   children: React.ReactNode;
@@ -27,6 +28,7 @@ export function PublicShell({
   loginHref,
   registerHref,
   headerActions,
+  banner,
   footerNote,
   className,
   children,
@@ -78,8 +80,9 @@ export function PublicShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none sm:px-6 sm:py-12"
+        className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 outline-none sm:px-6 sm:py-12"
       >
+        {banner}
         {children}
       </main>
 
