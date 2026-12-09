@@ -9,6 +9,7 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -138,7 +139,10 @@ export function LoginForm({
 
   return (
     <Card className={cn('w-full', className)}>
-      <CardHeader className="space-y-1.5">
+      <CardHeader className="space-y-2">
+        <div>
+          <Badge variant="secondary">{copy.login.accessBadge}</Badge>
+        </div>
         {headingLevel === 'h1' ? (
           <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
             {copy.login.title}
@@ -148,7 +152,9 @@ export function LoginForm({
             {copy.login.title}
           </CardTitle>
         )}
-        <CardDescription>{copy.login.description}</CardDescription>
+        <CardDescription className="leading-relaxed">
+          {copy.login.description}
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">

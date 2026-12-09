@@ -18,6 +18,11 @@ export interface AuthUnavailablePanelProps {
   disabled?: boolean;
 }
 
+/**
+ * Secondary access options. Google, email recovery and invitation acceptance
+ * are unavailable in this foundation. Links to the honest explanation pages
+ * remain reachable instead of pretending the operations exist.
+ */
 export function AuthUnavailablePanel({
   locale,
   mode,
@@ -31,12 +36,8 @@ export function AuthUnavailablePanel({
   const googleAvailable = Boolean(
     capabilities?.googleOAuthAvailable && onGoogleSignIn,
   );
-  const resetAvailable = Boolean(
-    capabilities?.passwordResetAvailable && forgotPasswordHref,
-  );
-  const inviteAvailable = Boolean(
-    capabilities?.lecturerInviteAvailable && inviteHref,
-  );
+  const resetAvailable = Boolean(capabilities?.passwordResetAvailable);
+  const inviteAvailable = Boolean(capabilities?.lecturerInviteAvailable);
   const [googlePending, setGooglePending] = React.useState(false);
   const googleNoteId = React.useId();
 
@@ -55,8 +56,12 @@ export function AuthUnavailablePanel({
   return (
     <section
       aria-label={copy.common.unavailableSectionTitle}
-      className="space-y-3 rounded-md border border-border bg-muted/60 p-3.5 text-sm"
+      className="space-y-4 border-t border-border pt-5"
     >
+      <h2 className="text-sm font-semibold text-foreground">
+        {copy.common.otherOptionsTitle}
+      </h2>
+
       {/* Google OAuth */}
       <div className="space-y-1.5">
         {googleAvailable ? (
@@ -71,78 +76,80 @@ export function AuthUnavailablePanel({
             {copy.common.googleAction}
           </Button>
         ) : (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled
-                aria-describedby={googleNoteId}
-                className="flex-1 justify-between"
-              >
-                <span>{copy.common.googleAction}</span>
-                <Badge variant="neutral">{copy.common.unavailableBadge}</Badge>
-              </Button>
-            </div>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled
+              aria-describedby={googleNoteId}
+              className="w-full justify-between"
+            >
+              <span>{copy.common.googleAction}</span>
+              <Badge variant="neutral">{copy.common.unavailableBadge}</Badge>
+            </Button>
             <p
               id={googleNoteId}
               className="text-xs leading-relaxed text-muted-foreground"
             >
               {copy.common.googleUnavailableNote}
             </p>
-          </div>
+          </>
         )}
       </div>
 
-      {/* Password recovery (login) */}
+      {/* Password recovery (login only) */}
       {mode === 'login' ? (
-        resetAvailable && forgotPasswordHref ? (
-          <div>
-            <Link
-              href={forgotPasswordHref}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {copy.common.passwordResetAction}
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-1 border-t border-border pt-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-foreground">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {forgotPasswordHref ? (
+              <Link
+                href={forgotPasswordHref}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {copy.common.passwordResetAction}
+              </Link>
+            ) : (
+              <span className="text-sm font-medium text-foreground">
                 {copy.common.passwordResetAction}
               </span>
+            )}
+            {resetAvailable ? null : (
               <Badge variant="neutral">{copy.common.unavailableBadge}</Badge>
-            </div>
+            )}
+          </div>
+          {resetAvailable ? null : (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {copy.common.passwordResetUnavailableNote}
             </p>
-          </div>
-        )
+          )}
+        </div>
       ) : null}
 
-      {/* Lecturer invitation notice */}
-      {inviteAvailable && inviteHref ? (
-        <div className="border-t border-border pt-2.5">
-          <Link
-            href={inviteHref}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {copy.common.lecturerInviteLabel}
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-1 border-t border-border pt-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-foreground">
+      {/* Lecturer invitation */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {inviteHref ? (
+            <Link
+              href={inviteHref}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.common.lecturerInviteLabel}
+            </Link>
+          ) : (
+            <span className="text-sm font-medium text-foreground">
               {copy.common.lecturerInviteLabel}
             </span>
+          )}
+          {inviteAvailable ? null : (
             <Badge variant="neutral">{copy.common.unavailableBadge}</Badge>
-          </div>
+          )}
+        </div>
+        {inviteAvailable ? null : (
           <p className="text-xs leading-relaxed text-muted-foreground">
             {copy.common.lecturerInviteUnavailableNote}
           </p>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
