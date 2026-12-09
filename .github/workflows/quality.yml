@@ -1,0 +1,133 @@
+name: Quality
+
+on:
+  push:
+    branches: ['main', 'dev', 'feature/**']
+  pull_request:
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: '1.3.14'
+  POSTGRES_USER: iserve
+  POSTGRES_PASSWORD: iserve_ci_password_2026
+  BETTER_AUTH_SECRET: ci-only-foundation-secret-value-0123456789abcdef
+  BETTER_AUTH_URL: http://127.0.0.1:3100
+  BOOTSTRAP_LECTURER_EMAIL: lecturer-qa@example.test
+  BOOTSTRAP_LECTURER_PASSWORD: QaLecturer!Passw0rd-2026
+  BOOTSTRAP_LECTURER_NAME: QA Lecturer
+  DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_dev
+  TEST_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_test
+  QA_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_qa_test
+  E2E_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_e2e_test
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:18.3-trixie
+        env:
+          POSTGRES_USER: iserve
+          POSTGRES_PASSWORD: iserve_ci_password_2026
+          POSTGRES_DB: iserve_dev
+          POSTGRES_INITDB_ARGS: '--data-checksums'
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U iserve -d iserve_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Create isolated test databases
+        run: |
+          bun -e '
+            import { SQL } from "bun";
+            const sql = new SQL(process.env.DATABASE_URL);
+            try {
+              for (const name of ["iserve_test", "iserve_auth_test", "iserve_qa_test", "iserve_e2e_test"]) {
+                try {
+                  await sql.unsafe(`CREATE DATABASE ${name}`);
+                } catch (error) {
+                  if (!String(error?.message ?? error).includes("already exists")) throw error;
+                }
+              }
+            } finally {
+              await sql.close();
+            }
+          '
+
+      - name: Migrate database and QA test databases
+        run: |
+          DATABASE_URL="$TEST_DATABASE_URL" bun scripts/database/migrate.ts
+          DATABASE_URL="$QA_DATABASE_URL" bun scripts/database/migrate.ts
+          DATABASE_URL="$E2E_DATABASE_URL" bun scripts/database/migrate.ts
+
+      - name: Format check
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Contract verification
+        run: bun run contracts:verify
+
+      - name: Database tests
+        run: bun test tests/database
+
+      - name: Contract tests
+        run: bun test tests/contracts
+
+      - name: Authentication tests
+        env:
+          TEST_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_auth_test
+          BETTER_AUTH_URL: http://localhost:3000
+        run: bun test tests/auth
+
+      - name: QA integration tests
+        env:
+          TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}
+        run: bun test tests/integration
+
+      - name: Production build under Bun
+        run: bun run build
+
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser end-to-end tests
+        run: bun --bun playwright test
+
+      - name: Upload Playwright evidence on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
