@@ -15,5 +15,7 @@ export default defineConfig([
     'test-results/**',
     'next-env.d.ts',
     'src/contracts/generated/**',
+    // Vendored third-party skills; their scripts are not first-party code.
+    '.agents/skills/**',
   ]),
 ]);
