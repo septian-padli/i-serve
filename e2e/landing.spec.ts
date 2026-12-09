@@ -18,14 +18,15 @@ test.describe('public landing and infrastructure health', () => {
   }) => {
     await page.goto('/');
 
+    const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
     await expect(
-      page.getByRole('link', { name: 'Register as Student', exact: true }),
+      main.getByRole('link', { name: 'Register as Student', exact: true }),
     ).toHaveAttribute('href', /\/register/);
     await expect(
-      page.getByRole('link', { name: 'Sign in', exact: true }),
+      main.getByRole('link', { name: 'Sign in', exact: true }),
     ).toHaveAttribute('href', /\/login/);
-    await expect(page.locator('main')).toBeVisible();
+    await expect(main).toBeVisible();
   });
 
   test('switches interface copy to Indonesian without changing routes', async ({
@@ -33,12 +34,42 @@ test.describe('public landing and infrastructure health', () => {
   }) => {
     await switchToIndonesian(page);
 
+    const main = page.getByRole('main');
     await expect(
-      page.getByRole('link', { name: 'Masuk', exact: true }),
+      main.getByRole('link', { name: 'Masuk', exact: true }),
     ).toHaveAttribute('href', /\/login/);
     await expect(
-      page.getByRole('link', { name: 'Daftar sebagai Mahasiswa', exact: true }),
+      main.getByRole('link', { name: 'Daftar sebagai Mahasiswa', exact: true }),
     ).toHaveAttribute('href', /\/register/);
+  });
+
+  test('mobile landing supports keyboard skip and shows entry points', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const fitsViewport = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(fitsViewport).toBe(true);
+
+    const skipLink = page.getByRole('link', {
+      name: 'Skip to main content',
+      exact: true,
+    });
+    await page.keyboard.press('Tab');
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#main-content$/);
+
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('link', { name: 'Register as Student', exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('link', { name: 'Sign in', exact: true }),
+    ).toBeVisible();
   });
 
   test('serves canonical liveness and ready payloads', async ({ request }) => {

@@ -44,9 +44,7 @@ export function Sheet({
   }, [open]);
 
   const handleClose = () => {
-    if (open) {
-      onOpenChange(false);
-    }
+    onOpenChange(false);
   };
 
   // Fallback click-outside detection using bounding rect for browsers without closedby="any"
@@ -72,6 +70,7 @@ export function Sheet({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
+      onCancel={handleClose}
       onClick={handleDialogClick}
       className={cn(
         'fixed inset-y-0 m-0 hidden h-dvh max-h-dvh w-[min(20rem,88vw)] flex-col border-border bg-card text-card-foreground shadow-lg open:flex',

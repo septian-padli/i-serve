@@ -17,8 +17,10 @@ function bootstrapLecturer(databaseUrl: string): void {
     );
   }
 
+  const script =
+    process.env.E2E_BOOTSTRAP_SCRIPT ?? 'scripts/auth/bootstrap-lecturer.ts';
   const result = Bun.spawnSync({
-    cmd: ['bun', 'scripts/auth/bootstrap-lecturer.ts'],
+    cmd: ['bun', script],
     env: {
       ...process.env,
       DATABASE_URL: databaseUrl,
