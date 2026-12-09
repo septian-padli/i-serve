@@ -1,9 +1,12 @@
+'use client';
+
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import type { UiLocale } from '@/lib/ui/types';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { Role } from '@/infrastructure/auth/guard';
 import { DocumentLanguage } from './document-language';
-import { localeHref } from './locale';
+import { localeHref, resolveLocale } from './locale';
 import { SkipLink } from '@/components/layout/skip-link';
 
 const WORKSPACE_PATH: Record<Role, string> = {
@@ -12,14 +15,24 @@ const WORKSPACE_PATH: Record<Role, string> = {
 };
 
 export function ProtectedAccessDenied({
-  locale,
+  locale: fallbackLocale,
   status,
   actualRole,
 }: {
+  /**
+   * Server-known locale. The URL locale (`?locale=id`) is the same EN/ID switch
+   * the protected shell uses, so it wins here too and keeps a denial localized
+   * even when the profile has no persisted preferred locale.
+   */
   locale: UiLocale;
   status: 401 | 403 | 503;
   actualRole?: Role;
 }) {
+  const search = useSearchParams();
+  const locale = resolveLocale(
+    search.get('locale') ?? undefined,
+    fallbackLocale,
+  );
   const copy = getUiCopy(locale);
   const unavailable = status === 503;
   const workspaceHref =
