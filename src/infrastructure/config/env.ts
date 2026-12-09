@@ -2,13 +2,17 @@ import { z } from 'zod';
 
 const serverEnvironmentSchema = z.object({
   DATABASE_URL: z.url().refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === 'postgres:' || protocol === 'postgresql:';
+    return (
+      URL.canParse(value) &&
+      ['postgres:', 'postgresql:'].includes(new URL(value).protocol)
+    );
   }, 'DATABASE_URL must use PostgreSQL'),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url().refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === 'http:' || protocol === 'https:';
+    return (
+      URL.canParse(value) &&
+      ['http:', 'https:'].includes(new URL(value).protocol)
+    );
   }, 'BETTER_AUTH_URL must use HTTP or HTTPS'),
 });
 
