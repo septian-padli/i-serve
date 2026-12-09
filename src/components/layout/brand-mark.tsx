@@ -1,0 +1,55 @@
+import Link from 'next/link';
+import { cn } from '@/lib/ui/cn';
+
+export interface BrandMarkProps {
+  href?: string;
+  codename?: string;
+  subtitle?: string;
+  compact?: boolean;
+  className?: string;
+}
+
+export function BrandMark({
+  href = '/',
+  codename = 'i-serve',
+  subtitle,
+  compact = false,
+  className,
+}: BrandMarkProps) {
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold tracking-tight text-primary-foreground"
+      >
+        iS
+      </span>
+      {!compact ? (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-base font-bold leading-tight tracking-tight text-foreground">
+            {codename}
+          </span>
+          {subtitle ? (
+            <span className="truncate text-xs font-normal leading-tight text-muted-foreground">
+              {subtitle}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </>
+  );
+
+  return (
+    <Link
+      href={href}
+      aria-label={compact ? codename : undefined}
+      className={cn(
+        'inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-md px-1 py-1',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        className,
+      )}
+    >
+      {content}
+    </Link>
+  );
+}

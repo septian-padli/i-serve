@@ -1,7 +1,7 @@
 # AI English Learning
 
 > Project codename: i-serve | Product name: TBD | Working description: AI English Learning
-> Status: Documentation-first planning (pre-scaffolding ready; AI_EVALUATION.md and DEPLOYMENT.md deferred) | Baseline: 2026-12-09
+> Status: Application foundation implementation | Baseline: 2026-12-09 | Academic validation and deployment remain deferred
 
 ## 1. Overview
 
@@ -100,39 +100,74 @@ project-root/
     └── validate_contracts.py
 ```
 
-Application directories, configuration files and scripts will be documented after Next.js initialization. Application scaffolding is the next intended phase; Next.js initialization, runtime compatibility verification and academic validation have not yet been completed.
+The application uses `src/app` for Next.js adapters, `src/components` and `src/lib/ui` for the shared UI foundation, `src/infrastructure/database` for Drizzle schemas and Bun SQL, and `src/contracts` for generated API types and scoped runtime DTO validation. Reviewed SQL migrations live in `drizzle`; reproducible tooling lives in `scripts`; focused checks live in `tests`.
 
 ## 6. Getting Started
 
-The project is currently in the documentation-first phase. Next.js has not been initialized under this baseline.
+### Prerequisites
 
-For developers joining now:
+- Bun **1.3.14**, Docker with Compose, and authorized repository access.
+- Available loopback ports **3000** (web), **5434** (development PostgreSQL), and **5433** (isolated test PostgreSQL). Database ports are configurable through `POSTGRES_DEV_PORT` and `POSTGRES_TEST_PORT`.
+- Synthetic development data only. No production credentials or real research participants.
 
-1. Obtain authorized repository access from the project team.
-2. Read [Project Context](PROJECT_CONTEXT.md) for objectives, boundaries and decisions.
-3. Read [Requirements](docs/REQUIREMENTS.md) for product behavior and acceptance criteria.
-4. Review only the additional specifications relevant to the assigned issue.
-5. Follow the collaboration workflow below and use [AGENTS.md](AGENTS.md) when working with coding agents.
+### Local Database and Application
 
-### Runtime and Commands
+```sh
+bun install --frozen-lockfile
+cp .env.example .env
+chmod 600 .env
+```
 
-| Operation | Status |
+Edit `.env` before starting services. Generate a local database password and an independent authentication secret, for example with `openssl rand -hex 32`. Replace the placeholders in `POSTGRES_PASSWORD`, both PostgreSQL URLs, and `BETTER_AUTH_SECRET`; never commit or share these values. Keep database names and ports consistent with the Compose configuration. `BETTER_AUTH_URL` is the web application's trusted origin, initially `http://localhost:3000`.
+
+```sh
+docker compose up -d --wait postgres-dev postgres-test
+bun run db:migrate
+bun run db:seed --dev
+bun run dev
+```
+
+Open `http://localhost:3000`. Migrations are replay-safe; the seed creates one explicitly synthetic, unpublished content draft and is idempotent. It creates no login account, approved academic rubric, live provider binding or assessment result. The seed CLI requires `--dev`, `--test`, or explicit target confirmation; ordinary development must use the loopback development database.
+
+Development and test databases have separate persistent volumes. Database tests reset application, migration and queue schemas in `TEST_DATABASE_URL`; the URL must name a test database and must not resolve to the development database. Never point it at shared data. Stop containers with `docker compose stop`; do not remove volumes unless their data is intentionally disposable.
+
+### Commands
+
+| Purpose | Command |
 |---|---|
-| Runtime and package manager installation | Bun selected (`INTERNAL`); exact pinned versions and runtime compatibility pending PoC and initialization. |
-| Dependency installation | Stack baseline selected; pending application initialization (`package.json` and lockfile). |
-| Local development and production build | Pending application initialization and verified project scripts. |
-| Lint, type checking and testing | TypeScript, ESLint, Prettier and Playwright selected (`INTERNAL`); unit/integration runner (`OPEN`) and tooling configuration pending initialization. |
-| Database migration and seed | PostgreSQL, Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`) selected (`INTERNAL`); physical schema defined in [DATABASE.md](docs/DATABASE.md); initialization and migrations pending scaffolding and PoC. |
-| Deployment | Single VPS and Docker Compose selected (`INTERNAL`); infrastructure configuration and [DEPLOYMENT.md](docs/DEPLOYMENT.md) deferred until pre-deployment. |
+| Bun development server | `bun run dev` |
+| Production build and local server | `bun run build` then `bun run start` |
+| ESLint / strict TypeScript | `bun run lint` / `bun run typecheck` |
+| Format changed files | `bunx prettier --write <paths>` |
+| Database migrations / synthetic draft | `bun run db:migrate` / `bun run db:seed --dev` |
+| Isolated database regression | `bun run db:test` |
+| Canonical contracts, fixtures, scoped Zod parity, generated type drift and API lint | `bun run contracts:verify` |
+| Contract regression | `bun run contracts:test` |
+| Database-backed authentication regression | `bun run auth:test` |
+| Restricted first-Lecturer provisioning | `bun run auth:bootstrap` |
+| Recover missing Student profiles without changing existing roles/status | `bun run auth:reconcile` |
+| QA compatibility and health tests | `bun run test:integration` with a dedicated `iserve_qa_test` URL |
+| Browser smoke against production build | `bun run test:e2e` with a dedicated `iserve_e2e_test` URL |
 
-Replace these entries with verified prerequisites, commands and expected behavior once they are available. Do not treat placeholder instructions as executable setup steps.
+### Accounts and Verification
 
-### Environment Configuration
+`/register` creates an active Student with real database-backed credentials; `/login` supports both roles. Signed-in users reach `/app` or `/admin` according to their server-verified profile. The dashboards contain clearly labeled synthetic examples, not real learning results. Logout revokes the database session. A role mismatch shows an authorization error; missing or revoked sessions redirect to login.
 
-- Document required configuration keys, their purpose and safe example values after the stack is selected.
-- Keep credentials, API keys, passwords and production data outside version control.
-- Use approved project service accounts and authorized access; do not reuse personal credentials for production.
-- Use synthetic development data until real research data processing is authorized.
+For the first Lecturer, set `BOOTSTRAP_LECTURER_EMAIL`, `BOOTSTRAP_LECTURER_PASSWORD` and `BOOTSTRAP_LECTURER_NAME` in your private environment, then run `bun run auth:bootstrap`. No account is seeded automatically. The command refuses if any Lecturer already exists and does not expose a public role-selection API. Remove these credential variables after provisioning. Use authorized local development identities only; invitation provisioning is not implemented.
+
+Run database/auth groups separately using `TEST_DATABASE_URL`; both reset the isolated application schemas. For QA integration, create a separate local database named `iserve_qa_test`, then point `TEST_DATABASE_URL` at it. For browser checks, create `iserve_e2e_test`, set `E2E_DATABASE_URL` and the three synthetic Lecturer bootstrap variables, install Chromium with `bunx playwright install chromium`, run `bun run build`, then `bun run test:e2e`. These test databases use the test PostgreSQL service, not the development service. Create them with an authorized local SQL client; never rename or reset existing shared databases. The E2E setup applies migrations and uses the restricted bootstrap, without auth mocks. The default browser server port is `3100`; set `E2E_PORT` when occupied. `E2E_BASE_URL` reuses an explicitly supplied running test server, whose database and trusted origin must match.
+
+`/api/health` checks web liveness without requiring auth configuration. `/api/health/ready` performs a bounded PostgreSQL query and returns `503 application/problem+json` when unavailable. Neither endpoint exposes connection details. The Quality workflow runs the same focused foundation groups and Chromium journeys on PRs. `format:check` covers implementation/tooling files; canonical specification and generated-file drift have separate contract gates.
+
+Authentication rate limits are deliberately coarse for local development: client-supplied forwarded-IP headers are ignored, and requests share Better Auth's per-path bucket. Bursts from separate local users can therefore receive `429`; respect the response retry interval. Production requires a separately approved trusted ingress/upstream abuse-control policy. Protected-page access/error messages render informational HTML with HTTP 200; use `/api/health/ready` and the protected APIs for HTTP-status monitoring. A library session alone never grants application access: guards also require an active role-compatible profile.
+
+The pinned baseline is Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Better Auth 1.7.30, Drizzle ORM 0.45.4, and PostgreSQL 18.3 (`postgres:18.3-trixie`, arm64 verified). All application scripts execute with Bun. PostgreSQL 18 supplies native UUIDv7 generation. Production database and session policies remain separate decisions.
+
+Canonical JSON Schema validation covers all 138 schemas and 62 fixtures. Runtime Zod coverage is deliberately limited to the implemented `Profile`/`CurrentUser`, `Health`, and `Problem` DTOs, not every future API operation. See [contract tooling](scripts/contracts/README.md) for regeneration and reference-validator commands. Redocly currently emits 14 non-failing warnings, including unused cross-transport components and missing API license metadata.
+
+If Bun reports a native tarball extraction error, retry with an isolated cache and copy backend: `bun install --frozen-lockfile --cache-dir /tmp/iserve-bun-cache --backend copyfile`. Do not silently switch the application runtime or package manager to Node/npm.
+
+Google OAuth, password-reset email and Lecturer invitations remain unavailable until credentials, email transport and O-09 policies are approved. Local development sessions use the approved seven-day expiry and twenty-four-hour refresh eligibility, without cookie session caching ([ADR-031](docs/DECISIONS.md#adr-031--development-authentication-session-baseline-internal)). Production session policy remains OPEN. AI pipelines, academic assessment and deployment are outside this foundation.
 
 ## 7. Development Workflow
 

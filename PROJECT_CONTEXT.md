@@ -1,6 +1,6 @@
 # Project Context
 
-> Version: 1.0 | Baseline: 2026-12-09 | Status: Active planning baseline (pre-scaffolding ready; AI_EVALUATION.md and DEPLOYMENT.md deferred)
+> Version: 1.0 | Baseline: 2026-12-09 | Status: Application foundation implementation; academic validation and deployment deferred
 > Audience: Developers and coding agents | Project codename: i-serve | Product name: TBD
 
 ## 1. Purpose
@@ -111,7 +111,7 @@ Structured writing submissions, peer feedback, reflection forms, permanent audio
 | Project service accounts | Client-owned from the outset; developers use authorized access (`CONTRACTUAL`). |
 | AI operations | Development usage and initial pilot credit covered by the team; extra pilot top-ups and continued use follow the agreed client arrangements. Initial allocation is open. |
 | Workload | Pilot enrollment and concurrency targets are open; historical 10–15 students / peak 5 are assumptions, not capacity commitments. |
-| Repository | Documentation-first baseline ready for scaffolding (13 of 15 primary documents substantive; `AI_EVALUATION.md` and `DEPLOYMENT.md` intentionally deferred); Next.js not initialized; application scaffolding is the next intended phase. |
+| Repository | Application foundation implemented locally: Next.js/Bun, 41-table PostgreSQL/Drizzle schema, Better Auth, role-protected dashboards, contract tooling and focused verification. `AI_EVALUATION.md` and `DEPLOYMENT.md` remain intentionally deferred. |
 
 Historical Go/React architecture, provider selections, two-month pilot workload and earlier October–December schedule are `SUPERSEDED` as binding baselines. Recalculate costs separately for Conversation, Activity and Vocab Focus using verified provider terms and actual usage assumptions.
 
@@ -141,7 +141,7 @@ Use parallel workstreams, early audio/AI experiments and incremental testing. Do
 
 ## 11. Current State and Dependencies
 
-The final proposal was approved on 2026-12-03; the handover reports the initial payment received and project coordination established. The internal agreement was finalized in substance, with signature status not independently verified. The full module is available; two initial units/scenarios and AI-ready rubrics/content are not yet confirmed. No implementation, live infrastructure or provider procurement is claimed by this document.
+The final proposal was approved on 2026-12-03; the handover reports the initial payment received and project coordination established. The internal agreement was finalized in substance, with signature status not independently verified. The full module is available; two initial units/scenarios and AI-ready rubrics/content are not yet confirmed. The local application foundation includes a pinned Bun/Next.js toolchain, shared UI primitives, the 41-table PostgreSQL/Drizzle schema with reviewed migrations, a synthetic draft seed, reproducible contract tooling, database-backed Student registration and shared login, restricted first-Lecturer provisioning, role-protected dashboards and health/readiness endpoints. Dashboard learning data is explicitly synthetic and is not persisted as research results. Focused database/auth/contract/compatibility checks and a production build have run locally; CI and final browser acceptance must be observed for each candidate revision. This is not production deployment or academic validation.
 
 | Dependency | Owner | Status / next action |
 |---|---|---|
@@ -173,6 +173,6 @@ The final proposal was approved on 2026-12-03; the handover reports the initial 
 | docs/DATABASE.md / docs/api-spec.yaml & docs/contracts/ | Physical data model (41 tables), persistence, contract-first OpenAPI 3.1, canonical JSON Schemas and WS YAML protocol. |
 | docs/CODING_STANDARDS.md / docs/TEST_STRATEGY.md | Engineering collaboration, implementation, contract gates and testing standards. |
 | docs/AI_EVALUATION.md / docs/DEPLOYMENT.md | AI validation plan and operational deployment procedures (both intentionally deferred for scaffolding). |
-| docs/DECISIONS.md / verification/ | Material decision history (ADR-001–030) and contract verification artifacts. |
+| docs/DECISIONS.md / verification/ | Material decision history (ADR-001–031) and contract verification artifacts. |
 
 Update specifications and decision records in the same change as affected behavior. Use requirement IDs for implementation and tests. Prefer official documentation and reproducible evidence for technical decisions. Keep work tracking in the agreed issue/task board. Mark unresolved decisions with owners and dependencies; do not silently replace confirmed rules. Obtain client agreement for material scope changes and researcher approval for academic rules.

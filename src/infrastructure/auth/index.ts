@@ -1,0 +1,116 @@
+import { betterAuth, type Auth, type BetterAuthOptions } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { getServerEnvironment } from '../config/env';
+import {
+  accounts,
+  authSessions,
+  users,
+  verifications,
+} from '../database/schema';
+import { ensureStudentProfile } from '../../features/identity/profile';
+import { closeAuthDatabase, getAuthDb } from './database';
+
+const SESSION_EXPIRY_SECONDS = 60 * 60 * 24 * 7;
+const SESSION_REFRESH_SECONDS = 60 * 60 * 24;
+
+export type AuthService = Auth<BetterAuthOptions>;
+
+function createAuth(): AuthService {
+  const environment = getServerEnvironment();
+  const secureCookies = environment.BETTER_AUTH_URL.startsWith('https://');
+
+  const options: BetterAuthOptions = {
+    baseURL: environment.BETTER_AUTH_URL,
+    secret: environment.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(getAuthDb(), {
+      provider: 'pg',
+      usePlural: true,
+      transaction: true,
+      schema: {
+        users,
+        accounts,
+        sessions: authSessions,
+        verifications,
+      },
+    }),
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: false,
+      disableSignUp: false,
+    },
+    user: {
+      changeEmail: { enabled: false },
+      deleteUser: { enabled: false },
+    },
+    account: {
+      accountLinking: { enabled: false, disableImplicitLinking: true },
+    },
+    session: {
+      expiresIn: SESSION_EXPIRY_SECONDS,
+      updateAge: SESSION_REFRESH_SECONDS,
+      cookieCache: { enabled: false },
+    },
+    rateLimit: {
+      enabled: true,
+      storage: 'memory',
+      window: 60,
+      max: 100,
+      customRules: {
+        '/ok': { window: 10, max: 2 },
+      },
+    },
+    trustedOrigins: [environment.BETTER_AUTH_URL],
+    advanced: {
+      // Better Auth skips origin checks when NODE_ENV=test; keep them active.
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
+      // Next Route Handlers expose no peer-socket API. Until trusted ingress is
+      // approved, ignore every client-supplied forwarded header and keep the
+      // deliberately coarse shared per-path limiter.
+      ipAddress: { ipAddressHeaders: [] },
+      useSecureCookies: secureCookies,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: secureCookies,
+        path: '/',
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await ensureStudentProfile(getAuthDb(), {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              image: user.image,
+            });
+          },
+        },
+      },
+    },
+  };
+
+  return betterAuth(options);
+}
+
+let authInstance: AuthService | null = null;
+
+/** Lazily created singleton used by every server-side auth call. */
+export function getAuth(): AuthService {
+  authInstance ??= createAuth();
+  return authInstance;
+}
+
+export async function closeAuth(): Promise<void> {
+  authInstance = null;
+  await closeAuthDatabase();
+}
+
+export {
+  closeAuthDatabase,
+  getAuthDatabase,
+  getAuthDb,
+  getAuthSql,
+} from './database';
