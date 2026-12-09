@@ -14,12 +14,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   timeout: 45_000,
   expect: { timeout: 10_000 },
-  reporter: process.env.CI
-    ? [['list'], ['html', { open: 'never' }]]
-    : [['list']],
+  reporter: [['list', { colors: false }]],
   globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL: BASE_URL,
@@ -38,7 +36,7 @@ export default defineConfig({
     : {
         command:
           process.env.E2E_WEB_SERVER_COMMAND ??
-          `bun --bun next start --port ${PORT}`,
+          `bun --bun ./node_modules/.bin/next start --port ${PORT}`,
         url: `${BASE_URL}/api/health`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
