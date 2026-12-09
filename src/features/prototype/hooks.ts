@@ -3,6 +3,7 @@
 import { usePrototype } from './provider';
 import type {
   PrototypeActions,
+  PrototypeLecturerScenarioConfig,
   PrototypeResult,
   PrototypeScenario,
   PrototypeSession,
@@ -19,12 +20,25 @@ export function useUnit(unitSlug: string): PrototypeUnit | undefined {
   return useUnits().find((unit) => unit.slug === unitSlug);
 }
 
+export function useScenarios(unitSlug?: string): readonly PrototypeScenario[] {
+  const scenarios = usePrototype().state.scenarios;
+  return unitSlug === undefined
+    ? scenarios
+    : scenarios.filter((scenario) => scenario.unitSlug === unitSlug);
+}
+
 export function useScenario(
   scenarioSlug: string,
 ): PrototypeScenario | undefined {
   return usePrototype().state.scenarios.find(
     (scenario) => scenario.slug === scenarioSlug,
   );
+}
+
+export function useLecturerScenarioConfig(
+  scenarioSlug: string,
+): PrototypeLecturerScenarioConfig | undefined {
+  return usePrototype().state.lecturerScenarioConfigs[scenarioSlug];
 }
 
 export function useSessions(): readonly PrototypeSession[] {

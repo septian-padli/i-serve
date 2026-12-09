@@ -9,7 +9,12 @@ describe('prototype fixture slugs', () => {
     ]);
     expect(
       PROTOTYPE_FIXTURES.scenarios.map((scenario) => scenario.slug),
-    ).toEqual(['reservation-call', 'order-taking', 'room-service']);
+    ).toEqual([
+      'reservation-call',
+      'menu-explanation',
+      'order-taking',
+      'room-service',
+    ]);
     expect(PROTOTYPE_FIXTURES.users.map((user) => user.slug)).toEqual([
       'usr-demo-student',
       'usr-demo-student-2',
@@ -127,5 +132,17 @@ describe('synthetic fixture coverage', () => {
     );
     expect(eligible).toHaveLength(5);
     expect(new Set(eligible?.map((question) => question.key)).size).toBe(5);
+  });
+
+  test('provides a reachable published vocab_focus fixture with reference texts', () => {
+    const explanation = PROTOTYPE_FIXTURES.scenarios.find(
+      (scenario) => scenario.slug === PROTOTYPE_SLUGS.scenarios.menuExplanation,
+    );
+    expect(explanation?.status).toBe('published');
+    expect(
+      explanation?.activities.find((a) => a.activityType === 'vocab_focus')
+        ?.available,
+    ).toBe(true);
+    expect(explanation?.vocabReferences.length).toBeGreaterThanOrEqual(3);
   });
 });

@@ -3,10 +3,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { toResultDetail } from './adapters';
+import {
+  toHistoryPage,
+  toResultDetail,
+  toScenarioPublicSummary,
+  toSessionSummary,
+  toUnitPublic,
+  toUnitPublicSummary,
+} from './adapters';
 import { PROTOTYPE_FIXTURES } from './fixtures';
 import { useUnits } from './hooks';
 import { PrototypeProvider } from './provider';
+import { createPrototypeState } from './store';
 
 const sourceDir = dirname(fileURLToPath(import.meta.url));
 
@@ -97,6 +105,34 @@ describe('prototype boundaries', () => {
       const keys = collectKeys(toResultDetail(result), new Set());
       for (const key of keys) {
         expect(forbidden, `leaked key ${key}`).not.toContain(key);
+      }
+    }
+  });
+
+  test('student unit, scenario and history projections exclude lecturer-only configurations', () => {
+    const state = createPrototypeState();
+    const forbidden = [
+      'referenceanswer',
+      'expectedpoints',
+      'referencedialogues',
+      'guestprofile',
+      'simulationfacts',
+      'questiondetails',
+      'vocabdetails',
+      'lecturerscenarioconfigs',
+      'rules',
+    ];
+    const studentPayloads = [
+      ...state.units.map(toUnitPublicSummary),
+      ...state.units.map((unit) => toUnitPublic(unit, state.scenarios)),
+      ...state.scenarios.map(toScenarioPublicSummary),
+      ...state.sessions.map(toSessionSummary),
+      toHistoryPage(state.sessions),
+    ];
+    for (const payload of studentPayloads) {
+      const keys = collectKeys(payload, new Set());
+      for (const key of keys) {
+        expect(forbidden, `leaked lecturer key ${key}`).not.toContain(key);
       }
     }
   });

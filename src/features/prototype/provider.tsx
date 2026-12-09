@@ -76,10 +76,31 @@ export function PrototypeProvider({
       createUnitDraft: (input) => execute({ type: 'createUnitDraft', input }),
       updateUnitDraft: (unitSlug, patch) =>
         execute({ type: 'updateUnitDraft', unitSlug, patch }),
+      setUnitStatus: (unitSlug, status) =>
+        execute({ type: 'setUnitStatus', unitSlug, status }),
+      deleteUnitDraft: (unitSlug) =>
+        execute({ type: 'deleteUnitDraft', unitSlug }),
       createScenarioDraft: (input) =>
         execute({ type: 'createScenarioDraft', input }),
       updateScenarioDraft: (scenarioSlug, patch) =>
         execute({ type: 'updateScenarioDraft', scenarioSlug, patch }),
+      setScenarioStatus: (scenarioSlug, status) =>
+        execute({ type: 'setScenarioStatus', scenarioSlug, status }),
+      deleteScenarioDraft: (scenarioSlug) =>
+        execute({ type: 'deleteScenarioDraft', scenarioSlug }),
+      updateLecturerScenarioConfig: (scenarioSlug, patch) =>
+        execute({ type: 'updateLecturerScenarioConfig', scenarioSlug, patch }),
+      setScenarioActivityAvailability: (
+        scenarioSlug,
+        activityType,
+        available,
+      ) =>
+        execute({
+          type: 'setScenarioActivityAvailability',
+          scenarioSlug,
+          activityType,
+          available,
+        }),
       startPractice: (input) =>
         startResult(execute({ type: 'startPractice', input })),
       recordQuestionPlayed: (position) =>

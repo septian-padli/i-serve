@@ -151,6 +151,8 @@ describe('wrapper and canonical separation', () => {
     expect(telephonePublic.scenarios.map((scenario) => scenario.slug)).toEqual([
       PROTOTYPE_SLUGS.scenarios.reservationCall,
     ]);
-    expect(menuPublic.scenarios).toEqual([]);
+    expect(menuPublic.scenarios.map((scenario) => scenario.slug)).toEqual([
+      PROTOTYPE_SLUGS.scenarios.menuExplanation,
+    ]);
   });
 });

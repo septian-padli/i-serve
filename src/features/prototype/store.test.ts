@@ -3,6 +3,8 @@ import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from './fixtures';
 import {
   applyPrototypeAction,
   createPrototypeState,
+  evaluateScenarioReadiness,
+  evaluateUnitReadiness,
   selectEligibleQuestions,
 } from './store';
 import type { PrototypeActionOutcome, PrototypeStoreAction } from './store';
@@ -405,5 +407,202 @@ describe('reset and account boundaries', () => {
       },
     });
     expect(start.result.reason).toBe('account_required');
+  });
+});
+
+describe('lecturer readiness, publication and config persistence', () => {
+  test('validates unit readiness and toggles unit status in memory', () => {
+    let state = run(initial(), {
+      type: 'createUnitDraft',
+      input: { slug: 'draft-ready-unit', title: 'Draft Ready Unit' },
+    }).state;
+
+    const emptyPublish = run(state, {
+      type: 'setUnitStatus',
+      unitSlug: 'draft-ready-unit',
+      status: 'published',
+    });
+    expect(emptyPublish.result.ok).toBe(false);
+    expect(emptyPublish.result.reason).toBe('invalid_transition');
+
+    state = run(state, {
+      type: 'updateUnitDraft',
+      unitSlug: 'draft-ready-unit',
+      patch: {
+        material: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Updated study material.' }],
+            },
+          ],
+        },
+      },
+    }).state;
+    const unit = state.units.find((item) => item.slug === 'draft-ready-unit');
+    expect(evaluateUnitReadiness(unit!, []).ready).toBe(true);
+
+    const published = run(state, {
+      type: 'setUnitStatus',
+      unitSlug: 'draft-ready-unit',
+      status: 'published',
+    });
+    expect(published.result.ok).toBe(true);
+    expect(
+      published.state.units.find((item) => item.slug === 'draft-ready-unit')
+        ?.status,
+    ).toBe('published');
+
+    const blockedDelete = run(published.state, {
+      type: 'deleteUnitDraft',
+      unitSlug: 'draft-ready-unit',
+    });
+    expect(blockedDelete.result.reason).toBe('invalid_transition');
+
+    const unpublished = run(published.state, {
+      type: 'setUnitStatus',
+      unitSlug: 'draft-ready-unit',
+      status: 'draft',
+    });
+    const deleted = run(unpublished.state, {
+      type: 'deleteUnitDraft',
+      unitSlug: 'draft-ready-unit',
+    });
+    expect(deleted.result.ok).toBe(true);
+    expect(
+      deleted.state.units.some((item) => item.slug === 'draft-ready-unit'),
+    ).toBe(false);
+  });
+
+  test('enforces five distinct eligible questions before enabling or publishing Activity', () => {
+    let state = run(initial(), {
+      type: 'createScenarioDraft',
+      input: {
+        slug: 'new-order-scenario',
+        unitSlug: PROTOTYPE_SLUGS.units.menuTalk,
+        title: 'New Order Scenario',
+        context: 'Synthetic order line.',
+      },
+    }).state;
+
+    state = run(state, {
+      type: 'updateScenarioDraft',
+      scenarioSlug: 'new-order-scenario',
+      patch: {
+        questions: [
+          { key: 'q1', text: 'One?', eligible: true },
+          { key: 'q2', text: 'Two?', eligible: true },
+          { key: 'q3', text: 'Three?', eligible: true },
+          { key: 'q4', text: 'Four?', eligible: true },
+          { key: 'q4', text: 'Duplicate key?', eligible: true },
+        ],
+      },
+    }).state;
+
+    const enableAttempt = run(state, {
+      type: 'setScenarioActivityAvailability',
+      scenarioSlug: 'new-order-scenario',
+      activityType: 'activity',
+      available: true,
+    });
+    expect(enableAttempt.result.ok).toBe(false);
+    expect(enableAttempt.result.reason).toBe('insufficient_questions');
+
+    state = run(state, {
+      type: 'updateScenarioDraft',
+      scenarioSlug: 'new-order-scenario',
+      patch: {
+        questions: [
+          { key: 'q1', text: 'One?', eligible: true },
+          { key: 'q2', text: 'Two?', eligible: true },
+          { key: 'q3', text: 'Three?', eligible: true },
+          { key: 'q4', text: 'Four?', eligible: true },
+          { key: 'q5', text: 'Five?', eligible: true },
+        ],
+      },
+    }).state;
+
+    const enabled = run(state, {
+      type: 'setScenarioActivityAvailability',
+      scenarioSlug: 'new-order-scenario',
+      activityType: 'activity',
+      available: true,
+    });
+    expect(enabled.result.ok).toBe(true);
+
+    const readiness = evaluateScenarioReadiness(
+      enabled.state.scenarios.find(
+        (item) => item.slug === 'new-order-scenario',
+      )!,
+      enabled.state.lecturerScenarioConfigs['new-order-scenario'],
+    );
+    expect(readiness.ready).toBe(true);
+    expect(readiness.eligibleQuestionCount).toBe(5);
+
+    const published = run(enabled.state, {
+      type: 'setScenarioStatus',
+      scenarioSlug: 'new-order-scenario',
+      status: 'published',
+    });
+    expect(published.result.ok).toBe(true);
+  });
+
+  test('persists lecturer conversation and question details while keeping unresolved policy fields null', () => {
+    const state = initial();
+    const updated = run(state, {
+      type: 'updateLecturerScenarioConfig',
+      scenarioSlug: PROTOTYPE_SLUGS.scenarios.orderTaking,
+      patch: {
+        conversation: {
+          initiator: 'ai',
+          studentRole: 'Senior Server',
+          inactivityLimitMs: '9999',
+          maxDurationMs: '9999',
+        },
+        questionDetails: {
+          'ord-1': {
+            referenceAnswer: 'Today’s soup is roasted tomato basil.',
+            expectedPoints: ['Name the soup clearly'],
+            audioStatus: 'ready',
+          },
+        },
+      },
+    });
+    expect(updated.result.ok).toBe(true);
+    const config =
+      updated.state.lecturerScenarioConfigs[
+        PROTOTYPE_SLUGS.scenarios.orderTaking
+      ];
+    expect(config?.conversation.studentRole).toBe('Senior Server');
+    expect(config?.conversation.inactivityLimitMs).toBeNull();
+    expect(config?.conversation.maxDurationMs).toBeNull();
+    expect(config?.activityConfig.replayLimit).toBeNull();
+    expect(config?.vocabConfig.minimumScore).toBeNull();
+    expect(config?.questionDetails['ord-1']?.expectedPoints).toEqual([
+      'Name the soup clearly',
+    ]);
+  });
+
+  test('starts vocab_focus practice on published menu-explanation fixture with unresolved policy fields null', () => {
+    const start = run(initial(), {
+      type: 'startPractice',
+      input: {
+        scenarioSlug: PROTOTYPE_SLUGS.scenarios.menuExplanation,
+        activityType: 'vocab_focus',
+      },
+    });
+    expect(start.result.ok).toBe(true);
+    expect(start.state.practice?.scenarioSlug).toBe(
+      PROTOTYPE_SLUGS.scenarios.menuExplanation,
+    );
+    expect(start.state.practice?.activityType).toBe('vocab_focus');
+    const vocabConfig =
+      start.state.lecturerScenarioConfigs[
+        PROTOTYPE_SLUGS.scenarios.menuExplanation
+      ]?.vocabConfig;
+    expect(vocabConfig?.itemCount).toBeNull();
+    expect(vocabConfig?.minimumScore).toBeNull();
+    expect(vocabConfig?.maxAcademicAttempts).toBeNull();
   });
 });
