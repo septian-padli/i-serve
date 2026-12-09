@@ -191,7 +191,7 @@ export function ResultMonitoring() {
           <div className="space-y-0.5">
             <Link
               href={localeHref(`/admin/users/${session.ownerSlug}`, locale)}
-              className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
             >
               {studentName}
             </Link>

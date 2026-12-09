@@ -64,7 +64,7 @@ export function PageHeader({
                     {crumb.href && !isLast ? (
                       <Link
                         href={crumb.href}
-                        className="inline-flex min-h-11 items-center rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:min-w-0"
                       >
                         {crumb.label}
                       </Link>

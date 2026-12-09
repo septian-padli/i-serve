@@ -27,6 +27,36 @@ async function minimumTargetBox(
   expect(box?.height ?? 0, `${label} height`).toBeGreaterThanOrEqual(44);
 }
 
+async function expectSearchHintReadable(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const search = page.getByRole('searchbox');
+  await expect(search).toHaveAttribute('placeholder', /\S/);
+  await expect(search).toBeVisible();
+  const measurement = await search.evaluate(async (element) => {
+    const input = element as HTMLInputElement;
+    await document.fonts.ready;
+    const style = getComputedStyle(input);
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) {
+      throw new Error('Canvas 2D context is unavailable');
+    }
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return {
+      hintWidth: context.measureText(input.placeholder).width,
+      available:
+        input.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight),
+    };
+  });
+  expect(measurement.available, `${label} field width`).toBeGreaterThan(0);
+  expect(measurement.hintWidth, `${label} hint width`).toBeLessThanOrEqual(
+    measurement.available,
+  );
+}
+
 test.describe.serial('review remediation regressions', () => {
   test('forgot password removes the redundant eyebrow above the heading', async ({
     page,
@@ -91,10 +121,7 @@ test.describe.serial('review remediation regressions', () => {
       page.getByText('Learning image placeholder', { exact: true }),
     ).toHaveCount(0);
     await page.goto('/admin/results');
-    await expect(page.getByRole('searchbox')).toHaveAttribute(
-      'placeholder',
-      'Search student, unit, or scenario...',
-    );
+    await expectSearchHintReadable(page, 'results search');
     await page.goto('/admin/results/sess-demo-activity');
     await expect(
       page.getByText(/Question text hidden per O-05 visibility policy/),
@@ -127,6 +154,91 @@ test.describe.serial('review remediation regressions', () => {
     await minimumTargetBox(
       page.locator('a[aria-label="i-serve"]').first(),
       'Compact practice brand',
+    );
+  });
+
+  test('results search hint fits the field at desktop and mobile in both locales', async ({
+    page,
+  }) => {
+    await signInAsLecturer(page);
+    for (const locale of ['en', 'id'] as const) {
+      await page.goto(`/admin/results?locale=${locale}`);
+      await expectSearchHintReadable(page, `desktop ${locale}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const locale of ['en', 'id'] as const) {
+      await page.goto(`/admin/results?locale=${locale}`);
+      await expectSearchHintReadable(page, `mobile ${locale}`);
+    }
+  });
+
+  test('short breadcrumb links reach the 44px mobile target in both locales', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAsLecturer(page);
+    await page.goto('/admin/users/usr-demo-student');
+    await minimumTargetBox(
+      page
+        .getByRole('navigation', { name: 'Lecturer routes' })
+        .getByRole('link', { name: 'Users', exact: true }),
+      'Users breadcrumb link',
+    );
+    await page.goto('/admin/results/sess-demo-conversation?locale=id');
+    await minimumTargetBox(
+      page
+        .getByRole('navigation', { name: 'Rute dosen' })
+        .getByRole('link', { name: 'Hasil', exact: true }),
+      'Hasil breadcrumb link',
+    );
+    await page.context().clearCookies();
+    await registerStudent(page, 'QA Breadcrumb Student', uniqueStudentEmail());
+    await page.goto('/app/learning');
+    await minimumTargetBox(
+      page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Home', exact: true }),
+      'Home breadcrumb link',
+    );
+  });
+
+  test('mobile table row links reach the 44px target', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAsLecturer(page);
+    await page.goto('/admin/learning');
+    await minimumTargetBox(
+      page
+        .getByRole('link', { name: 'Telephone Courtesy', exact: true })
+        .first(),
+      'Unit row link',
+    );
+    await minimumTargetBox(
+      page.getByRole('link', { name: 'Manage unit', exact: true }).first(),
+      'Unit row action link',
+    );
+    await page.goto('/admin/users');
+    await minimumTargetBox(
+      page.getByRole('link', { name: 'Demo Student', exact: true }).first(),
+      'User row link',
+    );
+    await page.goto('/admin/results');
+    await minimumTargetBox(
+      page.getByRole('link', { name: 'Demo Student', exact: true }).first(),
+      'Result student row link',
+    );
+    await minimumTargetBox(
+      page.getByRole('link', { name: 'Inspect', exact: true }).first(),
+      'Result row action link',
+    );
+    await page.goto('/admin/learning/telephone-courtesy');
+    await minimumTargetBox(
+      page
+        .getByRole('link', {
+          name: 'Taking a Reservation by Phone',
+          exact: true,
+        })
+        .first(),
+      'Scenario row link',
     );
   });
 });

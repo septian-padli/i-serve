@@ -103,7 +103,7 @@ export function UnitManagement() {
           <div className="space-y-1">
             <Link
               href={localeHref(`/admin/learning/${unit.slug}`, locale)}
-              className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
             >
               {unit.title}
             </Link>

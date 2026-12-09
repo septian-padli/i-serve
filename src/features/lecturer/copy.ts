@@ -824,7 +824,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Learning Results',
       description:
         'Filter synthetic pilot results by participant, unit, activity type, and time period.',
-      searchPlaceholder: 'Search student, unit, or scenario...',
+      searchPlaceholder: 'Student, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
       activityFilterLabel: 'Activity',
@@ -1329,7 +1329,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Hasil Pembelajaran',
       description:
         'Saring hasil pilot sintetis berdasarkan peserta, unit, jenis aktivitas, dan periode.',
-      searchPlaceholder: 'Cari mahasiswa, unit, atau skenario...',
+      searchPlaceholder: 'Nama, unit, skenario',
       studentFilterLabel: 'Mahasiswa',
       unitFilterLabel: 'Unit',
       activityFilterLabel: 'Aktivitas',
