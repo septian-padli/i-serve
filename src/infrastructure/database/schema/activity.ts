@@ -108,6 +108,9 @@ export const activityConfigurationVersions = appSchema.table(
     uniqueIndex('activity_configuration_versions_one_draft_idx')
       .on(table.configurationId)
       .where(sql`${table.sealedAt} IS NULL`),
+    index('activity_configuration_versions_ai_config_idx').on(
+      table.aiConfigurationVersionId,
+    ),
     foreignKey({
       name: 'activity_configuration_versions_config_fk',
       columns: [table.configurationId, table.activityType],

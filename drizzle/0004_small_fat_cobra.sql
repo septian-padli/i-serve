@@ -1,0 +1,3 @@
+CREATE INDEX "activity_configuration_versions_ai_config_idx" ON "app"."activity_configuration_versions" USING btree ("ai_configuration_version_id");--> statement-breakpoint
+CREATE INDEX "activity_sessions_config_idx" ON "app"."activity_sessions" USING btree ("configuration_version_id");--> statement-breakpoint
+CREATE INDEX "vocab_sessions_config_idx" ON "app"."vocab_sessions" USING btree ("configuration_version_id");
