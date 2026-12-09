@@ -15,6 +15,7 @@ import type { PrototypeStoreAction } from './store';
 import type {
   PrototypeActionResult,
   PrototypeActions,
+  PrototypeLecturerScenarioConfig,
   PrototypeStartResult,
   PrototypeState,
 } from './types';
@@ -29,6 +30,13 @@ const PrototypeContext = createContext<PrototypeContextValue | null>(null);
 export interface PrototypeProviderProps {
   readonly children: ReactNode;
   readonly initialUserSlug?: string | null;
+  /**
+   * Role-scoped seed. Only the Lecturer shell supplies it, so Student route
+   * chunks never import or receive hidden Lecturer question/vocab details.
+   */
+  readonly initialLecturerConfigs?: Readonly<
+    Record<string, PrototypeLecturerScenarioConfig>
+  >;
 }
 
 function startResult(result: PrototypeActionResult): PrototypeStartResult {
@@ -45,12 +53,16 @@ function startResult(result: PrototypeActionResult): PrototypeStartResult {
 export function PrototypeProvider({
   children,
   initialUserSlug = PROTOTYPE_SLUGS.users.student,
+  initialLecturerConfigs,
 }: PrototypeProviderProps) {
   const [store] = useState(() => {
     const known =
       initialUserSlug !== null &&
       PROTOTYPE_FIXTURES.users.some((user) => user.slug === initialUserSlug);
-    return createPrototypeStore(known ? initialUserSlug : null);
+    return createPrototypeStore(
+      known ? initialUserSlug : null,
+      initialLecturerConfigs,
+    );
   });
   const state = useSyncExternalStore(
     store.subscribe,

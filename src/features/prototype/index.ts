@@ -27,11 +27,8 @@ export type {
   PrototypeAssessmentStatus,
   PrototypeObjective,
 } from './types';
-export {
-  PROTOTYPE_SLUGS,
-  PROTOTYPE_FIXTURES,
-  createEmptyLecturerScenarioConfig,
-} from './fixtures';
+export { PROTOTYPE_SLUGS, PROTOTYPE_FIXTURES } from './fixtures';
+export { createEmptyLecturerScenarioConfig } from './lecturer-config';
 export {
   evaluateUnitReadiness,
   evaluateScenarioReadiness,

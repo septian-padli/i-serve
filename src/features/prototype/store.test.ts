@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from './fixtures';
+import { createInitialLecturerScenarioConfigs } from './lecturer-fixtures';
 import {
   applyPrototypeAction,
   createPrototypeState,
@@ -18,7 +19,10 @@ function run(
 }
 
 function initial(): PrototypeState {
-  return createPrototypeState();
+  return createPrototypeState(
+    PROTOTYPE_SLUGS.users.student,
+    createInitialLecturerScenarioConfigs(),
+  );
 }
 
 describe('practice selection and transitions', () => {
