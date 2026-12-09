@@ -1,0 +1,126 @@
+import * as React from 'react';
+import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/ui/cn';
+
+export function Skeleton({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'animate-pulse rounded-md bg-muted motion-reduce:animate-none',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export interface LoadingStateProps {
+  label: string;
+  description?: string;
+  className?: string;
+}
+
+export function LoadingState({
+  label,
+  description,
+  className,
+}: LoadingStateProps) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'flex flex-col items-start gap-2 rounded-lg border border-border bg-card p-6',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+        <Loader2
+          className="size-4 animate-spin text-primary motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        <span>{label}</span>
+      </div>
+      {description ? (
+        <p className="text-sm text-muted-foreground">{description}</p>
+      ) : null}
+      <div className="mt-2 flex w-full flex-col gap-2">
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
+    </div>
+  );
+}
+
+export interface EmptyStateProps {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+  icon,
+  className,
+}: EmptyStateProps) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-6',
+        className,
+      )}
+    >
+      <div className="flex size-10 items-center justify-center rounded-md bg-muted text-foreground">
+        {icon ?? <Inbox className="size-5" aria-hidden="true" />}
+      </div>
+      <div className="space-y-1">
+        <h3 className="text-base font-semibold text-foreground">{title}</h3>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </p>
+      </div>
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+export interface ErrorStateProps {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  className?: string;
+}
+
+export function ErrorState({
+  title,
+  description,
+  action,
+  className,
+}: ErrorStateProps) {
+  return (
+    <div
+      role="alert"
+      className={cn(
+        'flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-destructive-subtle p-6 text-destructive-subtle-foreground',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
+        <h3 className="text-base font-semibold">{title}</h3>
+      </div>
+      <p className="max-w-prose text-sm leading-relaxed text-foreground">
+        {description}
+      </p>
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}

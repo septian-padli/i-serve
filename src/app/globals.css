@@ -2,11 +2,180 @@
 
 :root {
   color-scheme: light;
-  background: #fff;
-  color: #18181b;
+
+  /* Surfaces and text (Zinc base, light mode only per DESIGN.md) */
+  --background: var(--color-zinc-50);
+  --foreground: var(--color-zinc-950);
+  --card: #ffffff;
+  --card-foreground: var(--color-zinc-950);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-zinc-950);
+
+  /* Primary brand (Fuchsia 700 / 800 / 50) */
+  --primary: var(--color-fuchsia-700);
+  --primary-foreground: #ffffff;
+  --primary-hover: var(--color-fuchsia-800);
+  --primary-subtle: var(--color-fuchsia-50);
+
+  /* Secondary brand (Blue 900 / 950 / 50) */
+  --secondary: var(--color-blue-900);
+  --secondary-foreground: #ffffff;
+  --secondary-hover: var(--color-blue-950);
+  --secondary-subtle: var(--color-blue-50);
+
+  /* Neutral and accent surfaces */
+  --muted: var(--color-zinc-100);
+  --muted-foreground: var(--color-zinc-600);
+  --accent: var(--color-fuchsia-100);
+  --accent-foreground: var(--color-fuchsia-800);
+
+  /* Borders and focus ring: --input uses zinc-500 (4.83:1 on white) for WCAG 1.4.11 3:1 control contrast */
+  --border: var(--color-zinc-200);
+  --input: var(--color-zinc-500);
+  --ring: var(--color-fuchsia-700);
+
+  /* Semantic status tokens (paired foregrounds verified >= 4.5:1) */
+  --destructive: var(--color-red-600);
+  --destructive-foreground: #ffffff;
+  --destructive-hover: var(--color-red-700);
+  --destructive-subtle: var(--color-red-50);
+  --destructive-subtle-foreground: var(--color-red-700);
+
+  --success: var(--color-green-700);
+  --success-foreground: #ffffff;
+  --success-subtle: var(--color-green-50);
+  --success-subtle-foreground: var(--color-green-700);
+
+  --warning: var(--color-amber-800);
+  --warning-foreground: #ffffff;
+  --warning-subtle: var(--color-amber-50);
+  --warning-subtle-foreground: var(--color-amber-800);
+
+  --info: var(--color-blue-700);
+  --info-foreground: #ffffff;
+  --info-subtle: var(--color-blue-50);
+  --info-subtle-foreground: var(--color-blue-700);
+
+  /* Lecturer sidebar tokens */
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--color-zinc-950);
+  --sidebar-accent: var(--color-fuchsia-100);
+  --sidebar-accent-foreground: var(--color-fuchsia-800);
+  --sidebar-border: var(--color-zinc-200);
+  --sidebar-ring: var(--color-fuchsia-700);
+
+  /* Base radius (8px per DESIGN.md) */
+  --radius: 0.5rem;
 }
 
-body {
-  margin: 0;
-  font-family: 'DM Sans Variable', sans-serif;
+@theme inline {
+  --font-sans:
+    'DM Sans Variable', 'DM Sans', ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-subtle: var(--primary-subtle);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-subtle: var(--secondary-subtle);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-subtle-foreground: var(--destructive-subtle-foreground);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-subtle-foreground: var(--success-subtle-foreground);
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-subtle-foreground: var(--info-subtle-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Contain modal overscroll inside native <dialog> overlays */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
