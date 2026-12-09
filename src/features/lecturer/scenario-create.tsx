@@ -32,6 +32,20 @@ import {
   slugifyTitle,
 } from './shared';
 
+export type ScenarioCreateInvalidField = 'title' | 'slug' | 'context';
+
+export function getFirstInvalidField(input: {
+  titleMissing: boolean;
+  slugInvalid: boolean;
+  slugInUse: boolean;
+  contextMissing: boolean;
+}): ScenarioCreateInvalidField | null {
+  if (input.titleMissing) return 'title';
+  if (input.slugInvalid || input.slugInUse) return 'slug';
+  if (input.contextMissing) return 'context';
+  return null;
+}
+
 export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
@@ -132,16 +146,22 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     } else if (slugInUse) {
       setSlugError(copy.scenarioCreate.validationSlugInUse);
     }
-    if (titleMissing) {
+    const firstInvalid = getFirstInvalidField({
+      titleMissing,
+      slugInvalid,
+      slugInUse,
+      contextMissing,
+    });
+    if (firstInvalid === 'title') {
       titleRef.current?.focus();
       return;
     }
-    if (contextMissing) {
-      contextRef.current?.focus();
+    if (firstInvalid === 'slug') {
+      slugRef.current?.focus();
       return;
     }
-    if (slugInvalid || slugInUse) {
-      slugRef.current?.focus();
+    if (firstInvalid === 'context') {
+      contextRef.current?.focus();
       return;
     }
 
