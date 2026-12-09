@@ -908,6 +908,207 @@ describe('assessment and vocabulary integrity', () => {
   });
 });
 
+describe('practice subtype session identity', () => {
+  test('conversation subtype cannot move to another practice session', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activity = await createConversationActivity(sql, scenario.scenarioId);
+    const sourceId = await createConversationSession(sql, {
+      studentId,
+      unitVersionId: unit.unitVersionId,
+      scenarioVersionId: scenario.scenarioVersionId,
+      activityConfigurationVersionId: activity.versionId,
+      aiConfigurationVersionId: activity.aiConfigurationVersionId,
+    });
+
+    let destinationId = '';
+    const error = await rejected(
+      sql.begin(async (tx) => {
+        const [destination] = await tx`
+          INSERT INTO app.practice_sessions
+            (student_id, slug, unit_version_id, scenario_version_id,
+             activity_configuration_version_id, activity_type,
+             ai_configuration_version_id, creation_key)
+          VALUES (
+            ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
+            ${scenario.scenarioVersionId}, ${activity.versionId}, 'conversation',
+            ${activity.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
+          )
+          RETURNING id
+        `;
+        destinationId = destination.id;
+        await tx`
+          UPDATE app.conversation_sessions SET session_id = ${destination.id}
+           WHERE session_id = ${sourceId}
+        `;
+      }),
+    );
+    expect(error.message).toContain('cannot move between practice sessions');
+
+    const [source] = await sql`
+      SELECT count(*)::int AS n FROM app.conversation_sessions
+       WHERE session_id = ${sourceId}
+    `;
+    expect(source.n).toBe(1);
+    const destination = await sql`
+      SELECT 1 FROM app.practice_sessions WHERE id = ${destinationId}
+    `;
+    expect(destination).toHaveLength(0);
+  });
+
+  test('activity subtype cannot move to another practice session', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const activity = await createSealedActivity(
+      sql,
+      scenario.scenarioId,
+      lecturerId,
+    );
+    const [config] = await sql`
+      SELECT ai_configuration_version_id FROM app.activity_configuration_versions
+       WHERE id = ${activity.versionId}
+    `;
+    const sourceId = await sql.begin(async (tx) => {
+      const [row] = await tx`
+        INSERT INTO app.practice_sessions
+          (student_id, slug, unit_version_id, scenario_version_id,
+           activity_configuration_version_id, activity_type,
+           ai_configuration_version_id, creation_key)
+        VALUES (
+          ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
+          ${scenario.scenarioVersionId}, ${activity.versionId}, 'activity',
+          ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
+        )
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.activity_sessions
+          (session_id, configuration_version_id, selection_completed_at)
+        VALUES (${row.id}, ${activity.versionId}, now())
+      `;
+      return row.id;
+    });
+
+    let destinationId = '';
+    const error = await rejected(
+      sql.begin(async (tx) => {
+        const [destination] = await tx`
+          INSERT INTO app.practice_sessions
+            (student_id, slug, unit_version_id, scenario_version_id,
+             activity_configuration_version_id, activity_type,
+             ai_configuration_version_id, creation_key)
+          VALUES (
+            ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
+            ${scenario.scenarioVersionId}, ${activity.versionId}, 'activity',
+            ${config.ai_configuration_version_id}, ${`create-${randomSuffix()}`}
+          )
+          RETURNING id
+        `;
+        destinationId = destination.id;
+        await tx`
+          UPDATE app.activity_sessions SET session_id = ${destination.id}
+           WHERE session_id = ${sourceId}
+        `;
+      }),
+    );
+    expect(error.message).toContain('cannot move between practice sessions');
+
+    const [source] = await sql`
+      SELECT count(*)::int AS n FROM app.activity_sessions
+       WHERE session_id = ${sourceId}
+    `;
+    expect(source.n).toBe(1);
+    const destination = await sql`
+      SELECT 1 FROM app.practice_sessions WHERE id = ${destinationId}
+    `;
+    expect(destination).toHaveLength(0);
+  });
+
+  test('vocab subtype cannot move to another practice session', async () => {
+    const unit = await createSealedUnit(sql);
+    const scenario = await createSealedScenario(sql, unit.unitId);
+    const ai = await createSealedAiBundle(sql, 'vocab_focus');
+    const [activity] = await sql`
+      INSERT INTO app.activity_configurations (scenario_id, activity_type)
+      VALUES (${scenario.scenarioId}, 'vocab_focus') RETURNING id
+    `;
+    const [version] = await sql`
+      INSERT INTO app.activity_configuration_versions
+        (configuration_id, version_no, activity_type, ai_configuration_version_id)
+      VALUES (${activity.id}, 1, 'vocab_focus', ${ai.aiConfigurationVersionId})
+      RETURNING id
+    `;
+    await sql`
+      INSERT INTO app.vocab_configurations (configuration_version_id, item_count)
+      VALUES (${version.id}, 1)
+    `;
+    await sql`
+      UPDATE app.activity_configuration_versions SET sealed_at = now()
+       WHERE id = ${version.id}
+    `;
+    await sql`
+      UPDATE app.activity_configurations
+         SET published_version_id = ${version.id}, enabled = true
+       WHERE id = ${activity.id}
+    `;
+
+    const sourceId = await sql.begin(async (tx) => {
+      const [row] = await tx`
+        INSERT INTO app.practice_sessions
+          (student_id, slug, unit_version_id, scenario_version_id,
+           activity_configuration_version_id, activity_type,
+           ai_configuration_version_id, creation_key)
+        VALUES (
+          ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
+          ${scenario.scenarioVersionId}, ${version.id}, 'vocab_focus',
+          ${ai.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
+        )
+        RETURNING id
+      `;
+      await tx`
+        INSERT INTO app.vocab_sessions
+          (session_id, configuration_version_id, target_item_count)
+        VALUES (${row.id}, ${version.id}, 1)
+      `;
+      return row.id;
+    });
+
+    let destinationId = '';
+    const error = await rejected(
+      sql.begin(async (tx) => {
+        const [destination] = await tx`
+          INSERT INTO app.practice_sessions
+            (student_id, slug, unit_version_id, scenario_version_id,
+             activity_configuration_version_id, activity_type,
+             ai_configuration_version_id, creation_key)
+          VALUES (
+            ${studentId}, ${newSessionSlug()}, ${unit.unitVersionId},
+            ${scenario.scenarioVersionId}, ${version.id}, 'vocab_focus',
+            ${ai.aiConfigurationVersionId}, ${`create-${randomSuffix()}`}
+          )
+          RETURNING id
+        `;
+        destinationId = destination.id;
+        await tx`
+          UPDATE app.vocab_sessions SET session_id = ${destination.id}
+           WHERE session_id = ${sourceId}
+        `;
+      }),
+    );
+    expect(error.message).toContain('cannot move between practice sessions');
+
+    const [source] = await sql`
+      SELECT count(*)::int AS n FROM app.vocab_sessions
+       WHERE session_id = ${sourceId}
+    `;
+    expect(source.n).toBe(1);
+    const destination = await sql`
+      SELECT 1 FROM app.practice_sessions WHERE id = ${destinationId}
+    `;
+    expect(destination).toHaveLength(0);
+  });
+});
+
 describe('canonical opaque slug formats', () => {
   test('accepts canonical user and session slugs', async () => {
     const userSlug = `usr-${'aB3_-'.repeat(6)}`;
