@@ -136,4 +136,8 @@ describe('prototype boundaries', () => {
       }
     }
   });
+  test('student state starts without any lecturer scenario configuration', () => {
+    const state = createPrototypeState();
+    expect(Object.keys(state.lecturerScenarioConfigs)).toHaveLength(0);
+  });
 });

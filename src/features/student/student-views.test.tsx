@@ -4,6 +4,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { ProtectedDashboard } from '@/features/application/protected-dashboard';
 import { StudentDashboard } from '@/features/dashboard';
 import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from '@/features/prototype';
@@ -58,9 +62,16 @@ function renderWithStudentShell(
 ) {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
-      <ProtectedDashboard profile={SYNTHETIC_PROFILE} locale={locale}>
-        {node}
-      </ProtectedDashboard>
+      <PathnameContext.Provider value="/app">
+        <SearchParamsContext.Provider value={new URLSearchParams()}>
+          <ProtectedDashboard
+            profile={SYNTHETIC_PROFILE}
+            preferredLocale={locale}
+          >
+            {node}
+          </ProtectedDashboard>
+        </SearchParamsContext.Provider>
+      </PathnameContext.Provider>
     </AppRouterContext.Provider>,
   );
 }

@@ -2,10 +2,9 @@ import { toSessionSummary } from './adapters';
 import {
   PROTOTYPE_FIXTURES,
   PROTOTYPE_SLUGS,
-  createEmptyLecturerScenarioConfig,
-  createInitialLecturerScenarioConfigs,
   createPrototypeStatistics,
 } from './fixtures';
+import { createEmptyLecturerScenarioConfig } from './lecturer-config';
 import type {
   PrototypeActionFailure,
   PrototypeActionResult,
@@ -315,6 +314,9 @@ export function evaluateScenarioReadiness(
 
 export function createPrototypeState(
   activeUserSlug: string | null = PROTOTYPE_SLUGS.users.student,
+  lecturerScenarioConfigs: Readonly<
+    Record<string, PrototypeLecturerScenarioConfig>
+  > = {},
 ): PrototypeState {
   return {
     activeUserSlug,
@@ -329,7 +331,7 @@ export function createPrototypeState(
     users: [...PROTOTYPE_FIXTURES.users],
     statistics: createPrototypeStatistics(activeUserSlug),
     practice: null,
-    lecturerScenarioConfigs: createInitialLecturerScenarioConfigs(),
+    lecturerScenarioConfigs,
   };
 }
 
@@ -1175,8 +1177,11 @@ export interface PrototypeStore {
 
 export function createPrototypeStore(
   initialUserSlug: string | null = PROTOTYPE_SLUGS.users.student,
+  initialLecturerConfigs: Readonly<
+    Record<string, PrototypeLecturerScenarioConfig>
+  > = {},
 ): PrototypeStore {
-  let state = createPrototypeState(initialUserSlug);
+  let state = createPrototypeState(initialUserSlug, initialLecturerConfigs);
   const listeners = new Set<() => void>();
   return {
     getState: () => state,
