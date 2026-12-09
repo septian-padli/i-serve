@@ -51,6 +51,8 @@ export function UnitCreate() {
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const titleRef = React.useRef<HTMLInputElement>(null);
+  const slugRef = React.useRef<HTMLInputElement>(null);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
 
@@ -113,20 +115,27 @@ export function UnitCreate() {
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
-    let hasError = false;
+    const titleMissing = trimmedTitle.length === 0;
+    const slugInvalid = !isValidContentSlug(trimmedSlug);
+    const slugInUse =
+      !slugInvalid && units.some((unit) => unit.slug === trimmedSlug);
 
-    if (!trimmedTitle) {
+    if (titleMissing) {
       setTitleError(copy.unitCreate.validationTitleRequired);
-      hasError = true;
     }
-    if (!isValidContentSlug(trimmedSlug)) {
+    if (slugInvalid) {
       setSlugError(copy.unitCreate.validationSlugInvalid);
-      hasError = true;
-    } else if (units.some((unit) => unit.slug === trimmedSlug)) {
+    } else if (slugInUse) {
       setSlugError(copy.unitCreate.validationSlugInUse);
-      hasError = true;
     }
-    if (hasError) return;
+    if (titleMissing) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (slugInvalid || slugInUse) {
+      slugRef.current?.focus();
+      return;
+    }
 
     const cleanedObjectives = objectives
       .map((item) => ({ ...item, text: item.text.trim() }))
@@ -189,6 +198,7 @@ export function UnitCreate() {
               {(fieldProps) => (
                 <Input
                   {...fieldProps}
+                  ref={titleRef}
                   value={title}
                   onChange={(event) => handleTitleChange(event.target.value)}
                   placeholder={copy.unitCreate.titlePlaceholder}
@@ -207,6 +217,7 @@ export function UnitCreate() {
               {(fieldProps) => (
                 <Input
                   {...fieldProps}
+                  ref={slugRef}
                   value={slug}
                   onChange={(event) => handleSlugChange(event.target.value)}
                   placeholder={copy.unitCreate.slugPlaceholder}

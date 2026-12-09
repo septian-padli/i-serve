@@ -52,6 +52,9 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [contextError, setContextError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const titleRef = React.useRef<HTMLInputElement>(null);
+  const slugRef = React.useRef<HTMLInputElement>(null);
+  const contextRef = React.useRef<HTMLTextAreaElement>(null);
   const [isDirty, setIsDirty] = React.useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
 
@@ -112,24 +115,35 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
     const trimmedContext = context.trim();
-    let hasError = false;
+    const titleMissing = trimmedTitle.length === 0;
+    const contextMissing = trimmedContext.length === 0;
+    const slugInvalid = !isValidContentSlug(trimmedSlug);
+    const slugInUse =
+      !slugInvalid && allScenarios.some((item) => item.slug === trimmedSlug);
 
-    if (!trimmedTitle) {
+    if (titleMissing) {
       setTitleError(copy.scenarioCreate.validationTitleRequired);
-      hasError = true;
     }
-    if (!trimmedContext) {
+    if (contextMissing) {
       setContextError(copy.scenarioCreate.validationContextRequired);
-      hasError = true;
     }
-    if (!isValidContentSlug(trimmedSlug)) {
+    if (slugInvalid) {
       setSlugError(copy.scenarioCreate.validationSlugInvalid);
-      hasError = true;
-    } else if (allScenarios.some((item) => item.slug === trimmedSlug)) {
+    } else if (slugInUse) {
       setSlugError(copy.scenarioCreate.validationSlugInUse);
-      hasError = true;
     }
-    if (hasError) return;
+    if (titleMissing) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (contextMissing) {
+      contextRef.current?.focus();
+      return;
+    }
+    if (slugInvalid || slugInUse) {
+      slugRef.current?.focus();
+      return;
+    }
 
     const cleanedObjectives = objectives
       .map((item) => ({ ...item, text: item.text.trim() }))
@@ -202,6 +216,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
               {(fieldProps) => (
                 <Input
                   {...fieldProps}
+                  ref={titleRef}
                   value={title}
                   onChange={(event) => handleTitleChange(event.target.value)}
                   placeholder={copy.scenarioCreate.titlePlaceholder}
@@ -220,6 +235,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
               {(fieldProps) => (
                 <Input
                   {...fieldProps}
+                  ref={slugRef}
                   value={slug}
                   onChange={(event) => {
                     setSlugEdited(true);
@@ -262,6 +278,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
               {(fieldProps) => (
                 <Textarea
                   {...fieldProps}
+                  ref={contextRef}
                   rows={4}
                   value={context}
                   onChange={(event) => {

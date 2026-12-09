@@ -11,6 +11,7 @@ import {
   TableRow,
 } from '@tiptap/extension-table';
 import {
+  AlertCircle,
   Bold,
   Code,
   Heading2,
@@ -34,7 +35,6 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextContent } from './rich-text-content';
@@ -381,7 +381,7 @@ function EditorToolbar({
         className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
       >
         <ToolbarButton
-          label={`${copy.blockTypes.paragraph} 1`}
+          label={copy.blockTypes.paragraph}
           active={state?.paragraph}
           disabled={disabled}
           onClick={() => run((chain) => chain.setParagraph().run())}
@@ -389,7 +389,7 @@ function EditorToolbar({
           <Pilcrow className="size-4" aria-hidden="true" />
         </ToolbarButton>
         <ToolbarButton
-          label={copy.blockTypes.heading}
+          label={`${copy.blockTypes.heading} 2`}
           active={state?.heading2}
           disabled={disabled}
           onClick={() =>
@@ -533,6 +533,11 @@ export function RichTextEditor({
 }: RichTextEditorProps) {
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
+  const labelId = `${fieldId}-label`;
+  const descriptionId = description ? `${fieldId}-description` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const describedBy =
+    [descriptionId, errorId].filter(Boolean).join(' ') || undefined;
   const uiCopy = getUiCopy(locale);
   const copy = uiCopy.patterns.richText;
   const onChangeRef = React.useRef(onChange);
@@ -593,7 +598,6 @@ export function RichTextEditor({
             'rich-text-prose min-h-40 rounded-md border border-input bg-card px-3 py-2 text-base focus:outline-none',
             disabled ? 'bg-muted text-muted-foreground' : '',
           ),
-          'aria-label': label,
         },
       },
       onUpdate: ({ editor: current }) => {
@@ -608,6 +612,23 @@ export function RichTextEditor({
     }
     editor.setEditable(!disabled);
   }, [editor, disabled]);
+  React.useEffect(() => {
+    if (!editor) {
+      return;
+    }
+    const dom = editor.view.dom;
+    dom.setAttribute('aria-labelledby', labelId);
+    if (describedBy) {
+      dom.setAttribute('aria-describedby', describedBy);
+    } else {
+      dom.removeAttribute('aria-describedby');
+    }
+    if (error) {
+      dom.setAttribute('aria-invalid', 'true');
+    } else {
+      dom.removeAttribute('aria-invalid');
+    }
+  }, [editor, labelId, describedBy, error]);
   React.useEffect(() => {
     if (!editor) {
       return;
@@ -672,180 +693,206 @@ export function RichTextEditor({
       .run();
     setImageOpen(false);
   };
+  const focusEditor = () => {
+    if (disabled) {
+      return;
+    }
+    setActiveTab('edit');
+    window.requestAnimationFrame(() => {
+      editor?.commands.focus();
+    });
+  };
   return (
-    <FormField
-      id={fieldId}
-      label={label}
-      required={required}
-      requiredText={uiCopy.actions.requiredIndicator}
-      description={description}
-      error={error}
-      className={className}
-    >
-      {(fieldProps) => (
-        <>
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <Label
+        id={labelId}
+        className={disabled ? undefined : 'cursor-pointer'}
+        required={required}
+        requiredText={uiCopy.actions.requiredIndicator}
+        onClick={focusEditor}
+      >
+        {label}
+      </Label>
+      <>
+        <div
+          className={cn(
+            'space-y-3 rounded-lg border bg-card p-3 sm:p-4',
+            error ? 'border-destructive' : 'border-input',
+          )}
+        >
           <div
-            id={fieldProps.id}
-            aria-describedby={fieldProps['aria-describedby']}
-            aria-invalid={fieldProps['aria-invalid']}
-            className={cn(
-              'space-y-3 rounded-lg border bg-card p-3 sm:p-4',
-              error ? 'border-destructive' : 'border-input',
-            )}
+            role="group"
+            aria-label={label}
+            className="flex flex-wrap items-center gap-1 rounded-md bg-muted p-1"
           >
-            <div
-              role="tablist"
-              aria-label={label}
-              className="flex flex-wrap items-center gap-1 rounded-md bg-muted p-1"
+            <Button
+              type="button"
+              size="sm"
+              variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
+              aria-pressed={activeTab === 'edit'}
+              onClick={() => setActiveTab('edit')}
             >
-              <Button
-                type="button"
-                size="sm"
-                variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
-                aria-pressed={activeTab === 'edit'}
-                onClick={() => setActiveTab('edit')}
-              >
-                {copy.editTab}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={activeTab === 'preview' ? 'secondary' : 'ghost'}
-                aria-pressed={activeTab === 'preview'}
-                onClick={() => setActiveTab('preview')}
-              >
-                {copy.previewTab}
-              </Button>
-            </div>
-            <div hidden={activeTab !== 'edit'} className="space-y-2">
-              {editor ? (
-                <>
-                  <EditorToolbar
-                    editor={editor}
-                    disabled={disabled}
-                    locale={locale}
-                    onLink={openLinkDialog}
-                    onImage={openImageDialog}
-                  />
-                  <EditorContent editor={editor} />
-                </>
-              ) : null}
-            </div>
-            <div hidden={activeTab !== 'preview'}>
-              <RichTextContent
-                document={value}
-                locale={locale}
-                resolveAssetUrl={resolveAssetUrl ?? undefined}
-                className="mx-auto"
-              />
-            </div>
+              {copy.editTab}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={activeTab === 'preview' ? 'secondary' : 'ghost'}
+              aria-pressed={activeTab === 'preview'}
+              onClick={() => setActiveTab('preview')}
+            >
+              {copy.previewTab}
+            </Button>
           </div>
-          <Dialog
-            open={linkOpen}
-            onOpenChange={setLinkOpen}
-            title={copy.linkUrlLabel}
-            closeLabel={copy.cancelLabel}
-            footer={
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setLinkOpen(false)}
-                >
-                  {copy.cancelLabel}
-                </Button>
-                <Button
-                  type="button"
-                  disabled={!isSafeHttpsHref(linkInput)}
-                  onClick={applyLink}
-                >
-                  {copy.applyLabel}
-                </Button>
-              </div>
-            }
-          >
+          <div hidden={activeTab !== 'edit'} className="space-y-2">
+            {editor ? (
+              <>
+                <EditorToolbar
+                  editor={editor}
+                  disabled={disabled}
+                  locale={locale}
+                  onLink={openLinkDialog}
+                  onImage={openImageDialog}
+                />
+                <EditorContent
+                  editor={editor}
+                  className="rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
+                />
+              </>
+            ) : null}
+          </div>
+          <div hidden={activeTab !== 'preview'}>
+            <RichTextContent
+              document={value}
+              locale={locale}
+              resolveAssetUrl={resolveAssetUrl ?? undefined}
+              className="mx-auto"
+            />
+          </div>
+        </div>
+        <Dialog
+          open={linkOpen}
+          onOpenChange={setLinkOpen}
+          title={copy.linkUrlLabel}
+          closeLabel={copy.cancelLabel}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLinkOpen(false)}
+              >
+                {copy.cancelLabel}
+              </Button>
+              <Button
+                type="button"
+                disabled={!isSafeHttpsHref(linkInput)}
+                onClick={applyLink}
+              >
+                {copy.applyLabel}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldId}-link`}>{copy.linkUrlLabel}</Label>
+            <Input
+              id={`${fieldId}-link`}
+              value={linkInput}
+              inputMode="url"
+              placeholder={copy.linkUrlPlaceholder}
+              aria-invalid={linkError ? true : undefined}
+              onChange={(event) => setLinkInput(event.target.value)}
+            />
+            {linkError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {linkError}
+              </p>
+            ) : null}
+          </div>
+        </Dialog>
+        <Dialog
+          open={imageOpen}
+          onOpenChange={setImageOpen}
+          title={copy.blockTypes.image}
+          closeLabel={copy.cancelLabel}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setImageOpen(false)}
+              >
+                {copy.cancelLabel}
+              </Button>
+              <Button
+                type="button"
+                disabled={Boolean(imageError) || imageAlt.trim().length === 0}
+                onClick={insertImage}
+              >
+                {copy.insertLabel}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor={`${fieldId}-link`}>{copy.linkUrlLabel}</Label>
+              <Label htmlFor={`${fieldId}-image-asset`}>
+                {copy.imageAssetLabel}
+              </Label>
               <Input
-                id={`${fieldId}-link`}
-                value={linkInput}
-                inputMode="url"
-                placeholder={copy.linkUrlPlaceholder}
-                aria-invalid={linkError ? true : undefined}
-                onChange={(event) => setLinkInput(event.target.value)}
+                id={`${fieldId}-image-asset`}
+                value={imageAssetId}
+                aria-invalid={imageError ? true : undefined}
+                onChange={(event) => setImageAssetId(event.target.value)}
               />
-              {linkError ? (
+              {imageError ? (
                 <p role="alert" className="text-sm text-destructive">
-                  {linkError}
+                  {imageError}
                 </p>
               ) : null}
             </div>
-          </Dialog>
-          <Dialog
-            open={imageOpen}
-            onOpenChange={setImageOpen}
-            title={copy.blockTypes.image}
-            closeLabel={copy.cancelLabel}
-            footer={
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setImageOpen(false)}
-                >
-                  {copy.cancelLabel}
-                </Button>
-                <Button
-                  type="button"
-                  disabled={Boolean(imageError) || imageAlt.trim().length === 0}
-                  onClick={insertImage}
-                >
-                  {copy.insertLabel}
-                </Button>
-              </div>
-            }
-          >
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor={`${fieldId}-image-asset`}>
-                  {copy.imageAssetLabel}
-                </Label>
-                <Input
-                  id={`${fieldId}-image-asset`}
-                  value={imageAssetId}
-                  aria-invalid={imageError ? true : undefined}
-                  onChange={(event) => setImageAssetId(event.target.value)}
-                />
-                {imageError ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {imageError}
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${fieldId}-image-alt`}>
-                  {copy.imageAltLabel}
-                </Label>
-                <Input
-                  id={`${fieldId}-image-alt`}
-                  value={imageAlt}
-                  onChange={(event) => setImageAlt(event.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${fieldId}-image-title`}>
-                  {copy.imageTitleLabel}
-                </Label>
-                <Input
-                  id={`${fieldId}-image-title`}
-                  value={imageTitle}
-                  onChange={(event) => setImageTitle(event.target.value)}
-                />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${fieldId}-image-alt`}>
+                {copy.imageAltLabel}
+              </Label>
+              <Input
+                id={`${fieldId}-image-alt`}
+                value={imageAlt}
+                onChange={(event) => setImageAlt(event.target.value)}
+              />
             </div>
-          </Dialog>
-        </>
-      )}
-    </FormField>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${fieldId}-image-title`}>
+                {copy.imageTitleLabel}
+              </Label>
+              <Input
+                id={`${fieldId}-image-title`}
+                value={imageTitle}
+                onChange={(event) => setImageTitle(event.target.value)}
+              />
+            </div>
+          </div>
+        </Dialog>
+      </>
+      {description ? (
+        <p
+          id={descriptionId}
+          className="text-xs leading-relaxed text-muted-foreground"
+        >
+          {description}
+        </p>
+      ) : null}
+      {error ? (
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-start gap-1.5 text-sm font-medium text-destructive-subtle-foreground"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+    </div>
   );
 }
