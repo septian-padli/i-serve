@@ -45,8 +45,8 @@ The following register records all 26 system architecture answers from 2026-12-0
 | SYS-17 | Rich text | Tiptap | INTERNAL |
 | SYS-18 | Internationalization | Library and locale persistence undecided | OPEN |
 | SYS-19 | Deployment | Docker Compose | INTERNAL |
-| SYS-20 | Ingress | Reverse proxy selection undecided | OPEN |
-| SYS-21 | Cloudflare DNS | Proxied versus DNS-only undecided | OPEN |
+| SYS-20 | Ingress | Caddy (Docker Compose container, `/opt/iserve/proxy`) | INTERNAL |
+| SYS-21 | Cloudflare DNS | Proxied (orange cloud); origin-cert/client-IP trust hardening required before production | INTERNAL |
 | SYS-22 | CI/CD | GitHub Actions | INTERNAL |
 | SYS-23 | Environments | Local development; isolated staging and production on one VPS | INTERNAL |
 | SYS-24 | Backup | Encrypted database backups to R2; tested restores | INTERNAL |
@@ -57,12 +57,12 @@ Use Bun for execution as well as dependency management. Pin compatible dependenc
 
 ## 3. Logical Architecture and Runtime Topology
 
-**INTERNAL** architecture: a modular monolith with one repository and shared domain code. A dedicated realtime gateway and durable background processing are selected. The exact process/container layout below is PROPOSED; the ingress product and audio storage implementation remain OPEN. All application entry points target Bun, subject to the compatibility gates in §10.
+**INTERNAL** architecture: a modular monolith with one repository and shared domain code. A dedicated realtime gateway and durable background processing are selected. The exact process/container layout below is PROPOSED; ingress is Caddy (ADR-032, SYS-20/21). Temporary audio storage implementation remains OPEN. All application entry points target Bun, subject to the compatibility gates in §10.
 
 ```mermaid
 flowchart TD
-    B[Student / Lecturer browser] --> D[Cloudflare DNS - proxy mode OPEN]
-    D --> P[HTTPS ingress - product OPEN]
+    B[Student / Lecturer browser] --> D[Cloudflare DNS - proxied]
+    D --> P[Caddy HTTPS ingress]
     subgraph VPS[Single VPS - proposed runtime boundaries]
         P -->|HTTPS pages and API| W[Next.js web and Better Auth]
         P -->|WSS| G[Realtime gateway]
@@ -164,7 +164,8 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 ## 9. Security, Reliability and Operational Boundaries
 
 - One VPS is a single point of failure: isolate database and internal process ports, terminate TLS at the selected ingress, restrict SSH and administrative access, use scoped service credentials and resource limits. If Cloudflare proxy is enabled, verify TLS, WebSocket upgrade/timeout and origin protection; edge restarts may disconnect WebSockets [R7]. No extra Cloudflare compute service is assumed.
-- Docker Compose is selected. Proposed service layout: `proxy`, `app`, `realtime`, `worker`, `db`, with private networking and persistent DB volumes. Reverse proxy product remains OPEN (Caddy or Nginx are candidates only). Local development is separate; staging and production are isolated on the same VPS with separate data, auth secrets, OAuth configuration, queue namespaces, storage access and provider usage accounting. DB instance sharing versus separate containers, domains, resource allocation and rollout policy remain OPEN. Keep provider keys server-side and separate least-privilege R2 credentials by use.
+- Docker Compose is selected. Proposed service layout: `proxy` (Caddy, ADR-032), `app`, `realtime`, `worker`, `db`, with private networking and persistent DB volumes. Local development is separate; staging and production are isolated on the same VPS with separate data, auth secrets, OAuth configuration, queue namespaces, storage access and provider usage accounting. DB instance sharing versus separate containers, domains, resource allocation and rollout policy remain OPEN. Keep provider keys server-side and separate least-privilege R2 credentials by use.
+- Cloudflare is proxied (SYS-21). The ingress must trust forwarded client-IP headers only from Cloudflare source ranges (or an equivalent verified source) and overwrite/sanitize client-supplied values before rate limiting/auth decisions (see §6). Use Full (Strict) TLS with Cloudflare Origin Certificate (or equivalent) before production traffic; restrict direct origin access where practical. WebSocket upgrade/timeout and origin protection must be verified.
 - Use Pino for structured redacted logging; proposed controls include request/session/job correlation, health/readiness checks and usage metrics by provider/activity. Measure p95 voice and assessment latency, reconnect failures, queue age, disk/buffer limits, DB pool contention and usage/cost; exact targets and budget caps follow PoC. Avoid caching authenticated pages, protected results or signed asset responses in shared caches.
 - Encrypted database backups to restricted R2 storage and restore testing are selected; proposed operational controls include migration/rollback procedures, graceful draining and recovery for interrupted sessions; define RPO/RTO and backup retention in DEPLOYMENT.md. Exclude temporary audio and unapproved evidence from backups. GitHub Actions is selected for CI/CD; specific triggers, approvals, credentials, image distribution and deployment workflow remain OPEN.
 - VPS specifications are OPEN; no sizing commitment is made. External inference does not require an inference GPU on the VPS. Benchmark representative concurrency, simultaneous audio sessions, assessment jobs and VPS memory/disk pressure before fixing sizing. Single-VPS capacity and client account access remain unresolved.
@@ -195,7 +196,7 @@ Documentation review (2026-12-08), not a runtime test. The selected stack is pla
 | API and realtime | INTERNAL baseline in [api-spec.yaml](api-spec.yaml) and [contracts/README.md](contracts/README.md); OPEN: exact Better Auth managed wire contract, audio codecs, media limits, timeouts and PoC-dependent recovery details. |
 | Storage | OPEN: temporary audio storage (SYS-12), TTL, deletion, consent, transcript retention and approved evidence (O-07/08/12). |
 | Frontend | OPEN: i18n library (SYS-18), locale persistence, editor format/extensions, cache/store conventions and exact accessibility/browser checks. |
-| Infrastructure | OPEN: reverse proxy (SYS-20), Cloudflare proxy/TLS mode (SYS-21), VPS spec, environment domains, container layout, secrets, backup schedule/RPO/RTO and resource budgets (O-10/11). |
+| Infrastructure | INTERNAL: reverse proxy Caddy container + Cloudflare proxied mode (SYS-20/21, ADR-032). OPEN: VPS provider spec confirmation, environment domains, Cloudflare Origin Certificate/authenticated origin pulls, client-IP trust hardening, container layout, secrets, backup schedule/RPO/RTO and resource budgets (O-10/11). |
 | Quality | OPEN: unit/integration testing framework (SYS-26), exact versions/auxiliary tools, workload, performance targets and CI job definitions. Playwright (E2E), ESLint/Prettier (CODING_STANDARDS.md CS-01), risk-based coverage, mocked AI routine tests and controlled real-provider tests (TEST_STRATEGY.md TS-02–06) are INTERNAL. |
 | AI processing | OPEN: Azure modes and locale, recording modes, Activity Azure timing, Vocab audio path, exact models and SDKs, limits and reference audio availability/playback; AI_ARCHITECTURE.md governs the full register. |
 | Academic | BLOCKED: final Conversation calibration, Activity and Vocab rubrics, approved scoring/evidence sufficiency, retries, thresholds and progression. Researcher approval for replay, text visibility, transcript display, incomplete/resume policies and Vocab reference audio is still required (O-01–08/12). |
