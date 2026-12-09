@@ -13,7 +13,21 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:generate": "bun --bun drizzle-kit generate",
+    "db:migrate": "bun scripts/database/migrate.ts",
+    "db:seed": "bun scripts/database/seed.ts",
+    "db:test": "bun test tests/database",
+    "contracts:bundle": "bun scripts/contracts/bundle.ts",
+    "contracts:bundle:write": "bun scripts/contracts/bundle.ts --write",
+    "contracts:check": "bun scripts/contracts/check.ts",
+    "contracts:fixtures": "bun scripts/contracts/fixtures.ts",
+    "contracts:parity": "bun scripts/contracts/parity.ts",
+    "contracts:types": "bun scripts/contracts/types.ts",
+    "contracts:types:write": "bun scripts/contracts/types.ts --write",
+    "contracts:lint": "bun scripts/contracts/lint.ts",
+    "contracts:test": "bun test tests/contracts",
+    "contracts:verify": "bun scripts/contracts/check.ts && bun scripts/contracts/fixtures.ts && bun scripts/contracts/parity.ts && bun scripts/contracts/types.ts && bun scripts/contracts/lint.ts"
   },
   "dependencies": {
     "next": "16.5.1",

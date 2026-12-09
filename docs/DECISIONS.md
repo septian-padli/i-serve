@@ -217,6 +217,14 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Consequences:** Deferral is non-blocking for basic scaffolding only; `docs/AI_EVALUATION.md` remains mandatory before final academic validation, calibration and acceptance, and `docs/DEPLOYMENT.md` remains mandatory before staging or production deployment. Privacy controls and real-participant restrictions remain in full force during development and PoC.
 - **References:** [contracts/README.md](contracts/README.md) (`API-06`), [contracts/realtime/conversation.yaml](contracts/realtime/conversation.yaml), [AI_EVALUATION.md](AI_EVALUATION.md), [DEPLOYMENT.md](DEPLOYMENT.md); ADR-002, ADR-023.
 
+### ADR-031 — Development Authentication Session Baseline (`INTERNAL`)
+- **Date / owner:** 2026-12-09; project lead approval during application foundation implementation.
+- **Context:** O-09 leaves session policy open; the local foundation needs a concrete policy for real database-backed authentication tests.
+- **Decision:** For development only, retain Better Auth 1.7.30 defaults: sessions expire after seven days and become eligible for refresh after twenty-four hours. Disable cookie session caching; validate sessions and application profile role/status against PostgreSQL on protected requests.
+- **Rationale:** Use the pinned library's supported behavior without inventing a production security policy or allowing cached account status to bypass authorization.
+- **Consequences:** Production session policy remains `OPEN`. Google OAuth, password-reset email and Lecturer invitations remain unavailable until the required credentials, delivery transport and O-09 policies are approved. These capabilities must not report simulated success.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §6, [REQUIREMENTS.md](REQUIREMENTS.md) FR-102–106 / O-09; ADR-022.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.

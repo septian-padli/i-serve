@@ -139,6 +139,7 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 - Enforce session validity, active account status, role and ownership in services and each protected HTTP/action/WS boundary. Students only access their own sessions/results; authorized Lecturers monitor all Students in pilot scope. Protect drafts and private question references/rubrics.
 - `PROPOSED`: secure HttpOnly cookies, appropriate SameSite and Secure settings, trusted origins, CSRF protection, rate limiting and session revocation. For gateway access, verify the session at upgrade or use a short-lived, session-bound connection ticket; validate Origin, ownership, expiry and replay protections. Recheck permissions during long-lived sessions and close revoked connections. Exact handshake is OPEN.
 - Google OAuth configuration, linking, verification policy, invitation expiry/single-use mechanics, account status transitions, reset/session duration and email delivery require decisions (O-09). Do not assume Better Auth supplies the email transport or solves resource authorization automatically.
+- Development foundation only: use Better Auth 1.7.30's seven-day session expiry and twenty-four-hour refresh eligibility, with cookie session caching disabled and database-backed session/profile authorization (ADR-031). Production session policy remains OPEN.
 
 ## 7. Persistence, Storage and Dataflow
 
