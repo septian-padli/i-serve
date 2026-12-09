@@ -54,7 +54,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     hero: {
       moduleLabel: 'Beyond the Menu · English for Hospitality',
       title: 'Speaking practice for restaurant and food service English',
-      lead: 'A bilingual learning web application supporting doctoral research on English for Hospitality. Students practice realistic restaurant service conversations, spoken responses, and pronunciation outside instructor-led classes.',
+      lead: 'A bilingual web application being built for doctoral research on English for Hospitality. This foundation provides account access and sample dashboards. The speaking activities described below are planned and are not available yet.',
       primaryCta: 'Register as Student',
       secondaryCta: 'Sign in',
       bilingualNote:
@@ -147,7 +147,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     hero: {
       moduleLabel: 'Beyond the Menu · English for Hospitality',
       title: 'Latihan berbicara bahasa Inggris untuk layanan restoran dan F&B',
-      lead: 'Aplikasi web pembelajaran dwibahasa yang mendukung penelitian doktoral English for Hospitality. Mahasiswa berlatih percakapan layanan restoran, respons lisan, dan pelafalan secara mandiri di luar kelas.',
+      lead: 'Aplikasi web dwibahasa yang sedang dikembangkan untuk penelitian doktoral English for Hospitality. Fondasi ini menyediakan akses akun dan dasbor contoh. Aktivitas berbicara di bawah masih direncanakan dan belum tersedia.',
       primaryCta: 'Daftar sebagai Mahasiswa',
       secondaryCta: 'Masuk',
       bilingualNote:

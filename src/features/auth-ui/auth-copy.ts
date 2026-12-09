@@ -98,7 +98,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     register: {
       title: 'Create Student account',
       description:
-        'Register for immediate Student access to Beyond the Menu speaking activities.',
+        'Register for Student access to the foundation dashboard. Speaking activities are not available yet.',
       studentOnlyNotice:
         'Public registration creates a Student account only. Lecturer privileges cannot be requested during sign-up.',
       nameLabel: 'Full name',
@@ -159,7 +159,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     register: {
       title: 'Buat akun Mahasiswa',
       description:
-        'Daftar untuk langsung mengakses aktivitas berbicara Beyond the Menu sebagai Mahasiswa.',
+        'Daftar untuk mengakses dasbor fondasi sebagai Mahasiswa. Aktivitas berbicara belum tersedia.',
       studentOnlyNotice:
         'Registrasi publik hanya membuat akun Mahasiswa. Hak akses Dosen tidak dapat dipilih melalui pendaftaran ini.',
       nameLabel: 'Nama lengkap',
