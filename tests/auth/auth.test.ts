@@ -57,13 +57,19 @@ function cookieHeader(response: Response): string {
 async function callAuth(
   path: string,
   method: 'GET' | 'POST',
-  init: { body?: unknown; cookie?: string; origin?: string } = {},
+  init: {
+    body?: unknown;
+    cookie?: string;
+    origin?: string;
+    forwardedFor?: string;
+  } = {},
 ): Promise<Response> {
   const request = new Request(`${BASE_URL}/api/auth${path}`, {
     method,
     headers: {
       origin: init.origin ?? BASE_URL,
       ...(init.cookie ? { cookie: init.cookie } : {}),
+      ...(init.forwardedFor ? { 'x-forwarded-for': init.forwardedFor } : {}),
       ...(init.body ? { 'content-type': 'application/json' } : {}),
     },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
@@ -219,6 +225,96 @@ describe('student registration and canonical profile', () => {
       .from(schema.userProfiles)
       .where(eq(schema.userProfiles.authUserId, users[0].id));
     expect(profilesForUser).toHaveLength(1);
+  });
+
+  test('rejects a blank name before user creation', async () => {
+    const email = `blank-name.${Date.now()}@example.test`;
+    const response = await callAuth('/sign-up/email', 'POST', {
+      body: {
+        email,
+        password,
+        name: '   ',
+      },
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('INVALID_NAME');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('rejects a malformed image before user creation', async () => {
+    const email = `bad-image.${Date.now()}@example.test`;
+    const response = await callAuth('/sign-up/email', 'POST', {
+      body: {
+        email,
+        password,
+        name: 'Bad Image Student',
+        image: 'not-a-uri',
+      },
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('INVALID_IMAGE');
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('rejects a malformed image in a form-encoded sign-up', async () => {
+    const email = `bad-form-image.${Date.now()}@example.test`;
+    const request = new Request(`${BASE_URL}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: {
+        origin: BASE_URL,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        email,
+        password,
+        name: 'Form Image Student',
+        image: 'not-a-uri',
+      }),
+    });
+    const response = await authRoute.POST(request);
+    expect(response.status).toBe(400);
+
+    const db = auth.getAuthDb();
+    const users = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    expect(users).toHaveLength(0);
+  });
+
+  test('accepts a valid optional image and preserves it in Profile', async () => {
+    const email = `image.${Date.now()}@example.test`;
+    const image = 'https://example.test/avatar.png';
+    const response = await callAuth('/sign-up/email', 'POST', {
+      body: {
+        email,
+        password,
+        name: 'Image Student',
+        image,
+      },
+    });
+    expect(response.status).toBe(200);
+    const cookie = cookieHeader(response);
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const profileResponse = await callMe(cookie);
+    expect(profileResponse.status).toBe(200);
+    const profile = profileSchema.parse(await profileResponse.json());
+    expect(profile.image).toBe(image);
   });
 
   test('serves canonical Profile with no-store, request id and strong ETag', async () => {
@@ -451,6 +547,16 @@ describe('restricted Lecturer bootstrap', () => {
 
     const lecturerEmail = (fulfilled[0] as PromiseFulfilledResult<Profile>)
       .value.email;
+    const [lecturerUser] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, lecturerEmail));
+    const bootstrapSessions = await db
+      .select()
+      .from(schema.authSessions)
+      .where(eq(schema.authSessions.userId, lecturerUser.id));
+    expect(bootstrapSessions).toHaveLength(0);
+
     const { cookie } = await signInWithApi(
       lecturerEmail,
       lecturerEmail.includes('.a.')
@@ -465,13 +571,30 @@ describe('restricted Lecturer bootstrap', () => {
 });
 
 describe('rate limiting boundary', () => {
-  test('returns 429 after the configured /ok limit in development', async () => {
-    const first = await callAuth('/ok', 'GET');
-    const second = await callAuth('/ok', 'GET');
-    const third = await callAuth('/ok', 'GET');
+  test('ignores forwarded headers and keeps the shared bucket bounded', async () => {
+    expect(
+      auth.getAuth().options.advanced?.ipAddress?.ipAddressHeaders,
+    ).toEqual([]);
+
+    const first = await callAuth('/ok', 'GET', {
+      forwardedFor: '198.51.100.10',
+    });
+    const second = await callAuth('/ok', 'GET', {
+      forwardedFor: '198.51.100.10',
+    });
+    const exhausted = await callAuth('/ok', 'GET', {
+      forwardedFor: '198.51.100.10',
+    });
+    const switched = await callAuth('/ok', 'GET', {
+      forwardedFor: '198.51.100.11',
+    });
+    const noHeader = await callAuth('/ok', 'GET');
+
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
-    expect(third.status).toBe(429);
+    expect(exhausted.status).toBe(429);
+    expect(switched.status).toBe(429);
+    expect(noHeader.status).toBe(429);
   });
 });
 

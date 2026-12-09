@@ -64,6 +64,10 @@ function createAuth(): AuthService {
       // Better Auth skips origin checks when NODE_ENV=test; keep them active.
       disableOriginCheck: false,
       disableCSRFCheck: false,
+      // Next Route Handlers expose no peer-socket API. Until trusted ingress is
+      // approved, ignore every client-supplied forwarded header and keep the
+      // deliberately coarse shared per-path limiter.
+      ipAddress: { ipAddressHeaders: [] },
       useSecureCookies: secureCookies,
       defaultCookieAttributes: {
         httpOnly: true,

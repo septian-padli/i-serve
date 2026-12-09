@@ -1,15 +1,101 @@
+import { profileSchema } from '../../contracts/dto/profile';
 import { getAuth } from './index';
-import { problemResponse } from './problem';
+import { problemResponse, requestIdFrom } from './problem';
 
 const ALLOWED_GET: Record<string, true> = {
   '/ok': true,
   '/get-session': true,
 };
+const SIGN_UP_PATH = '/sign-up/email';
 const ALLOWED_POST: Record<string, true> = {
   '/sign-up/email': true,
   '/sign-in/email': true,
   '/sign-out': true,
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function readSignUpBody(
+  request: Request,
+): Promise<Record<string, unknown> | null> {
+  const mediaType = request.headers
+    .get('content-type')
+    ?.split(';', 1)[0]
+    .trim()
+    .toLowerCase();
+
+  try {
+    if (mediaType === 'application/json') {
+      const body = await request.clone().json();
+      return isRecord(body) ? body : null;
+    }
+    if (mediaType === 'application/x-www-form-urlencoded') {
+      const body = await request.clone().text();
+      return Object.fromEntries(new URLSearchParams(body));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function authValidationError(
+  request: Request,
+  code: 'INVALID_NAME' | 'INVALID_IMAGE',
+  message: string,
+): Response {
+  return Response.json(
+    { message, code },
+    {
+      status: 400,
+      headers: {
+        'cache-control': 'no-store',
+        'x-request-id': requestIdFrom(request),
+      },
+    },
+  );
+}
+
+/**
+ * The native sign-up schema accepts any string for `name` and `image`, while
+ * the canonical Profile requires a non-empty name and a valid URI image.
+ * Reject incompatible values before Better Auth creates the user, preserving
+ * the native client error shape.
+ */
+function validateSignUpBody(
+  request: Request,
+  body: Record<string, unknown>,
+): Response | null {
+  const name = body.name;
+  if (
+    typeof name !== 'string' ||
+    !profileSchema.shape.name.safeParse(name.trim()).success
+  ) {
+    return authValidationError(
+      request,
+      'INVALID_NAME',
+      'Name is required and must not be blank',
+    );
+  }
+
+  if ('image' in body && body.image !== undefined) {
+    const image = body.image;
+    if (
+      typeof image !== 'string' ||
+      !profileSchema.shape.image.safeParse(image).success
+    ) {
+      return authValidationError(
+        request,
+        'INVALID_IMAGE',
+        'Image must be a valid URI',
+      );
+    }
+  }
+
+  return null;
+}
 
 function authPath(request: Request): string {
   const pathname = new URL(request.url).pathname;
@@ -40,6 +126,14 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       'PERMISSION_DENIED',
       'Authentication endpoint is not enabled',
     );
+  }
+
+  if (method === 'POST' && path === SIGN_UP_PATH) {
+    const body = await readSignUpBody(request);
+    if (body) {
+      const invalid = validateSignUpBody(request, body);
+      if (invalid) return invalid;
+    }
   }
 
   return getAuth().handler(request);
