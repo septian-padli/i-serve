@@ -2,8 +2,11 @@
 
 import {
   AuthShell,
+  ForgotPasswordForm,
+  InvitePanel,
   LoginForm,
   RegisterForm,
+  ResetPasswordForm,
   type LoginFormValues,
   type RegisterFormValues,
 } from '@/features/auth-ui';
@@ -12,13 +15,33 @@ import type { UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
 import { localeHref } from './locale';
 
-export function AuthPage({
-  locale,
-  mode,
-}: {
+export type AuthPageMode =
+  'login' | 'register' | 'forgot-password' | 'reset-password' | 'invite';
+
+export interface AuthPageProps {
   locale: UiLocale;
-  mode: 'login' | 'register';
-}) {
+  mode: AuthPageMode;
+  token?: string | null;
+}
+
+const FLOW_PATHS: Record<AuthPageMode, string> = {
+  login: '/login',
+  register: '/register',
+  'forgot-password': '/forgot-password',
+  'reset-password': '/reset-password',
+  invite: '/invite',
+};
+
+function flowHref(
+  mode: AuthPageMode,
+  locale: UiLocale,
+  token?: string | null,
+): string {
+  const base = localeHref(FLOW_PATHS[mode], locale);
+  return token ? `${base}&token=${encodeURIComponent(token)}` : base;
+}
+
+export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
   async function submit(values: LoginFormValues | RegisterFormValues) {
     const response = await fetch(
       `/api/auth/${mode === 'register' ? 'sign-up/email' : 'sign-in/email'}`,
@@ -28,6 +51,7 @@ export function AuthPage({
         body: JSON.stringify(values),
       },
     );
+
     if (!response.ok) {
       throw new Error(
         locale === 'id'
@@ -39,6 +63,7 @@ export function AuthPage({
             : 'Unable to register. Check your details or use another email address.',
       );
     }
+
     const current = await fetch('/api/v1/me', { cache: 'no-store' });
     if (!current.ok) {
       throw new Error(
@@ -47,6 +72,7 @@ export function AuthPage({
           : 'Account access is unavailable. Try signing in again.',
       );
     }
+
     const profile = profileSchema.parse(await current.json());
     window.location.assign(
       localeHref(profile.role === 'lecturer' ? '/admin' : '/app', locale),
@@ -57,7 +83,7 @@ export function AuthPage({
     <AuthShell
       locale={locale}
       homeHref={localeHref('/', locale)}
-      localeHrefBuilder={(next) => localeHref(`/${mode}`, next)}
+      localeHrefBuilder={(next) => flowHref(mode, next, token)}
     >
       <DocumentLanguage locale={locale} />
       {mode === 'login' ? (
@@ -65,12 +91,34 @@ export function AuthPage({
           locale={locale}
           onSubmit={submit}
           registerHref={localeHref('/register', locale)}
+          forgotPasswordHref={localeHref('/forgot-password', locale)}
+          inviteHref={localeHref('/invite', locale)}
         />
-      ) : (
+      ) : mode === 'register' ? (
         <RegisterForm
           locale={locale}
           onSubmit={submit}
           loginHref={localeHref('/login', locale)}
+          inviteHref={localeHref('/invite', locale)}
+        />
+      ) : mode === 'forgot-password' ? (
+        <ForgotPasswordForm
+          locale={locale}
+          loginHref={localeHref('/login', locale)}
+        />
+      ) : mode === 'reset-password' ? (
+        <ResetPasswordForm
+          locale={locale}
+          token={token}
+          loginHref={localeHref('/login', locale)}
+          forgotPasswordHref={localeHref('/forgot-password', locale)}
+        />
+      ) : (
+        <InvitePanel
+          locale={locale}
+          token={token}
+          loginHref={localeHref('/login', locale)}
+          homeHref={localeHref('/', locale)}
         />
       )}
     </AuthShell>
