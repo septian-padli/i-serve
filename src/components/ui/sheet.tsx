@@ -27,6 +27,7 @@ export function Sheet({
   children,
 }: SheetProps) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = React.useRef(false);
   const titleId = React.useId();
   const descriptionId = React.useId();
 
@@ -47,21 +48,37 @@ export function Sheet({
     onOpenChange(false);
   };
 
-  // Fallback click-outside detection using bounding rect for browsers without closedby="any"
-  const handleDialogClick = (event: React.MouseEvent<HTMLDialogElement>) => {
+  const isPointerOutside = (
+    event: React.PointerEvent<HTMLDialogElement>,
+    dialog: HTMLDialogElement,
+  ) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDialogElement>) => {
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      pressedOutsideRef.current = false;
+      return;
+    }
+    pressedOutsideRef.current = isPointerOutside(event, dialog);
+  };
+
+  const handlePointerUp = (event: React.PointerEvent<HTMLDialogElement>) => {
     const dialog = dialogRef.current;
     if (!dialog) {
       return;
     }
-    const rect = dialog.getBoundingClientRect();
-    const clickedOutside =
-      event.clientX < rect.left ||
-      event.clientX > rect.right ||
-      event.clientY < rect.top ||
-      event.clientY > rect.bottom;
-    if (clickedOutside) {
+    if (pressedOutsideRef.current && isPointerOutside(event, dialog)) {
       dialog.close();
     }
+    pressedOutsideRef.current = false;
   };
 
   return (
@@ -71,7 +88,8 @@ export function Sheet({
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
       onCancel={handleClose}
-      onClick={handleDialogClick}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
       className={cn(
         'fixed inset-y-0 m-0 hidden h-dvh max-h-dvh w-[min(20rem,88vw)] flex-col border-border bg-card text-card-foreground shadow-lg open:flex',
         'backdrop:bg-zinc-950/45',
@@ -106,7 +124,9 @@ export function Sheet({
           <X className="size-5" aria-hidden="true" />
         </Button>
       </div>
-      <div className="flex-1 overflow-y-auto p-4">{children}</div>
+      <div className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        {children}
+      </div>
     </dialog>
   );
 }

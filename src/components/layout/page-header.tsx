@@ -1,6 +1,6 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { BreadcrumbItem } from '@/lib/ui/types';
 
@@ -9,6 +9,8 @@ export interface PageHeaderProps {
   description?: string;
   breadcrumbs?: readonly BreadcrumbItem[];
   breadcrumbLabel?: string;
+  backLink?: { label: string; href: string };
+  status?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
 }
@@ -18,6 +20,8 @@ export function PageHeader({
   description,
   breadcrumbs,
   breadcrumbLabel = 'Breadcrumb',
+  backLink,
+  status,
   actions,
   className,
 }: PageHeaderProps) {
@@ -28,7 +32,19 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-2">
+        {backLink ? (
+          <div>
+            <Link
+              href={backLink.href}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+            >
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+              <span>{backLink.label}</span>
+            </Link>
+          </div>
+        ) : null}
+
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <nav aria-label={breadcrumbLabel}>
             <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -48,7 +64,7 @@ export function PageHeader({
                     {crumb.href && !isLast ? (
                       <Link
                         href={crumb.href}
-                        className="rounded-sm py-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="inline-flex min-h-8 items-center rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {crumb.label}
                       </Link>
@@ -66,9 +82,14 @@ export function PageHeader({
             </ol>
           </nav>
         ) : null}
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {title}
-        </h1>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {title}
+          </h1>
+          {status}
+        </div>
+
         {description ? (
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
             {description}
