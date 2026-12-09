@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { requireRole } from '@/infrastructure/auth/guard';
 import { ProtectedDashboard } from './protected-dashboard';
 import { DocumentLanguage } from './document-language';
@@ -9,9 +10,11 @@ import { localeHref, resolveLocale, type PageSearchParams } from './locale';
 export async function ProtectedPage({
   role,
   searchParams,
+  children,
 }: {
   role: 'student' | 'lecturer';
   searchParams: PageSearchParams;
+  children?: ReactNode;
 }) {
   const params = await searchParams;
   const result = await requireRole(await headers(), [role]);
@@ -53,6 +56,8 @@ export async function ProtectedPage({
     );
   }
   return (
-    <ProtectedDashboard profile={result.identity.profile} locale={locale} />
+    <ProtectedDashboard profile={result.identity.profile} locale={locale}>
+      {children}
+    </ProtectedDashboard>
   );
 }
