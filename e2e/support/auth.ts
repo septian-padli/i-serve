@@ -56,11 +56,11 @@ export async function registerStudent(
   await page.getByRole('textbox', { name: NAME_FIELD }).fill(name);
   await page.getByRole('textbox', { name: EMAIL_FIELD }).fill(email);
   await page.getByRole('textbox', { name: PASSWORD_FIELD }).fill(password);
-  await page
-    .getByRole('button', {
-      name: /create student account|buat akun mahasiswa/i,
-    })
-    .click();
+  await submitAuth(
+    page,
+    /create student account|buat akun mahasiswa/i,
+    '/api/auth/sign-up/email',
+  );
   await expect(page).toHaveURL(/\/app(\?|$)/);
 }
 
