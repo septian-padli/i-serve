@@ -255,6 +255,44 @@
   color: var(--primary-hover);
 }
 
+.rich-text-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.rich-text-prose th,
+.rich-text-prose td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-text-prose th {
+  background-color: var(--muted);
+  font-weight: 600;
+}
+
+.rich-text-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.rich-text-prose .ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.rich-text-prose.ProseMirror {
+  max-width: none;
+}
+
+.rich-text-prose p:empty {
+  min-height: 1.5em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

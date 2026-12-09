@@ -185,6 +185,18 @@ export interface UiDictionary {
       imageAltLabel: string;
       imageTitleLabel: string;
       fallbackNotice: string;
+      applyLabel: string;
+      cancelLabel: string;
+      insertLabel: string;
+      removeLabel: string;
+      invalidAssetIdError: string;
+      tableActions: {
+        addRow: string;
+        addColumn: string;
+        deleteRow: string;
+        deleteColumn: string;
+        deleteTable: string;
+      };
     };
   };
 }
@@ -377,6 +389,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         imageTitleLabel: 'Caption or title (optional)',
         fallbackNotice:
           'Structured block editor active (outputs canonical RichTextNode JSON; full Tiptap WYSIWYG pending package integration).',
+        applyLabel: 'Apply',
+        cancelLabel: 'Cancel',
+        insertLabel: 'Insert',
+        removeLabel: 'Remove link',
+        invalidAssetIdError: 'Asset ID must be a valid UUID.',
+        tableActions: {
+          addRow: 'Add row',
+          addColumn: 'Add column',
+          deleteRow: 'Delete row',
+          deleteColumn: 'Delete column',
+          deleteTable: 'Delete table',
+        },
       },
     },
   },
@@ -568,6 +592,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         imageTitleLabel: 'Keterangan gambar (opsional)',
         fallbackNotice:
           'Editor blok terstruktur aktif (menghasilkan JSON RichTextNode kanonis; Tiptap WYSIWYG penuh menunggu integrasi paket).',
+        applyLabel: 'Terapkan',
+        cancelLabel: 'Batal',
+        insertLabel: 'Sisipkan',
+        removeLabel: 'Hapus tautan',
+        invalidAssetIdError: 'ID aset harus berupa UUID yang valid.',
+        tableActions: {
+          addRow: 'Tambah baris',
+          addColumn: 'Tambah kolom',
+          deleteRow: 'Hapus baris',
+          deleteColumn: 'Hapus kolom',
+          deleteTable: 'Hapus tabel',
+        },
       },
     },
   },

@@ -18,7 +18,18 @@ export {
   createSyntheticLecturerDashboardFixture,
   createSyntheticStudentDashboardFixture,
 } from './synthetic-fixtures';
-export { getDashboardCopy, type DashboardCopy } from './dashboard-copy';
+export {
+  getDashboardCommonCopy,
+  type DashboardCommonCopy,
+} from './dashboard-copy';
+export {
+  getStudentDashboardCopy,
+  type StudentDashboardCopy,
+} from './student-dashboard-copy';
+export {
+  getLecturerDashboardCopy,
+  type LecturerDashboardCopy,
+} from './lecturer-dashboard-copy';
 export {
   SYNTHETIC_FIXTURE_SOURCE,
   toUiIdentity,

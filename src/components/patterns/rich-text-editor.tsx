@@ -1,45 +1,50 @@
 'use client';
-
 import * as React from 'react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import type { ChainedCommands, Editor, JSONContent } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
 import {
-  ArrowDown,
-  ArrowUp,
+  Table,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from '@tiptap/extension-table';
+import {
   Bold,
   Code,
-  Heading,
+  Heading2,
+  Heading3,
   ImagePlus,
   Italic,
+  Link2,
+  Link2Off,
   List,
   ListOrdered,
   Minus,
   Pilcrow,
   Quote,
+  Rows3,
   Strikethrough,
   Table2,
-  Trash2,
   Underline,
 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { RichTextContent } from './rich-text-content';
 import {
-  createEmptyMaterialDocument,
-  extractPlainText,
   isSafeHttpsHref,
   type RichTextDocument,
   type RichTextMark,
   type RichTextMarkType,
   type RichTextNode,
 } from './rich-text-types';
-import { Tabs } from './tabs';
 
 export interface RichTextEditorProps {
   id?: string;
@@ -55,193 +60,464 @@ export interface RichTextEditorProps {
   className?: string;
 }
 
-type EditableBlockKind =
-  | 'paragraph'
-  | 'heading'
-  | 'bulletList'
-  | 'orderedList'
-  | 'blockquote'
-  | 'table'
-  | 'image'
-  | 'horizontalRule';
+const TRANSPARENT_IMAGE =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_MARKS: Readonly<Partial<Record<RichTextMarkType, true>>> = {
+  bold: true,
+  italic: true,
+  underline: true,
+  strike: true,
+  code: true,
+  link: true,
+};
+const NODE_ATTR_KEYS: Readonly<Record<string, readonly string[]>> = {
+  heading: ['level'],
+  orderedList: ['start'],
+  image: ['assetId', 'alt', 'title'],
+  tableCell: ['colspan', 'rowspan', 'colwidth'],
+  tableHeader: ['colspan', 'rowspan', 'colwidth'],
+};
 
-function createSampleUuidV7(seed: number): string {
-  const hex = seed.toString(16).padStart(12, '0').slice(-12);
-  return `0195a000-0000-7000-8000-${hex}`;
-}
-
-function makeInlineNode(
-  text: string,
-  marks: readonly RichTextMark[],
-): RichTextNode[] {
-  if (!text && marks.length === 0) {
-    return [];
-  }
-  return [
-    {
-      type: 'text',
-      text,
-      ...(marks.length > 0 ? { marks: [...marks] } : {}),
-    },
-  ];
-}
-
-function getInlineMarks(node: RichTextNode): RichTextMark[] {
-  const firstText = node.content?.find((child) => child.type === 'text');
-  return firstText?.marks ? [...firstText.marks] : [];
-}
-
-function getListLines(node: RichTextNode): string[] {
-  if (!node.content || node.content.length === 0) {
-    return [''];
-  }
-  return node.content.map((item) => extractPlainText(item));
-}
-
-function buildListNode(
-  kind: 'bulletList' | 'orderedList',
-  rawText: string,
-): RichTextNode {
-  const lines = rawText.split('\n');
-  return {
-    type: kind,
-    ...(kind === 'orderedList' ? { attrs: { start: 1 } } : {}),
-    content: lines.map((line) => ({
-      type: 'listItem',
-      content: [
-        {
-          type: 'paragraph',
-          content: line ? [{ type: 'text', text: line }] : [],
-        },
-      ],
-    })),
-  };
-}
-
-function getTableParts(node: RichTextNode): {
-  headersText: string;
-  rowsText: string;
-} {
-  const rows = node.content ?? [];
-  const headerCells = (rows[0]?.content ?? []).map((cell) =>
-    extractPlainText(cell).trim(),
-  );
-  const bodyRows = rows
-    .slice(1)
-    .map((row) =>
-      (row.content ?? [])
-        .map((cell) => extractPlainText(cell).trim())
-        .join(', '),
-    );
-  return {
-    headersText: headerCells.join(', '),
-    rowsText: bodyRows.join('\n'),
-  };
-}
-
-function buildTableNode(headersText: string, rowsText: string): RichTextNode {
-  const headers = headersText
-    .split(',')
-    .map((cell) => cell.trim())
-    .filter(
-      (cell, idx, arr) => cell.length > 0 || arr.length === 1 || idx === 0,
-    );
-
-  const columnCount = Math.max(1, headers.length);
-  const headerRow: RichTextNode = {
-    type: 'tableRow',
-    content: Array.from({ length: columnCount }, (_, idx) => ({
-      type: 'tableHeader',
-      content: [
-        {
-          type: 'paragraph',
-          content: headers[idx] ? [{ type: 'text', text: headers[idx] }] : [],
-        },
-      ],
-    })),
-  };
-
-  const bodyLines = rowsText
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-
-  const bodyRows: RichTextNode[] = bodyLines.map((line) => {
-    const cells = line.split(',').map((cell) => cell.trim());
+const ImageAsset = Image.extend({
+  addAttributes() {
     return {
-      type: 'tableRow',
-      content: Array.from({ length: columnCount }, (_, idx) => ({
-        type: 'tableCell',
-        content: [
-          {
-            type: 'paragraph',
-            content: cells[idx] ? [{ type: 'text', text: cells[idx] }] : [],
-          },
-        ],
-      })),
+      ...this.parent?.(),
+      assetId: { default: null },
     };
-  });
+  },
+}).configure({ inline: false, allowBase64: true });
 
+function canonicalMarks(
+  marks: JSONContent['marks'],
+): RichTextMark[] | undefined {
+  if (!marks || marks.length === 0) {
+    return undefined;
+  }
+  const result: RichTextMark[] = [];
+  for (const mark of marks) {
+    const type = mark.type as RichTextMarkType;
+    if (ALLOWED_MARKS[type] !== true) {
+      continue;
+    }
+    if (type === 'link') {
+      const attrs = mark.attrs as { href?: unknown } | undefined;
+      if (typeof attrs?.href === 'string' && isSafeHttpsHref(attrs.href)) {
+        result.push({ type, attrs: { href: attrs.href } });
+      }
+      continue;
+    }
+    result.push({ type });
+  }
+  return result.length > 0 ? result : undefined;
+}
+
+function canonicalAttrs(node: JSONContent): RichTextNode['attrs'] | undefined {
+  const keys = NODE_ATTR_KEYS[node.type ?? ''] ?? [];
+  const source = node.attrs ?? {};
+  const result: Record<string, unknown> = {};
+  for (const key of keys) {
+    const value = source[key];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (key === 'colwidth' && !Array.isArray(value)) {
+      continue;
+    }
+    result[key] = value;
+  }
+  return Object.keys(result).length > 0
+    ? (result as RichTextNode['attrs'])
+    : undefined;
+}
+
+function canonicalNode(node: JSONContent): RichTextNode | null {
+  if (node.type === 'text') {
+    const text = node.text ?? '';
+    if (text.length === 0) {
+      return null;
+    }
+    const marks = canonicalMarks(node.marks);
+    return marks ? { type: 'text', text, marks } : { type: 'text', text };
+  }
+  if (node.type === 'hardBreak') {
+    return { type: 'hardBreak' };
+  }
+  if (node.type === 'horizontalRule') {
+    return { type: 'horizontalRule' };
+  }
+  if (node.type === 'image') {
+    const attrs = canonicalAttrs(node);
+    const assetId = attrs?.assetId;
+    if (typeof assetId !== 'string' || !UUID_PATTERN.test(assetId)) {
+      return null;
+    }
+    const safeAttrs: NonNullable<RichTextNode['attrs']> = { assetId };
+    if (typeof attrs?.alt === 'string' && attrs.alt.length > 0) {
+      safeAttrs.alt = attrs.alt;
+    }
+    if (typeof attrs?.title === 'string' && attrs.title.length > 0) {
+      safeAttrs.title = attrs.title;
+    }
+    return { type: 'image', attrs: safeAttrs };
+  }
+  if (
+    node.type !== 'paragraph' &&
+    node.type !== 'heading' &&
+    node.type !== 'bulletList' &&
+    node.type !== 'orderedList' &&
+    node.type !== 'listItem' &&
+    node.type !== 'blockquote' &&
+    node.type !== 'table' &&
+    node.type !== 'tableRow' &&
+    node.type !== 'tableCell' &&
+    node.type !== 'tableHeader'
+  ) {
+    return null;
+  }
+  const attrs = canonicalAttrs(node);
+  const content = (node.content ?? [])
+    .map(canonicalNode)
+    .filter((child): child is RichTextNode => child !== null);
+  const result = { type: node.type } as RichTextNode;
+  if (attrs) {
+    result.attrs = attrs;
+  }
+  if (content.length > 0) {
+    result.content = content;
+  }
+  return result;
+}
+
+function toCanonicalDocument(json: JSONContent): RichTextDocument {
+  const content = (json.content ?? [])
+    .map(canonicalNode)
+    .filter((node): node is RichTextNode => node !== null);
   return {
-    type: 'table',
-    content: [headerRow, ...bodyRows],
+    type: 'doc',
+    content: content.length > 0 ? content : [{ type: 'paragraph' }],
   };
 }
 
-function createDefaultBlock(
-  kind: EditableBlockKind,
-  indexHint: number,
-): RichTextNode {
-  switch (kind) {
-    case 'paragraph':
-      return { type: 'paragraph', content: [{ type: 'text', text: '' }] };
-    case 'heading':
-      return {
-        type: 'heading',
-        attrs: { level: 2 },
-        content: [{ type: 'text', text: '' }],
-      };
-    case 'bulletList':
-      return buildListNode('bulletList', '');
-    case 'orderedList':
-      return buildListNode('orderedList', '');
-    case 'blockquote':
-      return {
-        type: 'blockquote',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: '' }] }],
-      };
-    case 'table':
-      return buildTableNode('Column 1, Column 2', 'Sample A, Sample B');
-    case 'image':
+function toEditorContent(
+  document: RichTextDocument,
+  resolveAssetUrl: ((assetId: string) => string | null) | undefined,
+): JSONContent {
+  const mapNode = (node: RichTextNode): JSONContent => {
+    if (node.type === 'image') {
+      const assetId = node.attrs?.assetId ?? '';
+      const src = assetId ? resolveAssetUrl?.(assetId) : null;
       return {
         type: 'image',
         attrs: {
-          assetId: createSampleUuidV7(indexHint + 1),
-          alt: '',
-          title: '',
+          ...node.attrs,
+          src: src && src.length > 0 ? src : TRANSPARENT_IMAGE,
         },
       };
-    case 'horizontalRule':
-      return { type: 'horizontalRule' };
-  }
+    }
+    return {
+      type: node.type,
+      attrs: node.attrs,
+      marks: node.marks,
+      text: node.text,
+      content: node.content?.map(mapNode),
+    };
+  };
+  return {
+    type: 'doc',
+    content: document.content.map(mapNode),
+  };
 }
 
-const SIMPLE_MARK_ITEMS: readonly {
-  type: Exclude<RichTextMarkType, 'link'>;
-  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-}[] = [
-  { type: 'bold', icon: Bold },
-  { type: 'italic', icon: Italic },
-  { type: 'underline', icon: Underline },
-  { type: 'strike', icon: Strikethrough },
-  { type: 'code', icon: Code },
-];
+function normalizeDocument(
+  document: RichTextDocument,
+  resolveAssetUrl: ((assetId: string) => string | null) | undefined,
+): RichTextDocument {
+  const source =
+    document.content.length > 0
+      ? document
+      : { type: 'doc' as const, content: [{ type: 'paragraph' as const }] };
+  return toCanonicalDocument(toEditorContent(source, resolveAssetUrl));
+}
 
-/**
- * Accessible structured block rich-text editor producing canonical Material /
- * RichTextNode JSON with https-only link sanitization and live preview.
- * Serves as the compliant non-Tiptap fallback until I1 integrates @tiptap/react.
- */
+function ToolbarButton({
+  label,
+  active = false,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={active ? 'secondary' : 'ghost'}
+      size="sm"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className="size-9 p-0"
+    >
+      {children}
+    </Button>
+  );
+}
+
+function EditorToolbar({
+  editor,
+  disabled,
+  locale,
+  onLink,
+  onImage,
+}: {
+  editor: Editor;
+  disabled: boolean;
+  locale: UiLocale;
+  onLink: () => void;
+  onImage: () => void;
+}) {
+  const copy = getUiCopy(locale).patterns.richText;
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current
+        ? {
+            bold: current.isActive('bold'),
+            italic: current.isActive('italic'),
+            underline: current.isActive('underline'),
+            strike: current.isActive('strike'),
+            code: current.isActive('code'),
+            link: current.isActive('link'),
+            heading2: current.isActive('heading', { level: 2 }),
+            heading3: current.isActive('heading', { level: 3 }),
+            paragraph: current.isActive('paragraph'),
+            bulletList: current.isActive('bulletList'),
+            orderedList: current.isActive('orderedList'),
+            blockquote: current.isActive('blockquote'),
+            table: current.isActive('table'),
+          }
+        : null,
+  });
+  const run = (command: (chain: ChainedCommands) => void) => {
+    command(editor.chain().focus());
+  };
+  return (
+    <div className="space-y-2">
+      <div
+        role="toolbar"
+        aria-label={copy.marksLabel}
+        aria-orientation="horizontal"
+        className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+      >
+        <ToolbarButton
+          label={copy.marks.bold}
+          active={state?.bold}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleBold().run())}
+        >
+          <Bold className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.marks.italic}
+          active={state?.italic}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleItalic().run())}
+        >
+          <Italic className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.marks.underline}
+          active={state?.underline}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleUnderline().run())}
+        >
+          <Underline className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.marks.strike}
+          active={state?.strike}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleStrike().run())}
+        >
+          <Strikethrough className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.marks.code}
+          active={state?.code}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleCode().run())}
+        >
+          <Code className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+        <ToolbarButton
+          label={copy.linkUrlLabel}
+          active={state?.link}
+          disabled={disabled}
+          onClick={onLink}
+        >
+          <Link2 className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.removeLabel}
+          disabled={disabled || !state?.link}
+          onClick={() => run((chain) => chain.unsetLink().run())}
+        >
+          <Link2Off className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+      </div>
+      <div
+        role="toolbar"
+        aria-label={copy.blockTypes.heading}
+        aria-orientation="horizontal"
+        className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+      >
+        <ToolbarButton
+          label={`${copy.blockTypes.paragraph} 1`}
+          active={state?.paragraph}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.setParagraph().run())}
+        >
+          <Pilcrow className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.heading}
+          active={state?.heading2}
+          disabled={disabled}
+          onClick={() =>
+            run((chain) => chain.toggleHeading({ level: 2 }).run())
+          }
+        >
+          <Heading2 className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={`${copy.blockTypes.heading} 3`}
+          active={state?.heading3}
+          disabled={disabled}
+          onClick={() =>
+            run((chain) => chain.toggleHeading({ level: 3 }).run())
+          }
+        >
+          <Heading3 className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.bulletList}
+          active={state?.bulletList}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleBulletList().run())}
+        >
+          <List className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.orderedList}
+          active={state?.orderedList}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleOrderedList().run())}
+        >
+          <ListOrdered className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.blockquote}
+          active={state?.blockquote}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.toggleBlockquote().run())}
+        >
+          <Quote className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.horizontalRule}
+          disabled={disabled}
+          onClick={() => run((chain) => chain.setHorizontalRule().run())}
+        >
+          <Minus className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+        <ToolbarButton
+          label={copy.blockTypes.table}
+          active={state?.table}
+          disabled={disabled}
+          onClick={() =>
+            run((chain) =>
+              chain
+                .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+                .run(),
+            )
+          }
+        >
+          <Table2 className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={copy.blockTypes.image}
+          disabled={disabled}
+          onClick={onImage}
+        >
+          <ImagePlus className="size-4" aria-hidden="true" />
+        </ToolbarButton>
+      </div>
+      {state?.table ? (
+        <div
+          role="toolbar"
+          aria-label={copy.blockTypes.table}
+          aria-orientation="horizontal"
+          className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+        >
+          <ToolbarButton
+            label={copy.tableActions.addRow}
+            disabled={disabled}
+            onClick={() => run((chain) => chain.addRowAfter().run())}
+          >
+            <Rows3 className="size-4" aria-hidden="true" />
+          </ToolbarButton>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => run((chain) => chain.addColumnAfter().run())}
+          >
+            {copy.tableActions.addColumn}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => run((chain) => chain.deleteRow().run())}
+          >
+            {copy.tableActions.deleteRow}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => run((chain) => chain.deleteColumn().run())}
+          >
+            {copy.tableActions.deleteColumn}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => run((chain) => chain.deleteTable().run())}
+          >
+            {copy.tableActions.deleteTable}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function RichTextEditor({
   id,
   label,
@@ -259,73 +535,143 @@ export function RichTextEditor({
   const fieldId = id ?? generatedId;
   const uiCopy = getUiCopy(locale);
   const copy = uiCopy.patterns.richText;
-
-  const doc = value?.content?.length ? value : createEmptyMaterialDocument();
-  const blocks = doc.content;
-
-  const updateBlocks = (nextBlocks: RichTextNode[]) => {
-    onChange({
-      type: 'doc',
-      content: nextBlocks,
-    });
-  };
-
-  const updateBlockAt = (index: number, nextNode: RichTextNode) => {
-    const next = [...blocks];
-    next[index] = nextNode;
-    updateBlocks(next);
-  };
-
-  const moveBlock = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
-    if (target < 0 || target >= blocks.length) {
+  const onChangeRef = React.useRef(onChange);
+  const resolveAssetUrlRef = React.useRef(resolveAssetUrl);
+  React.useEffect(() => {
+    onChangeRef.current = onChange;
+    resolveAssetUrlRef.current = resolveAssetUrl;
+  });
+  const [initialDocument] = React.useState(() =>
+    normalizeDocument(value, resolveAssetUrl),
+  );
+  const [activeTab, setActiveTab] = React.useState<'edit' | 'preview'>('edit');
+  const [linkOpen, setLinkOpen] = React.useState(false);
+  const [linkInput, setLinkInput] = React.useState('');
+  const [imageOpen, setImageOpen] = React.useState(false);
+  const [imageAssetId, setImageAssetId] = React.useState('');
+  const [imageAlt, setImageAlt] = React.useState('');
+  const [imageTitle, setImageTitle] = React.useState('');
+  const linkError =
+    linkInput.trim().length > 0 && !isSafeHttpsHref(linkInput)
+      ? copy.invalidHttpsError
+      : null;
+  const imageError =
+    imageAssetId.trim().length > 0 && !UUID_PATTERN.test(imageAssetId.trim())
+      ? copy.invalidAssetIdError
+      : null;
+  const editor = useEditor(
+    {
+      immediatelyRender: false,
+      editable: !disabled,
+      extensions: [
+        StarterKit.configure({
+          codeBlock: false,
+          heading: { levels: [2, 3] },
+          link: {
+            openOnClick: false,
+            autolink: true,
+            linkOnPaste: true,
+            protocols: ['https'],
+            defaultProtocol: 'https',
+            isAllowedUri: (url) => isSafeHttpsHref(url),
+            HTMLAttributes: {
+              rel: 'noopener noreferrer',
+              target: '_blank',
+            },
+          },
+        }),
+        ImageAsset,
+        Table.configure({ resizable: false }),
+        TableRow,
+        TableHeader,
+        TableCell,
+      ],
+      content: toEditorContent(initialDocument, resolveAssetUrl),
+      editorProps: {
+        attributes: {
+          class: cn(
+            'rich-text-prose min-h-40 rounded-md border border-input bg-card px-3 py-2 text-base focus:outline-none',
+            disabled ? 'bg-muted text-muted-foreground' : '',
+          ),
+          'aria-label': label,
+        },
+      },
+      onUpdate: ({ editor: current }) => {
+        onChangeRef.current(toCanonicalDocument(current.getJSON()));
+      },
+    },
+    [],
+  );
+  React.useEffect(() => {
+    if (!editor) {
       return;
     }
-    const next = [...blocks];
-    const current = next[index];
-    const swapped = next[target];
-    if (!current || !swapped) {
+    editor.setEditable(!disabled);
+  }, [editor, disabled]);
+  React.useEffect(() => {
+    if (!editor) {
       return;
     }
-    next[index] = swapped;
-    next[target] = current;
-    updateBlocks(next);
+    const normalized = normalizeDocument(value, resolveAssetUrlRef.current);
+    const current = toCanonicalDocument(editor.getJSON() as JSONContent);
+    if (JSON.stringify(current) !== JSON.stringify(normalized)) {
+      editor.commands.setContent(
+        toEditorContent(normalized, resolveAssetUrlRef.current),
+        { emitUpdate: false },
+      );
+    }
+  }, [editor, value]);
+  const openLinkDialog = () => {
+    if (!editor) {
+      return;
+    }
+    const href = editor.getAttributes('link').href;
+    setLinkInput(typeof href === 'string' ? href : '');
+    setLinkOpen(true);
   };
-
-  const removeBlock = (index: number) => {
-    const next = blocks.filter((_, idx) => idx !== index);
-    updateBlocks(
-      next.length > 0 ? next : createEmptyMaterialDocument().content,
+  const applyLink = () => {
+    if (!editor || !isSafeHttpsHref(linkInput)) {
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .extendMarkRange('link')
+      .setLink({ href: linkInput.trim() })
+      .run();
+    setLinkOpen(false);
+  };
+  const openImageDialog = () => {
+    setImageAssetId(
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : '00000000-0000-4000-8000-000000000000',
     );
+    setImageAlt('');
+    setImageTitle('');
+    setImageOpen(true);
   };
-
-  const addBlock = (kind: EditableBlockKind) => {
-    updateBlocks([...blocks, createDefaultBlock(kind, blocks.length + 1)]);
+  const insertImage = () => {
+    if (!editor || imageError) {
+      return;
+    }
+    const assetId = imageAssetId.trim();
+    const resolved = assetId ? resolveAssetUrlRef.current?.(assetId) : null;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'image',
+        attrs: {
+          assetId,
+          src: resolved && resolved.length > 0 ? resolved : TRANSPARENT_IMAGE,
+          alt: imageAlt.trim() || null,
+          title: imageTitle.trim() || null,
+        },
+      })
+      .run();
+    setImageOpen(false);
   };
-
-  const addButtons: readonly {
-    kind: EditableBlockKind;
-    label: string;
-    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  }[] = [
-    { kind: 'paragraph', label: copy.blockTypes.paragraph, icon: Pilcrow },
-    { kind: 'heading', label: copy.blockTypes.heading, icon: Heading },
-    { kind: 'bulletList', label: copy.blockTypes.bulletList, icon: List },
-    {
-      kind: 'orderedList',
-      label: copy.blockTypes.orderedList,
-      icon: ListOrdered,
-    },
-    { kind: 'blockquote', label: copy.blockTypes.blockquote, icon: Quote },
-    { kind: 'table', label: copy.blockTypes.table, icon: Table2 },
-    { kind: 'image', label: copy.blockTypes.image, icon: ImagePlus },
-    {
-      kind: 'horizontalRule',
-      label: copy.blockTypes.horizontalRule,
-      icon: Minus,
-    },
-  ];
-
   return (
     <FormField
       id={fieldId}
@@ -337,514 +683,172 @@ export function RichTextEditor({
       className={className}
     >
       {(fieldProps) => (
-        <div
-          id={fieldProps.id}
-          aria-describedby={fieldProps['aria-describedby']}
-          aria-invalid={fieldProps['aria-invalid']}
-          className={cn(
-            'rounded-lg border bg-card p-3 sm:p-4',
-            error ? 'border-destructive' : 'border-input',
-          )}
-        >
-          <Tabs
-            ariaLabel={label}
-            defaultValue="edit"
-            items={[
-              {
-                id: 'edit',
-                label: copy.editTab,
-                content: (
-                  <div className="space-y-4">
-                    <Alert variant="info" className="py-2.5 text-xs">
-                      {copy.fallbackNotice}
-                    </Alert>
-
-                    <div className="space-y-3">
-                      {blocks.map((block, index) => {
-                        const blockTypeLabel =
-                          block.type in copy.blockTypes
-                            ? copy.blockTypes[
-                                block.type as keyof typeof copy.blockTypes
-                              ]
-                            : block.type;
-                        const blockInputId = `${fieldId}-block-${index}`;
-
-                        return (
-                          <div
-                            key={`${block.type}-${index}`}
-                            className="space-y-3 rounded-md border border-border bg-background p-3"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-                              <span className="text-xs font-semibold text-secondary">
-                                #{index + 1} {blockTypeLabel}
-                              </span>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={disabled || index === 0}
-                                  aria-label={`${copy.moveUp} #${index + 1}`}
-                                  onClick={() => moveBlock(index, -1)}
-                                >
-                                  <ArrowUp
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={
-                                    disabled || index === blocks.length - 1
-                                  }
-                                  aria-label={`${copy.moveDown} #${index + 1}`}
-                                  onClick={() => moveBlock(index, 1)}
-                                >
-                                  <ArrowDown
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={disabled}
-                                  aria-label={`${copy.removeBlock} #${index + 1}`}
-                                  onClick={() => removeBlock(index)}
-                                >
-                                  <Trash2
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                </Button>
-                              </div>
-                            </div>
-
-                            {block.type === 'paragraph' ||
-                            block.type === 'heading' ? (
-                              <InlineBlockEditor
-                                inputId={blockInputId}
-                                block={block}
-                                disabled={disabled}
-                                locale={locale}
-                                onChange={(nextNode) =>
-                                  updateBlockAt(index, nextNode)
-                                }
-                              />
-                            ) : null}
-
-                            {block.type === 'bulletList' ||
-                            block.type === 'orderedList' ? (
-                              <div className="space-y-1.5">
-                                <Label
-                                  htmlFor={blockInputId}
-                                  className="text-xs"
-                                >
-                                  {copy.blockContentLabel}
-                                </Label>
-                                <Textarea
-                                  id={blockInputId}
-                                  disabled={disabled}
-                                  rows={3}
-                                  value={getListLines(block).join('\n')}
-                                  onChange={(event) =>
-                                    updateBlockAt(
-                                      index,
-                                      buildListNode(
-                                        block.type as
-                                          'bulletList' | 'orderedList',
-                                        event.target.value,
-                                      ),
-                                    )
-                                  }
-                                />
-                                <p className="text-xs text-muted-foreground">
-                                  {copy.listItemsHelper}
-                                </p>
-                              </div>
-                            ) : null}
-
-                            {block.type === 'blockquote' ? (
-                              <div className="space-y-1.5">
-                                <Label
-                                  htmlFor={blockInputId}
-                                  className="text-xs"
-                                >
-                                  {copy.blockContentLabel}
-                                </Label>
-                                <Textarea
-                                  id={blockInputId}
-                                  disabled={disabled}
-                                  rows={2}
-                                  value={extractPlainText(block)}
-                                  onChange={(event) =>
-                                    updateBlockAt(index, {
-                                      type: 'blockquote',
-                                      content: [
-                                        {
-                                          type: 'paragraph',
-                                          content: event.target.value
-                                            ? [
-                                                {
-                                                  type: 'text',
-                                                  text: event.target.value,
-                                                },
-                                              ]
-                                            : [],
-                                        },
-                                      ],
-                                    })
-                                  }
-                                />
-                              </div>
-                            ) : null}
-
-                            {block.type === 'table' ? (
-                              <TableBlockEditor
-                                inputId={blockInputId}
-                                block={block}
-                                disabled={disabled}
-                                locale={locale}
-                                onChange={(nextNode) =>
-                                  updateBlockAt(index, nextNode)
-                                }
-                              />
-                            ) : null}
-
-                            {block.type === 'image' ? (
-                              <ImageBlockEditor
-                                inputId={blockInputId}
-                                block={block}
-                                disabled={disabled}
-                                locale={locale}
-                                onChange={(nextNode) =>
-                                  updateBlockAt(index, nextNode)
-                                }
-                              />
-                            ) : null}
-
-                            {block.type === 'horizontalRule' ? (
-                              <hr className="border-t border-border" />
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="space-y-2 border-t border-border pt-3">
-                      <p className="text-xs font-semibold text-muted-foreground">
-                        {copy.addBlockLabel}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {addButtons.map((item) => {
-                          const Icon = item.icon;
-                          return (
-                            <Button
-                              key={item.kind}
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={disabled}
-                              onClick={() => addBlock(item.kind)}
-                            >
-                              <Icon className="size-4" aria-hidden={true} />
-                              <span>{item.label}</span>
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                id: 'preview',
-                label: copy.previewTab,
-                content: (
-                  <div className="rounded-md border border-border bg-background p-4">
-                    <RichTextContent
-                      document={doc}
-                      locale={locale}
-                      resolveAssetUrl={resolveAssetUrl}
-                    />
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </div>
-      )}
-    </FormField>
-  );
-}
-
-function InlineBlockEditor({
-  inputId,
-  block,
-  disabled,
-  locale,
-  onChange,
-}: {
-  inputId: string;
-  block: RichTextNode;
-  disabled: boolean;
-  locale: UiLocale;
-  onChange: (next: RichTextNode) => void;
-}) {
-  const copy = getUiCopy(locale).patterns.richText;
-  const text = extractPlainText(block);
-  const marks = getInlineMarks(block);
-  const activeLinkMark = marks.find((mark) => mark.type === 'link');
-  const [linkInput, setLinkInput] = React.useState(
-    activeLinkMark?.attrs?.href ?? '',
-  );
-  const linkError =
-    linkInput.trim().length > 0 && !isSafeHttpsHref(linkInput)
-      ? copy.invalidHttpsError
-      : null;
-
-  const toggleMark = (markType: Exclude<RichTextMarkType, 'link'>) => {
-    const exists = marks.some((mark) => mark.type === markType);
-    const nextMarks = exists
-      ? marks.filter((mark) => mark.type !== markType)
-      : [...marks, { type: markType }];
-    onChange({
-      ...block,
-      content: makeInlineNode(text, nextMarks),
-    });
-  };
-
-  const handleLinkChange = (rawHref: string) => {
-    setLinkInput(rawHref);
-    const trimmed = rawHref.trim();
-    const withoutLink = marks.filter((mark) => mark.type !== 'link');
-    const nextMarks: RichTextMark[] =
-      trimmed && isSafeHttpsHref(trimmed)
-        ? [...withoutLink, { type: 'link', attrs: { href: trimmed } }]
-        : withoutLink;
-    onChange({
-      ...block,
-      content: makeInlineNode(text, nextMarks),
-    });
-  };
-
-  return (
-    <div className="space-y-3">
-      {block.type === 'heading' ? (
-        <div className="max-w-44 space-y-1">
-          <Label htmlFor={`${inputId}-level`} className="text-xs">
-            {copy.headingLevelLabel}
-          </Label>
-          <Select
-            id={`${inputId}-level`}
-            disabled={disabled}
-            value={String(block.attrs?.level ?? 2)}
-            onChange={(event) =>
-              onChange({
-                ...block,
-                attrs: {
-                  ...block.attrs,
-                  level: Number(event.target.value),
-                },
-              })
+        <>
+          <div
+            id={fieldProps.id}
+            aria-describedby={fieldProps['aria-describedby']}
+            aria-invalid={fieldProps['aria-invalid']}
+            className={cn(
+              'space-y-3 rounded-lg border bg-card p-3 sm:p-4',
+              error ? 'border-destructive' : 'border-input',
+            )}
+          >
+            <div
+              role="tablist"
+              aria-label={label}
+              className="flex flex-wrap items-center gap-1 rounded-md bg-muted p-1"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
+                aria-pressed={activeTab === 'edit'}
+                onClick={() => setActiveTab('edit')}
+              >
+                {copy.editTab}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={activeTab === 'preview' ? 'secondary' : 'ghost'}
+                aria-pressed={activeTab === 'preview'}
+                onClick={() => setActiveTab('preview')}
+              >
+                {copy.previewTab}
+              </Button>
+            </div>
+            <div hidden={activeTab !== 'edit'} className="space-y-2">
+              {editor ? (
+                <>
+                  <EditorToolbar
+                    editor={editor}
+                    disabled={disabled}
+                    locale={locale}
+                    onLink={openLinkDialog}
+                    onImage={openImageDialog}
+                  />
+                  <EditorContent editor={editor} />
+                </>
+              ) : null}
+            </div>
+            <div hidden={activeTab !== 'preview'}>
+              <RichTextContent
+                document={value}
+                locale={locale}
+                resolveAssetUrl={resolveAssetUrl ?? undefined}
+                className="mx-auto"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {copy.assetPlaceholderLabel}
+            </p>
+          </div>
+          <Dialog
+            open={linkOpen}
+            onOpenChange={setLinkOpen}
+            title={copy.linkUrlLabel}
+            closeLabel={copy.cancelLabel}
+            footer={
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLinkOpen(false)}
+                >
+                  {copy.cancelLabel}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!isSafeHttpsHref(linkInput)}
+                  onClick={applyLink}
+                >
+                  {copy.applyLabel}
+                </Button>
+              </div>
             }
           >
-            <option value="1">H1</option>
-            <option value="2">H2</option>
-            <option value="3">H3</option>
-          </Select>
-        </div>
-      ) : null}
-
-      <div className="space-y-1.5">
-        <Label htmlFor={inputId} className="text-xs">
-          {copy.blockContentLabel}
-        </Label>
-        <Textarea
-          id={inputId}
-          disabled={disabled}
-          rows={block.type === 'heading' ? 2 : 3}
-          value={text}
-          onChange={(event) =>
-            onChange({
-              ...block,
-              content: makeInlineNode(event.target.value, marks),
-            })
-          }
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-medium text-muted-foreground">
-          {copy.marksLabel}:
-        </span>
-        {SIMPLE_MARK_ITEMS.map((item) => {
-          const active = marks.some((mark) => mark.type === item.type);
-          const Icon = item.icon;
-          return (
-            <Button
-              key={item.type}
-              type="button"
-              variant={active ? 'subtle' : 'outline'}
-              size="sm"
-              disabled={disabled}
-              aria-pressed={active}
-              aria-label={copy.marks[item.type]}
-              onClick={() => toggleMark(item.type)}
-            >
-              <Icon className="size-4" aria-hidden={true} />
-            </Button>
-          );
-        })}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor={`${inputId}-link`} className="text-xs">
-          {copy.linkUrlLabel}
-        </Label>
-        <Input
-          id={`${inputId}-link`}
-          type="url"
-          disabled={disabled}
-          value={linkInput}
-          placeholder={copy.linkUrlPlaceholder}
-          aria-invalid={linkError ? true : undefined}
-          onChange={(event) => handleLinkChange(event.target.value)}
-        />
-        {linkError ? (
-          <p
-            role="alert"
-            className="text-xs font-medium text-destructive-subtle-foreground"
+            <div className="space-y-1.5">
+              <Label htmlFor={`${fieldId}-link`}>{copy.linkUrlLabel}</Label>
+              <Input
+                id={`${fieldId}-link`}
+                value={linkInput}
+                inputMode="url"
+                placeholder={copy.linkUrlPlaceholder}
+                aria-invalid={linkError ? true : undefined}
+                onChange={(event) => setLinkInput(event.target.value)}
+              />
+              {linkError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {linkError}
+                </p>
+              ) : null}
+            </div>
+          </Dialog>
+          <Dialog
+            open={imageOpen}
+            onOpenChange={setImageOpen}
+            title={copy.blockTypes.image}
+            closeLabel={copy.cancelLabel}
+            footer={
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setImageOpen(false)}
+                >
+                  {copy.cancelLabel}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={Boolean(imageError) || imageAlt.trim().length === 0}
+                  onClick={insertImage}
+                >
+                  {copy.insertLabel}
+                </Button>
+              </div>
+            }
           >
-            {linkError}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function TableBlockEditor({
-  inputId,
-  block,
-  disabled,
-  locale,
-  onChange,
-}: {
-  inputId: string;
-  block: RichTextNode;
-  disabled: boolean;
-  locale: UiLocale;
-  onChange: (next: RichTextNode) => void;
-}) {
-  const copy = getUiCopy(locale).patterns.richText;
-  const { headersText, rowsText } = getTableParts(block);
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1">
-        <Label htmlFor={`${inputId}-headers`} className="text-xs">
-          {copy.tableHeadersLabel}
-        </Label>
-        <Input
-          id={`${inputId}-headers`}
-          disabled={disabled}
-          value={headersText}
-          onChange={(event) =>
-            onChange(buildTableNode(event.target.value, rowsText))
-          }
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${inputId}-rows`} className="text-xs">
-          {copy.blockContentLabel}
-        </Label>
-        <Textarea
-          id={`${inputId}-rows`}
-          disabled={disabled}
-          rows={3}
-          value={rowsText}
-          onChange={(event) =>
-            onChange(buildTableNode(headersText, event.target.value))
-          }
-        />
-        <p className="text-xs text-muted-foreground">{copy.tableRowsHelper}</p>
-      </div>
-    </div>
-  );
-}
-
-function ImageBlockEditor({
-  inputId,
-  block,
-  disabled,
-  locale,
-  onChange,
-}: {
-  inputId: string;
-  block: RichTextNode;
-  disabled: boolean;
-  locale: UiLocale;
-  onChange: (next: RichTextNode) => void;
-}) {
-  const copy = getUiCopy(locale).patterns.richText;
-  const assetId = block.attrs?.assetId ?? '';
-  const alt = block.attrs?.alt ?? '';
-  const title = block.attrs?.title ?? '';
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1">
-        <Label htmlFor={`${inputId}-alt`} className="text-xs">
-          {copy.imageAltLabel}
-        </Label>
-        <Input
-          id={`${inputId}-alt`}
-          disabled={disabled}
-          value={alt}
-          onChange={(event) =>
-            onChange({
-              ...block,
-              attrs: { ...block.attrs, alt: event.target.value },
-            })
-          }
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${inputId}-title`} className="text-xs">
-          {copy.imageTitleLabel}
-        </Label>
-        <Input
-          id={`${inputId}-title`}
-          disabled={disabled}
-          value={title}
-          onChange={(event) =>
-            onChange({
-              ...block,
-              attrs: { ...block.attrs, title: event.target.value },
-            })
-          }
-        />
-      </div>
-      <div className="space-y-1 sm:col-span-2">
-        <Label htmlFor={`${inputId}-asset`} className="text-xs">
-          {copy.imageAssetLabel}
-        </Label>
-        <Input
-          id={`${inputId}-asset`}
-          disabled={disabled}
-          value={assetId}
-          onChange={(event) =>
-            onChange({
-              ...block,
-              attrs: { ...block.attrs, assetId: event.target.value },
-            })
-          }
-        />
-      </div>
-    </div>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId}-image-asset`}>
+                  {copy.imageAssetLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-asset`}
+                  value={imageAssetId}
+                  aria-invalid={imageError ? true : undefined}
+                  onChange={(event) => setImageAssetId(event.target.value)}
+                />
+                {imageError ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {imageError}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId}-image-alt`}>
+                  {copy.imageAltLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-alt`}
+                  value={imageAlt}
+                  onChange={(event) => setImageAlt(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId}-image-title`}>
+                  {copy.imageTitleLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-title`}
+                  value={imageTitle}
+                  onChange={(event) => setImageTitle(event.target.value)}
+                />
+              </div>
+            </div>
+          </Dialog>
+        </>
+      )}
+    </FormField>
   );
 }

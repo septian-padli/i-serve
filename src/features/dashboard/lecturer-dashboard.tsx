@@ -15,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { getDashboardCopy } from './dashboard-copy';
+import { getLecturerDashboardCopy } from './lecturer-dashboard-copy';
 import {
   ActivityStatsGrid,
   ActivityTypeBadge,
@@ -58,7 +58,7 @@ export function LecturerDashboard({
   availableRoutes = [],
   className,
 }: LecturerDashboardProps) {
-  const copy = getDashboardCopy(locale);
+  const copy = getLecturerDashboardCopy(locale);
   const uiCopy = getUiCopy(locale);
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
