@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import type { UiLocale } from '@/lib/ui/types';
+import { getAuthCopy } from './auth-copy';
+
+/**
+ * Matches Better Auth emailAndPassword defaults (minPasswordLength: 8, maxPasswordLength: 128)
+ * without introducing unsupported complexity rules.
+ */
+export const BETTER_AUTH_MIN_PASSWORD_LENGTH = 8;
+export const BETTER_AUTH_MAX_PASSWORD_LENGTH = 128;
+
+export function createLoginSchema(locale: UiLocale) {
+  const copy = getAuthCopy(locale);
+
+  return z.object({
+    email: z
+      .string()
+      .trim()
+      .min(1, copy.validation.emailRequired)
+      .email(copy.validation.emailInvalid),
+    password: z.string().min(1, copy.validation.passwordRequired),
+  });
+}
+
+export function createRegisterSchema(locale: UiLocale) {
+  const copy = getAuthCopy(locale);
+
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, copy.validation.nameRequired)
+      .max(120, copy.validation.nameTooLong),
+    email: z
+      .string()
+      .trim()
+      .min(1, copy.validation.emailRequired)
+      .email(copy.validation.emailInvalid),
+    password: z
+      .string()
+      .min(BETTER_AUTH_MIN_PASSWORD_LENGTH, copy.validation.passwordMinLength)
+      .max(BETTER_AUTH_MAX_PASSWORD_LENGTH, copy.validation.passwordMaxLength),
+  });
+}

@@ -1,0 +1,94 @@
+import type { components } from '@/contracts/generated/api-types';
+import type { Profile } from '@/contracts/dto';
+import type { UiIdentity } from '@/lib/ui/types';
+
+export type ActivityType = components['schemas']['ActivityType'];
+export type SessionSummary = components['schemas']['SessionSummary'];
+export type LecturerResultSummary =
+  components['schemas']['LecturerResultSummary'];
+export type StatisticsView = components['schemas']['StatisticsView'];
+export type PilotStatistics = components['schemas']['PilotStatistics'];
+export type ScoreSeries = components['schemas']['ScoreSeries'];
+
+export const SYNTHETIC_FIXTURE_SOURCE = 'synthetic_fixture' as const;
+
+export type DashboardDataSource = typeof SYNTHETIC_FIXTURE_SOURCE;
+
+export type DashboardState = 'ready' | 'loading' | 'error' | 'empty';
+
+export type DashboardIdentity = Profile | UiIdentity;
+
+export function toUiIdentity(identity: DashboardIdentity): UiIdentity {
+  if ('displayName' in identity) {
+    return identity;
+  }
+  return {
+    displayName: identity.name,
+    email: identity.email,
+    role: identity.role,
+  };
+}
+
+export interface SyntheticFixtureMeta {
+  readonly isSynthetic: true;
+  readonly source: DashboardDataSource;
+  readonly fixtureId: string;
+  readonly persisted: false;
+  readonly note: string;
+}
+
+export interface SyntheticContinueLearningItem {
+  readonly isSynthetic: true;
+  unitSlug: string;
+  unitTitle: string;
+  scenarioSlug: string;
+  scenarioTitle: string;
+  contextSummary: string;
+  enabledActivities: readonly ActivityType[];
+  href: string;
+}
+
+export interface SyntheticStudentActivitySummary {
+  activityType: ActivityType;
+  statistics: StatisticsView;
+}
+
+export interface StudentDashboardData {
+  fixtureMeta: SyntheticFixtureMeta;
+  overallStatistics: StatisticsView;
+  activityStatistics: readonly SyntheticStudentActivitySummary[];
+  continueLearning: readonly SyntheticContinueLearningItem[];
+  recentActivities: readonly SessionSummary[];
+}
+
+export interface SyntheticLecturerStudentStat {
+  readonly isSynthetic: true;
+  studentSlug: string;
+  studentLabel: string;
+  conversationSessions: number;
+  activitySessions: number;
+  vocabFocusSessions: number;
+  nonScoredSessions: number;
+  lastActivityAt: string;
+}
+
+export interface SyntheticLecturerUnitStat {
+  readonly isSynthetic: true;
+  unitSlug: string;
+  unitTitle: string;
+  publicationStatus: 'draft' | 'published';
+  scenarioCount: number;
+  conversationSessions: number;
+  activitySessions: number;
+  vocabFocusSessions: number;
+  href: string;
+}
+
+export interface LecturerDashboardData {
+  fixtureMeta: SyntheticFixtureMeta;
+  overallStatistics: StatisticsView;
+  activityStatistics: PilotStatistics;
+  unitStatistics: readonly SyntheticLecturerUnitStat[];
+  studentStatistics: readonly SyntheticLecturerStudentStat[];
+  recentActivities: readonly LecturerResultSummary[];
+}
