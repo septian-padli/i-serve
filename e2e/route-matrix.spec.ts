@@ -167,11 +167,14 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/settings?locale=id', heading: 'Pengaturan Akun' },
 ];
 
+const observedEnTitles = new Map<string, string>();
+const observedIdTitles = new Map<string, string>();
+
 async function visitRoute(
   page: Page,
   route: RouteCase,
   locale: 'en' | 'id',
-): Promise<void> {
+): Promise<string> {
   const response = await page.goto(route.path);
   expect(response?.status(), `status for ${route.path}`).toBe(200);
   await assertPageStructure(page, route.heading);
@@ -179,6 +182,21 @@ async function visitRoute(
   await expect(
     page.getByRole('heading', { name: 'Access denied', exact: true }),
   ).toHaveCount(0);
+  const title = (await page.title()).trim();
+  expect(title.length, `non-empty title for ${route.path}`).toBeGreaterThan(0);
+  expect(title, `route-specific title for ${route.path}`).not.toBe('i-serve');
+  return title;
+}
+
+function assertDistinctTitles(
+  titles: Map<string, string>,
+  expectedCount: number,
+  label: string,
+): void {
+  expect(titles.size, `${label} route count`).toBe(expectedCount);
+  expect(new Set(titles.values()).size, `${label} distinct title count`).toBe(
+    expectedCount,
+  );
 }
 
 test.describe.serial('26 sitemap route types', () => {
@@ -186,11 +204,13 @@ test.describe.serial('26 sitemap route types', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     for (const route of PUBLIC_EN) {
-      await visitRoute(page, route, 'en');
+      observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
     }
+    assertDistinctTitles(observedEnTitles, PUBLIC_EN.length, 'public EN');
     for (const route of PUBLIC_ID) {
-      await visitRoute(page, route, 'id');
+      observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
     }
+    assertDistinctTitles(observedIdTitles, PUBLIC_ID.length, 'public ID');
     expect(pageErrors).toEqual([]);
   });
 
@@ -241,9 +261,14 @@ test.describe.serial('26 sitemap route types', () => {
     await registerStudent(page, STUDENT_NAME, email);
     studentCookies = (await page.context().storageState()).cookies;
     for (const route of STUDENT_EN) {
-      await visitRoute(page, route, 'en');
+      observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
       await assertNoHorizontalOverflow(page);
     }
+    assertDistinctTitles(
+      observedEnTitles,
+      PUBLIC_EN.length + STUDENT_EN.length,
+      'public + student EN',
+    );
   });
 
   test('all nine Student route types render in ID and at mobile width', async ({
@@ -251,8 +276,13 @@ test.describe.serial('26 sitemap route types', () => {
   }) => {
     await page.context().addCookies(requireStudentCookies());
     for (const route of STUDENT_ID) {
-      await visitRoute(page, route, 'id');
+      observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
     }
+    assertDistinctTitles(
+      observedIdTitles,
+      PUBLIC_ID.length + STUDENT_ID.length,
+      'public + student ID',
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     for (const route of STUDENT_EN) {
       const response = await page.goto(route.path);
@@ -274,9 +304,14 @@ test.describe.serial('26 sitemap route types', () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     lecturerCookies = (await page.context().storageState()).cookies;
     for (const route of LECTURER_EN) {
-      await visitRoute(page, route, 'en');
+      observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
       await assertNoHorizontalOverflow(page);
     }
+    assertDistinctTitles(
+      observedEnTitles,
+      PUBLIC_EN.length + STUDENT_EN.length + LECTURER_EN.length,
+      'all 26 EN routes',
+    );
   });
 
   test('all eleven Lecturer route types render in ID and at mobile width', async ({
@@ -284,8 +319,13 @@ test.describe.serial('26 sitemap route types', () => {
   }) => {
     await page.context().addCookies(requireLecturerCookies());
     for (const route of LECTURER_ID) {
-      await visitRoute(page, route, 'id');
+      observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
     }
+    assertDistinctTitles(
+      observedIdTitles,
+      PUBLIC_ID.length + STUDENT_ID.length + LECTURER_ID.length,
+      'all 26 ID routes',
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     for (const route of LECTURER_EN) {
       const response = await page.goto(route.path);

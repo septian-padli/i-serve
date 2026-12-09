@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import { AuthPage } from '@/features/application/auth-page';
 import {
   resolveLocale,
   type PageSearchParams,
 } from '@/features/application/locale';
+
+export const metadata: Metadata = {
+  title: 'Reset password',
+};
 
 function firstValue(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) {

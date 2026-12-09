@@ -298,7 +298,7 @@ export function ConversationPractice({
 
   return (
     <PracticeFrame
-      title={scenario.title}
+      title={copy.common.activityNames.conversation}
       subtitle={unit.title}
       locale={locale}
       localeHrefBuilder={(next) => localeHref(routePath, next)}

@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import { AuthPage } from '@/features/application/auth-page';
 import {
   resolveLocale,
   type PageSearchParams,
 } from '@/features/application/locale';
+
+export const metadata: Metadata = {
+  title: 'Register',
+};
 
 export default async function RegisterPage({
   searchParams,
