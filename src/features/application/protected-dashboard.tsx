@@ -73,7 +73,7 @@ export function ProtectedDashboard({
   return (
     <PrototypeProvider
       key={profile.slug}
-      initialUserSlug={lecturer ? null : PROTOTYPE_SLUGS.users.student}
+      initialUserSlug={PROTOTYPE_SLUGS.users.student}
     >
       <ProtectedSessionContext.Provider value={session}>
         <Shell
