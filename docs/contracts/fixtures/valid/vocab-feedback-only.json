@@ -1,0 +1,9 @@
+{
+  "schemaId": "urn:iserve:contract:1:VocabFeedbackOnly",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "sessionId": "019b0000-0000-7000-8000-000000000001",
+    "feedback": "Synthetic summary"
+  }
+}

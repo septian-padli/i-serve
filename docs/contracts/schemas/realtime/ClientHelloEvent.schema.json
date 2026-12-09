@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ClientHelloEvent",
+  "title": "ClientHelloEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "hello"
+    },
+    "sequence": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocolVersion": {
+          "const": "1.0"
+        },
+        "ticket": {
+          "type": "string",
+          "minLength": 32
+        },
+        "supportedInputFormats": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:iserve:contract:1:AudioFormat"
+          },
+          "minItems": 1
+        },
+        "supportedOutputFormats": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:iserve:contract:1:AudioFormat"
+          },
+          "minItems": 1
+        },
+        "resumeAfterServerSequence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "ticket",
+        "supportedInputFormats",
+        "supportedOutputFormats",
+        "resumeAfterServerSequence"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "sequence",
+    "payload"
+  ]
+}

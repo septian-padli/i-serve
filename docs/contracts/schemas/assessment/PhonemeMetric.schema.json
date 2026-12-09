@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:PhonemeMetric",
+  "title": "PhonemeMetric",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "phoneme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accuracyScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "phoneme",
+    "accuracyScore"
+  ]
+}

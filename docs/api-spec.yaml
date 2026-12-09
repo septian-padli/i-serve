@@ -1,1 +1,205 @@
-coming soon
+openapi: 3.1.0
+info:
+  title: i-serve API
+  version: 1.0.0
+  description: Contract-first proposed implementation baseline. Academic/PoC dependencies remain gated. See contracts/README.md.
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+servers:
+- url: /
+  description: Same-origin deployment; host assigned by Deployment.
+security:
+- sessionCookie: []
+tags:
+- name: identity
+  description: Identity
+- name: invitations
+  description: Invitations
+- name: learning
+  description: Learning
+- name: content
+  description: Content
+- name: configuration
+  description: Configuration
+- name: assets
+  description: Assets
+- name: sessions
+  description: Sessions
+- name: conversation
+  description: Conversation
+- name: activity
+  description: Activity
+- name: vocab-focus
+  description: Vocab Focus
+- name: results
+  description: Results
+- name: statistics
+  description: Statistics
+- name: health
+  description: Health
+paths:
+  /api/v1/me:
+    $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1me
+  /api/v1/users:
+    $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users
+  /api/v1/users/{userSlug}:
+    $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users~1{userSlug}
+  /api/v1/users/{userSlug}/status:
+    $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users~1{userSlug}~1status
+  /api/v1/invitations:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations
+  /api/v1/invitations/preview:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1preview
+  /api/v1/invitations/accept:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1accept
+  /api/v1/invitations/{invitationId}/revoke:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1{invitationId}~1revoke
+  /api/v1/learning/units:
+    $ref: ./contracts/paths/learning.yaml#/paths/~1api~1v1~1learning~1units
+  /api/v1/learning/units/{unitSlug}:
+    $ref: ./contracts/paths/learning.yaml#/paths/~1api~1v1~1learning~1units~1{unitSlug}
+  /api/v1/learning/units/{unitSlug}/scenarios/{scenarioSlug}:
+    $ref: ./contracts/paths/learning.yaml#/paths/~1api~1v1~1learning~1units~1{unitSlug}~1scenarios~1{scenarioSlug}
+  /api/v1/units:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units
+  /api/v1/units/{unitSlug}:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}
+  /api/v1/units/{unitSlug}/versions/{version}:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1versions~1{version}
+  /api/v1/units/{unitSlug}/readiness:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1readiness
+  /api/v1/units/{unitSlug}/publish:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1publish
+  /api/v1/units/{unitSlug}/unpublish:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1unpublish
+  /api/v1/units/{unitSlug}/draft:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1draft
+  /api/v1/units/{unitSlug}/scenarios:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/versions/{version}:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1versions~1{version}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/readiness:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1readiness
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/publish:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1publish
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/unpublish:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1unpublish
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/draft:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1draft
+  /api/v1/units/{unitSlug}/versions:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1versions
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/versions:
+    $ref: ./contracts/paths/content.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1versions
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/versions/{version}:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1versions~1{version}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/readiness:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1readiness
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/publish:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1publish
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/unpublish:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1unpublish
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/availability:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1availability
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/draft:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1draft
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1{questionKey}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1vocab_focus~1references
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references/{referenceKey}:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1vocab_focus~1references~1{referenceKey}
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/versions:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1versions
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}/generate-audio:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1{questionKey}~1generate-audio
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references/{referenceKey}/generate-audio:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1vocab_focus~1references~1{referenceKey}~1generate-audio
+  /api/v1/assets:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets
+  /api/v1/assets/uploads:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1uploads
+  /api/v1/assets/{assetId}/complete:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}~1complete
+  /api/v1/assets/{assetId}:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}
+  /api/v1/assets/{assetId}/review:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}~1review
+  /api/v1/assets/{assetId}/access:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}~1access
+  /api/v1/sessions:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions
+  /api/v1/sessions/{sessionSlug}:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}
+  /api/v1/sessions/{sessionSlug}/status:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1status
+  /api/v1/sessions/{sessionSlug}/finish:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1finish
+  /api/v1/sessions/{sessionSlug}/cancel:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1cancel
+  /api/v1/sessions/{sessionSlug}/resume:
+    $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1resume
+  /api/v1/sessions/{sessionSlug}/conversation/ticket:
+    $ref: ./contracts/paths/conversation.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1conversation~1ticket
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/audio:
+    $ref: ./contracts/paths/activity.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1activity~1questions~1{position}~1audio
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers:
+    $ref: ./contracts/paths/activity.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1activity~1questions~1{position}~1answers
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers/{submissionNo}:
+    $ref: ./contracts/paths/activity.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1activity~1questions~1{position}~1answers~1{submissionNo}
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers/lookup:
+    $ref: ./contracts/paths/activity.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1activity~1questions~1{position}~1answers~1lookup
+  /api/v1/sessions/{sessionSlug}/vocab-focus/items/{position}/audio:
+    $ref: ./contracts/paths/vocab-focus.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1vocab-focus~1items~1{position}~1audio
+  /api/v1/sessions/{sessionSlug}/vocab-focus/items/{position}/attempts:
+    $ref: ./contracts/paths/vocab-focus.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1vocab-focus~1items~1{position}~1attempts
+  /api/v1/sessions/{sessionSlug}/vocab-focus/items/{position}/attempts/{submissionNo}:
+    $ref: ./contracts/paths/vocab-focus.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1vocab-focus~1items~1{position}~1attempts~1{submissionNo}
+  /api/v1/sessions/{sessionSlug}/vocab-focus/items/{position}/attempts/lookup:
+    $ref: ./contracts/paths/vocab-focus.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1vocab-focus~1items~1{position}~1attempts~1lookup
+  /api/v1/sessions/{sessionSlug}/result:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1sessions~1{sessionSlug}~1result
+  /api/v1/results:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results
+  /api/v1/results/{sessionSlug}:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1{sessionSlug}
+  /api/v1/results/export:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1export
+  /api/v1/me/statistics:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1me~1statistics
+  /api/v1/me/statistics/units/{unitSlug}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1me~1statistics~1units~1{unitSlug}
+  /api/v1/me/statistics/activities/{activityType}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1me~1statistics~1activities~1{activityType}
+  /api/v1/users/{userSlug}/statistics:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1users~1{userSlug}~1statistics
+  /api/v1/users/{userSlug}/statistics/units/{unitSlug}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1users~1{userSlug}~1statistics~1units~1{unitSlug}
+  /api/v1/users/{userSlug}/statistics/activities/{activityType}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1users~1{userSlug}~1statistics~1activities~1{activityType}
+  /api/v1/statistics/units/{unitSlug}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics~1units~1{unitSlug}
+  /api/v1/statistics/units/{unitSlug}/scenarios/{scenarioSlug}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics~1units~1{unitSlug}~1scenarios~1{scenarioSlug}
+  /api/v1/statistics/activities/{activityType}:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics~1activities~1{activityType}
+  /api/v1/statistics:
+    $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics
+  /api/health:
+    $ref: ./contracts/paths/health.yaml#/paths/~1api~1health
+  /api/health/ready:
+    $ref: ./contracts/paths/health.yaml#/paths/~1api~1health~1ready
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Illustrative default Better Auth cookie name; actual secure prefix/configuration depends on pinned
+        auth setup. Server resolves identity and status; not a bearer provider credential.

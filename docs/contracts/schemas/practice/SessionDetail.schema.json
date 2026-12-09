@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SessionDetail",
+  "title": "SessionDetail",
+  "oneOf": [
+    {
+      "$ref": "urn:iserve:contract:1:ConversationSession"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ActivitySession"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:VocabSession"
+    }
+  ]
+}

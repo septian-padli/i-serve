@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ScenarioManagementPage",
+  "title": "ScenarioManagementPage",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:ScenarioManagement"
+      }
+    },
+    "pagination": {
+      "$ref": "urn:iserve:contract:1:OffsetMeta"
+    }
+  },
+  "required": [
+    "items",
+    "pagination"
+  ]
+}

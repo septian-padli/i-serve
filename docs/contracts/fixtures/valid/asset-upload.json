@@ -1,0 +1,11 @@
+{
+  "schemaId": "urn:iserve:contract:1:AssetUploadRequest",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "kind": "image",
+    "contentType": "image/png",
+    "byteSize": "1024",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

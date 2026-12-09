@@ -1,0 +1,12 @@
+{
+  "schemaId": "urn:iserve:contract:1:Problem",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "type": "/problems/content-not-available",
+    "title": "Content unavailable",
+    "status": 409,
+    "code": "CONTENT_NOT_AVAILABLE",
+    "requestId": "synthetic-request"
+  }
+}

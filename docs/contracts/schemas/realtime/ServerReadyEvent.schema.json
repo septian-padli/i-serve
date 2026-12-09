@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ServerReadyEvent",
+  "title": "ServerReadyEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "ready"
+    },
+    "sequence": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionSlug": {
+          "$ref": "urn:iserve:contract:1:SessionSlug"
+        },
+        "inputFormat": {
+          "$ref": "urn:iserve:contract:1:AudioFormat"
+        },
+        "outputFormat": {
+          "$ref": "urn:iserve:contract:1:AudioFormat"
+        },
+        "stateRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "connectionEpoch": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "resumed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sessionSlug",
+        "inputFormat",
+        "outputFormat",
+        "stateRevision",
+        "connectionEpoch",
+        "resumed"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "sequence",
+    "payload"
+  ]
+}

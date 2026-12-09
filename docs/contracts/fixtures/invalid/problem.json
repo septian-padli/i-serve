@@ -1,0 +1,13 @@
+{
+  "schemaId": "urn:iserve:contract:1:Problem",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. No stack trace.",
+  "data": {
+    "type": "/problems/content-not-available",
+    "title": "Content unavailable",
+    "status": 409,
+    "code": "CONTENT_NOT_AVAILABLE",
+    "requestId": "synthetic-request",
+    "stack": "secret"
+  }
+}

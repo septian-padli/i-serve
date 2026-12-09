@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:UnitPublic",
+  "title": "UnitPublic",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:Objective"
+      }
+    },
+    "materials": {
+      "$ref": "urn:iserve:contract:1:Material"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:ScenarioPublicSummary"
+      }
+    }
+  },
+  "required": [
+    "slug",
+    "title",
+    "summary",
+    "objectives",
+    "materials",
+    "version",
+    "scenarios"
+  ]
+}

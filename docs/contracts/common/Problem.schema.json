@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:Problem",
+  "title": "Problem",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "VALIDATION_FAILED",
+        "UNAUTHENTICATED",
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "ACCOUNT_INACTIVE",
+        "CONTENT_NOT_AVAILABLE",
+        "INVALID_TRANSITION",
+        "STALE_VERSION",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_CONFLICT",
+        "SLUG_CONFLICT",
+        "CONTENT_REFERENCED",
+        "READINESS_FAILED",
+        "ACADEMIC_POLICY_REQUIRED",
+        "PRIVACY_APPROVAL_REQUIRED",
+        "INVITATION_INVALID",
+        "ASSET_NOT_READY",
+        "MEDIA_NOT_SUPPORTED",
+        "PAYLOAD_TOO_LARGE",
+        "EVIDENCE_EXPIRED",
+        "RETRY_NOT_ALLOWED",
+        "ASSESSMENT_NOT_READY",
+        "STATISTICS_NOT_READY",
+        "RATE_LIMITED",
+        "PROVIDER_UNAVAILABLE",
+        "TECHNICAL_FAILURE",
+        "INTERNAL_ERROR",
+        "EXPORT_POLICY_REQUIRED",
+        "CURSOR_INVALID"
+      ]
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    },
+    "instance": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path",
+          "code",
+          "message"
+        ]
+      }
+    }
+  },
+  "required": [
+    "type",
+    "title",
+    "status",
+    "code",
+    "requestId"
+  ]
+}

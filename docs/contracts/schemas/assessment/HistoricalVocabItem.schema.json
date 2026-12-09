@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:HistoricalVocabItem",
+  "title": "HistoricalVocabItem",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "referenceText": {
+      "type": "string",
+      "minLength": 1
+    },
+    "textKind": {
+      "type": "string",
+      "enum": [
+        "word",
+        "phrase",
+        "sentence"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "in_progress",
+        "passed",
+        "exhausted",
+        "failed",
+        "skipped"
+      ]
+    },
+    "selectedSubmissionNo": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:VocabAttempt"
+      }
+    }
+  },
+  "required": [
+    "position",
+    "referenceText",
+    "textKind",
+    "status",
+    "selectedSubmissionNo",
+    "attempts"
+  ]
+}

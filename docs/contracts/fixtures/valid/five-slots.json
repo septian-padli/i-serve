@@ -1,0 +1,41 @@
+{
+  "schemaId": "urn:iserve:contract:1:ActivityProgress",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "questions": [
+      {
+        "position": 1,
+        "questionText": null,
+        "playedCount": 0,
+        "accepted": false
+      },
+      {
+        "position": 2,
+        "questionText": null,
+        "playedCount": 0,
+        "accepted": false
+      },
+      {
+        "position": 3,
+        "questionText": null,
+        "playedCount": 0,
+        "accepted": false
+      },
+      {
+        "position": 4,
+        "questionText": null,
+        "playedCount": 0,
+        "accepted": false
+      },
+      {
+        "position": 5,
+        "questionText": null,
+        "playedCount": 0,
+        "accepted": false
+      }
+    ],
+    "acceptedCount": 0,
+    "currentPosition": 1
+  }
+}

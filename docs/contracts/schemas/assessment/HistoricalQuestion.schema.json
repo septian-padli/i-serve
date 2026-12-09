@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:HistoricalQuestion",
+  "title": "HistoricalQuestion",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "questionText": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "acceptedSubmissionNo": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "submissions": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:AnswerSubmission"
+      }
+    }
+  },
+  "required": [
+    "position",
+    "questionText",
+    "acceptedSubmissionNo",
+    "submissions"
+  ]
+}

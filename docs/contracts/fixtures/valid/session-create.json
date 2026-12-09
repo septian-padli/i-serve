@@ -1,0 +1,10 @@
+{
+  "schemaId": "urn:iserve:contract:1:SessionCreate",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "unitSlug": "telephone-courtesy",
+    "scenarioSlug": "reservation",
+    "activityType": "conversation"
+  }
+}

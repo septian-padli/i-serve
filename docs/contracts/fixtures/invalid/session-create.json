@@ -1,0 +1,11 @@
+{
+  "schemaId": "urn:iserve:contract:1:SessionCreate",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Caller-supplied Student identity rejected.",
+  "data": {
+    "unitSlug": "telephone-courtesy",
+    "scenarioSlug": "reservation",
+    "activityType": "conversation",
+    "studentId": "019b0000-0000-7000-8000-000000000001"
+  }
+}

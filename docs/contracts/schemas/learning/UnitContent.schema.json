@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:UnitContent",
+  "title": "UnitContent",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:Objective"
+      }
+    },
+    "materials": {
+      "$ref": "urn:iserve:contract:1:Material"
+    }
+  },
+  "required": [
+    "title",
+    "summary",
+    "objectives",
+    "materials"
+  ]
+}

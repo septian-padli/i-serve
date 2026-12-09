@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ScenarioContext",
+  "title": "ScenarioContext",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "publicContext": {
+      "$ref": "urn:iserve:contract:1:PublicContext"
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:Fact"
+      }
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "publicContext",
+    "facts",
+    "notes"
+  ]
+}

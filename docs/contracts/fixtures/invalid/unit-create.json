@@ -1,0 +1,15 @@
+{
+  "schemaId": "urn:iserve:contract:1:UnitCreate",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Reserved slug.",
+  "data": {
+    "slug": "create",
+    "title": "Synthetic unit",
+    "summary": null,
+    "objectives": [],
+    "materials": {
+      "type": "doc",
+      "content": []
+    }
+  }
+}

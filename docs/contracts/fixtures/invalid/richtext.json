@@ -1,0 +1,14 @@
+{
+  "schemaId": "urn:iserve:contract:1:Material",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Unsupported node.",
+  "data": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "script",
+        "text": "bad"
+      }
+    ]
+  }
+}

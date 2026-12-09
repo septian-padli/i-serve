@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:WordMetric",
+  "title": "WordMetric",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "word": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accuracyScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phonemes": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:PhonemeMetric"
+      }
+    }
+  },
+  "required": [
+    "word",
+    "accuracyScore",
+    "phonemes"
+  ]
+}

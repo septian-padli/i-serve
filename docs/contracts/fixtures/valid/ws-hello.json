@@ -1,0 +1,30 @@
+{
+  "schemaId": "urn:iserve:contract:1:ClientEvent",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "type": "hello",
+    "sequence": "1",
+    "payload": {
+      "protocolVersion": "1.0",
+      "ticket": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "supportedInputFormats": [
+        {
+          "codec": "fixture-codec",
+          "sampleRateHz": 16000,
+          "channels": 1,
+          "frameDurationMs": 20
+        }
+      ],
+      "supportedOutputFormats": [
+        {
+          "codec": "fixture-codec",
+          "sampleRateHz": 16000,
+          "channels": 1,
+          "frameDurationMs": 20
+        }
+      ],
+      "resumeAfterServerSequence": null
+    }
+  }
+}

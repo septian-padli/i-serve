@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ScenarioManagement",
+  "title": "ScenarioManagement",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "unitSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published"
+      ]
+    },
+    "slugLocked": {
+      "type": "boolean"
+    },
+    "published": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:ScenarioVersion"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:ScenarioVersion"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "slug",
+    "unitSlug",
+    "status",
+    "slugLocked",
+    "published",
+    "draft",
+    "updatedAt"
+  ]
+}

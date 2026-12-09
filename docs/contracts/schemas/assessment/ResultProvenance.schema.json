@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ResultProvenance",
+  "title": "ResultProvenance",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "rubricLabel": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rubricVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "aiConfigurationVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "type": "string",
+            "enum": [
+              "live",
+              "evaluation",
+              "tts",
+              "speech_assessment",
+              "feedback"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "provider",
+          "model"
+        ]
+      }
+    }
+  },
+  "required": [
+    "rubricLabel",
+    "rubricVersion",
+    "aiConfigurationVersion",
+    "capabilities"
+  ]
+}

@@ -1,0 +1,2507 @@
+paths:
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}:
+    get:
+      tags:
+      - configuration
+      operationId: getActivityConfig
+      summary: Read activity configuration
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-202
+      - FR-203
+      - FR-204
+      - FR-205
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      - conversation_configurations
+      - spoken_activity_configurations
+      - vocab_configurations
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    put:
+      tags:
+      - configuration
+      operationId: putActivityConfig
+      summary: Create or replace activity draft configuration
+      description: 'Type matches path. If absent create disabled draft using If-None-Match: *; otherwise If-Match
+        required. Copy-on-write from sealed configuration including bank and stable logical keys. Only approved
+        training parameters editable; AI bundle chosen server-side. Null policy is unresolved, not unlimited.'
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-202
+      - FR-203
+      - FR-204
+      - FR-205
+      - FR-504
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      - conversation_configurations
+      - spoken_activity_configurations
+      - vocab_configurations
+      - activity_questions
+      - vocab_references
+      x-open-dependencies:
+      - O-03
+      - O-04
+      - O-05
+      - O-06
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: exactly-one-precondition
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          const: '*'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/ConfigWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        - ACADEMIC_POLICY_REQUIRED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - ACADEMIC_POLICY_REQUIRED
+    delete:
+      tags:
+      - configuration
+      operationId: deleteActivityConfig
+      summary: Delete never-published unused configuration
+      description: Only unused never-published config; preserve historical references.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - BR-004
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/versions/{version}:
+    get:
+      tags:
+      - configuration
+      operationId: getConfigVersion
+      summary: Inspect exact sealed or draft version
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigVersion.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/readiness:
+    get:
+      tags:
+      - configuration
+      operationId: checkActivityReadiness
+      summary: Check activity-specific publication readiness
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - FR-207
+      - FR-504
+      x-database-tables:
+      - activity_configuration_versions
+      - activity_questions
+      - vocab_references
+      - learning_assets
+      - rubric_versions
+      - ai_configuration_versions
+      x-open-dependencies:
+      - O-01
+      - O-02
+      - O-03
+      - O-04
+      - O-05
+      - O-06
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Readiness.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - ACADEMIC_POLICY_REQUIRED
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/publish:
+    post:
+      tags:
+      - configuration
+      operationId: publishActivityConfig
+      summary: Publish activity configuration
+      description: Seal matching subtype and eligible content with exact AI/rubric version; at least five distinct
+        valid reviewed question audio entries for Activity. Validate approved Vocab pool/threshold/retry. Preserve
+        availability unless explicitly enabled separately.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - FR-207
+      - BR-001
+      - BR-004
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      - activity_questions
+      - vocab_references
+      - learning_assets
+      x-open-dependencies:
+      - O-02
+      - O-03
+      - O-06
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        - ACADEMIC_POLICY_REQUIRED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - ACADEMIC_POLICY_REQUIRED
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/unpublish:
+    post:
+      tags:
+      - configuration
+      operationId: unpublishActivityConfig
+      summary: Unpublish activity configuration
+      description: Clear published pointer and disable atomically. Preserve all sealed versions.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - FR-207
+      - BR-001
+      - BR-004
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      - activity_questions
+      - vocab_references
+      - learning_assets
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/availability:
+    patch:
+      tags:
+      - configuration
+      operationId: setActivityAvailability
+      summary: Enable or disable published activity
+      description: Enable only if published, valid and approved; disabled means no new sessions. Revalidate parent
+        closure at session creation.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - BR-001
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/AvailabilityPatch.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/draft:
+    delete:
+      tags:
+      - configuration
+      operationId: discardActivityDraft
+      summary: Discard unsealed configuration draft
+      description: Protect historical rows; reject deleting sole version of identity; use identity deletion.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - BR-004
+      x-database-tables:
+      - activity_configuration_versions
+      - activity_questions
+      - vocab_references
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions:
+    get:
+      tags:
+      - configuration
+      operationId: listQuestions
+      summary: List current draft bank/pool (or published if no draft)
+      description: Return current editable draft if present, otherwise published; explicit version query selects
+        historical read-only rows.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/QuestionPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - position
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - configuration
+      operationId: createQuestion
+      summary: Add draft Question
+      description: If only sealed version exists, copy-on-write first. Parent configuration ETag used for all child
+        edits. Allocate stable logical key; reindex positions atomically if needed.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Question.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/QuestionWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}:
+    put:
+      tags:
+      - configuration
+      operationId: updateQuestion
+      summary: Replace draft Question
+      description: Use stable logical key within configuration, copy-on-write. Changing text invalidates old audio
+        association; new TTS review required. Reject mismatched source digest.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Question.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: questionKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/QuestionWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - configuration
+      operationId: deleteQuestion
+      summary: Remove draft Question
+      description: Remove only draft copy; prior sealed versions and session selection remain intact.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      - BR-004
+      x-database-tables:
+      - activity_questions
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: questionKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references:
+    get:
+      tags:
+      - configuration
+      operationId: listVocabReferences
+      summary: List current draft bank/pool (or published if no draft)
+      description: Return current editable draft if present, otherwise published; explicit version query selects
+        historical read-only rows.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-204
+      - FR-501
+      - FR-504
+      x-database-tables:
+      - vocab_references
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/VocabReferencePage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - position
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - configuration
+      operationId: createVocabReference
+      summary: Add draft VocabReference
+      description: If only sealed version exists, copy-on-write first. Parent configuration ETag used for all child
+        edits. Allocate stable logical key; reindex positions atomically if needed.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-204
+      - FR-501
+      - FR-504
+      x-database-tables:
+      - vocab_references
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/VocabReference.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/VocabReferenceWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references/{referenceKey}:
+    put:
+      tags:
+      - configuration
+      operationId: updateVocabReference
+      summary: Replace draft VocabReference
+      description: Use stable logical key within configuration, copy-on-write. Changing text invalidates old audio
+        association; new TTS review required. Reject mismatched source digest.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-204
+      - FR-501
+      - FR-504
+      x-database-tables:
+      - vocab_references
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/VocabReference.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: referenceKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/VocabReferenceWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - configuration
+      operationId: deleteVocabReference
+      summary: Remove draft VocabReference
+      description: Remove only draft copy; prior sealed versions and session selection remain intact.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-204
+      - FR-501
+      - FR-504
+      - BR-004
+      x-database-tables:
+      - vocab_references
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: referenceKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities:
+    get:
+      tags:
+      - configuration
+      operationId: listActivityConfigs
+      summary: List three optional managed configurations
+      description: Only existing configured types; absence means not configured. No student access.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-202
+      - FR-203
+      - FR-204
+      - FR-205
+      x-database-tables:
+      - activity_configurations
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigList.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/{activityType}/versions:
+    get:
+      tags:
+      - configuration
+      operationId: listConfigVersions
+      summary: List immutable history and current draft
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ConfigVersionPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: activityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - version
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

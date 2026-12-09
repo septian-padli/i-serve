@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:StatisticsView",
+  "title": "StatisticsView",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "pending",
+        "stale",
+        "unavailable"
+      ]
+    },
+    "aggregate": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:Aggregate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "aggregate"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ready"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "aggregate": {
+            "$ref": "urn:iserve:contract:1:Aggregate"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "unavailable"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "aggregate": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

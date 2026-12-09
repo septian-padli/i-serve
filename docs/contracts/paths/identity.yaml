@@ -1,0 +1,529 @@
+paths:
+  /api/v1/me:
+    get:
+      tags:
+      - identity
+      operationId: getMe
+      summary: Read own profile
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-105
+      - FR-107
+      x-database-tables:
+      - users
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Profile.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    patch:
+      tags:
+      - identity
+      operationId: updateMe
+      summary: Update own permitted profile preferences
+      description: Only name and approved locale persistence; no role, status, email or provider identity edits.
+        Auth-owned name updated via supported Better Auth API.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-105
+      - FR-107
+      x-database-tables:
+      - users
+      - user_profiles
+      x-open-dependencies:
+      - O-09
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Profile.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/ProfilePatch.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/users:
+    get:
+      tags:
+      - identity
+      operationId: listUsers
+      summary: List pilot accounts
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-105
+      - FR-605
+      x-database-tables:
+      - users
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/UserPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - name
+          - email
+          - status
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - student
+          - lecturer
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/users/{userSlug}:
+    get:
+      tags:
+      - identity
+      operationId: getUser
+      summary: Read account detail
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-105
+      - FR-605
+      x-database-tables:
+      - users
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Profile.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: userSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UserSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/users/{userSlug}/status:
+    patch:
+      tags:
+      - identity
+      operationId: setUserStatus
+      summary: Activate or deactivate Student account
+      description: Student management only; any Lecturer-target operation blocked pending O-09. Revoke auth sessions,
+        terminate realtime access, preserve historic data. No role mutation.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-105
+      x-database-tables:
+      - user_profiles
+      - sessions
+      x-open-dependencies:
+      - O-09
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Profile.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: userSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UserSlug.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/AccountStatusPatch.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

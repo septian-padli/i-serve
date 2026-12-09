@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConnectionTicket",
+  "title": "ConnectionTicket",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "ticket": {
+      "type": "string",
+      "minLength": 32
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "protocolVersion": {
+      "const": "1.0"
+    }
+  },
+  "required": [
+    "url",
+    "ticket",
+    "expiresAt",
+    "protocolVersion"
+  ]
+}

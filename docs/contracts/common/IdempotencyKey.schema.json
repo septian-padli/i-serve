@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:IdempotencyKey",
+  "title": "IdempotencyKey",
+  "type": "string",
+  "minLength": 16,
+  "maxLength": 200
+}

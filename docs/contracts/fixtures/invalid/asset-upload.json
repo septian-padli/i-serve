@@ -1,0 +1,11 @@
+{
+  "schemaId": "urn:iserve:contract:1:AssetUploadRequest",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Only material upload, not generated TTS or student recording.",
+  "data": {
+    "kind": "activity_question_audio",
+    "contentType": "image/png",
+    "byteSize": "1024",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

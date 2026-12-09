@@ -1,0 +1,35 @@
+{
+  "schemaId": "urn:iserve:contract:1:VocabAttempt",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Assessed requires score.",
+  "data": {
+    "position": 1,
+    "submissionNo": 1,
+    "academicAttemptNo": 1,
+    "status": "assessed",
+    "itemScore": null,
+    "meetsThreshold": true,
+    "feedback": "Synthetic feedback",
+    "metrics": {
+      "accuracyScore": "86",
+      "fluencyScore": null,
+      "completenessScore": null,
+      "prosodyScore": null,
+      "pronunciationScore": null,
+      "words": [
+        {
+          "word": "reservation",
+          "accuracyScore": "86",
+          "phonemes": [
+            {
+              "phoneme": "r",
+              "accuracyScore": "90"
+            }
+          ]
+        }
+      ]
+    },
+    "stateRevision": "3",
+    "assessedAt": "2026-12-09T00:00:00Z"
+  }
+}

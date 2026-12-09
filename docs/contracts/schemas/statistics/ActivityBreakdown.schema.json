@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ActivityBreakdown",
+  "title": "ActivityBreakdown",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "activity",
+        "vocab_focus"
+      ]
+    },
+    "sessionCount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "scoredSessionCount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    }
+  },
+  "required": [
+    "activityType",
+    "sessionCount",
+    "scoredSessionCount"
+  ]
+}

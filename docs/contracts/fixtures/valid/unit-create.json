@@ -1,0 +1,29 @@
+{
+  "schemaId": "urn:iserve:contract:1:UnitCreate",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "title": "Synthetic unit",
+    "summary": null,
+    "objectives": [
+      {
+        "key": "confirm",
+        "text": "Confirm the request."
+      }
+    ],
+    "materials": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Synthetic practice material"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

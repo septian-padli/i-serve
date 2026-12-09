@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:LecturerResultSummary",
+  "title": "LecturerResultSummary",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "studentSlug": {
+      "$ref": "urn:iserve:contract:1:UserSlug"
+    },
+    "studentName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session": {
+      "$ref": "urn:iserve:contract:1:SessionSummary"
+    }
+  },
+  "required": [
+    "studentSlug",
+    "studentName",
+    "session"
+  ]
+}

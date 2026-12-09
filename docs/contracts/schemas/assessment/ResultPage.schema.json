@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ResultPage",
+  "title": "ResultPage",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:LecturerResultSummary"
+      }
+    },
+    "pagination": {
+      "$ref": "urn:iserve:contract:1:OffsetMeta"
+    }
+  },
+  "required": [
+    "items",
+    "pagination"
+  ]
+}

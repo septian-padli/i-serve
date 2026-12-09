@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabProgress",
+  "title": "VocabProgress",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "targetItemCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:VocabSlot"
+      }
+    },
+    "currentPosition": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "targetItemCount",
+    "items",
+    "currentPosition"
+  ]
+}

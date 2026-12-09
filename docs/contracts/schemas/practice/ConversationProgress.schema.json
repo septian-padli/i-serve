@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConversationProgress",
+  "title": "ConversationProgress",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "initiator": {
+      "type": "string",
+      "enum": [
+        "student",
+        "ai"
+      ]
+    },
+    "studentTurnCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "interruptionCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "objectiveProgress": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "met",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "status"
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "initiator",
+    "studentTurnCount",
+    "interruptionCount",
+    "objectiveProgress"
+  ]
+}

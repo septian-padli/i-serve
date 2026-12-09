@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:Assessment",
+  "title": "Assessment",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "withheld",
+        "failed",
+        "not_applicable"
+      ]
+    },
+    "finalScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "weightedMean": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cefrLevel": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "A1",
+            "A2",
+            "B1",
+            "B2",
+            "C1",
+            "C2"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedbackStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "not_applicable"
+      ]
+    },
+    "feedback": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedbackLanguage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "en",
+            "id"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assessedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:DimensionResult"
+      }
+    }
+  },
+  "required": [
+    "status",
+    "finalScore",
+    "weightedMean",
+    "cefrLevel",
+    "feedbackStatus",
+    "feedback",
+    "feedbackLanguage",
+    "assessedAt",
+    "dimensions"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "finalScore": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "finalScore": {
+            "type": "null"
+          },
+          "weightedMean": {
+            "type": "null"
+          },
+          "cefrLevel": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "feedbackStatus": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "feedback": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "feedback": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cefrLevel": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "weightedMean": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "weightedMean": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "withheld",
+              "failed",
+              "not_applicable"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "assessedAt": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

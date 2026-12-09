@@ -1,0 +1,17 @@
+{
+  "schemaId": "urn:iserve:contract:1:ConfigWrite",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "activityType": "vocab_focus",
+    "configuration": {
+      "itemCount": null,
+      "minimumScore": null,
+      "maxAcademicAttempts": null,
+      "selectionPolicy": null,
+      "progressionPolicy": null,
+      "referenceAudioEnabled": null,
+      "referenceAudioReplayLimit": null
+    }
+  }
+}

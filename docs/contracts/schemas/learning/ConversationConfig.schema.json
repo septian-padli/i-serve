@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConversationConfig",
+  "title": "ConversationConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "initiator": {
+      "type": "string",
+      "enum": [
+        "student",
+        "ai"
+      ]
+    },
+    "referenceDialogues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "speaker": {
+            "type": "string",
+            "enum": [
+              "student",
+              "guest"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "speaker",
+          "text"
+        ]
+      }
+    },
+    "guestProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "personality": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "personality",
+        "preferences",
+        "requirements",
+        "brief"
+      ]
+    },
+    "studentRole": {
+      "type": "string",
+      "minLength": 1
+    },
+    "meaning": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      }
+    },
+    "simulationFacts": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:Fact"
+      }
+    },
+    "simulationEvents": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:SimulationEvent"
+      }
+    },
+    "adaptivePrompts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "triggerKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "utterance": {
+            "type": "string",
+            "minLength": 1
+          },
+          "competence": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "triggerKey",
+          "utterance",
+          "competence"
+        ]
+      }
+    },
+    "objectiveRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objectiveKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "objectiveKey",
+          "rule",
+          "required"
+        ]
+      }
+    },
+    "expectedOutcome": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "requirements"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "inactivityLimitMs": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxDurationMs": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "initiator",
+    "referenceDialogues",
+    "guestProfile",
+    "studentRole",
+    "meaning",
+    "rules",
+    "simulationFacts",
+    "simulationEvents",
+    "adaptivePrompts",
+    "objectiveRules",
+    "expectedOutcome",
+    "inactivityLimitMs",
+    "maxDurationMs"
+  ]
+}

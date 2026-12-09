@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SpeechMetrics",
+  "title": "SpeechMetrics",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "accuracyScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fluencyScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completenessScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prosodyScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pronunciationScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "words": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:WordMetric"
+      }
+    }
+  },
+  "required": [
+    "accuracyScore",
+    "fluencyScore",
+    "completenessScore",
+    "prosodyScore",
+    "pronunciationScore",
+    "words"
+  ],
+  "description": "Provider metrics 0..100 validated semantically; reference words only if permitted."
+}

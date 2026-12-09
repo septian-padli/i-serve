@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:RichTextNode",
+  "title": "RichTextNode",
+  "description": "Node-specific attribute/content rules enforced semantically; only sanitized supported nodes and https external links.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "doc",
+        "paragraph",
+        "text",
+        "heading",
+        "bulletList",
+        "orderedList",
+        "listItem",
+        "blockquote",
+        "hardBreak",
+        "table",
+        "tableRow",
+        "tableCell",
+        "tableHeader",
+        "image",
+        "horizontalRule"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "attrs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "assetId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "alt": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "colspan": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rowspan": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "colwidth": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": []
+    },
+    "marks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "bold",
+              "italic",
+              "underline",
+              "strike",
+              "code",
+              "link"
+            ]
+          },
+          "attrs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "type"
+        ]
+      }
+    },
+    "content": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:RichTextNode"
+      }
+    }
+  },
+  "required": [
+    "type"
+  ]
+}

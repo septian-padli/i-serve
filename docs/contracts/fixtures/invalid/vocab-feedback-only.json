@@ -1,0 +1,10 @@
+{
+  "schemaId": "urn:iserve:contract:1:VocabFeedbackOnly",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Gemini summary cannot change score.",
+  "data": {
+    "sessionId": "019b0000-0000-7000-8000-000000000001",
+    "feedback": "Synthetic summary",
+    "score": "100"
+  }
+}

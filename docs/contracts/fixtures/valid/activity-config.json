@@ -1,0 +1,14 @@
+{
+  "schemaId": "urn:iserve:contract:1:ConfigWrite",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "activityType": "activity",
+    "configuration": {
+      "replayLimit": null,
+      "showQuestionText": null,
+      "maxAnswerDurationMs": null,
+      "maxAnswerSubmissions": null
+    }
+  }
+}

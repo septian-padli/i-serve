@@ -1,0 +1,25 @@
+{
+  "schemaId": "urn:iserve:contract:1:SpeechMetrics",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Unauthorized raw text rejected.",
+  "data": {
+    "accuracyScore": "86",
+    "fluencyScore": null,
+    "completenessScore": null,
+    "prosodyScore": null,
+    "pronunciationScore": null,
+    "words": [
+      {
+        "word": "reservation",
+        "accuracyScore": "86",
+        "phonemes": [
+          {
+            "phoneme": "r",
+            "accuracyScore": "90"
+          }
+        ]
+      }
+    ],
+    "rawTranscript": "not permitted"
+  }
+}

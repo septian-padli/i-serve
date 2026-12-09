@@ -1,0 +1,78 @@
+{
+  "schemaId": "urn:iserve:contract:1:ConfigWrite",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "activityType": "conversation",
+    "configuration": {
+      "initiator": "student",
+      "referenceDialogues": [
+        {
+          "speaker": "guest",
+          "text": "Could I change the reservation?"
+        }
+      ],
+      "guestProfile": {
+        "name": "Synthetic guest",
+        "personality": [
+          "curious"
+        ],
+        "preferences": [],
+        "requirements": [],
+        "brief": null
+      },
+      "studentRole": "host",
+      "meaning": null,
+      "rules": [
+        {
+          "key": "verified",
+          "text": "Use only simulation facts."
+        }
+      ],
+      "simulationFacts": [
+        {
+          "key": "availability",
+          "description": "Fictional table availability",
+          "value": "available"
+        }
+      ],
+      "simulationEvents": [
+        {
+          "key": "check",
+          "trigger": "request verification",
+          "outcomes": [
+            {
+              "key": "verified",
+              "description": "Synthetic response",
+              "factKeys": [
+                "availability"
+              ]
+            }
+          ]
+        }
+      ],
+      "adaptivePrompts": [
+        {
+          "triggerKey": "missing-confirmation",
+          "utterance": "Could you confirm?",
+          "competence": "clarification"
+        }
+      ],
+      "objectiveRules": [
+        {
+          "objectiveKey": "confirm",
+          "rule": "Confirm changes",
+          "required": true
+        }
+      ],
+      "expectedOutcome": {
+        "kind": "reservation_confirmation",
+        "requirements": [
+          "confirm change"
+        ]
+      },
+      "inactivityLimitMs": null,
+      "maxDurationMs": null
+    }
+  }
+}

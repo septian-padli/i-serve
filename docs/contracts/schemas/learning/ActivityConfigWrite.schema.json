@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ActivityConfigWrite",
+  "title": "ActivityConfigWrite",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "const": "activity"
+    },
+    "configuration": {
+      "$ref": "urn:iserve:contract:1:ActivityConfig"
+    }
+  },
+  "required": [
+    "activityType",
+    "configuration"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaId": "urn:iserve:contract:1:ClientEvent",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Client score not allowed.",
+  "data": {
+    "type": "interrupt",
+    "sequence": "2",
+    "payload": {
+      "playbackGeneration": "1",
+      "score": "100"
+    }
+  }
+}

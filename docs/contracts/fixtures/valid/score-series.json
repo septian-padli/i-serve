@@ -1,0 +1,14 @@
+{
+  "schemaId": "urn:iserve:contract:1:ScoreSeries",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "activityType": "conversation",
+    "comparisonKey": "synthetic-version",
+    "scoreScale": {
+      "minimum": "0",
+      "maximum": "100"
+    },
+    "eligibleCount": "1"
+  }
+}

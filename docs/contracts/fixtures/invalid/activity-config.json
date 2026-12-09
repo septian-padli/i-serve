@@ -1,0 +1,14 @@
+{
+  "schemaId": "urn:iserve:contract:1:ConfigWrite",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Invalid answer-submission count.",
+  "data": {
+    "activityType": "activity",
+    "configuration": {
+      "replayLimit": null,
+      "showQuestionText": null,
+      "maxAnswerDurationMs": null,
+      "maxAnswerSubmissions": 0
+    }
+  }
+}

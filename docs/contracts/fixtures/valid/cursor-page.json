@@ -1,0 +1,9 @@
+{
+  "schemaId": "urn:iserve:contract:1:CursorMeta",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "nextCursor": null,
+    "hasMore": false
+  }
+}

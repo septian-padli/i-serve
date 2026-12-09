@@ -1,0 +1,2525 @@
+paths:
+  /api/v1/units:
+    get:
+      tags:
+      - content
+      operationId: listUnits
+      summary: List managed units
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-209
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagementPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - updatedAt
+          - title
+          - slug
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - content
+      operationId: createUnit
+      summary: Create unit identity and draft
+      description: Generate unique slug if omitted; draft version 1, no published pointer; validate asset references
+        and parent. Return actual slug. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous
+        timeout re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-209
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: no-automatic-retry
+      x-concurrency: server-controlled
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/UnitCreate.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}:
+    get:
+      tags:
+      - content
+      operationId: getManagedUnit
+      summary: Read unit draft and published pointers
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    patch:
+      tags:
+      - content
+      operationId: editUnitDraft
+      summary: Edit current unit draft
+      description: If no draft, copy current sealed version into a new draft under identity lock. Never mutate sealed
+        rows. Slug editable only before first publish; asset links synchronized atomically.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/UnitPatch.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - content
+      operationId: deleteUnit
+      summary: Delete never-published unused unit
+      description: Reject ever-published, referenced or nonempty protected parent; explicit dependent draft cleanup
+        first. No archive/soft delete.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/versions/{version}:
+    get:
+      tags:
+      - content
+      operationId: getUnitVersion
+      summary: Inspect exact unit version
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitVersion.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/readiness:
+    get:
+      tags:
+      - content
+      operationId: checkUnitReadiness
+      summary: Check publication readiness
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - FR-207
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      - activity_configurations
+      x-open-dependencies:
+      - O-01
+      - O-02
+      - O-03
+      - O-06
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Readiness.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - ACADEMIC_POLICY_REQUIRED
+  /api/v1/units/{unitSlug}/publish:
+    post:
+      tags:
+      - content
+      operationId: publishUnit
+      summary: Seal draft and publish unit
+      description: Lock parent and current draft, validate readiness, compatible enabled children and referenced
+        assets; set sealed_at, pointer and slug lock atomically. Never publish a broken closure. Publish current
+        draft only; no draft is 409.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-207
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      - activity_configurations
+      x-open-dependencies:
+      - O-01
+      - O-02
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/unpublish:
+    post:
+      tags:
+      - content
+      operationId: unpublishUnit
+      summary: Unpublish without deleting history
+      description: Clear published pointer; block new sessions; preserve versions and historical access, active
+        sessions subject to policy.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/draft:
+    delete:
+      tags:
+      - content
+      operationId: discardUnitDraft
+      summary: Discard unsealed draft only
+      description: Only unsealed unreferenced draft. Never remove sealed version. If no sealed version exists, use
+        identity deletion instead to avoid empty identity.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - BR-004
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios:
+    get:
+      tags:
+      - content
+      operationId: listScenarios
+      summary: List managed scenarios
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-209
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagementPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - updatedAt
+          - title
+          - slug
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - content
+      operationId: createScenario
+      summary: Create scenario identity and draft
+      description: Generate unique slug if omitted; draft version 1, no published pointer; validate asset references
+        and parent. Return actual slug. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous
+        timeout re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-209
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: no-automatic-retry
+      x-concurrency: server-controlled
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/ScenarioCreate.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}:
+    get:
+      tags:
+      - content
+      operationId: getManagedScenario
+      summary: Read scenario draft and published pointers
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    patch:
+      tags:
+      - content
+      operationId: editScenarioDraft
+      summary: Edit current scenario draft
+      description: If no draft, copy current sealed version into a new draft under identity lock. Never mutate sealed
+        rows. Slug editable only before first publish; asset links synchronized atomically.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/ScenarioPatch.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - content
+      operationId: deleteScenario
+      summary: Delete never-published unused scenario
+      description: Reject ever-published, referenced or nonempty protected parent; explicit dependent draft cleanup
+        first. No archive/soft delete.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/versions/{version}:
+    get:
+      tags:
+      - content
+      operationId: getScenarioVersion
+      summary: Inspect exact scenario version
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioVersion.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/readiness:
+    get:
+      tags:
+      - content
+      operationId: checkScenarioReadiness
+      summary: Check publication readiness
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - FR-207
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      - activity_configurations
+      x-open-dependencies:
+      - O-01
+      - O-02
+      - O-03
+      - O-06
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Readiness.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - ACADEMIC_POLICY_REQUIRED
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/publish:
+    post:
+      tags:
+      - content
+      operationId: publishScenario
+      summary: Seal draft and publish scenario
+      description: Lock parent and current draft, validate readiness, compatible enabled children and referenced
+        assets; set sealed_at, pointer and slug lock atomically. Never publish a broken closure. Publish current
+        draft only; no draft is 409.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - FR-207
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      - activity_configurations
+      x-open-dependencies:
+      - O-01
+      - O-02
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/unpublish:
+    post:
+      tags:
+      - content
+      operationId: unpublishScenario
+      summary: Unpublish without deleting history
+      description: Clear published pointer; block new sessions; preserve versions and historical access, active
+        sessions subject to policy.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-205
+      - FR-206
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioManagement.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/draft:
+    delete:
+      tags:
+      - content
+      operationId: discardScenarioDraft
+      summary: Discard unsealed draft only
+      description: Only unsealed unreferenced draft. Never remove sealed version. If no sealed version exists, use
+        identity deletion instead to avoid empty identity.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-206
+      - BR-004
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - SLUG_CONFLICT
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/versions:
+    get:
+      tags:
+      - content
+      operationId: listUnitVersions
+      summary: List immutable history and current draft
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - learning_unit_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitVersionPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - version
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/versions:
+    get:
+      tags:
+      - content
+      operationId: listScenarioVersions
+      summary: List immutable history and current draft
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-608
+      - BR-004
+      x-database-tables:
+      - scenario_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioVersionPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - version
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

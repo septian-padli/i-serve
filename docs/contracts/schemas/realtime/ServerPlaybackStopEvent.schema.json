@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ServerPlaybackStopEvent",
+  "title": "ServerPlaybackStopEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "playback_stop"
+    },
+    "sequence": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playbackGeneration": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "interrupt",
+            "finished",
+            "cancelled",
+            "failed",
+            "disconnect"
+          ]
+        }
+      },
+      "required": [
+        "playbackGeneration",
+        "reason"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "sequence",
+    "payload"
+  ]
+}

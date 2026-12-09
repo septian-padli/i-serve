@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:CriterionJudgment",
+  "title": "CriterionJudgment",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "criterionKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidenceStatus": {
+      "type": "string",
+      "enum": [
+        "rated",
+        "ne",
+        "not_applicable"
+      ]
+    },
+    "rating": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedback": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "supportingReferences": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "criterionKey",
+    "evidenceStatus",
+    "rating",
+    "feedback",
+    "supportingReferences"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "evidenceStatus": {
+            "const": "rated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rating": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rating": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

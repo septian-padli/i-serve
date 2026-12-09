@@ -1,0 +1,100 @@
+paths:
+  /api/v1/sessions/{sessionSlug}/conversation/ticket:
+    post:
+      tags:
+      - conversation
+      operationId: issueConversationTicket
+      summary: Authorize a short-lived realtime connection
+      description: Conversation type, active/allowed resume, cookie and Origin bound ticket; one-time consumption;
+        no provider token. Gateway rechecks session/role/expiry. TTL and shared ticket implementation PoC gate.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-301
+      - FR-303
+      - FR-304
+      - FR-307
+      x-database-tables:
+      - practice_sessions
+      - conversation_sessions
+      x-open-dependencies:
+      - O-04
+      - O-07
+      - O-11
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/realtime/ConnectionTicket.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabSlot",
+  "title": "VocabSlot",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "referenceText": {
+      "type": "string",
+      "minLength": 1
+    },
+    "textKind": {
+      "type": "string",
+      "enum": [
+        "word",
+        "phrase",
+        "sentence"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "in_progress",
+        "passed",
+        "exhausted",
+        "failed",
+        "skipped"
+      ]
+    },
+    "academicAttempts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "audioAvailable": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "position",
+    "referenceText",
+    "textKind",
+    "status",
+    "academicAttempts",
+    "audioAvailable"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schemaId": "urn:iserve:contract:1:SessionStatus",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Terminal requires endedAt and endReason.",
+  "data": {
+    "sessionSlug": "ses-ABCDEFGHIJKLMNOPQRSTUV",
+    "activityType": "activity",
+    "interactionStatus": "finished",
+    "endReason": null,
+    "assessmentStatus": null,
+    "feedbackStatus": null,
+    "stateRevision": "2",
+    "startedAt": "2026-12-09T00:00:00Z",
+    "endedAt": null,
+    "createdAt": "2026-12-09T00:00:00Z",
+    "updatedAt": "2026-12-09T00:00:00Z",
+    "pollAfterMs": null
+  }
+}

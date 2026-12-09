@@ -1,0 +1,13 @@
+{
+  "schemaId": "urn:iserve:contract:1:AnswerSubmission",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "submissionNo": 1,
+    "position": 1,
+    "status": "accepted",
+    "acceptedAt": "2026-12-09T00:00:00Z",
+    "failureCode": null,
+    "stateRevision": "3"
+  }
+}

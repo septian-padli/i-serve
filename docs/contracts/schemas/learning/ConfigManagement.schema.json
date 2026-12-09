@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConfigManagement",
+  "title": "ConfigManagement",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "activity",
+        "vocab_focus"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "published": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:ConfigVersion"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:ConfigVersion"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "activityType",
+    "enabled",
+    "published",
+    "draft"
+  ]
+}

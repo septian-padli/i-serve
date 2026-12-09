@@ -1,0 +1,24 @@
+{
+  "schemaId": "urn:iserve:contract:1:SpeechMetrics",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "accuracyScore": "86",
+    "fluencyScore": null,
+    "completenessScore": null,
+    "prosodyScore": null,
+    "pronunciationScore": null,
+    "words": [
+      {
+        "word": "reservation",
+        "accuracyScore": "86",
+        "phonemes": [
+          {
+            "phoneme": "r",
+            "accuracyScore": "90"
+          }
+        ]
+      }
+    ]
+  }
+}

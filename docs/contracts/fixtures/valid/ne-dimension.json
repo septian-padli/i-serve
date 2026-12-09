@@ -1,0 +1,13 @@
+{
+  "schemaId": "urn:iserve:contract:1:DimensionResult",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "criterionKey": "pronunciation",
+    "label": "Pronunciation",
+    "evidenceStatus": "ne",
+    "rating": null,
+    "weightedScore": null,
+    "feedback": null
+  }
+}

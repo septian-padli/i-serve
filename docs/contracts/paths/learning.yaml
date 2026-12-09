@@ -1,0 +1,311 @@
+paths:
+  /api/v1/learning/units:
+    get:
+      tags:
+      - learning
+      operationId: listLearningUnits
+      summary: List available published units
+      description: Only published units with valid available scenarios; never include draft versions or private
+        configuration.
+      security:
+      - sessionCookie: []
+      x-access: student
+      x-requirements:
+      - FR-201
+      - FR-205
+      - FR-206
+      - FR-208
+      - FR-209
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - scenarios
+      - activity_configurations
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/PublicUnitPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - title
+          - slug
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/learning/units/{unitSlug}:
+    get:
+      tags:
+      - learning
+      operationId: getLearningUnit
+      summary: Read published unit and available scenarios
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: student
+      x-requirements:
+      - FR-201
+      - FR-205
+      - FR-208
+      x-database-tables:
+      - learning_units
+      - learning_unit_versions
+      - scenarios
+      - scenario_versions
+      - activity_configurations
+      - learning_asset_links
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/UnitPublic.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/learning/units/{unitSlug}/scenarios/{scenarioSlug}:
+    get:
+      tags:
+      - learning
+      operationId: getLearningScenario
+      summary: Read safe published scenario projection
+      description: Resolve nested slugs and available closure; do not expose expected answers, hidden facts, rubric
+        or adaptive prompt rules.
+      security:
+      - sessionCookie: []
+      x-access: student
+      x-requirements:
+      - FR-201
+      - FR-202
+      - FR-205
+      - FR-208
+      x-database-tables:
+      - scenarios
+      - scenario_versions
+      - activity_configurations
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/ScenarioPublic.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

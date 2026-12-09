@@ -1,0 +1,465 @@
+paths:
+  /api/v1/invitations:
+    get:
+      tags:
+      - invitations
+      operationId: listInvitations
+      summary: List Lecturer invitations
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/InvitationPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - expiresAt
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        - INVITATION_INVALID
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - invitations
+      operationId: createInvitation
+      summary: Issue Lecturer invitation
+      description: Email delivery and expiry policy required; server creates hash, delivers secret out of band.
+        No raw token in response. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout
+        re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      - user_profiles
+      x-open-dependencies:
+      - O-09
+      x-idempotency: no-automatic-retry
+      x-concurrency: server-controlled
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Invitation.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/InvitationCreate.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - INVITATION_INVALID
+        '422':
+        - VALIDATION_FAILED
+        - INVITATION_INVALID
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/invitations/preview:
+    post:
+      tags:
+      - invitations
+      operationId: previewInvitation
+      summary: Check invitation without consumption
+      description: Generic invalid/expired response; no email or issuer returned; rate limited. Token only in body,
+        no logs.
+      security: []
+      x-access: public
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      x-open-dependencies:
+      - O-09
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/InvitationPreview.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/InvitationToken.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '409':
+        - INVALID_TRANSITION
+        - INVITATION_INVALID
+        '422':
+        - VALIDATION_FAILED
+        - INVITATION_INVALID
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/invitations/accept:
+    post:
+      tags:
+      - invitations
+      operationId: acceptInvitation
+      summary: Accept invitation for verified identity
+      description: Authenticated email ownership, issuer authority and matching token under lock; consume once atomically
+        with Lecturer grant. No public role picker. Do not allow existing student with research history to change
+        role without approved policy. Invite-assisted registration/bootstrap handshake O-09 gate. Exact same verified
+        consumed invitation can return its accepted profile; changed intent rejects. Token hash is the durable consumption
+        identity; no generic idempotency ledger.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      - user_profiles
+      - users
+      x-open-dependencies:
+      - O-09
+      x-idempotency: required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Profile.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/InvitationAcceptance.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - INVITATION_INVALID
+        - IDEMPOTENCY_CONFLICT
+        '422':
+        - VALIDATION_FAILED
+        - INVITATION_INVALID
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/invitations/{invitationId}/revoke:
+    post:
+      tags:
+      - invitations
+      operationId: revokeInvitation
+      summary: Revoke unused invitation
+      description: Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation
+        is naturally idempotent by invitation identity.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      x-open-dependencies:
+      - O-09
+      x-idempotency: state-guarded
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/Invitation.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - INVITATION_INVALID
+        '422':
+        - VALIDATION_FAILED
+        - INVITATION_INVALID
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

@@ -1,0 +1,28 @@
+{
+  "schemaId": "urn:iserve:contract:1:ServerEvent",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Provider credential rejected.",
+  "data": {
+    "type": "ready",
+    "sequence": "1",
+    "payload": {
+      "sessionSlug": "ses-ABCDEFGHIJKLMNOPQRSTUV",
+      "inputFormat": {
+        "codec": "fixture-codec",
+        "sampleRateHz": 16000,
+        "channels": 1,
+        "frameDurationMs": 20
+      },
+      "outputFormat": {
+        "codec": "fixture-codec",
+        "sampleRateHz": 16000,
+        "channels": 1,
+        "frameDurationMs": 20
+      },
+      "stateRevision": "1",
+      "connectionEpoch": "1",
+      "resumed": false,
+      "providerToken": "secret"
+    }
+  }
+}

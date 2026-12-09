@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VersionPins",
+  "title": "VersionPins",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "unitVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "scenarioVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "configurationVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "aiConfigurationVersionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "rubricVersionId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "required": [
+    "unitVersion",
+    "scenarioVersion",
+    "configurationVersion",
+    "aiConfigurationVersionId",
+    "rubricVersionId"
+  ]
+}

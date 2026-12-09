@@ -1,0 +1,527 @@
+paths:
+  /api/v1/sessions/{sessionSlug}/result:
+    get:
+      tags:
+      - results
+      operationId: getOwnResult
+      summary: Read own historical outcome and permitted details
+      description: Pinned historical context even after unpublish; result may be null while pending. No raw audio/transcript,
+        provider payload, evaluator-only reference answers or prompts.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-601
+      - FR-603
+      - FR-604
+      - FR-608
+      - BR-005
+      - BR-006
+      x-database-tables:
+      - practice_sessions
+      - assessment_results
+      - assessment_dimension_results
+      - speech_assessments
+      - vocab_item_attempts
+      - rubric_criteria
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/assessment/ResultDetail.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/results:
+    get:
+      tags:
+      - results
+      operationId: listResults
+      summary: Filter pilot monitoring results
+      description: Single authorized pilot population; exclude synthetic data from real research. Filter conjunction;
+        stable tie-break internal UUID. No global score sort across incomparable activities.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-601
+      - FR-602
+      - FR-603
+      - FR-605
+      - FR-606
+      x-database-tables:
+      - practice_sessions
+      - user_profiles
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/assessment/ResultPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - updatedAt
+          - studentName
+          - activityType
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: unitSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+        description: Requires unitSlug to disambiguate.
+      - name: activityType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Inclusive createdAt UTC.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Exclusive createdAt UTC.
+      - name: interactionStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - created
+          - active
+          - interrupted
+          - finished
+          - failed
+          - cancelled
+      - name: assessmentStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - processing
+          - completed
+          - withheld
+          - failed
+          - not_applicable
+      - name: studentSlug
+        in: query
+        required: false
+        schema:
+          $ref: ../common/UserSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/results/{sessionSlug}:
+    get:
+      tags:
+      - results
+      operationId: getLecturerResult
+      summary: Read authorized Student result
+      description: Pilot scope only; pinned versions, permitted evidence; no raw audio or transcript by default.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-603
+      - FR-605
+      - FR-608
+      x-database-tables:
+      - practice_sessions
+      - user_profiles
+      - assessment_results
+      - assessment_dimension_results
+      - speech_assessments
+      - vocab_item_attempts
+      - rubric_criteria
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/assessment/LecturerResultDetail.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/results/export:
+    get:
+      tags:
+      - results
+      operationId: exportResults
+      summary: Export authorized CSV dataset
+      description: 'O-08/07 gate: exact approved columns, granularity, encoding and evidence allowlist required.
+        Stream bounded authorized snapshot; quote/escape CSV and protect spreadsheet formula injection; no permanent
+        server export table or public URL. Do not invent a research dataset definition.'
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-607
+      - FR-606
+      - BR-006
+      x-database-tables:
+      - practice_sessions
+      - user_profiles
+      - assessment_results
+      - assessment_dimension_results
+      x-open-dependencies:
+      - O-07
+      - O-08
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            Content-Disposition:
+              schema:
+                type: string
+                minLength: 1
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+        description: Requires unitSlug to disambiguate.
+      - name: activityType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Inclusive createdAt UTC.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Exclusive createdAt UTC.
+      - name: interactionStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - created
+          - active
+          - interrupted
+          - finished
+          - failed
+          - cancelled
+      - name: assessmentStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - processing
+          - completed
+          - withheld
+          - failed
+          - not_applicable
+      - name: studentSlug
+        in: query
+        required: false
+        schema:
+          $ref: ../common/UserSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - EXPORT_POLICY_REQUIRED

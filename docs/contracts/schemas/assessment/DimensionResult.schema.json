@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:DimensionResult",
+  "title": "DimensionResult",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "criterionKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidenceStatus": {
+      "type": "string",
+      "enum": [
+        "rated",
+        "ne",
+        "not_applicable"
+      ]
+    },
+    "rating": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "weightedScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedback": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "criterionKey",
+    "label",
+    "evidenceStatus",
+    "rating",
+    "weightedScore",
+    "feedback"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "evidenceStatus": {
+            "const": "rated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rating": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rating": {
+            "type": "null"
+          },
+          "weightedScore": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

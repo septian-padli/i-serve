@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:Material",
+  "title": "Material",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "doc"
+    },
+    "content": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:RichTextNode"
+      }
+    }
+  },
+  "required": [
+    "type",
+    "content"
+  ]
+}

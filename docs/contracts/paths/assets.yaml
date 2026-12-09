@@ -1,0 +1,1048 @@
+paths:
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}/generate-audio:
+    post:
+      tags:
+      - assets
+      operationId: generateQuestionAudio
+      summary: Generate immutable TTS asset for exact draft text
+      description: Server resolves exact text and selected TTS config; generation job uses stable intent; ready
+        asset is not automatically approved or attached if draft changed. For Vocab only if O-06/O-12 reference
+        audio approved. Reserve asset and operation_key in same transaction; replay only for same scoped intent,
+        return existing asset. If atomic reservation cannot be supported, block implementation until recovery design
+        verified.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - learning_assets
+      - ai_usage_records
+      x-open-dependencies:
+      - O-11
+      - O-12
+      x-idempotency: required
+      x-concurrency: if-match
+      responses:
+        '202':
+          description: Accepted for asynchronous processing
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+              description: Optional minimum poll delay in seconds.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: questionKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/TtsRequest.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        - IDEMPOTENCY_CONFLICT
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references/{referenceKey}/generate-audio:
+    post:
+      tags:
+      - assets
+      operationId: generateVocabReferenceAudio
+      summary: Generate immutable TTS asset for exact draft text
+      description: Server resolves exact text and selected TTS config; generation job uses stable intent; ready
+        asset is not automatically approved or attached if draft changed. For Vocab only if O-06/O-12 reference
+        audio approved. Reserve asset and operation_key in same transaction; replay only for same scoped intent,
+        return existing asset. If atomic reservation cannot be supported, block implementation until recovery design
+        verified.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-204
+      - FR-501
+      - FR-504
+      x-database-tables:
+      - vocab_references
+      - learning_assets
+      - ai_usage_records
+      x-open-dependencies:
+      - O-11
+      - O-12
+      - O-06
+      x-idempotency: required
+      x-concurrency: if-match
+      responses:
+        '202':
+          description: Accepted for asynchronous processing
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+              description: Optional minimum poll delay in seconds.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: referenceKey
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from matching configuration resource GET (or current bank/pool list). Child mutation
+          invalidates parent ETag.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/TtsRequest.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        - IDEMPOTENCY_CONFLICT
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets:
+    get:
+      tags:
+      - assets
+      operationId: listAssets
+      summary: List authorized content assets
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-402
+      x-database-tables:
+      - learning_assets
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/AssetPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - updatedAt
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - image
+          - activity_question_audio
+          - vocab_example_audio
+          - other_material
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - ready
+          - failed
+          - deleting
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets/uploads:
+    post:
+      tags:
+      - assets
+      operationId: createAssetUpload
+      summary: Reserve persistent material upload
+      description: Only material, not Student evidence; issue short-lived PUT URL with exact restrictions; verify
+        actual bytes, type, digest at complete. No durable generic creation-key ledger exists in DATABASE.md; on
+        ambiguous timeout re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema
+        change.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      x-database-tables:
+      - learning_assets
+      x-open-dependencies:
+      - O-11
+      - O-12
+      x-idempotency: no-automatic-retry
+      x-concurrency: server-controlled
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/AssetUpload.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/AssetUploadRequest.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets/{assetId}/complete:
+    post:
+      tags:
+      - assets
+      operationId: completeAssetUpload
+      summary: Verify uploaded immutable object
+      description: Check reserved object, MIME, byte count and SHA256; reject mismatch, no replacement after ready;
+        retry safe.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      x-database-tables:
+      - learning_assets
+      x-open-dependencies:
+      - O-11
+      - O-12
+      x-idempotency: required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        - IDEMPOTENCY_CONFLICT
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets/{assetId}:
+    get:
+      tags:
+      - assets
+      operationId: getAsset
+      summary: Inspect asset generation/upload state
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - FR-402
+      x-database-tables:
+      - learning_assets
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+    delete:
+      tags:
+      - assets
+      operationId: deleteAsset
+      summary: Remove unreferenced persistent asset
+      description: 'Lock and reject all references; mark deleting, idempotently delete external bytes and metadata
+        via cleanup. After completion GET returns 404. Recheck GET on ambiguous timeout: deleting is in progress;
+        absent means no remaining metadata. Stale ETag returns 412.'
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-201
+      - BR-004
+      x-database-tables:
+      - learning_assets
+      - learning_asset_links
+      - activity_questions
+      - vocab_references
+      x-open-dependencies: []
+      x-idempotency: state-guarded
+      x-concurrency: if-match
+      responses:
+        '202':
+          description: Accepted for asynchronous processing
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+              description: Optional minimum poll delay in seconds.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets/{assetId}/review:
+    post:
+      tags:
+      - assets
+      operationId: reviewAsset
+      summary: Approve verified generated audio
+      description: Only ready generated asset with exact source digest and immutable voice/model version; Lecturer
+        preview before approval. New regeneration requires new review; no changing approved bytes.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-402
+      - FR-502
+      x-database-tables:
+      - learning_assets
+      x-open-dependencies:
+      - O-11
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/Asset.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong opaque ETag from last resource read; compare under lock.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - ASSET_NOT_READY
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/assets/{assetId}/access:
+    get:
+      tags:
+      - assets
+      operationId: accessAsset
+      summary: Read authorized material or Lecturer preview
+      description: Lecturer authorized management preview; Student only approved asset linked from currently published
+        material. No generic question/reference audio access for Student; use session-scoped playback endpoint.
+        No raw locators or credentials.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-201
+      - FR-402
+      - FR-502
+      x-database-tables:
+      - learning_assets
+      - learning_asset_links
+      x-open-dependencies:
+      - O-12
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/AssetAccess.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE

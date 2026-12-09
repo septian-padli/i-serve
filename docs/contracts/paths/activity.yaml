@@ -1,0 +1,489 @@
+paths:
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/audio:
+    post:
+      tags:
+      - activity
+      operationId: playQuestionAudio
+      summary: Authorize scoped playback
+      description: 'Validate type, pinned selected row, approved playback policy and current progression. For Activity
+        increment authorized playback count atomically; revision advances on grant; stale If-Match fails before
+        another replay. Vocab audio conditional. Signed URL grant counts as delivery authorization, not proof of
+        listening. Do not auto-repeat on lost response: refresh progress and report a consumed grant if applicable.'
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-402
+      - FR-403
+      x-database-tables:
+      - practice_sessions
+      - learning_assets
+      - activity_session_questions
+      - activity_questions
+      x-open-dependencies:
+      - O-05
+      - O-11
+      x-idempotency: state-guarded
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/AudioAccess.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag for owned practice session from GET /sessions/{sessionSlug} or /status; all accepted
+          state changes invalidate it.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers:
+    post:
+      tags:
+      - activity
+      operationId: submitAnswer
+      summary: Submit temporary spoken response for validation/assessment
+      description: Candidate backend-mediated multipart submission, gated by audio PoC. Validate pinned position,
+        media, consent, state and scoped idempotency before processing. Activity accepts valid response (not academic
+        correctness); optional re-record supersedes prior accepted only per policy. Vocab immediate Azure evaluation
+        and deterministic item outcome; technical failure does not consume academic retry. No client score or transcript.
+        If Activity processing is pending, poll submission; Vocab response normally terminal, recover uncertain
+        network via lookup by key/replay. For multipart binary media, schema format is documentary; validate stream
+        bytes and metadata in a bounded server parser, not as JSON text.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-402
+      - FR-403
+      - FR-404
+      x-database-tables:
+      - practice_sessions
+      - temporary_evidence_refs
+      - speech_assessments
+      - activity_session_questions
+      - activity_answers
+      x-open-dependencies:
+      - O-05
+      - O-07
+      - O-11
+      x-idempotency: required
+      x-concurrency: if-match
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/AnswerSubmission.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '413':
+          $ref: ../responses/problem.yaml
+          description: Payload too large
+        '415':
+          $ref: ../responses/problem.yaml
+          description: Unsupported media type
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited; retry after server delay only if scoped operation policy permits.
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag for owned practice session from GET /sessions/{sessionSlug} or /status; all accepted
+          state changes invalidate it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: ../schemas/practice/AudioUpload.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        - IDEMPOTENCY_CONFLICT
+        '412':
+        - STALE_VERSION
+        '413':
+        - PAYLOAD_TOO_LARGE
+        '415':
+        - MEDIA_NOT_SUPPORTED
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers/{submissionNo}:
+    get:
+      tags:
+      - activity
+      operationId: getAnswer
+      summary: Inspect authoritative submission outcome
+      description: Resolve submission sequence within selected slot and authorized session; no evidence bytes or
+        raw transcript.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-402
+      - FR-403
+      x-database-tables:
+      - practice_sessions
+      - activity_answers
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/AnswerSubmission.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+      - name: submissionNo
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/activity/questions/{position}/answers/lookup:
+    get:
+      tags:
+      - activity
+      operationId: lookupAnswer
+      summary: Recover submission outcome by scoped key
+      description: Resolve persisted submission_key only within owned session and slot. 404 if no accepted envelope
+        exists; do not treat missing as permission to repeat if provider execution uncertain. No key in URL/log.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-403
+      - FR-307
+      x-database-tables:
+      - practice_sessions
+      - activity_answers
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/AnswerSubmission.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE

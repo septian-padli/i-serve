@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ActivitySession",
+  "title": "ActivitySession",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "const": "activity"
+    },
+    "summary": {
+      "$ref": "urn:iserve:contract:1:SessionSummary"
+    },
+    "versions": {
+      "$ref": "urn:iserve:contract:1:VersionPins"
+    },
+    "progress": {
+      "$ref": "urn:iserve:contract:1:ActivityProgress"
+    }
+  },
+  "required": [
+    "activityType",
+    "summary",
+    "versions",
+    "progress"
+  ]
+}

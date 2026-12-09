@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ScenarioPublicSummary",
+  "title": "ScenarioPublicSummary",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "activities": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:ActivityAvailability"
+      },
+      "maxItems": 3
+    }
+  },
+  "required": [
+    "slug",
+    "title",
+    "summary",
+    "activities"
+  ]
+}

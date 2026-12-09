@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ResultDetail",
+  "title": "ResultDetail",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "session": {
+      "$ref": "urn:iserve:contract:1:SessionSummary"
+    },
+    "versions": {
+      "$ref": "urn:iserve:contract:1:VersionPins"
+    },
+    "assessment": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:Assessment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "speechMetrics": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:SpeechEvidenceView"
+      }
+    },
+    "activityQuestions": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:HistoricalQuestion"
+      },
+      "maxItems": 5
+    },
+    "vocabItems": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:HistoricalVocabItem"
+      }
+    },
+    "provenance": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:ResultProvenance"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "session",
+    "versions",
+    "assessment",
+    "speechMetrics",
+    "activityQuestions",
+    "vocabItems",
+    "provenance"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:PublicContext",
+  "title": "PublicContext",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "setting": {
+      "type": "string",
+      "minLength": 1
+    },
+    "studentRole": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brief": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": []
+}

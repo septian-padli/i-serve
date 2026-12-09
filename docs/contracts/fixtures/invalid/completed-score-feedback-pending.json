@@ -1,0 +1,16 @@
+{
+  "schemaId": "urn:iserve:contract:1:Assessment",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Pending feedback cannot contain finalized text. Synthetic score shape only, not approved rubric.",
+  "data": {
+    "status": "completed",
+    "finalScore": "60.833333333333",
+    "weightedMean": "3.65",
+    "cefrLevel": "B2",
+    "feedbackStatus": "pending",
+    "feedback": "Unauthorized premature feedback",
+    "feedbackLanguage": "en",
+    "assessedAt": "2026-12-09T00:00:00Z",
+    "dimensions": []
+  }
+}

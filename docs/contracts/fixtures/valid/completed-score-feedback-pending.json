@@ -1,0 +1,16 @@
+{
+  "schemaId": "urn:iserve:contract:1:Assessment",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "status": "completed",
+    "finalScore": "60.833333333333",
+    "weightedMean": "3.65",
+    "cefrLevel": "B2",
+    "feedbackStatus": "pending",
+    "feedback": null,
+    "feedbackLanguage": "en",
+    "assessedAt": "2026-12-09T00:00:00Z",
+    "dimensions": []
+  }
+}

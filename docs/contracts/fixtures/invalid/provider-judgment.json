@@ -1,0 +1,21 @@
+{
+  "schemaId": "urn:iserve:contract:1:ProviderJudgment",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Provider cannot supply final score.",
+  "data": {
+    "sessionId": "019b0000-0000-7000-8000-000000000001",
+    "rubricVersionId": "019b0000-0000-7000-8000-000000000001",
+    "aiConfigurationVersionId": "019b0000-0000-7000-8000-000000000001",
+    "judgments": [
+      {
+        "criterionKey": "pronunciation",
+        "evidenceStatus": "ne",
+        "rating": null,
+        "feedback": null,
+        "supportingReferences": []
+      }
+    ],
+    "feedback": null,
+    "finalScore": "100"
+  }
+}

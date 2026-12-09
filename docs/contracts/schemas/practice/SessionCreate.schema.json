@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SessionCreate",
+  "title": "SessionCreate",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "unitSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "scenarioSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "activityType": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "activity",
+        "vocab_focus"
+      ]
+    }
+  },
+  "required": [
+    "unitSlug",
+    "scenarioSlug",
+    "activityType"
+  ]
+}

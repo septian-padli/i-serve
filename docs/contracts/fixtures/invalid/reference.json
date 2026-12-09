@@ -1,0 +1,12 @@
+{
+  "schemaId": "urn:iserve:contract:1:VocabReferenceWrite",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Invalid reference type.",
+  "data": {
+    "referenceText": "reservation",
+    "textKind": "paragraph",
+    "eligible": true,
+    "position": 1,
+    "audioAssetId": null
+  }
+}

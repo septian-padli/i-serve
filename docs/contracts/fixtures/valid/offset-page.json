@@ -1,0 +1,10 @@
+{
+  "schemaId": "urn:iserve:contract:1:OffsetMeta",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "page": 1,
+    "pageSize": 20,
+    "total": "42"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SessionFinish",
+  "title": "SessionFinish",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {},
+  "required": []
+}

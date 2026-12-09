@@ -1,0 +1,89 @@
+protocol: iserve.conversation
+version: '1.0'
+status: PROPOSED wire contract; disabled for real participants until O-03, O-04, O-07, O-10, O-11 pass
+transport:
+  endpoint: /ws/v1/conversation/{sessionSlug}
+  deployment: Same origin via HTTPS/WSS reverse proxy to dedicated ws gateway
+  subprotocol: iserve.conversation.v1
+  http_authorization: POST /api/v1/sessions/{sessionSlug}/conversation/ticket
+  prerequisites:
+    - Active Student profile, valid auth cookie, matching session ownership and type, allowed state, approved academic/privacy configuration
+    - Same-origin or explicit trusted Origin, TLS, server-resolved identity; reject cross-site and unknown origins
+    - Short-lived single-use ticket bound to session slug, auth session and origin; transmit only in hello control frame, not query string or logs
+    - Ticket storage/atomic consumption and cross-process revocation require PoC; no permanent provider credential or resume token reaches browser
+  initial_state: unauthenticated_control_only
+  handshake:
+    - HTTP upgrade checks origin, cookie and authorized session; no audio/provider processing before verified hello
+    - First text frame must be hello within configured bounded timeout; consume ticket atomically, negotiate supported formats, allocate connection epoch
+    - Only one authoritative connection epoch per session; reject duplicate or revoke previous connection under session lock
+    - Server sends ready; if initiator AI starts once, Student initiator waits for authorized speech
+    - Reject unsupported protocol/format before accepting audio; never silently reinterpret bytes
+  controls:
+    framing: UTF-8 JSON text frames, exactly one control object per frame
+    schema_registry: ../schema-registry.json
+    client_schema: ../schemas/realtime/ClientEvent.schema.json
+    server_schema: ../schemas/realtime/ServerEvent.schema.json
+    sequence: Unsigned decimal string; monotonically increasing per direction per connection epoch; hello starts at 1. Strictly increasing after handshake. No control-frame replay is guaranteed. resumeAfterServerSequence is reserved and must be null until a PoC establishes a safe session-scoped cursor; send authoritative current state on resume instead.
+    client_messages:
+      hello: Negotiate audio format and establish authorized connection; only first control.
+      ping: Application heartbeat; no score or turn effect.
+      interrupt: Cancel current playback generation, subject to matching generation; stale generations ignored safely.
+      playback_ack: Report actually played frames for temporary timing/evidence; untrusted telemetry, not score input alone.
+      finish: Same server transition as REST finish, expectedStateRevision checked; cannot set endReason or score.
+      cancel: Same server transition as REST cancel, expectedStateRevision checked.
+    server_messages:
+      ready: Negotiated formats, state revision, connection epoch and whether permitted recovery actually occurred.
+      pong: Heartbeat acknowledgement.
+      state: Authoritative interaction and separate assessment/feedback status.
+      audio_ack: Highest contiguous accepted input audio sequence for current epoch; not an academic evaluation.
+      playback_start: Allocate playback generation before sending any output audio for that generation.
+      playback_stop: Discard all queued audio for matching generation; discard late frames for obsolete generation.
+      objective_progress: Only approved student-facing progress; server validates against versioned rules and simulation facts. O-04 gate.
+      transcript_delta: Disabled by default. Only if O-04 and O-07 approve real-time visibility; does not imply persistence. No logs or transcript replay archive.
+      error: Safe code, requestId, retryable flag; never raw provider response or secret.
+      terminal: Authoritative final interaction state; REST polling owns subsequent assessment/feedback outcome.
+  audio_binary:
+    status: Proposed transport framing; exact codecs, frame limits and capture/resample strategy OPEN O-11
+    framing: One binary WebSocket message per frame. Header is 25 bytes, big endian. Payload contains only negotiated audio bytes.
+    header:
+      - {offset: 0, length: 1, type: uint8, field: protocolVersion, value: 1}
+      - {offset: 1, length: 8, type: uint64, field: audioSequence, description: Monotonic per direction and epoch starting at 1}
+      - {offset: 9, length: 8, type: uint64, field: playbackGeneration, description: Zero for input; current nonzero server generation for output}
+      - {offset: 17, length: 8, type: uint64, field: captureOffsetMs, description: Nonnegative sender-observed monotonic offset; untrusted telemetry}
+    payload: remaining bytes, nonempty and bounded by negotiated/configured size
+    semantics:
+      - Keep Student microphone and guest playback separate; only Student audio is speech-assessment evidence
+      - Client controls never contain base64 audio or permanent locator
+      - Binary sequences separate from JSON control sequences; reject malformed/oversized/out-of-order frames; duplicate acknowledged frames must not duplicate evidence
+      - Backpressure with bounded queues; if audio lost, report technical interruption and evidence gap, not seamless recovery or artificial fluency penalties
+      - On barge-in stop generation and flush obsolete output; use playback ack to distinguish delivered versus generated speech
+      - Do not infer academic fluency from wall-clock delay, guest turns or sender telemetry alone
+  lifecycle:
+    - created or active -> ready/active when valid connection established
+    - active -> interrupted on recoverable disconnect; actual state revision persisted
+    - interrupted -> active only with authorized resume and usable evidence; otherwise failed/cancelled per policy
+    - active -> finished on server-validated objective, manual Finish, inactivity or duration limit; then post-session assessment via pg-boss
+    - nonterminal -> cancelled or failed on authorized cancellation or unrecoverable technical failure
+    - terminal is once-only; reject late frames, close provider and queue, preserve approved outcome
+  recovery:
+    - Reauthorize via fresh ticket and reconnect; session slug and pins unchanged
+    - Never silently select a new model or scenario, duplicate accepted audio, or reconstruct missing audio from transcript
+    - Provider resumption token is temporary server-only; replay only supported transient buffers and acknowledged sequence ranges
+    - If evidence expired, fail or withhold safely; O-04/07/11 determine allowed recovery and retention
+    - Re-read REST status after disconnect, stale revision or ambiguous finish; do not start another session automatically
+  safeguards:
+    - Configured bounded handshake, heartbeat, inactivity, max duration, frame size, buffer and concurrency limits; numeric values require O-04/10/11, no invented academic defaults
+    - Recheck active auth/profile and ownership during long-lived connection; deactivate/revoke closes connection immediately via verified mechanism
+    - Server-owned simulation event keys and outcomes validate kitchen/availability/repair facts against sealed scenario; no real restaurant operations, no client-declared objective success
+    - Close provider/audio processing on cancellation, terminal state, expiry, auth revocation; purge temporary evidence after needed processing
+    - Logs only safe correlation, state and durations; never raw controls containing ticket, transcript, bytes, provider credentials
+  close_codes:
+    1000: Normal terminal close
+    1002: Protocol violation
+    1003: Unsupported data type
+    1008: Authorization or policy violation
+    1009: Frame too large
+    1011: Internal/provider failure
+    1013: Temporary overload; reconnect only if policy allows
+  open_dependencies: [O-03, O-04, O-07, O-10, O-11, O-12]
+requirements: [FR-301, FR-302, FR-303, FR-304, FR-305, FR-306, FR-307, BR-003, BR-004, BR-005, BR-006, NFR-003, NFR-004, NFR-005, NFR-006]

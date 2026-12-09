@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SessionStatus",
+  "title": "SessionStatus",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sessionSlug": {
+      "$ref": "urn:iserve:contract:1:SessionSlug"
+    },
+    "activityType": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "activity",
+        "vocab_focus"
+      ]
+    },
+    "interactionStatus": {
+      "type": "string",
+      "enum": [
+        "created",
+        "active",
+        "interrupted",
+        "finished",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "endReason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "manual_finish",
+            "objectives_met",
+            "inactivity",
+            "duration_limit",
+            "all_answers",
+            "vocab_policy",
+            "cancelled",
+            "technical_failure"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assessmentStatus": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pending",
+            "processing",
+            "completed",
+            "withheld",
+            "failed",
+            "not_applicable"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedbackStatus": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pending",
+            "processing",
+            "completed",
+            "failed",
+            "not_applicable"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stateRevision": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "startedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "endedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "pollAfterMs": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "sessionSlug",
+    "activityType",
+    "interactionStatus",
+    "endReason",
+    "assessmentStatus",
+    "feedbackStatus",
+    "stateRevision",
+    "startedAt",
+    "endedAt",
+    "createdAt",
+    "updatedAt",
+    "pollAfterMs"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "interactionStatus": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "failed",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "endedAt": {
+            "type": "null"
+          },
+          "endReason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "interactionStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "interrupted",
+              "finished"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "assessmentStatus": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "feedbackStatus": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

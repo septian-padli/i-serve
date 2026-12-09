@@ -1,0 +1,17 @@
+{
+  "schemaId": "urn:iserve:contract:1:ConfigWrite",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. No zero item count. Null is draft unresolved, not production ready.",
+  "data": {
+    "activityType": "vocab_focus",
+    "configuration": {
+      "itemCount": 0,
+      "minimumScore": null,
+      "maxAcademicAttempts": null,
+      "selectionPolicy": null,
+      "progressionPolicy": null,
+      "referenceAudioEnabled": null,
+      "referenceAudioReplayLimit": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schemaId": "urn:iserve:contract:1:QuestionWrite",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "questionText": "Could you explain the menu?",
+    "referenceAnswer": null,
+    "expectedPoints": [
+      "clarify preference"
+    ],
+    "eligible": true,
+    "position": 1,
+    "audioAssetId": null
+  }
+}

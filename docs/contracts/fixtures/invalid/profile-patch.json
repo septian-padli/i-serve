@@ -1,0 +1,8 @@
+{
+  "schemaId": "urn:iserve:contract:1:ProfilePatch",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Privilege escalation field rejected.",
+  "data": {
+    "role": "lecturer"
+  }
+}

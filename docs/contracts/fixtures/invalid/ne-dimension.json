@@ -1,0 +1,13 @@
+{
+  "schemaId": "urn:iserve:contract:1:DimensionResult",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. NE is not zero.",
+  "data": {
+    "criterionKey": "pronunciation",
+    "label": "Pronunciation",
+    "evidenceStatus": "ne",
+    "rating": "0",
+    "weightedScore": null,
+    "feedback": null
+  }
+}

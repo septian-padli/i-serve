@@ -1,0 +1,14 @@
+{
+  "schemaId": "urn:iserve:contract:1:ScoreSeries",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. No combined academic score.",
+  "data": {
+    "activityType": "combined",
+    "comparisonKey": "synthetic-version",
+    "scoreScale": {
+      "minimum": "0",
+      "maximum": "100"
+    },
+    "eligibleCount": "1"
+  }
+}

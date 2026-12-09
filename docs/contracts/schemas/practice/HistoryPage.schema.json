@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:HistoryPage",
+  "title": "HistoryPage",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:SessionSummary"
+      }
+    },
+    "pagination": {
+      "$ref": "urn:iserve:contract:1:CursorMeta"
+    }
+  },
+  "required": [
+    "items",
+    "pagination"
+  ]
+}

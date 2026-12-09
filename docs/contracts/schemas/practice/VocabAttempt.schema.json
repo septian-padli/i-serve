@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabAttempt",
+  "title": "VocabAttempt",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "submissionNo": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "academicAttemptNo": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "assessed",
+        "insufficient",
+        "rejected",
+        "technical_failed"
+      ]
+    },
+    "itemScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "meetsThreshold": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "feedback": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:SpeechMetrics"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stateRevision": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "assessedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "position",
+    "submissionNo",
+    "academicAttemptNo",
+    "status",
+    "itemScore",
+    "meetsThreshold",
+    "feedback",
+    "metrics",
+    "stateRevision",
+    "assessedAt"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "assessed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "academicAttemptNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "itemScore": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          },
+          "meetsThreshold": {
+            "type": "boolean"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "itemScore": {
+            "type": "null"
+          },
+          "meetsThreshold": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "rejected",
+              "technical_failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "academicAttemptNo": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "academicAttemptNo": {
+            "type": "null"
+          },
+          "assessedAt": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ]
+}

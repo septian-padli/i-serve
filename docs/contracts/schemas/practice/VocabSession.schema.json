@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabSession",
+  "title": "VocabSession",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "const": "vocab_focus"
+    },
+    "summary": {
+      "$ref": "urn:iserve:contract:1:SessionSummary"
+    },
+    "versions": {
+      "$ref": "urn:iserve:contract:1:VersionPins"
+    },
+    "progress": {
+      "$ref": "urn:iserve:contract:1:VocabProgress"
+    }
+  },
+  "required": [
+    "activityType",
+    "summary",
+    "versions",
+    "progress"
+  ]
+}

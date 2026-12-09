@@ -1,0 +1,8 @@
+{
+  "schemaId": "urn:iserve:contract:1:InvitationCreate",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "email": "lecturer@example.invalid"
+  }
+}

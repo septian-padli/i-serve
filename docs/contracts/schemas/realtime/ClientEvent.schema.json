@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ClientEvent",
+  "title": "ClientEvent",
+  "oneOf": [
+    {
+      "$ref": "urn:iserve:contract:1:ClientHelloEvent"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ClientPingEvent"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ClientInterruptEvent"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ClientPlaybackAckEvent"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ClientFinishEvent"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ClientCancelEvent"
+    }
+  ]
+}

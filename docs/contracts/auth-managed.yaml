@@ -1,0 +1,28 @@
+status: library-owned integration contract; exact wire schemas OPEN until pinned Better Auth version and plugins are verified
+mount: /api/auth/*
+owner: Better Auth
+product_roles: [student, lecturer]
+policy: All app endpoints use server-resolved cookie session plus active linked user_profiles row. Do not trust role, identity or scores sent by browser.
+operations:
+  - {capability: student email registration, libraryClient: signUp.email, requirements: [FR-102, FR-103], guard: 'Create Student profile only; no caller-controlled role/status. Auto-activate after successful registration under approved verification policy.'}
+  - {capability: email login, libraryClient: signIn.email, requirements: [FR-102, FR-105], guard: 'Deny inactive or inconsistent profile protected access; generic authentication failure.'}
+  - {capability: Google OAuth, libraryClient: signIn.social, requirements: [FR-102, FR-103, FR-104], guard: 'Google only; state/CSRF, verified redirect allowlist, approved account linking; no automatic Lecturer role.'}
+  - {capability: OAuth callback, libraryClient: library-managed redirect, requirements: [FR-102, FR-103, FR-104], guard: 'Complete server-side state checks and fail-closed profile provisioning; only approved invitation can grant Lecturer.'}
+  - {capability: session lookup, libraryClient: getSession, requirements: [FR-102, FR-105, FR-106], guard: 'Business profile read separately through GET /api/v1/me.'}
+  - {capability: logout, libraryClient: signOut, requirements: [FR-102, FR-106], guard: 'Invalidate current auth session and any gateway access; no stale cookie cache authorization.'}
+  - {capability: password recovery request, libraryClient: pinned version recovery API, requirements: [FR-106], guard: 'Generic response, rate limit, approved email provider and token expiry; no account enumeration.'}
+  - {capability: password reset, libraryClient: pinned version reset API, requirements: [FR-106], guard: 'Single-use valid token; revoke affected sessions per approved policy; no secrets in logs.'}
+  - {capability: password change and session management, libraryClient: pinned version account/session APIs, requirements: [FR-105, FR-106], guard: 'Only own sessions; verify current credentials and approved policy; never expose session tokens to UI.'}
+  - {capability: email verification and account linking, libraryClient: pinned version verification/link APIs, requirements: [FR-102, FR-106], guard: 'O-09 decides whether/how enabled; no automatic unsafe linking or public role selection.'}
+app_boundary:
+  - First Lecturer is restricted provisioning, no public bootstrap endpoint.
+  - Invite preview does not grant privilege; acceptance requires authorized, verified matching identity, single-use atomic grant and invitation validity.
+  - Invitation-assisted registration handshake and eligible role transitions are O-09 implementation gates. Reject any existing student promotion with research data until authorized.
+  - Better Auth manages auth schema, credentials and cookie/session formats. No duplicate custom auth session/password tables or bespoke auth API.
+  - Native auth redirects, cookies and errors retain library protocol. App /api/v1 responses use RFC 9457; never pretend native auth errors follow it.
+  - At pinned-version implementation, generate/read actual library API contract in restricted development environment, review supported routes, disable unsupported plugins/admin functions and test all allowed flows.
+  - Keep generated auth contract separate from application OpenAPI; do not expose development auth API documentation publicly by default.
+references:
+  - https://www.better-auth.com/docs/basic-usage
+  - https://www.better-auth.com/docs/plugins/open-api
+open_dependencies: [O-09, O-10, O-11]

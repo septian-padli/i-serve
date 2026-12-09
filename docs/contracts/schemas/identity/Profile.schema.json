@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:Profile",
+  "title": "Profile",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "$ref": "urn:iserve:contract:1:UserSlug"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "image": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "student",
+        "lecturer"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ]
+    },
+    "preferredLocale": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "en",
+            "id"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "slug",
+    "name",
+    "email",
+    "image",
+    "role",
+    "status",
+    "preferredLocale",
+    "createdAt",
+    "updatedAt"
+  ]
+}

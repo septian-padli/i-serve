@@ -1,0 +1,9 @@
+{
+  "schemaId": "urn:iserve:contract:1:StatisticsView",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Ready requires aggregate.",
+  "data": {
+    "status": "ready",
+    "aggregate": null
+  }
+}

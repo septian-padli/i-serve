@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ActivityAvailability",
+  "title": "ActivityAvailability",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "activity",
+        "vocab_focus"
+      ]
+    },
+    "available": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "activityType",
+    "available"
+  ]
+}

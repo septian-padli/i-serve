@@ -1,0 +1,874 @@
+paths:
+  /api/v1/sessions:
+    post:
+      tags:
+      - sessions
+      operationId: createSession
+      summary: Start new independent practice session
+      description: Require active student and privacy/academic approval. Resolve sealed available closure; pin exact
+        content, AI and rubric versions; create matching subtype and selection transactionally. Activity exactly
+        five distinct eligible questions; Vocab selection per approved policy; same creation key returns original
+        selection.
+      security:
+      - sessionCookie: []
+      x-access: student
+      x-requirements:
+      - FR-208
+      - FR-301
+      - FR-304
+      - FR-401
+      - FR-405
+      - FR-501
+      - FR-506
+      - FR-602
+      - FR-608
+      - BR-001
+      - BR-004
+      x-database-tables:
+      - practice_sessions
+      - conversation_sessions
+      - activity_sessions
+      - activity_session_questions
+      - vocab_sessions
+      - vocab_session_items
+      - activity_configuration_versions
+      - ai_configuration_versions
+      - rubric_versions
+      x-open-dependencies:
+      - O-03
+      - O-04
+      - O-05
+      - O-06
+      - O-07
+      - O-11
+      x-idempotency: required
+      x-concurrency: server-controlled
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionDetail.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/practice/SessionCreate.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        - ACADEMIC_POLICY_REQUIRED
+        - IDEMPOTENCY_CONFLICT
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+        - ACADEMIC_POLICY_REQUIRED
+    get:
+      tags:
+      - sessions
+      operationId: listOwnHistory
+      summary: List own learning history
+      description: Keyset order createdAt DESC, internal UUID DESC, opaque signed cursor bound to student/filter/sort;
+        no total count guarantee.
+      security:
+      - sessionCookie: []
+      x-access: student
+      x-requirements:
+      - FR-601
+      - FR-602
+      - FR-604
+      x-database-tables:
+      - practice_sessions
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/HistoryPage.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: unitSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+        description: Requires unitSlug to disambiguate.
+      - name: activityType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Inclusive createdAt UTC.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Exclusive createdAt UTC.
+      - name: interactionStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - created
+          - active
+          - interrupted
+          - finished
+          - failed
+          - cancelled
+      - name: assessmentStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - processing
+          - completed
+          - withheld
+          - failed
+          - not_applicable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        - CURSOR_INVALID
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}:
+    get:
+      tags:
+      - sessions
+      operationId: getOwnSession
+      summary: Read own pinned session and progress
+      description: Resolve authorized resource server-side.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-303
+      - FR-403
+      - FR-501
+      - FR-604
+      - FR-608
+      x-database-tables:
+      - practice_sessions
+      - conversation_sessions
+      - activity_session_questions
+      - vocab_session_items
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionDetail.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/status:
+    get:
+      tags:
+      - sessions
+      operationId: getSessionStatus
+      summary: Poll interaction, assessment and feedback state
+      description: Null assessment status means no result row yet; poll only pending/processing or recoverable interaction.
+        Terminal interaction not necessarily score completed. Backoff per README.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-304
+      - FR-306
+      - FR-307
+      - FR-404
+      - FR-505
+      - FR-601
+      x-database-tables:
+      - practice_sessions
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionStatus.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/finish:
+    post:
+      tags:
+      - sessions
+      operationId: finishSession
+      summary: Finish valid interaction and dispatch assessment
+      description: Server chooses end reason. Conversation close live connection and validate evidence; Activity
+        requires all five accepted answers; Vocab requires resolved items per approved progression, deterministic
+        score independent of final feedback. Persist terminal transition and dispatch atomically or recoverably.
+        Duplicate finalization returns same state. Stale If-Match returns 412; refresh status, do not send another
+        transition blindly. Server-side terminal finalization is once-only.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-305
+      - FR-306
+      - FR-404
+      - FR-505
+      - BR-003
+      - BR-005
+      x-database-tables:
+      - practice_sessions
+      - assessment_results
+      - activity_answers
+      - vocab_item_attempts
+      x-open-dependencies:
+      - O-03
+      - O-04
+      - O-05
+      - O-06
+      - O-07
+      x-idempotency: state-guarded
+      x-concurrency: if-match
+      responses:
+        '202':
+          description: Accepted for asynchronous processing
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+              description: Optional minimum poll delay in seconds.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionStatus.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag for owned practice session from GET /sessions/{sessionSlug} or /status; all accepted
+          state changes invalidate it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/practice/SessionFinish.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        - ACADEMIC_POLICY_REQUIRED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+        - ACADEMIC_POLICY_REQUIRED
+  /api/v1/sessions/{sessionSlug}/cancel:
+    post:
+      tags:
+      - sessions
+      operationId: cancelSession
+      summary: Cancel own nonterminal interaction
+      description: Stop media and provider work; cancel only allowed nonterminal state; cleanup evidence. No successful
+        score. Exact replay returns current state. Stale If-Match returns 412; refresh status, do not send another
+        transition blindly. Server-side terminal finalization is once-only.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-305
+      - FR-307
+      - FR-601
+      x-database-tables:
+      - practice_sessions
+      - temporary_evidence_refs
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: state-guarded
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionStatus.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag for owned practice session from GET /sessions/{sessionSlug} or /status; all accepted
+          state changes invalidate it.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE
+  /api/v1/sessions/{sessionSlug}/resume:
+    post:
+      tags:
+      - sessions
+      operationId: resumeSession
+      summary: Resume interrupted session if allowed
+      description: Policy, active account, pinned closure and evidence lifetime required; no new random selection.
+        If evidence unavailable fail safely; do not pretend seamless resumption. Stale If-Match returns 412; refresh
+        status, do not send another transition blindly. Server-side terminal finalization is once-only.
+      security:
+      - sessionCookie: []
+      x-access: student-owner
+      x-requirements:
+      - FR-307
+      - FR-403
+      - FR-506
+      x-database-tables:
+      - practice_sessions
+      - temporary_evidence_refs
+      x-open-dependencies:
+      - O-04
+      - O-05
+      - O-06
+      - O-07
+      - O-11
+      x-idempotency: state-guarded
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current resource validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/practice/SessionDetail.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag for owned practice session from GET /sessions/{sessionSlug} or /status; all accepted
+          state changes invalidate it.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - PRIVACY_APPROVAL_REQUIRED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        - CONTENT_NOT_AVAILABLE
+        - READINESS_FAILED
+        - EVIDENCE_EXPIRED
+        - RETRY_NOT_ALLOWED
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - PROVIDER_UNAVAILABLE

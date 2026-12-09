@@ -1,0 +1,12 @@
+{
+  "schemaId": "urn:iserve:contract:1:ClientEvent",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "type": "interrupt",
+    "sequence": "2",
+    "payload": {
+      "playbackGeneration": "1"
+    }
+  }
+}

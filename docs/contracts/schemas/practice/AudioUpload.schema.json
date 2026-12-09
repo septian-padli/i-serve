@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:AudioUpload",
+  "title": "AudioUpload",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "audio": {
+      "type": "string",
+      "format": "binary",
+      "description": "Temporary Student recording bytes; supported MIME, codec and size gated by O-11."
+    }
+  },
+  "required": [
+    "audio"
+  ]
+}

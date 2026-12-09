@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:AssetUpload",
+  "title": "AssetUpload",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "$ref": "urn:iserve:contract:1:Asset"
+    },
+    "uploadUrl": {
+      "type": "string",
+      "format": "uri"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "method": {
+      "const": "PUT"
+    },
+    "requiredHeaders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ]
+      }
+    }
+  },
+  "required": [
+    "asset",
+    "uploadUrl",
+    "expiresAt",
+    "method",
+    "requiredHeaders"
+  ]
+}

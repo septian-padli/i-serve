@@ -1,0 +1,17 @@
+{
+  "schemaId": "urn:iserve:contract:1:Material",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "image",
+        "attrs": {
+          "assetId": "019b0000-0000-7000-8000-000000000001",
+          "alt": "Synthetic image"
+        }
+      }
+    ]
+  }
+}

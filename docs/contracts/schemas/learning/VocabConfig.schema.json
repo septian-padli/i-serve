@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabConfig",
+  "title": "VocabConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "itemCount": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "minimumScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxAcademicAttempts": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "selectionPolicy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policyKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "policyKey"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "progressionPolicy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policyKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "policyKey"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "referenceAudioEnabled": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "referenceAudioReplayLimit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "itemCount",
+    "minimumScore",
+    "maxAcademicAttempts",
+    "selectionPolicy",
+    "progressionPolicy",
+    "referenceAudioEnabled",
+    "referenceAudioReplayLimit"
+  ]
+}

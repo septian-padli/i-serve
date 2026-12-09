@@ -1,0 +1,17 @@
+{
+  "schemaId": "urn:iserve:contract:1:VocabAttempt",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "position": 1,
+    "submissionNo": 1,
+    "academicAttemptNo": null,
+    "status": "technical_failed",
+    "itemScore": null,
+    "meetsThreshold": null,
+    "feedback": null,
+    "metrics": null,
+    "stateRevision": "3",
+    "assessedAt": "2026-12-09T00:00:00Z"
+  }
+}

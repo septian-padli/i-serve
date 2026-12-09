@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:VocabReferenceWrite",
+  "title": "VocabReferenceWrite",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "referenceText": {
+      "type": "string",
+      "minLength": 1
+    },
+    "textKind": {
+      "type": "string",
+      "enum": [
+        "word",
+        "phrase",
+        "sentence"
+      ]
+    },
+    "eligible": {
+      "type": "boolean"
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "audioAssetId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "referenceText",
+    "textKind",
+    "eligible",
+    "position",
+    "audioAssetId"
+  ]
+}

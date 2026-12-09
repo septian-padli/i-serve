@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ServerErrorEvent",
+  "title": "ServerErrorEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "error"
+    },
+    "sequence": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "VALIDATION_FAILED",
+            "UNAUTHENTICATED",
+            "PERMISSION_DENIED",
+            "RESOURCE_NOT_FOUND",
+            "ACCOUNT_INACTIVE",
+            "CONTENT_NOT_AVAILABLE",
+            "INVALID_TRANSITION",
+            "STALE_VERSION",
+            "PRECONDITION_REQUIRED",
+            "IDEMPOTENCY_CONFLICT",
+            "SLUG_CONFLICT",
+            "CONTENT_REFERENCED",
+            "READINESS_FAILED",
+            "ACADEMIC_POLICY_REQUIRED",
+            "PRIVACY_APPROVAL_REQUIRED",
+            "INVITATION_INVALID",
+            "ASSET_NOT_READY",
+            "MEDIA_NOT_SUPPORTED",
+            "PAYLOAD_TOO_LARGE",
+            "EVIDENCE_EXPIRED",
+            "RETRY_NOT_ALLOWED",
+            "ASSESSMENT_NOT_READY",
+            "STATISTICS_NOT_READY",
+            "RATE_LIMITED",
+            "PROVIDER_UNAVAILABLE",
+            "TECHNICAL_FAILURE",
+            "INTERNAL_ERROR",
+            "EXPORT_POLICY_REQUIRED",
+            "CURSOR_INVALID"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable",
+        "requestId"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "sequence",
+    "payload"
+  ]
+}

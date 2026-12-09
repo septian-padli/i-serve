@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConfigList",
+  "title": "ConfigList",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:ConfigManagement"
+      },
+      "maxItems": 3
+    }
+  },
+  "required": [
+    "items"
+  ]
+}

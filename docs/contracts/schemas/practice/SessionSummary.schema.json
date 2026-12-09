@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SessionSummary",
+  "title": "SessionSummary",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "$ref": "urn:iserve:contract:1:SessionStatus"
+    },
+    "unitSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "scenarioSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "create"
+        ]
+      }
+    },
+    "unitTitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scenarioTitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finalScore": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "unitSlug",
+    "scenarioSlug",
+    "unitTitle",
+    "scenarioTitle",
+    "finalScore"
+  ]
+}

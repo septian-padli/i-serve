@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:Question",
+  "title": "Question",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "questionKey": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "questionText": {
+      "type": "string",
+      "minLength": 1
+    },
+    "referenceAnswer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "expectedPoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "eligible": {
+      "type": "boolean"
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "audioAssetId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "questionKey",
+    "questionText",
+    "referenceAnswer",
+    "expectedPoints",
+    "eligible",
+    "position",
+    "audioAssetId"
+  ]
+}

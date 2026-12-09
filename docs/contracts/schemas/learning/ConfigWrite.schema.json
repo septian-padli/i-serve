@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConfigWrite",
+  "title": "ConfigWrite",
+  "oneOf": [
+    {
+      "$ref": "urn:iserve:contract:1:ConversationConfigWrite"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:ActivityConfigWrite"
+    },
+    {
+      "$ref": "urn:iserve:contract:1:VocabConfigWrite"
+    }
+  ]
+}

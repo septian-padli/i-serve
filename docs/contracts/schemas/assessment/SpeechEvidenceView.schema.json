@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SpeechEvidenceView",
+  "title": "SpeechEvidenceView",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "conversation"
+            },
+            "segmentNo": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "segmentNo"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "activity_answer"
+            },
+            "position": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "submissionNo": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "segmentNo": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "position",
+            "submissionNo",
+            "segmentNo"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "vocab_attempt"
+            },
+            "position": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "submissionNo": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "segmentNo": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "position",
+            "submissionNo",
+            "segmentNo"
+          ]
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "valid",
+        "insufficient",
+        "technical_failed"
+      ]
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "$ref": "urn:iserve:contract:1:SpeechMetrics"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assessedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "source",
+    "status",
+    "metrics",
+    "locale",
+    "assessedAt"
+  ]
+}

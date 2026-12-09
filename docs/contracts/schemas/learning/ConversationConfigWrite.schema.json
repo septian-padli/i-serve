@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ConversationConfigWrite",
+  "title": "ConversationConfigWrite",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "activityType": {
+      "const": "conversation"
+    },
+    "configuration": {
+      "$ref": "urn:iserve:contract:1:ConversationConfig"
+    }
+  },
+  "required": [
+    "activityType",
+    "configuration"
+  ]
+}

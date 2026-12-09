@@ -1,0 +1,25 @@
+{
+  "schemaId": "urn:iserve:contract:1:Assessment",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Valid shape.",
+  "data": {
+    "status": "withheld",
+    "finalScore": null,
+    "weightedMean": null,
+    "cefrLevel": null,
+    "feedbackStatus": "completed",
+    "feedback": "Insufficient evidence (synthetic).",
+    "feedbackLanguage": "en",
+    "assessedAt": "2026-12-09T00:00:00Z",
+    "dimensions": [
+      {
+        "criterionKey": "pronunciation",
+        "label": "Pronunciation",
+        "evidenceStatus": "ne",
+        "rating": null,
+        "weightedScore": null,
+        "feedback": null
+      }
+    ]
+  }
+}
