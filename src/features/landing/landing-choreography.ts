@@ -13,6 +13,7 @@ export interface LandingChoreographyOptions {
   /** Play the one-time hero entrance; false after the first mount. */
   playIntro: boolean;
   setPolarity: (polarity: Polarity) => void;
+  onActiveChapter?: (chapter: string) => void;
 }
 
 export interface LandingChoreography {
@@ -28,9 +29,10 @@ export interface LandingChoreography {
 function createStaticObservation({
   root,
   setPolarity,
+  onActiveChapter,
 }: Pick<
   LandingChoreographyOptions,
-  'root' | 'setPolarity'
+  'root' | 'setPolarity' | 'onActiveChapter'
 >): LandingChoreography {
   if (typeof IntersectionObserver === 'undefined') {
     return { refresh: () => {}, destroy: () => {} };
@@ -61,6 +63,7 @@ function createStaticObservation({
         const key = (entry.target as HTMLElement).dataset.scene ?? '';
         if (!key) continue;
         root.dataset.activeChapter = key;
+        onActiveChapter?.(key);
       }
     },
     { threshold: 0.3 },
@@ -79,10 +82,11 @@ function createStaticObservation({
 export function createLandingChoreography(
   options: LandingChoreographyOptions,
 ): LandingChoreography {
-  const { root, reducedMotion, paused, playIntro, setPolarity } = options;
+  const { root, reducedMotion, paused, playIntro, setPolarity, onActiveChapter } =
+    options;
 
   if (reducedMotion || paused) {
-    return createStaticObservation({ root, setPolarity });
+    return createStaticObservation({ root, setPolarity, onActiveChapter });
   }
 
   let destroyed = false;
@@ -126,10 +130,16 @@ export function createLandingChoreography(
         start: 'top 62%',
         end: 'bottom 42%',
         onToggle: (self) => {
-          if (self.isActive) root.dataset.activeChapter = key;
+          if (self.isActive) {
+            root.dataset.activeChapter = key;
+            onActiveChapter?.(key);
+          }
         },
         onRefresh: (self) => {
-          if (self.isActive) root.dataset.activeChapter = key;
+          if (self.isActive) {
+            root.dataset.activeChapter = key;
+            onActiveChapter?.(key);
+          }
         },
       });
     }

@@ -68,6 +68,8 @@ export interface LandingCopy {
       caption: string;
     }[];
     timingNote: string;
+    turnFlowTitle: string;
+    turnFlow: readonly { step: string; detail: string }[];
     illustrationLabel: string;
   };
   activity: {
@@ -76,7 +78,6 @@ export interface LandingCopy {
     description: string;
     previewTag: string;
     progressLabel: string;
-    stepPrefix: string;
     tabHint: string;
     questions: readonly {
       stage: string;
@@ -184,7 +185,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       bilingualNote:
         'Interface in English and Indonesian. Every speaking exercise stays in English.',
       availabilityNote:
-        'Student and Lecturer accounts are live. Voice previews on this page are illustrative.',
+        'Student and Lecturer accounts are live. Voice previews on this page are illustrative samples of the practice, not live AI.',
       scrollCue: 'Scroll into the service',
       serviceTag: 'Table 04 · evening service',
       serverLabel: 'You',
@@ -252,6 +253,21 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       ],
       timingNote:
         'Assessment happens once the whole conversation session is finished, never mid-exchange.',
+      turnFlowTitle: 'How one exchange flows',
+      turnFlow: [
+        {
+          step: 'Guest asks',
+          detail: 'The Virtual Guest opens with a question in the scenario.',
+        },
+        {
+          step: 'You reply out loud',
+          detail: 'Your answer is captured as speech, not typed.',
+        },
+        {
+          step: 'Assessed after the session',
+          detail: 'The full exchange is scored once it is finished.',
+        },
+      ],
       illustrationLabel:
         'Flat illustration of two people in conversation across a restaurant table',
     },
@@ -262,7 +278,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'Each session draws five eligible questions from the scenario bank. You answer them in sequence, out loud.',
       previewTag: 'Illustrative preview',
       progressLabel: 'Five-question session',
-      stepPrefix: 'Question',
       tabHint:
         'Tap a question, or use the arrow keys, to move through the five questions.',
       questions: [
@@ -298,7 +313,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       assessmentRule:
-        'Final evaluation runs only after all five spoken answers are submitted. No partial score, no invented question.',
+        'In the app, final evaluation runs only after all five spoken answers are submitted. No partial score, no invented question.',
     },
     vocab: {
       titleLead: 'Say it until it',
@@ -330,7 +345,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       assessmentRule:
-        'Your reading is compared with the reference text and recorded as its own session outcome. Nothing on this page is scored.',
+        'In the app, your reading is compared with the reference text and recorded as its own session outcome. On this page nothing is scored.',
     },
     journey: {
       titleLead: 'A path,',
@@ -449,7 +464,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       bilingualNote:
         'Antarmuka tersedia dalam bahasa Inggris dan Indonesia. Seluruh latihan berbicara tetap berbahasa Inggris.',
       availabilityNote:
-        'Akun Mahasiswa dan Dosen sudah aktif. Pratinjau suara di halaman ini bersifat ilustratif.',
+        'Akun Mahasiswa dan Dosen sudah aktif. Pratinjau suara di halaman ini adalah contoh ilustratif latihan, bukan sesi AI langsung.',
       scrollCue: 'Gulir masuk ke suasana layanan',
       serviceTag: 'Meja 04 · layanan malam',
       serverLabel: 'Anda',
@@ -517,6 +532,21 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       ],
       timingNote:
         'Penilaian dilakukan setelah seluruh sesi percakapan selesai, tidak pernah di tengah percakapan.',
+      turnFlowTitle: 'Alur satu pertukaran',
+      turnFlow: [
+        {
+          step: 'Tamu bertanya',
+          detail: 'Virtual Guest membuka dengan pertanyaan di skenario.',
+        },
+        {
+          step: 'Anda membalas dengan suara',
+          detail: 'Jawaban Anda ditangkap sebagai suara, bukan diketik.',
+        },
+        {
+          step: 'Dinilai setelah sesi',
+          detail: 'Seluruh percakapan dinilai setelah selesai.',
+        },
+      ],
       illustrationLabel:
         'Ilustrasi datar dua orang bercakap di seberang meja restoran',
     },
@@ -527,7 +557,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'Setiap sesi mengambil lima pertanyaan yang memenuhi syarat dari bank soal skenario. Anda menjawabnya berurutan, dengan suara.',
       previewTag: 'Pratinjau ilustratif',
       progressLabel: 'Sesi lima pertanyaan',
-      stepPrefix: 'Pertanyaan',
       tabHint:
         'Ketuk pertanyaan, atau gunakan tombol panah, untuk berpindah di antara lima pertanyaan.',
       questions: [
@@ -563,7 +592,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       assessmentRule:
-        'Evaluasi akhir baru berjalan setelah kelima jawaban lisan dikirim. Tidak ada skor parsial, tidak ada pertanyaan pengganti.',
+        'Di dalam aplikasi, evaluasi akhir baru berjalan setelah kelima jawaban lisan dikirim. Tidak ada skor parsial, tidak ada pertanyaan pengganti.',
     },
     vocab: {
       titleLead: 'Ucapkan sampai',
@@ -596,7 +625,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       assessmentRule:
-        'Bacaan Anda dibandingkan dengan teks rujukan dan dicatat sebagai hasil sesi tersendiri. Tidak ada penilaian di halaman ini.',
+        'Di dalam aplikasi, bacaan Anda dibandingkan dengan teks rujukan dan dicatat sebagai hasil sesi tersendiri. Tidak ada penilaian di halaman ini.',
     },
     journey: {
       titleLead: 'Sebuah jalur,',

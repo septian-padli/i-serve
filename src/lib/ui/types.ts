@@ -9,7 +9,9 @@ export type NavIconKey =
   | 'settings'
   | 'layout-dashboard'
   | 'users'
-  | 'chart-no-axes-combined';
+  | 'chart-no-axes-combined'
+  | 'mic'
+  | 'route';
 
 export interface UiIdentity {
   displayName: string;

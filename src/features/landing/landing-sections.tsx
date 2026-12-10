@@ -2,17 +2,12 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Check, Mic } from 'lucide-react';
+import { ArrowDown, ArrowRight, Bot, Check, Mic, UserRound } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { LandingCopy } from './landing-copy';
 import type { OrbVoiceState } from './orb-director';
 import { SectionOrb } from './section-orb';
-import {
-  BrushUnderline,
-  ConversationScene,
-  HeroServiceScene,
-  JourneyDiagram,
-} from './illustrations';
+import { BrushUnderline } from './illustrations';
 
 const WAVE_HEIGHTS: Record<
   Exclude<OrbVoiceState, 'transition'>,
@@ -130,14 +125,16 @@ export function HeroSection({
     >
       <div className="landing-wrap landing-wrap--wide">
         <div className="landing-hero__stage">
-          <div className="landing-hero__rail" aria-hidden="true">
-            <span>01</span>
-            <span className="landing-hero__rail-line" />
-            <span>{copy.hero.chapterLabel}</span>
-          </div>
 
           <div className="landing-hero__art" data-parallax="26">
-            <HeroServiceScene />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/images/hero-illustration.webp"
+              alt=""
+              aria-hidden="true"
+              className="h-auto w-full"
+              draggable={false}
+            />
           </div>
 
           <div className="landing-bubble landing-bubble--server">
@@ -364,11 +361,19 @@ export function ConversationSection({
               </div>
             </div>
 
-            <ConversationScene className="max-w-[34rem]" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/images/menu-talk-illustration.webp"
+              alt=""
+              aria-hidden="true"
+              className="mx-auto h-auto w-full max-w-[34rem]"
+              draggable={false}
+            />
 
             <div className="landing-dialogue">
               <blockquote className="landing-quote">
                 <span className="landing-quote__label">
+                  <Bot aria-hidden="true" className="size-3.5" />
                   {copy.conversation.guestLabel}
                 </span>
                 <p className="landing-quote__text" lang="en">
@@ -377,6 +382,7 @@ export function ConversationSection({
               </blockquote>
               <blockquote className="landing-quote landing-quote--reply">
                 <span className="landing-quote__label">
+                  <UserRound aria-hidden="true" className="size-3.5" />
                   {copy.conversation.studentLabel}
                 </span>
                 <p className="landing-quote__text" lang="en">
@@ -384,9 +390,10 @@ export function ConversationSection({
                 </p>
               </blockquote>
             </div>
+            <p className="landing-note">{copy.conversation.timingNote}</p>
           </div>
 
-          <aside className="flex flex-col gap-8">
+          <aside className="landing-conversation__aside flex flex-col gap-8">
             <div className="flex flex-col gap-3">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
                 {copy.conversation.statePrompt}
@@ -414,7 +421,7 @@ export function ConversationSection({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--lavender-ink)_20%,transparent)] pt-5">
+            <div className="landing-conversation__voice flex flex-col justify-center gap-2">
               <div
                 aria-hidden="true"
                 className="landing-wave"
@@ -451,7 +458,22 @@ export function ConversationSection({
               </ul>
             </div>
 
-            <p className="landing-note">{copy.conversation.timingNote}</p>
+            <div className="landing-turnflow">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
+                {copy.conversation.turnFlowTitle}
+              </h3>
+              <ol className="flex flex-col gap-4">
+                {copy.conversation.turnFlow.map((item, index) => (
+                  <li key={item.step}>
+                    <span className="landing-turnflow__num">{index + 1}</span>
+                    <div>
+                      <p className="text-sm font-semibold">{item.step}</p>
+                      <p className="text-xs opacity-80">{item.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </aside>
         </div>
       </div>
@@ -464,6 +486,40 @@ export function ConversationSection({
 
 export function ActivitySection({ copy }: { copy: LandingCopy }) {
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const [inView, setInView] = React.useState(false);
+
+  React.useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.35 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  const [cycle, setCycle] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!inView) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const total = copy.activity.questions.length;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % total);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [inView, copy.activity.questions.length, cycle]);
+
+  const selectQuestion = (index: number) => {
+    setActiveIndex(index);
+    setCycle((prev) => prev + 1);
+  };
+
+
   const current =
     copy.activity.questions[activeIndex] ?? copy.activity.questions[0];
 
@@ -473,22 +529,19 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
   ) => {
     const total = copy.activity.questions.length;
     if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      setActiveIndex((index + 1) % total);
+      selectQuestion((index + 1) % total);
     } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      setActiveIndex((index - 1 + total) % total);
+      selectQuestion((index - 1 + total) % total);
     } else if (event.key === 'Home') {
-      event.preventDefault();
-      setActiveIndex(0);
+      selectQuestion(0);
     } else if (event.key === 'End') {
-      event.preventDefault();
-      setActiveIndex(total - 1);
+      selectQuestion(total - 1);
     }
   };
 
   return (
     <section
+      ref={sectionRef}
       id="scene-activity"
       data-scene="activity"
       data-polarity="light"
@@ -524,8 +577,7 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
                   id={`activity-tab-${item.stage}`}
                   aria-selected={selected}
                   aria-controls={`activity-panel-${item.stage}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setActiveIndex(index)}
+                  onClick={() => selectQuestion(index)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   className="landing-activity__tab"
                 >
@@ -542,12 +594,9 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
             aria-labelledby={`activity-tab-${current.stage}`}
             className="landing-activity__panel"
           >
-            <span aria-hidden="true" className="landing-activity__watermark">
-              {current.stage}
-            </span>
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <span className="text-[0.65rem] font-bold uppercase tracking-[0.16em]">
-                {copy.activity.stepPrefix} {current.stage} · {current.focus}
+                {current.focus}
               </span>
             </div>
             <div className="landing-activity__body relative mt-6">
@@ -566,9 +615,6 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
                     <span key={item.stage} data-on={index <= activeIndex} />
                   ))}
                 </div>
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em]">
-                  {copy.activity.stepPrefix} {current.stage} / 05
-                </p>
                 <p className="max-w-[36ch] text-xs leading-relaxed opacity-80">
                   {copy.activity.assessmentRule}
                 </p>
@@ -638,7 +684,7 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               aria-labelledby={`vocab-tab-${tier}`}
               className="flex flex-col gap-4 border-t border-[color-mix(in_srgb,var(--peach-ink)_22%,transparent)] pt-6"
             >
-              <p className="landing-vocab__word" lang="en">
+              <p className={`landing-vocab__word landing-vocab__word--${tier}`} lang="en">
                 {active.referenceText}
               </p>
               <p className="max-w-[40ch] text-sm leading-relaxed opacity-85">
@@ -711,7 +757,20 @@ export function JourneySection({ copy }: { copy: LandingCopy }) {
         </div>
 
         <div className="mt-10 lg:mt-14" data-parallax="12">
-          <JourneyDiagram />
+          <div className="landing-journey__diagram" aria-hidden="true">
+            <div className="landing-journey__node landing-journey__node--book">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/images/book-illustration.webp" alt="" draggable={false} />
+            </div>
+            <div className="landing-journey__node landing-journey__node--table">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/images/table-illustration.webp" alt="" draggable={false} />
+            </div>
+            <div className="landing-journey__node landing-journey__node--mic">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/images/mic-illustration.webp" alt="" draggable={false} />
+            </div>
+          </div>
         </div>
 
         <ol className="landing-journey__steps">
@@ -856,9 +915,7 @@ export function ClosingSection({
             >
               {copy.closing.title}
             </h2>
-            <p className="landing-lead mt-6 text-[var(--night-muted)]">
-              {copy.closing.lead}
-            </p>
+            <p className="landing-lead mt-6">{copy.closing.lead}</p>
             <div className="landing-closing__actions">
               <MagneticLink href={registerHref}>
                 {copy.closing.primaryCta}
@@ -882,6 +939,7 @@ export function ClosingSection({
               voiceState="idle"
               isPaused={isPaused}
               reducedMotion={reducedMotion}
+              interactive
             />
           </div>
         </div>

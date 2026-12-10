@@ -9,6 +9,7 @@ import type { UiLocale } from '@/lib/ui/types';
 import { BrandMark } from '@/components/layout/brand-mark';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { SkipLink } from '@/components/layout/skip-link';
+import { ResponsiveNav } from '@/components/patterns/responsive-nav';
 import { getLandingCopy } from './landing-copy';
 import type { OrbVoiceState } from './orb-director';
 import {
@@ -75,6 +76,12 @@ export function LandingExperience({
   );
 
   const [themePolarity, setThemePolarity] = React.useState<Polarity>('light');
+  const [activeScene, setActiveScene] = React.useState('arrival');
+  const scenePathname = `/#scene-${
+    activeScene === 'activity' || activeScene === 'vocab'
+      ? 'conversation'
+      : activeScene
+  }`;
   const [isUserPaused, setIsUserPaused] = React.useState(false);
   const [enterOrbState, setEnterOrbState] =
     React.useState<Exclude<OrbVoiceState, 'transition'>>('listening');
@@ -93,6 +100,7 @@ export function LandingExperience({
       paused: isUserPaused,
       playIntro: !introPlayedRef.current && !isUserPaused,
       setPolarity: setThemePolarity,
+      onActiveChapter: setActiveScene,
     });
     introPlayedRef.current = true;
 
@@ -153,6 +161,35 @@ export function LandingExperience({
     }
   };
 
+  // Shared horizontal nav (same component as the Student shell), themed by the
+  // landing-scoped token aliases on `.landing-root`.
+  const sceneNavItems = React.useMemo(
+    () => [
+      {
+        id: 'scene_conversation',
+        label: copy.nav.sceneLinks.practice,
+        href: '#scene-conversation',
+        icon: 'mic' as const,
+        matchExact: true,
+      },
+      {
+        id: 'scene_journey',
+        label: copy.nav.sceneLinks.journey,
+        href: '#scene-journey',
+        icon: 'route' as const,
+        matchExact: true,
+      },
+      {
+        id: 'scene_roles',
+        label: copy.nav.sceneLinks.roles,
+        href: '#scene-roles',
+        icon: 'users' as const,
+        matchExact: true,
+      },
+    ],
+    [copy],
+  );
+
   return (
     <div
       ref={rootRef}
@@ -172,20 +209,14 @@ export function LandingExperience({
               subtitle={uiCopy.brand.moduleName}
               className="text-[var(--ink)]"
             />
-            <nav
-              aria-label={copy.nav.pageSectionsLabel}
-              className="hidden items-center gap-6 lg:flex"
-            >
-              <a href="#scene-conversation" className="landing-nav-link">
-                {copy.nav.sceneLinks.practice}
-              </a>
-              <a href="#scene-journey" className="landing-nav-link">
-                {copy.nav.sceneLinks.journey}
-              </a>
-              <a href="#scene-roles" className="landing-nav-link">
-                {copy.nav.sceneLinks.roles}
-              </a>
-            </nav>
+            <ResponsiveNav
+              variant="horizontal"
+              items={sceneNavItems}
+              pathname={scenePathname}
+              locale={locale}
+              ariaLabel={copy.nav.pageSectionsLabel}
+              className="hidden items-center gap-4 md:hidden lg:flex"
+            />
           </div>
 
           <nav
@@ -266,27 +297,14 @@ export function LandingExperience({
                     <X aria-hidden="true" className="size-4" />
                   </button>
                 </div>
-                <a
-                  href="#scene-conversation"
-                  onClick={closeMenu}
-                  className="landing-nav-link text-[var(--ink)]"
-                >
-                  {copy.nav.sceneLinks.practice}
-                </a>
-                <a
-                  href="#scene-journey"
-                  onClick={closeMenu}
-                  className="landing-nav-link text-[var(--ink)]"
-                >
-                  {copy.nav.sceneLinks.journey}
-                </a>
-                <a
-                  href="#scene-roles"
-                  onClick={closeMenu}
-                  className="landing-nav-link text-[var(--ink)]"
-                >
-                  {copy.nav.sceneLinks.roles}
-                </a>
+                <ResponsiveNav
+                  variant="drawer"
+                  items={sceneNavItems}
+                  pathname={scenePathname}
+                  locale={locale}
+                  onNavigate={closeMenu}
+                  className="gap-0.5"
+                />
                 <div className="my-2 h-px bg-[var(--line)]" />
                 <div className="pb-2">
                   <LanguageSwitcher
