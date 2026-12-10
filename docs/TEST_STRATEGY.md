@@ -8,7 +8,7 @@
 Verify the six software modules, the three independent assessment pipelines and research-data integrity with proportionate effort for a two-developer team. Test the two researcher-selected initial units/scenarios and the ability to add further content without code changes. No academic validity or release readiness is implied by this strategy.
 
 - [Requirements](REQUIREMENTS.md) supplies FR/BR/NFR acceptance criteria; [Architecture](ARCHITECTURE.md) v1.0 and [AI Architecture](AI_ARCHITECTURE.md) supply technical behavior and compatibility gates.
-- Use [Design](DESIGN.md), [Sitemap](sitemap.yaml), [API specification](api-spec.yaml), [API contracts](contracts/README.md) and [Database](DATABASE.md) for interface and persistence checks. [Coding Standards](CODING_STANDARDS.md) owns implementation conventions; [AGENTS.md](../AGENTS.md) governs task scope and verification reporting.
+- Use [Design](DESIGN.md), [Sitemap](sitemap.yaml), [API specification](api-spec.yaml), [API contracts](contracts/README.md) and [Database](DATABASE.md) for interface and persistence checks. [Coding Standards](CODING_STANDARDS.md) owns implementation conventions.
 - [AI Evaluation](AI_EVALUATION.md) owns academic calibration, model benchmarking and human-rating agreement; this strategy tests software integration and approved scoring rules, not linguistic validity by itself.
 - Use INTERNAL / PROPOSED / OPEN / BLOCKED status vocabulary from [Project Context](../PROJECT_CONTEXT.md). Both developers share testing responsibility; the researcher approves academic criteria and UAT outcomes.
 
@@ -20,14 +20,12 @@ Verify the six software modules, the three independent assessment pipelines and 
 | TS-02 | Playwright for browser end-to-end tests | INTERNAL |
 | TS-03 | Risk-based coverage; critical business logic must be tested; no global percentage target | INTERNAL |
 | TS-04 | Mock AI providers in routine automated tests; real APIs for controlled PoC, integration smoke and evaluation | INTERNAL |
-| TS-05 | PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E and regression | INTERNAL |
+| TS-05 | PR: lint, typecheck, build and configured unit/integration checks; staging/release: relevant E2E and regression | INTERNAL |
 | TS-06 | Risk-based manual QA, requirement traceability, critical-flow cases, regression checklist and UAT | INTERNAL |
 
-Consistent with ARCHITECTURE.md SYS-26 (`INTERNAL` + `OPEN`), Playwright is selected for browser E2E while the unit/integration testing framework remains `OPEN`. ESLint and Prettier are selected in CODING_STANDARDS.md (CS-01), and TS-02–06 establish risk-based coverage, mocked AI routine tests, controlled real-provider tests and PR/staging quality gates. Exact versions, component-testing tools and coverage reporting remain `OPEN`; the Quality workflow itself is now defined locally at [.github/workflows/quality.yml](../.github/workflows/quality.yml) (§9), while remote green on the exact pull-request head and base remains required and unobserved.
+The foundation uses Bun's native test runner for its focused checks; this is a scoped implementation choice, not approval of a permanent unit/integration framework. `tests/database` verifies the physical schema against disposable PostgreSQL; `tests/contracts` checks canonical artifacts and implemented DTOs; `tests/auth` exercises Better Auth persistence and role/status/session boundaries; `tests/integration` covers health/readiness, logging redaction, pg-boss/Bun SQL and ws compatibility. Run these groups separately: database/auth groups reset isolated schemas, and integration requires its own isolated database.
 
-The application foundation executes its focused unit/integration checks with the already selected Bun runtime's native test runner. This is a scoped implementation choice, not approval of an additional testing framework or a claim that future academic workflows are covered. `tests/database` verifies the reviewed physical schema against disposable PostgreSQL; `tests/contracts` checks canonical artifacts and the implemented DTO scope; `tests/auth` exercises actual Better Auth persistence and role/status/session boundaries; `tests/integration` covers health/readiness, Pino redaction, pg-boss/Bun SQL and ws compatibility. Run these groups separately: database/auth groups reset their isolated test schemas, and integration requires its own `iserve_qa_test` database.
-
-`e2e` uses Playwright against the real production Bun application and a separate `iserve_e2e_test` database, without authentication mocks. The UI prototype browser suite covers every sitemap route type in both locales, real role/account-status boundaries, navigation, locale-preserving links, focused practice composition and the Student/Lecturer prototype journeys over synthetic data. AI provider calls, audio transport and academic assessment remain outside this suite. The Quality GitHub workflow installs the frozen Bun lockfile, creates isolated databases, checks implementation formatting/lint/types/contracts, runs focused tests, builds and executes Chromium smoke journeys. Existing specification prose, canonical artifacts and generated files are outside implementation Prettier scope; their structural and drift gates remain independent. CI execution must be observed for the actual PR head before approval; defining the workflow is not a passing CI result.
+`e2e` uses Playwright against the real production Bun application and a separate `iserve_e2e_test` database, without authentication mocks. The UI prototype browser suite covers every sitemap route type in both locales, real role/account-status boundaries, navigation, locale-preserving links, focused practice composition and the Student/Lecturer prototype journeys over synthetic data. AI provider calls, audio transport and academic assessment remain outside this suite. Existing specification prose, canonical artifacts and generated files are outside implementation Prettier scope; their structural and drift gates remain independent.
 
 ## 3. Test Levels and Coverage
 
@@ -138,21 +136,40 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Verify mobile/desktop layout, keyboard/focus, labels, contrast, reduced motion, async announcements and bilingual text expansion against DESIGN.md's WCAG 2.2 AA target. Exact browser/device matrix and measurable acceptance targets are OPEN.
 - Maintain a concise regression checklist for affected modules and shared auth, publication, session/assessment, results and privacy flows. Expand scope when shared contracts or release changes justify it; no mandatory full manual sweep for every routine edit.
 
-## 9. CI/CD and Release Gates
+## 9. Verification and Delivery Gates
 
-| Stage | Gate / evidence |
-|---|---|
-| Local task | Relevant available checks only; document changed behavior, failures and not-run checks per AGENTS.md. |
-| Pull request | Lint, typecheck, build and configured unit/integration checks; include Prettier consistency in static checks as proposed wiring. Use mocks and isolated test data. |
-| Staging | Relevant Playwright E2E, focused regression, migration and compatibility smoke; controlled real-provider checks when applicable. |
-| Prototype | Week 4 functional prototype evidence for agreed review scope; disclose unresolved academic/technical limits. |
-| Release / final UAT | Week 8: applicable regression, agreed academic validation, client UAT, environment readiness, privacy and restore evidence, deployment/handover checks. |
+Each gate has a distinct owner and scope. Evidence from an earlier gate does not substitute for a later one.
 
-- GitHub Actions is selected. The Quality workflow is defined locally at `.github/workflows/quality.yml`: its triggers, permissions, service container, environment, steps and artifacts are those of that file, and its three third-party actions are pinned to verified commit SHAs with the released version retained as a comment. Note on CI gate coverage: `.github/workflows/quality.yml` executes `tests/database`, `tests/contracts`, `tests/auth`, `tests/integration`, and Playwright `e2e`, and does not currently execute `src/**/*.test.*` feature unit tests (such as `src/features/landing/landing.test.tsx` or prototype/lecturer unit tests); run `bun test src` locally until a dedicated feature-unit step is added to CI. Merge protections and approval configuration remain `OPEN`. Remote green on the exact pull-request head and base is still required and has not been observed; earlier statements that CI job definitions were `OPEN` and that CI did not exist are historical and no longer describe the repository state.
-- Landing-specific production evidence: `e2e/bundle-boundary.spec.ts` verifies that landing motion/shader markers stay out of Student and Lecturer chunks, and runtime checks confirm the landing display font is not requested on authentication routes. `e2e/landing.spec.ts` covers EN/ID copy, keyboard previews, the real motion-pause freeze, reverse-scroll environment restoration, reduced-motion/WebGL fallback and reflow to 320px. Visual acceptance and performance measurements remain human-reviewed evidence, not automated pass criteria, and do not replace real-route or accessibility verification.
-- Distinguish project-level CI/release gates from coding-agent local verification: AGENTS.md does not require broad suites for every task. Missing unit/integration tooling is a gate dependency, not a passing check.
-- Do not bypass failures or accept a release with unresolved critical security, data-integrity or assessment-correctness issues. Record any lower-risk deferral with impact and explicit applicable approval.
-- Deployment rollback and restore procedures belong in DEPLOYMENT.md; no arbitrary coverage target, SLA, response-time or defect-count threshold is established here.
+### 9.1 Focused local verification
+
+- Verify changed behavior and directly affected dependencies with the smallest sufficient available checks.
+- Documentation-only changes require content, link and reference consistency checks, not application tests.
+- Run feature unit tests locally with `bun test src`; the Quality workflow does not currently execute `src/**/*.test.*`.
+- Run broader regression or repository-wide audits only when task risk requires earlier execution.
+- Missing tooling or an unavailable check is a reported limitation, never a passing result. Do not weaken or skip checks to obtain green output.
+
+### 9.2 CI gate (pull request)
+
+- GitHub Actions is selected. `.github/workflows/quality.yml` is authoritative for triggers, permissions, services, environment, steps and artifacts; its third-party actions are pinned to verified commit SHAs.
+- The workflow runs formatting, lint, typecheck, contract verification, database/auth/contract/integration checks, a production build and Playwright `e2e`. It does not run feature unit tests under `src/**/*.test.*`.
+- Merge protections and approval configuration remain `OPEN`. Remote green on the exact pull-request head and base is required and must be observed; defining the workflow is not a passing result.
+
+### 9.3 Staging verification
+
+- Isolated VPS environment with separate database/queue scope, secrets, OAuth settings, R2 access and provider usage.
+- Run relevant Playwright E2E, focused regression, migration and compatibility smoke, and controlled real-provider checks where applicable.
+- Use representative synthetic content. Real participant data or audio requires documented authorization and approved retention handling.
+- Record environment/build, versions, outcomes and any deviation before promotion.
+- Week 4 prototype review: provide functional evidence for the agreed scope and disclose unresolved academic and technical limits.
+
+### 9.4 Release acceptance and UAT
+
+- Week 8 release gate: applicable regression, agreed academic validation, client UAT, environment readiness, privacy/retention evidence, restore verification and deployment/handover checks.
+- Academic validation remains `BLOCKED` until approved rubrics, evidence sufficiency and calibration exist; a provider smoke test is not academic acceptance.
+- Do not release with unresolved critical security, data-integrity or assessment-correctness issues. Record lower-risk deferrals with impact and explicit approval.
+- Deployment rollback and restore procedures belong to DEPLOYMENT.md. No arbitrary coverage target, SLA, response-time or defect-count threshold is established here.
+
+Landing-specific evidence: `e2e/bundle-boundary.spec.ts` keeps landing motion/shader markers out of Student and Lecturer chunks and verifies the display font is not requested on auth routes. `e2e/landing.spec.ts` covers EN/ID copy, keyboard previews, motion pause, reverse-scroll environment restoration, reduced-motion/WebGL fallback and reflow. Visual acceptance and performance remain human-reviewed evidence, not automated pass criteria.
 
 ## 10. PoC, Compatibility and Academic Gates
 
@@ -168,7 +185,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Use Pass, Fail, Blocked and Not Run distinctly (proposed reporting convention). Record environment/build, relevant versions, execution date and reason for blocked/skipped checks. Only executed, matching assertions qualify as Pass.
 - Track defects in GitHub Issues/Projects with reproduction, expected/actual behavior, impact, sanitized evidence and regression verification. Prioritize security, privacy, research integrity and blocked journeys. Exact severity labels remain OPEN.
 - Use approved acceptance criteria for UAT with the researcher/client. Record feedback, resolutions and explicit acceptance or remaining blockers. Developers verify software; the researcher owns academic approval.
-- Follow AGENTS.md reporting rules. Update affected requirement coverage and documentation when behavior changes; do not claim tests, coverage, sign-off or release readiness that has not been established.
+- Update affected requirement coverage and documentation when behavior changes. Do not claim tests, coverage, sign-off or release readiness that has not been established.
 
 ## 12. Official References
 

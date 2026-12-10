@@ -41,19 +41,7 @@ This document is the application repository's design baseline. It supersedes the
 
 ### 1.1 Reference interpretation
 
-The original inspiration screenshots (Lexora, Plopp, FunPark, keyboard onboarding) referenced by the design workspace were **not present** in the workspace checkout. Available and inspected inputs were the exported landing preview, the three hero explorations and the prior landing screenshot. External creative references were reviewed as non-binding inspiration only.
-
-| Reference | Adopt | Do not copy |
-|---|---|---|
-| Lexora | Organic pastel surfaces, clear category colour, warm canvas, compact floating navigation. | Translation features, exact layout, illustration geometry or logo. |
-| Plopp | Friendly editorial typography, confident purple CTA, soft layering. | 3D mascots, streaks, task management, character likenesses. |
-| FunPark | Strong headline hierarchy, selective accents, clear action order. | Ticketing, travel imagery, booking flows, lime as primary. |
-| Keyboard onboarding | Airy pastel atmosphere, subtle hand-drawn accents, single-action composition. | Keyboard permissions, orange primary, exact decorative assets. |
-| Generated i-serve hero concept | Split editorial hero, purple orb focal point, hospitality context. | Unapproved logo, live-AI claims, childlike characters, floating-card clutter. |
-| Previous landing screenshot | Existing product facts, registration/sign-in, role and privacy disclosure. | Documentation-like presentation, equal-weight cards, excessive explanatory copy. |
-| Previous FigCraft landing output | Product coverage and section responsibilities. | Boxed hero, weak display type, small isolated illustrations, uniform dark stretch, glossy orb. |
-
-Do not reproduce proprietary assets, complete layouts or another brand's identity.
+External references (Lexora, Plopp, FunPark, keyboard onboarding, earlier i-serve explorations and the prior landing) were non-binding inspiration: adopt general principles such as warm pastel surfaces, editorial hierarchy and a single clear action. Never copy proprietary assets, exact layouts, brand identity, live-AI claims or unrelated product flows. The implemented direction is the original editorial system defined in this document.
 
 ### 1.2 Expression by surface
 
@@ -165,7 +153,7 @@ The maintained register is [ASSET_REGISTER.md](ASSET_REGISTER.md). No stock illu
 
 ### 5.3 Asset production
 
-Prefer SVG, sanitized and optimised. Use named groups for animation-ready layers. Export raster fallbacks only when justified. Do not use licensed decorative artwork as learning content, assessment evidence or official brand assets. Do not make runtime requests to illustration-provider websites.
+Prefer sanitized, optimised SVG with named groups for animation-ready layers; add raster fallbacks only when justified. Do not use decorative artwork as learning content, assessment evidence or official brand assets, and make no runtime requests to illustration providers.
 
 ## 6. Iconography
 
@@ -468,45 +456,20 @@ The exact browser/device matrix and operational performance targets remain `OPEN
 - Use real EN/ID strings, not lorem ipsum; test expansion, wrapping, dates, numbers and button labels. Terminology: Student/Mahasiswa, Lecturer/Dosen, Learning/Pembelajaran; keep AI Conversation, AI Activity and Vocab Focus as activity identities.
 - Landing copy must be natural, premium and persuasive in both locales; test Indonesian at 320px before accepting a layout.
 
-## 21. Implementation workflow
-
-Landing work is implemented directly in code; no additional design-tool production is required for this iteration.
-
-1. **Discovery and baseline:** inspect branch, documentation, existing implementation, assets and actual browser rendering; record before evidence.
-2. **Documentation adoption:** adapt the approved visual direction into this document, record the ADR, synchronise summaries.
-3. **Foundation:** landing-scoped tokens, layout primitives, display typography, original illustrations and a strong static composition.
-4. **Orb:** procedural shaders, states, adaptive quality and static fallback.
-5. **Narrative:** full chapter implementation, scroll choreography, interactive previews, navigation and localization.
-6. **Refinement:** at least two substantive browser-reviewed art-direction passes covering composition, type, illustration placement, orb and rhythm.
-7. **Verification:** performance, responsive, accessibility, localization, cleanup, bundle isolation and regression; report actual results.
-8. **Human review:** present working evidence; leave changes local until authorized.
-
-Do not treat successful compilation as visual acceptance. Do not claim FigCraft, browser automation or an automated audit proves human approval.
-
-## 22. Design-to-code handoff
-
-| Artifact | Required information |
-|---|---|
-| Visual system | Semantic token manifest, colour pair contrast, type scale, spacing/radius/elevation, proposed-to-approved changes. |
-| Components | Reusable component index, variants, states, resizing, accessibility behaviour, mapping to existing primitives. |
-| Page mapping | Route, role, viewport, sections, behaviour, interaction states, data requirement and FR references. |
-| Asset register | IDs, licensing/credit, allowed handoff/storage, local paths, alt/decorative classification. |
-| Motion storyboard | Trigger, keyframe, timing/easing, scroll behaviour, interaction, mobile and reduced-motion fallback. |
-| Review evidence | Exported previews, contrast measurements, state coverage, feedback/decision log and approval status. |
-| Implementation notes | Ownership boundaries, reused components, route-specific styles, mock vs real capability and open dependencies. |
+## 21. Repository boundaries
 
 | Area | Destination / constraint |
 |---|---|
 | Global light tokens | `src/app/globals.css`; unchanged by the landing redesign. |
-| Landing | `src/features/landing/`; landing-only tokens, fonts, illustrations, shaders and motion. |
+| Landing | `src/features/landing/`; landing-scoped tokens, fonts, illustrations, shaders and motion. |
 | Public/auth | Existing public/auth shell; visual redesign not started. |
 | Navigation | `src/components/layout/`; preserve route access and account state. |
-| Student/Lecturer | Existing role feature directories; presentation changes only under separate approval. |
-| Verification | Landing, route matrix, auth, navigation, feature and bundle-boundary tests. |
+| Student/Lecturer | Existing role feature directories; presentation changes require separate approval. |
+| Verification | Landing, route matrix, auth, navigation, feature and bundle-boundary checks. |
 
-Preserve Better Auth, server-side authorization, database/migrations, canonical REST/WS contracts, generated API types, domain boundaries and typed fixtures. Do not hardcode conflicting DTOs because a mockup displays sample text. Design changes do not authorize schema, provider, authentication, scoring, routing or deployment changes. Measure performance before/after, isolate heavy bundles, verify console, frame timing and cleanup, and report actual checks.
+Preserve Better Auth, server-side authorization, database/migrations, canonical REST/WS contracts, generated API types, domain boundaries and typed fixtures. A mockup displaying sample text does not authorize conflicting DTOs or schema, provider, authentication, scoring, routing or deployment changes. Measure performance when relevant, isolate heavy bundles, and report actual rendering and cleanup evidence.
 
-## 23. Visual acceptance criteria
+## 22. Visual acceptance criteria
 
 | ID | Criterion | Evidence |
 |---|---|---|
@@ -526,9 +489,9 @@ Preserve Better Auth, server-side authorization, database/migrations, canonical 
 
 Design review success is not implementation success. Verify real route/auth behaviour, responsive rendering, keyboard/AT behaviour, live animation/fallback, bundle dependencies, mock reset and regression separately. Academic and deployment gates remain separate.
 
-## 24. Decision management and synchronization
+## 23. Decision management and synchronization
 
-### 24.1 Approved and inherited choices
+### 23.1 Approved and inherited choices
 
 | Area | Decision |
 |---|---|
@@ -545,7 +508,7 @@ Design review success is not implementation success. Verify real route/auth beha
 | Implementation | APPROVED: direct code development for the landing; no extra design-tool production required. |
 | Product | INHERITED: 26 route types, two roles, EN/ID UI, English exercises, independent assessments, privacy, WCAG 2.2 AA target. |
 
-### 24.2 Proposed and open items
+### 23.2 Proposed and open items
 
 | Status | Item | Owner / resolution |
 |---|---|---|
@@ -562,7 +525,7 @@ Design review success is not implementation success. Verify real route/auth beha
 
 This table preserves design-relevant dependencies; it does not reopen decisions resolved by implementation evidence. No new academic values are selected here.
 
-### 24.3 Supersession and repository synchronization
+### 23.3 Supersession and repository synchronization
 
 ADR-034 records the Playful Immersive Learning visual identity. It **partially supersedes** ADR-011's fixed Blue 900, zinc-first neutral preference, fixed 8 px base radius, restrained decoration and single-typeface guidance for the public landing page, and **refines** ADR-033's visual language while retaining its landing-only technical scope, fallbacks, pause control and bundle isolation. Fuchsia 700, DM Sans for the application, accessibility, light-only core UI and all product boundaries are retained. Historical ADRs remain intact.
 
@@ -570,7 +533,7 @@ ADR-034 records the Playful Immersive Learning visual identity. It **partially s
 
 No new academic or functional requirement is created by the visual baseline. The next authorized step is human visual review of the landing, then a separately approved rollout to the remaining surfaces.
 
-## 25. Current implementation vs intended appearance
+## 24. Current implementation vs intended appearance
 
 | Surface | Current | Intended (approved direction) |
 |---|---|---|
