@@ -4,9 +4,4 @@ export {
   type LandingPageProps,
   type LandingPageProps as LandingContentProps,
 } from './landing-page';
-export {
-  getLandingCopy,
-  type LandingActivitySummary,
-  type LandingCopy,
-  type LandingRoleSummary,
-} from './landing-copy';
+export { getLandingCopy, type LandingCopy } from './landing-copy';

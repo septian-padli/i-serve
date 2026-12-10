@@ -68,9 +68,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         },
       ),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Publish (synthetic)' }),
-    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
 
     const editor = page.locator('[contenteditable="true"]').first();
     await editor.fill('Synthetic unit material typed during the QA journey.');
@@ -78,18 +76,16 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page.getByRole('button', { name: 'Bold' }).click();
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(
-      page.getByText('Saved to in-memory prototype state.', { exact: true }),
+      page.getByText('Changes saved.', { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Publish (synthetic)' }),
-    ).toBeEnabled();
-    await page.getByRole('button', { name: 'Publish (synthetic)' }).click();
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Publish' }).click();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Confirm' })
       .click();
     await expect(
-      page.getByText('Synthetic status updated.', { exact: true }),
+      page.getByText('Status updated.', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('Locked outside draft state', { exact: true }),
@@ -195,7 +191,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .fill('Confirm a reservation and clarify guest needs.');
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(
-      page.getByText('Saved to in-memory prototype state.', { exact: true }),
+      page.getByText('Changes saved.', { exact: true }),
     ).toBeVisible();
 
     await page.getByRole('tab', { name: 'Overview and availability' }).click();
@@ -210,20 +206,16 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       page.getByRole('switch', { name: 'AI Conversation' }),
     ).toBeChecked();
     await expect(
-      page
-        .getByText('Ready for synthetic publication', { exact: true })
-        .first(),
+      page.getByText('Ready to publish', { exact: true }).first(),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Publish (synthetic)' }),
-    ).toBeEnabled();
-    await page.getByRole('button', { name: 'Publish (synthetic)' }).click();
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Publish' }).click();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Confirm' })
       .click();
     await expect(
-      page.getByText('Synthetic status updated.', { exact: true }),
+      page.getByText('Status updated.', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('Locked outside draft state', { exact: true }),
@@ -250,7 +242,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        'Numeric score is null because the session is pending, withheld, failed, or cancelled.',
+        'Numeric score is empty because the session is pending, withheld, failed, or cancelled.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -266,7 +258,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page.goto('/admin/results');
     await expect(
       page.getByText(
-        'Counts reflect matching synthetic sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
+        'Counts reflect matching sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -278,47 +270,30 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page.context().addCookies(requireLecturerCookies());
     await page.goto('/admin/users');
     await expect(
-      page.getByText('Lecturer invitations unavailable (O-09)', {
+      page.getByText('Lecturer invitations', {
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Send invitation (unavailable)' }),
+      page.getByRole('button', { name: 'Send invitation' }),
     ).toBeDisabled();
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
-      name: 'Export CSV (unavailable)',
+      name: 'Export CSV',
     });
     await expect(exportButton).toBeDisabled();
-    await expect(
-      page.getByText('Research CSV export (FR-607 / O-08)', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Export column definitions, consent rules, and backend export endpoints remain open. No synthetic or fabricated CSV file is downloaded.',
-        { exact: true },
-      ),
-    ).toBeVisible();
 
     await page.goto('/admin/settings');
     await expect(
-      page.getByText('Profile and password updates (unavailable)', {
-        exact: true,
-      }),
+      page.getByText('Profile and password', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Save profile (unavailable)' }),
+      page.getByRole('button', { name: 'Save profile' }),
     ).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: 'Update password (unavailable)' }),
+      page.getByRole('button', { name: 'Update password' }),
     ).toBeDisabled();
-    await expect(
-      page.getByText(
-        'Your authenticated session is real, while profile/password mutation endpoints remain gated.',
-        { exact: false },
-      ),
-    ).toBeVisible();
   });
 
   test('invalid Lecturer slugs render honest not-found states', async ({

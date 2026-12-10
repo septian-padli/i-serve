@@ -4,12 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import {
-  DemoNotice,
-  PageHeader,
-  SectionCard,
-  StatusBadge,
-} from '@/components/patterns';
+import { PageHeader, SectionCard, StatusBadge } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -128,13 +123,6 @@ export function LecturerSettings() {
         description={copy.settings.securityDescription}
       >
         <div className="space-y-6">
-          <DemoNotice
-            variant="unavailable"
-            title={copy.settings.passwordNoticeTitle}
-            description={copy.settings.passwordNoticeBody}
-            locale={locale}
-          />
-
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="settings-profile-name"

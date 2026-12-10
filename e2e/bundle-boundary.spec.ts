@@ -20,13 +20,14 @@ const LECTURER_ONLY_TOKENS = [
   'referenceDialogues',
   'simulationFacts',
   'questionDetails',
-  'Virtual Guest (synthetic)',
+  'Alex Morgan',
   'Restaurant / Hotel Staff',
   'referenceAnswer',
   'expectedPoints',
 ];
 
 const EDITOR_MARKER = 'prosemirror-view';
+const LANDING_MOTION_MARKERS = ['ScrollTrigger', 'ShaderMaterial'];
 const LECTURER_SHELL_MARKER = 'w-[4.5rem]';
 // `max-w-36 truncate` appears in both shells, so the Student header class string
 // is the marker that can actually prove StudentShell is absent from Lecturer chunks.
@@ -154,6 +155,9 @@ test('Student production client manifests exclude Lecturer-only configuration an
   for (const token of LECTURER_ONLY_TOKENS) {
     assertChunksExclude(chunks, token, 'Student');
   }
+  for (const token of LANDING_MOTION_MARKERS) {
+    assertChunksExclude(chunks, token, 'Student');
+  }
   assertChunksExclude(chunks, EDITOR_MARKER, 'Student');
   assertChunksExclude(chunks, LECTURER_SHELL_MARKER, 'Student');
   expect(
@@ -171,6 +175,9 @@ test('Lecturer production client manifests keep Student shell and editor code ou
   const lecturerChunks = readChunkSources(chunkNamesFor(manifests), 'Lecturer');
   expect(lecturerChunks.length).toBeGreaterThan(0);
   assertChunksExclude(lecturerChunks, STUDENT_SHELL_MARKER, 'Lecturer');
+  for (const token of LANDING_MOTION_MARKERS) {
+    assertChunksExclude(lecturerChunks, token, 'Lecturer');
+  }
   expect(
     chunksContaining(lecturerChunks, LECTURER_SHELL_MARKER).length,
     'Lecturer chunks should carry the Lecturer shell marker so the cross-role check is meaningful',

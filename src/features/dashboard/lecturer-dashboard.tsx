@@ -16,7 +16,6 @@ import { localeHref } from '@/features/application/locale';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   DataTable,
-  DemoNotice,
   MetricGrid,
   SectionCard,
   StatusBadge,
@@ -343,13 +342,6 @@ export function LecturerDashboard({
         />
       ) : (
         <>
-          <DemoNotice
-            variant="synthetic"
-            title={copy.common.sampleBannerTitle}
-            description={copy.common.sampleBannerBody}
-            locale={locale}
-          />
-
           <nav
             aria-label={copy.lecturer.quickActionsLabel}
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
@@ -407,7 +399,6 @@ export function LecturerDashboard({
           <SectionCard
             title={copy.lecturer.overallTitle}
             description={copy.lecturer.overallDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
           >
             <div className="space-y-4">
               <MetricGrid items={overallMetrics} columns={6} />
@@ -420,7 +411,6 @@ export function LecturerDashboard({
           <SectionCard
             title={copy.lecturer.activityStatsTitle}
             description={copy.lecturer.activityStatsDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
           >
             <ActivityStatsGrid
               locale={locale}
@@ -431,7 +421,6 @@ export function LecturerDashboard({
           <SectionCard
             title={copy.lecturer.unitStatsTitle}
             description={copy.lecturer.unitStatsDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
             actions={
               canManageLearning ? (
                 <Button asChild variant="outline" size="sm">
@@ -455,7 +444,6 @@ export function LecturerDashboard({
           <SectionCard
             title={copy.lecturer.studentStatsTitle}
             description={copy.lecturer.studentStatsDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
             actions={
               canManageUsers ? (
                 <Button asChild variant="outline" size="sm">

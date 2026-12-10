@@ -54,7 +54,7 @@ test.describe.serial('Student authentication journey', () => {
   }) => {
     const email = uniqueStudentEmail();
     studentEmail = email;
-    await registerStudent(page, 'QA Synthetic Student', email);
+    await registerStudent(page, 'QA Student', email);
 
     await expect(
       page.getByRole('heading', { name: 'Access denied', exact: true }),

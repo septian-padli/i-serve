@@ -19,7 +19,7 @@ interface StoredCookie {
   sameSite: 'Strict' | 'Lax' | 'None';
 }
 
-const STUDENT_NAME = 'QA Synthetic Student';
+const STUDENT_NAME = 'QA Student';
 let studentEmail = '';
 let studentCookies: StoredCookie[] = [];
 let lecturerCookies: StoredCookie[] = [];
@@ -46,7 +46,7 @@ interface RouteCase {
 const PUBLIC_EN: RouteCase[] = [
   {
     path: '/',
-    heading: 'Speaking practice for restaurant and food service English',
+    heading: 'Go beyond the menu.',
   },
   { path: '/login', heading: 'Sign in to i-serve' },
   { path: '/register', heading: 'Create Student account' },
@@ -58,7 +58,7 @@ const PUBLIC_EN: RouteCase[] = [
 const PUBLIC_ID: RouteCase[] = [
   {
     path: '/?locale=id',
-    heading: 'Latihan berbicara bahasa Inggris untuk layanan restoran dan F&B',
+    heading: 'Melampaui sekadar menu.',
   },
   { path: '/login?locale=id', heading: 'Masuk ke i-serve' },
   { path: '/register?locale=id', heading: 'Buat akun Mahasiswa' },
@@ -132,7 +132,7 @@ const LECTURER_EN: RouteCase[] = [
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/users', heading: 'User Management' },
-  { path: '/admin/users/usr-demo-student', heading: 'Demo Student' },
+  { path: '/admin/users/usr-demo-student', heading: 'Alya Putri' },
   { path: '/admin/results', heading: 'Learning Results' },
   {
     path: '/admin/results/sess-demo-zero',
@@ -158,7 +158,7 @@ const LECTURER_ID: RouteCase[] = [
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/users?locale=id', heading: 'Pengelolaan Pengguna' },
-  { path: '/admin/users/usr-demo-student?locale=id', heading: 'Demo Student' },
+  { path: '/admin/users/usr-demo-student?locale=id', heading: 'Alya Putri' },
   { path: '/admin/results?locale=id', heading: 'Hasil Pembelajaran' },
   {
     path: '/admin/results/sess-demo-zero?locale=id',

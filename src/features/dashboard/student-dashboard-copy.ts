@@ -48,13 +48,12 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     openSettingsAction: 'Account settings',
     overallTitle: 'Overall session summary',
     overallDescription:
-      'Counts across your synthetic practice attempts. Non-scored outcomes stay separate from numeric zero.',
+      'Counts across your practice attempts. Non-scored outcomes stay separate from numeric zero.',
     activityStatsTitle: 'Activity statistics',
     activityStatsDescription:
       'Each activity tracks its own eligible attempts and independent status.',
     continueTitle: 'Continue learning',
-    continueDescription:
-      'Published Beyond the Menu units ready for practice in this prototype.',
+    continueDescription: 'Published Beyond the Menu units ready for practice.',
     freeSelectionNote:
       'Units and available activities can be opened in any order without prerequisites.',
     openUnitAction: 'Open unit',
@@ -66,12 +65,12 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
       `${count} ${count === 1 ? 'objective' : 'objectives'}`,
     recentTitle: 'Recent practice attempts',
     recentDescription:
-      'Latest synthetic attempts with independent interaction, assessment, and score states.',
+      'Latest attempts with independent interaction, assessment, and score states.',
     viewHistoryAction: 'View full history',
     viewDetailAction: 'View result',
     emptyRecentTitle: 'No attempts recorded yet',
     emptyRecentDescription:
-      'Open a published unit to run a simulated conversation, five-question activity, or vocab focus session.',
+      'Open a published unit to run a conversation, five-question activity, or vocab focus session.',
     emptyTitle: 'No practice activity yet',
     emptyDescription:
       'Your learning summary and recent attempts will appear here once units are published and you complete a practice session.',
@@ -89,13 +88,12 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     openSettingsAction: 'Pengaturan akun',
     overallTitle: 'Ringkasan sesi keseluruhan',
     overallDescription:
-      'Jumlah seluruh percobaan latihan sintetis Anda. Status tanpa skor tetap dipisahkan dari nilai nol.',
+      'Jumlah seluruh percobaan latihan Anda. Status tanpa skor tetap dipisahkan dari nilai nol.',
     activityStatsTitle: 'Statistik per aktivitas',
     activityStatsDescription:
       'Setiap aktivitas mencatat percobaan yang memenuhi syarat dan statusnya secara independen.',
     continueTitle: 'Lanjutkan belajar',
-    continueDescription:
-      'Unit Beyond the Menu terbit yang siap diakses pada prototipe ini.',
+    continueDescription: 'Unit Beyond the Menu terbit yang siap diakses.',
     freeSelectionNote:
       'Unit dan aktivitas yang tersedia dapat dibuka dalam urutan apa pun tanpa prasyarat.',
     openUnitAction: 'Buka unit',
@@ -105,12 +103,12 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     objectivesCount: (count) => `${count} tujuan`,
     recentTitle: 'Percobaan latihan terbaru',
     recentDescription:
-      'Percobaan sintetis terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
+      'Percobaan terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
     viewHistoryAction: 'Lihat seluruh riwayat',
     viewDetailAction: 'Lihat hasil',
     emptyRecentTitle: 'Belum ada percobaan tercatat',
     emptyRecentDescription:
-      'Buka unit terbit untuk menjalankan simulasi percakapan, aktivitas lima soal, atau latihan kosakata.',
+      'Buka unit terbit untuk menjalankan percakapan, aktivitas lima soal, atau latihan kosakata.',
     emptyTitle: 'Belum ada aktivitas latihan',
     emptyDescription:
       'Ringkasan belajar dan percobaan terbaru Anda akan tampil di sini setelah unit diterbitkan dan Anda menyelesaikan sesi latihan.',

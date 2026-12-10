@@ -7,7 +7,6 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { buildStudentNavItems } from '@/lib/ui/navigation';
 import type { NavItemConfig, UiIdentity, UiLocale } from '@/lib/ui/types';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
 import { BrandMark } from './brand-mark';
@@ -76,13 +75,9 @@ export function StudentShell({
       <SkipLink label={copy.actions.skipToContent} />
 
       <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-4 md:gap-6">
-            <BrandMark
-              href="/app"
-              codename={copy.brand.codename}
-              subtitle={copy.brand.moduleName}
-            />
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4 md:gap-7">
+            <BrandMark href="/app" codename={copy.brand.codename} />
 
             {!focused ? (
               <ResponsiveNav
@@ -108,23 +103,23 @@ export function StudentShell({
             />
 
             {identity ? (
-              <div className="hidden items-center gap-2 sm:flex">
-                <span className="max-w-36 truncate text-sm font-medium text-foreground">
-                  {identity.displayName}
-                </span>
-                <Badge variant="default">{copy.roles[identity.role]}</Badge>
-              </div>
+              <span
+                title={identity.displayName}
+                className="hidden max-w-52 truncate border-l border-border pl-3 text-sm font-medium text-muted-foreground lg:inline"
+              >
+                {identity.displayName}
+              </span>
             ) : null}
 
             {onSignOut ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 loading={signOutLoading}
                 onClick={onSignOut}
                 aria-label={copy.actions.signOut}
-                className="min-w-11 sm:min-w-0"
+                className="min-w-11 text-muted-foreground hover:text-foreground sm:min-w-0"
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{copy.actions.signOut}</span>

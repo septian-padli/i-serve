@@ -17,10 +17,8 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { usePrototype } from '@/features/prototype';
 import {
   ConfirmDialog,
-  DemoNotice,
   PracticeFrame,
   SectionCard,
-  StatusBadge,
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
@@ -235,8 +233,6 @@ export function VocabFocusPractice({
       confirmExit={phase === 'active'}
       layout="centered"
       voiceState={voiceState}
-      simulationNoticeTitle={copy.practice.simulationNoticeTitle}
-      simulationNoticeBody={copy.practice.simulationNoticeBody}
       controls={
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase === 'ready' ? (
@@ -324,19 +320,8 @@ export function VocabFocusPractice({
         {scenario.title}
       </h1>
 
-      <DemoNotice
-        variant="academic-open"
-        locale={locale}
-        title={copy.vocab.policyNoticeTitle}
-        description={copy.vocab.policyNoticeBody}
-      />
-
       {phase === 'ready' ? (
-        <SectionCard
-          title={copy.vocab.title}
-          description={scenario.context}
-          badge={<StatusBadge status="simulation" locale={locale} />}
-        >
+        <SectionCard title={copy.vocab.title} description={scenario.context}>
           <p className="text-sm text-muted-foreground">
             {copy.vocab.progressLabel(0, items.length)}
           </p>

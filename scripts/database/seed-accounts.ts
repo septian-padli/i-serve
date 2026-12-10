@@ -5,10 +5,10 @@ import { authSessions, users } from '../../src/infrastructure/database/schema';
 import { isLoopbackTarget, parseDatabaseTarget } from './guard';
 
 const LOCAL_ACCOUNTS = [
-  { email: 'dosen@example.com', name: '[SYNTHETIC] Dosen', role: 'lecturer' },
+  { email: 'dosen@example.com', name: 'Dewi Lestari', role: 'lecturer' },
   {
     email: 'mahasiswa@example.com',
-    name: '[SYNTHETIC] Mahasiswa',
+    name: 'Alya Putri',
     role: 'student',
   },
 ] as const;

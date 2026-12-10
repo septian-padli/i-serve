@@ -182,7 +182,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
       {
         isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000001',
-        studentLabel: 'Sample Participant A',
+        studentLabel: 'Alya Putri',
         conversationSessions: 3,
         activitySessions: 2,
         vocabFocusSessions: 1,
@@ -192,7 +192,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
       {
         isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000002',
-        studentLabel: 'Sample Participant B',
+        studentLabel: 'Budi Santoso',
         conversationSessions: 2,
         activitySessions: 2,
         vocabFocusSessions: 1,
@@ -202,7 +202,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
       {
         isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000003',
-        studentLabel: 'Sample Participant C',
+        studentLabel: 'Citra Dewi',
         conversationSessions: 1,
         activitySessions: 1,
         vocabFocusSessions: 1,
@@ -213,7 +213,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
     recentActivities: [
       {
         studentSlug: 'usr-sampleparticipant000001',
-        studentName: 'Sample Participant A',
+        studentName: 'Alya Putri',
         session: {
           status: {
             sessionSlug: 'ses-sample-conv-01',
@@ -238,7 +238,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
       },
       {
         studentSlug: 'usr-sampleparticipant000002',
-        studentName: 'Sample Participant B',
+        studentName: 'Budi Santoso',
         session: {
           status: {
             sessionSlug: 'ses-sample-act-02',
@@ -263,7 +263,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
       },
       {
         studentSlug: 'usr-sampleparticipant000003',
-        studentName: 'Sample Participant C',
+        studentName: 'Citra Dewi',
         session: {
           status: {
             sessionSlug: 'ses-sample-vocab-01',

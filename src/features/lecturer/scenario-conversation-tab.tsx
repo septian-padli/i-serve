@@ -9,12 +9,19 @@ import {
   type PrototypeLecturerScenarioConfig,
   type PrototypeScenario,
 } from '@/features/prototype';
-import { DemoNotice, SectionCard } from '@/components/patterns';
+import { SectionCard } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
 
@@ -78,22 +85,33 @@ export function ScenarioConversationTab({
             >
               {(fieldProps) => (
                 <Select
-                  {...fieldProps}
                   disabled={!isDraft}
+                  required={fieldProps.required}
                   value={conv.initiator}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setConv((prev) => ({
                       ...prev,
-                      initiator: event.target.value as 'ai' | 'student',
+                      initiator: value as 'ai' | 'student',
                     }))
                   }
                 >
-                  <option value="ai">
-                    {copy.scenarioDetail.conversation.initiatorAi}
-                  </option>
-                  <option value="student">
-                    {copy.scenarioDetail.conversation.initiatorStudent}
-                  </option>
+                  <SelectTrigger
+                    id={fieldProps.id}
+                    aria-describedby={fieldProps['aria-describedby']}
+                    aria-invalid={fieldProps['aria-invalid']}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ai">
+                        {copy.scenarioDetail.conversation.initiatorAi}
+                      </SelectItem>
+                      <SelectItem value="student">
+                        {copy.scenarioDetail.conversation.initiatorStudent}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
                 </Select>
               )}
             </FormField>
@@ -227,18 +245,24 @@ export function ScenarioConversationTab({
                     Speaker
                   </Label>
                   <Select
-                    id="conv-new-speaker"
                     value={newSpeaker}
-                    onChange={(event) =>
-                      setNewSpeaker(event.target.value as 'student' | 'guest')
+                    onValueChange={(value) =>
+                      setNewSpeaker(value as 'student' | 'guest')
                     }
                   >
-                    <option value="student">
-                      {copy.scenarioDetail.conversation.speakerStudent}
-                    </option>
-                    <option value="guest">
-                      {copy.scenarioDetail.conversation.speakerGuest}
-                    </option>
+                    <SelectTrigger id="conv-new-speaker">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="student">
+                          {copy.scenarioDetail.conversation.speakerStudent}
+                        </SelectItem>
+                        <SelectItem value="guest">
+                          {copy.scenarioDetail.conversation.speakerGuest}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
                   </Select>
                 </div>
                 <Input
@@ -463,12 +487,6 @@ export function ScenarioConversationTab({
         title={copy.scenarioDetail.conversation.unresolvedLimitsTitle}
       >
         <div className="space-y-4">
-          <DemoNotice
-            variant="academic-open"
-            title={copy.common.academicOpenTitle}
-            description={copy.common.academicOpenBody}
-            locale={locale}
-          />
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-md border border-border bg-muted/40 p-3">
               <dt className="text-xs font-medium text-muted-foreground">

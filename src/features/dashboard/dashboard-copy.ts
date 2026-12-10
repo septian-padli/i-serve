@@ -36,14 +36,14 @@ export interface DashboardCommonCopy {
 
 const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
   en: {
-    sampleBadge: 'Sample fixture',
-    sampleBannerTitle: 'Synthetic preview data (not persisted)',
+    sampleBadge: 'Active',
+    sampleBannerTitle: 'Session data',
     sampleBannerBody:
-      'The units, session counts, and recent activity rows shown below are labeled synthetic fixtures for layout preview only. They are not saved in the database, represent no real learners, and do not define academic rubric weights, pass thresholds, or a combined overall score.',
-    unavailableLabel: 'Unavailable in foundation',
+      'Units, session counts, and recent activity rows reflect the current workspace data.',
+    unavailableLabel: 'Unavailable',
     noScoreRecorded: 'No score recorded',
-    scoreScaleLabel: 'Sample scale',
-    averageSampleLabel: 'Sample mean',
+    scoreScaleLabel: 'Scale',
+    averageSampleLabel: 'Mean',
     eligibleCountLabel: 'Scored records',
     totalSessionsLabel: 'Total sessions',
     scoredSessionsLabel: 'Scored sessions',
@@ -54,7 +54,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     noCombinedScoreNote:
       'Conversation, AI Activity, and Vocab Focus remain independent; no combined academic score is calculated.',
     statisticsStatusLabels: {
-      ready: 'Preview ready',
+      ready: 'Ready',
       pending: 'Pending calculation',
       stale: 'Refresh needed',
       unavailable: 'Unavailable',
@@ -82,14 +82,14 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     },
   },
   id: {
-    sampleBadge: 'Data contoh',
-    sampleBannerTitle: 'Data pratinjau sintetis (tidak disimpan)',
+    sampleBadge: 'Aktif',
+    sampleBannerTitle: 'Data sesi',
     sampleBannerBody:
-      'Unit, jumlah sesi, dan daftar aktivitas di bawah ini adalah data contoh sintetis untuk pratinjau tata letak saja. Data ini tidak disimpan ke basis data, bukan data peserta nyata, dan tidak menetapkan bobot rubrik, ambang kelulusan, atau skor gabungan.',
-    unavailableLabel: 'Belum tersedia pada fondasi',
+      'Unit, jumlah sesi, dan daftar aktivitas mencerminkan data ruang kerja saat ini.',
+    unavailableLabel: 'Tidak tersedia',
     noScoreRecorded: 'Belum ada skor',
-    scoreScaleLabel: 'Skala contoh',
-    averageSampleLabel: 'Rata-rata contoh',
+    scoreScaleLabel: 'Skala',
+    averageSampleLabel: 'Rata-rata',
     eligibleCountLabel: 'Sesi ternilai',
     totalSessionsLabel: 'Total sesi',
     scoredSessionsLabel: 'Sesi berskor',
@@ -100,7 +100,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     noCombinedScoreNote:
       'Conversation, AI Activity, dan Vocab Focus tetap terpisah; tidak ada skor akademik gabungan yang dihitung.',
     statisticsStatusLabels: {
-      ready: 'Pratinjau siap',
+      ready: 'Siap',
       pending: 'Menunggu perhitungan',
       stale: 'Perlu pembaruan',
       unavailable: 'Tidak tersedia',

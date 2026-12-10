@@ -20,7 +20,6 @@ import {
 } from '@/features/prototype';
 import {
   DataTable,
-  DemoNotice,
   EmptyState,
   FilterBar,
   MetricGrid,
@@ -33,7 +32,6 @@ import {
 } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { LecturerSyntheticBanner } from './shared';
 
 const PAGE_SIZE = 5;
 const SYNTHETIC_REFERENCE_MS = Date.parse('2026-12-09T12:00:00Z');
@@ -300,22 +298,12 @@ export function ResultMonitoring() {
           { label: copy.nav.results },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status="synthetic" locale={locale} />}
         actions={
           <Button type="button" variant="outline" disabled>
             <Download className="size-4" aria-hidden="true" />
             <span>{copy.results.csvExportButton}</span>
           </Button>
         }
-      />
-
-      <LecturerSyntheticBanner locale={locale} />
-
-      <DemoNotice
-        variant="unavailable"
-        title={copy.results.csvExportTitle}
-        description={copy.results.csvExportDescription}
-        locale={locale}
       />
 
       <FilterBar
@@ -395,15 +383,11 @@ export function ResultMonitoring() {
       <SectionCard
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
-        badge={<StatusBadge status="synthetic" locale={locale} />}
       >
         <MetricGrid items={summaryStats} columns={6} />
       </SectionCard>
 
-      <SectionCard
-        title={copy.results.tableCaption}
-        badge={<StatusBadge status="synthetic" locale={locale} />}
-      >
+      <SectionCard title={copy.results.tableCaption}>
         <div className="space-y-4">
           <DataTable
             columns={columns}

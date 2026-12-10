@@ -14,7 +14,6 @@ import {
   usePrototype,
 } from '@/features/prototype';
 import {
-  DemoNotice,
   EmptyState,
   MetricGrid,
   PageHeader,
@@ -299,13 +298,10 @@ export function StudentDashboard({
         />
       ) : (
         <>
-          <DemoNotice variant="synthetic" locale={locale} />
-
           <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
             <SectionCard
               title={copy.student.continueTitle}
               description={copy.student.continueDescription}
-              badge={<StatusBadge status="synthetic" locale={locale} />}
             >
               <div className="space-y-4">
                 {publishedUnits.length === 0 ? (
@@ -390,7 +386,6 @@ export function StudentDashboard({
             <SectionCard
               title={copy.student.overallTitle}
               description={copy.student.overallDescription}
-              badge={<Badge variant="warning">{copy.common.sampleBadge}</Badge>}
             >
               <div className="space-y-4">
                 <MetricGrid
@@ -408,7 +403,6 @@ export function StudentDashboard({
           <SectionCard
             title={copy.student.activityStatsTitle}
             description={copy.student.activityStatsDescription}
-            badge={<Badge variant="warning">{copy.common.sampleBadge}</Badge>}
           >
             <ActivityStatsGrid locale={locale} items={liveActivitySummaries} />
           </SectionCard>

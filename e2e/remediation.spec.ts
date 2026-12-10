@@ -124,7 +124,7 @@ test.describe.serial('review remediation regressions', () => {
     await expectSearchHintReadable(page, 'results search');
     await page.goto('/admin/results/sess-demo-activity');
     await expect(
-      page.getByText(/Question text hidden per O-05 visibility policy/),
+      page.getByText(/Question text is not displayed for this attempt/),
     ).toHaveCount(5);
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);
   });
@@ -218,12 +218,12 @@ test.describe.serial('review remediation regressions', () => {
     );
     await page.goto('/admin/users');
     await minimumTargetBox(
-      page.getByRole('link', { name: 'Demo Student', exact: true }).first(),
+      page.getByRole('link', { name: 'Alya Putri', exact: true }).first(),
       'User row link',
     );
     await page.goto('/admin/results');
     await minimumTargetBox(
-      page.getByRole('link', { name: 'Demo Student', exact: true }).first(),
+      page.getByRole('link', { name: 'Alya Putri', exact: true }).first(),
       'Result student row link',
     );
     await minimumTargetBox(

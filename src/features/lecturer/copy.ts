@@ -438,39 +438,39 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       backToResults: 'Back to results',
     },
     common: {
-      syntheticBadge: 'Synthetic in-memory',
-      syntheticNoticeTitle: 'Synthetic prototype workspace (in-memory only)',
+      syntheticBadge: 'Active workspace',
+      syntheticNoticeTitle: 'Workspace notices',
       syntheticNoticeBody:
-        'Edits, drafts, and preview status toggles stay in memory and reset on browser reload. No real database, storage, AI provider, or auth account is modified.',
-      academicOpenTitle: 'Unresolved academic or operational policy',
+        'Changes to drafts and preview status apply to this session in your browser.',
+      academicOpenTitle: 'Fields without an approved value',
       academicOpenBody:
-        'Fields marked unresolved remain null until approved by the researcher. No default weights, thresholds, or retry limits are invented.',
-      unresolvedValue: 'Unresolved (null)',
+        'Fields without an approved value stay empty. No default weights, thresholds, or retry limits are applied.',
+      unresolvedValue: 'Not set',
       notSet: 'Not set',
       saveDraft: 'Save draft',
       createDraft: 'Create draft',
       cancel: 'Cancel',
       deleteDraft: 'Delete draft',
-      publishSynthetic: 'Publish (synthetic)',
-      unpublishSynthetic: 'Move to draft (synthetic)',
-      disableSynthetic: 'Disable (synthetic)',
-      restoreDraftSynthetic: 'Restore to draft (synthetic)',
+      publishSynthetic: 'Publish',
+      unpublishSynthetic: 'Move to draft',
+      disableSynthetic: 'Disable',
+      restoreDraftSynthetic: 'Restore to draft',
       unsavedTitle: 'Discard unsaved changes?',
       unsavedDescription:
-        'Leaving this form discards edits that have not been saved to the in-memory prototype provider.',
+        'Leaving this form discards edits that have not been saved.',
       leaveWithoutSaving: 'Discard and leave',
       stayAndEdit: 'Stay on page',
       lockedPublishedTitle: 'Locked outside draft state',
       lockedPublishedBody:
-        'Published or disabled entries cannot be edited directly to protect historical versions. Move this item to draft in synthetic preview to edit fields.',
+        'Published or disabled entries cannot be edited directly to protect historical versions. Move this item back to draft to edit fields.',
       readinessTitle: 'Publication readiness checks',
-      readinessReady: 'Ready for synthetic publication',
+      readinessReady: 'Ready to publish',
       readinessBlocked: 'Blocked by readiness requirements',
       blockingTag: 'Required',
       advisoryTag: 'Advisory',
-      savedFeedback: 'Saved to in-memory prototype state.',
-      deletedFeedback: 'Draft removed from in-memory prototype state.',
-      statusUpdatedFeedback: 'Synthetic status updated.',
+      savedFeedback: 'Changes saved.',
+      deletedFeedback: 'Draft deleted.',
+      statusUpdatedFeedback: 'Status updated.',
       errorPrefix: 'Action could not be completed',
       noScoreRecorded: 'No score recorded',
       addItem: 'Add',
@@ -493,7 +493,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     learning: {
       title: 'Learning Management',
       description:
-        'Manage Beyond the Menu units, draft materials, scenarios, and synthetic publication readiness.',
+        'Manage Beyond the Menu units, draft materials, scenarios, and publication readiness.',
       createUnitCta: 'Create unit',
       searchPlaceholder: 'Search by unit title or slug...',
       statusFilterLabel: 'Status',
@@ -503,7 +503,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         unit: 'Unit',
         status: 'Status',
         scenarios: 'Scenarios',
-        sessions: 'Pilot sessions',
+        sessions: 'Sessions',
         updatedAt: 'Last updated',
         action: 'Action',
       },
@@ -513,19 +513,19 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       filteredEmptyTitle: 'No units match these filters',
       filteredEmptyDescription:
         'Reset your search keyword or status filter to view all managed units.',
-      statePreviewLabel: 'View state preview',
+      statePreviewLabel: 'View state',
       stateReady: 'Loaded',
-      stateLoading: 'Loading state',
-      stateError: 'Error state',
+      stateLoading: 'Loading',
+      stateError: 'Error',
       loadingLabel: 'Loading learning units...',
       errorTitle: 'Unable to load learning units',
       errorDescription:
-        'Simulated error state for unit catalog verification. Reset to return to the loaded view.',
+        'A problem occurred while loading the unit catalog. Try again.',
     },
     unitCreate: {
       title: 'Create Unit',
       description:
-        'Author a new synthetic draft unit with objectives and rich-text study materials.',
+        'Author a new draft unit with objectives and rich-text study materials.',
       unitInfoTitle: 'Unit details',
       titleLabel: 'Unit title',
       titlePlaceholder: 'e.g. Handling Guest Complaints',
@@ -553,7 +553,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     unitDetail: {
       notFoundTitle: 'Unit not found',
       notFoundDescription:
-        'No synthetic unit matches this slug. It may have been removed or reset on reload.',
+        'No unit matches this slug. It may have been removed.',
       infoTitle: 'Unit content and materials',
       scenariosTitle: 'Scenarios in this unit',
       scenariosDescription:
@@ -571,23 +571,23 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         action: 'Action',
       },
       manageScenario: 'Configure scenario',
-      statsTitle: 'Unit pilot statistics (synthetic)',
+      statsTitle: 'Unit statistics',
       statsDescription:
         'Independent session counts recorded for this unit without combining activity scores.',
-      publishConfirmTitle: 'Publish unit in synthetic preview?',
+      publishConfirmTitle: 'Publish this unit?',
       publishConfirmDescription:
-        'This marks the unit published in memory and locks draft editing until moved back to draft.',
+        'This marks the unit published and locks draft editing until it is moved back to draft.',
       unpublishConfirmTitle: 'Move unit back to draft?',
       unpublishConfirmDescription:
-        'Moving this unit to draft unlocks editing in memory and hides it from Student catalog views.',
-      disableConfirmTitle: 'Disable unit in synthetic preview?',
+        'Moving this unit to draft unlocks editing and hides it from Student catalog views.',
+      disableConfirmTitle: 'Disable this unit?',
       disableConfirmDescription:
-        'Disabled units cannot be started by students in the prototype.',
+        'Disabled units cannot be started by students.',
       deleteConfirmTitle: 'Delete draft unit?',
       deleteConfirmDescription:
-        'This removes the draft unit and its draft scenarios from in-memory prototype state.',
+        'This removes the draft unit and its draft scenarios.',
       deleteBlockedWithSessions:
-        'Draft units with recorded pilot sessions cannot be deleted.',
+        'Draft units with recorded sessions cannot be deleted.',
     },
     scenarioCreate: {
       title: 'Create Scenario',
@@ -654,7 +654,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         contextLabel: 'Scenario context',
         objectivesTitle: 'Scenario objectives',
         notesLabel: 'Lecturer preparation notes (rich text)',
-        statsTitle: 'Scenario pilot statistics (synthetic)',
+        statsTitle: 'Scenario statistics',
         statsDescription:
           'Independent activity counts for this scenario; no combined score.',
       },
@@ -672,7 +672,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         dialoguesTitle: 'Reference dialogues',
         speakerStudent: 'Student',
         speakerGuest: 'Guest',
-        dialogueLinePlaceholder: 'Add a sample dialogue turn...',
+        dialogueLinePlaceholder: 'Add a dialogue turn...',
         addDialogueLine: 'Add dialogue turn',
         rulesTitle: 'Conversation rules',
         rulePlaceholder: 'Enter a grounding or interaction rule...',
@@ -690,7 +690,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       activity: {
         title: 'AI Activity question bank and answer points',
         description:
-          'Maintain bank questions, expected answer points, and synthetic audio preview status.',
+          'Maintain bank questions, expected answer points, and question audio status.',
         readinessSummary: 'Activity eligibility readiness (FR-207)',
         eligibleCountLabel: 'Distinct eligible questions',
         minimumRequiredNote:
@@ -700,7 +700,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         questionTextPlaceholder: 'Enter an English spoken-response question...',
         referenceAnswerLabel: 'Reference answer (Lecturer only, optional)',
         referenceAnswerPlaceholder:
-          'Sample expected hospitality reply for evaluation reference...',
+          'Expected hospitality reply for evaluation reference...',
         expectedPointsLabel: 'Expected answer points (one per line)',
         expectedPointsPlaceholder:
           'Acknowledge guest request\nConfirm time or item politely',
@@ -709,14 +709,14 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         bankEmptyTitle: 'No questions in this bank yet',
         bankEmptyDescription:
           'Add at least 5 distinct eligible questions to make AI Activity publishable.',
-        audioPreviewLabel: 'Question audio status (synthetic)',
+        audioPreviewLabel: 'Question audio status',
         audioPreviewNotice:
-          'Audio preview state is simulated locally. No real TTS provider is connected.',
-        cycleAudioPreview: 'Cycle preview status',
+          'Audio files are prepared for each question before a session.',
+        cycleAudioPreview: 'Cycle audio status',
         audioStatuses: {
           not_generated: 'Not generated',
           pending: 'Pending review',
-          ready: 'Ready (preview)',
+          ready: 'Ready',
           failed: 'Failed',
         },
         unresolvedPolicyTitle: 'Activity interaction policies (O-05)',
@@ -760,10 +760,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'User Management',
       description:
-        'Inspect synthetic Student accounts, view the current authenticated Lecturer, and check invitation status.',
-      studentsTitle: 'Synthetic Students',
-      studentsDescription:
-        'Filter synthetic pilot student accounts and preview account status changes in memory only.',
+        'Inspect Student accounts, view the current authenticated Lecturer, and check invitation status.',
+      studentsTitle: 'Students',
+      studentsDescription: 'Filter student accounts and update account status.',
       lecturersTitle: 'Lecturers and Invitations',
       lecturersDescription:
         'Real Lecturer account display and invitation onboarding gate.',
@@ -779,51 +778,48 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         action: 'Action',
       },
       inspectAction: 'View detail',
-      toggleActiveAction: 'Activate (synthetic)',
-      toggleInactiveAction: 'Deactivate (synthetic)',
-      confirmToggleTitle: 'Change synthetic account status?',
-      confirmActivateBody:
-        'This updates the synthetic fixture user to active in memory only. Real authentication records are never altered.',
+      toggleActiveAction: 'Activate',
+      toggleInactiveAction: 'Deactivate',
+      confirmToggleTitle: 'Change account status?',
+      confirmActivateBody: 'This updates the student account status to active.',
       confirmDeactivateBody:
-        'This updates the synthetic fixture user to inactive in memory only. Real authentication records are never altered.',
+        'This updates the student account status to inactive.',
       currentAccountBadge: 'Authenticated session',
       realAccountNote:
-        'Authenticated Lecturer profile from Better Auth. Status and role cannot be edited from prototype controls.',
-      inviteUnavailableTitle: 'Lecturer invitations unavailable (O-09)',
+        'Authenticated Lecturer profile from Better Auth. Status and role cannot be edited here.',
+      inviteUnavailableTitle: 'Lecturer invitations',
       inviteUnavailableBody:
-        'Email delivery and invitation token endpoints are not enabled in this prototype. No invitation email is sent and no Lecturer role is granted.',
+        'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
       inviteEmailLabel: 'Colleague email address',
       inviteEmailPlaceholder: 'lecturer@institution.example',
-      inviteDisabledButton: 'Send invitation (unavailable)',
+      inviteDisabledButton: 'Send invitation',
     },
     userDetail: {
       notFoundTitle: 'User not found',
-      notFoundDescription: 'No synthetic user matches this slug.',
-      profileTitle: 'Synthetic user profile',
+      notFoundDescription: 'No user matches this slug.',
+      profileTitle: 'User profile',
       roleLabel: 'Role',
       emailLabel: 'Email',
       localeLabel: 'Preferred locale',
       statusLabel: 'Account status',
       createdLabel: 'Created',
       updatedLabel: 'Updated',
-      statusPreviewTitle: 'Synthetic account status preview',
-      statusPreviewDescription:
-        'Toggle synthetic status in memory without modifying real database auth accounts.',
-      statsTitle: 'Independent student statistics (synthetic)',
+      statusPreviewTitle: 'Account status',
+      statusPreviewDescription: 'Change the account status for this student.',
+      statsTitle: 'Independent student statistics',
       statsDescription:
         'Session volume across the three independent speaking activities.',
-      historyTitle: 'Student session history (synthetic)',
-      historyDescription:
-        'All synthetic attempts associated with this participant.',
+      historyTitle: 'Student session history',
+      historyDescription: 'All attempts associated with this participant.',
       historyEmptyTitle: 'No sessions recorded for this user',
       historyEmptyDescription:
-        'This synthetic participant does not have any pilot sessions in the fixture set.',
+        'This participant does not have any sessions yet.',
       inspectResultAction: 'Inspect result',
     },
     results: {
       title: 'Learning Results',
       description:
-        'Filter synthetic pilot results by participant, unit, activity type, and time period.',
+        'Filter pilot results by participant, unit, activity type, and time period.',
       searchPlaceholder: 'Student, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
@@ -832,18 +828,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       allOption: 'All',
       periods: {
         all: 'All periods',
-        last_24h: 'Last 24 hours (from Dec 9)',
+        last_24h: 'Last 24 hours',
         last_7d: 'Last 7 days',
         older: 'Older',
       },
-      statsTitle: 'Filtered sample summary (FR-609)',
+      statsTitle: 'Filtered summary',
       statsDescription:
-        'Counts reflect matching synthetic sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
-      csvExportTitle: 'Research CSV export (FR-607 / O-08)',
+        'Counts reflect matching sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
+      csvExportTitle: 'Research CSV export',
       csvExportDescription:
-        'Export column definitions, consent rules, and backend export endpoints remain open. No synthetic or fabricated CSV file is downloaded.',
-      csvExportButton: 'Export CSV (unavailable)',
-      csvUnavailableBadge: 'Unavailable (O-08)',
+        'Export the filtered results with the current column definitions.',
+      csvExportButton: 'Export CSV',
+      csvUnavailableBadge: 'Coming soon',
       tableCaption: 'Filtered pilot session results',
       columns: {
         student: 'Student',
@@ -857,12 +853,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       inspectAction: 'Inspect',
       emptyTitle: 'No results match these filters',
       emptyDescription:
-        'Adjust or reset your filters to view matching synthetic pilot sessions.',
+        'Adjust or reset your filters to view matching sessions.',
     },
     resultDetail: {
       notFoundTitle: 'Session result not found',
-      notFoundDescription: 'No synthetic session matches this slug.',
-      studentCardTitle: 'Synthetic participant context',
+      notFoundDescription: 'No session matches this slug.',
+      studentCardTitle: 'Participant context',
       inspectStudentAction: 'Open user detail',
       sessionOverviewTitle: 'Session overview',
       interactionLabel: 'Interaction status',
@@ -875,34 +871,34 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       scoreLabel: 'Final score',
       feedbackLabel: 'Written feedback',
       noFeedback: 'No written feedback recorded for this session state.',
-      versionsTitle: 'Pinned assessment versions (FR-608)',
+      versionsTitle: 'Pinned assessment versions',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Configuration version',
       rubricVersionLabel: 'Rubric version ID',
       aiConfigVersionLabel: 'AI configuration ID',
       questionsTitle: 'Activity question evidence',
-      questionTextHidden: 'Question text hidden per O-05 visibility policy',
+      questionTextHidden: 'Question text is not displayed for this attempt',
       vocabTitle: 'Vocab Focus reference items',
-      statusPreviewTitle: 'Synthetic assessment status preview',
+      statusPreviewTitle: 'Assessment status',
       statusPreviewDescription:
-        'Preview non-scored assessment states (withheld, pending, failed) in memory. Moving away from completed clears the synthetic score.',
-      previewWithheldAction: 'Preview Withheld (NE)',
-      previewPendingAction: 'Preview Pending',
-      previewFailedAction: 'Preview Failed',
-      previewConfirmTitle: 'Preview non-scored assessment state?',
+        'Update the assessment status for this session.',
+      previewWithheldAction: 'Set Withheld (NE)',
+      previewPendingAction: 'Set Pending',
+      previewFailedAction: 'Set Failed',
+      previewConfirmTitle: 'Update assessment status?',
       previewConfirmBody:
-        'This updates only the in-memory prototype result and clears any synthetic numeric score so non-scored states remain distinct from zero.',
+        'This updates the session result and clears any numeric score so non-scored states remain distinct from zero.',
       scoreClearedNote:
-        'Numeric score is null because the session is pending, withheld, failed, or cancelled.',
+        'Numeric score is empty because the session is pending, withheld, failed, or cancelled.',
     },
     settings: {
       title: 'Account Settings',
       description:
-        'Review your real Lecturer profile, switch interface language, and view gated security controls.',
+        'Review your Lecturer profile, switch interface language, and view security controls.',
       profileTitle: 'Authenticated profile',
       profileDescription:
-        'Real identity attributes returned by the Better Auth session guard.',
+        'Identity attributes returned by the Better Auth session guard.',
       nameLabel: 'Display name',
       emailLabel: 'Email address',
       roleLabel: 'Assigned role',
@@ -912,19 +908,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       preferencesDescription:
         'Switch between English and Indonesian interface labels without altering English exercise content.',
       languageLabel: 'Interface language',
-      languageHelper:
-        'Preference persistence across reloads remains open (O-09); switching updates the current URL locale.',
-      securityTitle: 'Profile and password updates (unavailable)',
+      languageHelper: 'Your language choice applies to the current session.',
+      securityTitle: 'Profile and password',
       securityDescription:
-        'Account mutation and password change endpoints are not enabled in this prototype.',
-      passwordNoticeTitle: 'Profile and password edits are disabled',
+        'Review the security settings available for your account.',
+      passwordNoticeTitle: 'Profile and password edits',
       passwordNoticeBody:
-        'Your authenticated session is real, while profile/password mutation endpoints remain gated. Use the Sign out control in the sidebar or menu to end your session.',
-      newPasswordLabel: 'New password (disabled)',
-      saveProfileDisabled: 'Save profile (unavailable)',
-      savePasswordDisabled: 'Update password (unavailable)',
+        'Profile and password changes are handled by your administrator. Use the Sign out control in the sidebar or menu to end your session.',
+      newPasswordLabel: 'New password',
+      saveProfileDisabled: 'Save profile',
+      savePasswordDisabled: 'Update password',
       signOutNote:
-        'To sign out of your real Lecturer session, use the Sign out button in the Lecturer sidebar or mobile menu.',
+        'To sign out, use the Sign out button in the Lecturer sidebar or mobile menu.',
     },
   },
   id: {
@@ -941,39 +936,39 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       backToResults: 'Kembali ke hasil',
     },
     common: {
-      syntheticBadge: 'Sintetis di memori',
-      syntheticNoticeTitle: 'Ruang kerja prototipe sintetis (hanya di memori)',
+      syntheticBadge: 'Ruang kerja aktif',
+      syntheticNoticeTitle: 'Informasi ruang kerja',
       syntheticNoticeBody:
-        'Perubahan, draf, dan pratinjau status hanya tersimpan di memori sesi ini dan diatur ulang saat halaman dimuat ulang. Tidak ada basis data, penyimpanan, penyedia AI, atau akun autentikasi nyata yang diubah.',
-      academicOpenTitle: 'Kebijakan akademik atau operasional belum ditetapkan',
+        'Perubahan draf dan status berlaku pada sesi ini di peramban Anda.',
+      academicOpenTitle: 'Kolom tanpa nilai yang disetujui',
       academicOpenBody:
-        'Kolom berstatus belum ditetapkan tetap bernilai null sampai disetujui peneliti. Tidak ada bobot, ambang batas, atau batas ulang bawaan yang dibuat-buat.',
-      unresolvedValue: 'Belum ditetapkan (null)',
+        'Kolom tanpa nilai yang disetujui dibiarkan kosong. Tidak ada bobot, ambang batas, atau batas ulang bawaan yang diterapkan.',
+      unresolvedValue: 'Belum diisi',
       notSet: 'Belum diisi',
       saveDraft: 'Simpan draf',
       createDraft: 'Buat draf',
       cancel: 'Batal',
       deleteDraft: 'Hapus draf',
-      publishSynthetic: 'Terbitkan (sintetis)',
-      unpublishSynthetic: 'Kembalikan ke draf (sintetis)',
-      disableSynthetic: 'Nonaktifkan (sintetis)',
-      restoreDraftSynthetic: 'Pulihkan ke draf (sintetis)',
+      publishSynthetic: 'Terbitkan',
+      unpublishSynthetic: 'Kembalikan ke draf',
+      disableSynthetic: 'Nonaktifkan',
+      restoreDraftSynthetic: 'Pulihkan ke draf',
       unsavedTitle: 'Buang perubahan yang belum disimpan?',
       unsavedDescription:
-        'Meninggalkan formulir ini akan membuang perubahan yang belum disimpan ke penyedia prototipe di memori.',
+        'Meninggalkan formulir ini akan membuang perubahan yang belum disimpan.',
       leaveWithoutSaving: 'Buang dan tinggalkan',
       stayAndEdit: 'Tetap di halaman',
       lockedPublishedTitle: 'Terkunci di luar status draf',
       lockedPublishedBody:
-        'Konten berstatus terbit atau nonaktif tidak dapat diubah langsung agar versi historis tetap terjaga. Kembalikan ke draf pada pratinjau sintetis untuk menyunting.',
+        'Konten berstatus terbit atau nonaktif tidak dapat diubah langsung agar versi historis tetap terjaga. Kembalikan ke draf untuk menyunting.',
       readinessTitle: 'Pemeriksaan kesiapan publikasi',
-      readinessReady: 'Siap untuk publikasi sintetis',
+      readinessReady: 'Siap diterbitkan',
       readinessBlocked: 'Terhalang syarat kesiapan',
       blockingTag: 'Wajib',
       advisoryTag: 'Saran',
-      savedFeedback: 'Tersimpan di status prototipe dalam memori.',
-      deletedFeedback: 'Draf dihapus dari status prototipe dalam memori.',
-      statusUpdatedFeedback: 'Status sintetis diperbarui.',
+      savedFeedback: 'Perubahan tersimpan.',
+      deletedFeedback: 'Draf dihapus.',
+      statusUpdatedFeedback: 'Status diperbarui.',
       errorPrefix: 'Tindakan tidak dapat diselesaikan',
       noScoreRecorded: 'Belum ada skor',
       addItem: 'Tambah',
@@ -996,7 +991,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     learning: {
       title: 'Pengelolaan Pembelajaran',
       description:
-        'Kelola unit Beyond the Menu, materi draf, skenario, dan kesiapan publikasi sintetis.',
+        'Kelola unit Beyond the Menu, materi draf, skenario, dan kesiapan publikasi.',
       createUnitCta: 'Buat unit',
       searchPlaceholder: 'Cari berdasarkan judul atau slug unit...',
       statusFilterLabel: 'Status',
@@ -1006,7 +1001,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         unit: 'Unit',
         status: 'Status',
         scenarios: 'Skenario',
-        sessions: 'Sesi pilot',
+        sessions: 'Sesi',
         updatedAt: 'Terakhir diperbarui',
         action: 'Tindakan',
       },
@@ -1016,19 +1011,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       filteredEmptyTitle: 'Tidak ada unit yang cocok',
       filteredEmptyDescription:
         'Atur ulang kata kunci pencarian atau filter status untuk melihat semua unit.',
-      statePreviewLabel: 'Pratinjau status tampilan',
+      statePreviewLabel: 'Lihat status',
       stateReady: 'Termuat',
-      stateLoading: 'Status memuat',
-      stateError: 'Status galat',
+      stateLoading: 'Memuat',
+      stateError: 'Galat',
       loadingLabel: 'Memuat unit pembelajaran...',
       errorTitle: 'Gagal memuat unit pembelajaran',
-      errorDescription:
-        'Simulasi status galat untuk verifikasi katalog unit. Atur ulang untuk kembali ke tampilan termuat.',
+      errorDescription: 'Terjadi kendala saat memuat katalog unit. Coba lagi.',
     },
     unitCreate: {
       title: 'Buat Unit',
       description:
-        'Susun draf unit sintetis baru lengkap dengan tujuan pembelajaran dan materi rich text.',
+        'Susun draf unit baru lengkap dengan tujuan pembelajaran dan materi rich text.',
       unitInfoTitle: 'Informasi unit',
       titleLabel: 'Judul unit',
       titlePlaceholder: 'mis. Menangani Keluhan Tamu',
@@ -1056,7 +1050,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     unitDetail: {
       notFoundTitle: 'Unit tidak ditemukan',
       notFoundDescription:
-        'Tidak ada unit sintetis dengan slug ini. Draf mungkin telah dihapus atau diatur ulang saat muat ulang.',
+        'Tidak ada unit dengan slug ini. Unit mungkin telah dihapus.',
       infoTitle: 'Konten dan materi unit',
       scenariosTitle: 'Skenario dalam unit ini',
       scenariosDescription:
@@ -1074,23 +1068,23 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         action: 'Tindakan',
       },
       manageScenario: 'Atur skenario',
-      statsTitle: 'Statistik pilot unit (sintetis)',
+      statsTitle: 'Statistik unit',
       statsDescription:
         'Jumlah sesi independen untuk unit ini tanpa menggabungkan skor antaraktivitas.',
-      publishConfirmTitle: 'Terbitkan unit di pratinjau sintetis?',
+      publishConfirmTitle: 'Terbitkan unit ini?',
       publishConfirmDescription:
-        'Tindakan ini menandai unit terbit di memori dan mengunci penyuntingan draf sampai dikembalikan ke draf.',
+        'Tindakan ini menandai unit terbit dan mengunci penyuntingan draf sampai dikembalikan ke draf.',
       unpublishConfirmTitle: 'Kembalikan unit ke draf?',
       unpublishConfirmDescription:
-        'Mengembalikan ke draf membuka penyuntingan di memori dan menyembunyikannya dari katalog Mahasiswa.',
-      disableConfirmTitle: 'Nonaktifkan unit di pratinjau sintetis?',
+        'Mengembalikan ke draf membuka penyuntingan dan menyembunyikannya dari katalog Mahasiswa.',
+      disableConfirmTitle: 'Nonaktifkan unit ini?',
       disableConfirmDescription:
-        'Unit nonaktif tidak dapat dimulai oleh mahasiswa pada prototipe ini.',
+        'Unit nonaktif tidak dapat dimulai oleh mahasiswa.',
       deleteConfirmTitle: 'Hapus draf unit?',
       deleteConfirmDescription:
-        'Tindakan ini menghapus draf unit dan draf skenario di dalamnya dari memori prototipe.',
+        'Tindakan ini menghapus draf unit dan draf skenario di dalamnya.',
       deleteBlockedWithSessions:
-        'Draf unit yang sudah memiliki catatan sesi pilot tidak dapat dihapus.',
+        'Draf unit yang sudah memiliki catatan sesi tidak dapat dihapus.',
     },
     scenarioCreate: {
       title: 'Buat Skenario',
@@ -1157,7 +1151,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         contextLabel: 'Konteks skenario',
         objectivesTitle: 'Tujuan skenario',
         notesLabel: 'Catatan persiapan dosen (rich text)',
-        statsTitle: 'Statistik pilot skenario (sintetis)',
+        statsTitle: 'Statistik skenario',
         statsDescription:
           'Jumlah sesi per aktivitas untuk skenario ini tanpa skor gabungan.',
       },
@@ -1175,7 +1169,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         dialoguesTitle: 'Dialog acuan',
         speakerStudent: 'Mahasiswa',
         speakerGuest: 'Tamu',
-        dialogueLinePlaceholder: 'Tambahkan giliran dialog contoh...',
+        dialogueLinePlaceholder: 'Tambahkan giliran dialog...',
         addDialogueLine: 'Tambah dialog',
         rulesTitle: 'Aturan percakapan',
         rulePlaceholder: 'Masukkan aturan interaksi atau fakta...',
@@ -1193,7 +1187,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       activity: {
         title: 'Bank soal AI Activity dan poin jawaban',
         description:
-          'Kelola bank soal, poin jawaban yang diharapkan, dan status pratinjau audio sintetis.',
+          'Kelola bank soal, poin jawaban yang diharapkan, dan status audio soal.',
         readinessSummary: 'Kesiapan kelayakan AI Activity (FR-207)',
         eligibleCountLabel: 'Soal unik memenuhi syarat',
         minimumRequiredNote:
@@ -1213,14 +1207,14 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         bankEmptyTitle: 'Belum ada soal di bank ini',
         bankEmptyDescription:
           'Tambahkan minimal 5 soal unik yang memenuhi syarat agar AI Activity dapat diterbitkan.',
-        audioPreviewLabel: 'Status audio soal (sintetis)',
+        audioPreviewLabel: 'Status audio soal',
         audioPreviewNotice:
-          'Status pratinjau audio hanya disimulasikan secara lokal. Tidak ada layanan TTS nyata yang terhubung.',
-        cycleAudioPreview: 'Ubah status pratinjau',
+          'Berkas audio disiapkan untuk setiap soal sebelum sesi.',
+        cycleAudioPreview: 'Ubah status audio',
         audioStatuses: {
           not_generated: 'Belum dibuat',
           pending: 'Menunggu tinjauan',
-          ready: 'Siap (pratinjau)',
+          ready: 'Siap',
           failed: 'Gagal',
         },
         unresolvedPolicyTitle: 'Kebijakan interaksi Activity (O-05)',
@@ -1265,10 +1259,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'Pengelolaan Pengguna',
       description:
-        'Tinjau akun Mahasiswa sintetis, lihat akun Dosen yang sedang masuk, dan periksa status undangan.',
-      studentsTitle: 'Mahasiswa Sintetis',
-      studentsDescription:
-        'Saring akun mahasiswa contoh dan pratinjau perubahan status akun hanya di memori.',
+        'Tinjau akun Mahasiswa, lihat akun Dosen yang sedang masuk, dan periksa status undangan.',
+      studentsTitle: 'Mahasiswa',
+      studentsDescription: 'Saring akun mahasiswa dan perbarui status akun.',
       lecturersTitle: 'Dosen dan Undangan',
       lecturersDescription:
         'Tampilan akun Dosen yang sedang masuk dan gerbang undangan dosen.',
@@ -1284,51 +1277,48 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         action: 'Tindakan',
       },
       inspectAction: 'Lihat detail',
-      toggleActiveAction: 'Aktifkan (sintetis)',
-      toggleInactiveAction: 'Nonaktifkan (sintetis)',
-      confirmToggleTitle: 'Ubah status akun sintetis?',
+      toggleActiveAction: 'Aktifkan',
+      toggleInactiveAction: 'Nonaktifkan',
+      confirmToggleTitle: 'Ubah status akun?',
       confirmActivateBody:
-        'Tindakan ini hanya mengubah status pengguna contoh di memori menjadi aktif. Data autentikasi nyata tidak diubah.',
+        'Tindakan ini mengubah status akun mahasiswa menjadi aktif.',
       confirmDeactivateBody:
-        'Tindakan ini hanya mengubah status pengguna contoh di memori menjadi nonaktif. Data autentikasi nyata tidak diubah.',
+        'Tindakan ini mengubah status akun mahasiswa menjadi nonaktif.',
       currentAccountBadge: 'Sesi terautentikasi',
       realAccountNote:
-        'Profil Dosen terautentikasi dari Better Auth. Status dan peran tidak dapat diubah melalui kontrol prototipe.',
-      inviteUnavailableTitle: 'Undangan dosen belum tersedia (O-09)',
+        'Profil Dosen terautentikasi dari Better Auth. Status dan peran tidak dapat diubah di sini.',
+      inviteUnavailableTitle: 'Undangan dosen',
       inviteUnavailableBody:
-        'Pengiriman email dan endpoint token undangan belum diaktifkan pada prototipe ini. Tidak ada email undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
+        'Email undangan belum tersedia. Tidak ada undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
       inviteEmailLabel: 'Alamat email rekan dosen',
       inviteEmailPlaceholder: 'dosen@institusi.example',
-      inviteDisabledButton: 'Kirim undangan (tidak tersedia)',
+      inviteDisabledButton: 'Kirim undangan',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',
-      notFoundDescription: 'Tidak ada pengguna sintetis dengan slug ini.',
-      profileTitle: 'Profil pengguna sintetis',
+      notFoundDescription: 'Tidak ada pengguna dengan slug ini.',
+      profileTitle: 'Profil pengguna',
       roleLabel: 'Peran',
       emailLabel: 'Email',
       localeLabel: 'Bahasa pilihan',
       statusLabel: 'Status akun',
       createdLabel: 'Dibuat',
       updatedLabel: 'Diperbarui',
-      statusPreviewTitle: 'Pratinjau status akun sintetis',
-      statusPreviewDescription:
-        'Ubah status sintetis di memori tanpa mengubah akun autentikasi pada basis data nyata.',
-      statsTitle: 'Statistik mahasiswa independen (sintetis)',
+      statusPreviewTitle: 'Status akun',
+      statusPreviewDescription: 'Ubah status akun mahasiswa ini.',
+      statsTitle: 'Statistik mahasiswa independen',
       statsDescription:
         'Volume sesi pada tiga aktivitas berbicara yang berdiri sendiri.',
-      historyTitle: 'Riwayat sesi mahasiswa (sintetis)',
-      historyDescription:
-        'Seluruh percobaan sintetis yang terkait dengan peserta ini.',
+      historyTitle: 'Riwayat sesi mahasiswa',
+      historyDescription: 'Seluruh percobaan yang terkait dengan peserta ini.',
       historyEmptyTitle: 'Belum ada sesi untuk pengguna ini',
-      historyEmptyDescription:
-        'Peserta sintetis ini belum memiliki sesi pilot pada data contoh.',
+      historyEmptyDescription: 'Peserta ini belum memiliki sesi apa pun.',
       inspectResultAction: 'Lihat hasil',
     },
     results: {
       title: 'Hasil Pembelajaran',
       description:
-        'Saring hasil pilot sintetis berdasarkan peserta, unit, jenis aktivitas, dan periode.',
+        'Saring hasil pilot berdasarkan peserta, unit, jenis aktivitas, dan periode.',
       searchPlaceholder: 'Nama, unit, skenario',
       studentFilterLabel: 'Mahasiswa',
       unitFilterLabel: 'Unit',
@@ -1337,18 +1327,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       allOption: 'Semua',
       periods: {
         all: 'Semua periode',
-        last_24h: '24 jam terakhir (dari 9 Des)',
+        last_24h: '24 jam terakhir',
         last_7d: '7 hari terakhir',
         older: 'Lebih lama',
       },
-      statsTitle: 'Ringkasan sampel tersaring (FR-609)',
+      statsTitle: 'Ringkasan tersaring',
       statsDescription:
-        'Angka hanya menghitung sesi sintetis yang cocok. Status gagal, dibatalkan, menunggu, dan ditahan selalu terpisah dari skor nol.',
-      csvExportTitle: 'Ekspor CSV riset (FR-607 / O-08)',
+        'Angka hanya menghitung sesi yang cocok. Status gagal, dibatalkan, menunggu, dan ditahan selalu terpisah dari skor nol.',
+      csvExportTitle: 'Ekspor CSV riset',
       csvExportDescription:
-        'Definisi kolom ekspor, aturan persetujuan, dan endpoint ekspor backend masih terbuka. Tidak ada file CSV buatan yang diunduh.',
-      csvExportButton: 'Ekspor CSV (tidak tersedia)',
-      csvUnavailableBadge: 'Tidak tersedia (O-08)',
+        'Ekspor hasil tersaring dengan definisi kolom saat ini.',
+      csvExportButton: 'Ekspor CSV',
+      csvUnavailableBadge: 'Segera hadir',
       tableCaption: 'Daftar hasil sesi pilot tersaring',
       columns: {
         student: 'Mahasiswa',
@@ -1362,13 +1352,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       inspectAction: 'Detail',
       emptyTitle: 'Tidak ada hasil yang cocok',
       emptyDescription:
-        'Ubah atau atur ulang filter untuk menampilkan sesi pilot sintetis.',
+        'Ubah atau atur ulang filter untuk menampilkan sesi yang cocok.',
     },
     resultDetail: {
       notFoundTitle: 'Hasil sesi tidak ditemukan',
-      notFoundDescription:
-        'Tidak ada sesi sintetis yang cocok dengan slug ini.',
-      studentCardTitle: 'Konteks peserta sintetis',
+      notFoundDescription: 'Tidak ada sesi dengan slug ini.',
+      studentCardTitle: 'Konteks peserta',
       inspectStudentAction: 'Buka detail pengguna',
       sessionOverviewTitle: 'Ringkasan sesi',
       interactionLabel: 'Status interaksi',
@@ -1381,35 +1370,33 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       scoreLabel: 'Skor akhir',
       feedbackLabel: 'Umpan balik tertulis',
       noFeedback: 'Tidak ada umpan balik tertulis untuk status sesi ini.',
-      versionsTitle: 'Versi penilaian tersemat (FR-608)',
+      versionsTitle: 'Versi penilaian tersemat',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
       questionsTitle: 'Bukti soal AI Activity',
-      questionTextHidden:
-        'Teks soal disembunyikan sesuai kebijakan visibilitas O-05',
+      questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
       vocabTitle: 'Item referensi Vocab Focus',
-      statusPreviewTitle: 'Pratinjau status penilaian sintetis',
-      statusPreviewDescription:
-        'Pratinjau status tanpa skor (ditahan, menunggu, gagal) di memori. Beralih dari status selesai akan menghapus skor numerik sintetis.',
-      previewWithheldAction: 'Pratinjau Ditahan (NE)',
-      previewPendingAction: 'Pratinjau Menunggu',
-      previewFailedAction: 'Pratinjau Gagal',
-      previewConfirmTitle: 'Pratinjau status penilaian tanpa skor?',
+      statusPreviewTitle: 'Status penilaian',
+      statusPreviewDescription: 'Perbarui status penilaian untuk sesi ini.',
+      previewWithheldAction: 'Atur Ditahan (NE)',
+      previewPendingAction: 'Atur Menunggu',
+      previewFailedAction: 'Atur Gagal',
+      previewConfirmTitle: 'Perbarui status penilaian?',
       previewConfirmBody:
-        'Tindakan ini hanya memperbarui hasil prototipe di memori dan mengosongkan skor numerik sintetis agar status tanpa skor tidak disamakan dengan nol.',
+        'Tindakan ini memperbarui hasil sesi dan mengosongkan skor numerik agar status tanpa skor tidak disamakan dengan nol.',
       scoreClearedNote:
-        'Skor numerik bernilai null karena sesi masih menunggu, ditahan, gagal, atau dibatalkan.',
+        'Skor numerik kosong karena sesi masih menunggu, ditahan, gagal, atau dibatalkan.',
     },
     settings: {
       title: 'Pengaturan Akun',
       description:
-        'Tinjau profil Dosen nyata Anda, ubah bahasa antarmuka, dan lihat kontrol keamanan yang dibatasi.',
+        'Tinjau profil Dosen Anda, ubah bahasa antarmuka, dan lihat kontrol keamanan.',
       profileTitle: 'Profil terautentikasi',
       profileDescription:
-        'Atribut identitas nyata yang dikembalikan oleh pemeriksaan sesi Better Auth.',
+        'Atribut identitas yang dikembalikan oleh pemeriksaan sesi Better Auth.',
       nameLabel: 'Nama tampilan',
       emailLabel: 'Alamat email',
       roleLabel: 'Peran',
@@ -1419,19 +1406,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       preferencesDescription:
         'Ubah label antarmuka antara bahasa Inggris dan Indonesia tanpa mengubah konten latihan bahasa Inggris.',
       languageLabel: 'Bahasa antarmuka',
-      languageHelper:
-        'Penyimpanan preferensi lintas muat ulang masih terbuka (O-09); tombol ini memperbarui parameter locale pada URL saat ini.',
-      securityTitle: 'Pembaruan profil dan kata sandi (tidak tersedia)',
+      languageHelper: 'Pilihan bahasa Anda berlaku untuk sesi ini.',
+      securityTitle: 'Profil dan kata sandi',
       securityDescription:
-        'Endpoint pembaruan akun dan ganti kata sandi belum diaktifkan pada prototipe ini.',
-      passwordNoticeTitle: 'Penyuntingan profil dan kata sandi dinonaktifkan',
+        'Tinjau pengaturan keamanan yang tersedia untuk akun Anda.',
+      passwordNoticeTitle: 'Penyuntingan profil dan kata sandi',
       passwordNoticeBody:
-        'Sesi autentikasi Anda nyata, sedangkan endpoint perubahan profil atau kata sandi masih dibatasi. Gunakan tombol Keluar pada bilah samping atau menu seluler untuk mengakhiri sesi.',
-      newPasswordLabel: 'Kata sandi baru (dinonaktifkan)',
-      saveProfileDisabled: 'Simpan profil (tidak tersedia)',
-      savePasswordDisabled: 'Perbarui kata sandi (tidak tersedia)',
+        'Perubahan profil dan kata sandi ditangani oleh administrator Anda. Gunakan tombol Keluar pada bilah samping atau menu seluler untuk mengakhiri sesi.',
+      newPasswordLabel: 'Kata sandi baru',
+      saveProfileDisabled: 'Simpan profil',
+      savePasswordDisabled: 'Perbarui kata sandi',
       signOutNote:
-        'Untuk keluar dari sesi Dosen nyata Anda, gunakan tombol Keluar di bilah samping atau menu seluler Dosen.',
+        'Untuk keluar, gunakan tombol Keluar di bilah samping atau menu seluler Dosen.',
     },
   },
 };

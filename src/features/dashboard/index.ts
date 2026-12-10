@@ -12,7 +12,6 @@ export {
   DashboardStateView,
   OverallCountsSummary,
   SessionOutcomeDisplay,
-  SyntheticSampleBanner,
 } from './dashboard-shared';
 export { createSyntheticLecturerDashboardFixture } from './synthetic-fixtures';
 export {

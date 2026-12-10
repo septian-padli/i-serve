@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
-import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -72,16 +71,6 @@ export function formatUtcTimestamp(
     return `${day} ${month} ${year}, ${hours}.${minutes} UTC`;
   }
   return `${month} ${day}, ${year}, ${hours}:${minutes} UTC`;
-}
-
-export function SyntheticSampleBanner({ locale }: { locale: UiLocale }) {
-  const copy = getDashboardCommonCopy(locale);
-
-  return (
-    <Alert variant="warning" title={copy.sampleBannerTitle}>
-      <p>{copy.sampleBannerBody}</p>
-    </Alert>
-  );
 }
 
 export function OverallCountsSummary({
@@ -160,7 +149,6 @@ export function OverallCountsSummary({
             <CardTitle>{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
           </div>
-          <Badge variant="warning">{copy.sampleBadge}</Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

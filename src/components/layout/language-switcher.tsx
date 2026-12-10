@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Globe } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy, UI_LOCALES } from '@/lib/ui/i18n';
 import type { LocaleSwitchProps, UiLocale } from '@/lib/ui/types';
@@ -28,24 +27,18 @@ export function LanguageSwitcher({
       role="group"
       aria-label={copy.locale.label}
       className={cn(
-        'inline-flex items-center rounded-md border border-border bg-card p-0.5',
+        'inline-flex items-center gap-0.5 rounded-md bg-muted p-0.5',
         className,
       )}
     >
-      <span
-        className="hidden items-center px-2 text-muted-foreground sm:inline-flex"
-        aria-hidden="true"
-      >
-        <Globe className="size-4" />
-      </span>
       {UI_LOCALES.map((itemLocale) => {
         const isActive = locale === itemLocale;
         const itemClass = cn(
           'inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-9 sm:min-w-9',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
           isActive
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+            ? 'bg-card text-foreground shadow-2xs ring-1 ring-border/70'
+            : 'text-muted-foreground hover:text-foreground',
         );
 
         if (localeHrefBuilder) {

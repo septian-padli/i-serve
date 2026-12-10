@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
+import { ActionFeedbackAlert } from './shared';
 
 const PAGE_SIZE = 5;
 
@@ -189,10 +189,8 @@ export function UserManagement() {
           { label: copy.nav.users },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status="synthetic" locale={locale} />}
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <FilterBar
@@ -234,7 +232,6 @@ export function UserManagement() {
       <SectionCard
         title={copy.users.studentsTitle}
         description={copy.users.studentsDescription}
-        badge={<StatusBadge status="synthetic" locale={locale} />}
       >
         <div className="space-y-4">
           <DataTable

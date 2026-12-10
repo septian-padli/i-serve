@@ -9,7 +9,6 @@ import { usePrototype, type PrototypeSession } from '@/features/prototype';
 
 type PrototypeActivityType = PrototypeSession['activityType'];
 import {
-  DemoNotice,
   EmptyState,
   ErrorState,
   FilterBar,
@@ -136,10 +135,7 @@ export function LearningCatalog() {
           { label: copy.nav.home, href: localeHref('/app', locale) },
           { label: copy.nav.learning },
         ]}
-        status={<StatusBadge status="synthetic" locale={locale} />}
       />
-
-      <DemoNotice variant="synthetic" locale={locale} />
 
       <SectionCard
         title={copy.learning.statsTitle}

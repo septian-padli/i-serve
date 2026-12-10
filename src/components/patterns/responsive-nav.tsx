@@ -65,14 +65,20 @@ export function ResponsiveNav({
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-md border-b-2 px-3 py-2 text-sm transition-colors duration-150',
+                'inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors duration-150',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 active
-                  ? 'border-primary bg-accent font-semibold text-accent-foreground'
-                  : 'border-transparent font-medium text-foreground hover:bg-muted',
+                  ? 'border-primary font-semibold text-primary'
+                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
               )}
             >
-              <NavIcon name={item.icon} className="size-4 shrink-0" />
+              <NavIcon
+                name={item.icon}
+                className={cn(
+                  'size-4 shrink-0',
+                  active ? 'text-primary' : 'text-muted-foreground',
+                )}
+              />
               <span>{item.label}</span>
             </Link>
           );
