@@ -9,7 +9,7 @@ import type {
   PrototypeReadinessReport,
   PrototypeScenarioReadinessReport,
 } from '@/features/prototype';
-import { DemoNotice, SectionCard, StatusBadge } from '@/components/patterns';
+import { SectionCard, StatusBadge } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { getLecturerCopy } from './copy';
@@ -36,18 +36,6 @@ export function slugifyTitle(title: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-export function LecturerSyntheticBanner({ locale }: { locale: UiLocale }) {
-  const copy = getLecturerCopy(locale).common;
-  return (
-    <DemoNotice
-      variant="synthetic"
-      title={copy.syntheticNoticeTitle}
-      description={copy.syntheticNoticeBody}
-      locale={locale}
-    />
-  );
 }
 
 export function ReadinessPanel({

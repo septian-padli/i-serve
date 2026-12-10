@@ -26,10 +26,7 @@ import {
   type DataTableColumn,
 } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
 import { getLecturerCopy } from './copy';
-import { LecturerSyntheticBanner } from './shared';
 
 const PAGE_SIZE = 5;
 
@@ -170,7 +167,6 @@ export function UnitManagement() {
           { label: copy.nav.learning },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status="synthetic" locale={locale} />}
         actions={
           <Button asChild>
             <Link href={localeHref('/admin/learning/create', locale)}>
@@ -180,8 +176,6 @@ export function UnitManagement() {
           </Button>
         }
       />
-
-      <LecturerSyntheticBanner locale={locale} />
 
       <FilterBar
         locale={locale}
@@ -218,35 +212,9 @@ export function UnitManagement() {
         ]}
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
-        actions={
-          <div className="min-w-40">
-            <Label
-              htmlFor="learning-state-preview"
-              className="mb-1.5 block text-xs"
-            >
-              {copy.learning.statePreviewLabel}
-            </Label>
-            <Select
-              id="learning-state-preview"
-              value={viewState}
-              onChange={(event) =>
-                setViewState(
-                  event.target.value as 'ready' | 'loading' | 'error',
-                )
-              }
-            >
-              <option value="ready">{copy.learning.stateReady}</option>
-              <option value="loading">{copy.learning.stateLoading}</option>
-              <option value="error">{copy.learning.stateError}</option>
-            </Select>
-          </div>
-        }
       />
 
-      <SectionCard
-        title={copy.learning.tableCaption}
-        badge={<StatusBadge status="synthetic" locale={locale} />}
-      >
+      <SectionCard title={copy.learning.tableCaption}>
         <div className="space-y-4">
           <DataTable
             columns={columns}

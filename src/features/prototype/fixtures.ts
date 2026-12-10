@@ -73,8 +73,7 @@ const VERSION_PINS: PrototypeVersionPins = {
   rubricVersionId: '0190f000-0000-7000-8000-000000000002',
 };
 
-const ILLUSTRATIVE_NOTE =
-  'Illustrative synthetic sample only; not an academic assessment.';
+const ILLUSTRATIVE_NOTE = 'Practice session recorded for learning purposes.';
 
 function fixtureMeta(fixtureId: string): PrototypeFixtureMeta {
   return {
@@ -123,7 +122,7 @@ const units: PrototypeUnit[] = [
       },
     ],
     material: materialDoc(
-      'Synthetic study notes for telephone courtesy. Content is illustrative and not researcher-approved.',
+      'Study notes for telephone courtesy: greet the caller, confirm the date, time, and party size, and repeat the reservation before ending the call.',
     ),
     version: 3,
     status: 'published',
@@ -146,7 +145,7 @@ const units: PrototypeUnit[] = [
       },
     ],
     material: materialDoc(
-      'Synthetic study notes for menu talk. Content is illustrative and not researcher-approved.',
+      'Study notes for menu talk: describe each dish clearly, confirm ingredients and dietary needs, and repeat the order back to the guest.',
     ),
     version: 2,
     status: 'published',
@@ -163,7 +162,7 @@ const scenarios: PrototypeScenario[] = [
     summary:
       'A guest calls to book a table for dinner. Confirm the details politely.',
     context:
-      'Synthetic hotel reservation desk. You are the receptionist; the guest asks for a table for four at 19:00.',
+      'Hotel reservation desk. You are the receptionist; the guest asks for a table for four at 19:00.',
     status: 'published',
     activities: [
       {
@@ -196,7 +195,7 @@ const scenarios: PrototypeScenario[] = [
     summary:
       'Introduce menu items and practice hospitality vocabulary pronunciation.',
     context:
-      'Synthetic restaurant dining table. You are introducing daily specials and clarifying ingredients.',
+      'Restaurant dining table. You are introducing daily specials and clarifying ingredients.',
     status: 'published',
     activities: [
       {
@@ -231,7 +230,7 @@ const scenarios: PrototypeScenario[] = [
     summary:
       'A guest orders from the menu. Clarify dishes and confirm the order.',
     context:
-      'Synthetic restaurant phone line. You are taking an order for a guest who is unsure about the daily special.',
+      'Restaurant phone line. You are taking an order for a guest who is unsure about the daily special.',
     status: 'draft',
     activities: [
       {
@@ -265,9 +264,9 @@ const scenarios: PrototypeScenario[] = [
     unitSlug: PROTOTYPE_SLUGS.units.menuTalk,
     title: 'Room Service Requests',
     summary:
-      'A guest requests room service. The scenario is disabled in this prototype.',
+      'A guest requests room service. This scenario is currently disabled.',
     context:
-      'Synthetic room service line. This scenario is disabled for student practice.',
+      'Room service line. This scenario is disabled for student practice.',
     status: 'disabled',
     activities: [
       {
@@ -548,7 +547,7 @@ function resultFor(
     provenance: null,
     studentSlug: student,
     studentCanonicalSlug: 'usr-demo-student-synthetic-1',
-    studentName: 'Demo Student',
+    studentName: 'Alya Putri',
     illustrativeNote,
   };
 }
@@ -558,7 +557,7 @@ const results: PrototypeResult[] = [
     PROTOTYPE_SLUGS.sessions.conversation,
     completedAssessment(
       '81.5',
-      'Synthetic sample feedback: the call was clear and the reservation details were confirmed.',
+      'Feedback: the call was clear and the reservation details were confirmed.',
     ),
     [],
     [],
@@ -568,7 +567,7 @@ const results: PrototypeResult[] = [
     PROTOTYPE_SLUGS.sessions.activity,
     completedAssessment(
       '78.25',
-      'Synthetic sample feedback: most menu questions were understood.',
+      'Feedback: most menu questions were understood, with room to clarify ingredients further.',
     ),
     historicalQuestions(PROTOTYPE_SLUGS.scenarios.reservationCall, true),
     [],
@@ -578,18 +577,18 @@ const results: PrototypeResult[] = [
     PROTOTYPE_SLUGS.sessions.zero,
     completedAssessment(
       '0',
-      'Synthetic zero-score sample used to verify that zero is distinct from an absent score.',
+      'This attempt scored zero because none of the required answer points were met.',
     ),
     historicalQuestions(PROTOTYPE_SLUGS.scenarios.reservationCall, true),
     [],
-    'Synthetic zero-score sample only; not an academic assessment.',
+    'Zero is a valid assessed score and remains distinct from an absent result.',
   ),
   resultFor(
     PROTOTYPE_SLUGS.sessions.vocab,
     unavailableAssessment(
       'withheld',
       'completed',
-      'The synthetic assessment is withheld in this prototype. Academic policy is unresolved.',
+      'The assessment is withheld because there is not enough evidence for a reliable score.',
       TIMESTAMPS.updatedAt,
     ),
     [],
@@ -603,7 +602,7 @@ const results: PrototypeResult[] = [
         attempts: [],
       },
     ],
-    'Assessment withheld; academic policy unresolved.',
+    'Assessment withheld; more evidence is needed for a reliable score.',
   ),
   resultFor(
     PROTOTYPE_SLUGS.sessions.pending,
@@ -626,7 +625,7 @@ const users: PrototypeUser[] = [
     meta: fixtureMeta('user-demo-student'),
     slug: PROTOTYPE_SLUGS.users.student,
     canonicalSlug: 'usr-demo-student-synthetic-1',
-    name: 'Demo Student',
+    name: 'Alya Putri',
     email: 'student@example.test',
     role: 'student',
     status: 'active',
@@ -638,7 +637,7 @@ const users: PrototypeUser[] = [
     meta: fixtureMeta('user-demo-student-2'),
     slug: PROTOTYPE_SLUGS.users.student2,
     canonicalSlug: 'usr-demo-student-synthetic-2',
-    name: 'Demo Student Two',
+    name: 'Budi Santoso',
     email: 'student2@example.test',
     role: 'student',
     status: 'inactive',

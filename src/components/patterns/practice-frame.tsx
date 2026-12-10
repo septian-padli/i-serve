@@ -20,7 +20,6 @@ import { BrandMark } from '@/components/layout/brand-mark';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { SkipLink } from '@/components/layout/skip-link';
 import { ConfirmDialog } from './confirm-dialog';
-import { DemoNotice } from './demo-notice';
 import { StatusBadge, type StatusBadgeKind } from './status-badge';
 
 export type PracticeVoiceStatus =
@@ -52,8 +51,6 @@ export interface PracticeFrameProps {
   contextTitle?: string;
   contextPanel?: React.ReactNode;
   voiceState?: PracticeVoiceState;
-  simulationNoticeTitle?: string;
-  simulationNoticeBody?: string;
   controls?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -101,8 +98,6 @@ export function PracticeFrame({
   contextTitle,
   contextPanel,
   voiceState,
-  simulationNoticeTitle,
-  simulationNoticeBody,
   controls,
   className,
   children,
@@ -140,11 +135,6 @@ export function PracticeFrame({
                 <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                   {title}
                 </p>
-                <StatusBadge
-                  status="simulation"
-                  label={frameCopy.simulationBadge}
-                  locale={locale}
-                />
               </div>
               {subtitle ? (
                 <p className="truncate text-xs text-muted-foreground">
@@ -187,13 +177,6 @@ export function PracticeFrame({
         tabIndex={-1}
         className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 outline-none sm:px-6 sm:py-8"
       >
-        <DemoNotice
-          variant="simulation"
-          locale={locale}
-          title={simulationNoticeTitle}
-          description={simulationNoticeBody}
-        />
-
         {voiceState ? (
           <div
             role="status"

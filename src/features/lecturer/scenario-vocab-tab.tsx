@@ -11,17 +11,19 @@ import {
   type PrototypeVocabReference,
   type PrototypeVocabTextKind,
 } from '@/features/prototype';
-import {
-  DemoNotice,
-  EmptyState,
-  SectionCard,
-  StatusBadge,
-} from '@/components/patterns';
+import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { getLecturerCopy } from './copy';
 import { nextAudioStatus } from './shared';
 
@@ -146,21 +148,32 @@ export function ScenarioVocabTab({
               >
                 {(fieldProps) => (
                   <Select
-                    {...fieldProps}
+                    required={fieldProps.required}
                     value={newKind}
-                    onChange={(event) =>
-                      setNewKind(event.target.value as PrototypeVocabTextKind)
+                    onValueChange={(value) =>
+                      setNewKind(value as PrototypeVocabTextKind)
                     }
                   >
-                    <option value="word">
-                      {copy.scenarioDetail.vocab.kinds.word}
-                    </option>
-                    <option value="phrase">
-                      {copy.scenarioDetail.vocab.kinds.phrase}
-                    </option>
-                    <option value="sentence">
-                      {copy.scenarioDetail.vocab.kinds.sentence}
-                    </option>
+                    <SelectTrigger
+                      id={fieldProps.id}
+                      aria-describedby={fieldProps['aria-describedby']}
+                      aria-invalid={fieldProps['aria-invalid']}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="word">
+                          {copy.scenarioDetail.vocab.kinds.word}
+                        </SelectItem>
+                        <SelectItem value="phrase">
+                          {copy.scenarioDetail.vocab.kinds.phrase}
+                        </SelectItem>
+                        <SelectItem value="sentence">
+                          {copy.scenarioDetail.vocab.kinds.sentence}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
                   </Select>
                 )}
               </FormField>
@@ -294,32 +307,42 @@ export function ScenarioVocabTab({
                     >
                       {(fieldProps) => (
                         <Select
-                          {...fieldProps}
                           disabled={!isDraft}
+                          required={fieldProps.required}
                           value={item.textKind}
-                          onChange={(event) =>
+                          onValueChange={(value) =>
                             setItems((prev) =>
                               prev.map((v) =>
                                 v.key === item.key
                                   ? {
                                       ...v,
-                                      textKind: event.target
-                                        .value as PrototypeVocabTextKind,
+                                      textKind: value as PrototypeVocabTextKind,
                                     }
                                   : v,
                               ),
                             )
                           }
                         >
-                          <option value="word">
-                            {copy.scenarioDetail.vocab.kinds.word}
-                          </option>
-                          <option value="phrase">
-                            {copy.scenarioDetail.vocab.kinds.phrase}
-                          </option>
-                          <option value="sentence">
-                            {copy.scenarioDetail.vocab.kinds.sentence}
-                          </option>
+                          <SelectTrigger
+                            id={fieldProps.id}
+                            aria-describedby={fieldProps['aria-describedby']}
+                            aria-invalid={fieldProps['aria-invalid']}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="word">
+                                {copy.scenarioDetail.vocab.kinds.word}
+                              </SelectItem>
+                              <SelectItem value="phrase">
+                                {copy.scenarioDetail.vocab.kinds.phrase}
+                              </SelectItem>
+                              <SelectItem value="sentence">
+                                {copy.scenarioDetail.vocab.kinds.sentence}
+                              </SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
                         </Select>
                       )}
                     </FormField>
@@ -362,12 +385,6 @@ export function ScenarioVocabTab({
         description={copy.scenarioDetail.vocab.trainingConfigDescription}
       >
         <div className="space-y-4">
-          <DemoNotice
-            variant="academic-open"
-            title={copy.common.academicOpenTitle}
-            description={copy.common.academicOpenBody}
-            locale={locale}
-          />
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-md border border-border bg-muted/40 p-3">
               <dt className="text-xs font-medium text-muted-foreground">

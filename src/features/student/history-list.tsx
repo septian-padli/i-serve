@@ -12,7 +12,6 @@ import {
 } from '@/features/prototype';
 import {
   DataTable,
-  DemoNotice,
   EmptyState,
   ErrorState,
   FilterBar,
@@ -288,10 +287,7 @@ export function HistoryList() {
           { label: copy.nav.home, href: localeHref('/app', locale) },
           { label: copy.nav.history },
         ]}
-        status={<StatusBadge status="synthetic" locale={locale} />}
       />
-
-      <DemoNotice variant="synthetic" locale={locale} />
 
       <SectionCard
         title={copy.history.summaryTitle}

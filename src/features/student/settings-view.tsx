@@ -8,12 +8,7 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { usePrototype } from '@/features/prototype';
-import {
-  DemoNotice,
-  PageHeader,
-  SectionCard,
-  StatusBadge,
-} from '@/components/patterns';
+import { PageHeader, SectionCard, StatusBadge } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -94,13 +89,6 @@ export function StudentSettingsView() {
         }
       />
 
-      <DemoNotice
-        variant="unavailable"
-        locale={locale}
-        title={copy.settings.noticeTitle}
-        description={copy.settings.noticeBody}
-      />
-
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <SectionCard
           title={copy.settings.profileTitle}
@@ -161,7 +149,6 @@ export function StudentSettingsView() {
         <SectionCard
           title={copy.settings.editPreviewTitle}
           description={copy.settings.editPreviewDescription}
-          badge={<StatusBadge status="unavailable" locale={locale} />}
         >
           <form onSubmit={handlePreviewSubmit} noValidate className="space-y-4">
             <FormField
@@ -184,7 +171,7 @@ export function StudentSettingsView() {
             </FormField>
 
             {previewNotice ? (
-              <Alert variant="info" title={copy.settings.noticeTitle}>
+              <Alert variant="success" title={copy.settings.editPreviewTitle}>
                 <p>{copy.settings.saveUnavailableFeedback}</p>
               </Alert>
             ) : null}

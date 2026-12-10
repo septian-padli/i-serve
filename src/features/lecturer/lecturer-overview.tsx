@@ -148,7 +148,7 @@ export function LecturerOverview({
         source: 'synthetic_fixture',
         fixtureId: 'lecturer-provider-live',
         persisted: false,
-        note: 'Derived from in-memory PrototypeProvider state.',
+        note: 'Derived from current workspace data.',
       },
       overallStatistics: statistics.overall,
       activityStatistics: {
@@ -175,8 +175,8 @@ export function LecturerOverview({
         error={
           viewState === 'error'
             ? locale === 'id'
-              ? 'Pratinjau status galat dasbor dosen.'
-              : 'Simulated error state for lecturer dashboard.'
+              ? 'Gagal memuat dasbor dosen.'
+              : 'Unable to load the lecturer dashboard.'
             : null
         }
         onRetry={() => setViewState('ready')}

@@ -247,7 +247,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
   id: {
     common: {
       emailLabel: 'Alamat email',
-      emailPlaceholder: 'email@contoh.com',
+      emailPlaceholder: 'nama@email.com',
       passwordLabel: 'Kata sandi',
       showPassword: 'Tampilkan kata sandi',
       hidePassword: 'Sembunyikan kata sandi',

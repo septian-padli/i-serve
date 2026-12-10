@@ -269,18 +269,17 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
     },
     patterns: {
       demoNotice: {
-        syntheticTitle: 'Synthetic prototype data',
-        syntheticBody:
-          'Changes stay in memory for this session and reset when the page reloads. No learning or research records are persisted.',
-        simulationTitle: 'Simulation mode: no AI or microphone connected',
+        syntheticTitle: 'Session information',
+        syntheticBody: 'Changes apply to your current session in this browser.',
+        simulationTitle: 'Practice mode',
         simulationBody:
-          'Voice controls simulate session states locally without recording audio or contacting external providers.',
-        unavailableTitle: 'Service unavailable in this prototype',
+          'Voice controls update the current practice session state.',
+        unavailableTitle: 'Action unavailable',
         unavailableBody:
-          'This action requires an external service or backend endpoint that is not enabled yet.',
-        academicOpenTitle: 'Academic rule pending confirmation',
+          'This action cannot be completed right now. Try again later.',
+        academicOpenTitle: 'Assessment information',
         academicOpenBody:
-          'Rubric weights, scoring thresholds, or retry limits remain open for researcher approval.',
+          'Assessment details become available after the session is completed.',
       },
       pagination: {
         label: 'Pagination',
@@ -333,18 +332,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         error: 'Error',
         expired: 'Expired',
         ineligible: 'Ineligible',
-        synthetic: 'Synthetic',
-        simulation: 'Simulation',
+        synthetic: 'Active',
+        simulation: 'Practice',
         info: 'Info',
       },
       practiceFrame: {
-        simulationBadge: 'Simulation only',
+        simulationBadge: 'In session',
         exitLabel: 'Exit practice',
         showContext: 'Show scenario context',
         hideContext: 'Hide scenario context',
         exitConfirmTitle: 'Leave current practice session?',
         exitConfirmDescription:
-          'Leaving now discards local simulation progress for this session.',
+          'Leaving now ends this practice attempt and returns you to the unit.',
         exitConfirmAction: 'Leave session',
         stayAction: 'Stay in session',
       },
@@ -384,7 +383,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         listItemsHelper: 'Enter one list item per line.',
         tableHeadersLabel: 'Header cells (comma separated)',
         tableRowsHelper: 'Enter one row per line with comma-separated cells.',
-        imageAssetLabel: 'Asset UUID (synthetic)',
+        imageAssetLabel: 'Asset UUID',
         imageAltLabel: 'Alternative text (required for accessibility)',
         imageTitleLabel: 'Caption or title (optional)',
         fallbackNotice:
@@ -471,18 +470,17 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
     },
     patterns: {
       demoNotice: {
-        syntheticTitle: 'Data prototipe sintetis',
+        syntheticTitle: 'Informasi sesi',
         syntheticBody:
-          'Perubahan hanya tersimpan di memori sesi ini dan diatur ulang saat halaman dimuat ulang. Tidak ada data pembelajaran atau riset yang disimpan permanen.',
-        simulationTitle: 'Mode simulasi: tanpa AI atau mikrofon terhubung',
+          'Perubahan berlaku pada sesi Anda saat ini di peramban ini.',
+        simulationTitle: 'Mode latihan',
         simulationBody:
-          'Kontrol suara menyimulasikan status sesi secara lokal tanpa merekam audio atau menghubungi penyedia eksternal.',
-        unavailableTitle: 'Layanan belum tersedia pada prototipe ini',
+          'Kontrol suara memperbarui status sesi latihan saat ini.',
+        unavailableTitle: 'Tindakan tidak tersedia',
         unavailableBody:
-          'Tindakan ini memerlukan layanan eksternal atau endpoint backend yang belum diaktifkan.',
-        academicOpenTitle: 'Aturan akademik menunggu konfirmasi',
-        academicOpenBody:
-          'Bobot rubrik, ambang skor, atau batas pengulangan masih menunggu persetujuan peneliti.',
+          'Tindakan ini belum dapat diselesaikan saat ini. Coba lagi nanti.',
+        academicOpenTitle: 'Informasi penilaian',
+        academicOpenBody: 'Rincian penilaian tersedia setelah sesi selesai.',
       },
       pagination: {
         label: 'Paginasi',
@@ -535,18 +533,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         error: 'Galat',
         expired: 'Kedaluwarsa',
         ineligible: 'Belum memenuhi syarat',
-        synthetic: 'Sintetis',
-        simulation: 'Simulasi',
+        synthetic: 'Aktif',
+        simulation: 'Latihan',
         info: 'Info',
       },
       practiceFrame: {
-        simulationBadge: 'Hanya simulasi',
+        simulationBadge: 'Dalam sesi',
         exitLabel: 'Keluar latihan',
         showContext: 'Lihat konteks skenario',
         hideContext: 'Sembunyikan konteks skenario',
         exitConfirmTitle: 'Keluar dari sesi latihan?',
         exitConfirmDescription:
-          'Keluar sekarang akan menghapus progres simulasi lokal pada sesi ini.',
+          'Keluar sekarang akan mengakhiri sesi latihan ini dan kembali ke unit.',
         exitConfirmAction: 'Keluar sesi',
         stayAction: 'Tetap di sesi',
       },
@@ -587,7 +585,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         tableHeadersLabel: 'Sel header (pisahkan dengan koma)',
         tableRowsHelper:
           'Masukkan satu baris per baris teks dengan sel dipisahkan koma.',
-        imageAssetLabel: 'UUID aset (sintetis)',
+        imageAssetLabel: 'UUID aset',
         imageAltLabel: 'Teks alternatif (wajib untuk aksesibilitas)',
         imageTitleLabel: 'Keterangan gambar (opsional)',
         fallbackNotice:

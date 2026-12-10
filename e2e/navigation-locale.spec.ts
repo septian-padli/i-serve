@@ -294,10 +294,8 @@ test.describe.serial('navigation, locale and page composition', () => {
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
-    await page
-      .getByRole('button', { name: 'Start Conversation simulation' })
-      .click();
-    await page.getByRole('button', { name: 'Simulate student speech' }).click();
+    await page.getByRole('button', { name: 'Start conversation' }).click();
+    await page.getByRole('button', { name: 'Student turn' }).click();
     await page
       .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
       .click();

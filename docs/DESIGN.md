@@ -12,7 +12,8 @@ Define the shared visual language and UI/UX patterns for the AI-assisted English
 - Reflect the purple and blue identity of [FBSB UNY](https://fbsb.uny.ac.id/) without copying its institutional website or claiming official brand tokens.
 - Prioritize readable content, clear navigation, predictable controls and understandable voice/assessment states.
 - Reuse components and semantic tokens; favor simple, maintainable solutions over page-specific styling.
-- Design for mobile and desktop web. Dark mode, native apps and unapproved learning features are outside the current baseline.
+- Design for mobile and desktop web. Dark mode, native apps and unapproved learning features are outside the current baseline for authenticated and core application pages.
+- **Scoped Public Landing Exception (`/`):** The public landing page (`/`, isolated in `src/features/landing/`) has an authorized scoped exception permitting hybrid light-to-dark-to-light environmental transitions, procedural Three.js / React Three Fiber 3D Voice Orb rendering, and GSAP ScrollTrigger scroll storytelling, paired with `prefers-reduced-motion` and procedural CSS/SVG fallbacks. This exception must never extend to authentication (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/invite`), Student (`/app/*`), or Lecturer (`/admin/*`) routes.
 
 ## 2. UI Technology Stack
 
@@ -24,6 +25,7 @@ Define the shared visual language and UI/UX patterns for the AI-assisted English
 | ElevenLabs UI | Selected visual voice components only, such as an orb and waveform; adapt them to the approved audio pipeline. |
 | Motion | Functional animations and transitions; use CSS for simple states. |
 | DM Sans | Single typeface for all application interfaces and learning content. |
+| GSAP, Three.js, React Three Fiber | **Landing page (`/`) only:** pinned (`gsap@3.15.1`, `three@0.187.0`, `@react-three/fiber@9.8.2`) for the procedural Voice Orb and scroll-driven storytelling; lazy-loaded and isolated from authenticated/auth routes. |
 
 These choices are `INTERNAL` decisions accepted by the project lead and supersede the earlier OPEN UI-library entry in Project Context. Next.js remains the main framework. Verify component compatibility and licensing before installation/handover. ElevenLabs UI does not select an AI provider, SDK or voice transport. Supporting form-management and rich text editor selections are governed by [ARCHITECTURE.md](ARCHITECTURE.md), SYS-16–17: React Hook Form and Tiptap, respectively. Exact package versions, underlying component primitives, charting library and localization implementation remain undecided.
 
@@ -98,7 +100,7 @@ Reuse shadcn primitives and shared feature components. Do not expose draft mater
 
 ## 7. Application Layouts and Navigation
 
-- Public: simple landing page describing the product and offering sign-in and Student registration. Product name, final brand assets and marketing copy remain TBD; no fabricated affiliations or outcomes.
+- Public: cinematic, scroll-driven landing page (`/`) introducing *Beyond the Menu* hospitality speaking practice (hybrid light/dark transitions, interactive procedural Voice Orb, illustrative previews for AI Conversation, AI Activity, and Vocab Focus, role summaries, research scope, and audio-privacy disclosure) and offering sign-in and Student registration. Product name and final brand assets remain TBD; no fabricated affiliations, scores, or live AI claims. Shared `PublicShell` remains light-only and untouched for non-landing compatibility; landing visuals live in `src/features/landing/`.
 - Authentication: support Google and email/password, password recovery and applicable invitation states (FR-102–106). Public registration is Student-only; first Lecturer provisioning is restricted. Exact visual layout remains `OPEN`.
 - Lecturer: collapsible sidebar with top header, page title and account/language controls. Organize navigation around learning content, student management and research results; use focused management forms and clear publication validation.
 - Student: top navigation on desktop and bottom navigation on mobile; prioritize learning units, own history and account access. Keep the mobile navigation clear of safe areas and actionable content.

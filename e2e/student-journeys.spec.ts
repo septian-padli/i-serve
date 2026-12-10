@@ -47,9 +47,7 @@ test.describe('Student practice journeys', () => {
       const key = await page.locator('main code').first().textContent();
       expect(key, `question key at slot ${position}`).toBeTruthy();
       questionKeys.push(key?.trim() ?? '');
-      await page
-        .getByRole('button', { name: 'Simulate spoken answer' })
-        .click();
+      await page.getByRole('button', { name: 'Record answer' }).click();
     }
     expect(questionKeys).toHaveLength(5);
     expect(new Set(questionKeys).size).toBe(5);
@@ -59,11 +57,11 @@ test.describe('Student practice journeys', () => {
 
     await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
     await expect(
-      page.getByText('All 5 simulated responses recorded', { exact: true }),
+      page.getByText('All 5 responses recorded', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        'Final assessment runs only after all five responses in production. This local attempt is recorded with Assessment pending status and no fabricated score.',
+        'Your responses were submitted. The final assessment will appear once evaluation is complete.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -94,7 +92,7 @@ test.describe('Student practice journeys', () => {
       page.getByRole('heading', { name: 'AI Activity question slots' }),
     ).toBeVisible();
     await expect(
-      page.getByText('Question text hidden per O-05 visibility policy', {
+      page.getByText('Question text is not displayed for this attempt', {
         exact: true,
       }),
     ).toHaveCount(5);
@@ -143,7 +141,7 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/history/sess-demo-vocab');
     await expect(
       page.getByText(
-        'Assessment is withheld (NE). Score and CEFR remain null when evidence is insufficient or academic rules are pending.',
+        'Assessment is withheld because there is not enough evidence for a reliable score.',
         {
           exact: true,
         },
@@ -164,37 +162,25 @@ test.describe('Student practice journeys', () => {
   }) => {
     await ensureStudent(page);
     await page.goto('/app/learning/menu-talk/menu-explanation/vocab-focus');
-    await page
-      .getByRole('button', { name: 'Start Vocab Focus simulation' })
-      .click();
+    await page.getByRole('button', { name: 'Start Vocab Focus' }).click();
     await expect(
       page.getByText('Item 1 of 3', { exact: true }).first(),
     ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Simulate reading (standard met)' })
-      .click();
+    await page.getByRole('button', { name: 'Mark reading as clear' }).click();
     await expect(
-      page.getByText('Item reading marked', { exact: true }),
+      page.getByText('Reading passed', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Next item' }).click();
-    await page
-      .getByRole('button', { name: 'Simulate reading (retry needed)' })
-      .click();
-    await expect(
-      page.getByText('Retry preview state', { exact: true }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Simulate reading (standard met)' })
-      .click();
+    await page.getByRole('button', { name: 'Mark reading for retry' }).click();
+    await expect(page.getByText('Retry needed', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Mark reading as clear' }).click();
     await page.getByRole('button', { name: 'Finish Vocab Focus' }).click();
     await expect(
-      page
-        .getByText('Vocab Focus simulation finished', { exact: true })
-        .first(),
+      page.getByText('Vocab Focus finished', { exact: true }).first(),
     ).toBeVisible();
     await expect(
       page.getByText(
-        'Session saved locally with Assessment pending status and null score until academic scoring formulas (O-03/O-06) are approved.',
+        'Your session has been saved. The assessment will appear once scoring is complete.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -207,10 +193,8 @@ test.describe('Student practice journeys', () => {
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
-    await page
-      .getByRole('button', { name: 'Start Conversation simulation' })
-      .click();
-    await page.getByRole('button', { name: 'Simulate student speech' }).click();
+    await page.getByRole('button', { name: 'Start conversation' }).click();
+    await page.getByRole('button', { name: 'Student turn' }).click();
     await expect(
       page.getByRole('button', { name: 'Interrupt Guest (barge-in)' }),
     ).toBeVisible();
@@ -227,7 +211,7 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        'In production, rubric evaluation runs asynchronously after the call ends. This local simulation keeps the score unset (null) and records the attempt in your session history.',
+        'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -275,7 +259,7 @@ test.describe('Student practice journeys', () => {
       await expect(page.getByText(item.text, { exact: true })).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: /Start .* simulation|Start 5-question/i,
+          name: /Start conversation|Start 5-question/i,
         }),
       ).toHaveCount(0);
     }
@@ -303,10 +287,8 @@ test.describe('Student practice journeys', () => {
     await page
       .getByRole('button', { name: 'Start 5-question Activity' })
       .click();
-    await page
-      .getByRole('button', { name: 'Simulate question playback' })
-      .click();
-    await page.getByRole('button', { name: 'Simulate spoken answer' }).click();
+    await page.getByRole('button', { name: 'Play question audio' }).click();
+    await page.getByRole('button', { name: 'Record answer' }).click();
     await page.getByRole('button', { name: 'End session early' }).click();
     await page
       .getByRole('dialog')

@@ -11,12 +11,7 @@ import {
   type PrototypeLecturerScenarioConfig,
   type PrototypeScenario,
 } from '@/features/prototype';
-import {
-  DemoNotice,
-  EmptyState,
-  SectionCard,
-  StatusBadge,
-} from '@/components/patterns';
+import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
@@ -419,12 +414,6 @@ export function ScenarioActivityTab({
 
       <SectionCard title={copy.scenarioDetail.activity.unresolvedPolicyTitle}>
         <div className="space-y-4">
-          <DemoNotice
-            variant="academic-open"
-            title={copy.common.academicOpenTitle}
-            description={copy.common.academicOpenBody}
-            locale={locale}
-          />
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-md border border-border bg-muted/40 p-3">
               <dt className="text-xs font-medium text-muted-foreground">

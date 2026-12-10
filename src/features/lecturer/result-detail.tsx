@@ -25,7 +25,7 @@ import {
 } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
+import { ActionFeedbackAlert } from './shared';
 
 export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
   const { locale } = useProtectedSession();
@@ -125,7 +125,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
         }
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -386,7 +385,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
         <SectionCard
           title={copy.resultDetail.statusPreviewTitle}
           description={copy.resultDetail.statusPreviewDescription}
-          badge={<StatusBadge status="synthetic" locale={locale} />}
         >
           <div className="flex flex-wrap gap-2">
             <Button

@@ -8,7 +8,14 @@ import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 export interface FilterOption {
   value: string;
@@ -97,21 +104,27 @@ export function FilterBar({
 
         {filters.map((filter) => {
           const selectId = `filter-${filter.id}`;
+          const selectedOption = filter.options.find(
+            (option) => option.value === filter.value,
+          );
           return (
             <div key={filter.id} className="min-w-0 lg:min-w-44">
               <Label htmlFor={selectId} className="mb-1.5 block text-xs">
                 {filter.label}
               </Label>
-              <Select
-                id={selectId}
-                value={filter.value}
-                onChange={(event) => filter.onChange(event.target.value)}
-              >
-                {filter.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
+              <Select value={filter.value} onValueChange={filter.onChange}>
+                <SelectTrigger id={selectId}>
+                  <SelectValue>{selectedOption?.label}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {filter.options.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
               </Select>
             </div>
           );

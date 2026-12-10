@@ -13,7 +13,7 @@ export function createEmptyLecturerScenarioConfig(
       initiator: 'ai',
       studentRole: 'Restaurant / Hotel Staff',
       guestProfile: {
-        name: 'Virtual Guest (synthetic)',
+        name: 'Virtual Guest',
         brief: null,
         personality: [],
         preferences: [],

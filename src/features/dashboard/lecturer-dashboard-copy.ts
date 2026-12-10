@@ -64,7 +64,7 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Account settings',
     overallTitle: 'Pilot session volume',
     overallDescription:
-      'Session counts and outcome states across synthetic pilot records, keeping non-scored attempts distinct from zero.',
+      'Session counts and outcome states across pilot records, keeping non-scored attempts distinct from zero.',
     activityStatsTitle: 'Independent activity statistics',
     activityStatsDescription:
       'Each speaking activity reports its own eligible records without a combined academic score.',
@@ -72,16 +72,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     unitStatsDescription:
       'Current Beyond the Menu units, publication states, and recorded session counts.',
     manageUnitAction: 'Manage',
-    studentStatsTitle: 'Participant summary (synthetic)',
+    studentStatsTitle: 'Participant summary',
     studentStatsDescription:
       'Non-personal participant activity counts across the three independent speaking activities.',
     inspectUserAction: 'Inspect',
     recentTitle: 'Recent pilot attempts',
     recentDescription:
-      'Latest synthetic student sessions showing distinct interaction and assessment statuses.',
+      'Latest student sessions showing distinct interaction and assessment statuses.',
     inspectResultAction: 'Inspect result',
     columns: {
-      participant: 'Participant (sample)',
+      participant: 'Participant',
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Scenarios',
@@ -114,7 +114,7 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Pengaturan akun',
     overallTitle: 'Volume sesi pilot',
     overallDescription:
-      'Jumlah sesi dan status hasil pada data contoh pilot; sesi tanpa skor tetap dibedakan dari skor nol.',
+      'Jumlah sesi dan status hasil pada data pilot; sesi tanpa skor tetap dibedakan dari skor nol.',
     activityStatsTitle: 'Statistik per aktivitas (independen)',
     activityStatsDescription:
       'Setiap aktivitas berbicara menampilkan catatan yang memenuhi syarat tanpa skor gabungan.',
@@ -122,16 +122,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     unitStatsDescription:
       'Unit Beyond the Menu, status terbit, dan jumlah sesi yang tercatat.',
     manageUnitAction: 'Kelola',
-    studentStatsTitle: 'Ringkasan peserta (sintetis)',
+    studentStatsTitle: 'Ringkasan peserta',
     studentStatsDescription:
       'Jumlah aktivitas peserta non-pribadi pada tiga aktivitas berbicara yang terpisah.',
     inspectUserAction: 'Tinjau',
     recentTitle: 'Percobaan pilot terbaru',
     recentDescription:
-      'Sesi mahasiswa contoh terbaru dengan status interaksi dan penilaian yang terpisah.',
+      'Sesi mahasiswa terbaru dengan status interaksi dan penilaian yang terpisah.',
     inspectResultAction: 'Lihat detail',
     columns: {
-      participant: 'Peserta (contoh)',
+      participant: 'Peserta',
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Skenario',

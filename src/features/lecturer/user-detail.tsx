@@ -31,7 +31,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert, LecturerSyntheticBanner } from './shared';
+import { ActionFeedbackAlert } from './shared';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
   const { locale } = useProtectedSession();
@@ -189,7 +189,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         status={<StatusBadge status={user.status} locale={locale} />}
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -257,7 +256,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         <SectionCard
           title={copy.userDetail.statusPreviewTitle}
           description={copy.userDetail.statusPreviewDescription}
-          badge={<StatusBadge status="synthetic" locale={locale} />}
         >
           <Button
             type="button"
@@ -276,7 +274,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           <SectionCard
             title={copy.userDetail.statsTitle}
             description={copy.userDetail.statsDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
           >
             <MetricGrid items={studentStats} columns={6} />
           </SectionCard>

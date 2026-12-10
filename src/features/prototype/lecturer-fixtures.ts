@@ -72,13 +72,13 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         },
       ]),
       notes: materialDoc(
-        'Synthetic lecturer notes: verify the student confirms party size (4 guests) and evening seating (19:00).',
+        'Lecturer notes: verify the student confirms party size (4 guests) and evening seating (19:00).',
       ),
       conversation: {
         initiator: 'ai',
         studentRole: 'Hotel Front Desk / Reservation Receptionist',
         guestProfile: {
-          name: 'Alex Morgan (synthetic guest)',
+          name: 'Alex Morgan',
           brief: 'Calling to book a dinner table for four at 19:00.',
           personality: ['Polite', 'Detail-oriented'],
           preferences: ['Window table if available'],
@@ -99,7 +99,7 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         rules: [
           {
             key: 'no-invented-menu',
-            text: 'Answer strictly from configured synthetic scenario facts.',
+            text: 'Answer strictly from the configured scenario facts.',
           },
           {
             key: 'confirm-repeat',
@@ -109,12 +109,12 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         simulationFacts: [
           {
             key: 'dinner-hours',
-            description: 'Evening dining service window (synthetic)',
+            description: 'Evening dining service window',
             value: '18:00 - 22:00',
           },
           {
             key: 'vegetarian-set',
-            description: 'Vegetarian availability (synthetic)',
+            description: 'Vegetarian availability',
             value: 'Seasonal roasted vegetable risotto available',
           },
         ],
@@ -166,13 +166,13 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         },
       ]),
       notes: materialDoc(
-        'Synthetic lecturer notes: published Menu Talk scenario enabling Vocab Focus simulation.',
+        'Lecturer notes: published Menu Talk scenario enabling Vocab Focus.',
       ),
       conversation: {
         initiator: 'ai',
         studentRole: 'Restaurant Server',
         guestProfile: {
-          name: 'Casey Patel (synthetic guest)',
+          name: 'Casey Patel',
           brief: 'Asking about daily specials and menu terminology.',
           personality: ['Curious'],
           preferences: ['Lighter starter options'],
@@ -195,7 +195,7 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         simulationFacts: [
           {
             key: 'starter-special',
-            description: 'Synthetic starter option',
+            description: 'Starter option',
             value: 'Garden herb soup',
           },
         ],
@@ -219,13 +219,13 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         },
       ]),
       notes: materialDoc(
-        'Synthetic lecturer notes: draft scenario for Menu Talk and order clarification.',
+        'Lecturer notes: draft scenario for Menu Talk and order clarification.',
       ),
       conversation: {
         initiator: 'student',
         studentRole: 'Restaurant Order Taker',
         guestProfile: {
-          name: 'Taylor Lee (synthetic guest)',
+          name: 'Taylor Lee',
           brief: 'Ordering dinner by phone and asking about today’s special.',
           personality: ['Inquisitive'],
           preferences: ['Mild spice level'],
@@ -252,7 +252,7 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         simulationFacts: [
           {
             key: 'daily-special',
-            description: 'Today’s synthetic special',
+            description: 'Today’s special',
             value: 'Grilled herb chicken with seasonal greens',
           },
         ],
@@ -283,7 +283,7 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         initiator: 'ai',
         studentRole: 'Room Service Attendant',
         guestProfile: {
-          name: 'Jordan Kim (synthetic guest)',
+          name: 'Jordan Kim',
           brief: 'Disabled scenario example for room service requests.',
           personality: [],
           preferences: [],

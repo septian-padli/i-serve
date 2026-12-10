@@ -9,11 +9,9 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { usePrototype } from '@/features/prototype';
 import {
   ConfirmDialog,
-  DemoNotice,
   MetricGrid,
   PracticeFrame,
   SectionCard,
-  StatusBadge,
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
@@ -284,13 +282,6 @@ export function ConversationPractice({
               </ul>
             </div>
           ) : null}
-
-          <DemoNotice
-            variant="academic-open"
-            locale={locale}
-            title={copy.conversation.policyNoteTitle}
-            description={copy.conversation.policyNoteBody}
-          />
         </div>
       </SectionCard>
     </div>
@@ -308,8 +299,6 @@ export function ConversationPractice({
       contextTitle={copy.conversation.contextTitle}
       contextPanel={contextPanel}
       voiceState={voiceState}
-      simulationNoticeTitle={copy.practice.simulationNoticeTitle}
-      simulationNoticeBody={copy.practice.simulationNoticeBody}
       controls={
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase === 'ready' ? (
@@ -432,10 +421,7 @@ export function ConversationPractice({
         {scenario.title}
       </h1>
 
-      <SectionCard
-        title={copy.conversation.title}
-        badge={<StatusBadge status="simulation" locale={locale} />}
-      >
+      <SectionCard title={copy.conversation.title}>
         <div className="space-y-5">
           {phase === 'ready' ? (
             <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">

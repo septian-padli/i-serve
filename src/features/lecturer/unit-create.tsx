@@ -26,7 +26,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
 import {
   ActionFeedbackAlert,
-  LecturerSyntheticBanner,
   isValidContentSlug,
   slugifyTitle,
 } from './shared';
@@ -182,7 +181,6 @@ export function UnitCreate() {
         status={<StatusBadge status="draft" locale={locale} />}
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={null} error={submitError} />
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>

@@ -40,11 +40,7 @@ import { getLecturerCopy } from './copy';
 import { ScenarioActivityTab } from './scenario-activity-tab';
 import { ScenarioConversationTab } from './scenario-conversation-tab';
 import { ScenarioVocabTab } from './scenario-vocab-tab';
-import {
-  ActionFeedbackAlert,
-  LecturerSyntheticBanner,
-  ReadinessPanel,
-} from './shared';
+import { ActionFeedbackAlert, ReadinessPanel } from './shared';
 
 export function ScenarioDetail({
   unitSlug,
@@ -416,7 +412,6 @@ export function ScenarioDetail({
           <SectionCard
             title={copy.scenarioDetail.overview.statsTitle}
             description={copy.scenarioDetail.overview.statsDescription}
-            badge={<StatusBadge status="synthetic" locale={locale} />}
           >
             <MetricGrid items={statsItems} columns={6} />
           </SectionCard>
@@ -577,7 +572,6 @@ export function ScenarioDetail({
         }
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       {!isDraft ? (

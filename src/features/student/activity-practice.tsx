@@ -18,7 +18,6 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { usePrototype } from '@/features/prototype';
 import {
   ConfirmDialog,
-  DemoNotice,
   PracticeFrame,
   SectionCard,
   StatusBadge,
@@ -295,8 +294,6 @@ export function ActivityPractice({
       confirmExit={phase === 'active'}
       layout="centered"
       voiceState={voiceState}
-      simulationNoticeTitle={copy.practice.simulationNoticeTitle}
-      simulationNoticeBody={copy.practice.simulationNoticeBody}
       controls={
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase === 'ready' ? (
@@ -395,19 +392,8 @@ export function ActivityPractice({
         {scenario.title}
       </h1>
 
-      <DemoNotice
-        variant="academic-open"
-        locale={locale}
-        title={copy.activity.policyNoticeTitle}
-        description={copy.activity.policyNoticeBody}
-      />
-
       {phase === 'ready' ? (
-        <SectionCard
-          title={copy.activity.title}
-          description={scenario.context}
-          badge={<StatusBadge status="simulation" locale={locale} />}
-        >
+        <SectionCard title={copy.activity.title} description={scenario.context}>
           <p className="text-sm leading-relaxed text-muted-foreground">
             {copy.activity.audioPromptDescription}
           </p>

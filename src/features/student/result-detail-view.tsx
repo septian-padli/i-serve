@@ -10,7 +10,6 @@ import {
   usePrototype,
 } from '@/features/prototype';
 import {
-  DemoNotice,
   EmptyState,
   MetricGrid,
   PageHeader,
@@ -139,12 +138,6 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
             </Button>
           ) : undefined
         }
-      />
-
-      <DemoNotice
-        variant="synthetic"
-        locale={locale}
-        description={result?.illustrativeNote ?? undefined}
       />
 
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
@@ -325,14 +318,6 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
                   {summary.status.endedAt
                     ? formatUtcTimestamp(summary.status.endedAt, locale)
                     : '-'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.sessionRefLabel}
-                </dt>
-                <dd className="truncate font-mono text-xs text-muted-foreground">
-                  {summary.status.sessionSlug}
                 </dd>
               </div>
             </dl>

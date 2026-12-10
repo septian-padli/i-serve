@@ -35,11 +35,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  LecturerSyntheticBanner,
-  ReadinessPanel,
-} from './shared';
+import { ActionFeedbackAlert, ReadinessPanel } from './shared';
 
 export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
@@ -327,7 +323,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         }
       />
 
-      <LecturerSyntheticBanner locale={locale} />
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       {!isDraft ? (
@@ -512,7 +507,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       <SectionCard
         title={copy.unitDetail.statsTitle}
         description={copy.unitDetail.statsDescription}
-        badge={<StatusBadge status="synthetic" locale={locale} />}
       >
         <MetricGrid items={statsItems} columns={6} />
       </SectionCard>

@@ -13,7 +13,6 @@ import {
 
 type PrototypeActivityType = PrototypeSession['activityType'];
 import {
-  DemoNotice,
   EmptyState,
   MetricGrid,
   PageHeader,
@@ -121,8 +120,6 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
           </Badge>
         }
       />
-
-      <DemoNotice variant="synthetic" locale={locale} />
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
         <SectionCard
