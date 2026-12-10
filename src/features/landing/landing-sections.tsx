@@ -6,6 +6,7 @@ import { ArrowDown, ArrowRight, Check, Mic } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { LandingCopy } from './landing-copy';
 import type { OrbVoiceState } from './orb-director';
+import { SectionOrb } from './section-orb';
 import {
   BrushUnderline,
   ConversationScene,
@@ -214,10 +215,14 @@ export function EnterSection({
   copy,
   activeState,
   onSelectState,
+  isPaused,
+  reducedMotion,
 }: {
   copy: LandingCopy;
   activeState: Exclude<OrbVoiceState, 'transition'>;
   onSelectState: (state: Exclude<OrbVoiceState, 'transition'>) => void;
+  isPaused: boolean;
+  reducedMotion: boolean;
 }) {
   return (
     <section
@@ -228,8 +233,8 @@ export function EnterSection({
       className="landing-night landing-enter"
     >
       <div className="landing-wrap landing-wrap--wide w-full">
-        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-          <div>
+        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:grid-rows-[auto_auto]">
+          <div className="lg:col-start-1 lg:row-start-1">
             <h2 id="scene-enter-title" className="sr-only">
               {copy.enter.words.join(' ')}
             </h2>
@@ -241,46 +246,45 @@ export function EnterSection({
               ))}
             </div>
             <p className="landing-lead mt-8 max-w-[38ch]">{copy.enter.body}</p>
-
-            <div
-              data-orb-anchor="enter"
-              aria-hidden="true"
-              className="mt-6 h-56 w-full lg:hidden"
-            />
-
-            <div className="mt-8 flex flex-col gap-3">
-              <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-[var(--night-muted)]">
-                {copy.enter.orbCue}
-              </p>
-              <div
-                role="group"
-                aria-label={copy.enter.orbActionLabel}
-                className="landing-state-control"
-              >
-                {copy.enter.orbStates.map((state) => (
-                  <button
-                    key={state.id}
-                    type="button"
-                    aria-pressed={state.id === activeState}
-                    onClick={() => onSelectState(state.id)}
-                    className="landing-state-chip"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="landing-state-chip__dot"
-                    />
-                    {state.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
           <div
-            className="hidden items-center justify-center lg:flex"
             aria-hidden="true"
+            className="mx-auto aspect-square w-full max-w-[17rem] sm:max-w-[19rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[21rem] lg:justify-self-center"
           >
-            <div data-orb-anchor="enter" className="size-[19rem]" />
+            <SectionOrb
+              section="enter"
+              voiceState={activeState}
+              isPaused={isPaused}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
+            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-[var(--night-muted)]">
+              {copy.enter.orbCue}
+            </p>
+            <div
+              role="group"
+              aria-label={copy.enter.orbActionLabel}
+              className="landing-state-control"
+            >
+              {copy.enter.orbStates.map((state) => (
+                <button
+                  key={state.id}
+                  type="button"
+                  aria-pressed={state.id === activeState}
+                  onClick={() => onSelectState(state.id)}
+                  className="landing-state-chip"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="landing-state-chip__dot"
+                  />
+                  {state.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -821,10 +825,14 @@ export function ClosingSection({
   copy,
   loginHref,
   registerHref,
+  isPaused,
+  reducedMotion,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  isPaused: boolean;
+  reducedMotion: boolean;
 }) {
   return (
     <section
@@ -861,10 +869,16 @@ export function ClosingSection({
           </div>
 
           <div
-            data-orb-anchor="closing"
             aria-hidden="true"
-            className="h-44 w-full lg:h-72"
-          />
+            className="mx-auto aspect-square w-full max-w-[16rem] sm:max-w-[18rem] lg:max-w-[21rem] lg:justify-self-end"
+          >
+            <SectionOrb
+              section="closing"
+              voiceState="idle"
+              isPaused={isPaused}
+              reducedMotion={reducedMotion}
+            />
+          </div>
         </div>
 
         <div className="landing-closing__facts">

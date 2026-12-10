@@ -77,7 +77,6 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
   uniform vec4 uState;      // idle, listening, processing, speaking
   uniform float uTransition;
-  uniform vec2 uPointer;
 
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
@@ -99,24 +98,24 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
   float surfaceField(vec3 dir, float t, float idle, float listen, float process, float speak) {
     float base = warpedField(dir, t);
 
-    float breath = sin(t * 0.55 + base * 2.2) * 0.5 + 0.5;
+    float breath = sin(t * 0.32 + base * 2.2) * 0.5 + 0.5;
 
-    // Listening: concentric intake ripples that gather toward the surface.
-    float ripple = sin(length(dir.xy) * 16.0 - t * 4.0 + base * 1.4);
+    // Listening: slow intake ripples that gather toward the surface.
+    float ripple = sin(length(dir.xy) * 16.0 - t * 2.2 + base * 1.4);
 
     // Processing: warped interference lattice rotating around the axis.
-    float spin = sin(atan(dir.z, dir.x) * 5.0 + t * 2.4 + base * 3.0)
-      * cos(dir.y * 6.0 - t * 1.7);
+    float spin = sin(atan(dir.z, dir.x) * 5.0 + t * 1.4 + base * 3.0)
+      * cos(dir.y * 6.0 - t * 1.0);
 
     // Speaking: outward wave bands from the core equator.
-    float bands = sin(length(dir.xy) * 19.0 - t * 6.2 + base * 2.0);
+    float bands = sin(length(dir.xy) * 19.0 - t * 3.4 + base * 2.0);
 
-    return base * (idle * 0.72 + listen * 0.8 + process * 0.95 + speak * 1.15)
-      + ripple * listen * 0.055
-      + spin * process * 0.062
-      + bands * speak * 0.072
-      + breath * idle * 0.012
-      + (snoise(dir * 9.0 + t * 0.4) * 0.5 + 0.5) * 0.028;
+    return base * (idle * 0.62 + listen * 0.68 + process * 0.78 + speak * 0.9)
+      + ripple * listen * 0.022
+      + spin * process * 0.024
+      + bands * speak * 0.028
+      + breath * idle * 0.006
+      + (snoise(dir * 9.0 + t * 0.25) * 0.5 + 0.5) * 0.014;
   }
 
   void main() {
@@ -127,11 +126,11 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
     float process = uState.z;
     float speak = uState.w;
 
-    float amp = 0.05
-      + listen * 0.022
-      + process * 0.032
-      + speak * 0.048
-      + uTransition * 0.04;
+    float amp = 0.03
+      + listen * 0.011
+      + process * 0.016
+      + speak * 0.024
+      + uTransition * 0.02;
 
     float f0 = surfaceField(dir, t, idle, listen, process, speak);
 
@@ -142,17 +141,16 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
     float ft = surfaceField(normalize(dir + tangent * eps), t, idle, listen, process, speak);
     vec3 n = normalize(dir - (ft - f0) / eps * tangent * (0.42 + speak * 0.24));
 
-    // Pointer leans the surface gently; no camera movement.
-    float pointerPull = dot(dir.xy, uPointer) * 0.028;
-    vec3 displaced = dir * (1.0 + f0 * amp + pointerPull);
+    vec3 displaced = dir * (1.0 + f0 * amp);
 
-    // Breathing scale, distinct per state.
+    // Breathing scale, distinct per state. Kept within roughly 2% of the
+    // orb's normal visual size so it never reads as a size change.
     float scale = 1.0
-      + idle * 0.012
-      + listen * 0.006
-      + speak * 0.03
-      + process * 0.018
-      + uTransition * 0.02;
+      + idle * 0.007
+      + listen * 0.004
+      + speak * 0.016
+      + process * 0.01
+      + uTransition * 0.012;
     displaced *= scale;
 
     vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
@@ -195,7 +193,7 @@ export const ORB_CORE_FRAGMENT_SHADER = /* glsl */ `
     float aurora = sin(
       vWorldPos.y * 1.7
       + vWorldPos.x * 0.9
-      + uTime * 0.32
+      + uTime * 0.18
       + vFlow * 1.1
     ) * 0.5 + 0.5;
     surface += fuchsia * smoothstep(0.35, 1.0, aurora) * 0.16;
@@ -235,10 +233,10 @@ export const ORB_INNER_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vec3 dir = normalize(position);
-    float turbulence = sin(dir.y * 4.2 + uTime * 0.5)
-      * cos(dir.x * 3.6 - uTime * 0.32)
+    float turbulence = sin(dir.y * 4.2 + uTime * 0.28)
+      * cos(dir.x * 3.6 - uTime * 0.18)
       * 0.5 + 0.5;
-    float push = 1.0 + turbulence * 0.08 + uState.w * 0.05;
+    float push = 1.0 + turbulence * 0.04 + uState.w * 0.025;
 
     vec3 displaced = dir * push * 0.8;
     vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
@@ -293,15 +291,15 @@ export const ORB_ECHO_VERTEX_SHADER = /* glsl */ `
     vAngle = angle;
 
     float wave =
-      sin(angle * 5.0 - uTime * 1.8) * 0.03 * uState.x +
-      sin(angle * 7.0 + uTime * 3.1) * 0.05 * uState.y +
-      sin(angle * 9.0 + uTime * 2.6) * 0.055 * uState.z +
-      sin(angle * 11.0 - uTime * 4.2) * 0.075 * uState.w +
-      sin(angle * 4.0 + uTime * 1.2) * 0.06 * uTransition;
+      sin(angle * 5.0 - uTime * 1.1) * 0.015 * uState.x +
+      sin(angle * 7.0 + uTime * 1.9) * 0.024 * uState.y +
+      sin(angle * 9.0 + uTime * 1.6) * 0.026 * uState.z +
+      sin(angle * 11.0 - uTime * 2.6) * 0.036 * uState.w +
+      sin(angle * 4.0 + uTime * 0.8) * 0.028 * uTransition;
 
     vec3 radial = normalize(vec3(position.xy, 0.0));
     vec3 displaced = position + radial * wave;
-    displaced.z += sin(angle * 3.0 + uTime * 1.1) * (0.02 + 0.06 * uState.w);
+    displaced.z += sin(angle * 3.0 + uTime * 0.7) * (0.012 + 0.03 * uState.w);
 
     vEnergy = clamp(abs(wave) * 14.0, 0.0, 1.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
@@ -337,7 +335,6 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
   uniform float uPixelRatio;
   uniform vec4 uState;
   uniform float uTransition;
-  uniform vec2 uPointer;
 
   attribute float aSeed;
   attribute float aLayer;
@@ -351,17 +348,17 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
     float radius = length(basePos);
     vec3 dir = normalize(basePos);
 
-    float orbitSpeed = 0.10
-      + uState.z * 0.42
-      + uState.w * 0.20
-      + uState.y * 0.14;
+    float orbitSpeed = 0.06
+      + uState.z * 0.22
+      + uState.w * 0.11
+      + uState.y * 0.08;
     float angle = uTime * orbitSpeed * (0.6 + aSeed * 0.8) + aLayer * 1.6;
     float c = cos(angle);
     float s = sin(angle);
 
     vec3 rotated = normalize(vec3(
       dir.x * c - dir.z * s,
-      dir.y + sin(uTime * 0.7 + aSeed * 6.2831) * 0.05,
+      dir.y + sin(uTime * 0.4 + aSeed * 6.2831) * 0.03,
       dir.x * s + dir.z * c
     ));
 
@@ -371,14 +368,13 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
 
     float stateRadius =
       1.0 * uState.x +
-      (0.80 + 0.05 * sin(uTime * 2.2 + aSeed * 8.0)) * uState.y +
-      (0.92 + 0.10 * sin(uTime * 3.4 + aLayer * 4.0)) * uState.z +
-      (1.12 + 0.14 * sin(uTime * 3.6 + aSeed * 10.0)) * uState.w +
-      1.18 * uTransition;
+      (0.90 + 0.02 * sin(uTime * 1.4 + aSeed * 8.0)) * uState.y +
+      (0.95 + 0.04 * sin(uTime * 2.0 + aLayer * 4.0)) * uState.z +
+      (1.03 + 0.05 * sin(uTime * 2.2 + aSeed * 10.0)) * uState.w +
+      1.05 * uTransition;
 
     float target = radius * stateRadius;
     vec3 offset = rotated * target;
-    offset.xy += uPointer * 0.07 * (1.0 - aLayer * 0.4);
 
     vec4 mvPosition = modelViewMatrix * vec4(offset, 1.0);
     gl_Position = projectionMatrix * mvPosition;

@@ -199,7 +199,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       words: ['Listen.', 'Answer.', 'Be understood.'],
       body: 'Every service moment is a conversation. i-serve gives yours a place to begin — out loud, in English, before the doors open.',
       orbActionLabel: 'Preview a voice state on the orb',
-      orbCue: 'Press the orb to move through its voice states.',
+      orbCue: 'Choose a voice state to preview the orb.',
       orbStates: [
         { id: 'listening', label: 'Listening' },
         { id: 'speaking', label: 'Speaking' },
@@ -464,7 +464,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       words: ['Dengar.', 'Jawab.', 'Dipahami.'],
       body: 'Setiap momen layanan adalah percakapan. i-serve memberinya tempat untuk dimulai — dengan suara, dalam bahasa Inggris, sebelum pintu dibuka.',
       orbActionLabel: 'Pratinjau status suara pada orb',
-      orbCue: 'Tekan orb untuk berpindah status suara.',
+      orbCue: 'Pilih status suara untuk pratinjau orb.',
       orbStates: [
         { id: 'listening', label: 'Mendengarkan' },
         { id: 'speaking', label: 'Berbicara' },

@@ -9,49 +9,30 @@ export interface QualityProfile {
   readonly echoSegments: number;
 }
 
+/**
+ * Per-orb rendering state. One director instance owns one section-local orb;
+ * nothing here tracks page scroll, viewport position or pointer input.
+ */
 export interface OrbDirectorState {
-  /** Normalized full-page scroll progress (0..1) updated by ScrollTrigger. */
-  scrollProgress: number;
-  /** Active narrative scene index (0..7) mapped from scroll position. */
-  sceneIndex: number;
-  /** Smooth 0 (light paper) to 1 (night) environment mix. */
+  /** Environment mix: 0 = light paper, 1 = night. Both orb sections are dark. */
   darkMix: number;
-  /** Target spatial anchor X in camera space. */
-  targetX: number;
-  /** Target spatial anchor Y in camera space. */
-  targetY: number;
-  /** Target scale multiplier driven by scroll narrative. */
-  targetScale: number;
-  /** Target camera Z depth for zoom-in / pull-back moments. */
-  targetCameraZ: number;
-  /** Opacity/intensity factor (1.0 = focal centerpiece, 0.2 = ambient). */
+  /** Opacity/intensity factor for the orb visual. */
   focusDim: number;
-  /** Current voice state from either scroll chapter or interactive preview. */
+  /** Voice state from the section's own controls, or idle. */
   voiceState: OrbVoiceState;
-  /** Explicit override from the landing's interactive state controls. */
-  overrideVoiceState: OrbVoiceState | null;
-  /** Normalized pointer offset (-1..1). */
-  pointerX: number;
-  pointerY: number;
-  /** True when the user pauses nonessential motion or the tab is hidden. */
+  /** True when the user pauses motion, the orb is offscreen, or the tab hides. */
   isPaused: boolean;
 }
 
-export function createOrbDirector(): OrbDirectorState {
+export function createOrbDirector(
+  overrides: Partial<OrbDirectorState> = {},
+): OrbDirectorState {
   return {
-    scrollProgress: 0,
-    sceneIndex: 0,
     darkMix: 0,
-    targetX: 1.9,
-    targetY: 0.12,
-    targetScale: 0.86,
-    targetCameraZ: 5.4,
     focusDim: 1,
     voiceState: 'idle',
-    overrideVoiceState: null,
-    pointerX: 0,
-    pointerY: 0,
     isPaused: false,
+    ...overrides,
   };
 }
 

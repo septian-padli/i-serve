@@ -59,6 +59,16 @@ describe('landing copy and localization invariants', () => {
     expect(enMarkup).toContain('href="/login?locale=en"');
     expect(enMarkup).toContain('landing-fallback__body');
     expect(enMarkup).toContain('id="main-content"');
+
+    // The orb is section-local: exactly two placements, owned by the enter
+    // and closing chapters, never a root-level persistent stage.
+    expect(enMarkup).not.toContain('landing-orb-stage');
+    expect(enMarkup).not.toContain('data-orb-anchor');
+    const orbSections = [
+      ...enMarkup.matchAll(/data-orb-section="([a-z]+)"/g),
+    ].map((match) => match[1]);
+    expect(orbSections).toEqual(['enter', 'closing']);
+    expect(enMarkup.match(/class="landing-fallback__body"/g)).toHaveLength(2);
     // Section landmarks for the redesigned narrative.
     for (const scene of [
       'arrival',
@@ -109,7 +119,11 @@ describe('orb director and adaptive quality', () => {
     const director = createOrbDirector();
     expect(director.voiceState).toBe('idle');
     expect(director.darkMix).toBe(0);
+    expect(director.focusDim).toBe(1);
     expect(director.isPaused).toBe(false);
+    expect(director).not.toHaveProperty('targetX');
+    expect(director).not.toHaveProperty('pointerX');
+    expect(director).not.toHaveProperty('scrollProgress');
 
     for (const weights of Object.values(VOICE_STATE_WEIGHTS)) {
       const sum = weights.reduce((acc, value) => acc + value, 0);

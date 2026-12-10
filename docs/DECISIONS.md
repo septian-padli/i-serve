@@ -251,6 +251,15 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DESIGN.md](DESIGN.md) §§1–5, 10, 15–16, 23–25; [ARCHITECTURE.md](ARCHITECTURE.md) §2; `src/features/landing/`, `e2e/landing.spec.ts`, `e2e/bundle-boundary.spec.ts`.
 - **Supersedes / superseded by:** Partially supersedes ADR-011's fixed Blue 900, zinc-first neutral preference, fixed 8px base radius, restrained-decoration and single-typeface guidance **for the public landing page only**. Refines ADR-033's visual language without removing its technical scope. All other ADRs remain intact.
 
+### ADR-035 — Section-Local, Low-Motion Voice Orb Placement (`INTERNAL`)
+- **Date / owner:** 2026-12-10; project-lead refinement of the experimental editorial landing.
+- **Context:** ADR-033/034 authorized one persistent, viewport-fixed procedural orb whose position, scale, camera and rotation followed scroll chapters and pointer movement. That traveling behaviour proved visually distracting: the orb detached from content, competed with the header and hero, and demanded attention across the whole page.
+- **Decision:** Replace the persistent stage with exactly two independent, section-local orb placements — Chapter 02 (`enter`) and Chapter 08 (`closing`) — each mounted inside a relatively positioned container that scrolls with its section. Remove cross-section translation, scroll-linked position/scale/camera/rotation, parallax, global pointer tracking and global orb state. Chapter 02 state controls affect only its local orb; Chapter 08 uses an independent idle state. Animation intensity is reduced to slow, low-amplitude organic motion. WebGL initializes per local stage as it approaches the viewport, pauses offscreen or when the tab is hidden, and degrades to the same section-local CSS fallback. The hero and all other chapters contain no orb.
+- **Rationale / alternatives:** Section-local placement preserves the approved organic energy-sphere identity while removing the source of distraction, and it is simpler than continuing to patch a traveling overlay. A sticky orb, portal or canvas-reparenting system was rejected as equivalent traveling mechanisms with more complexity.
+- **Consequences:** Landing choreography retains chapter tracking, polarity, hero entrance, parallax and scrubbed typography but no orb poses. ADR-033's bundle isolation, lazy loading, pause/resume, reduced-motion and WebGL fallback boundaries remain in force. Scroll-driven storytelling remains available for non-orb elements.
+- **References:** [DESIGN.md](DESIGN.md) §§10, 15–16; `src/features/landing/`, `e2e/landing.spec.ts`, `e2e/bundle-boundary.spec.ts`.
+- **Supersedes / superseded by:** Narrows ADR-033's single persistent orb stage and ADR-034's per-chapter orb choreography for the public landing page only. All other terms of ADR-033 and ADR-034 remain intact.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.

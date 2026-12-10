@@ -227,11 +227,153 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       page.getByRole('link', { name: 'Register as Student', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.landing-fallback__body')).toBeAttached();
+    await expect(page.locator('.landing-fallback__body')).toHaveCount(2);
+    await expect(page.locator('[data-orb-section]')).toHaveCount(2);
+    await expect(page.locator('[data-orb-section] canvas')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Pause motion', exact: true }),
     ).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  test('keeps exactly two section-local orbs that never migrate', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    const enterOrb = page.locator('[data-orb-section="enter"]');
+    const closingOrb = page.locator('[data-orb-section="closing"]');
+    await expect(page.locator('[data-orb-section]')).toHaveCount(2);
+    await expect(
+      page.locator('[data-scene="enter"] [data-orb-section="enter"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('[data-scene="closing"] [data-orb-section="closing"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('[data-scene="arrival"] [data-orb-section]'),
+    ).toHaveCount(0);
+    for (const scene of [
+      'conversation',
+      'activity',
+      'vocab',
+      'journey',
+      'roles',
+    ]) {
+      await expect(
+        page.locator(`[data-scene="${scene}"] [data-orb-section]`),
+      ).toHaveCount(0);
+    }
+    await expect(
+      page.locator('.landing-footer [data-orb-section]'),
+    ).toHaveCount(0);
+    await expect(page.locator('.landing-orb-stage')).toHaveCount(0);
+
+    const measure = (locator: typeof enterOrb) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left + window.scrollX,
+          top: rect.top + window.scrollY,
+          width: rect.width,
+          height: rect.height,
+          position: getComputedStyle(element).position,
+        };
+      });
+
+    const before = await measure(enterOrb);
+    expect(before.position).toBe('relative');
+
+    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    const atEnter = await measure(enterOrb);
+
+    // Rapid scrolling in both directions must not move the local orb.
+    for (let i = 0; i < 6; i += 1) {
+      await page.mouse.wheel(0, 900);
+      await page.waitForTimeout(60);
+    }
+    await page.locator('[data-scene="closing"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await page.mouse.wheel(0, -3200);
+    await page.waitForTimeout(500);
+    const afterScroll = await measure(enterOrb);
+
+    await page.mouse.move(1200, 200);
+    await page.mouse.move(200, 700);
+    await page.waitForTimeout(300);
+    const afterPointer = await measure(enterOrb);
+
+    for (const sample of [atEnter, afterScroll, afterPointer]) {
+      expect(Math.abs(sample.left - before.left)).toBeLessThan(1);
+      expect(Math.abs(sample.top - before.top)).toBeLessThan(1);
+      expect(Math.abs(sample.width - before.width)).toBeLessThan(1);
+      expect(Math.abs(sample.height - before.height)).toBeLessThan(1);
+    }
+
+    // Section 02 controls drive only the enter orb.
+    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
+    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'listening');
+    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
+    await page
+      .locator('[data-scene="enter"]')
+      .getByRole('button', { name: 'Speaking', exact: true })
+      .click();
+    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'speaking');
+    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
+
+    // Conversation preview controls stay local to the preview.
+    const conversation = page.locator('[data-scene="conversation"]');
+    await conversation.scrollIntoViewIfNeeded();
+    await conversation
+      .getByRole('button', { name: 'Listening', exact: true })
+      .click();
+    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'speaking');
+    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
+
+    // Offscreen orbs pause their render loop instead of animating globally.
+    await page.locator('[data-scene="closing"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await expect(closingOrb).toHaveAttribute('data-orb-paused', 'false');
+    await expect(enterOrb).toHaveAttribute('data-orb-paused', 'true');
+    await expect(page.locator('[data-orb-section] canvas')).toHaveCount(2);
+  });
+
+  test('keeps local orbs inside their sections across viewports', async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('[data-orb-section]')).toHaveCount(2);
+
+      const overflow = await page.evaluate(() => {
+        const stage = document.querySelectorAll('[data-orb-section]');
+        return Array.from(stage).flatMap((element) => {
+          const object = element.getBoundingClientRect();
+          const section = element
+            .closest('[data-scene]')
+            ?.getBoundingClientRect();
+          if (!section) return [true];
+          return [
+            object.left < section.left - 1 ||
+              object.right > section.right + 1 ||
+              object.top < section.top - 1 ||
+              object.bottom > section.bottom + 1,
+          ];
+        });
+      });
+      expect(overflow, `orbs stay inside their sections at ${width}px`).toEqual(
+        [false, false],
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `no horizontal overflow at ${width}px`,
+      ).toBe(true);
+    }
   });
 
   test('mobile landing supports the menu, skip link and reflow to 320px', async ({

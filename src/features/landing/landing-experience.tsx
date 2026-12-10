@@ -10,7 +10,7 @@ import { BrandMark } from '@/components/layout/brand-mark';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { SkipLink } from '@/components/layout/skip-link';
 import { getLandingCopy } from './landing-copy';
-import { createOrbDirector, type OrbVoiceState } from './orb-director';
+import type { OrbVoiceState } from './orb-director';
 import {
   createLandingChoreography,
   type Polarity,
@@ -26,7 +26,6 @@ import {
   RolesSection,
   VocabSection,
 } from './landing-sections';
-import { VoiceOrbStage, type OrbWebGLStatus } from './voice-orb-stage';
 import './landing.css';
 
 export interface LandingExperienceProps {
@@ -67,7 +66,6 @@ export function LandingExperience({
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const menuRef = React.useRef<HTMLDetailsElement>(null);
-  const directorRef = React.useRef(createOrbDirector());
   const introPlayedRef = React.useRef(false);
 
   const reducedMotion = React.useSyncExternalStore(
@@ -82,30 +80,6 @@ export function LandingExperience({
     React.useState<Exclude<OrbVoiceState, 'transition'>>('listening');
   const [conversationState, setConversationState] =
     React.useState<Exclude<OrbVoiceState, 'transition'>>('speaking');
-  const [webglStatus, setWebglStatus] =
-    React.useState<OrbWebGLStatus>('pending');
-
-  const handleWebGLStatus = React.useCallback((status: OrbWebGLStatus) => {
-    setWebglStatus(status);
-  }, []);
-
-  // Passive pointer tracking for fine pointers only.
-  React.useEffect(() => {
-    if (reducedMotion || isUserPaused) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const nx = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      const ny = -((event.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-      directorRef.current.pointerX = Math.max(-1, Math.min(1, nx));
-      directorRef.current.pointerY = Math.max(-1, Math.min(1, ny));
-    };
-
-    window.addEventListener('pointermove', handlePointerMove, {
-      passive: true,
-    });
-    return () => window.removeEventListener('pointermove', handlePointerMove);
-  }, [isUserPaused, reducedMotion]);
 
   // Scroll choreography. Rebuilt on locale change so measured positions and
   // font metrics stay correct, and fully reverted on unmount.
@@ -115,7 +89,6 @@ export function LandingExperience({
 
     const controller = createLandingChoreography({
       root,
-      director: directorRef.current,
       reducedMotion,
       paused: isUserPaused,
       playIntro: !introPlayedRef.current && !isUserPaused,
@@ -155,8 +128,6 @@ export function LandingExperience({
   const handleSelectEnterOrb = React.useCallback(
     (nextState: Exclude<OrbVoiceState, 'transition'>) => {
       setEnterOrbState(nextState);
-      directorRef.current.overrideVoiceState = nextState;
-      directorRef.current.voiceState = nextState;
     },
     [],
   );
@@ -164,8 +135,6 @@ export function LandingExperience({
   const handleSelectConversationState = React.useCallback(
     (nextState: Exclude<OrbVoiceState, 'transition'>) => {
       setConversationState(nextState);
-      directorRef.current.overrideVoiceState = nextState;
-      directorRef.current.voiceState = nextState;
     },
     [],
   );
@@ -190,17 +159,9 @@ export function LandingExperience({
       lang={locale}
       data-theme-polarity={themePolarity}
       data-motion-paused={isUserPaused || reducedMotion ? 'true' : 'false'}
-      data-orb-webgl={webglStatus}
       className={cn('landing-root flex flex-col', className)}
     >
       <SkipLink label={copy.nav.skipToContent} />
-
-      <VoiceOrbStage
-        directorRef={directorRef}
-        isPaused={isUserPaused}
-        reducedMotion={reducedMotion}
-        onWebGLStatusChange={handleWebGLStatus}
-      />
 
       <header className="landing-header">
         <div className="landing-wrap landing-wrap--wide flex h-[4.25rem] items-center justify-between gap-3">
@@ -365,6 +326,8 @@ export function LandingExperience({
           copy={copy}
           activeState={enterOrbState}
           onSelectState={handleSelectEnterOrb}
+          isPaused={isUserPaused}
+          reducedMotion={reducedMotion}
         />
         <ConversationSection
           copy={copy}
@@ -383,6 +346,8 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          isPaused={isUserPaused}
+          reducedMotion={reducedMotion}
         />
       </main>
 

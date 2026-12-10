@@ -261,14 +261,14 @@ The landing is the only surface authorized to use light/night transitions and a 
 
 | Chapter | Composition | Motion and visual behaviour |
 |---|---|---|
-| 01 Arrival | Warm paper canvas; oversized Fraunces headline “Go beyond / the menu.” with an italic fuchsia accent; asymmetric art and two speech fragments; registration and sign-in immediately visible. | Line-mask entrance, scroll parallax on the illustration, magnetic primary CTA, pointer-responsive orb. |
-| 02 The pass | Focused night environment with a three-line scroll-scrubbed manifesto and the orb in its designed anchor. | Scroll-scrubbed word offsets and orb state controls; no pinning, no scroll hijack. |
-| 03 AI Conversation | Lavender band; editorial scenario ticket, flat conversation scene, large guest/reply quotations, voice-state control and objectives. | Voice-state chips drive the orb and an accessible caption; no chat-card layout. |
+| 01 Arrival | Warm paper canvas; oversized Fraunces headline “Go beyond / the menu.” with an italic fuchsia accent; asymmetric art and two speech fragments; registration and sign-in immediately visible. | Line-mask entrance, scroll parallax on the illustration, magnetic primary CTA. No orb. |
+| 02 The pass | Focused night environment with a three-line scroll-scrubbed manifesto and one section-local orb in its own visual container. | Scroll-scrubbed word offsets and orb state controls that only restyle the local orb; no pinning, no scroll hijack, no orb movement. |
+| 03 AI Conversation | Lavender band; editorial scenario ticket, flat conversation scene, large guest/reply quotations, voice-state control and objectives. | Voice-state chips drive a local preview caption and waveform; no orb, no chat-card layout. |
 | 04 AI Activity | Paper field; five numbered tabs and a mint question panel with an oversized watermark numeral. | Tab keyboard navigation (arrows/Home/End), distinct visual treatment from Conversation. |
 | 05 Vocab Focus | Peach inset band; word/phrase/sentence switch, oversized reference type, waveform contour. | Deterministic tier switching; no audio playback or scoring claim. |
 | 06 The route | Warm deeper paper; illustrated path diagram and three connected stations. | Parallax on the diagram; no forced sequence implied. |
 | 07 Two doors | Asymmetric roles: filled Student block, underlined Lecturer column. | Restrained reveal, distinct entry actions. |
-| 08 Closing | Short night finale with orb, CTA pair and research/privacy facts. | Final motion signature; readable without animation. |
+| 08 Closing | Short night finale with one calm section-local orb, CTA pair and research/privacy facts. | Final ambient signature, independent of Chapter 02 state; readable without animation. |
 
 Balance target: roughly 70–80% warm light/pastel narrative space and 20–30% concentrated dark drama. Each chapter differs in composition, scale, density and focal point. Avoid uniform cards or long dark stretches.
 
@@ -279,13 +279,13 @@ Headline: **Go beyond the menu.** Supporting copy states that i-serve is English
 ### 10.3 Landing controls and responsive behaviour
 
 Preserve sign-in and Student registration routes, temporary brand, locale switch, skip link and accessible navigation. Primary actions and essential copy must never depend on WebGL, animation or motion preference. Provide:
-- one persistent, lazily loaded procedural orb stage;
-- an intentionally designed CSS fallback orb;
+- two section-local, lazily loaded procedural orbs (Chapters 02 and 08 only);
+- an intentionally designed CSS fallback orb inside each of those two sections;
 - a pause/resume control that actually freezes ambient and scroll-linked decorative motion;
 - full `prefers-reduced-motion` handling;
 - contrast across environment interpolation, not only at endpoints.
 
-Mobile is composed independently: headline first, art second, orb only in the two dedicated stage chapters, no desktop parallax, no hover-only affordances, native scrolling and no horizontal overflow at 320px.
+Mobile is composed independently: headline first, art second, each orb inside its own chapter container at reduced size, no desktop parallax, no hover-only affordances, native scrolling and no horizontal overflow at 320px. No orb appears in the hero or any chapter other than 02 and 08.
 
 ## 11. Authentication experience
 
@@ -368,6 +368,8 @@ One configured English reference word, phrase or sentence per screen with readin
 
 **APPROVED:** a signature landing-only 3D organic energy sphere with custom GLSL, particles and waveform-inspired behaviour. All practice representations remain 2D. The orb is a visual identity element, not a provider selection or AI capability claim.
 
+**Placement:** the orb appears exclusively in Chapter 02 (Enter the Experience) and Chapter 08 (Closing), each inside a relatively positioned, section-local container that scrolls with the document. There is no persistent viewport stage, no cross-section travel, no scroll-linked repositioning, scaling, camera zoom or rotation, and no global pointer following. Animation stays deliberately subtle: slow shader deformation, gentle internal flow and low-amplitude pulsation (roughly 2–3% of apparent size) with calm multi-second cycles. Chapter 02's Ready/Listening/Processing/Speaking controls only affect that section's orb; Chapter 08 uses an independent idle state.
+
 | State | Intended representation |
 |---|---|
 | Ready / idle | Calm breathing surface, slow aurora, stable form. |
@@ -380,7 +382,7 @@ One configured English reference word, phrase or sentence per screen with readin
 Implementation boundaries:
 - original procedural geometry and shaders; no external 3D model;
 - translucent energy membrane with a visible nucleus and luminous rim — avoid a glossy toy ball, static highlight or plain radial sphere;
-- moderate particle count, bounded DPR, one renderer, pause when hidden/offscreen;
+- moderate particle count, bounded DPR, at most one actively animating renderer, WebGL initialized only as a local orb section approaches the viewport and paused when that stage is hidden or offscreen;
 - no autoplay audio or microphone permission on the landing;
 - the orb must not intercept unrelated clicks or be the only source of information;
 - reduced motion and WebGL failure always produce a meaningful static equivalent.
@@ -400,7 +402,7 @@ The landing's interactive state chips are the authoritative control; the orb its
 | `motion-ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` |
 | `motion-scroll` | Progress-driven timeline; storyboard-specific |
 
-Landing implementation: one GSAP context with a scroll progress signal, per-chapter orb poses, geometry-derived light/night polarity, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
+Landing implementation: one GSAP context with chapter tracking, geometry-derived light/night polarity, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. The orb has no scroll choreography; it moves only with its parent section. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
 
 Pause/resume freezes ambient CSS animation, the orb clock and scroll-linked decorative tweens; it does not hide content or block navigation. Reduced motion disables parallax, pinning, magnetic movement and continuous loops while preserving every chapter and control.
 

@@ -11,7 +11,6 @@ import {
   Mesh,
   NormalBlending,
   ShaderMaterial,
-  Vector2,
 } from 'three';
 import {
   VOICE_STATE_WEIGHTS,
@@ -93,7 +92,6 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       uTime: { value: 0 },
       uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
       uTransition: { value: 0 },
-      uPointer: { value: new Vector2(0, 0) },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
     }),
@@ -127,7 +125,6 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       uPixelRatio: { value: 1 },
       uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
       uTransition: { value: 0 },
-      uPointer: { value: new Vector2(0, 0) },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
     }),
@@ -153,7 +150,7 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     }
     const time = clockRef.current;
 
-    const activeState = state.overrideVoiceState ?? state.voiceState;
+    const activeState = state.voiceState;
     const target = VOICE_STATE_WEIGHTS[activeState];
     const rate = Math.min(1, clampedDelta * 4.4);
 
@@ -174,23 +171,11 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       Math.min(1, clampedDelta * 6),
     );
 
-    const width = rootState.size.width;
-    // The hero orb needs the split desktop composition to sit in clear space.
-    // Below 1024 the layout stacks, so the orb waits for its dedicated stages.
-    const hideArrival = state.sceneIndex === 0 && width < 1024;
-    const stageVisibleOnPhone =
-      state.sceneIndex === 1 || state.sceneIndex === 7;
-    const layoutDim =
-      hideArrival || (width < 768 && !stageVisibleOnPhone) ? 0 : 1;
     const dim = MathUtils.lerp(
       cu.uFocusDim?.value as number,
-      state.focusDim * layoutDim,
+      state.focusDim,
       Math.min(1, clampedDelta * 4.5),
     );
-
-    const pointer = cu.uPointer?.value as Vector2;
-    pointer.x = MathUtils.lerp(pointer.x, state.pointerX, rate);
-    pointer.y = MathUtils.lerp(pointer.y, state.pointerY, rate);
 
     cu.uTime.value = time;
     cu.uTransition.value = transition;
@@ -220,35 +205,12 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     pu.uTransition.value = transition;
     pu.uDarkMix.value = dark;
     pu.uFocusDim.value = dim;
-    (pu.uPointer.value as Vector2).copy(pointer);
-
-    const desiredX = state.targetX;
-    const desiredY = state.targetY;
-    const desiredScale =
-      state.targetScale * (width < 768 ? 0.48 : width < 1180 ? 0.9 : 1);
 
     if (groupRef.current) {
-      const group = groupRef.current;
-      group.position.x = MathUtils.lerp(
-        group.position.x,
-        desiredX,
-        Math.min(1, clampedDelta * 3.4),
-      );
-      group.position.y = MathUtils.lerp(
-        group.position.y,
-        desiredY,
-        Math.min(1, clampedDelta * 3.4),
-      );
-      const nextScale = MathUtils.lerp(
-        group.scale.x,
-        desiredScale,
-        Math.min(1, clampedDelta * 3.4),
-      );
-      group.scale.setScalar(nextScale);
-      group.rotation.y =
-        time * 0.1 + pointer.x * 0.2 + state.scrollProgress * 0.9;
-      group.rotation.x = pointer.y * -0.13;
-      group.visible = dim > 0.02;
+      // Stable framing: only a slow internal drift, never scroll or pointer
+      // driven movement.
+      groupRef.current.rotation.y = time * 0.06;
+      groupRef.current.visible = dim > 0.02;
     }
 
     if (innerMeshRef.current) {
@@ -263,16 +225,10 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       echoWideMeshRef.current.rotation.z = -time * 0.04 - 0.6;
       echoWideMeshRef.current.rotation.x = 1.35 + Math.cos(time * 0.24) * 0.1;
     }
-
-    rootState.camera.position.z = MathUtils.lerp(
-      rootState.camera.position.z,
-      state.targetCameraZ,
-      Math.min(1, clampedDelta * 3.2),
-    );
   });
 
   return (
-    <group ref={groupRef} position={[1.9, 0.1, 0]}>
+    <group ref={groupRef}>
       <mesh>
         <sphereGeometry
           args={[1, quality.coreSegments, quality.coreSegments]}
@@ -369,7 +325,7 @@ export default function VoiceOrbCanvas({
     <Canvas
       dpr={[1, quality.maxDpr]}
       frameloop={paused ? 'demand' : 'always'}
-      camera={{ position: [0, 0, 5.4], fov: 40, near: 0.1, far: 30 }}
+      camera={{ position: [0, 0, 5.6], fov: 40, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: false,
