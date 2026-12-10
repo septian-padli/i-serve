@@ -21,11 +21,9 @@ export function verifyDtoParity(
   cases: DtoParityCase[] = loadDtoParityCases(),
   validator: ReferenceValidator = createReferenceValidator(schemas),
 ): DtoParityResult {
-  const perDto: Record<DtoName, { valid: number; invalid: number }> = {
-    currentUser: { valid: 0, invalid: 0 },
-    health: { valid: 0, invalid: 0 },
-    problem: { valid: 0, invalid: 0 },
-  };
+  const perDto = Object.fromEntries(
+    Object.keys(dtoValidators).map((dto) => [dto, { valid: 0, invalid: 0 }]),
+  ) as Record<DtoName, { valid: number; invalid: number }>;
 
   for (const testCase of cases) {
     const referenceValid = validator.validate(testCase.schemaId, testCase.data);
