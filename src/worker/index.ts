@@ -1,0 +1,139 @@
+import type { PgBoss } from 'pg-boss';
+import type { ConversationEvaluatorAdapter } from '../infrastructure/ai/evaluator/types';
+import type { SpeechAssessmentAdapter } from '../infrastructure/ai/speech/types';
+import type { DatabaseClient } from '../infrastructure/database/client';
+import type { TemporaryEvidenceStore } from '../infrastructure/evidence/types';
+import { getLogger } from '../infrastructure/observability/logger';
+import { ensureConversationQueues } from '../infrastructure/queue/boss';
+import { processAssessConversationJob } from './handlers/assess-conversation';
+import {
+  processCleanupEvidenceJob,
+  sweepOrphanedEvidence,
+} from './handlers/cleanup-evidence';
+import {
+  ASSESS_CONVERSATION_QUEUE,
+  CLEANUP_EVIDENCE_QUEUE,
+  RECOMPUTE_STATISTICS_QUEUE,
+  assessConversationJobSchema,
+  cleanupEvidenceJobSchema,
+  recomputeStatisticsJobSchema,
+} from './queues';
+
+type AppDb = DatabaseClient['db'];
+
+export interface ConversationWorkerOptions {
+  db: AppDb;
+  boss: PgBoss;
+  evidenceStore: TemporaryEvidenceStore;
+  speechAdapter: SpeechAssessmentAdapter;
+  evaluatorAdapter: ConversationEvaluatorAdapter;
+  pollingIntervalSeconds?: number;
+  orphanSweepIntervalMs?: number;
+  maxEvaluatorRetries?: number;
+  onStatisticsRecomputed?: (sessionId: string) => Promise<void> | void;
+}
+
+export interface ConversationWorker {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export function createConversationWorker(
+  options: ConversationWorkerOptions,
+): ConversationWorker {
+  const logger = getLogger().child({ component: 'conversation-worker' });
+  const pollingIntervalSeconds = Math.max(
+    0.5,
+    options.pollingIntervalSeconds ?? 0.5,
+  );
+  let sweepTimer: ReturnType<typeof setInterval> | null = null;
+  let started = false;
+
+  return {
+    async start(): Promise<void> {
+      if (started) return;
+      await ensureConversationQueues(options.boss);
+
+      await options.boss.work(
+        ASSESS_CONVERSATION_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = assessConversationJobSchema.safeParse(job.data);
+            if (!parsed.success) {
+              logger.warn(
+                { queue: ASSESS_CONVERSATION_QUEUE },
+                'Skipped malformed assessment job payload',
+              );
+              continue;
+            }
+            await processAssessConversationJob(
+              {
+                db: options.db,
+                boss: options.boss,
+                evidenceStore: options.evidenceStore,
+                speechAdapter: options.speechAdapter,
+                evaluatorAdapter: options.evaluatorAdapter,
+                maxEvaluatorRetries: options.maxEvaluatorRetries,
+              },
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
+        CLEANUP_EVIDENCE_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = cleanupEvidenceJobSchema.safeParse(job.data);
+            if (!parsed.success) continue;
+            await processCleanupEvidenceJob(
+              options.db,
+              options.evidenceStore,
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
+        RECOMPUTE_STATISTICS_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = recomputeStatisticsJobSchema.safeParse(job.data);
+            if (!parsed.success) continue;
+            if (options.onStatisticsRecomputed) {
+              await options.onStatisticsRecomputed(parsed.data.sessionId);
+            }
+          }
+        },
+      );
+
+      if (
+        options.orphanSweepIntervalMs !== undefined &&
+        options.orphanSweepIntervalMs > 0
+      ) {
+        sweepTimer = setInterval(() => {
+          void sweepOrphanedEvidence(options.db, options.evidenceStore);
+        }, options.orphanSweepIntervalMs);
+      }
+
+      started = true;
+      logger.info('Conversation pg-boss worker started');
+    },
+
+    async stop(): Promise<void> {
+      if (sweepTimer !== null) {
+        clearInterval(sweepTimer);
+        sweepTimer = null;
+      }
+      if (!started) return;
+      started = false;
+      await options.boss.stop({ graceful: true, close: false });
+      logger.info('Conversation pg-boss worker stopped');
+    },
+  };
+}

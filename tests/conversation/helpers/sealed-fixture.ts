@@ -53,12 +53,16 @@ export async function createPublishedConversationFixture(
     enabled?: boolean;
     publishUnit?: boolean;
     initiator?: 'ai' | 'student';
+    inactivityLimitMs?: number | null;
+    maxDurationMs?: number | null;
   } = {},
 ): Promise<SealedConversationFixture> {
   const synthetic = options.synthetic ?? true;
   const enabled = options.enabled ?? true;
   const publishUnit = options.publishUnit ?? true;
   const initiator = options.initiator ?? 'ai';
+  const inactivityLimitMs = options.inactivityLimitMs ?? null;
+  const maxDurationMs = options.maxDurationMs ?? null;
   const suffix = randomSuffix();
 
   const unitSlug = synthetic
@@ -188,7 +192,8 @@ export async function createPublishedConversationFixture(
     INSERT INTO app.conversation_configurations
       (configuration_version_id, initiator, guest_profile, student_role,
        meaning, reference_dialogues, rules, simulation_facts,
-       simulation_events, adaptive_prompts, objective_rules)
+       simulation_events, adaptive_prompts, objective_rules,
+       inactivity_limit_ms, max_duration_ms)
     VALUES (
       ${configVersion.id},
       ${initiator},
@@ -206,7 +211,9 @@ export async function createPublishedConversationFixture(
       ${{ tableAvailable: true }}::jsonb,
       ${[]}::jsonb,
       ${[]}::jsonb,
-      ${[{ objectiveKey: 'greet', rule: 'Greet guest', required: true }]}::jsonb
+      ${[{ objectiveKey: 'greet', rule: 'Greet guest', required: true }]}::jsonb,
+      ${inactivityLimitMs},
+      ${maxDurationMs}
     )
   `;
 

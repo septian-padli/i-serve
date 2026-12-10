@@ -9,6 +9,7 @@ import {
 import { finishOwnSession } from '@/features/conversation/session-lifecycle';
 import { getTicketStore } from '@/features/conversation/ticket-service';
 import { getAuthDb } from '@/infrastructure/auth/database';
+import { getOptionalAssessmentDispatcher } from '@/infrastructure/queue/boss';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,7 @@ export async function POST(
     sessionSlug: slugCheck.sessionSlug,
     ifMatchHeader: request.headers.get('if-match'),
     rawBody: bodyResult.body,
+    onFinished: getOptionalAssessmentDispatcher(),
     ticketStore: getTicketStore(),
   });
 

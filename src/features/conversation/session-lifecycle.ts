@@ -431,6 +431,9 @@ export async function createConversationSession(
   return { ok: true, session: loaded.session, etag: loaded.etag };
 }
 
+export type ConversationEndReason =
+  'manual_finish' | 'objectives_met' | 'inactivity' | 'duration_limit';
+
 export async function finishOwnSession(
   db: AppDb,
   params: {
@@ -438,6 +441,7 @@ export async function finishOwnSession(
     sessionSlug: string;
     ifMatchHeader: string | null;
     rawBody: unknown;
+    endReason?: ConversationEndReason;
     onFinished?: (sessionId: string) => Promise<void>;
     ticketStore?: TicketStore;
   },
@@ -590,7 +594,7 @@ export async function finishOwnSession(
         .update(practiceSessions)
         .set({
           interactionStatus: 'finished',
-          endReason: 'manual_finish',
+          endReason: params.endReason ?? 'manual_finish',
           startedAt: sql`COALESCE(${practiceSessions.startedAt}, now())`,
           endedAt: sql`now()`,
           lastActivityAt: sql`now()`,
@@ -948,4 +952,435 @@ export async function resumeOwnSession(
   if (!loaded.ok) return loaded;
 
   return { ok: true, session: loaded.session, etag: loaded.etag };
+}
+
+export interface ActivatedConversationContext {
+  sessionId: string;
+  sessionSlug: string;
+  stateRevision: number;
+  resumed: boolean;
+  status: SessionStatus;
+  scenarioTitle: string;
+  scenarioContext: Record<string, unknown>;
+  config: {
+    initiator: 'student' | 'ai';
+    studentRole: string;
+    meaning: string | null;
+    guestProfile: Record<string, unknown>;
+    referenceDialogues: Array<{ speaker: string; text: string }>;
+    rules: Array<{ key: string; text: string }>;
+    simulationFacts: Record<string, unknown>;
+    simulationEvents: Array<{
+      key: string;
+      trigger: string;
+      outcomes: Array<{ key: string; description: string; factKeys: string[] }>;
+    }>;
+    adaptivePrompts: Array<{
+      triggerKey: string;
+      utterance: string;
+      competence: string;
+    }>;
+    objectiveRules: Array<{
+      objectiveKey?: string;
+      key?: string;
+      rule?: string;
+      required?: boolean;
+    }>;
+    inactivityLimitMs: number | null;
+    maxDurationMs: number | null;
+  };
+  objectiveOutcomes: Record<string, unknown> | null;
+}
+
+export async function activateConversationSession(
+  db: AppDb,
+  params: { sessionId: string; studentId: string },
+): Promise<
+  | { ok: true; context: ActivatedConversationContext }
+  | { ok: false; failure: DomainFailure }
+> {
+  return db.transaction(async (tx) => {
+    const rows = await tx.execute<{
+      id: string;
+      slug: string;
+      activity_type: string;
+      interaction_status: string;
+      end_reason: string | null;
+      state_revision: number;
+      started_at: Date | null;
+      ended_at: Date | null;
+      created_at: Date;
+      updated_at: Date;
+      scenario_version_id: string;
+      activity_configuration_version_id: string;
+    }>(sql`
+      SELECT id, slug, activity_type, interaction_status, end_reason,
+             state_revision, started_at, ended_at, created_at, updated_at,
+             scenario_version_id, activity_configuration_version_id
+        FROM app.practice_sessions
+       WHERE id = ${params.sessionId}
+         AND student_id = ${params.studentId}
+       FOR UPDATE
+    `);
+
+    const current = rows[0];
+    if (!current) {
+      return {
+        ok: false as const,
+        failure: {
+          status: 404 as const,
+          code: 'RESOURCE_NOT_FOUND' as const,
+          detail: 'Practice session was not found',
+        },
+      };
+    }
+
+    if (current.activity_type !== 'conversation') {
+      return {
+        ok: false as const,
+        failure: {
+          status: 409 as const,
+          code: 'INVALID_TRANSITION' as const,
+          detail: 'Session is not a conversation session',
+        },
+      };
+    }
+
+    if (
+      !['created', 'active', 'interrupted'].includes(current.interaction_status)
+    ) {
+      return {
+        ok: false as const,
+        failure: {
+          status: 409 as const,
+          code: 'INVALID_TRANSITION' as const,
+          detail: 'Cannot activate a terminal session',
+        },
+      };
+    }
+
+    let resumed = false;
+    let nextRevision = current.state_revision;
+    let nextStartedAt = current.started_at;
+    let nextUpdatedAt = current.updated_at;
+
+    if (current.interaction_status === 'interrupted') {
+      const evidenceRows = await tx
+        .select({
+          state: temporaryEvidenceRefs.state,
+          expiresAt: temporaryEvidenceRefs.expiresAt,
+        })
+        .from(temporaryEvidenceRefs)
+        .where(eq(temporaryEvidenceRefs.sessionId, current.id));
+
+      const nowMs = Date.now();
+      if (
+        evidenceRows.some(
+          (row) => row.state === 'deleting' || row.expiresAt.getTime() <= nowMs,
+        )
+      ) {
+        return {
+          ok: false as const,
+          failure: {
+            status: 409 as const,
+            code: 'EVIDENCE_EXPIRED' as const,
+            detail: 'Session temporary evidence has expired',
+          },
+        };
+      }
+
+      resumed = true;
+      const [updated] = await tx
+        .update(practiceSessions)
+        .set({
+          interactionStatus: 'active',
+          lastActivityAt: sql`now()`,
+          stateRevision: current.state_revision + 1,
+        })
+        .where(eq(practiceSessions.id, current.id))
+        .returning();
+
+      await tx
+        .update(conversationSessions)
+        .set({
+          resumeCount: sql`${conversationSessions.resumeCount} + 1`,
+        })
+        .where(eq(conversationSessions.sessionId, current.id));
+
+      nextRevision = updated.stateRevision;
+      nextStartedAt = updated.startedAt;
+      nextUpdatedAt = updated.updatedAt;
+    } else if (current.interaction_status === 'created') {
+      const [updated] = await tx
+        .update(practiceSessions)
+        .set({
+          interactionStatus: 'active',
+          startedAt: sql`COALESCE(${practiceSessions.startedAt}, now())`,
+          lastActivityAt: sql`now()`,
+          stateRevision: current.state_revision + 1,
+        })
+        .where(eq(practiceSessions.id, current.id))
+        .returning();
+
+      nextRevision = updated.stateRevision;
+      nextStartedAt = updated.startedAt;
+      nextUpdatedAt = updated.updatedAt;
+    } else {
+      // Already active (e.g. REST /resume preceded WS connect or epoch takeover)
+      resumed = true;
+      await tx
+        .update(practiceSessions)
+        .set({ lastActivityAt: sql`now()` })
+        .where(eq(practiceSessions.id, current.id));
+    }
+
+    const [scenarioVersion] = await tx
+      .select({
+        title: scenarioVersions.title,
+        context: scenarioVersions.context,
+      })
+      .from(scenarioVersions)
+      .where(eq(scenarioVersions.id, current.scenario_version_id))
+      .limit(1);
+
+    const [convConfig] = await tx
+      .select()
+      .from(conversationConfigurations)
+      .where(
+        eq(
+          conversationConfigurations.configurationVersionId,
+          current.activity_configuration_version_id,
+        ),
+      )
+      .limit(1);
+
+    const [convSession] = await tx
+      .select({
+        objectiveOutcomes: conversationSessions.objectiveOutcomes,
+      })
+      .from(conversationSessions)
+      .where(eq(conversationSessions.sessionId, current.id))
+      .limit(1);
+
+    if (!scenarioVersion || !convConfig || !convSession) {
+      return {
+        ok: false as const,
+        failure: {
+          status: 409 as const,
+          code: 'READINESS_FAILED' as const,
+          detail: 'Pinned conversation configuration could not be resolved',
+        },
+      };
+    }
+
+    const status = buildSessionStatus({
+      slug: current.slug,
+      activityType: current.activity_type,
+      interactionStatus: 'active',
+      endReason: null,
+      stateRevision: nextRevision,
+      startedAt: nextStartedAt,
+      endedAt: null,
+      createdAt: current.created_at,
+      updatedAt: nextUpdatedAt,
+      assessmentStatus: null,
+      feedbackStatus: null,
+    });
+
+    return {
+      ok: true as const,
+      context: {
+        sessionId: current.id,
+        sessionSlug: current.slug,
+        stateRevision: nextRevision,
+        resumed,
+        status,
+        scenarioTitle: scenarioVersion.title,
+        scenarioContext: (scenarioVersion.context ?? {}) as Record<
+          string,
+          unknown
+        >,
+        config: {
+          initiator: convConfig.initiator as 'student' | 'ai',
+          studentRole: convConfig.studentRole,
+          meaning: convConfig.meaning,
+          guestProfile: (convConfig.guestProfile ?? {}) as Record<
+            string,
+            unknown
+          >,
+          referenceDialogues: (convConfig.referenceDialogues ?? []) as Array<{
+            speaker: string;
+            text: string;
+          }>,
+          rules: (convConfig.rules ?? []) as Array<{
+            key: string;
+            text: string;
+          }>,
+          simulationFacts: (convConfig.simulationFacts ?? {}) as Record<
+            string,
+            unknown
+          >,
+          simulationEvents: (convConfig.simulationEvents ?? []) as Array<{
+            key: string;
+            trigger: string;
+            outcomes: Array<{
+              key: string;
+              description: string;
+              factKeys: string[];
+            }>;
+          }>,
+          adaptivePrompts: (convConfig.adaptivePrompts ?? []) as Array<{
+            triggerKey: string;
+            utterance: string;
+            competence: string;
+          }>,
+          objectiveRules: (convConfig.objectiveRules ?? []) as Array<{
+            objectiveKey?: string;
+            key?: string;
+            rule?: string;
+            required?: boolean;
+          }>,
+          inactivityLimitMs: convConfig.inactivityLimitMs,
+          maxDurationMs: convConfig.maxDurationMs,
+        },
+        objectiveOutcomes: (convSession.objectiveOutcomes ?? null) as Record<
+          string,
+          unknown
+        > | null,
+      },
+    };
+  });
+}
+
+export async function interruptConversationSession(
+  db: AppDb,
+  params: { sessionId: string },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const rows = await tx.execute<{
+      id: string;
+      interaction_status: string;
+      state_revision: number;
+    }>(sql`
+      SELECT id, interaction_status, state_revision
+        FROM app.practice_sessions
+       WHERE id = ${params.sessionId}
+       FOR UPDATE
+    `);
+    const current = rows[0];
+    if (!current || current.interaction_status !== 'active') {
+      return false;
+    }
+
+    await tx
+      .update(practiceSessions)
+      .set({
+        interactionStatus: 'interrupted',
+        lastActivityAt: sql`now()`,
+        stateRevision: current.state_revision + 1,
+      })
+      .where(
+        and(
+          eq(practiceSessions.id, current.id),
+          eq(practiceSessions.stateRevision, current.state_revision),
+        ),
+      );
+    return true;
+  });
+}
+
+export async function failConversationSession(
+  db: AppDb,
+  params: { sessionId: string },
+): Promise<SessionStatus | null> {
+  return db.transaction(async (tx) => {
+    const rows = await tx.execute<{
+      id: string;
+      slug: string;
+      activity_type: string;
+      interaction_status: string;
+      state_revision: number;
+      started_at: Date | null;
+      created_at: Date;
+    }>(sql`
+      SELECT id, slug, activity_type, interaction_status, state_revision,
+             started_at, created_at
+        FROM app.practice_sessions
+       WHERE id = ${params.sessionId}
+       FOR UPDATE
+    `);
+    const current = rows[0];
+    if (
+      !current ||
+      ['finished', 'failed', 'cancelled'].includes(current.interaction_status)
+    ) {
+      return null;
+    }
+
+    const [updated] = await tx
+      .update(practiceSessions)
+      .set({
+        interactionStatus: 'failed',
+        endReason: 'technical_failure',
+        endedAt: sql`now()`,
+        lastActivityAt: sql`COALESCE(${practiceSessions.lastActivityAt}, now())`,
+        stateRevision: current.state_revision + 1,
+      })
+      .where(eq(practiceSessions.id, current.id))
+      .returning();
+
+    await tx
+      .update(temporaryEvidenceRefs)
+      .set({ state: 'deleting' })
+      .where(eq(temporaryEvidenceRefs.sessionId, current.id));
+
+    return buildSessionStatus({
+      slug: updated.slug,
+      activityType: updated.activityType,
+      interactionStatus: updated.interactionStatus,
+      endReason: updated.endReason,
+      stateRevision: updated.stateRevision,
+      startedAt: updated.startedAt,
+      endedAt: updated.endedAt,
+      createdAt: updated.createdAt,
+      updatedAt: updated.updatedAt,
+      assessmentStatus: null,
+      feedbackStatus: null,
+    });
+  });
+}
+
+export async function updateConversationRuntime(
+  db: AppDb,
+  params: {
+    sessionId: string;
+    studentTurnDelta?: number;
+    interruptionDelta?: number;
+    objectiveOutcomes?: Record<string, unknown>;
+  },
+): Promise<void> {
+  const turnDelta = params.studentTurnDelta ?? 0;
+  const intDelta = params.interruptionDelta ?? 0;
+  if (turnDelta === 0 && intDelta === 0 && !params.objectiveOutcomes) {
+    return;
+  }
+
+  await db
+    .update(conversationSessions)
+    .set({
+      ...(turnDelta !== 0
+        ? {
+            studentTurnCount: sql`${conversationSessions.studentTurnCount} + ${turnDelta}`,
+          }
+        : {}),
+      ...(intDelta !== 0
+        ? {
+            interruptionCount: sql`${conversationSessions.interruptionCount} + ${intDelta}`,
+          }
+        : {}),
+      ...(params.objectiveOutcomes !== undefined
+        ? { objectiveOutcomes: params.objectiveOutcomes }
+        : {}),
+    })
+    .where(eq(conversationSessions.sessionId, params.sessionId));
 }
