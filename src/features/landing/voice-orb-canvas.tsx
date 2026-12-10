@@ -175,14 +175,16 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     );
 
     const width = rootState.size.width;
-    const isNarrow = width < 768;
-    // On phones the orb only takes the two dedicated stage moments; elsewhere
-    // typography and illustration carry the composition without clutter.
-    const mobileVisible = state.sceneIndex === 1 || state.sceneIndex === 7;
-    const mobileDim = isNarrow && !mobileVisible ? 0 : 1;
+    // The hero orb needs the split desktop composition to sit in clear space.
+    // Below 1024 the layout stacks, so the orb waits for its dedicated stages.
+    const hideArrival = state.sceneIndex === 0 && width < 1024;
+    const stageVisibleOnPhone =
+      state.sceneIndex === 1 || state.sceneIndex === 7;
+    const layoutDim =
+      hideArrival || (width < 768 && !stageVisibleOnPhone) ? 0 : 1;
     const dim = MathUtils.lerp(
       cu.uFocusDim?.value as number,
-      state.focusDim * mobileDim,
+      state.focusDim * layoutDim,
       Math.min(1, clampedDelta * 4.5),
     );
 

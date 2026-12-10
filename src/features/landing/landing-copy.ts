@@ -32,8 +32,6 @@ export interface LandingCopy {
     availabilityNote: string;
     scrollCue: string;
     serviceTag: string;
-    guestLabel: string;
-    guestLine: string;
     serverLabel: string;
     serverLine: string;
     illustrationLabel: string;
@@ -189,8 +187,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'Student and Lecturer accounts are live. Voice previews on this page are illustrative.',
       scrollCue: 'Scroll into the service',
       serviceTag: 'Table 04 · evening service',
-      guestLabel: 'Guest',
-      guestLine: '“Could the risotto be made without dairy?”',
       serverLabel: 'You',
       serverLine:
         '“Let me check with the kitchen — and bring you something warm.”',
@@ -456,8 +452,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'Akun Mahasiswa dan Dosen sudah aktif. Pratinjau suara di halaman ini bersifat ilustratif.',
       scrollCue: 'Gulir masuk ke suasana layanan',
       serviceTag: 'Meja 04 · layanan malam',
-      guestLabel: 'Tamu',
-      guestLine: '“Bisakah risotto dibuat tanpa produk susu?”',
       serverLabel: 'Anda',
       serverLine:
         '“Saya cek dulu ke dapur — dan bawakan sesuatu yang hangat untuk Anda.”',

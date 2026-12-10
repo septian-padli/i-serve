@@ -38,9 +38,9 @@ const SCENE_POSES: Record<string, OrbPose> = {
   arrival: {
     sceneIndex: 0,
     voiceState: 'idle',
-    x: 0.72,
-    y: 1.34,
-    scale: 0.48,
+    x: 2.07,
+    y: 0.89,
+    scale: 0.42,
     cameraZ: 5.5,
     focusDim: 1,
   },

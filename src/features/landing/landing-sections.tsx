@@ -139,12 +139,6 @@ export function HeroSection({
             <HeroServiceScene />
           </div>
 
-          <div className="landing-bubble landing-bubble--guest">
-            <span className="landing-bubble__label">
-              {copy.hero.guestLabel}
-            </span>
-            <span lang="en">{copy.hero.guestLine}</span>
-          </div>
           <div className="landing-bubble landing-bubble--server">
             <span className="landing-bubble__label">
               {copy.hero.serverLabel}

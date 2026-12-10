@@ -203,7 +203,7 @@ export function VoiceOrbStage({
       <div
         className={cn(
           'landing-fallback',
-          'right-[-18%] top-[-6%] size-[9rem] sm:right-[-4%] sm:top-[6%] sm:size-[13rem] lg:right-[10%] lg:top-[5%] lg:size-[16rem]',
+          'right-[-18%] top-[-6%] size-[9rem] sm:right-[-4%] sm:top-[8%] sm:size-[12rem] lg:right-[7%] lg:top-[11%] lg:size-[15rem]',
           webglReady && showCanvas
             ? 'opacity-0'
             : 'opacity-35 sm:opacity-55 lg:opacity-80',

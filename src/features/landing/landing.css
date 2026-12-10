@@ -533,13 +533,6 @@
   line-height: 1.5;
 }
 
-.landing-bubble--guest {
-  top: 8%;
-  right: clamp(0.25rem, 1vw, 1rem);
-  max-width: 17rem;
-  transform: rotate(1.4deg);
-}
-
 .landing-bubble--server {
   bottom: 24%;
   right: 36%;
@@ -558,10 +551,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--fuchsia-deep);
-}
-
-.landing-bubble--guest .landing-bubble__label {
-  color: var(--cobalt);
 }
 
 /* ---------- Chapter 02 — the pass ---------- */
