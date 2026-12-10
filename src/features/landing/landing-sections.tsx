@@ -295,7 +295,7 @@ export function EnterSection({
 
         <div className="landing-enter__meta" data-enter-meta>
           <span className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-[var(--night-muted)]">
-            02 — {copy.enter.kicker}
+            02 - {copy.enter.kicker}
           </span>
           <span
             aria-live="polite"
@@ -432,7 +432,7 @@ export function ConversationSection({
               </div>
               <p aria-live="polite" className="text-xs opacity-80">
                 <span className="font-semibold">{active.label}</span>
-                {' — '}
+                {' - '}
                 {active.caption}
               </p>
             </div>
@@ -711,7 +711,7 @@ export function JourneySection({ copy }: { copy: LandingCopy }) {
         </div>
 
         <div className="mt-10 lg:mt-14" data-parallax="12">
-          <JourneyDiagram className="max-w-[56rem]" />
+          <JourneyDiagram />
         </div>
 
         <ol className="landing-journey__steps">

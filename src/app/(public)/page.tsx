@@ -6,7 +6,7 @@ import {
 } from '@/features/application/locale';
 
 export const metadata: Metadata = {
-  title: 'Welcome',
+  title: { absolute: 'Welcome - i-serve' },
 };
 
 export default async function LandingPage({

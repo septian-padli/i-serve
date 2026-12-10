@@ -178,7 +178,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     hero: {
       titleLead: 'Go beyond',
       titleAccent: 'the menu.',
-      lead: 'Practise the English a dining room actually asks for — the greeting, the dietary question, the answer that saves the service.',
+      lead: 'Practise the English a dining room actually asks for, the greeting, the dietary question, the answer that saves the service.',
       primaryCta: 'Register as Student',
       secondaryCta: 'Sign in',
       bilingualNote:
@@ -189,7 +189,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       serviceTag: 'Table 04 · evening service',
       serverLabel: 'You',
       serverLine:
-        '“Let me check with the kitchen — and bring you something warm.”',
+        '“Let me check with the kitchen, and bring you something warm.”',
       illustrationLabel:
         'Flat illustration of a server taking a dietary question from a seated guest',
       chapterLabel: 'Arrival',
@@ -197,7 +197,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     enter: {
       kicker: 'The pass',
       words: ['Listen.', 'Answer.', 'Be understood.'],
-      body: 'Every service moment is a conversation. i-serve gives yours a place to begin — out loud, in English, before the doors open.',
+      body: 'Every service moment is a conversation. i-serve gives yours a place to begin, out loud, in English, before the doors open.',
       orbActionLabel: 'Preview a voice state on the orb',
       orbCue: 'Choose a voice state to preview the orb.',
       orbStates: [
@@ -220,7 +220,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         '“Could you tell me if the mushroom risotto can be prepared without dairy, or suggest another warm starter?”',
       studentLabel: 'Your reply',
       studentTurn:
-        '“Certainly — the risotto uses parmesan and butter, so may I bring you the roasted tomato soup instead?”',
+        '“Certainly, the risotto uses parmesan and butter, so may I bring you the roasted tomato soup instead?”',
       objectivesTitle: 'What this scenario practises',
       objectives: [
         'Acknowledge a dietary restriction politely',
@@ -251,7 +251,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       timingNote:
-        'Assessment happens once the whole conversation session is finished — never mid-exchange.',
+        'Assessment happens once the whole conversation session is finished, never mid-exchange.',
       illustrationLabel:
         'Flat illustration of two people in conversation across a restaurant table',
     },
@@ -270,7 +270,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
           stage: '01',
           focus: 'Telephone courtesy',
           prompt:
-            '“Good evening, thank you for calling. A guest asks for a quiet corner table for four at seven — how do you confirm availability?”',
+            '“Good evening, thank you for calling. A guest asks for a quiet corner table for four at seven, how do you confirm availability?”',
         },
         {
           stage: '02',
@@ -443,7 +443,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     hero: {
       titleLead: 'Melampaui',
       titleAccent: 'sekadar menu.',
-      lead: 'Latih bahasa Inggris yang benar-benar dibutuhkan di ruang makan — sapaan, pertanyaan soal makanan, dan jawaban yang menyelamatkan layanan.',
+      lead: 'Latih bahasa Inggris yang benar-benar dibutuhkan di ruang makan, sapaan, pertanyaan soal makanan, dan jawaban yang menyelamatkan layanan.',
       primaryCta: 'Daftar sebagai Mahasiswa',
       secondaryCta: 'Masuk',
       bilingualNote:
@@ -454,7 +454,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       serviceTag: 'Meja 04 · layanan malam',
       serverLabel: 'Anda',
       serverLine:
-        '“Saya cek dulu ke dapur — dan bawakan sesuatu yang hangat untuk Anda.”',
+        '“Saya cek dulu ke dapur, dan bawakan sesuatu yang hangat untuk Anda.”',
       illustrationLabel:
         'Ilustrasi datar seorang pramusaji menerima pertanyaan makanan dari tamu yang duduk',
       chapterLabel: 'Kedatangan',
@@ -462,7 +462,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     enter: {
       kicker: 'Garis pass',
       words: ['Dengar.', 'Jawab.', 'Dipahami.'],
-      body: 'Setiap momen layanan adalah percakapan. i-serve memberinya tempat untuk dimulai — dengan suara, dalam bahasa Inggris, sebelum pintu dibuka.',
+      body: 'Setiap momen layanan adalah percakapan. i-serve memberinya tempat untuk dimulai, dengan suara, dalam bahasa Inggris, sebelum pintu dibuka.',
       orbActionLabel: 'Pratinjau status suara pada orb',
       orbCue: 'Pilih status suara untuk pratinjau orb.',
       orbStates: [
@@ -485,7 +485,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         '“Could you tell me if the mushroom risotto can be prepared without dairy, or suggest another warm starter?”',
       studentLabel: 'Balasan Anda',
       studentTurn:
-        '“Certainly — the risotto uses parmesan and butter, so may I bring you the roasted tomato soup instead?”',
+        '“Certainly, the risotto uses parmesan and butter, so may I bring you the roasted tomato soup instead?”',
       objectivesTitle: 'Yang dilatih skenario ini',
       objectives: [
         'Menanggapi pantangan makanan dengan sopan',
@@ -516,7 +516,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         },
       ],
       timingNote:
-        'Penilaian dilakukan setelah seluruh sesi percakapan selesai — tidak pernah di tengah percakapan.',
+        'Penilaian dilakukan setelah seluruh sesi percakapan selesai, tidak pernah di tengah percakapan.',
       illustrationLabel:
         'Ilustrasi datar dua orang bercakap di seberang meja restoran',
     },
@@ -535,7 +535,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
           stage: '01',
           focus: 'Telephone courtesy',
           prompt:
-            '“Good evening, thank you for calling. A guest asks for a quiet corner table for four at seven — how do you confirm availability?”',
+            '“Good evening, thank you for calling. A guest asks for a quiet corner table for four at seven, how do you confirm availability?”',
         },
         {
           stage: '02',

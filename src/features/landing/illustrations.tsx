@@ -6,7 +6,7 @@ import { cn } from '@/lib/ui/cn';
  *
  * Everything here is authored as inline SVG (no external asset requests, no
  * third-party illustration licence). Figures are deliberately abstract and
- * geometric: flat fills, rounded limbs, no faces — adult editorial rather than
+ * geometric: flat fills, rounded limbs, no faces - adult editorial rather than
  * cartoon mascots. All artwork is decorative and hidden from assistive tech;
  * section headings and copy always carry the meaning.
  */
@@ -441,14 +441,14 @@ export function ConversationScene({ className }: { className?: string }) {
 export function JourneyDiagram({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 900 300"
+      viewBox="0 0 900 260"
       role="presentation"
       aria-hidden="true"
       focusable="false"
       className={cn('h-auto w-full', className)}
     >
       <path
-        d="M84 208 C200 96 300 268 450 186 C600 104 690 214 818 120"
+        d="M150 150 C250 92 350 208 450 150 C550 92 650 208 750 150"
         fill="none"
         stroke={ink}
         strokeWidth="3"
@@ -456,8 +456,8 @@ export function JourneyDiagram({ className }: { className?: string }) {
         strokeDasharray="2 12"
         opacity="0.45"
       />
-      {/* node 1 — unit */}
-      <g transform="translate(24 118) scale(1.12)">
+      {/* node 1 - unit */}
+      <g transform="translate(101 63) scale(1.12)">
         <circle cx="44" cy="78" r="58" fill="#FDE8D2" />
         <rect
           x="8"
@@ -478,8 +478,8 @@ export function JourneyDiagram({ className }: { className?: string }) {
           opacity="0.55"
         />
       </g>
-      {/* node 2 — scenario / table */}
-      <g transform="translate(336 106) scale(1.14)">
+      {/* node 2 - scenario / table */}
+      <g transform="translate(379 52) scale(1.14)">
         <circle cx="62" cy="86" r="66" fill="#E4D6F7" />
         <ellipse
           cx="62"
@@ -505,8 +505,8 @@ export function JourneyDiagram({ className }: { className?: string }) {
         <circle cx="46" cy="62" r="9" fill={fuchsia} />
         <circle cx="78" cy="62" r="6" fill={cobalt} />
       </g>
-      {/* node 3 — activity / voice */}
-      <g transform="translate(734 72) scale(1.12)">
+      {/* node 3 - activity / voice */}
+      <g transform="translate(696 65) scale(1.12)">
         <circle cx="48" cy="76" r="60" fill="#D8F0E4" />
         <rect x="36" y="34" width="24" height="52" rx="12" fill={ink} />
         <path
@@ -523,8 +523,8 @@ export function JourneyDiagram({ className }: { className?: string }) {
           strokeLinecap="round"
         />
       </g>
-      <Shine x={286} y={104} r={2.6} />
-      <Shine x={676} y={210} r={2.2} />
+      <Shine x={300} y={80} r={2.6} />
+      <Shine x={600} y={214} r={2.2} />
     </svg>
   );
 }
