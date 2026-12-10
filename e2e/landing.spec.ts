@@ -6,7 +6,7 @@ const ID_HERO = 'Melampaui sekadar menu.';
 export async function switchToIndonesian(page: Page): Promise<void> {
   await page.goto('/?locale=id');
   await expect(
-    page.getByRole('link', { name: 'Bahasa Indonesia', exact: true }),
+    page.getByRole('link', { name: 'Bahasa Indonesia', exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
 }
@@ -31,7 +31,21 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       main.getByRole('link', { name: 'Lecturer sign in', exact: true }),
     ).toHaveAttribute('href', /\/login/);
-    await expect(main).toBeVisible();
+
+    // Every chapter landmark is present in server-rendered HTML.
+    for (const scene of [
+      'arrival',
+      'enter',
+      'conversation',
+      'activity',
+      'vocab',
+      'journey',
+      'roles',
+      'closing',
+    ]) {
+      await expect(page.locator(`[data-scene="${scene}"]`)).toBeVisible();
+    }
+    await expect(page.getByText('Illustrative preview').first()).toBeVisible();
   });
 
   test('switches interface copy to Indonesian without changing routes', async ({
@@ -48,7 +62,7 @@ test.describe('public landing and infrastructure health', () => {
     ).toHaveAttribute('href', /\/register/);
   });
 
-  test('supports interactive previews, pause control, and keyboard navigation', async ({
+  test('supports the three activity previews, pause control and keyboard navigation', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -66,41 +80,57 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       page.getByRole('button', { name: 'Resume motion', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.landing-root')).toHaveAttribute(
+      'data-motion-paused',
+      'true',
+    );
+    await page
+      .getByRole('button', { name: 'Resume motion', exact: true })
+      .click();
 
-    // Scene 02 interactive centerpiece orb pulse
-    const centerOrbButton = page.getByRole('button', {
-      name: /Trigger the voice wave on the 3D Voice Orb/,
+    // Chapter 02 voice-state control drives the orb state label
+    const enterScene = page.locator('[data-scene="enter"]');
+    const speakingChip = enterScene.getByRole('button', {
+      name: 'Speaking',
+      exact: true,
     });
-    await centerOrbButton.scrollIntoViewIfNeeded();
-    await expect(centerOrbButton).toHaveAccessibleName(/Listening/);
-    await centerOrbButton.click();
-    await expect(centerOrbButton).toHaveAccessibleName(/Speaking/);
+    await speakingChip.scrollIntoViewIfNeeded();
+    await speakingChip.click();
+    await expect(speakingChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(enterScene.locator('[data-orb-state]')).toHaveAttribute(
+      'data-orb-state',
+      'speaking',
+    );
 
-    // Scene 03 Voice state controls
-    const listenButton = page.getByRole('button', {
+    // Conversation voice-state controls
+    const conversation = page.locator('[data-scene="conversation"]');
+    const listenButton = conversation.getByRole('button', {
       name: 'Listening',
       exact: true,
     });
     await listenButton.click();
     await expect(listenButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(conversation.getByText(/gathers inward/)).toBeVisible();
 
-    // Scene 04 five-question tabs
-    const q3Tab = page.getByRole('tab', { name: /03/ });
-    await q3Tab.click();
-    await expect(q3Tab).toHaveAttribute('aria-selected', 'true');
+    // Five-question activity tabs
+    const activity = page.locator('[data-scene="activity"]');
+    const activityTab = activity.getByRole('tab', { name: /03/ });
+    await activityTab.click();
+    await expect(activityTab).toHaveAttribute('aria-selected', 'true');
     await expect(
-      page.getByText(/Two guests ordered the grilled salmon/),
+      activity.getByText(/Two guests ordered the grilled salmon/),
     ).toBeVisible();
 
-    // Scene 05 Vocab Focus tiers
-    const sentenceTab = page.getByRole('tab', {
+    // Vocab Focus tier switching
+    const vocab = page.locator('[data-scene="vocab"]');
+    const sentenceTab = vocab.getByRole('tab', {
       name: 'Sentence',
       exact: true,
     });
     await sentenceTab.click();
     await expect(sentenceTab).toHaveAttribute('aria-selected', 'true');
     await expect(
-      page.getByText(
+      vocab.getByText(
         'May I confirm your dietary preferences before I place the order?',
       ),
     ).toBeVisible();
@@ -108,7 +138,37 @@ test.describe('public landing and infrastructure health', () => {
     expect(errors).toEqual([]);
   });
 
-  test('slow upward scroll restores light mode cleanly from dark scenes', async ({
+  test('pausing motion actually freezes scroll-linked decoration', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    const parallax = page.locator('[data-scene="vocab"] [data-parallax]');
+    await parallax.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+
+    const root = page.locator('.landing-root');
+    await page
+      .getByRole('button', { name: 'Pause motion', exact: true })
+      .click();
+    await expect(root).toHaveAttribute('data-motion-paused', 'true');
+    await page.waitForTimeout(500);
+
+    const before = await parallax.evaluate(
+      (element) => getComputedStyle(element).transform,
+    );
+
+    await page.evaluate(() => window.scrollBy(0, 260));
+    await page.waitForTimeout(600);
+
+    const after = await parallax.evaluate(
+      (element) => getComputedStyle(element).transform,
+    );
+    expect(after).toBe(before);
+  });
+
+  test('slow upward scroll restores the light environment cleanly', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -117,41 +177,28 @@ test.describe('public landing and infrastructure health', () => {
     const root = page.locator('.landing-root');
     await expect(root).toHaveAttribute('data-theme-polarity', 'light');
 
-    // Scroll down into Scene 03 (dark)
+    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await expect(root).toHaveAttribute('data-theme-polarity', 'dark');
+
+    // Reverse scrolling back to a light chapter
     await page.locator('[data-scene="conversation"]').scrollIntoViewIfNeeded();
-    await expect(root).toHaveAttribute('data-theme-polarity', 'dark');
+    await page.waitForTimeout(600);
+    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
+    await expect(root).toHaveAttribute('data-active-chapter', 'conversation');
 
-    // Scroll slowly upwards in small steps all the way to the top
-    for (let i = 0; i < 30; i += 1) {
+    // And a full upward pass to the hero
+    for (let i = 0; i < 40; i += 1) {
       const y = await page.evaluate(() => {
-        window.scrollBy(0, -140);
+        window.scrollBy(0, -180);
         return window.scrollY;
       });
-      await page.waitForTimeout(35);
+      await page.waitForTimeout(30);
       if (y <= 0) break;
     }
-    await page.waitForTimeout(750);
+    await page.waitForTimeout(700);
     await expect(root).toHaveAttribute('data-theme-polarity', 'light');
-
-    // Scroll down to Scene 06 (light), then slowly upward into Scene 05 (dark) and back to top (light)
-    await page.locator('[data-scene="journey"]').scrollIntoViewIfNeeded();
-    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
-
-    await page.locator('[data-scene="vocab"]').scrollIntoViewIfNeeded();
-    await expect(root).toHaveAttribute('data-theme-polarity', 'dark');
-
-    await page.evaluate(() => window.scrollTo(0, 1200));
-    await page.waitForTimeout(100);
-    for (let i = 0; i < 15; i += 1) {
-      const y = await page.evaluate(() => {
-        window.scrollBy(0, -120);
-        return window.scrollY;
-      });
-      await page.waitForTimeout(45);
-      if (y <= 0) break;
-    }
-    await page.waitForTimeout(750);
-    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
+    await expect(root).toHaveAttribute('data-active-chapter', 'arrival');
   });
 
   test('honors reduced motion and WebGL fallback without broken layout', async ({
@@ -180,14 +227,17 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       page.getByRole('link', { name: 'Register as Student', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.landing-fallback-orb')).toBeVisible();
+    await expect(page.locator('.landing-fallback__body')).toBeAttached();
+    await expect(
+      page.getByRole('button', { name: 'Pause motion', exact: true }),
+    ).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
-  test('mobile landing supports keyboard skip and fits across viewports', async ({
+  test('mobile landing supports the menu, skip link and reflow to 320px', async ({
     page,
   }) => {
-    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
       const fitsViewport = await page.evaluate(
@@ -212,9 +262,53 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       main.getByRole('link', { name: 'Register as Student', exact: true }),
     ).toBeVisible();
+
+    // The composed mobile menu carries navigation, language and both entries.
+    await page.getByLabel('Open menu').click();
     await expect(
-      main.getByRole('link', { name: 'Sign in', exact: true }),
+      page.getByRole('link', { name: 'The practice', exact: true }).last(),
     ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Sign in', exact: true }).last(),
+    ).toBeVisible();
+    await page
+      .getByRole('link', { name: 'Student registration', exact: true })
+      .last()
+      .click();
+    await expect(page).toHaveURL(/\/register/);
+  });
+
+  test('keeps the landing display font off authentication routes', async ({
+    page,
+  }) => {
+    async function collectCss() {
+      const hrefs = await page.$$eval('link[rel="stylesheet"]', (links) =>
+        links.map((link) => (link as HTMLLinkElement).href),
+      );
+      const bodies = await Promise.all(
+        hrefs.map(async (href) => {
+          const response = await page.request.get(href);
+          return response.ok() ? response.text() : '';
+        }),
+      );
+      return {
+        html: await page.content(),
+        css: bodies.join('\n'),
+      };
+    }
+
+    await page.goto('/login');
+    const auth = await collectCss();
+    expect(auth.html).not.toContain('Fraunces Landing');
+    expect(auth.css).not.toContain('Fraunces Landing');
+    expect(auth.css).not.toContain('Fraunces');
+
+    await page.goto('/');
+    const landing = await collectCss();
+    expect(
+      `${landing.html}\n${landing.css}`.includes('Fraunces Landing'),
+      'landing should load its scoped display font',
+    ).toBe(true);
   });
 
   test('serves canonical liveness and ready payloads', async ({ request }) => {

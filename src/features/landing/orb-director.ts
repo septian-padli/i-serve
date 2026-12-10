@@ -4,17 +4,17 @@ export type OrbVoiceState =
 export interface QualityProfile {
   readonly isMobile: boolean;
   readonly maxDpr: number;
-  readonly sphereSegments: number;
+  readonly coreSegments: number;
   readonly particleCount: number;
-  readonly haloSegments: number;
+  readonly echoSegments: number;
 }
 
 export interface OrbDirectorState {
   /** Normalized full-page scroll progress (0..1) updated by ScrollTrigger. */
   scrollProgress: number;
-  /** Active scene index (0..7) mapped from scroll position. */
+  /** Active narrative scene index (0..7) mapped from scroll position. */
   sceneIndex: number;
-  /** Smooth 0 (light) to 1 (dark) environment polarity mix. */
+  /** Smooth 0 (light paper) to 1 (night) environment mix. */
   darkMix: number;
   /** Target spatial anchor X in camera space. */
   targetX: number;
@@ -24,16 +24,16 @@ export interface OrbDirectorState {
   targetScale: number;
   /** Target camera Z depth for zoom-in / pull-back moments. */
   targetCameraZ: number;
-  /** Opacity/intensity factor (1.0 = focal centerpiece, 0.35 = ambient). */
+  /** Opacity/intensity factor (1.0 = focal centerpiece, 0.2 = ambient). */
   focusDim: number;
   /** Current voice state from either scroll chapter or interactive preview. */
   voiceState: OrbVoiceState;
-  /** Optional explicit override from Scene 03 interactive controls. */
+  /** Explicit override from the landing's interactive state controls. */
   overrideVoiceState: OrbVoiceState | null;
   /** Normalized pointer offset (-1..1). */
   pointerX: number;
   pointerY: number;
-  /** True when user pauses persistent nonessential motion or tab is hidden. */
+  /** True when the user pauses nonessential motion or the tab is hidden. */
   isPaused: boolean;
 }
 
@@ -42,11 +42,11 @@ export function createOrbDirector(): OrbDirectorState {
     scrollProgress: 0,
     sceneIndex: 0,
     darkMix: 0,
-    targetX: 1.95,
-    targetY: 0.05,
-    targetScale: 0.9,
-    targetCameraZ: 5.5,
-    focusDim: 1.0,
+    targetX: 1.9,
+    targetY: 0.12,
+    targetScale: 0.86,
+    targetCameraZ: 5.4,
+    focusDim: 1,
     voiceState: 'idle',
     overrideVoiceState: null,
     pointerX: 0,
@@ -59,27 +59,27 @@ export function resolveQualityProfile(viewportWidth: number): QualityProfile {
   if (viewportWidth < 640) {
     return {
       isMobile: true,
-      maxDpr: 1.2,
-      sphereSegments: 28,
-      particleCount: 160,
-      haloSegments: 48,
+      maxDpr: 1.15,
+      coreSegments: 36,
+      particleCount: 140,
+      echoSegments: 80,
     };
   }
   if (viewportWidth < 1024) {
     return {
       isMobile: false,
-      maxDpr: 1.35,
-      sphereSegments: 36,
-      particleCount: 300,
-      haloSegments: 64,
+      maxDpr: 1.3,
+      coreSegments: 46,
+      particleCount: 280,
+      echoSegments: 110,
     };
   }
   return {
     isMobile: false,
     maxDpr: 1.5,
-    sphereSegments: 44,
-    particleCount: 440,
-    haloSegments: 80,
+    coreSegments: 80,
+    particleCount: 520,
+    echoSegments: 150,
   };
 }
 

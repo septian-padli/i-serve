@@ -94,6 +94,27 @@ function clientChunkNamesFromManifest(source: string): string[] {
   return [...names].filter((name) => name.length > 0);
 }
 
+function cssNamesFromManifest(source: string): string[] {
+  const names = new Set<string>();
+  const pattern = /"([^"]+\.css)"/g;
+  let match = pattern.exec(source);
+  while (match !== null) {
+    names.add(match[1] ?? '');
+    match = pattern.exec(source);
+  }
+  return [...names].filter((name) => name.length > 0);
+}
+
+function cssNamesFor(manifests: string[]): Set<string> {
+  const names = new Set<string>();
+  for (const manifest of manifests) {
+    for (const name of cssNamesFromManifest(readFileSync(manifest, 'utf8'))) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
 function chunkNamesFor(manifests: string[]): Set<string> {
   const names = new Set<string>();
   for (const manifest of manifests) {
@@ -226,5 +247,53 @@ test('Bundle guard catches a deliberately injected cross-role marker', () => {
     } catch {
       // The probe file may already be gone; nothing else to clean up.
     }
+  }
+});
+
+test('Landing display font stays out of the auth, Student and Lecturer CSS', () => {
+  const authManifest = collectFiles(APP_DIR).find((file) =>
+    file.endsWith(
+      join('(public)', 'login', 'page_client-reference-manifest.js'),
+    ),
+  );
+  expect(authManifest, 'login client-reference manifest').toBeTruthy();
+
+  const authCss = [...cssNamesFor([authManifest as string])].map((name) => ({
+    name,
+    source: readFileSync(join(STATIC_CHUNKS, name), 'utf8'),
+  }));
+  expect(authCss.length, 'auth CSS chunks').toBeGreaterThan(0);
+  for (const chunk of authCss) {
+    expect(
+      chunk.source.includes('Fraunces Landing'),
+      `auth CSS must not define the landing display font (${chunk.name})`,
+    ).toBe(false);
+    expect(
+      chunk.source.includes('Fraunces'),
+      `auth CSS must not reference Fraunces (${chunk.name})`,
+    ).toBe(false);
+  }
+
+  // Positive control: the landing route does ship the scoped font.
+  const landingManifest = collectFiles(APP_DIR).find((file) =>
+    file.endsWith(join('app', '(public)', 'page_client-reference-manifest.js')),
+  );
+  expect(landingManifest, 'landing client-reference manifest').toBeTruthy();
+  const landingCss = [...cssNamesFor([landingManifest as string])].map((name) =>
+    readFileSync(join(STATIC_CHUNKS, name), 'utf8'),
+  );
+  expect(landingCss.length).toBeGreaterThan(0);
+  expect(
+    landingCss.some((source) => source.includes('Fraunces Landing')),
+    'landing CSS should define the display font',
+  ).toBe(true);
+
+  // Authentication JS chunks must also stay free of landing motion/shader code.
+  const authChunks = readChunkSources(
+    chunkNamesFor([authManifest as string]),
+    'Auth',
+  );
+  for (const token of LANDING_MOTION_MARKERS) {
+    assertChunksExclude(authChunks, token, 'Auth');
   }
 });

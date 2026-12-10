@@ -24,7 +24,7 @@ The product name has not yet been selected. This README uses the project codenam
 
 The conceptual content hierarchy is **Unit → Scenario → optional learning activities**. Students may freely choose published, available activities. The initial implementation and testing cover two units or scenarios selected by the researcher; additional content can be managed through the application.
 
-The interface supports English and Indonesian, with English learning exercises. The visual identity follows the agreed FBSB UNY purple theme and supports mobile and desktop use.
+The interface supports English and Indonesian, with English learning exercises. The shared visual identity keeps the agreed FBSB UNY purple theme with a light-only application UI. The public landing page `/` additionally carries the approved Playful Immersive Learning experimental editorial direction: warm paper and pastel environments, a short night chapter, original flat 2D artwork, a landing-only Fraunces display face, and a procedural 3D Voice Orb. The remaining 25 page types keep the v1.0 light appearance until a separately approved rollout.
 
 ## 3. User Roles
 
@@ -47,7 +47,7 @@ The researcher determines academic content, rubrics, scoring rules and research 
 | Authentication | Self-hosted Better Auth (`/api/auth/*`); email delivery transport and account/session policies `OPEN`. |
 | API & validation | Contract-first OpenAPI 3.1 (`/api/v1/*`, `/api/health*`) with Next.js Route Handlers, canonical JSON Schema Draft 2020-12, Zod validation, direct typed success responses and RFC 9457 Problem Details ([api-spec.yaml](docs/api-spec.yaml), [contracts/README.md](docs/contracts/README.md)). |
 | Background jobs & realtime | `pg-boss` backed by PostgreSQL; dedicated `ws` WebSocket gateway in the same repository. |
-| UI foundation | shadcn/ui (customized), Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, and selected ElevenLabs UI visual components only (not an AI provider). |
+| UI foundation | shadcn/ui (customized), Tailwind CSS, Lucide React, Motion, DM Sans, light mode only, and selected ElevenLabs UI visual components only (not an AI provider). Landing `/` adds a scoped Fraunces display face plus `gsap`, `three` and React Three Fiber; both are lazy-loaded and isolated to `src/features/landing/`. |
 | Frontend state, forms & editor | Native Next.js fetching (TanStack Query when justified), Zustand, React Hook Form, Tiptap; i18n library `OPEN`. |
 | AI providers & responsibilities | Google Gemini Live (full-duplex Conversation voice), Google Gemini LLM (contextual rubric evaluation and Vocab final feedback), Google Gemini TTS (reviewed Activity question audio; Vocab examples conditional), Microsoft Azure Speech Pronunciation Assessment (acoustic speech evidence), and backend deterministic scoring. Exact model IDs, Azure modes/locale, SDKs and academic rubrics remain `OPEN` / `BLOCKED`. |
 | Object storage & logging | Cloudflare R2 via AWS SDK for JavaScript v3 (persistent assets, generated audio, encrypted backups); Pino for structured redacted logging; temporary student audio storage `OPEN`. |

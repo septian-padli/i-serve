@@ -213,7 +213,7 @@ global_policies:
 
 implementation_notes:
   - Navigation entries reference page IDs; detail routes inherit group access and layout unless explicitly overridden. Parent denotes information hierarchy, not a required intermediate URL.
-  - The authentication layout is a logical group only; its visual layout and invitation/recovery flow details remain OPEN.
+  - The authentication layout is a logical group only. Its approved visual direction (desktop split-screen, mobile single-column, light surfaces) is recorded in DESIGN.md; the redesign is not yet implemented. Invitation and recovery flow details remain OPEN.
   - Slugs identify resources within their appropriate scope; exact generation, uniqueness, rename and stability policies remain OPEN. User and session slugs must not expose personal or sensitive data. Reserve static route segments such as create.
   - Student unit detail includes scenarios; there is no standalone Student scenario page. Lecturer scenario management includes all activity configurations without extra configuration routes.
   - Focused practice omits primary navigation during sessions; completed practice links to the shared Student result route. History can be scoped to unit, scenario and activity.

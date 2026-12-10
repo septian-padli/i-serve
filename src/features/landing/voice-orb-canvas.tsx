@@ -8,6 +8,7 @@ import {
   Float32BufferAttribute,
   Group,
   MathUtils,
+  Mesh,
   NormalBlending,
   ShaderMaterial,
   Vector2,
@@ -20,8 +21,10 @@ import {
 import {
   ORB_CORE_FRAGMENT_SHADER,
   ORB_CORE_VERTEX_SHADER,
-  ORB_HALO_FRAGMENT_SHADER,
-  ORB_HALO_VERTEX_SHADER,
+  ORB_ECHO_FRAGMENT_SHADER,
+  ORB_ECHO_VERTEX_SHADER,
+  ORB_INNER_FRAGMENT_SHADER,
+  ORB_INNER_VERTEX_SHADER,
   ORB_PARTICLE_FRAGMENT_SHADER,
   ORB_PARTICLE_VERTEX_SHADER,
 } from './voice-orb-shaders';
@@ -32,6 +35,7 @@ interface VoiceOrbSceneProps {
   onReady: () => void;
 }
 
+/** Orbital shell distribution across three loose bands. */
 function createParticleGeometry(count: number): BufferGeometry {
   const positions = new Float32Array(count * 3);
   const seeds = new Float32Array(count);
@@ -44,13 +48,14 @@ function createParticleGeometry(count: number): BufferGeometry {
     const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
     const theta = goldenAngle * i;
 
-    const shell = 1.34 + ((i * 37) % 100) / 145;
+    const band = i % 3;
+    const shell = 1.18 + band * 0.12 + ((i * 37) % 100) / 420;
     positions[i * 3] = Math.cos(theta) * radiusAtY * shell;
     positions[i * 3 + 1] = y * shell;
     positions[i * 3 + 2] = Math.sin(theta) * radiusAtY * shell;
 
     seeds[i] = ((i * 73) % 100) / 100;
-    layers[i] = (i % 3) / 2;
+    layers[i] = band / 2;
   }
 
   const geometry = new BufferGeometry();
@@ -63,8 +68,12 @@ function createParticleGeometry(count: number): BufferGeometry {
 function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
   const groupRef = React.useRef<Group>(null);
   const coreMatRef = React.useRef<ShaderMaterial>(null);
-  const haloMatRef = React.useRef<ShaderMaterial>(null);
+  const innerMatRef = React.useRef<ShaderMaterial>(null);
+  const echoMatRef = React.useRef<ShaderMaterial>(null);
   const particleMatRef = React.useRef<ShaderMaterial>(null);
+  const innerMeshRef = React.useRef<Mesh>(null);
+  const echoMeshRef = React.useRef<Mesh>(null);
+  const echoWideMeshRef = React.useRef<Mesh>(null);
   const readySignaledRef = React.useRef(false);
   const clockRef = React.useRef(0);
 
@@ -82,27 +91,32 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
   const coreUniforms = React.useMemo(
     () => ({
       uTime: { value: 0 },
+      uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
+      uTransition: { value: 0 },
+      uPointer: { value: new Vector2(0, 0) },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
-      uIdleWeight: { value: 1 },
-      uListenWeight: { value: 0 },
-      uProcessWeight: { value: 0 },
-      uSpeakWeight: { value: 0 },
-      uTransitionWeight: { value: 0 },
-      uPointer: { value: new Vector2(0, 0) },
     }),
     [],
   );
 
-  const haloUniforms = React.useMemo(
+  const innerUniforms = React.useMemo(
     () => ({
       uTime: { value: 0 },
+      uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
-      uListenWeight: { value: 0 },
-      uProcessWeight: { value: 0 },
-      uSpeakWeight: { value: 0 },
-      uTransitionWeight: { value: 0 },
+    }),
+    [],
+  );
+
+  const echoUniforms = React.useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
+      uTransition: { value: 0 },
+      uDarkMix: { value: 0 },
+      uFocusDim: { value: 1 },
     }),
     [],
   );
@@ -111,14 +125,11 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     () => ({
       uTime: { value: 0 },
       uPixelRatio: { value: 1 },
+      uState: { value: [1, 0, 0, 0] as [number, number, number, number] },
+      uTransition: { value: 0 },
+      uPointer: { value: new Vector2(0, 0) },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
-      uIdleWeight: { value: 1 },
-      uListenWeight: { value: 0 },
-      uProcessWeight: { value: 0 },
-      uSpeakWeight: { value: 0 },
-      uTransitionWeight: { value: 0 },
-      uPointer: { value: new Vector2(0, 0) },
     }),
     [],
   );
@@ -126,9 +137,10 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
   useFrame((rootState, delta) => {
     const state = directorRef.current;
     const coreMat = coreMatRef.current;
-    const haloMat = haloMatRef.current;
+    const innerMat = innerMatRef.current;
+    const echoMat = echoMatRef.current;
     const particleMat = particleMatRef.current;
-    if (!state || !coreMat || !haloMat || !particleMat) return;
+    if (!state || !coreMat || !innerMat || !echoMat || !particleMat) return;
 
     if (!readySignaledRef.current) {
       readySignaledRef.current = true;
@@ -139,134 +151,129 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     if (!state.isPaused) {
       clockRef.current += clampedDelta;
     }
-
     const time = clockRef.current;
+
     const activeState = state.overrideVoiceState ?? state.voiceState;
-    const targetWeights = VOICE_STATE_WEIGHTS[activeState];
-    const blendRate = Math.min(1, clampedDelta * 5.2);
+    const target = VOICE_STATE_WEIGHTS[activeState];
+    const rate = Math.min(1, clampedDelta * 4.4);
 
     const cu = coreMat.uniforms;
-    const hu = haloMat.uniforms;
-    const pu = particleMat.uniforms;
-
-    const nextDark = MathUtils.lerp(
-      cu.uDarkMix.value as number,
+    const weights = cu.uState?.value as number[];
+    weights[0] = MathUtils.lerp(weights[0] ?? 1, target[0], rate);
+    weights[1] = MathUtils.lerp(weights[1] ?? 0, target[1], rate);
+    weights[2] = MathUtils.lerp(weights[2] ?? 0, target[2], rate);
+    weights[3] = MathUtils.lerp(weights[3] ?? 0, target[3], rate);
+    const transition = MathUtils.lerp(
+      cu.uTransition?.value as number,
+      target[4],
+      rate,
+    );
+    const dark = MathUtils.lerp(
+      cu.uDarkMix?.value as number,
       state.darkMix,
-      Math.min(1, clampedDelta * 7.0),
-    );
-    const width = rootState.size.width;
-    const isCenterScene = state.sceneIndex === 1;
-    const mobileDim = width < 768 ? (isCenterScene ? 0.92 : 0.36) : 1.0;
-    const nextDim = MathUtils.lerp(
-      cu.uFocusDim.value as number,
-      state.focusDim * mobileDim,
-      Math.min(1, clampedDelta * 5.0),
+      Math.min(1, clampedDelta * 6),
     );
 
-    const w0 = MathUtils.lerp(
-      cu.uIdleWeight.value as number,
-      targetWeights[0],
-      blendRate,
+    const width = rootState.size.width;
+    const isNarrow = width < 768;
+    // On phones the orb only takes the two dedicated stage moments; elsewhere
+    // typography and illustration carry the composition without clutter.
+    const mobileVisible = state.sceneIndex === 1 || state.sceneIndex === 7;
+    const mobileDim = isNarrow && !mobileVisible ? 0 : 1;
+    const dim = MathUtils.lerp(
+      cu.uFocusDim?.value as number,
+      state.focusDim * mobileDim,
+      Math.min(1, clampedDelta * 4.5),
     );
-    const w1 = MathUtils.lerp(
-      cu.uListenWeight.value as number,
-      targetWeights[1],
-      blendRate,
-    );
-    const w2 = MathUtils.lerp(
-      cu.uProcessWeight.value as number,
-      targetWeights[2],
-      blendRate,
-    );
-    const w3 = MathUtils.lerp(
-      cu.uSpeakWeight.value as number,
-      targetWeights[3],
-      blendRate,
-    );
-    const w4 = MathUtils.lerp(
-      cu.uTransitionWeight.value as number,
-      targetWeights[4],
-      blendRate,
-    );
+
+    const pointer = cu.uPointer?.value as Vector2;
+    pointer.x = MathUtils.lerp(pointer.x, state.pointerX, rate);
+    pointer.y = MathUtils.lerp(pointer.y, state.pointerY, rate);
 
     cu.uTime.value = time;
-    cu.uDarkMix.value = nextDark;
-    cu.uFocusDim.value = nextDim;
-    cu.uIdleWeight.value = w0;
-    cu.uListenWeight.value = w1;
-    cu.uProcessWeight.value = w2;
-    cu.uSpeakWeight.value = w3;
-    cu.uTransitionWeight.value = w4;
-    const pointerVec = cu.uPointer.value as Vector2;
-    pointerVec.x = MathUtils.lerp(pointerVec.x, state.pointerX, blendRate);
-    pointerVec.y = MathUtils.lerp(pointerVec.y, state.pointerY, blendRate);
+    cu.uTransition.value = transition;
+    cu.uDarkMix.value = dark;
+    cu.uFocusDim.value = dim;
 
-    hu.uTime.value = time;
-    hu.uDarkMix.value = nextDark;
-    hu.uFocusDim.value = nextDim;
-    hu.uListenWeight.value = w1;
-    hu.uProcessWeight.value = w2;
-    hu.uSpeakWeight.value = w3;
-    hu.uTransitionWeight.value = w4;
+    const iu = innerMat.uniforms;
+    iu.uTime.value = time;
+    iu.uState.value = weights;
+    iu.uDarkMix.value = dark;
+    iu.uFocusDim.value = dim;
 
+    const eu = echoMat.uniforms;
+    eu.uTime.value = time;
+    eu.uState.value = weights;
+    eu.uTransition.value = transition;
+    eu.uDarkMix.value = dark;
+    eu.uFocusDim.value = dim;
+
+    const pu = particleMat.uniforms;
     pu.uTime.value = time;
     pu.uPixelRatio.value = Math.min(
       rootState.gl.getPixelRatio(),
       quality.maxDpr,
     );
-    pu.uDarkMix.value = nextDark;
-    pu.uFocusDim.value = nextDim;
-    pu.uIdleWeight.value = w0;
-    pu.uListenWeight.value = w1;
-    pu.uProcessWeight.value = w2;
-    pu.uSpeakWeight.value = w3;
-    pu.uTransitionWeight.value = w4;
-    const pPointer = pu.uPointer.value as Vector2;
-    pPointer.copy(pointerVec);
+    pu.uState.value = weights;
+    pu.uTransition.value = transition;
+    pu.uDarkMix.value = dark;
+    pu.uFocusDim.value = dim;
+    (pu.uPointer.value as Vector2).copy(pointer);
 
-    const aspectScale = width < 768 ? 0.34 : width < 1180 ? 0.72 : 1;
-    const mobileYOffset = width < 768 ? (isCenterScene ? 0.08 : 1.05) : 0;
-    const desiredX = state.targetX * aspectScale;
-    const desiredY =
-      width < 768 ? state.targetY * 0.35 + mobileYOffset : state.targetY;
+    const desiredX = state.targetX;
+    const desiredY = state.targetY;
     const desiredScale =
-      state.targetScale *
-      (width < 768 ? (isCenterScene ? 0.6 : 0.56) : width < 1180 ? 0.84 : 1);
+      state.targetScale * (width < 768 ? 0.48 : width < 1180 ? 0.9 : 1);
 
     if (groupRef.current) {
-      groupRef.current.position.x = MathUtils.lerp(
-        groupRef.current.position.x,
+      const group = groupRef.current;
+      group.position.x = MathUtils.lerp(
+        group.position.x,
         desiredX,
-        Math.min(1, clampedDelta * 4.5),
+        Math.min(1, clampedDelta * 3.4),
       );
-      groupRef.current.position.y = MathUtils.lerp(
-        groupRef.current.position.y,
+      group.position.y = MathUtils.lerp(
+        group.position.y,
         desiredY,
-        Math.min(1, clampedDelta * 4.5),
+        Math.min(1, clampedDelta * 3.4),
       );
-      const s = MathUtils.lerp(
-        groupRef.current.scale.x,
+      const nextScale = MathUtils.lerp(
+        group.scale.x,
         desiredScale,
-        Math.min(1, clampedDelta * 4.5),
+        Math.min(1, clampedDelta * 3.4),
       );
-      groupRef.current.scale.setScalar(s);
-      groupRef.current.rotation.y =
-        time * 0.12 + pointerVec.x * 0.24 + state.scrollProgress * 1.4;
-      groupRef.current.rotation.x = pointerVec.y * -0.18;
+      group.scale.setScalar(nextScale);
+      group.rotation.y =
+        time * 0.1 + pointer.x * 0.2 + state.scrollProgress * 0.9;
+      group.rotation.x = pointer.y * -0.13;
+      group.visible = dim > 0.02;
+    }
+
+    if (innerMeshRef.current) {
+      innerMeshRef.current.rotation.y = -time * 0.22;
+      innerMeshRef.current.rotation.z = time * 0.09;
+    }
+    if (echoMeshRef.current) {
+      echoMeshRef.current.rotation.z = time * 0.06 + 0.4;
+      echoMeshRef.current.rotation.x = 0.9 + Math.sin(time * 0.3) * 0.08;
+    }
+    if (echoWideMeshRef.current) {
+      echoWideMeshRef.current.rotation.z = -time * 0.04 - 0.6;
+      echoWideMeshRef.current.rotation.x = 1.35 + Math.cos(time * 0.24) * 0.1;
     }
 
     rootState.camera.position.z = MathUtils.lerp(
       rootState.camera.position.z,
       state.targetCameraZ,
-      Math.min(1, clampedDelta * 4.0),
+      Math.min(1, clampedDelta * 3.2),
     );
   });
 
   return (
-    <group ref={groupRef} position={[1.95, 0.05, 0]}>
+    <group ref={groupRef} position={[1.9, 0.1, 0]}>
       <mesh>
         <sphereGeometry
-          args={[1.02, quality.sphereSegments, quality.sphereSegments]}
+          args={[1, quality.coreSegments, quality.coreSegments]}
         />
         <shaderMaterial
           ref={coreMatRef}
@@ -274,22 +281,50 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
           fragmentShader={ORB_CORE_FRAGMENT_SHADER}
           uniforms={coreUniforms}
           transparent
-          depthWrite
+          depthWrite={false}
           blending={NormalBlending}
         />
       </mesh>
-      <mesh rotation={[0.42, -0.25, 0.15]}>
-        <torusGeometry args={[1.42, 0.014, 10, quality.haloSegments]} />
+
+      {/* Nucleus: additive internal energy visible through the shell. */}
+      <mesh ref={innerMeshRef}>
+        <sphereGeometry args={[1, 32, 32]} />
         <shaderMaterial
-          ref={haloMatRef}
-          vertexShader={ORB_HALO_VERTEX_SHADER}
-          fragmentShader={ORB_HALO_FRAGMENT_SHADER}
-          uniforms={haloUniforms}
+          ref={innerMatRef}
+          vertexShader={ORB_INNER_VERTEX_SHADER}
+          fragmentShader={ORB_INNER_FRAGMENT_SHADER}
+          uniforms={innerUniforms}
           transparent
           depthWrite={false}
           blending={AdditiveBlending}
         />
       </mesh>
+
+      {/* Echo rings: structural, not a decorative neon halo. */}
+      <mesh ref={echoMeshRef} rotation={[0.9, 0.12, 0.4]}>
+        <torusGeometry args={[1.3, 0.008, 8, quality.echoSegments]} />
+        <shaderMaterial
+          ref={echoMatRef}
+          vertexShader={ORB_ECHO_VERTEX_SHADER}
+          fragmentShader={ORB_ECHO_FRAGMENT_SHADER}
+          uniforms={echoUniforms}
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
+      </mesh>
+      <mesh ref={echoWideMeshRef} rotation={[1.35, -0.18, -0.6]}>
+        <torusGeometry args={[1.52, 0.005, 8, quality.echoSegments]} />
+        <shaderMaterial
+          vertexShader={ORB_ECHO_VERTEX_SHADER}
+          fragmentShader={ORB_ECHO_FRAGMENT_SHADER}
+          uniforms={echoUniforms}
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
+      </mesh>
+
       <points geometry={particleGeometry}>
         <shaderMaterial
           ref={particleMatRef}
@@ -332,7 +367,7 @@ export default function VoiceOrbCanvas({
     <Canvas
       dpr={[1, quality.maxDpr]}
       frameloop={paused ? 'demand' : 'always'}
-      camera={{ position: [0, 0, 5.5], fov: 42, near: 0.1, far: 30 }}
+      camera={{ position: [0, 0, 5.4], fov: 40, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: false,
@@ -352,7 +387,7 @@ export default function VoiceOrbCanvas({
       style={{ pointerEvents: 'none' }}
     >
       <VoiceOrbRig
-        key={quality.particleCount}
+        key={`${quality.particleCount}-${quality.coreSegments}`}
         directorRef={directorRef}
         quality={quality}
         onReady={onReady}

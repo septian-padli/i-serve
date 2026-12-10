@@ -53,13 +53,24 @@ function canCreateWebGLContext(): boolean {
   }
 }
 
+export type OrbWebGLStatus = 'pending' | 'ready' | 'fallback';
+
 export interface VoiceOrbStageProps {
   directorRef: React.RefObject<OrbDirectorState>;
   isPaused: boolean;
   reducedMotion: boolean;
-  onWebGLStatusChange?: (status: 'ready' | 'fallback') => void;
+  onWebGLStatusChange?: (status: OrbWebGLStatus) => void;
 }
 
+/**
+ * Single persistent WebGL stage for the whole landing page.
+ *
+ * - The procedural CSS orb paints immediately and remains as the designed
+ *   fallback when WebGL is missing, the context is lost, or reduced motion is
+ *   requested.
+ * - WebGL is deferred past the hero LCP, mounts once, and pauses when the tab
+ *   is hidden or the stage is offscreen.
+ */
 export function VoiceOrbStage({
   directorRef,
   isPaused,
@@ -79,6 +90,8 @@ export function VoiceOrbStage({
   React.useEffect(() => {
     let cancelled = false;
     let timerHandle: number | null = null;
+    let idleHandle: number | null = null;
+    const supportsIdle = typeof window.requestIdleCallback === 'function';
 
     const activateWebGL = () => {
       if (cancelled) return;
@@ -96,12 +109,25 @@ export function VoiceOrbStage({
         window.clearTimeout(timerHandle);
         timerHandle = null;
       }
+      if (idleHandle !== null) {
+        window.cancelIdleCallback(idleHandle);
+        idleHandle = null;
+      }
       activateWebGL();
     };
 
-    // Defer WebGL mount briefly after initial paint so hero H1 LCP commits first,
-    // while activating immediately on scroll or pointer interaction.
-    timerHandle = window.setTimeout(activateWebGL, 500);
+    // Defer the WebGL chunk and its first compile past first paint so hero text
+    // commits as LCP. Activate on the first scroll/pointer interaction, or at
+    // the first genuinely idle moment.
+    timerHandle = window.setTimeout(() => {
+      if (supportsIdle) {
+        idleHandle = window.requestIdleCallback(activateWebGL, {
+          timeout: 2200,
+        });
+      } else {
+        activateWebGL();
+      }
+    }, 900);
 
     window.addEventListener('scroll', triggerEarly, {
       once: true,
@@ -128,6 +154,9 @@ export function VoiceOrbStage({
       if (timerHandle !== null) {
         window.clearTimeout(timerHandle);
       }
+      if (idleHandle !== null) {
+        window.cancelIdleCallback(idleHandle);
+      }
       window.removeEventListener('scroll', triggerEarly);
       window.removeEventListener('pointerdown', triggerEarly);
       window.removeEventListener('resize', handleResize);
@@ -142,9 +171,7 @@ export function VoiceOrbStage({
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry) {
-          setIsVisible(entry.isIntersecting);
-        }
+        if (entry) setIsVisible(entry.isIntersecting);
       },
       { threshold: 0.01 },
     );
@@ -167,37 +194,28 @@ export function VoiceOrbStage({
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      data-orb-webgl={webglReady && showCanvas ? 'ready' : 'fallback'}
+      className={cn(
+        'landing-orb-stage',
+        isPaused && 'landing-orb-stage--paused',
+      )}
     >
-      {/* Procedural CSS/SVG fallback orb: immediate first-paint visual & zero-WebGL fallback */}
       <div
         className={cn(
-          'absolute right-[-16%] top-[10%] flex size-[14.5rem] items-center justify-center opacity-35 transition-opacity duration-700 sm:right-[3%] sm:top-[16%] sm:size-[23rem] sm:opacity-75 lg:right-[6%] lg:top-[18%] lg:size-[29rem] lg:opacity-100',
-          webglReady && showCanvas && '!opacity-0',
+          'landing-fallback',
+          'right-[-18%] top-[-6%] size-[9rem] sm:right-[-4%] sm:top-[6%] sm:size-[13rem] lg:right-[10%] lg:top-[5%] lg:size-[16rem]',
+          webglReady && showCanvas
+            ? 'opacity-0'
+            : 'opacity-35 sm:opacity-55 lg:opacity-80',
         )}
       >
-        <div
-          className={cn(
-            'landing-fallback-ring absolute inset-4',
-            !reducedMotion && !isPaused && 'landing-fallback-ring-animated',
-          )}
-        />
-        <div
-          className={cn(
-            'landing-fallback-ring absolute inset-10 opacity-70',
-            !reducedMotion && !isPaused && 'landing-fallback-ring-animated',
-          )}
-          style={{ animationDirection: 'reverse', animationDuration: '20s' }}
-        />
-        <div
-          className={cn(
-            'landing-fallback-orb size-[68%]',
-            !reducedMotion && !isPaused && 'landing-fallback-orb-animated',
-          )}
-        />
+        <span className="landing-fallback__ring inset-0" />
+        <span className="landing-fallback__ring landing-fallback__ring--reverse inset-[12%]" />
+        <span className="landing-fallback__body">
+          <span className="landing-fallback__vein" />
+        </span>
       </div>
 
-      {/* Actual Three.js / React Three Fiber WebGL voice orb */}
       {showCanvas ? (
         <div
           className={cn(

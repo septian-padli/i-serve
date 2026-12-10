@@ -19,7 +19,7 @@ Define the application structure, runtime boundaries, integration patterns and i
 | Framework | Full-stack Next.js; App Router implementation direction | INTERNAL / PROPOSED router detail |
 | Authentication | Self-hosted Better Auth | INTERNAL |
 | Infrastructure | Cloudflare domain/DNS, one VPS, Cloudflare R2 | INTERNAL |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visual components only; scoped `gsap@3.15.1`, `three@0.187.0`, `@react-three/fiber@9.8.2` isolated to public `/` (`src/features/landing/`, ADR-033) | INTERNAL |
+| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visual components only; approved Playful Immersive Learning landing baseline (ADR-034); landing-only Fraunces display face; scoped `gsap@3.15.1`, `three@0.187.0`, `@react-three/fiber@9.8.2` isolated to public `/` (`src/features/landing/`, ADR-033) | INTERNAL |
 | AI | Gemini Live, LLM, TTS and Azure Speech; see AI Architecture | INTERNAL / OPEN model, SDK and academic details |
 
 The following register records all 26 system architecture answers from 2026-12-08. INTERNAL denotes a selected technology or direction, not a successful integration test. Conditional choices are not unconditional dependencies.
