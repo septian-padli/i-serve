@@ -233,7 +233,7 @@ export function EnterSection({
       className="landing-night landing-enter"
     >
       <div className="landing-wrap landing-wrap--wide w-full">
-        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:grid-rows-[auto_auto]">
+        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_auto]">
           <div className="lg:col-start-1 lg:row-start-1">
             <h2 id="scene-enter-title" className="sr-only">
               {copy.enter.words.join(' ')}
@@ -250,13 +250,18 @@ export function EnterSection({
 
           <div
             aria-hidden="true"
-            className="mx-auto aspect-square w-full max-w-[17rem] sm:max-w-[19rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[21rem] lg:justify-self-center"
+            data-orb-voice={activeState}
+            className="landing-orb-scene mx-auto aspect-square w-full max-w-[21rem] sm:max-w-[25rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[40rem] lg:justify-self-center xl:max-w-[42rem] 2xl:max-w-[44rem]"
           >
+            <span className="landing-orb-scene__halo" />
+            <span className="landing-orb-scene__orbit landing-orb-scene__orbit--outer" />
+            <span className="landing-orb-scene__orbit landing-orb-scene__orbit--inner" />
             <SectionOrb
               section="enter"
               voiceState={activeState}
               isPaused={isPaused}
               reducedMotion={reducedMotion}
+              interactive
             />
           </div>
 
@@ -870,7 +875,7 @@ export function ClosingSection({
 
           <div
             aria-hidden="true"
-            className="mx-auto aspect-square w-full max-w-[16rem] sm:max-w-[18rem] lg:max-w-[21rem] lg:justify-self-end"
+            className="mx-auto aspect-square w-full max-w-[18rem] sm:max-w-[21rem] lg:max-w-[27rem] lg:justify-self-end"
           >
             <SectionOrb
               section="closing"

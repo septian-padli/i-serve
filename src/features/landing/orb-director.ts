@@ -20,6 +20,13 @@ export interface OrbDirectorState {
   focusDim: number;
   /** Voice state from the section's own controls, or idle. */
   voiceState: OrbVoiceState;
+  /** Container-local pointer position (-1..1); zero for ambient orbs. */
+  pointerX: number;
+  pointerY: number;
+  /** Damped pointer influence (0..1); zero when the cursor leaves. */
+  pointerStrength: number;
+  /** Increments on each click so the renderer can start a bounded ripple. */
+  clickSerial: number;
   /** True when the user pauses motion, the orb is offscreen, or the tab hides. */
   isPaused: boolean;
 }
@@ -31,6 +38,10 @@ export function createOrbDirector(
     darkMix: 0,
     focusDim: 1,
     voiceState: 'idle',
+    pointerX: 0,
+    pointerY: 0,
+    pointerStrength: 0,
+    clickSerial: 0,
     isPaused: false,
     ...overrides,
   };

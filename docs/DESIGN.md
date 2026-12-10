@@ -356,7 +356,7 @@ One configured English reference word, phrase or sentence per screen with readin
 
 **APPROVED:** a signature landing-only 3D organic energy sphere with custom GLSL, particles and waveform-inspired behaviour. All practice representations remain 2D. The orb is a visual identity element, not a provider selection or AI capability claim.
 
-**Placement:** the orb appears exclusively in Chapter 02 (Enter the Experience) and Chapter 08 (Closing), each inside a relatively positioned, section-local container that scrolls with the document. There is no persistent viewport stage, no cross-section travel, no scroll-linked repositioning, scaling, camera zoom or rotation, and no global pointer following. Animation stays deliberately subtle: slow shader deformation, gentle internal flow and low-amplitude pulsation (roughly 2–3% of apparent size) with calm multi-second cycles. Chapter 02's Ready/Listening/Processing/Speaking controls only affect that section's orb; Chapter 08 uses an independent idle state.
+**Placement:** the orb appears exclusively in Chapter 02 (Enter the Experience) and Chapter 08 (Closing), each inside a relatively positioned, section-local container that scrolls with the document. There is no persistent viewport stage, no cross-section travel, no scroll-linked repositioning, scaling, camera zoom or rotation, and no global pointer following. Animation stays deliberately subtle: slow shader deformation, gentle internal flow and low-amplitude pulsation (roughly 2–3% of apparent size) with calm multi-second cycles. Chapter 02's Ready/Listening/Processing/Speaking controls only affect that section's orb; Chapter 08 uses an independent idle state. Section 02 also accepts container-local cursor interaction on fine-pointer devices only: a shallow surface attraction, a slight light and particle lean, and a short bounded click ripple. It never moves the orb, camera or container, never follows the global cursor, and is disabled for coarse pointers, reduced motion, and while motion is paused. Chapter 08 remains ambient-only.
 
 | State | Intended representation |
 |---|---|
@@ -392,7 +392,7 @@ The landing's interactive state chips are the authoritative control; the orb its
 
 Landing implementation: one GSAP context with chapter tracking, geometry-derived light/night polarity, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. The orb has no scroll choreography; it moves only with its parent section. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
 
-Pause/resume freezes ambient CSS animation, the orb clock and scroll-linked decorative tweens; it does not hide content or block navigation. Reduced motion disables parallax, pinning, magnetic movement and continuous loops while preserving every chapter and control.
+Pause/resume freezes ambient CSS animation, the orb clock, pointer effects and scroll-linked decorative tweens; it does not hide content or block navigation. Reduced motion disables parallax, pinning, magnetic movement and continuous loops while preserving every chapter and control.
 
 Clean up GSAP contexts/matchMedia, listeners, ScrollTriggers, geometry, materials and context-loss handlers on unmount and locale change. Recalculate on resize and font loading. Do not claim universal frame rates; verify under documented conditions.
 

@@ -77,8 +77,13 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
   uniform vec4 uState;      // idle, listening, processing, speaking
   uniform float uTransition;
+  uniform vec2 uPointer;    // container-local cursor, -1..1
+  uniform float uPointerStrength;
+  uniform float uClickEnergy;
+  uniform float uClickPhase;
 
   varying vec3 vWorldNormal;
+  varying vec3 vGeoNormal;
   varying vec3 vWorldPos;
   varying float vDisp;
   varying float vFlow;
@@ -126,11 +131,11 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
     float process = uState.z;
     float speak = uState.w;
 
-    float amp = 0.03
-      + listen * 0.011
-      + process * 0.016
-      + speak * 0.024
-      + uTransition * 0.02;
+    float amp = 0.023
+      + listen * 0.008
+      + process * 0.012
+      + speak * 0.018
+      + uTransition * 0.014;
 
     float f0 = surfaceField(dir, t, idle, listen, process, speak);
 
@@ -142,6 +147,17 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
     vec3 n = normalize(dir - (ft - f0) / eps * tangent * (0.42 + speak * 0.24));
 
     vec3 displaced = dir * (1.0 + f0 * amp);
+
+    // Cursor attraction: a shallow bulge on the hemisphere facing the local
+    // pointer, plus one bounded click ripple. Both are small and damped.
+    vec3 pointerDir = normalize(vec3(uPointer, 1.15));
+    float pointerBulge =
+      pow(max(dot(dir, pointerDir), 0.0), 2.2) * uPointerStrength;
+    displaced *= 1.0 + pointerBulge * 0.07;
+
+    float clickWave =
+      sin(length(dir.xy) * 15.0 - uClickPhase * 11.0) * uClickEnergy;
+    displaced *= 1.0 + clickWave * 0.03;
 
     // Breathing scale, distinct per state. Kept within roughly 2% of the
     // orb's normal visual size so it never reads as a size change.
@@ -156,6 +172,7 @@ export const ORB_CORE_VERTEX_SHADER = /* glsl */ `
     vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
     vWorldPos = worldPosition.xyz;
     vWorldNormal = normalize(mat3(modelMatrix) * n);
+    vGeoNormal = normalize(mat3(modelMatrix) * dir);
     vDisp = f0;
     vFlow = snoise(dir * 3.2 + vec3(0.0, t * 0.22, 0.0)) * 0.5 + 0.5;
 
@@ -168,8 +185,12 @@ export const ORB_CORE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uDarkMix;
   uniform float uFocusDim;
   uniform vec4 uState;
+  uniform vec2 uPointer;
+  uniform float uPointerStrength;
+  uniform float uClickEnergy;
 
   varying vec3 vWorldNormal;
+  varying vec3 vGeoNormal;
   varying vec3 vWorldPos;
   varying float vDisp;
   varying float vFlow;
@@ -178,6 +199,13 @@ export const ORB_CORE_FRAGMENT_SHADER = /* glsl */ `
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     vec3 normal = normalize(vWorldNormal);
     float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 1.7);
+
+    // The silhouette uses the undisplaced geometric normal so the luminous
+    // edge stays clean while the surface itself keeps its organic shading.
+    float geoFresnel = pow(
+      1.0 - max(dot(normalize(vGeoNormal), viewDir), 0.0),
+      1.7
+    );
 
     vec3 deep = vec3(0.045, 0.012, 0.175);
     vec3 plum = vec3(0.380, 0.020, 0.520);
@@ -196,27 +224,51 @@ export const ORB_CORE_FRAGMENT_SHADER = /* glsl */ `
       + uTime * 0.18
       + vFlow * 1.1
     ) * 0.5 + 0.5;
-    surface += fuchsia * smoothstep(0.35, 1.0, aurora) * 0.16;
-    surface += cyan * smoothstep(0.55, 1.0, 1.0 - aurora) * 0.10;
+    surface += fuchsia * smoothstep(0.35, 1.0, aurora) * 0.13;
+    surface += cyan * smoothstep(0.55, 1.0, 1.0 - aurora) * 0.09;
 
-    // Caustic glimpse of the interior.
-    surface += fuchsia * pow(smoothstep(0.52, 1.0, vFlow), 3.0) * 0.20;
+    // Caustic glimpse of the interior, kept darker toward the core.
+    surface += fuchsia * pow(smoothstep(0.52, 1.0, vFlow), 3.0) * 0.14;
     float vein = smoothstep(0.58, 1.0, sin(vDisp * 26.0 + vFlow * 6.0) * 0.5 + 0.5);
-    surface += mix(fuchsia, cyan, 0.35) * vein * 0.22;
+    surface += mix(fuchsia, cyan, 0.35) * vein * 0.13;
+
+    // Slow marbled plume: enough internal texture to avoid a flat ball,
+    // still low-contrast.
+    float plume = sin(
+      vWorldPos.y * 3.1
+      - vWorldPos.x * 1.7
+      + uTime * 0.22
+      + vFlow * 4.0
+    ) * 0.5 + 0.5;
+    surface += mix(cyan, fuchsia, 0.62) * smoothstep(0.55, 1.0, plume) * 0.095;
 
     // Speaking injects warm spectral flecks near the crests only.
-    surface += warm * uState.w * smoothstep(0.68, 1.0, vFlow) * 0.55;
+    surface += warm * uState.w * smoothstep(0.68, 1.0, vFlow) * 0.6;
 
     // Listening cools the rim; processing adds a cold interference shimmer.
-    surface += cyan * uState.y * fresnel * 0.35;
-    surface += vec3(0.14, 0.20, 0.42) * uState.z * smoothstep(0.5, 1.0, vFlow) * 0.3;
+    surface += cyan * uState.y * fresnel * 0.42;
+    surface += vec3(0.14, 0.20, 0.42) * uState.z * smoothstep(0.5, 1.0, vFlow) * 0.36;
 
-    // Luminous boundary — the object's strongest read is its edge.
-    surface += mix(fuchsia, cyan, 0.35) * pow(fresnel, 1.35) * (1.05 + uState.w * 0.35);
-    surface += mix(fuchsia, cyan, 0.2) * pow(fresnel, 4.5) * 1.6;
+    // Deep translucent body: the centre recedes while the membrane edge
+    // carries the light.
+    surface *= mix(0.68, 1.0, smoothstep(0.05, 0.9, geoFresnel));
+
+    // Internal light leans toward the cursor without moving the orb.
+    vec3 pointerDir = normalize(vec3(uPointer, 0.95));
+    float pointerLight = pow(max(dot(normal, pointerDir), 0.0), 2.6);
+    surface += mix(cyan, fuchsia, 0.55) * pointerLight * uPointerStrength * 0.26;
+    surface += warm * pointerLight * uPointerStrength * 0.08;
+
+    // Short, bounded click bloom that follows the same edge geometry.
+    surface += fuchsia * uClickEnergy * pow(geoFresnel, 2.0) * 0.35;
+
+    // Luminous boundary - the object's strongest read is its edge.
+    surface += cyan * pow(geoFresnel, 2.4) * 0.24;
+    surface += mix(fuchsia, cyan, 0.35) * pow(geoFresnel, 1.35) * (1.02 + uState.w * 0.28);
+    surface += mix(fuchsia, cyan, 0.3) * pow(geoFresnel, 4.5) * 0.72;
 
     // Never a plastic specular highlight; the membrane stays translucent.
-    float alpha = mix(0.30, 0.92, pow(fresnel, 0.65)) * uFocusDim;
+    float alpha = mix(0.26, 0.94, pow(geoFresnel, 0.65)) * uFocusDim;
     alpha *= mix(0.9, 1.0, uDarkMix);
 
     gl_FragColor = vec4(surface, clamp(alpha, 0.0, 1.0));
@@ -238,7 +290,7 @@ export const ORB_INNER_VERTEX_SHADER = /* glsl */ `
       * 0.5 + 0.5;
     float push = 1.0 + turbulence * 0.04 + uState.w * 0.025;
 
-    vec3 displaced = dir * push * 0.8;
+    vec3 displaced = dir * push * 0.72;
     vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
 
     vNormalW = normalize(mat3(modelMatrix) * dir);
@@ -266,12 +318,14 @@ export const ORB_INNER_FRAGMENT_SHADER = /* glsl */ `
     vec3 violetCore = vec3(0.85, 0.30, 0.95);
     vec3 icyCore = vec3(0.45, 0.82, 1.0);
 
-    vec3 color = mix(violetCore, warmCore, smoothstep(0.35, 1.0, vFlow) * (0.45 + uState.w * 0.5));
-    color = mix(color, icyCore, uState.y * (1.0 - vFlow) * 0.55);
-    color += vec3(0.55, 0.24, 0.62) * pow(core, 3.0);
-    color = mix(color, vec3(1.0, 0.92, 0.86), pow(core, 5.0) * 0.55);
+    vec3 color = mix(violetCore, warmCore, smoothstep(0.35, 1.0, vFlow) * (0.4 + uState.w * 0.42));
+    color = mix(color, icyCore, uState.y * (1.0 - vFlow) * 0.62);
+    color += vec3(0.46, 0.18, 0.54) * pow(core, 3.0);
+    color = mix(color, vec3(0.98, 0.86, 0.82), pow(core, 5.0) * 0.26);
 
-    float alpha = (0.24 + pow(core, 1.15) * 0.7 + uState.w * 0.14) * uFocusDim;
+    // Soft, edgeless core so the nucleus reads as depth rather than a second
+    // sphere inside the membrane.
+    float alpha = (0.06 + pow(core, 1.7) * 0.44 + uState.w * 0.08) * uFocusDim;
     alpha *= mix(0.85, 1.0, uDarkMix);
 
     gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
@@ -310,6 +364,7 @@ export const ORB_ECHO_FRAGMENT_SHADER = /* glsl */ `
   uniform float uDarkMix;
   uniform float uFocusDim;
   uniform vec4 uState;
+  uniform float uClickEnergy;
 
   varying float vAngle;
   varying float vEnergy;
@@ -322,11 +377,11 @@ export const ORB_ECHO_FRAGMENT_SHADER = /* glsl */ `
     vec3 color = mix(fuchsia, cyan, 0.35 + 0.35 * sin(vAngle * 2.0 + 1.2));
     color = mix(color, warm, uState.w * vEnergy * 0.45);
 
-    float alpha = (0.10 + uState.w * 0.08 + vEnergy * 0.22)
+    float alpha = (0.13 + uState.w * 0.06 + vEnergy * 0.16 + uClickEnergy * 0.12)
       * mix(0.7, 1.0, uDarkMix)
       * uFocusDim;
 
-    gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.8));
+    gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.7));
   }
 `;
 
@@ -335,6 +390,8 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
   uniform float uPixelRatio;
   uniform vec4 uState;
   uniform float uTransition;
+  uniform vec2 uPointer;
+  uniform float uPointerStrength;
 
   attribute float aSeed;
   attribute float aLayer;
@@ -375,11 +432,13 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
 
     float target = radius * stateRadius;
     vec3 offset = rotated * target;
+    // Gentle GPU-side attraction toward the local cursor.
+    offset.xy += uPointer * uPointerStrength * 0.2 * (1.0 - aLayer * 0.3);
 
     vec4 mvPosition = modelViewMatrix * vec4(offset, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float sizeBase = mix(5.5, 11.5, aSeed);
+    float sizeBase = mix(6.0, 12.5, aSeed);
     float boost = 1.0 + uState.w * 0.35 + uState.y * 0.15;
     gl_PointSize = clamp(
       (sizeBase * boost * uPixelRatio) / max(-mvPosition.z, 1.3),
@@ -387,7 +446,7 @@ export const ORB_PARTICLE_VERTEX_SHADER = /* glsl */ `
       11.0
     );
 
-    vAlpha = (0.22 + 0.5 * (0.5 + 0.5 * sin(uTime * 1.1 + aSeed * 6.2831)))
+    vAlpha = (0.24 + 0.5 * (0.5 + 0.5 * sin(uTime * 1.1 + aSeed * 6.2831)))
       * (0.55 + uState.w * 0.35 + uState.z * 0.2);
     vTone = aSeed;
     vWarm = smoothstep(0.6, 1.0, aSeed) * uState.w;

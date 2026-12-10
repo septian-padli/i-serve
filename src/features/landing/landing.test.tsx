@@ -69,6 +69,9 @@ describe('landing copy and localization invariants', () => {
     ].map((match) => match[1]);
     expect(orbSections).toEqual(['enter', 'closing']);
     expect(enMarkup.match(/class="landing-fallback__body"/g)).toHaveLength(2);
+    // Only Section 02 is pointer-interactive; the closing orb stays ambient.
+    expect(enMarkup.match(/data-orb-interactive="true"/g)).toHaveLength(1);
+    expect(enMarkup.match(/data-orb-interactive="false"/g)).toHaveLength(1);
     // Section landmarks for the redesigned narrative.
     for (const scene of [
       'arrival',
@@ -121,8 +124,11 @@ describe('orb director and adaptive quality', () => {
     expect(director.darkMix).toBe(0);
     expect(director.focusDim).toBe(1);
     expect(director.isPaused).toBe(false);
+    expect(director.pointerX).toBe(0);
+    expect(director.pointerY).toBe(0);
+    expect(director.pointerStrength).toBe(0);
+    expect(director.clickSerial).toBe(0);
     expect(director).not.toHaveProperty('targetX');
-    expect(director).not.toHaveProperty('pointerX');
     expect(director).not.toHaveProperty('scrollProgress');
 
     for (const weights of Object.values(VOICE_STATE_WEIGHTS)) {

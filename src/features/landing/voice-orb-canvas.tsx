@@ -11,6 +11,7 @@ import {
   Mesh,
   NormalBlending,
   ShaderMaterial,
+  Vector2,
 } from 'three';
 import {
   VOICE_STATE_WEIGHTS,
@@ -48,7 +49,7 @@ function createParticleGeometry(count: number): BufferGeometry {
     const theta = goldenAngle * i;
 
     const band = i % 3;
-    const shell = 1.18 + band * 0.12 + ((i * 37) % 100) / 420;
+    const shell = 1.26 + band * 0.16 + ((i * 37) % 100) / 380;
     positions[i * 3] = Math.cos(theta) * radiusAtY * shell;
     positions[i * 3 + 1] = y * shell;
     positions[i * 3 + 2] = Math.sin(theta) * radiusAtY * shell;
@@ -73,8 +74,11 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
   const innerMeshRef = React.useRef<Mesh>(null);
   const echoMeshRef = React.useRef<Mesh>(null);
   const echoWideMeshRef = React.useRef<Mesh>(null);
+  const echoTraceMeshRef = React.useRef<Mesh>(null);
   const readySignaledRef = React.useRef(false);
   const clockRef = React.useRef(0);
+  const clickRef = React.useRef({ age: 0, energy: 0 });
+  const clickSerialRef = React.useRef(0);
 
   const particleGeometry = React.useMemo(
     () => createParticleGeometry(quality.particleCount),
@@ -94,6 +98,10 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       uTransition: { value: 0 },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
+      uPointer: { value: new Vector2(0, 0) },
+      uPointerStrength: { value: 0 },
+      uClickEnergy: { value: 0 },
+      uClickPhase: { value: 0 },
     }),
     [],
   );
@@ -115,6 +123,7 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       uTransition: { value: 0 },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
+      uClickEnergy: { value: 0 },
     }),
     [],
   );
@@ -127,6 +136,8 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       uTransition: { value: 0 },
       uDarkMix: { value: 0 },
       uFocusDim: { value: 1 },
+      uPointer: { value: new Vector2(0, 0) },
+      uPointerStrength: { value: 0 },
     }),
     [],
   );
@@ -177,10 +188,43 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       Math.min(1, clampedDelta * 4.5),
     );
 
+    // Container-local pointer and click effects. Values live in mutable refs
+    // and uniforms, never React state, and freeze when rendering is paused.
+    const click = clickRef.current;
+    if (state.clickSerial !== clickSerialRef.current) {
+      clickSerialRef.current = state.clickSerial;
+      click.age = 0;
+      click.energy = 1;
+    }
+    if (!state.isPaused) {
+      click.age += clampedDelta;
+      click.energy *= Math.exp(-clampedDelta * 2.4);
+    }
+
+    const pointerStrength = MathUtils.lerp(
+      cu.uPointerStrength.value as number,
+      state.isPaused ? 0 : state.pointerStrength,
+      Math.min(1, clampedDelta * 5),
+    );
+    const pointer = cu.uPointer.value as Vector2;
+    pointer.x = MathUtils.lerp(
+      pointer.x,
+      state.pointerX,
+      Math.min(1, clampedDelta * 9),
+    );
+    pointer.y = MathUtils.lerp(
+      pointer.y,
+      state.pointerY,
+      Math.min(1, clampedDelta * 9),
+    );
+
     cu.uTime.value = time;
     cu.uTransition.value = transition;
     cu.uDarkMix.value = dark;
     cu.uFocusDim.value = dim;
+    cu.uPointerStrength.value = pointerStrength;
+    cu.uClickEnergy.value = click.energy;
+    cu.uClickPhase.value = click.age;
 
     const iu = innerMat.uniforms;
     iu.uTime.value = time;
@@ -194,6 +238,7 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     eu.uTransition.value = transition;
     eu.uDarkMix.value = dark;
     eu.uFocusDim.value = dim;
+    eu.uClickEnergy.value = click.energy;
 
     const pu = particleMat.uniforms;
     pu.uTime.value = time;
@@ -205,6 +250,8 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
     pu.uTransition.value = transition;
     pu.uDarkMix.value = dark;
     pu.uFocusDim.value = dim;
+    pu.uPointerStrength.value = pointerStrength;
+    (pu.uPointer.value as Vector2).copy(pointer);
 
     if (groupRef.current) {
       // Stable framing: only a slow internal drift, never scroll or pointer
@@ -225,11 +272,15 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       echoWideMeshRef.current.rotation.z = -time * 0.04 - 0.6;
       echoWideMeshRef.current.rotation.x = 1.35 + Math.cos(time * 0.24) * 0.1;
     }
+    if (echoTraceMeshRef.current) {
+      echoTraceMeshRef.current.rotation.z = time * 0.022 + 1.2;
+      echoTraceMeshRef.current.rotation.x = 0.55 + Math.sin(time * 0.18) * 0.12;
+    }
   });
 
   return (
     <group ref={groupRef}>
-      <mesh>
+      <mesh renderOrder={0}>
         <sphereGeometry
           args={[1, quality.coreSegments, quality.coreSegments]}
         />
@@ -245,7 +296,7 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       </mesh>
 
       {/* Nucleus: additive internal energy visible through the shell. */}
-      <mesh ref={innerMeshRef}>
+      <mesh ref={innerMeshRef} renderOrder={1}>
         <sphereGeometry args={[1, 32, 32]} />
         <shaderMaterial
           ref={innerMatRef}
@@ -259,8 +310,8 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
       </mesh>
 
       {/* Echo rings: structural, not a decorative neon halo. */}
-      <mesh ref={echoMeshRef} rotation={[0.9, 0.12, 0.4]}>
-        <torusGeometry args={[1.3, 0.008, 8, quality.echoSegments]} />
+      <mesh ref={echoMeshRef} renderOrder={-1} rotation={[0.9, 0.12, 0.4]}>
+        <torusGeometry args={[1.42, 0.009, 8, quality.echoSegments]} />
         <shaderMaterial
           ref={echoMatRef}
           vertexShader={ORB_ECHO_VERTEX_SHADER}
@@ -271,8 +322,27 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
           blending={AdditiveBlending}
         />
       </mesh>
-      <mesh ref={echoWideMeshRef} rotation={[1.35, -0.18, -0.6]}>
-        <torusGeometry args={[1.52, 0.005, 8, quality.echoSegments]} />
+      <mesh
+        ref={echoWideMeshRef}
+        renderOrder={-1}
+        rotation={[1.35, -0.18, -0.6]}
+      >
+        <torusGeometry args={[1.78, 0.006, 8, quality.echoSegments]} />
+        <shaderMaterial
+          vertexShader={ORB_ECHO_VERTEX_SHADER}
+          fragmentShader={ORB_ECHO_FRAGMENT_SHADER}
+          uniforms={echoUniforms}
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
+      </mesh>
+      <mesh
+        ref={echoTraceMeshRef}
+        renderOrder={-1}
+        rotation={[0.55, 0.22, 1.2]}
+      >
+        <torusGeometry args={[2.08, 0.0035, 8, quality.echoSegments]} />
         <shaderMaterial
           vertexShader={ORB_ECHO_VERTEX_SHADER}
           fragmentShader={ORB_ECHO_FRAGMENT_SHADER}
@@ -283,7 +353,7 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
         />
       </mesh>
 
-      <points geometry={particleGeometry}>
+      <points geometry={particleGeometry} renderOrder={2}>
         <shaderMaterial
           ref={particleMatRef}
           vertexShader={ORB_PARTICLE_VERTEX_SHADER}
@@ -325,7 +395,7 @@ export default function VoiceOrbCanvas({
     <Canvas
       dpr={[1, quality.maxDpr]}
       frameloop={paused ? 'demand' : 'always'}
-      camera={{ position: [0, 0, 5.6], fov: 40, near: 0.1, far: 30 }}
+      camera={{ position: [0, 0, 4.35], fov: 40, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: false,

@@ -60,6 +60,8 @@ export interface SectionOrbProps {
   voiceState?: OrbVoiceState;
   isPaused: boolean;
   reducedMotion: boolean;
+  /** Enables local, fine-pointer interaction. Ambient orbs leave this off. */
+  interactive?: boolean;
 }
 
 /**
@@ -76,6 +78,7 @@ export function SectionOrb({
   voiceState = 'idle',
   isPaused,
   reducedMotion,
+  interactive = false,
 }: SectionOrbProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const directorRef = React.useRef(
@@ -161,6 +164,41 @@ export function SectionOrb({
   const showCanvas = mountWebGL && !reducedMotion && !contextLost;
   const webglActive = showCanvas && webglReady;
 
+  const applyPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || isPaused || reducedMotion) return;
+    if (event.pointerType === 'touch') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+
+    const nx = Math.max(
+      -1,
+      Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1),
+    );
+    const ny = Math.max(
+      -1,
+      Math.min(1, -(((event.clientY - rect.top) / rect.height) * 2 - 1)),
+    );
+    const director = directorRef.current;
+    director.pointerX = nx;
+    director.pointerY = ny;
+    // Strongest at the orb, fading toward the container edge.
+    director.pointerStrength = Math.max(
+      0,
+      Math.min(1, 1 - Math.hypot(nx, ny) / 1.55),
+    );
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    applyPointer(event);
+    if (!interactive || isPaused || reducedMotion) return;
+    if (event.pointerType === 'touch') return;
+    directorRef.current.clickSerial += 1;
+  };
+
+  const handlePointerLeave = () => {
+    directorRef.current.pointerStrength = 0;
+  };
+
   return (
     <div
       ref={containerRef}
@@ -169,7 +207,12 @@ export function SectionOrb({
       data-orb-voice-state={voiceState}
       data-orb-webgl={webglActive ? 'ready' : 'fallback'}
       data-orb-paused={effectivePaused ? 'true' : 'false'}
-      className="landing-orb"
+      data-orb-interactive={interactive ? 'true' : 'false'}
+      className={cn('landing-orb', interactive && 'landing-orb--interactive')}
+      onPointerMove={interactive ? applyPointer : undefined}
+      onPointerDown={interactive ? handlePointerDown : undefined}
+      onPointerLeave={interactive ? handlePointerLeave : undefined}
+      onPointerCancel={interactive ? handlePointerLeave : undefined}
     >
       <div
         className={cn(
