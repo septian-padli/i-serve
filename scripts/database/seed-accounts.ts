@@ -35,6 +35,10 @@ export async function seedLocalAccounts() {
       .where(eq(users.email, account.email))
       .limit(1);
     if (existing) {
+      await db
+        .update(users)
+        .set({ name: account.name })
+        .where(eq(users.id, existing.id));
       results.push({ email: account.email, status: 'exists' });
       continue;
     }
