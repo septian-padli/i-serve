@@ -74,7 +74,19 @@ echo "Ensuring database service is up and healthy..."
 docker compose up -d --wait db
 
 echo "Pulling target app image..."
-docker compose pull app
+pull_ok=0
+for attempt in 1 2 3; do
+  if timeout 300 docker compose pull --quiet app; then
+    pull_ok=1
+    break
+  fi
+  echo "Pull attempt ${attempt}/3 failed or timed out; retrying in 5s..." >&2
+  sleep 5
+done
+if [[ "$pull_ok" -ne 1 ]]; then
+  echo "Error: Failed to pull $NEW_IMAGE after 3 attempts" >&2
+  exit 1
+fi
 
 echo "Running Drizzle database migrations..."
 docker compose run --rm --no-deps app bun scripts/database/migrate.ts
