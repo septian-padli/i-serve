@@ -160,7 +160,7 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/history');
     await expect(
       page.getByText(
-        'Independent counts across your sessions. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
+        'Independent counts. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
         { exact: true },
       ),
     ).toBeVisible();
