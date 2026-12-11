@@ -5,16 +5,12 @@ import Link from 'next/link';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import { Plus } from 'lucide-react';
+import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
-import {
-  useScenarios,
-  useSessions,
-  useUnits,
-  type PrototypeContentStatus,
-  type PrototypeUnit,
-} from '@/features/prototype';
+import { m02Client } from '@/features/learning-content/api-client';
+import { useSessions } from '@/features/prototype';
 import {
   DataTable,
   EmptyState,
@@ -32,29 +28,80 @@ import { getLecturerCopy } from './copy';
 
 const PAGE_SIZE = 5;
 
+function unitDisplayContent(unit: UnitManagementDto) {
+  return (
+    unit.draft?.content ??
+    unit.published?.content ?? {
+      title: unit.slug,
+      summary: null,
+      objectives: [],
+      materials: { type: 'doc' as const, content: [] },
+    }
+  );
+}
+
 export function UnitManagement() {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const units = useUnits();
-  const scenarios = useScenarios();
   const sessions = useSessions();
 
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<
-    'all' | PrototypeContentStatus
+    'all' | 'draft' | 'published'
   >('all');
   const [page, setPage] = React.useState(1);
   const [viewState, setViewState] = React.useState<
     'ready' | 'loading' | 'error'
-  >('ready');
+  >('loading');
+  const [units, setUnits] = React.useState<UnitManagementDto[]>([]);
+  const [totalItems, setTotalItems] = React.useState(0);
+  const [scenarioCounts, setScenarioCounts] = React.useState<
+    Record<string, number>
+  >({});
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
-  const scenarioCountByUnit = React.useMemo(() => {
-    const map = new Map<string, number>();
-    for (const scenario of scenarios) {
-      map.set(scenario.unitSlug, (map.get(scenario.unitSlug) ?? 0) + 1);
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await m02Client.listUnits({
+          page,
+          pageSize: PAGE_SIZE,
+          sort: 'updatedAt',
+          direction: 'desc',
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: search.trim() || undefined,
+        });
+        const counts = await Promise.all(
+          res.items.map(async (u) => {
+            try {
+              const sc = await m02Client.listScenarios(u.slug, {
+                page: 1,
+                pageSize: 1,
+              });
+              return [u.slug, Number(sc.pagination.total)] as const;
+            } catch {
+              return [u.slug, 0] as const;
+            }
+          }),
+        );
+        if (cancelled) return;
+        setUnits(res.items);
+        setTotalItems(Number(res.pagination.total));
+        setScenarioCounts(Object.fromEntries(counts));
+        setViewState('ready');
+      } catch {
+        if (cancelled) return;
+        setViewState('error');
+      }
     }
-    return map;
-  }, [scenarios]);
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, search, statusFilter, reloadNonce]);
 
   const sessionCountByUnit = React.useMemo(() => {
     const map = new Map<string, number>();
@@ -64,27 +111,8 @@ export function UnitManagement() {
     return map;
   }, [sessions]);
 
-  const filteredUnits = React.useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return units.filter((unit) => {
-      if (statusFilter !== 'all' && unit.status !== statusFilter) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        unit.title.toLowerCase().includes(query) ||
-        unit.slug.toLowerCase().includes(query) ||
-        (unit.summary ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [search, statusFilter, units]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredUnits.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedUnits = React.useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredUnits.slice(start, start + PAGE_SIZE);
-  }, [filteredUnits, safePage]);
 
   const resetFilters = () => {
     setSearch('');
@@ -92,28 +120,31 @@ export function UnitManagement() {
     setPage(1);
   };
 
-  const columns = React.useMemo<DataTableColumn<PrototypeUnit>[]>(
+  const columns = React.useMemo<DataTableColumn<UnitManagementDto>[]>(
     () => [
       {
         id: 'unit',
         header: copy.learning.columns.unit,
         isRowHeader: true,
-        cell: (unit) => (
-          <div className="space-y-1">
-            <Link
-              href={localeHref(`/admin/learning/${unit.slug}`, locale)}
-              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
-            >
-              {unit.title}
-            </Link>
-            <p className="text-xs text-muted-foreground">{unit.slug}</p>
-            {unit.summary ? (
-              <p className="line-clamp-2 max-w-md text-xs leading-relaxed text-muted-foreground">
-                {unit.summary}
-              </p>
-            ) : null}
-          </div>
-        ),
+        cell: (unit) => {
+          const content = unitDisplayContent(unit);
+          return (
+            <div className="space-y-1">
+              <Link
+                href={localeHref(`/admin/learning/${unit.slug}`, locale)}
+                className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
+              >
+                {content.title}
+              </Link>
+              <p className="text-xs text-muted-foreground">{unit.slug}</p>
+              {content.summary ? (
+                <p className="line-clamp-2 max-w-md text-xs leading-relaxed text-muted-foreground">
+                  {content.summary}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         id: 'status',
@@ -124,7 +155,7 @@ export function UnitManagement() {
         id: 'scenarios',
         header: copy.learning.columns.scenarios,
         align: 'right',
-        cell: (unit) => scenarioCountByUnit.get(unit.slug) ?? 0,
+        cell: (unit) => scenarioCounts[unit.slug] ?? 0,
       },
       {
         id: 'sessions',
@@ -154,13 +185,14 @@ export function UnitManagement() {
         ),
       },
     ],
-    [copy.learning, locale, scenarioCountByUnit, sessionCountByUnit],
+    [copy.learning, locale, scenarioCounts, sessionCountByUnit],
   );
 
   const hasActiveFilters = search.trim().length > 0 || statusFilter !== 'all';
 
-  const renderUnitCard = (unit: PrototypeUnit) => {
-    const scenarioCount = scenarioCountByUnit.get(unit.slug) ?? 0;
+  const renderUnitCard = (unit: UnitManagementDto) => {
+    const content = unitDisplayContent(unit);
+    const scenarioCount = scenarioCounts[unit.slug] ?? 0;
     const sessionCount = sessionCountByUnit.get(unit.slug) ?? 0;
     return (
       <article className={cn(cardVariants(), 'p-4')}>
@@ -170,7 +202,7 @@ export function UnitManagement() {
               href={localeHref(`/admin/learning/${unit.slug}`, locale)}
               className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {unit.title}
+              {content.title}
             </Link>
             <p className="break-words text-xs text-muted-foreground">
               {unit.slug}
@@ -183,9 +215,9 @@ export function UnitManagement() {
           />
         </div>
 
-        {unit.summary ? (
+        {content.summary ? (
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-            {unit.summary}
+            {content.summary}
           </p>
         ) : null}
 
@@ -267,13 +299,9 @@ export function UnitManagement() {
                 label: locale === 'id' ? 'Terbit' : 'Published',
               },
               { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
-              {
-                value: 'disabled',
-                label: locale === 'id' ? 'Nonaktif' : 'Disabled',
-              },
             ],
             onChange: (value) => {
-              setStatusFilter(value as 'all' | PrototypeContentStatus);
+              setStatusFilter(value as 'all' | 'draft' | 'published');
               setPage(1);
             },
           },
@@ -286,7 +314,7 @@ export function UnitManagement() {
         <div className="space-y-4">
           <DataTable
             columns={columns}
-            rows={pagedUnits}
+            rows={units}
             getRowKey={(unit) => unit.slug}
             caption={copy.learning.tableCaption}
             state={viewState}
@@ -298,7 +326,10 @@ export function UnitManagement() {
               <ErrorState
                 title={copy.learning.errorTitle}
                 description={copy.learning.errorDescription}
-                onRetry={() => setViewState('ready')}
+                onRetry={() => {
+                  setViewState('loading');
+                  setReloadNonce((n) => n + 1);
+                }}
                 retryLabel={locale === 'id' ? 'Coba lagi' : 'Try again'}
               />
             }
@@ -335,12 +366,12 @@ export function UnitManagement() {
             }
           />
 
-          {viewState === 'ready' && filteredUnits.length > 0 ? (
+          {viewState === 'ready' && totalItems > 0 ? (
             <Pagination
               mode="offset"
               page={safePage}
               totalPages={totalPages}
-              totalItems={filteredUnits.length}
+              totalItems={totalItems}
               onPageChange={setPage}
               locale={locale}
             />

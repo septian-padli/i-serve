@@ -37,7 +37,7 @@ async function signInAsLecturer(page: Page): Promise<void> {
 }
 
 test.describe.serial('Lecturer content and configuration journeys', () => {
-  test('creates a draft unit, blocks publication until material exists, then publishes it', async ({
+  test('creates a draft unit, blocks publication until objective exists, then publishes it', async ({
     page,
   }) => {
     await signInAsLecturer(page);
@@ -46,10 +46,6 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page.goto('/admin/learning/create');
     await page.getByRole('textbox', { name: 'Unit title' }).fill('QA Unit');
     await page.getByRole('textbox', { name: 'Unit slug' }).fill(slug);
-    await page.getByRole('button', { name: 'Add objective' }).click();
-    await page
-      .getByRole('textbox', { name: 'Enter an objective statement...' })
-      .fill('Handle guest requests politely.');
     await page.getByRole('button', { name: 'Create draft' }).click();
     await expect(page).toHaveURL(
       new RegExp(`/admin/learning/${slug}(\\?locale=en)?$`),
@@ -61,14 +57,16 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       page.getByText('Blocked by readiness requirements', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Add learning material content before publishing this unit.',
-        {
-          exact: true,
-        },
-      ),
+      page.getByText('At least one unit objective is required', {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+
+    await page
+      .getByRole('textbox', { name: 'Enter an objective statement...' })
+      .fill('Handle guest requests politely.');
+    await page.getByRole('button', { name: 'Add objective' }).click();
 
     const editor = page.locator('[contenteditable="true"]').first();
     await editor.fill('Synthetic unit material typed during the QA journey.');
@@ -86,9 +84,6 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .click();
     await expect(
       page.getByText('Status updated.', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Locked outside draft state', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('Published', { exact: true }).first(),
@@ -133,6 +128,10 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page
       .getByRole('textbox', { name: 'Scenario context' })
       .fill('Synthetic scenario context for the QA configuration journey.');
+    await page
+      .getByRole('textbox', { name: 'Enter a scenario objective...' })
+      .fill('Confirm reservation details politely.');
+    await page.getByRole('button', { name: 'Add objective' }).click();
     await page.getByRole('button', { name: 'Create draft' }).click();
     await expect(page).toHaveURL(
       new RegExp(
@@ -141,16 +140,10 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     );
 
     const activitySwitch = page.getByRole('switch', { name: 'AI Activity' });
-    await activitySwitch.click();
-    await expect(
-      page.getByText(
-        'At least 5 distinct eligible questions are required before enabling AI Activity.',
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(activitySwitch).toBeDisabled();
     await expect(activitySwitch).not.toBeChecked();
 
-    await page.getByRole('tab', { name: 'AI Activity' }).click();
+    await page.getByRole('tab', { name: /AI Activity/ }).click();
     for (let index = 1; index <= 5; index += 1) {
       await page
         .locator('#act-new-question')
@@ -162,14 +155,42 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         .locator('#act-new-points')
         .fill(`point ${index}a\npoint ${index}b`);
       await page.getByRole('button', { name: 'Add question to bank' }).click();
+      await expect(
+        page.getByText(`${index} / 5`, { exact: true }).first(),
+      ).toBeVisible();
     }
-    await expect(
-      page.getByText('5 / 5', { exact: true }).first(),
-    ).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Vocab Focus' }).click();
+    for (let index = 0; index < 5; index += 1) {
+      const ttsBtn = page
+        .getByRole('button', { name: 'Generate TTS' })
+        .nth(index);
+      await expect(ttsBtn).toBeEnabled();
+      await ttsBtn.click();
+      const approveBtn = page
+        .getByRole('button', { name: 'Approve Audio' })
+        .first();
+      await expect(approveBtn).toBeVisible();
+      await expect(approveBtn).toBeEnabled();
+      await approveBtn.click();
+      await expect(page.getByText('Reviewed', { exact: true })).toHaveCount(
+        index + 1,
+      );
+    }
+
+    const actPublish = page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: 'Publish' });
+    await expect(actPublish).toBeEnabled();
+    await actPublish.click();
+    await expect(actPublish).toBeHidden();
+
+    await page.getByRole('tab', { name: /Vocab Focus/ }).click();
     await page.locator('#vocab-new-text').fill('complimentary appetizer');
     await page.getByRole('button', { name: 'Add to vocabulary pool' }).click();
+    const vocabPublish = page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: 'Publish' });
+    await expect(vocabPublish).toBeVisible();
     const vocabValues = await page
       .locator('main input')
       .evaluateAll((inputs) =>
@@ -178,8 +199,11 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         ),
       );
     expect(vocabValues).toContain('complimentary appetizer');
+    await expect(vocabPublish).toBeEnabled();
+    await vocabPublish.click();
+    await expect(vocabPublish).toBeHidden();
 
-    await page.getByRole('tab', { name: 'AI Conversation' }).click();
+    await page.getByRole('tab', { name: /AI Conversation/ }).click();
     await page
       .getByRole('textbox', { name: 'Virtual Guest label' })
       .fill('Virtual Guest (QA)');
@@ -189,12 +213,25 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page
       .getByRole('textbox', { name: 'Communicative meaning and purpose' })
       .fill('Confirm a reservation and clarify guest needs.');
-    await page.getByRole('button', { name: 'Save draft' }).click();
-    await expect(
-      page.getByText('Changes saved.', { exact: true }),
-    ).toBeVisible();
+    await page.getByRole('textbox', { name: 'Fact key' }).fill('restaurant');
+    await page
+      .getByRole('textbox', { name: 'Value' })
+      .fill('The Horizon Dining Room');
+    await page.getByRole('button', { name: 'Add fact' }).click();
+    await page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: 'Save draft' })
+      .click();
+    const convPublish = page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: 'Publish' });
+    await expect(convPublish).toBeVisible();
+    await expect(convPublish).toBeEnabled();
+    await convPublish.click();
+    await expect(convPublish).toBeHidden();
 
     await page.getByRole('tab', { name: 'Overview and availability' }).click();
+    await expect(activitySwitch).toBeEnabled();
     await activitySwitch.click();
     await expect(activitySwitch).toBeChecked();
     await page.getByRole('switch', { name: 'Vocab Focus' }).click();
@@ -208,8 +245,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByText('Ready to publish', { exact: true }).first(),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('button', { name: 'Publish' }).first().click();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Confirm' })
@@ -218,7 +254,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       page.getByText('Status updated.', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText('Locked outside draft state', { exact: true }),
+      page.getByText('Published', { exact: true }).first(),
     ).toBeVisible();
   });
 

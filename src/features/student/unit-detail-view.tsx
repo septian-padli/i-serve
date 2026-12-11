@@ -3,9 +3,12 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, History, Layers } from 'lucide-react';
+import type { UnitPublic } from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
 import {
   EmptyState,
+  ErrorState,
+  LoadingState,
   PageHeader,
   RichTextContent,
   SectionHeader,
@@ -24,30 +27,27 @@ import {
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
-  toUnitPublic,
-  usePrototype,
-  type PrototypeSession,
-} from '@/features/prototype';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
+import { usePrototype, type PrototypeSession } from '@/features/prototype';
 import { getStudentUiCopy } from './student-copy';
 import {
   activityHref,
-  findPublishedScenariosForUnit,
-  findPublishedUnit,
-  getActivityAvailability,
   getOwnSessions,
   summarizeSessions,
 } from './student-helpers';
 
-type PrototypeActivityType = PrototypeSession['activityType'];
+type ActivityType = PrototypeSession['activityType'];
 
-const ACTIVITY_ORDER: readonly PrototypeActivityType[] = [
+const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
   'activity',
   'vocab_focus',
 ];
 
 const ACTIVITY_CARD_TONE: Record<
-  PrototypeActivityType,
+  ActivityType,
   NonNullable<CardProps['tone']>
 > = {
   conversation: 'conversation',
@@ -55,19 +55,66 @@ const ACTIVITY_CARD_TONE: Record<
   vocab_focus: 'vocab-focus',
 };
 
-const ACTIVITY_ICON_INK: Record<PrototypeActivityType, string> = {
+const ACTIVITY_ICON_INK: Record<ActivityType, string> = {
   conversation: 'text-[var(--activity-conversation-ink)]',
   activity: 'text-[var(--activity-ai-ink)]',
   vocab_focus: 'text-[var(--activity-vocab-ink)]',
 };
 
-export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
+export function UnitDetailView({
+  unitSlug,
+  initialUnit,
+}: {
+  unitSlug: string;
+  initialUnit?: UnitPublic | null;
+}) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const { state } = usePrototype();
   const scenariosHeadingId = React.useId();
 
-  const unit = findPublishedUnit(state.units, unitSlug);
+  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
+    initialUnit ?? null,
+  );
+  const [status, setStatus] = React.useState<
+    'loading' | 'ready' | 'not_found' | 'error'
+  >(
+    initialUnit === undefined
+      ? 'loading'
+      : initialUnit === null
+        ? 'not_found'
+        : 'ready',
+  );
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const fetched = await m02Client.getPublicUnit(unitSlug);
+        if (cancelled) return;
+        setPublicUnit(fetched);
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setPublicUnit(null);
+          setStatus('not_found');
+        } else {
+          setStatus('error');
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [unitSlug, reloadNonce, initialUnit]);
 
   const unitSessions = React.useMemo(
     () =>
@@ -81,7 +128,27 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
     [unitSessions],
   );
 
-  if (!unit) {
+  if (status === 'loading') {
+    return (
+      <div className="space-y-6">
+        <LoadingState label={copy.nav.learning} />
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="space-y-6">
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      </div>
+    );
+  }
+
+  if (status === 'not_found' || !publicUnit) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -114,12 +181,6 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
     );
   }
 
-  const publicUnit = toUnitPublic(unit, state.scenarios);
-  const publishedScenarios = findPublishedScenariosForUnit(
-    state.scenarios,
-    unit.slug,
-  );
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -147,7 +208,7 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
               aria-hidden="true"
             />
             <span>
-              {copy.learning.unitScenariosCount(publishedScenarios.length)}
+              {copy.learning.unitScenariosCount(publicUnit.scenarios.length)}
             </span>
           </span>
           <span aria-hidden="true">·</span>
@@ -218,6 +279,9 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
             <div className="max-w-prose">
               <RichTextContent
                 document={publicUnit.materials}
+                resolveAssetUrl={(assetId) =>
+                  `/api/v1/assets/${assetId}/mock-content`
+                }
                 baseHeadingLevel={3}
                 locale={locale}
               />
@@ -234,12 +298,14 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
           divider
           badge={
             <Badge variant="neutral">
-              <span className="tabular-nums">{publishedScenarios.length}</span>
+              <span className="tabular-nums">
+                {publicUnit.scenarios.length}
+              </span>
             </Badge>
           }
         />
 
-        {publishedScenarios.length === 0 ? (
+        {publicUnit.scenarios.length === 0 ? (
           <EmptyState
             title={copy.unitDetail.noScenariosTitle}
             description={copy.unitDetail.noScenariosDescription}
@@ -253,11 +319,13 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
           />
         ) : (
           <div className="space-y-5">
-            {publishedScenarios.map((scenario) => {
+            {publicUnit.scenarios.map((scenario) => {
               const availableActivities = ACTIVITY_ORDER.filter(
                 (activityType) =>
                   Boolean(
-                    getActivityAvailability(scenario, activityType)?.available,
+                    scenario.activities.find(
+                      (activity) => activity.activityType === activityType,
+                    )?.available,
                   ),
               );
 
@@ -282,17 +350,6 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
                   </CardHeader>
 
                   <CardContent className="space-y-5">
-                    {scenario.context ? (
-                      <div className="space-y-1 rounded-r-lg border-l-2 border-secondary bg-secondary-subtle/60 px-4 py-3">
-                        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-secondary">
-                          {copy.unitDetail.scenarioBriefLabel}
-                        </p>
-                        <p className="text-sm leading-relaxed text-foreground sm:text-base">
-                          {scenario.context}
-                        </p>
-                      </div>
-                    ) : null}
-
                     <div className="space-y-3">
                       <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                         {copy.unitDetail.practiceHeading}
@@ -307,7 +364,7 @@ export function UnitDetailView({ unitSlug }: { unitSlug: string }) {
                           {availableActivities.map((activityType) => {
                             const href = localeHref(
                               activityHref(
-                                unit.slug,
+                                publicUnit.slug,
                                 scenario.slug,
                                 activityType,
                               ),

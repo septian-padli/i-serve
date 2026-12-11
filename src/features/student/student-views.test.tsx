@@ -10,7 +10,11 @@ import {
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { StudentProtectedDashboard } from '@/features/application/student-protected-dashboard';
 import { StudentDashboard } from '@/features/dashboard';
-import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from '@/features/prototype';
+import {
+  PROTOTYPE_FIXTURES,
+  PROTOTYPE_SLUGS,
+  toUnitPublic,
+} from '@/features/prototype';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
@@ -177,7 +181,14 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(home).toContain('Student Test');
       expect(home).toContain('Telephone Courtesy');
 
-      const catalog = renderWithStudentShell(<LearningCatalog />, locale);
+      const publishedUnits = PROTOTYPE_FIXTURES.units
+        .filter((u) => u.status === 'published')
+        .map((u) => toUnitPublic(u, PROTOTYPE_FIXTURES.scenarios));
+
+      const catalog = renderWithStudentShell(
+        <LearningCatalog initialUnits={publishedUnits} />,
+        locale,
+      );
       expect(catalog).toContain('Telephone Courtesy');
       expect(catalog).toContain('Menu Talk');
       expect(catalog).not.toContain(
@@ -190,7 +201,12 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(catalog).not.toContain('Page 1 of 1');
 
       const unitOk = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          initialUnit={publishedUnits.find(
+            (u) => u.slug === PROTOTYPE_SLUGS.units.telephoneCourtesy,
+          )}
+        />,
         locale,
       );
       expect(unitOk).toContain('Taking a Reservation by Phone');
@@ -208,14 +224,22 @@ describe('student routes SSR rendering and boundaries', () => {
       );
 
       const unitMenu = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.menuTalk} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.units.menuTalk}
+          initialUnit={publishedUnits.find(
+            (u) => u.slug === PROTOTYPE_SLUGS.units.menuTalk,
+          )}
+        />,
         locale,
       );
       expect(unitMenu).not.toContain('Taking a Food Order');
       expect(unitMenu).not.toContain('Room Service Requests');
 
       const unitMissing = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.invalid.unit} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.invalid.unit}
+          initialUnit={null}
+        />,
         locale,
       );
       expect(unitMissing).toContain(
@@ -297,9 +321,16 @@ describe('student routes SSR rendering and boundaries', () => {
         !name.endsWith('.test.ts') &&
         !name.endsWith('.test.tsx'),
     );
+    const m02WiredFiles = new Set([
+      'learning-catalog.tsx',
+      'unit-detail-view.tsx',
+    ]);
     for (const file of files) {
       const source = readFileSync(join(sourceDir, file), 'utf8');
       for (const pattern of forbidden) {
+        if (m02WiredFiles.has(file) && pattern.source === '\\/api\\/v1\\/') {
+          continue;
+        }
         expect(
           pattern.test(source),
           `${file} matched forbidden pattern ${String(pattern)}`,

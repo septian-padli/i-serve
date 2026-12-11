@@ -3,13 +3,13 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
+import type { Material, Objective } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
-  usePrototypeActions,
-  useUnits,
-  type PrototypeObjective,
-} from '@/features/prototype';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import {
   ConfirmDialog,
   PageHeader,
@@ -34,14 +34,12 @@ export function UnitCreate() {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const units = useUnits();
-  const actions = usePrototypeActions();
 
   const [title, setTitle] = React.useState('');
   const [slug, setSlug] = React.useState('');
   const [slugEdited, setSlugEdited] = React.useState(false);
   const [summary, setSummary] = React.useState('');
-  const [objectives, setObjectives] = React.useState<PrototypeObjective[]>([]);
+  const [objectives, setObjectives] = React.useState<Objective[]>([]);
   const [newObjective, setNewObjective] = React.useState('');
   const [material, setMaterial] = React.useState<RichTextDocument>(() =>
     createEmptyMaterialDocument(),
@@ -50,6 +48,7 @@ export function UnitCreate() {
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
@@ -108,30 +107,27 @@ export function UnitCreate() {
     router.push(localeHref('/admin/learning', locale));
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
     const titleMissing = trimmedTitle.length === 0;
-    const slugInvalid = !isValidContentSlug(trimmedSlug);
-    const slugInUse =
-      !slugInvalid && units.some((unit) => unit.slug === trimmedSlug);
+    const slugInvalid =
+      trimmedSlug.length > 0 && !isValidContentSlug(trimmedSlug);
 
     if (titleMissing) {
       setTitleError(copy.unitCreate.validationTitleRequired);
     }
     if (slugInvalid) {
       setSlugError(copy.unitCreate.validationSlugInvalid);
-    } else if (slugInUse) {
-      setSlugError(copy.unitCreate.validationSlugInUse);
     }
     if (titleMissing) {
       titleRef.current?.focus();
       return;
     }
-    if (slugInvalid || slugInUse) {
+    if (slugInvalid) {
       slugRef.current?.focus();
       return;
     }
@@ -140,28 +136,30 @@ export function UnitCreate() {
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0);
 
-    const outcome = actions.createUnitDraft({
-      slug: trimmedSlug,
-      title: trimmedTitle,
-      summary: summary.trim() ? summary.trim() : null,
-      objectives: cleanedObjectives,
-      material,
-    });
-
-    if (!outcome.ok) {
-      if (outcome.reason === 'slug_in_use') {
-        setSlugError(copy.unitCreate.validationSlugInUse);
-      } else if (outcome.reason === 'invalid_slug') {
-        setSlugError(copy.unitCreate.validationSlugInvalid);
+    setSubmitting(true);
+    try {
+      const { data: created } = await m02Client.createUnit({
+        ...(trimmedSlug ? { slug: trimmedSlug } : {}),
+        title: trimmedTitle,
+        summary: summary.trim() ? summary.trim() : null,
+        objectives: cleanedObjectives,
+        materials: material as Material,
+      });
+      router.push(localeHref(`/admin/learning/${created.slug}`, locale));
+    } catch (err) {
+      if (err instanceof ApiProblemError) {
+        if (err.code === 'SLUG_CONFLICT') {
+          setSlugError(copy.unitCreate.validationSlugInUse);
+          slugRef.current?.focus();
+        } else {
+          setSubmitError(`${copy.common.errorPrefix}: ${err.message}`);
+        }
       } else {
-        setSubmitError(
-          `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
-        );
+        setSubmitError(`${copy.common.errorPrefix}: unexpected error`);
       }
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    router.push(localeHref(`/admin/learning/${trimmedSlug}`, locale));
   };
 
   return (
@@ -207,8 +205,6 @@ export function UnitCreate() {
             <FormField
               id="unit-create-slug"
               label={copy.unitCreate.slugLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
               description={copy.unitCreate.slugDescription}
               error={slugError}
             >
@@ -317,6 +313,9 @@ export function UnitCreate() {
               setMaterial(next);
               setIsDirty(true);
             }}
+            resolveAssetUrl={(assetId) =>
+              `/api/v1/assets/${assetId}/mock-content`
+            }
             locale={locale}
           />
         </SectionCard>
@@ -330,7 +329,11 @@ export function UnitCreate() {
           >
             {copy.common.cancel}
           </Button>
-          <Button type="submit" className="w-full sm:w-auto">
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="w-full sm:w-auto"
+          >
             {copy.common.createDraft}
           </Button>
         </div>
