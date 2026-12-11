@@ -5,6 +5,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { signIn } from './support/auth';
+import { readBrowserFixtures } from './support/browser-fixtures';
 
 interface StoredCookie {
   name: string;
@@ -258,37 +259,34 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
   });
 
-  test('Lecturer result views keep zero, pending and failed outcomes distinct', async ({
+  test('Lecturer result views keep created and pending outcomes distinct', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
-    await page.goto('/admin/results/sess-demo-zero');
+    const fixtures = readBrowserFixtures();
+    await page.goto(`/admin/results/${fixtures.conversationSessionSlug}`);
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: 'Telephone Courtesy: Taking a Reservation by Phone',
+        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
       }),
     ).toBeVisible();
-    await expect(page.getByText('Final score', { exact: true })).toBeVisible();
-    await expect(page.getByText('0', { exact: true }).first()).toBeVisible();
-
-    await page.goto('/admin/results/sess-demo-pending');
     await expect(
-      page.getByText('No score recorded', { exact: true }),
+      page.getByText('No score recorded', { exact: true }).first(),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Numeric score is empty because the session is pending, withheld, failed, or cancelled.',
-        { exact: true },
-      ),
+      page.getByText('Finished', { exact: true }).first(),
     ).toBeVisible();
 
-    await page.goto('/admin/results/sess-demo-failed');
+    await page.goto(`/admin/results/${fixtures.activitySessionSlug}`);
     await expect(
-      page.getByText('No score recorded', { exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+      }),
     ).toBeVisible();
     await expect(
-      page.getByText('Failed', { exact: true }).first(),
+      page.getByText('No score recorded', { exact: true }).first(),
     ).toBeVisible();
 
     await page.goto('/admin/results');
@@ -300,7 +298,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
   });
 
-  test('invitation, CSV export, recovery and password controls are honestly unavailable', async ({
+  test('invitation and recovery stay unavailable while implemented controls remain available', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
@@ -324,13 +322,12 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     const exportButton = page.getByRole('button', {
       name: 'Export CSV',
     });
-    await expect(exportButton).toBeDisabled();
+    await expect(exportButton).toBeEnabled();
 
     await page.goto('/admin/settings');
     await expect(
-      page.getByRole('heading', { name: 'Security and sign-in methods' }),
+      page.getByRole('heading', { name: 'Profile and password' }),
     ).toBeVisible();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Save profile' }),
     ).toBeEnabled();

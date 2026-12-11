@@ -135,7 +135,7 @@ test.describe.serial('UI refinement contracts', () => {
     const localizedName = page.locator('dl dd').first();
     await expect(localizedName).toHaveText('QA Updated Name');
     const localizedField = page.getByRole('textbox', {
-      name: DISPLAY_NAME_FIELD,
+      name: /Display name|Nama tampilan/,
     });
     await localizedField.fill(STUDENT_NAME);
     await page
@@ -153,7 +153,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
-  test('Practice finish and exit dialogs focus Cancel and Enter does not finish', async ({
+  test('Practice exit dialog focuses Stay and Enter does not leave', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -161,32 +161,8 @@ test.describe.serial('UI refinement contracts', () => {
     await page
       .getByRole('button', { name: 'Start 5-question Activity', exact: true })
       .click();
-    const finishEarly = page.getByRole('button', {
-      name: 'End session early',
-      exact: true,
-    });
-    await finishEarly.click();
-    const finishDialog = page.getByRole('dialog');
     await expect(
-      finishDialog.getByRole('heading', {
-        name: 'End AI Activity before all 5 answers?',
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      finishDialog.getByRole('button', {
-        name: 'Keep practicing',
-        exact: true,
-      }),
-    ).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(finishDialog).toBeHidden();
-    await expect(
-      page.getByText('Activity ended early (manual finish)', { exact: true }),
-    ).toHaveCount(0);
-    await expect(finishEarly).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Record answer', exact: true }),
+      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
     ).toBeVisible();
 
     await page
@@ -209,7 +185,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(exitDialog).toBeHidden();
     await expect(page).toHaveURL(/\/activity(\?|$)/);
     await expect(
-      page.getByRole('button', { name: 'Record answer', exact: true }),
+      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
     ).toBeVisible();
   });
 

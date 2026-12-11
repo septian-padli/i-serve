@@ -99,7 +99,11 @@ test.describe.serial('Student authentication journey', () => {
     await expect(
       page.getByRole('dialog', { name: /account controls/i }),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: /settings/i })).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog', { name: /account controls/i })
+        .getByRole('link', { name: /settings/i }),
+    ).toBeVisible();
 
     const signOutButton = page.getByRole('button', {
       name: 'Sign out',

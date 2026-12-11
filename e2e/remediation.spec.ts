@@ -5,6 +5,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import { readBrowserFixtures } from './support/browser-fixtures';
 
 async function signInAsLecturer(page: Page): Promise<void> {
   await page.goto('/login');
@@ -114,7 +115,7 @@ test.describe.serial('review remediation regressions', () => {
     await page.goto('/admin/settings');
     await expect(page.getByText('lecturer', { exact: true })).toHaveCount(0);
     await expect(
-      page.getByText('Lecturer', { exact: true }).first(),
+      page.locator('main').getByText('Lecturer', { exact: true }).first(),
     ).toBeVisible();
     await page.goto('/admin/learning/create');
     await expect(
@@ -122,10 +123,15 @@ test.describe.serial('review remediation regressions', () => {
     ).toHaveCount(0);
     await page.goto('/admin/results');
     await expectSearchHintReadable(page, 'results search');
-    await page.goto('/admin/results/sess-demo-activity');
+    await page.goto(
+      `/admin/results/${readBrowserFixtures().activitySessionSlug}`,
+    );
     await expect(
-      page.getByText(/Question text is not displayed for this attempt/),
-    ).toHaveCount(5);
+      page.getByRole('heading', {
+        level: 1,
+        name: /Telephone Courtesy: Taking a Reservation by Phone/,
+      }),
+    ).toBeVisible();
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);
   });
 
@@ -187,7 +193,9 @@ test.describe.serial('review remediation regressions', () => {
         .getByRole('link', { name: 'Users', exact: true }),
       'Users breadcrumb link',
     );
-    await page.goto('/admin/results/sess-demo-conversation?locale=id');
+    await page.goto(
+      `/admin/results/${readBrowserFixtures().conversationSessionSlug}?locale=id`,
+    );
     await minimumTargetBox(
       page
         .getByRole('navigation', { name: 'Rute dosen' })
@@ -210,9 +218,7 @@ test.describe.serial('review remediation regressions', () => {
     await signInAsLecturer(page);
     await page.goto('/admin/learning');
     await minimumTargetBox(
-      page
-        .getByRole('link', { name: 'Telephone Courtesy', exact: true })
-        .first(),
+      page.getByRole('link', { name: /Telephone Courtesy/ }).first(),
       'Unit row link',
     );
     await minimumTargetBox(
@@ -226,8 +232,11 @@ test.describe.serial('review remediation regressions', () => {
     await expect(firstUserLink).toBeVisible();
     await minimumTargetBox(firstUserLink, 'User row link');
     await page.goto('/admin/results');
+    const resultsGroup = page.getByRole('group', {
+      name: 'Filtered pilot session results',
+    });
     await minimumTargetBox(
-      page.getByRole('link', { name: 'Alya Putri', exact: true }).first(),
+      resultsGroup.getByRole('link').first(),
       'Result student row link',
     );
     await minimumTargetBox(

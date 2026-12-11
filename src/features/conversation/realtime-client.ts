@@ -1,12 +1,12 @@
 'use client';
 
-import {
-  serverEventSchema,
-  type ClientEvent,
-  type ConnectionTicket,
-  type ConversationProgress,
-  type ServerEvent,
-  type SessionStatus,
+import { serverEventSchema } from '@/contracts/dto/realtime';
+import type {
+  ClientEvent,
+  ConnectionTicket,
+  ConversationProgress,
+  ServerEvent,
+  SessionStatus,
 } from '@/contracts/dto';
 
 export type ObjectiveProgressItem = NonNullable<

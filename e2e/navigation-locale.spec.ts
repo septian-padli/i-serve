@@ -14,7 +14,6 @@ import {
   assertNoHorizontalOverflow,
   assertPageStructure,
   captureNavLinks,
-  localeSwitchHref,
   type NavLink,
 } from './support/ui';
 import { deleteAuthUser } from './support/db';
@@ -80,33 +79,24 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expectDestinations(page, links);
   });
 
-  test('Locale switch keeps the Student pathname and every query value', async ({
+  test('Settings persists the Student locale and document language', async ({
     page,
   }) => {
     await page.context().addCookies(requireStudentCookies());
-    await page.goto('/app/history?locale=en&view=compact');
+    await page.goto('/app/settings?locale=en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page
-      .getByRole('button', { name: /account and language controls/i })
+      .getByRole('button', { name: 'Bahasa Indonesia (ID)', exact: true })
       .click();
-    const toIndonesian = localeSwitchHref(page, 'id');
-    await expect(toIndonesian).toHaveAttribute(
-      'href',
-      '/app/history?locale=id&view=compact',
-    );
-    await toIndonesian.click();
-    await expect(page).toHaveURL(/\/app\/history\?locale=id&view=compact$/);
+    await expect(page).toHaveURL(/\/app\/settings\?locale=id$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Riwayat Pembelajaran' }),
+      page.getByRole('heading', { level: 1, name: 'Pengaturan Akun' }),
     ).toBeVisible();
     await page
-      .getByRole('button', { name: /kontrol akun dan bahasa/i })
+      .getByRole('button', { name: 'English (EN)', exact: true })
       .click();
-    await expect(localeSwitchHref(page, 'en')).toHaveAttribute(
-      'href',
-      '/app/history?locale=en&view=compact',
-    );
+    await expect(page).toHaveURL(/\/app\/settings\?locale=en$/);
   });
 
   test('Reset link locale switch preserves the opaque token', async ({
@@ -114,13 +104,11 @@ test.describe.serial('navigation, locale and page composition', () => {
   }) => {
     const token = 'b'.repeat(40);
     await page.goto(`/reset-password?locale=en&token=${token}`);
-    const toIndonesian = localeSwitchHref(page, 'id');
-    await expect(toIndonesian).toHaveAttribute(
-      'href',
-      `/reset-password?locale=id&token=${token}`,
+    await page.getByRole('combobox', { name: 'Interface language' }).click();
+    await page.getByRole('option', { name: 'Bahasa Indonesia' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/reset-password\\?locale=id&token=${token}$`),
     );
-    await toIndonesian.click();
-    await expect(page).toHaveURL(new RegExp(`token=${token}$`));
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
   });
 
@@ -192,6 +180,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     expect(links.map((link) => link.name)).toEqual([
       'Dashboard',
       'Learning',
+      'Banners',
       'Users',
       'Results',
       'Settings',
@@ -199,6 +188,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     expect(links.map((link) => link.href)).toEqual([
       '/admin',
       '/admin/learning',
+      '/admin/banners',
       '/admin/users',
       '/admin/results',
       '/admin/settings',
@@ -249,7 +239,7 @@ test.describe.serial('navigation, locale and page composition', () => {
 
     await page.getByRole('link', { name: 'Back to units' }).click();
     await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
-    const row = page.getByRole('row', { name: /Nav Draft Unit/ });
+    const row = page.getByRole('row', { name: new RegExp(slug) });
     await expect(row).toBeVisible();
     await row.getByRole('link', { name: 'Manage unit' }).click();
     await expect(page).toHaveURL(
@@ -274,7 +264,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     await page.goto('/admin/learning');
     await expect(
-      page.getByRole('row', { name: /Nav Draft Unit/ }),
+      page.getByRole('row', { name: new RegExp(slug) }),
     ).toBeVisible();
   });
 
@@ -291,7 +281,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     await page
       .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
       .click();
-    await page.getByRole('button', { name: 'Resume listening' }).click();
+    await page.getByRole('button', { name: 'Student turn' }).click();
     await page.getByRole('button', { name: 'Finish conversation' }).click();
     await expect(
       page.getByText('Post-session assessment pending', { exact: true }),
@@ -302,7 +292,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     });
     const recordHref = await recordLink.getAttribute('href');
     expect(recordHref).toMatch(
-      /^\/app\/history\/sess-local-conversation-\d+\?locale=en$/,
+      /^\/app\/history\/ses-[A-Za-z0-9_-]+\?locale=en$/,
     );
 
     await recordLink.click();
@@ -327,10 +317,10 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBe(true);
 
     await page.reload();
-    await expect(page.locator(`a[href="${recordHref}"]`)).toHaveCount(0);
-    expect(
-      await page.locator('a[href^="/app/history/sess-demo-"]').count(),
-    ).toBeGreaterThan(0);
+    // Practice sessions persist in the database, so the record survives reload.
+    await expect(
+      page.locator(`a[href="${recordHref}"]:visible`).first(),
+    ).toBeVisible();
 
     await signOut(page);
     const secondEmail = uniqueStudentEmail();

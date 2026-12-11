@@ -1,4 +1,5 @@
 import { SQL } from 'bun';
+import { seedE2ePracticeConfigurations } from './seed-practice';
 
 interface SeedUnitSpec {
   slug: string;
@@ -118,7 +119,7 @@ export async function seedE2eLearningFixtures(
               ${unitId},
               1,
               now(),
-              ${spec.title},
+              ${`[SYNTHETIC] ${spec.title}`},
               ${spec.summary},
               ${spec.objectives}::jsonb,
               ${{
@@ -148,17 +149,19 @@ export async function seedE2eLearningFixtures(
              AND slug = ${spec.scenario.slug}
            LIMIT 1
         `;
+        let scenarioId: string;
         if (existingScenario.length === 0) {
           const [scenario] = await tx`
             INSERT INTO app.scenarios (unit_id, slug)
             VALUES (${unitId}, ${spec.scenario.slug})
             RETURNING id
           `;
+          scenarioId = scenario!.id;
           const [scenarioVersion] = await tx`
             INSERT INTO app.scenario_versions
               (scenario_id, version_no, sealed_at, title, summary, objectives, context, materials)
             VALUES (
-              ${scenario!.id},
+              ${scenarioId},
               1,
               now(),
               ${spec.scenario.title},
@@ -181,9 +184,17 @@ export async function seedE2eLearningFixtures(
             UPDATE app.scenarios
                SET published_version_id = ${scenarioVersion!.id},
                    slug_locked_at = now()
-             WHERE id = ${scenario!.id}
+             WHERE id = ${scenarioId}
           `;
+        } else {
+          scenarioId = existingScenario[0]!.id;
         }
+
+        await seedE2ePracticeConfigurations(tx, {
+          unitSlug: spec.slug,
+          scenarioSlug: spec.scenario.slug,
+          scenarioId,
+        });
       }
     });
   } finally {
