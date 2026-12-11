@@ -12,6 +12,7 @@ import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
 } from './handlers/cleanup-evidence';
+import { processRecomputeStatisticsJob } from './handlers/recompute-statistics';
 import {
   ASSESS_ACTIVITY_QUEUE,
   ASSESS_CONVERSATION_QUEUE,
@@ -163,6 +164,7 @@ export function createConversationWorker(
           for (const job of jobs) {
             const parsed = recomputeStatisticsJobSchema.safeParse(job.data);
             if (!parsed.success) continue;
+            await processRecomputeStatisticsJob(options.db, parsed.data);
             if (options.onStatisticsRecomputed) {
               await options.onStatisticsRecomputed(parsed.data.sessionId);
             }
