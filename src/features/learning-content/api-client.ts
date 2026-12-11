@@ -52,7 +52,7 @@ export interface EtagResult<T> {
   etag: string | null;
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   input: string,
   init?: RequestInit,
 ): Promise<EtagResult<T>> {
@@ -88,7 +88,7 @@ async function requestJson<T>(
   return { data, etag };
 }
 
-function buildQuery(
+export function buildQuery(
   params: Record<string, string | number | undefined>,
 ): string {
   const sp = new URLSearchParams();
@@ -101,7 +101,7 @@ function buildQuery(
   return qs ? `?${qs}` : '';
 }
 
-function makeIdempotencyKey(prefix: string): string {
+export function makeIdempotencyKey(prefix: string): string {
   const raw = `${prefix}-${crypto.randomUUID()}`;
   return raw.slice(0, 120);
 }

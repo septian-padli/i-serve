@@ -7,15 +7,15 @@
 
 This directory contains the feature-scoped backend requirements breakdown, technical research, and staged implementation plan for **M03 AI Conversation & Role-Play**. It consolidates existing architectural, database, API, realtime, and academic boundaries without overriding or duplicating the repository's authoritative registers.
 
-| Priority | Document | Authority / Governing Scope |
-|---|---|---|
-| 1 | [Project Context](../../../../PROJECT_CONTEXT.md) & [Agent Instructions](../../../../AGENTS.md) | Project scope, decision authority, status vocabulary, privacy guardrails |
-| 2 | [Product Requirements](../../../REQUIREMENTS.md) | Authoritative product behavior (`FR-301–307`, `FR-601–609`, `BR-001–006`, `NFR-003–007`) and `O-01–13` open register |
-| 3 | [AI Architecture](../../../AI_ARCHITECTURE.md) | Logical AI/audio pipelines, `CON-01–15`, CEFR scoring formula, and `POC-01–06` gates |
-| 4 | [System Architecture](../../../ARCHITECTURE.md) & [Decisions](../../../DECISIONS.md) | Modular monolith topology (`SYS-01–26`), Bun runtime gates, `ADR-001–032` |
-| 5 | [Database Specification](../../../DATABASE.md) & [Guard Migration](../../../../drizzle/0001_guards.sql) | Physical 41-table PostgreSQL schema, Drizzle models, and SQL trigger invariants |
-| 6 | [API Spec](../../../api-spec.yaml), [Contracts README](../../../contracts/README.md), & [Realtime YAML](../../../contracts/realtime/conversation.yaml) | Canonical OpenAPI 3.1 HTTP routes, Draft 2020-12 JSON Schemas, and WS wire protocol |
-| 7 | [Coding Standards](../../../CODING_STANDARDS.md) & [Test Strategy](../../../TEST_STRATEGY.md) | Code layout (`CS-01–06`), testing gates (`TS-01–06`), and verification standards |
+| Priority | Document                                                                                                                                               | Authority / Governing Scope                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1        | [Project Context](../../../../PROJECT_CONTEXT.md) & [Agent Instructions](../../../../AGENTS.md)                                                        | Project scope, decision authority, status vocabulary, privacy guardrails                                             |
+| 2        | [Product Requirements](../../../REQUIREMENTS.md)                                                                                                       | Authoritative product behavior (`FR-301–307`, `FR-601–609`, `BR-001–006`, `NFR-003–007`) and `O-01–13` open register |
+| 3        | [AI Architecture](../../../AI_ARCHITECTURE.md)                                                                                                         | Logical AI/audio pipelines, `CON-01–15`, CEFR scoring formula, and `POC-01–06` gates                                 |
+| 4        | [System Architecture](../../../ARCHITECTURE.md) & [Decisions](../../../DECISIONS.md)                                                                   | Modular monolith topology (`SYS-01–26`), Bun runtime gates, `ADR-001–032`                                            |
+| 5        | [Database Specification](../../../DATABASE.md) & [Guard Migration](../../../../drizzle/0001_guards.sql)                                                | Physical 41-table PostgreSQL schema, Drizzle models, and SQL trigger invariants                                      |
+| 6        | [API Spec](../../../api-spec.yaml), [Contracts README](../../../contracts/README.md), & [Realtime YAML](../../../contracts/realtime/conversation.yaml) | Canonical OpenAPI 3.1 HTTP routes, Draft 2020-12 JSON Schemas, and WS wire protocol                                  |
+| 7        | [Coding Standards](../../../CODING_STANDARDS.md) & [Test Strategy](../../../TEST_STRATEGY.md)                                                          | Code layout (`CS-01–06`), testing gates (`TS-01–06`), and verification standards                                     |
 
 Status labels used across this suite follow [Project Context](../../../../PROJECT_CONTEXT.md): `CONTRACTUAL`, `INTERNAL`, `PROPOSED`, `ASSUMPTION`, `OPEN`, `BLOCKED`, `SUPERSEDED`, and `OUT_OF_SCOPE`.
 
@@ -23,18 +23,19 @@ Status labels used across this suite follow [Project Context](../../../../PROJEC
 
 ## 2. Document Map
 
-| Document | Responsibility |
-|---|---|
-| [requirements.md](./requirements.md) | Functional/non-functional traceability, REST contracts, WS protocol rules, DB trigger invariants, CEFR scoring math, DTO redaction, and privacy rules |
-| [technical-research.md](./technical-research.md) | Verified Bun 1.3.14 runtime behavior (`ws`, `pg-boss`, Drizzle), Gemini Live API & LLM structured output research, Azure Speech assessment research, and open architectural trade-offs (`SYS-12`, WS ticket persistence, M02 decoupling) |
-| [implementation-plan.md](./implementation-plan.md) | Module layout and 5-phase vertical-slice delivery plan (Contract-First & Mock runtime -> Decision Ratification & Live Provider PoC) |
-| [post-execution.md](./post-execution.md) | Post-execution record of delivered Phase 0–1 files, alignments, verification evidence, and remaining roadmap on `feature/conversation` |
+| Document                                           | Responsibility                                                                                                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [requirements.md](./requirements.md)               | Functional/non-functional traceability, REST contracts, WS protocol rules, DB trigger invariants, CEFR scoring math, DTO redaction, and privacy rules                                                                                    |
+| [technical-research.md](./technical-research.md)   | Verified Bun 1.3.14 runtime behavior (`ws`, `pg-boss`, Drizzle), Gemini Live API & LLM structured output research, Azure Speech assessment research, and open architectural trade-offs (`SYS-12`, WS ticket persistence, M02 decoupling) |
+| [implementation-plan.md](./implementation-plan.md) | Module layout and 5-phase vertical-slice delivery plan (Contract-First & Mock runtime -> Decision Ratification & Live Provider PoC)                                                                                                      |
+| [post-execution.md](./post-execution.md)           | Post-execution record of delivered Phase 0–1 files, alignments, verification evidence, and remaining roadmap on `feature/conversation`                                                                                                   |
 
 ---
 
 ## 3. Scope and Explicit Non-Goals
 
 ### In Scope
+
 - **Session & Result REST Lifecycle (`/api/v1/sessions*`):** Conversation session creation with sealed version pinning, `Idempotency-Key` enforcement, state polling, optimistic `If-Match` `finish`/`cancel`/`resume`, single-use WS ticket issuance, cursor-paginated history, and strict `ResultDetail` projection.
 - **Dedicated `ws` Realtime Gateway (`/ws/v1/conversation/{sessionSlug}`):** Origin/cookie/ticket handshake, single authoritative `connectionEpoch`, JSON control frames, 25-byte big-endian binary audio framing, `initiator` (`ai` or `student`) handling, barge-in cancellation, `playback_ack` tracking, server-validated simulation/objective state, and recoverable disconnect handling.
 - **Temporary Evidence Boundary:** Short-lived capture of Student-only 16 kHz PCM audio and transient attributed timeline, strictly isolated from permanent DB rows, logs, backups, and durable job payloads.
@@ -42,6 +43,7 @@ Status labels used across this suite follow [Project Context](../../../../PROJEC
 - **Staged Verification:** Contract-first Zod DTO parity, mocked AI integration suites using explicitly labeled `synthetic: true` sealed fixtures, followed by controlled Live Provider PoC (`POC-01`, `POC-02`, `POC-03`, `POC-05`, `POC-06`).
 
 ### Explicit Non-Goals (`OUT_OF_SCOPE` for This Plan)
+
 - **M02 Authoring CRUD:** Lecturer management endpoints for units, scenarios, conversation configuration authoring, publishing, and asset uploads.
 - **M04 Activity & M05 Vocab Focus:** Five-question spoken activity flows, Gemini TTS question generation, and Vocab Focus immediate item assessment.
 - **M06 Lecturer Monitoring & Export:** Lecturer `/api/v1/results` filtering and `/api/v1/results/export` CSV streaming.
@@ -90,18 +92,18 @@ flowchart TD
 
 ### 5.1 Open Decision & Release Gate Matrix
 
-| Gate ID | Status | Owner | Impact on M03 Conversation Backend | Resolution Condition |
-|---|---|---|---|---|
-| `O-01` | `OPEN` | Researcher | Initial two units/scenarios, guest profiles, simulation facts/events, objective rules | Researcher supplies & approves initial content packages; dev uses `synthetic: true` fixtures |
-| `O-03` | `BLOCKED` | Researcher + Team | Conversation rubric weight validation, CEFR band boundaries, `NE` sufficiency rules | Researcher approves rubric & human-rated calibration samples in [AI_EVALUATION.md](../../../AI_EVALUATION.md) |
-| `O-04` | `OPEN` | Team + Researcher | `transcript_delta` UI visibility, inactivity/maxDuration limits, objective end conditions, incomplete-session policy | Confirm policies; keep `transcript_delta` disabled by default & limits in fixture config |
-| `O-07` | `OPEN` | Researcher + Team | Transcript persistence vs transient-only, participant consent, retention/deletion TTL, provider terms | Enforce `PRIVACY_APPROVAL_REQUIRED` gate for non-synthetic sessions |
-| `O-10` | `OPEN` | Researcher + Team | Pilot concurrency targets, polling cadence (`pollAfterMs`), browser matrix | Benchmark during `POC-06` on single VPS (`2 vCPU`, `3.8 GiB RAM`) |
-| `O-11` | `OPEN` | Team | Exact Gemini model IDs, SDK selection, Azure region/mode/locale, recovery timeouts, credit budget | Ratify after `POC-01`, `POC-02`, `POC-03`, and `POC-06` |
-| `O-12` | `OPEN` | Researcher + Team | Final written `feedbackLanguage` (`en` vs `id`) and content publication approvals | Store `feedback_language` dynamically from pinned config once decided |
-| `O-13` | `OPEN` | Researcher + Team | Embedded statistics aggregation eligibility & freshness rules for `pg-boss` stats sync | Enqueue statistics refresh hook behind policy gate |
-| `SYS-12` | `OPEN` | Team | Temporary Student audio storage mechanism (Private VPS Docker volume vs isolated temp R2) | Team ADR after evaluating trade-offs in [technical-research.md](./technical-research.md) |
-| `WS Ticket` | `OPEN` | Team | Cross-process atomic single-use WS ticket persistence without Redis (`SYS-10`) | Team ADR + reviewed Drizzle migration (or approved state table) before multi-process live test |
+| Gate ID     | Status               | Owner             | Impact on M03 Conversation Backend                                                                                   | Resolution Condition                                                                                          |
+| ----------- | -------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `O-01`      | `OPEN`               | Researcher        | Initial two units/scenarios, guest profiles, simulation facts/events, objective rules                                | Researcher supplies & approves initial content packages; dev uses `synthetic: true` fixtures                  |
+| `O-03`      | `BLOCKED`            | Researcher + Team | Conversation rubric weight validation, CEFR band boundaries, `NE` sufficiency rules                                  | Researcher approves rubric & human-rated calibration samples in [AI_EVALUATION.md](../../../AI_EVALUATION.md) |
+| `O-04`      | `OPEN`               | Team + Researcher | `transcript_delta` UI visibility, inactivity/maxDuration limits, objective end conditions, incomplete-session policy | Confirm policies; keep `transcript_delta` disabled by default & limits in fixture config                      |
+| `O-07`      | `OPEN`               | Researcher + Team | Transcript persistence vs transient-only, participant consent, retention/deletion TTL, provider terms                | Enforce `PRIVACY_APPROVAL_REQUIRED` gate for non-synthetic sessions                                           |
+| `O-10`      | `OPEN`               | Researcher + Team | Pilot concurrency targets, polling cadence (`pollAfterMs`), browser matrix                                           | Benchmark during `POC-06` on single VPS (`2 vCPU`, `3.8 GiB RAM`)                                             |
+| `O-11`      | `OPEN`               | Team              | Exact Gemini model IDs, SDK selection, Azure region/mode/locale, recovery timeouts, credit budget                    | Ratify after `POC-01`, `POC-02`, `POC-03`, and `POC-06`                                                       |
+| `O-12`      | `OPEN`               | Researcher + Team | Final written `feedbackLanguage` (`en` vs `id`) and content publication approvals                                    | Store `feedback_language` dynamically from pinned config once decided                                         |
+| `O-13`      | `OPEN`               | Researcher + Team | Embedded statistics aggregation eligibility & freshness rules for `pg-boss` stats sync                               | Enqueue statistics refresh hook behind policy gate                                                            |
+| `SYS-12`    | `INTERNAL` (ADR-040) | Team              | Single-VPS `LocalFileEvidenceStore` on shared `tmp_evidence` volume for `realtime` <-> `worker`                      | Resolved in ADR-040; horizontal scaling remains future scope                                                  |
+| `WS Ticket` | `INTERNAL` (ADR-039) | Team              | Cross-process atomic single-use WS ticket persistence (`app.realtime_connection_tickets`)                            | Resolved in ADR-039 + `drizzle/0005_realtime_connection_tickets.sql`                                          |
 
 ### 5.2 Concrete Codebase & Runtime Hazards Caught During Research
 
