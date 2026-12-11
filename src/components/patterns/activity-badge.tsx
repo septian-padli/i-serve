@@ -24,7 +24,8 @@ export const ACTIVITY_TINT_CLASS: Record<LearningActivityType, string> = {
   conversation:
     'bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]',
   activity: 'bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]',
-  vocab_focus: 'bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
+  vocab_focus:
+    'bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
 };
 
 export interface ActivityBadgeProps extends Omit<BadgeProps, 'variant'> {

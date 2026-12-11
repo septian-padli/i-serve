@@ -60,7 +60,11 @@ export function ProtectedAccessDenied({
           )}
         </div>
         <div className="space-y-2">
-          <Heading as="h1" role="page" className="text-2xl font-semibold tracking-tight">
+          <Heading
+            as="h1"
+            role="page"
+            className="text-2xl font-semibold tracking-tight"
+          >
             {locale === 'id'
               ? unavailable
                 ? 'Layanan belum tersedia'

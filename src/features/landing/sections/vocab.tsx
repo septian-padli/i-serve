@@ -29,9 +29,7 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               titleAccent={copy.vocab.titleAccent}
             />
             <p className="landing-lead">{copy.vocab.description}</p>
-            <PreviewTag tone="vocab-focus">
-              {copy.vocab.previewTag}
-            </PreviewTag>
+            <PreviewTag tone="vocab-focus">{copy.vocab.previewTag}</PreviewTag>
           </div>
 
           <div className="flex flex-col gap-6">

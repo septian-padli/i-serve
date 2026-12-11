@@ -13,10 +13,8 @@ export const headingVariants = cva('text-foreground', {
       display:
         'font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.95] tracking-[-0.02em]',
       page: 'font-display text-[clamp(1.75rem,2.6vw,2.25rem)] leading-[1.08] tracking-[-0.015em]',
-      section:
-        'font-display text-[1.5rem] leading-tight tracking-[-0.01em]',
-      subsection:
-        'text-lg font-semibold leading-snug tracking-tight',
+      section: 'font-display text-[1.5rem] leading-tight tracking-[-0.01em]',
+      subsection: 'text-lg font-semibold leading-snug tracking-tight',
       card: 'text-base font-semibold leading-snug',
     },
   },
@@ -37,7 +35,8 @@ export const textVariants = cva('', {
       label:
         'text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground',
       caption: 'text-xs leading-relaxed text-muted-foreground',
-      metric: 'text-2xl font-semibold leading-none tracking-tight text-foreground',
+      metric:
+        'text-2xl font-semibold leading-none tracking-tight text-foreground',
       emphasis: 'text-sm font-semibold text-foreground',
     },
   },
@@ -46,9 +45,7 @@ export const textVariants = cva('', {
   },
 });
 
-export type TextRole = NonNullable<
-  VariantProps<typeof textVariants>['role']
->;
+export type TextRole = NonNullable<VariantProps<typeof textVariants>['role']>;
 
 const HEADING_DEFAULT_AS: Record<HeadingRole, React.ElementType> = {
   display: 'h2',
@@ -58,15 +55,20 @@ const HEADING_DEFAULT_AS: Record<HeadingRole, React.ElementType> = {
   card: 'h3',
 };
 
-export interface HeadingProps
-  extends VariantProps<typeof headingVariants> {
+export interface HeadingProps extends VariantProps<typeof headingVariants> {
   as?: React.ElementType;
   className?: string;
   children?: React.ReactNode;
   id?: string;
 }
 
-export function Heading({ as, role = 'section', className, children, id }: HeadingProps) {
+export function Heading({
+  as,
+  role = 'section',
+  className,
+  children,
+  id,
+}: HeadingProps) {
   const Tag = as ?? HEADING_DEFAULT_AS[role ?? 'section'];
   return (
     <Tag id={id} className={cn(headingVariants({ role }), className)}>
@@ -82,7 +84,13 @@ export interface TextProps extends VariantProps<typeof textVariants> {
   id?: string;
 }
 
-export function Text({ as = 'p', role = 'body', className, children, id }: TextProps) {
+export function Text({
+  as = 'p',
+  role = 'body',
+  className,
+  children,
+  id,
+}: TextProps) {
   const Tag = as;
   return (
     <Tag id={id} className={cn(textVariants({ role }), className)}>

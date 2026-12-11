@@ -20,11 +20,10 @@ const iconButtonSizes = {
 export type IconButtonVariant = keyof typeof iconButtonVariants;
 export type IconButtonSize = keyof typeof iconButtonSizes;
 
-export interface IconButtonProps
-  extends Omit<
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
-    'aria-label' | 'children'
-  > {
+export interface IconButtonProps extends Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'aria-label' | 'children'
+> {
   /** Required accessible name, rendered as `aria-label`. */
   label: string;
   icon: React.ReactNode;

@@ -249,7 +249,13 @@ export function ActivityStatsGrid({
               {aggregate ? (
                 <>
                   <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2')}>
+                    <div
+                      className={cn(
+                        cardVariants({ variant: 'subtle' }),
+                        'bg-card',
+                        'px-3 py-2',
+                      )}
+                    >
                       <dt className="text-xs text-muted-foreground">
                         {copy.totalSessionsLabel}
                       </dt>
@@ -257,7 +263,13 @@ export function ActivityStatsGrid({
                         {aggregate.sourceSessionCount}
                       </dd>
                     </div>
-                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2')}>
+                    <div
+                      className={cn(
+                        cardVariants({ variant: 'subtle' }),
+                        'bg-card',
+                        'px-3 py-2',
+                      )}
+                    >
                       <dt className="text-xs text-muted-foreground">
                         {copy.scoredSessionsLabel}
                       </dt>
@@ -267,7 +279,13 @@ export function ActivityStatsGrid({
                     </div>
                   </dl>
                   {primarySeries ? (
-                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2.5 text-xs')}>
+                    <div
+                      className={cn(
+                        cardVariants({ variant: 'subtle' }),
+                        'bg-card',
+                        'px-3 py-2.5 text-xs',
+                      )}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-muted-foreground">
                           {copy.averageSampleLabel}
@@ -286,13 +304,25 @@ export function ActivityStatsGrid({
                       </p>
                     </div>
                   ) : (
-                    <p className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2 text-xs text-muted-foreground')}>
+                    <p
+                      className={cn(
+                        cardVariants({ variant: 'subtle' }),
+                        'bg-card',
+                        'px-3 py-2 text-xs text-muted-foreground',
+                      )}
+                    >
                       {copy.noScoreRecorded}
                     </p>
                   )}
                 </>
               ) : (
-                <p className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2.5 text-xs leading-relaxed text-muted-foreground')}>
+                <p
+                  className={cn(
+                    cardVariants({ variant: 'subtle' }),
+                    'bg-card',
+                    'px-3 py-2.5 text-xs leading-relaxed text-muted-foreground',
+                  )}
+                >
                   {copy.noScoreRecorded}
                 </p>
               )}

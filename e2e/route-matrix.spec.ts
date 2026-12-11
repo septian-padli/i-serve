@@ -118,6 +118,33 @@ const STUDENT_ID: RouteCase[] = [
   { path: '/app/settings?locale=id', heading: 'Pengaturan Akun' },
 ];
 
+let lecturerUserRoutePathEn = '/admin/users';
+let lecturerUserRoutePathId = '/admin/users?locale=id';
+let lecturerUserRouteHeading = LECTURER_NAME;
+
+async function resolveLecturerTargetUser(page: Page): Promise<void> {
+  const usersRes = await page.request.get('/api/v1/users?page=1&pageSize=1');
+  if (usersRes.ok()) {
+    const body = (await usersRes.json()) as {
+      items?: Array<{ slug: string; name: string }>;
+    };
+    const first = body.items?.[0];
+    if (first) {
+      lecturerUserRoutePathEn = `/admin/users/${first.slug}`;
+      lecturerUserRoutePathId = `/admin/users/${first.slug}?locale=id`;
+      lecturerUserRouteHeading = first.name;
+      return;
+    }
+  }
+  const meRes = await page.request.get('/api/v1/me');
+  if (meRes.ok()) {
+    const me = (await meRes.json()) as { slug: string; name: string };
+    lecturerUserRoutePathEn = `/admin/users/${me.slug}`;
+    lecturerUserRoutePathId = `/admin/users/${me.slug}?locale=id`;
+    lecturerUserRouteHeading = me.name;
+  }
+}
+
 const LECTURER_EN: RouteCase[] = [
   { path: '/admin', heading: `Signed in as ${LECTURER_NAME}` },
   { path: '/admin/learning', heading: 'Learning Management' },
@@ -303,13 +330,19 @@ test.describe.serial('26 sitemap route types', () => {
     );
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     lecturerCookies = (await page.context().storageState()).cookies;
-    for (const route of LECTURER_EN) {
+    await resolveLecturerTargetUser(page);
+    const routesEn = LECTURER_EN.map((route) =>
+      route.path === '/admin/users/usr-demo-student'
+        ? { path: lecturerUserRoutePathEn, heading: lecturerUserRouteHeading }
+        : route,
+    );
+    for (const route of routesEn) {
       observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
       await assertNoHorizontalOverflow(page);
     }
     assertDistinctTitles(
       observedEnTitles,
-      PUBLIC_EN.length + STUDENT_EN.length + LECTURER_EN.length,
+      PUBLIC_EN.length + STUDENT_EN.length + routesEn.length,
       'all 26 EN routes',
     );
   });
@@ -318,16 +351,26 @@ test.describe.serial('26 sitemap route types', () => {
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
-    for (const route of LECTURER_ID) {
+    const routesId = LECTURER_ID.map((route) =>
+      route.path === '/admin/users/usr-demo-student?locale=id'
+        ? { path: lecturerUserRoutePathId, heading: lecturerUserRouteHeading }
+        : route,
+    );
+    for (const route of routesId) {
       observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
     }
     assertDistinctTitles(
       observedIdTitles,
-      PUBLIC_ID.length + STUDENT_ID.length + LECTURER_ID.length,
+      PUBLIC_ID.length + STUDENT_ID.length + routesId.length,
       'all 26 ID routes',
     );
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of LECTURER_EN) {
+    const routesEn = LECTURER_EN.map((route) =>
+      route.path === '/admin/users/usr-demo-student'
+        ? { path: lecturerUserRoutePathEn, heading: lecturerUserRouteHeading }
+        : route,
+    );
+    for (const route of routesEn) {
       const response = await page.goto(route.path);
       expect(response?.status(), `status for ${route.path}`).toBe(200);
       await assertPageStructure(page, route.heading);
