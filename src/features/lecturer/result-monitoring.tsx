@@ -3,25 +3,28 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
+import type {
+  ActivityType,
+  AssessmentStatus,
+  LecturerResultSummary,
+  PilotStatistics,
+  ResultPage,
+  UnitManagement,
+} from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { summarizeSessions } from '@/features/student/student-helpers';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
 } from '@/features/dashboard/dashboard-shared';
-import {
-  toSessionSummary,
-  useSessions,
-  useUnits,
-  useUsers,
-  type PrototypeActivityType,
-  type PrototypeSession,
-} from '@/features/prototype';
+import { m02Client } from '@/features/learning-content/api-client';
+import { ApiProblemError, m06Client } from '@/features/results/api-client';
 import {
   DataTable,
   EmptyState,
+  ErrorState,
   FilterBar,
+  LoadingState,
   MetricGrid,
   PageHeader,
   Pagination,
@@ -30,205 +33,246 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
 
-const PAGE_SIZE = 5;
-const SYNTHETIC_REFERENCE_MS = Date.parse('2026-12-09T12:00:00Z');
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-type PeriodFilter = 'all' | 'last_24h' | 'last_7d' | 'older';
-
-function matchesPeriod(createdAt: string, period: PeriodFilter): boolean {
-  if (period === 'all') return true;
-  const ts = Date.parse(createdAt);
-  if (Number.isNaN(ts)) return true;
-  const ageMs = SYNTHETIC_REFERENCE_MS - ts;
-  if (period === 'last_24h') return ageMs <= DAY_MS;
-  if (period === 'last_7d') return ageMs <= 7 * DAY_MS;
-  return ageMs > 7 * DAY_MS;
-}
+const PAGE_SIZE = 10;
 
 export function ResultMonitoring() {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const sessions = useSessions();
-  const units = useUnits();
-  const users = useUsers();
 
   const [search, setSearch] = React.useState('');
-  const [studentFilter, setStudentFilter] = React.useState('all');
   const [unitFilter, setUnitFilter] = React.useState('all');
   const [activityFilter, setActivityFilter] = React.useState<
-    'all' | PrototypeActivityType
+    'all' | ActivityType
   >('all');
-  const [periodFilter, setPeriodFilter] = React.useState<PeriodFilter>('all');
+  const [statusFilter, setStatusFilter] = React.useState<
+    'all' | AssessmentStatus
+  >('all');
   const [page, setPage] = React.useState(1);
+
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'error'
+  >('loading');
+  const [resultPage, setResultPage] = React.useState<ResultPage | null>(null);
+  const [pilotStats, setPilotStats] = React.useState<PilotStatistics | null>(
+    null,
+  );
+  const [units, setUnits] = React.useState<UnitManagement[]>([]);
+  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
+  const [isExporting, setIsExporting] = React.useState(false);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
 
-  const studentNameBySlug = React.useMemo(() => {
-    const map = new Map<string, string>();
-    for (const user of users) {
-      map.set(user.slug, user.name);
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadUnitsOnce() {
+      try {
+        const res = await m02Client.listUnits({ page: 1, pageSize: 50 });
+        if (!cancelled) setUnits(res.items);
+      } catch {
+        // Unit dropdown stays empty if unit listing fails; table still loads.
+      }
     }
-    return map;
-  }, [users]);
+    void loadUnitsOnce();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const filteredSessions = React.useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return sessions
-      .filter((session) => {
-        if (studentFilter !== 'all' && session.ownerSlug !== studentFilter) {
-          return false;
-        }
-        if (unitFilter !== 'all' && session.unitSlug !== unitFilter) {
-          return false;
-        }
-        if (
-          activityFilter !== 'all' &&
-          session.activityType !== activityFilter
-        ) {
-          return false;
-        }
-        if (!matchesPeriod(session.createdAt, periodFilter)) {
-          return false;
-        }
-        if (!query) return true;
-        const studentName =
-          studentNameBySlug.get(session.ownerSlug) ?? session.ownerSlug;
-        return (
-          studentName.toLowerCase().includes(query) ||
-          session.unitTitle.toLowerCase().includes(query) ||
-          session.scenarioTitle.toLowerCase().includes(query) ||
-          session.slug.toLowerCase().includes(query)
-        );
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [
-    activityFilter,
-    periodFilter,
-    search,
-    sessions,
-    studentFilter,
-    studentNameBySlug,
-    unitFilter,
-  ]);
+  React.useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoadState('loading');
+      try {
+        const [pageData, statsData] = await Promise.all([
+          m06Client.listResults({
+            page,
+            pageSize: PAGE_SIZE,
+            sort: 'createdAt',
+            direction: 'desc',
+            unitSlug: unitFilter === 'all' ? undefined : unitFilter,
+            activityType: activityFilter === 'all' ? undefined : activityFilter,
+            assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
+          }),
+          m06Client.getPilotStatistics().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setResultPage(pageData);
+        setPilotStats(statsData);
+        setLoadState('ready');
+      } catch {
+        if (cancelled) return;
+        setLoadState('error');
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, unitFilter, activityFilter, statusFilter, reloadNonce]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredSessions.length / PAGE_SIZE),
-  );
-  const safePage = Math.min(page, totalPages);
-  const pagedSessions = React.useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredSessions.slice(start, start + PAGE_SIZE);
-  }, [filteredSessions, safePage]);
+  const rows = React.useMemo(() => {
+    const items = resultPage?.items ?? [];
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.studentName.toLowerCase().includes(q) ||
+        item.session.unitTitle.toLowerCase().includes(q) ||
+        item.session.scenarioTitle.toLowerCase().includes(q) ||
+        item.session.status.sessionSlug.toLowerCase().includes(q),
+    );
+  }, [resultPage, search]);
 
   const resetFilters = () => {
     setSearch('');
-    setStudentFilter('all');
     setUnitFilter('all');
     setActivityFilter('all');
-    setPeriodFilter('all');
+    setStatusFilter('all');
     setPage(1);
   };
 
   const hasActiveFilters =
     search.trim().length > 0 ||
-    studentFilter !== 'all' ||
     unitFilter !== 'all' ||
     activityFilter !== 'all' ||
-    periodFilter !== 'all';
+    statusFilter !== 'all';
 
-  const sessionStats = summarizeSessions(filteredSessions);
+  const summaryStats: StatCardProps[] = React.useMemo(() => {
+    const conv = pilotStats?.activities.find(
+      (a) => a.activityType === 'conversation',
+    )?.statistics.aggregate;
+    const act = pilotStats?.activities.find(
+      (a) => a.activityType === 'activity',
+    )?.statistics.aggregate;
+    const voc = pilotStats?.activities.find(
+      (a) => a.activityType === 'vocab_focus',
+    )?.statistics.aggregate;
 
-  const summaryStats: StatCardProps[] = [
-    {
-      label: locale === 'id' ? 'Total cocok' : 'Matching sessions',
-      value: sessionStats.total,
-      tone: 'primary',
-    },
-    {
-      label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: sessionStats.scored,
-    },
-    {
-      label: locale === 'id' ? 'Menunggu' : 'Pending',
-      value: sessionStats.pending,
-    },
-    {
-      label: locale === 'id' ? 'Ditahan (NE)' : 'Withheld (NE)',
-      value: sessionStats.withheld,
-    },
-    {
-      label: locale === 'id' ? 'Gagal / dibatalkan' : 'Failed / cancelled',
-      value: sessionStats.failedOrCancelled,
-      tone: 'muted',
-    },
-    {
-      label: locale === 'id' ? 'Tanpa skor' : 'Without score',
-      value: sessionStats.withoutScore,
-      tone: 'muted',
-    },
-  ];
+    return [
+      {
+        label: locale === 'id' ? 'Total hasil tersaring' : 'Matching results',
+        value: Number(resultPage?.pagination.total ?? '0'),
+        tone: 'primary',
+      },
+      {
+        label:
+          locale === 'id'
+            ? 'AI Conversation (dinilai)'
+            : 'AI Conversation (scored)',
+        value: conv ? Number(conv.scoredSessionCount) : 0,
+      },
+      {
+        label:
+          locale === 'id' ? 'AI Activity (dinilai)' : 'AI Activity (scored)',
+        value: act ? Number(act.scoredSessionCount) : 0,
+      },
+      {
+        label:
+          locale === 'id' ? 'Vocab Focus (dinilai)' : 'Vocab Focus (scored)',
+        value: voc ? Number(voc.scoredSessionCount) : 0,
+      },
+    ];
+  }, [locale, pilotStats, resultPage]);
 
-  const columns: DataTableColumn<PrototypeSession>[] = [
+  const handleExportCsv = async () => {
+    setExportNotice(null);
+    setIsExporting(true);
+    try {
+      const { csv, filename } = await m06Client.exportResultsCsv({
+        unitSlug: unitFilter === 'all' ? undefined : unitFilter,
+        activityType: activityFilter === 'all' ? undefined : activityFilter,
+        assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      if (
+        err instanceof ApiProblemError &&
+        err.code === 'EXPORT_POLICY_REQUIRED'
+      ) {
+        setExportNotice(
+          locale === 'id'
+            ? 'Ekspor CSV riset memerlukan persetujuan O-07/O-08 atau ENABLE_SYNTHETIC_CSV_EXPORT pada lingkungan staging/dev.'
+            : err.message,
+        );
+      } else {
+        setExportNotice(
+          err instanceof Error ? err.message : copy.common.errorPrefix,
+        );
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const columns: DataTableColumn<LecturerResultSummary>[] = [
     {
       id: 'student',
       header: copy.results.columns.student,
       isRowHeader: true,
-      cell: (session) => {
-        const studentName =
-          studentNameBySlug.get(session.ownerSlug) ?? session.ownerSlug;
-        return (
-          <div className="space-y-0.5">
-            <Link
-              href={localeHref(`/admin/users/${session.ownerSlug}`, locale)}
-              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
-            >
-              {studentName}
-            </Link>
-            <p className="text-xs text-muted-foreground">{session.slug}</p>
-          </div>
-        );
-      },
+      cell: (row) => (
+        <div className="space-y-0.5">
+          <Link
+            href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
+            className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
+          >
+            {row.studentName}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {row.session.status.sessionSlug}
+          </p>
+        </div>
+      ),
     },
     {
       id: 'activity',
       header: copy.results.columns.activity,
-      cell: (session) => (
+      cell: (row) => (
         <ActivityTypeBadge
           locale={locale}
-          activityType={session.activityType}
+          activityType={row.session.status.activityType}
         />
       ),
     },
     {
       id: 'unitScenario',
       header: copy.results.columns.unitScenario,
-      cell: (session) => (
+      cell: (row) => (
         <div className="space-y-0.5">
-          <p className="font-medium text-foreground">{session.scenarioTitle}</p>
-          <p className="text-xs text-muted-foreground">{session.unitTitle}</p>
+          <p className="font-medium text-foreground">
+            {row.session.scenarioTitle}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {row.session.unitTitle}
+          </p>
         </div>
       ),
     },
     {
       id: 'status',
       header: copy.results.columns.status,
-      cell: (session) => {
-        const summary = toSessionSummary(session);
+      cell: (row) => {
+        const s = row.session.status;
         return (
           <div className="flex flex-wrap gap-1.5">
             <StatusBadge
               status={
-                summary.status.interactionStatus === 'created'
+                s.interactionStatus === 'created'
                   ? 'pending'
-                  : summary.status.interactionStatus
+                  : s.interactionStatus
               }
               label={
-                summary.status.interactionStatus === 'created'
+                s.interactionStatus === 'created'
                   ? locale === 'id'
                     ? 'Dibuat'
                     : 'Created'
@@ -236,15 +280,15 @@ export function ResultMonitoring() {
               }
               locale={locale}
             />
-            {summary.status.assessmentStatus ? (
+            {s.assessmentStatus ? (
               <StatusBadge
                 status={
-                  summary.status.assessmentStatus === 'not_applicable'
+                  s.assessmentStatus === 'not_applicable'
                     ? 'unavailable'
-                    : summary.status.assessmentStatus
+                    : s.assessmentStatus
                 }
                 label={
-                  summary.status.assessmentStatus === 'not_applicable'
+                  s.assessmentStatus === 'not_applicable'
                     ? copy.common.noScoreRecorded
                     : undefined
                 }
@@ -259,16 +303,16 @@ export function ResultMonitoring() {
       id: 'score',
       header: copy.results.columns.score,
       align: 'right',
-      cell: (session) => (
+      cell: (row) => (
         <span
           className={
-            session.finalScore !== null
+            row.session.finalScore !== null
               ? 'font-semibold tabular-nums text-foreground'
               : 'text-sm text-muted-foreground'
           }
         >
-          {session.finalScore !== null
-            ? session.finalScore
+          {row.session.finalScore !== null
+            ? row.session.finalScore
             : copy.common.noScoreRecorded}
         </span>
       ),
@@ -276,9 +320,9 @@ export function ResultMonitoring() {
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
-      cell: (session) => (
+      cell: (row) => (
         <span className="text-xs text-muted-foreground">
-          {formatUtcTimestamp(session.createdAt, locale)}
+          {formatUtcTimestamp(row.session.status.createdAt, locale)}
         </span>
       ),
     },
@@ -286,15 +330,23 @@ export function ResultMonitoring() {
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
-      cell: (session) => (
+      cell: (row) => (
         <Button asChild variant="outline" size="sm">
-          <Link href={localeHref(`/admin/results/${session.slug}`, locale)}>
+          <Link
+            href={localeHref(
+              `/admin/results/${row.session.status.sessionSlug}`,
+              locale,
+            )}
+          >
             {copy.results.inspectAction}
           </Link>
         </Button>
       ),
     },
   ];
+
+  const totalCount = Number(resultPage?.pagination.total ?? '0');
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
     <div className="space-y-6">
@@ -313,15 +365,14 @@ export function ResultMonitoring() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled
+                disabled={isExporting}
                 aria-describedby={csvNoteId}
+                onClick={() => void handleExportCsv()}
               >
                 <Download className="size-4" aria-hidden="true" />
                 <span>{copy.results.csvExportButton}</span>
               </Button>
-              <Badge variant="neutral">
-                {copy.results.csvUnavailableBadge}
-              </Badge>
+              <Badge variant="neutral">O-07 / O-08</Badge>
             </div>
             <p
               id={csvNoteId}
@@ -333,39 +384,35 @@ export function ResultMonitoring() {
         }
       />
 
+      {exportNotice ? (
+        <Alert variant="warning" title={copy.results.csvExportTitle}>
+          <p>{exportNotice}</p>
+        </Alert>
+      ) : null}
+
       <FilterBar
         locale={locale}
         search={{
           value: search,
           onChange: (value) => {
             setSearch(value);
-            setPage(1);
           },
           placeholder: copy.results.searchPlaceholder,
         }}
         filters={[
-          {
-            id: 'results-student',
-            label: copy.results.studentFilterLabel,
-            value: studentFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...users
-                .filter((u) => u.role === 'student')
-                .map((u) => ({ value: u.slug, label: u.name })),
-            ],
-            onChange: (value) => {
-              setStudentFilter(value);
-              setPage(1);
-            },
-          },
           {
             id: 'results-unit',
             label: copy.results.unitFilterLabel,
             value: unitFilter,
             options: [
               { value: 'all', label: copy.results.allOption },
-              ...units.map((u) => ({ value: u.slug, label: u.title })),
+              ...units.map((u) => ({
+                value: u.slug,
+                label:
+                  u.published?.content.title ??
+                  u.draft?.content.title ??
+                  u.slug,
+              })),
             ],
             onChange: (value) => {
               setUnitFilter(value);
@@ -383,22 +430,23 @@ export function ResultMonitoring() {
               { value: 'vocab_focus', label: 'Vocab Focus' },
             ],
             onChange: (value) => {
-              setActivityFilter(value as 'all' | PrototypeActivityType);
+              setActivityFilter(value as 'all' | ActivityType);
               setPage(1);
             },
           },
           {
-            id: 'results-period',
-            label: copy.results.periodFilterLabel,
-            value: periodFilter,
+            id: 'results-assessment',
+            label: copy.resultDetail.assessmentLabel,
+            value: statusFilter,
             options: [
-              { value: 'all', label: copy.results.periods.all },
-              { value: 'last_24h', label: copy.results.periods.last_24h },
-              { value: 'last_7d', label: copy.results.periods.last_7d },
-              { value: 'older', label: copy.results.periods.older },
+              { value: 'all', label: copy.results.allOption },
+              { value: 'completed', label: 'Completed' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'withheld', label: 'Withheld (NE)' },
+              { value: 'failed', label: 'Failed' },
             ],
             onChange: (value) => {
-              setPeriodFilter(value as PeriodFilter);
+              setStatusFilter(value as 'all' | AssessmentStatus);
               setPage(1);
             },
           },
@@ -413,49 +461,63 @@ export function ResultMonitoring() {
       >
         <MetricGrid
           items={summaryStats}
-          columns={3}
+          columns={4}
           ariaLabel={copy.results.statsTitle}
         />
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>
-        <div className="space-y-4">
-          <DataTable
-            columns={columns}
-            rows={pagedSessions}
-            getRowKey={(session) => session.slug}
-            caption={copy.results.tableCaption}
-            mobileLayout="cards"
-            locale={locale}
-            emptyState={
-              <EmptyState
-                title={copy.results.emptyTitle}
-                description={copy.results.emptyDescription}
-                action={
-                  hasActiveFilters ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={resetFilters}
-                    >
-                      {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            }
+        {loadState === 'loading' ? (
+          <LoadingState
+            label={locale === 'id' ? 'Memuat hasil...' : 'Loading results...'}
           />
-          {filteredSessions.length > 0 ? (
-            <Pagination
-              mode="offset"
-              page={safePage}
-              totalPages={totalPages}
-              totalItems={filteredSessions.length}
-              onPageChange={setPage}
+        ) : loadState === 'error' ? (
+          <ErrorState
+            title={copy.common.errorPrefix}
+            description={copy.results.emptyDescription}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+          />
+        ) : (
+          <div className="space-y-4">
+            <DataTable
+              columns={columns}
+              rows={rows}
+              getRowKey={(row) => row.session.status.sessionSlug}
+              caption={copy.results.tableCaption}
+              mobileLayout="cards"
               locale={locale}
+              emptyState={
+                <EmptyState
+                  title={copy.results.emptyTitle}
+                  description={copy.results.emptyDescription}
+                  action={
+                    hasActiveFilters ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resetFilters}
+                      >
+                        {locale === 'id'
+                          ? 'Atur ulang filter'
+                          : 'Reset filters'}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              }
             />
-          ) : null}
-        </div>
+            {totalCount > 0 ? (
+              <Pagination
+                mode="offset"
+                page={page}
+                totalPages={totalPages}
+                totalItems={totalCount}
+                onPageChange={setPage}
+                locale={locale}
+              />
+            ) : null}
+          </div>
+        )}
       </SectionCard>
     </div>
   );

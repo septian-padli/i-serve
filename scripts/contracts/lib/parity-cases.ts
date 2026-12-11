@@ -25,10 +25,12 @@ import {
   VOCAB_CONFIG_SOURCE_ID,
   VOCAB_REFERENCE_WRITE_SOURCE_ID,
   activityAvailabilitySchema,
+  activityBreakdownSchema,
   activityConfigSchema,
   activityConfigWriteSchema,
   activityProgressSchema,
   activitySessionSchema,
+  aggregateSchema,
   answerSubmissionSchema,
   assessmentSchema,
   assetAccessSchema,
@@ -53,10 +55,13 @@ import {
   factSchema,
   healthSchema,
   historyPageSchema,
+  lecturerResultDetailSchema,
+  lecturerResultSummarySchema,
   materialSchema,
   normalizedSpeechEvidenceSchema,
   objectiveSchema,
   offsetMetaSchema,
+  pilotStatisticsSchema,
   problemSchema,
   providerJudgmentSchema,
   publicContextSchema,
@@ -67,6 +72,7 @@ import {
   questionWriteSchema,
   readinessSchema,
   resultDetailSchema,
+  resultPageSchema,
   richTextNodeSchema,
   scenarioContentSchema,
   scenarioContextSchema,
@@ -78,11 +84,14 @@ import {
   scenarioPublicSummarySchema,
   scenarioVersionPageSchema,
   scenarioVersionSchema,
+  scoreSeriesSchema,
   serverEventSchema,
   sessionCreateSchema,
   sessionFinishSchema,
   sessionStatusSchema,
   simulationEventSchema,
+  statisticsViewSchema,
+  statusCountsSchema,
   ttsRequestSchema,
   unitContentSchema,
   unitCreateSchema,
@@ -107,6 +116,7 @@ import type { DtoName } from '../../../src/contracts/dto';
 import type { ZodType } from 'zod';
 import { activityAuthoredCases } from './activity-parity-cases';
 import { learningAuthoredCases } from './learning-parity-cases';
+import { resultsStatsAuthoredCases } from './results-stats-parity-cases';
 import { vocabAuthoredCases } from './vocab-parity-cases';
 import { loadFixtures } from './validation';
 
@@ -145,6 +155,15 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   assessment: assessmentSchema,
   dimensionResult: dimensionResultSchema,
   resultDetail: resultDetailSchema,
+  lecturerResultSummary: lecturerResultSummarySchema,
+  lecturerResultDetail: lecturerResultDetailSchema,
+  resultPage: resultPageSchema,
+  statusCounts: statusCountsSchema,
+  activityBreakdown: activityBreakdownSchema,
+  scoreSeries: scoreSeriesSchema,
+  aggregate: aggregateSchema,
+  statisticsView: statisticsViewSchema,
+  pilotStatistics: pilotStatisticsSchema,
   offsetMeta: offsetMetaSchema,
   richTextNode: richTextNodeSchema,
   material: materialSchema,
@@ -980,6 +999,7 @@ export function loadDtoParityCases(): DtoParityCase[] {
     ...learningAuthoredCases,
     ...activityAuthoredCases,
     ...vocabAuthoredCases,
+    ...resultsStatsAuthoredCases,
     ...canonical,
   ];
 }
