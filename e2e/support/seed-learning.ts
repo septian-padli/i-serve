@@ -659,13 +659,15 @@ async function seedDemoPracticeSessions(
     (value): value is string => typeof value === 'string',
   );
   const existingSlugs = new Set(
-    (
-      await tx<{ slug: string }>`
-        SELECT slug
-          FROM app.practice_sessions
-         WHERE slug = ANY(${allSlugs})
-      `
-    ).map((r) => r.slug),
+    allSlugs.length === 0
+      ? []
+      : (
+          await tx<{ slug: string }>`
+            SELECT slug
+              FROM app.practice_sessions
+             WHERE slug = ANY(string_to_array(${allSlugs.join(',')}, ','))
+          `
+        ).map((r) => r.slug),
   );
 
   const insertTerminalSessionAndResult = async (spec: {
