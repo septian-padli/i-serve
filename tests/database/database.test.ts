@@ -73,6 +73,7 @@ const EXPECTED_TABLES = [
   'vocab_references',
   'vocab_session_items',
   'vocab_sessions',
+  'ws_connection_tickets',
 ];
 
 let sql: SQL;
@@ -115,14 +116,14 @@ const conversationFixture = async () => {
 };
 
 describe('migration and catalog', () => {
-  test('applies 41 application tables plus the managed auth core', async () => {
+  test('applies 42 application tables plus the managed auth core', async () => {
     const rows = await sql`
       SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'app' ORDER BY table_name
     `;
     const names = rows.map((row: { table_name: string }) => row.table_name);
     expect(names).toEqual(EXPECTED_TABLES);
-    expect(names).toHaveLength(41);
+    expect(names).toHaveLength(42);
   });
 
   test('replaying migrations is a no-op', async () => {
@@ -1320,5 +1321,76 @@ describe('Bun SQL runtime behavior', () => {
     } finally {
       await client.close();
     }
+  });
+
+  test('ws_connection_tickets enforces token_hash digest, expiry, and mutually exclusive consumed/revoked state', async () => {
+    const fixture = await conversationFixture();
+    const sessionSlug = newSessionSlug();
+    const sessionId = await createConversationSession(
+      sql,
+      {
+        studentId,
+        unitVersionId: fixture.unitVersionId,
+        scenarioVersionId: fixture.scenarioVersionId,
+        activityConfigurationVersionId: fixture.activityConfigurationVersionId,
+        aiConfigurationVersionId: fixture.aiConfigurationVersionId,
+      },
+      sessionSlug,
+    );
+    const validHash = 'a'.repeat(64);
+
+    // Rejects non-hex token_hash
+    expect(
+      await rejected(sql`
+        INSERT INTO app.ws_connection_tickets
+          (token_hash, session_id, session_slug, student_id, auth_session_id, origin, expires_at)
+        VALUES (
+          'not-a-sha256-digest', ${sessionId}, ${sessionSlug}, ${studentId},
+          'auth-ses-1', 'http://localhost:3000', now() + interval '1 minute'
+        )
+      `),
+    ).toBeInstanceOf(Error);
+
+    // Rejects expires_at <= created_at
+    expect(
+      await rejected(sql`
+        INSERT INTO app.ws_connection_tickets
+          (token_hash, session_id, session_slug, student_id, auth_session_id, origin, expires_at)
+        VALUES (
+          ${validHash}, ${sessionId}, ${sessionSlug}, ${studentId},
+          'auth-ses-1', 'http://localhost:3000', now() - interval '1 second'
+        )
+      `),
+    ).toBeInstanceOf(Error);
+
+    // Accepts valid ticket and updates updated_at via trigger on consume
+    const [inserted] = await sql`
+      INSERT INTO app.ws_connection_tickets
+        (token_hash, session_id, session_slug, student_id, auth_session_id, origin, expires_at)
+      VALUES (
+        ${validHash}, ${sessionId}, ${sessionSlug}, ${studentId},
+        'auth-ses-1', 'http://localhost:3000', now() + interval '1 minute'
+      )
+      RETURNING id, updated_at
+    `;
+    await Bun.sleep(15);
+    const [consumed] = await sql`
+      UPDATE app.ws_connection_tickets
+         SET consumed_at = GREATEST(now(), created_at)
+       WHERE id = ${inserted.id}
+      RETURNING updated_at
+    `;
+    expect(consumed.updated_at.getTime()).toBeGreaterThanOrEqual(
+      inserted.updated_at.getTime(),
+    );
+
+    // Rejects both consumed_at and revoked_at set simultaneously
+    expect(
+      await rejected(sql`
+        UPDATE app.ws_connection_tickets
+           SET revoked_at = GREATEST(now(), created_at)
+         WHERE id = ${inserted.id}
+      `),
+    ).toBeInstanceOf(Error);
   });
 });

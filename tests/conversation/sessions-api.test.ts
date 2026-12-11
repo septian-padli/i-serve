@@ -27,6 +27,7 @@ assertIsolatedTestDatabase(testUrl, originalDevUrl);
 process.env.DATABASE_URL = testUrl;
 
 type AuthModule = typeof import('../../src/infrastructure/auth');
+type AuthDbModule = typeof import('../../src/infrastructure/auth/database');
 type AuthRoute = typeof import('../../src/app/api/auth/[...all]/route');
 type SessionsRoute = typeof import('../../src/app/api/v1/sessions/route');
 type SessionDetailRoute =
@@ -48,6 +49,7 @@ type TicketService =
 
 let sql: SQL;
 let auth: AuthModule;
+let authDb: AuthDbModule;
 let authRoute: AuthRoute;
 let sessionsRoute: SessionsRoute;
 let sessionDetailRoute: SessionDetailRoute;
@@ -119,6 +121,7 @@ beforeAll(async () => {
   await runMigrations(testUrl);
 
   auth = await import('../../src/infrastructure/auth');
+  authDb = await import('../../src/infrastructure/auth/database');
   authRoute = await import('../../src/app/api/auth/[...all]/route');
   sessionsRoute = await import('../../src/app/api/v1/sessions/route');
   sessionDetailRoute =
@@ -412,15 +415,37 @@ describe('conversation REST session lifecycle', () => {
       ) LIMIT 1
     `;
     const authSessionId = student1SessionRow[0].id as string;
-    const store = ticketService.getTicketStore();
-    const firstConsume = await store.consume({
-      token: ticket.ticket,
-      sessionSlug: slug,
-      authSessionId,
-      origin: BASE_URL,
-    });
-    expect(firstConsume).not.toBeNull();
-    const replayConsume = await store.consume({
+    const expectedHash = ticketService.hashConnectionTicket(ticket.ticket);
+    const [storedTicketRow] = await sql`
+      SELECT token_hash, consumed_at, revoked_at
+        FROM app.ws_connection_tickets
+       WHERE token_hash = ${expectedHash}
+    `;
+    expect(storedTicketRow).toBeDefined();
+    expect(storedTicketRow.token_hash).toBe(expectedHash);
+    expect(storedTicketRow.consumed_at).toBeNull();
+    expect(storedTicketRow.revoked_at).toBeNull();
+
+    // Two distinct PostgresTicketStore instances race atomically: only one succeeds
+    const storeA = new ticketService.PostgresTicketStore(authDb.getAuthDb());
+    const storeB = new ticketService.PostgresTicketStore(authDb.getAuthDb());
+    const [raceA, raceB] = await Promise.all([
+      storeA.consume({
+        token: ticket.ticket,
+        sessionSlug: slug,
+        authSessionId,
+        origin: BASE_URL,
+      }),
+      storeB.consume({
+        token: ticket.ticket,
+        sessionSlug: slug,
+        authSessionId,
+        origin: BASE_URL,
+      }),
+    ]);
+    const winners = [raceA, raceB].filter((item) => item !== null);
+    expect(winners).toHaveLength(1);
+    const replayConsume = await storeA.consume({
       token: ticket.ticket,
       sessionSlug: slug,
       authSessionId,

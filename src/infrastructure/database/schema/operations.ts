@@ -14,6 +14,7 @@ import {
 import {
   appSchema,
   createdAt,
+  isHexDigest64,
   jsonColumn,
   isUuidV7,
   nonEmptyText,
@@ -24,6 +25,7 @@ import {
 } from './common';
 import { learningAssets } from './content';
 import { aiConfigurationVersions } from './ai';
+import { userProfiles } from './identity';
 import {
   activityAnswers,
   practiceSessions,
@@ -244,5 +246,72 @@ export const temporaryEvidenceRefs = appSchema.table(
   ],
 );
 
+/** Short-lived single-use WebSocket handshake tickets shared across processes (`ADR-033`). */
+export const wsConnectionTickets = appSchema.table(
+  'ws_connection_tickets',
+  {
+    id: uuidPk(),
+    tokenHash: text('token_hash').notNull(),
+    sessionId: uuid('session_id').notNull(),
+    sessionSlug: text('session_slug').notNull(),
+    studentId: uuid('student_id').notNull(),
+    authSessionId: text('auth_session_id').notNull(),
+    origin: text().notNull(),
+    expiresAt: timestamp('expires_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'date' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('ws_connection_tickets_token_hash_key').on(table.tokenHash),
+    index('ws_connection_tickets_session_idx').on(table.sessionId),
+    index('ws_connection_tickets_student_idx').on(table.studentId),
+    index('ws_connection_tickets_expires_idx').on(table.expiresAt),
+    foreignKey({
+      name: 'ws_connection_tickets_session_fk',
+      columns: [table.sessionId],
+      foreignColumns: [practiceSessions.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('restrict'),
+    foreignKey({
+      name: 'ws_connection_tickets_student_fk',
+      columns: [table.studentId],
+      foreignColumns: [userProfiles.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('restrict'),
+    check('ws_connection_tickets_id_uuidv7_chk', isUuidV7(table.id)),
+    check(
+      'ws_connection_tickets_token_hash_chk',
+      isHexDigest64(table.tokenHash),
+    ),
+    check(
+      'ws_connection_tickets_session_slug_chk',
+      nonEmptyText(table.sessionSlug),
+    ),
+    check(
+      'ws_connection_tickets_auth_session_chk',
+      nonEmptyText(table.authSessionId),
+    ),
+    check('ws_connection_tickets_origin_chk', nonEmptyText(table.origin)),
+    check(
+      'ws_connection_tickets_expiry_chk',
+      sql`${table.expiresAt} > ${table.createdAt}`,
+    ),
+    check(
+      'ws_connection_tickets_terminal_chk',
+      sql`(${table.consumedAt} IS NULL OR ${table.revokedAt} IS NULL)
+        AND (${table.consumedAt} IS NULL OR ${table.consumedAt} >= ${table.createdAt})
+        AND (${table.revokedAt} IS NULL OR ${table.revokedAt} >= ${table.createdAt})`,
+    ),
+  ],
+);
+
 export type AiUsageRecord = typeof aiUsageRecords.$inferSelect;
 export type TemporaryEvidenceRef = typeof temporaryEvidenceRefs.$inferSelect;
+export type WsConnectionTicket = typeof wsConnectionTickets.$inferSelect;

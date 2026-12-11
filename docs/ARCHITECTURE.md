@@ -14,44 +14,44 @@ Define the application structure, runtime boundaries, integration patterns and i
 
 ## 2. Technology and Infrastructure Decisions
 
-| Area | Selected baseline / remaining decision | Status |
-|---|---|---|
-| Framework | Full-stack Next.js; App Router implementation direction | INTERNAL / PROPOSED router detail |
-| Authentication | Self-hosted Better Auth | INTERNAL |
-| Infrastructure | Cloudflare domain/DNS, one VPS, Cloudflare R2 | INTERNAL |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visual components only | INTERNAL |
-| AI | Gemini Live, LLM, TTS and Azure Speech; see AI Architecture | INTERNAL / OPEN model, SDK and academic details |
+| Area           | Selected baseline / remaining decision                                                                | Status                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Framework      | Full-stack Next.js; App Router implementation direction                                               | INTERNAL / PROPOSED router detail               |
+| Authentication | Self-hosted Better Auth                                                                               | INTERNAL                                        |
+| Infrastructure | Cloudflare domain/DNS, one VPS, Cloudflare R2                                                         | INTERNAL                                        |
+| UI             | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visual components only | INTERNAL                                        |
+| AI             | Gemini Live, LLM, TTS and Azure Speech; see AI Architecture                                           | INTERNAL / OPEN model, SDK and academic details |
 
 The following register records all 26 system architecture answers from 2026-12-08. INTERNAL denotes a selected technology or direction, not a successful integration test. Conditional choices are not unconditional dependencies.
 
-| ID | Area | Decision | Status |
-|---|---|---|---|
-| SYS-01 | Architecture | Modular monolith, one repository | INTERNAL |
-| SYS-02 | Language/runtime | TypeScript and Bun runtime | INTERNAL |
-| SYS-03 | Package manager | Bun | INTERNAL |
-| SYS-04 | Database | PostgreSQL | INTERNAL |
-| SYS-05 | ORM & driver | Drizzle ORM with Bun native SQL (`drizzle-orm/bun-sql`) | INTERNAL (PoC pending) |
-| SYS-06 | Email | Delivery provider/transport undecided | OPEN |
-| SYS-07 | API | REST with Next.js Route Handlers | INTERNAL |
-| SYS-08 | Validation | Zod | INTERNAL |
-| SYS-09 | Jobs | pg-boss on PostgreSQL | INTERNAL |
-| SYS-10 | Redis | Not in initial stack; add only for demonstrated need and approval | INTERNAL |
-| SYS-11 | Realtime | Dedicated `ws` gateway in same repository | INTERNAL |
-| SYS-12 | Temporary Student audio | Storage mechanism undecided | OPEN |
-| SYS-13 | R2 client | AWS SDK for JavaScript v3 | INTERNAL |
-| SYS-14 | Data fetching | Native Next.js fetching; TanStack Query when justified | INTERNAL (conditional) |
-| SYS-15 | Client state | Zustand | INTERNAL |
-| SYS-16 | Forms | React Hook Form | INTERNAL |
-| SYS-17 | Rich text | Tiptap | INTERNAL |
-| SYS-18 | Internationalization | Library and locale persistence undecided | OPEN |
-| SYS-19 | Deployment | Docker Compose | INTERNAL |
-| SYS-20 | Ingress | Caddy (Docker Compose container, `/opt/iserve/proxy`) | INTERNAL |
-| SYS-21 | Cloudflare DNS | Proxied (orange cloud); origin-cert/client-IP trust hardening required before production | INTERNAL |
-| SYS-22 | CI/CD | GitHub Actions | INTERNAL |
-| SYS-23 | Environments | Local development; isolated staging and production on one VPS | INTERNAL |
-| SYS-24 | Backup | Encrypted database backups to R2; tested restores | INTERNAL |
-| SYS-25 | Logging | Pino | INTERNAL |
-| SYS-26 | Testing | Playwright for browser E2E (INTERNAL); unit/integration runner and exact versions undecided (OPEN) | INTERNAL + OPEN |
+| ID     | Area                    | Decision                                                                                           | Status                 |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------- | ---------------------- |
+| SYS-01 | Architecture            | Modular monolith, one repository                                                                   | INTERNAL               |
+| SYS-02 | Language/runtime        | TypeScript and Bun runtime                                                                         | INTERNAL               |
+| SYS-03 | Package manager         | Bun                                                                                                | INTERNAL               |
+| SYS-04 | Database                | PostgreSQL                                                                                         | INTERNAL               |
+| SYS-05 | ORM & driver            | Drizzle ORM with Bun native SQL (`drizzle-orm/bun-sql`)                                            | INTERNAL (PoC pending) |
+| SYS-06 | Email                   | Delivery provider/transport undecided                                                              | OPEN                   |
+| SYS-07 | API                     | REST with Next.js Route Handlers                                                                   | INTERNAL               |
+| SYS-08 | Validation              | Zod                                                                                                | INTERNAL               |
+| SYS-09 | Jobs                    | pg-boss on PostgreSQL                                                                              | INTERNAL               |
+| SYS-10 | Redis                   | Not in initial stack; add only for demonstrated need and approval                                  | INTERNAL               |
+| SYS-11 | Realtime                | Dedicated `ws` gateway in same repository                                                          | INTERNAL               |
+| SYS-12 | Temporary Student audio | Storage mechanism undecided                                                                        | OPEN                   |
+| SYS-13 | R2 client               | AWS SDK for JavaScript v3                                                                          | INTERNAL               |
+| SYS-14 | Data fetching           | Native Next.js fetching; TanStack Query when justified                                             | INTERNAL (conditional) |
+| SYS-15 | Client state            | Zustand                                                                                            | INTERNAL               |
+| SYS-16 | Forms                   | React Hook Form                                                                                    | INTERNAL               |
+| SYS-17 | Rich text               | Tiptap                                                                                             | INTERNAL               |
+| SYS-18 | Internationalization    | Library and locale persistence undecided                                                           | OPEN                   |
+| SYS-19 | Deployment              | Docker Compose                                                                                     | INTERNAL               |
+| SYS-20 | Ingress                 | Caddy (Docker Compose container, `/opt/iserve/proxy`)                                              | INTERNAL               |
+| SYS-21 | Cloudflare DNS          | Proxied (orange cloud); origin-cert/client-IP trust hardening required before production           | INTERNAL               |
+| SYS-22 | CI/CD                   | GitHub Actions                                                                                     | INTERNAL               |
+| SYS-23 | Environments            | Local development; isolated staging and production on one VPS                                      | INTERNAL               |
+| SYS-24 | Backup                  | Encrypted database backups to R2; tested restores                                                  | INTERNAL               |
+| SYS-25 | Logging                 | Pino                                                                                               | INTERNAL               |
+| SYS-26 | Testing                 | Playwright for browser E2E (INTERNAL); unit/integration runner and exact versions undecided (OPEN) | INTERNAL + OPEN        |
 
 Use Bun for execution as well as dependency management. Pin compatible dependency and runtime versions after PoC; do not silently substitute Node.js. No dedicated broker, vector database, Kubernetes, managed auth server or second VPS is required. Exact VPS provider, OS, sizing, PostgreSQL release, Bun native SQL PoC compatibility and dependency versions remain OPEN.
 
@@ -88,24 +88,24 @@ flowchart TD
 
 The diagram represents one environment; staging and production repeat isolated logical boundaries on the same VPS. The Vocab processing arrow is only a candidate server-mediated path. Temporary evidence is a logical boundary, not a selected filesystem or bucket. pg-boss uses PostgreSQL; queue schemas and DB instance layout are OPEN. R2 backups are selected; backup execution and asset delivery mechanisms remain OPEN. Cloudflare Workers, Pages and D1 are not selected.
 
-| Runtime responsibility | Boundary |
-|---|---|
-| Web | Public/auth pages, `/app` Student, `/admin` Lecturer, authorization, HTTP interfaces, content and result queries. |
-| Realtime gateway | Authenticate and bind sessions; proxy Gemini Live audio; handle backpressure, interruption, resumption and evidence capture. |
-| Worker | Post-session Conversation/Activity assessment, final Vocab feedback, TTS preparation and temporary evidence cleanup. |
-| Database | Authoritative accounts, content, sessions, results and version metadata; durable pg-boss job data. |
-| R2 | Authorized persistent learning assets and generated audio; object metadata and access rules remain application-owned. |
+| Runtime responsibility | Boundary                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Web                    | Public/auth pages, `/app` Student, `/admin` Lecturer, authorization, HTTP interfaces, content and result queries.            |
+| Realtime gateway       | Authenticate and bind sessions; proxy Gemini Live audio; handle backpressure, interruption, resumption and evidence capture. |
+| Worker                 | Post-session Conversation/Activity assessment, final Vocab feedback, TTS preparation and temporary evidence cleanup.         |
+| Database               | Authoritative accounts, content, sessions, results and version metadata; durable pg-boss job data.                           |
+| R2                     | Authorized persistent learning assets and generated audio; object metadata and access rules remain application-owned.        |
 
 ## 4. Application Modules and Code Organization
 
-| Module | Primary responsibility |
-|---|---|
-| M01 Core & Users | Better Auth integration, Student registration, restricted Lecturer onboarding, account status, permissions and locale. |
-| M02 Content & Scenarios | Unit/material/scenario management, activity configuration, readiness/publication and asset versions. |
-| M03 Conversation | Full-duplex Live orchestration, ordered evidence, end conditions and assessment scheduling. |
-| M04 Activity | Five distinct eligible questions, reviewed TTS assets, answer capture and whole-session assessment. |
-| M05 Vocab Focus | Reference items, immediate speech evidence, approved retries, deterministic scoring and final feedback. |
-| M06 Results | Personal history/statistics, pilot-wide Lecturer monitoring, filters, versioned results and authorized CSV export. |
+| Module                  | Primary responsibility                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| M01 Core & Users        | Better Auth integration, Student registration, restricted Lecturer onboarding, account status, permissions and locale. |
+| M02 Content & Scenarios | Unit/material/scenario management, activity configuration, readiness/publication and asset versions.                   |
+| M03 Conversation        | Full-duplex Live orchestration, ordered evidence, end conditions and assessment scheduling.                            |
+| M04 Activity            | Five distinct eligible questions, reviewed TTS assets, answer capture and whole-session assessment.                    |
+| M05 Vocab Focus         | Reference items, immediate speech evidence, approved retries, deterministic scoring and final feedback.                |
+| M06 Results             | Personal history/statistics, pilot-wide Lecturer monitoring, filters, versioned results and authorized CSV export.     |
 
 **PROPOSED:** thin route/transport adapters call domain services; services enforce business rules and use repositories/provider adapters. Keep authorization, scoring, job handling and evidence cleanup reusable across entry points. Domain code must not depend on UI or a particular transport. Do not create generic abstractions without a concrete use case.
 
@@ -137,7 +137,7 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 - Shared login for both roles; Student self-registration activates after successful registration without Lecturer approval. First Lecturer is restricted internal provisioning; later Lecturers require authorized invitations. `/invite` is not a public role-selection mechanism.
 - Exactly two product roles. Restrict any Better Auth Admin plugin permissions to approved operations; no automatic impersonation, arbitrary role elevation or destructive account operations. Plugin selection and permission implementation remain PROPOSED.
 - Enforce session validity, active account status, role and ownership in services and each protected HTTP/action/WS boundary. Students only access their own sessions/results; authorized Lecturers monitor all Students in pilot scope. Protect drafts and private question references/rubrics.
-- `PROPOSED`: secure HttpOnly cookies, appropriate SameSite and Secure settings, trusted origins, CSRF protection, rate limiting and session revocation. For gateway access, verify the session at upgrade or use a short-lived, session-bound connection ticket; validate Origin, ownership, expiry and replay protections. Recheck permissions during long-lived sessions and close revoked connections. Exact handshake is OPEN.
+- `INTERNAL` (`ADR-033`) / `OPEN` bounds: secure HttpOnly cookies, appropriate SameSite and Secure settings, trusted origins, CSRF protection, rate limiting and session revocation. Gateway access issues a short-lived, single-use PostgreSQL-backed ticket (`app.ws_connection_tickets`) bound to session slug, auth session, and Origin; gateway verifies the ticket atomically and rechecks active profile status and ownership during long-lived sessions. Exact numeric TTL/limit constants remain `OPEN` (`O-04`/`O-11`).
 - Google OAuth configuration, linking, verification policy, invitation expiry/single-use mechanics, account status transitions, reset/session duration and email delivery require decisions (O-09). Do not assume Better Auth supplies the email transport or solves resource authorization automatically.
 - Development foundation only: use Better Auth 1.7.30's seven-day session expiry and twenty-four-hour refresh eligibility, with cookie session caching disabled and database-backed session/profile authorization (ADR-031). Production session policy remains OPEN.
 - Implemented foundation: `/`, `/login`, `/register`, role-protected `/app` and `/admin`, a restricted Better Auth native endpoint allowlist and canonical read-only `/api/v1/me`. Public registration creates only active Student profiles. Every protected page/current-user request re-reads PostgreSQL session/profile state; inactive, orphaned and wrong-role identities fail closed. Restricted environment-driven first-Lecturer bootstrap serializes with a PostgreSQL advisory lock. Missing Student profiles have an explicit reconciliation command; they are never silently promoted. OAuth, account linking, password recovery, invitations and account management remain disabled, not simulated.
@@ -148,7 +148,7 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 
 ## 7. Persistence, Storage and Dataflow
 
-- PostgreSQL is selected; the 41-table physical baseline in [DATABASE.md](DATABASE.md) defines accounts, units, scenarios, immutable published content versions, sessions, attempts, results, six persisted aggregate statistics tables and selective JSONB with schema validation. The local foundation implements this baseline with Drizzle 0.45.4 and Bun native SQL (`drizzle-orm/bun-sql`, [DATABASE.md](DATABASE.md) DB-03), including Better Auth managed tables, migrations, constraints and indexes. Local compatibility is verified on the versions listed above; production pooling budgets and migration coordination remain OPEN.
+- PostgreSQL is selected; the 42-table physical schema in [DATABASE.md](DATABASE.md) (41-table baseline + `ws_connection_tickets` per ADR-033) defines accounts, units, scenarios, immutable published content versions, sessions, attempts, results, six persisted aggregate statistics tables, operational ticket/evidence tables, and selective JSONB with schema validation. The local foundation implements this baseline with Drizzle 0.45.4 and Bun native SQL (`drizzle-orm/bun-sql`, [DATABASE.md](DATABASE.md) DB-03), including Better Auth managed tables, migrations, constraints and indexes. Local compatibility is verified on the versions listed above; production pooling budgets and migration coordination remain OPEN.
 - Use AWS SDK v3 for R2. R2 stores persistent approved content assets, Activity TTS audio and conditional Vocab example audio. Keep authoritative object identity, ownership, type, size and version association in the application database. Prefer private buckets; short-lived authorized presigned URLs are a candidate [R4]. Validate uploads before publication, including actual size/type and ownership; manage orphaned objects and cross-system failure compensation. Public delivery is restricted to explicitly approved public assets.
 - `OPEN`: temporary audio/evidence storage. Candidate designs are bounded private VPS storage shared by authorized processes, or isolated temporary R2 storage subject to privacy approval. Neither is selected. Implement a bounded evidence lifecycle independent of storage choice. Use opaque references, explicit expiry, cleanup after success/failure/cancellation and orphan sweeps. Exclude temporary audio from logs, backups and durable job payloads. No permanent raw Student audio; transcript persistence and real participant data require approval (BR-006, O-07).
 - Version content, rubric, prompt, model and approved parameters per attempt; retain historical result context. Keep missing/NE/failed outcomes distinct from zero. Statistics remain activity-specific and based on eligible comparable results. Database integrity, retention, slug uniqueness/stability and exact export fields remain OPEN.
@@ -174,32 +174,32 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 
 Documentation review (2026-12-08), not a runtime test. The selected stack is plausible, but the exact version matrix, OS/architecture and installed integration behavior are not verified. Bun compatibility with Node APIs is not a guarantee of compatibility with every Node package [R8].
 
-| Integration | Evidence and required verification |
-|---|---|
-| Next.js + Bun | Bun documents running Next.js CLI with `bun --bun` for dev/build/start [R8]. Verify actual runtime in production, SSR, Route Handlers, image processing, native dependencies and container startup. A package-manager-only setup is insufficient. |
+| Integration                        | Evidence and required verification                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Next.js + Bun                      | Bun documents running Next.js CLI with `bun --bun` for dev/build/start [R8]. Verify actual runtime in production, SSR, Route Handlers, image processing, native dependencies and container startup. A package-manager-only setup is insufficient.                                                                                                                                                                                 |
 | Better Auth + Drizzle + PostgreSQL | Official Next.js and Drizzle adapters exist [R1–R3]. Drizzle documents PostgreSQL and Bun SQL [R9]. Verify the selected Bun native SQL driver (`drizzle-orm/bun-sql`) and pinned version combination; verify schema generation, migrations, password hashing, Google OAuth, cookies, revocation and gateway authorization under Bun. Next.js `nodejs` runtime configuration is distinct from the host JS engine; verify with Bun. |
-| pg-boss + Bun + PostgreSQL | Current project docs explicitly list Bun and document its bundled PostgreSQL driver and adapter options [R6, R9]. Pin a release with that support and its required PostgreSQL version; validate transactional enqueue, pool sizing, locking, retries, crash recovery and migrations. Do not assume every older release supports Bun. |
-| Dedicated `ws` + Bun | Bun documents built-in `ws` module resolution backed by its WebSocket implementation [R10]. Keep selected `ws` API; verify actual resolved implementation, upgrade/auth, binary frames, ping/pong, backpressure, interruption and proxy compatibility. Do not replace it with `Bun.serve()` without agreement. |
-| AWS SDK v3 + R2 | Cloudflare documents the S3 SDK integration [R4]. Verify chosen SDK under Bun: endpoint, signing, presigned URLs, upload/download/delete, checksums and encrypted backup transfer. No claim of fully certified Bun support. |
-| Gemini / Azure Speech | Google SDK documentation targets Node.js/browser and Microsoft Speech SDK documents JavaScript for Node.js/browser [R11]. SDK selection is OPEN. Bun support for required voice/assessment operations is not established by these docs. Test Live streaming, reconnection, audio input, LLM structured outputs, TTS and Azure pronunciation assessment, including long/short audio and cleanup. |
-| Frontend | Official TanStack Query SSR, Zustand Next.js, Tiptap Next.js and React Hook Form/Zod integration guides exist [R12]. Verify React/Next peer dependencies, client-only editor initialization, hydration, request isolation, validation and browser audio behavior. |
-| Pino / deployment | Pino documents bundling and transports [R13]. Verify redaction, stdout logging, flushing and any selected transport under Bun, then Docker Compose shutdown/health and GitHub Actions build/release. Prefer simple stdout logging as a candidate; no transport package is selected. |
+| pg-boss + Bun + PostgreSQL         | Current project docs explicitly list Bun and document its bundled PostgreSQL driver and adapter options [R6, R9]. Pin a release with that support and its required PostgreSQL version; validate transactional enqueue, pool sizing, locking, retries, crash recovery and migrations. Do not assume every older release supports Bun.                                                                                              |
+| Dedicated `ws` + Bun               | Bun documents built-in `ws` module resolution backed by its WebSocket implementation [R10]. Keep selected `ws` API; verify actual resolved implementation, upgrade/auth, binary frames, ping/pong, backpressure, interruption and proxy compatibility. Do not replace it with `Bun.serve()` without agreement.                                                                                                                    |
+| AWS SDK v3 + R2                    | Cloudflare documents the S3 SDK integration [R4]. Verify chosen SDK under Bun: endpoint, signing, presigned URLs, upload/download/delete, checksums and encrypted backup transfer. No claim of fully certified Bun support.                                                                                                                                                                                                       |
+| Gemini / Azure Speech              | Google SDK documentation targets Node.js/browser and Microsoft Speech SDK documents JavaScript for Node.js/browser [R11]. SDK selection is OPEN. Bun support for required voice/assessment operations is not established by these docs. Test Live streaming, reconnection, audio input, LLM structured outputs, TTS and Azure pronunciation assessment, including long/short audio and cleanup.                                   |
+| Frontend                           | Official TanStack Query SSR, Zustand Next.js, Tiptap Next.js and React Hook Form/Zod integration guides exist [R12]. Verify React/Next peer dependencies, client-only editor initialization, hydration, request isolation, validation and browser audio behavior.                                                                                                                                                                 |
+| Pino / deployment                  | Pino documents bundling and transports [R13]. Verify redaction, stdout logging, flushing and any selected transport under Bun, then Docker Compose shutdown/health and GitHub Actions build/release. Prefer simple stdout logging as a candidate; no transport package is selected.                                                                                                                                               |
 
 **Gate:** use synthetic fixtures to prove the pinned stack in local and staging environments before pilot. Record pass/fail evidence, versions and outstanding limitations in TEST_STRATEGY.md and AI_EVALUATION.md. A failed Bun integration requires investigation and an explicit team decision (e.g. supported adapter, protocol alternative or a narrowly scoped runtime exception); Node.js fallback is not preapproved. No dependency installation, project initialization or execution was performed for this document.
 
 ## 11. Remaining Decisions and Academic Dependencies
 
-| Area | Status / dependency |
-|---|---|
-| Runtime details | OPEN: exact versions, `drizzle-orm/bun-sql` compatibility PoC, pool and migration strategy, Next.js router/build details, SDKs and Bun compatibility gates. |
-| Identity | OPEN: email delivery (SYS-06), verification/linking, invitations, account transitions and session policies (O-09). |
-| API and realtime | INTERNAL baseline in [api-spec.yaml](api-spec.yaml) and [contracts/README.md](contracts/README.md); OPEN: exact Better Auth managed wire contract, audio codecs, media limits, timeouts and PoC-dependent recovery details. |
-| Storage | OPEN: temporary audio storage (SYS-12), TTL, deletion, consent, transcript retention and approved evidence (O-07/08/12). |
-| Frontend | OPEN: i18n library (SYS-18), locale persistence, editor format/extensions, cache/store conventions and exact accessibility/browser checks. |
-| Infrastructure | INTERNAL: reverse proxy Caddy container + Cloudflare proxied mode (SYS-20/21, ADR-032). OPEN: VPS provider spec confirmation, environment domains, Cloudflare Origin Certificate/authenticated origin pulls, client-IP trust hardening, container layout, secrets, backup schedule/RPO/RTO and resource budgets (O-10/11). |
-| Quality | OPEN: unit/integration testing framework (SYS-26), exact versions/auxiliary tools, workload, performance targets and CI job definitions. Playwright (E2E), ESLint/Prettier (CODING_STANDARDS.md CS-01), risk-based coverage, mocked AI routine tests and controlled real-provider tests (TEST_STRATEGY.md TS-02–06) are INTERNAL. |
-| AI processing | OPEN: Azure modes and locale, recording modes, Activity Azure timing, Vocab audio path, exact models and SDKs, limits and reference audio availability/playback; AI_ARCHITECTURE.md governs the full register. |
-| Academic | BLOCKED: final Conversation calibration, Activity and Vocab rubrics, approved scoring/evidence sufficiency, retries, thresholds and progression. Researcher approval for replay, text visibility, transcript display, incomplete/resume policies and Vocab reference audio is still required (O-01–08/12). |
+| Area             | Status / dependency                                                                                                                                                                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime details  | OPEN: exact versions, `drizzle-orm/bun-sql` compatibility PoC, pool and migration strategy, Next.js router/build details, SDKs and Bun compatibility gates.                                                                                                                                                                       |
+| Identity         | OPEN: email delivery (SYS-06), verification/linking, invitations, account transitions and session policies (O-09).                                                                                                                                                                                                                |
+| API and realtime | INTERNAL baseline in [api-spec.yaml](api-spec.yaml) and [contracts/README.md](contracts/README.md); OPEN: exact Better Auth managed wire contract, audio codecs, media limits, timeouts and PoC-dependent recovery details.                                                                                                       |
+| Storage          | OPEN: temporary audio storage (SYS-12), TTL, deletion, consent, transcript retention and approved evidence (O-07/08/12).                                                                                                                                                                                                          |
+| Frontend         | OPEN: i18n library (SYS-18), locale persistence, editor format/extensions, cache/store conventions and exact accessibility/browser checks.                                                                                                                                                                                        |
+| Infrastructure   | INTERNAL: reverse proxy Caddy container + Cloudflare proxied mode (SYS-20/21, ADR-032). OPEN: VPS provider spec confirmation, environment domains, Cloudflare Origin Certificate/authenticated origin pulls, client-IP trust hardening, container layout, secrets, backup schedule/RPO/RTO and resource budgets (O-10/11).        |
+| Quality          | OPEN: unit/integration testing framework (SYS-26), exact versions/auxiliary tools, workload, performance targets and CI job definitions. Playwright (E2E), ESLint/Prettier (CODING_STANDARDS.md CS-01), risk-based coverage, mocked AI routine tests and controlled real-provider tests (TEST_STRATEGY.md TS-02–06) are INTERNAL. |
+| AI processing    | OPEN: Azure modes and locale, recording modes, Activity Azure timing, Vocab audio path, exact models and SDKs, limits and reference audio availability/playback; AI_ARCHITECTURE.md governs the full register.                                                                                                                    |
+| Academic         | BLOCKED: final Conversation calibration, Activity and Vocab rubrics, approved scoring/evidence sufficiency, retries, thresholds and progression. Researcher approval for replay, text visibility, transcript display, incomplete/resume policies and Vocab reference audio is still required (O-01–08/12).                        |
 
 [DATABASE.md](DATABASE.md), [api-spec.yaml](api-spec.yaml) and [contracts/](contracts/README.md) now define the database and API contract baselines; resolve remaining implementation dependencies only as needed for the relevant task. [AI_EVALUATION.md](AI_EVALUATION.md) and [DEPLOYMENT.md](DEPLOYMENT.md) are intentionally deferred for basic scaffolding (ADR-030) and remain mandatory before final academic validation and staging/production deployment, respectively. In particular, earlier OPEN queue/hosting/stack entries are superseded by SYS-01–26 and ADR-027–030 where applicable, not by unapproved academic choices. No application initialization is implied by this specification.
 

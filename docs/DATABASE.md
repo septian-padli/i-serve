@@ -10,15 +10,15 @@ This is the PostgreSQL physical data design and data dictionary for the six i-se
 
 ### 1.1 Discovery register
 
-| Source | Inspection and schema implications |
-|---|---|
-| S1 — [Proposal Terbaru AI English Learning](https://docs.google.com/document/d/1c9FEuG7jKFhaBFnW_DicVkPLyyM7fq365dzzwb0vS7M/edit), §§4.1–4.7, 7.8 | Readable source retrieved. Two roles, Google and email/password, optional activities, researcher-provided content, five distinct random questions, Vocab thresholds/retries, separate scores, attempt history, Student/unit/scenario/type/time, filtering and CSV. Permanent Student audio excluded. Initial two units/scenarios, extensible through content management. |
-| S2 — Project source `unit 1.pdf`, *Beyond the Menu*, Unit 1 (Telephone Courtesy and Reservations) | Extracted local PDF text. Orient/Explore/Practice/Feedback/Transfer stages, walk-in and telephone examples, booking chart, Virtual Guest mission (Michael Adams, four guests changed to six), contextual requests and feedback. Store rich text, objectives, reference dialogue and scoped simulated booking facts; distinguish Green Garden examples from Ocean View mission. No booking engine or writing/peer-feedback submissions. |
-| S3 — [iSERVE_UNIT 2 TAKING ORDER.docx](https://docs.google.com/document/d/1TL_dep3ygL80fX2Kp7QFxrwvet8iVbKO/edit) | Retrieved readable text. Menu Talk and Order Taking: Sarah Johnson (dietary preferences, order changes) and Michael Anderson (severe allergy, cross-contact, vegetarian companion, time constraint). Shared menu, fictional prices/availability, explicit simulated kitchen verification/escalation, adaptive prompts, final order expectations and 20 vocabulary entries. Store as versioned scenario/config data; no restaurant POS, kitchen or payment tables. Suggested levels/durations are content suggestions, not approved score/limit defaults. |
-| S4 — [iSERVE_CEFR_Rubric_with_Scoring_Example.docx](https://docs.google.com/document/d/1IFJGBqxtBtVRmIYE8MGuOOJRj-6EuZ54/edit) | Retrieved. Six dimensions, ratings 1–6, weighted score, NE and task-specific estimate; weights/bands expressly proposed pending validation. Store versioned rubric criteria, formula parameters and normalized dimension results; no automatic transfer to Activity/Vocab. |
-| S5 — [Additional analysis document](https://docs.google.com/document/d/1_HMgR67RSant0khcxiPC9PberwwbLYVsq65Zja_QgZc/edit) | Not accessible: Drive read returned 404; native Docs read returned 403 permission denied. No claim of reading or validating its content. Recheck when access is granted, particularly Activity/Vocab rubric and any additional academic rules. |
-| S6 — Current repository | Verified `main` tree; read current Requirements, AI pipeline/lifecycle, Architecture persistence and authorization, sitemap and AGENTS sections. Existing 43 FRs, 6 BRs, 7 NFRs, O-01–13. Database/API/AI Evaluation placeholders and Deployment missing. |
-| S7 — Database design decisions in project discussion | UUIDv7, slug-first, shared configuration and session parents with subtype details, selective JSONB, immutable published/config versions, no archive/global soft delete, six persisted aggregate tables, async pg-boss, Better Auth managed tables + app profile, one app schema, Bun native SQL. |
+| Source                                                                                                                                            | Inspection and schema implications                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 — [Proposal Terbaru AI English Learning](https://docs.google.com/document/d/1c9FEuG7jKFhaBFnW_DicVkPLyyM7fq365dzzwb0vS7M/edit), §§4.1–4.7, 7.8 | Readable source retrieved. Two roles, Google and email/password, optional activities, researcher-provided content, five distinct random questions, Vocab thresholds/retries, separate scores, attempt history, Student/unit/scenario/type/time, filtering and CSV. Permanent Student audio excluded. Initial two units/scenarios, extensible through content management.                                                                                                                                                                                 |
+| S2 — Project source `unit 1.pdf`, _Beyond the Menu_, Unit 1 (Telephone Courtesy and Reservations)                                                 | Extracted local PDF text. Orient/Explore/Practice/Feedback/Transfer stages, walk-in and telephone examples, booking chart, Virtual Guest mission (Michael Adams, four guests changed to six), contextual requests and feedback. Store rich text, objectives, reference dialogue and scoped simulated booking facts; distinguish Green Garden examples from Ocean View mission. No booking engine or writing/peer-feedback submissions.                                                                                                                   |
+| S3 — [iSERVE_UNIT 2 TAKING ORDER.docx](https://docs.google.com/document/d/1TL_dep3ygL80fX2Kp7QFxrwvet8iVbKO/edit)                                 | Retrieved readable text. Menu Talk and Order Taking: Sarah Johnson (dietary preferences, order changes) and Michael Anderson (severe allergy, cross-contact, vegetarian companion, time constraint). Shared menu, fictional prices/availability, explicit simulated kitchen verification/escalation, adaptive prompts, final order expectations and 20 vocabulary entries. Store as versioned scenario/config data; no restaurant POS, kitchen or payment tables. Suggested levels/durations are content suggestions, not approved score/limit defaults. |
+| S4 — [iSERVE_CEFR_Rubric_with_Scoring_Example.docx](https://docs.google.com/document/d/1IFJGBqxtBtVRmIYE8MGuOOJRj-6EuZ54/edit)                    | Retrieved. Six dimensions, ratings 1–6, weighted score, NE and task-specific estimate; weights/bands expressly proposed pending validation. Store versioned rubric criteria, formula parameters and normalized dimension results; no automatic transfer to Activity/Vocab.                                                                                                                                                                                                                                                                               |
+| S5 — [Additional analysis document](https://docs.google.com/document/d/1_HMgR67RSant0khcxiPC9PberwwbLYVsq65Zja_QgZc/edit)                         | Not accessible: Drive read returned 404; native Docs read returned 403 permission denied. No claim of reading or validating its content. Recheck when access is granted, particularly Activity/Vocab rubric and any additional academic rules.                                                                                                                                                                                                                                                                                                           |
+| S6 — Current repository                                                                                                                           | Verified `main` tree; read current Requirements, AI pipeline/lifecycle, Architecture persistence and authorization, sitemap and AGENTS sections. Existing 43 FRs, 6 BRs, 7 NFRs, O-01–13. Database/API/AI Evaluation placeholders and Deployment missing.                                                                                                                                                                                                                                                                                                |
+| S7 — Database design decisions in project discussion                                                                                              | UUIDv7, slug-first, shared configuration and session parents with subtype details, selective JSONB, immutable published/config versions, no archive/global soft delete, six persisted aggregate tables, async pg-boss, Better Auth managed tables + app profile, one app schema, Bun native SQL.                                                                                                                                                                                                                                                         |
 
 S1 governs contracted scope; S2–S4 inform content and academic modeling, not additional commitments. S5 is an explicit discovery gap. S2 and S3 do not authorize digitalizing all textbook activities, external recording submissions, assessment hints, or real restaurant operations. Source documents may contain private research material; store only approved content in the deployed application, not copies of agreements or private discussions in the repository.
 
@@ -30,31 +30,31 @@ S1 governs contracted scope; S2–S4 inform content and academic modeling, not a
 
 ## 2. Database decisions and physical conventions
 
-| ID | Decision | Status / qualification |
-|---|---|---|
-| DB-01 | PostgreSQL | INTERNAL, exact release OPEN. |
-| DB-02 | Drizzle ORM and migrations | INTERNAL. |
-| DB-03 | Bun native SQL (`drizzle-orm/bun-sql`) | Selected by lead; PoC required. |
-| DB-04 | UUIDv7 for application-owned IDs | INTERNAL; generation mechanism OPEN. Shared subtype PK inherits parent UUIDv7. Managed IDs follow library compatibility. |
-| DB-05 | Slug-first external resource lookup | INTERNAL. UUIDs for joins; route slug never grants access. |
-| DB-06 | Auto-generated readable content slug, editable before first publish, stable thereafter | INTERNAL. |
-| DB-07 | Opaque user/session slug | INTERNAL; propose high-entropy random URL-safe values, independent of name/email/NIM/PK. |
-| DB-08 | Shared activity configuration + exact matching subtype | INTERNAL. |
-| DB-09 | Shared practice session + exact matching subtype | INTERNAL. |
-| DB-10 | Hybrid relational results + selective versioned JSONB | INTERNAL. |
-| DB-11 | Immutable published content versions | INTERNAL; proposed version granularity below. |
-| DB-12 | Immutable bundled AI configuration + rubric versions | INTERNAL; no separate model/prompt binding tables. |
-| DB-13 | Selective hard delete, account deactivation and protected historical references | INTERNAL; research deletion policy OPEN. |
-| DB-14 | No archive feature | INTERNAL. |
-| DB-15 | No global soft delete | INTERNAL. |
-| DB-16 | Persisted aggregate statistics | INTERNAL; six dedicated grains as requested. |
-| DB-17 | Async aggregation using pg-boss | INTERNAL. |
-| DB-18 | Idempotent rebuild and reconciliation | INTERNAL. |
-| DB-19 | Better Auth manages auth schema; app manages profile/domain data | INTERNAL; actual mapping OPEN. |
-| DB-20 | One application schema plus separate managed pg-boss schema | INTERNAL. Proposed names `app` and library-managed `pgboss`; confirm supported configuration at PoC. |
-| DB-21 | snake_case identifiers | INTERNAL for app-owned objects; library mapping exceptions documented. |
-| DB-22 | Temporary-only Student audio, physical deletion | CONTRACTUAL/INTERNAL. |
-| DB-23 | Persistent approved assets in Cloudflare R2 | INTERNAL. |
+| ID    | Decision                                                                               | Status / qualification                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| DB-01 | PostgreSQL                                                                             | INTERNAL, exact release OPEN.                                                                                            |
+| DB-02 | Drizzle ORM and migrations                                                             | INTERNAL.                                                                                                                |
+| DB-03 | Bun native SQL (`drizzle-orm/bun-sql`)                                                 | Selected by lead; PoC required.                                                                                          |
+| DB-04 | UUIDv7 for application-owned IDs                                                       | INTERNAL; generation mechanism OPEN. Shared subtype PK inherits parent UUIDv7. Managed IDs follow library compatibility. |
+| DB-05 | Slug-first external resource lookup                                                    | INTERNAL. UUIDs for joins; route slug never grants access.                                                               |
+| DB-06 | Auto-generated readable content slug, editable before first publish, stable thereafter | INTERNAL.                                                                                                                |
+| DB-07 | Opaque user/session slug                                                               | INTERNAL; propose high-entropy random URL-safe values, independent of name/email/NIM/PK.                                 |
+| DB-08 | Shared activity configuration + exact matching subtype                                 | INTERNAL.                                                                                                                |
+| DB-09 | Shared practice session + exact matching subtype                                       | INTERNAL.                                                                                                                |
+| DB-10 | Hybrid relational results + selective versioned JSONB                                  | INTERNAL.                                                                                                                |
+| DB-11 | Immutable published content versions                                                   | INTERNAL; proposed version granularity below.                                                                            |
+| DB-12 | Immutable bundled AI configuration + rubric versions                                   | INTERNAL; no separate model/prompt binding tables.                                                                       |
+| DB-13 | Selective hard delete, account deactivation and protected historical references        | INTERNAL; research deletion policy OPEN.                                                                                 |
+| DB-14 | No archive feature                                                                     | INTERNAL.                                                                                                                |
+| DB-15 | No global soft delete                                                                  | INTERNAL.                                                                                                                |
+| DB-16 | Persisted aggregate statistics                                                         | INTERNAL; six dedicated grains as requested.                                                                             |
+| DB-17 | Async aggregation using pg-boss                                                        | INTERNAL.                                                                                                                |
+| DB-18 | Idempotent rebuild and reconciliation                                                  | INTERNAL.                                                                                                                |
+| DB-19 | Better Auth manages auth schema; app manages profile/domain data                       | INTERNAL; actual mapping OPEN.                                                                                           |
+| DB-20 | One application schema plus separate managed pg-boss schema                            | INTERNAL. Proposed names `app` and library-managed `pgboss`; confirm supported configuration at PoC.                     |
+| DB-21 | snake_case identifiers                                                                 | INTERNAL for app-owned objects; library mapping exceptions documented.                                                   |
+| DB-22 | Temporary-only Student audio, physical deletion                                        | CONTRACTUAL/INTERNAL.                                                                                                    |
+| DB-23 | Persistent approved assets in Cloudflare R2                                            | INTERNAL.                                                                                                                |
 
 All remaining physical names, field shapes, enum values, keys, index and transaction mechanisms below are PROPOSED implementation details selected for simplicity and integrity, not separately ratified ADRs. Use text with CHECK for closed state/type vocabularies initially; exact Drizzle enum implementation may change without changing semantics. No arbitrary data-length ceilings or score scale invented. Application validates bounded requests, audio and JSON sizes before SQL; exact capacity limits O-10/O-11.
 
@@ -74,19 +74,19 @@ One PostgreSQL database per logical environment (physical DB server sharing rema
 
 ### 2.3 Inventory and rationale
 
-41 candidate tables: 37 app-owned and four Better Auth core tables, excluding pg-boss and optional library plugin tables. This is one more than the earlier 40-table estimate: `learning_asset_links` makes rich-text image references enforceable by real FKs instead of relying on JSON paths alone. Do not create separate model/prompt master/version/binding tables or question identity/membership tables. Six dedicated statistics tables are retained. The number is a design consequence, not a target.
+42 candidate tables: 38 app-owned and four Better Auth core tables, excluding pg-boss and optional library plugin tables. This extends the baseline with `learning_asset_links` (enforceable rich-text asset FKs) and `ws_connection_tickets` (`ADR-033`, cross-process single-use WebSocket handshake tickets without Redis). Do not create separate model/prompt master/version/binding tables or question identity/membership tables. Six dedicated statistics tables are retained. The number is a design consequence, not a target.
 
-| Domain | Tables |
-|---|---:|
-| 01. Identity & Access | 6 |
-| 02. Learning Content & Assets | 6 |
-| 03. Activity Configuration | 7 |
-| 04. Practice Sessions | 8 |
-| 05. Assessment & Results | 3 |
-| 06. AI Configuration & Rubrics | 3 |
-| 07. Learning Statistics | 6 |
-| 08. Operational Data | 2 |
-| **Total** | **41** |
+| Domain                         | Tables |
+| ------------------------------ | -----: |
+| 01. Identity & Access          |      6 |
+| 02. Learning Content & Assets  |      6 |
+| 03. Activity Configuration     |      7 |
+| 04. Practice Sessions          |      8 |
+| 05. Assessment & Results       |      3 |
+| 06. AI Configuration & Rubrics |      3 |
+| 07. Learning Statistics        |      6 |
+| 08. Operational Data           |      3 |
+| **Total**                      | **42** |
 
 ## 3. Conceptual model and relationship overview
 
@@ -127,6 +127,7 @@ Each Student practice attempt pins one exact unit version, scenario version, act
 Each domain has a Mermaid physical ERD with named columns and basic PK/FK/UQ markers. Cross-domain referenced nodes may appear without column expansion; their complete definitions are in their own domain. For readability, repeated composite FK edges are consolidated in the diagrams, with every composite FK listed in §5. Nullability, defaults, explicit row/cross-row checks and indexes are in the dictionary; Mermaid is illustrative, not the migration source.
 
 ### 01. Identity & Access
+
 ```mermaid
 erDiagram
     users {
@@ -199,17 +200,20 @@ erDiagram
     user_profiles ||--o{ lecturer_invitations : "issued_by"
     user_profiles o|--o{ lecturer_invitations : "accepted_by"
 ```
+
 #### `users`
+
 Better Auth user identity (illustrative mapped physical name, managed). **Ownership: Better Auth (illustrative; generated schema controls).**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `text` | NN | PK; library generated | Opaque auth identifier; not business UUID. |
-| `name` | `text` | NN | none | Display name. |
-| `email` | `text` | NN | UQ | Canonical login email per approved normalization. |
-| `email_verified` | `boolean` | NN | false | Library verification status. |
-| `image` | `text` | N | NULL | Profile image URL. |
-| `created_at` | `timestamptz` | NN | library | Creation time. |
-| `updated_at` | `timestamptz` | NN | library | Modification time. |
+
+| Column           | PostgreSQL type | Null | Default / key / reference | Meaning                                           |
+| ---------------- | --------------- | ---- | ------------------------- | ------------------------------------------------- |
+| `id`             | `text`          | NN   | PK; library generated     | Opaque auth identifier; not business UUID.        |
+| `name`           | `text`          | NN   | none                      | Display name.                                     |
+| `email`          | `text`          | NN   | UQ                        | Canonical login email per approved normalization. |
+| `email_verified` | `boolean`       | NN   | false                     | Library verification status.                      |
+| `image`          | `text`          | N    | NULL                      | Profile image URL.                                |
+| `created_at`     | `timestamptz`   | NN   | library                   | Creation time.                                    |
+| `updated_at`     | `timestamptz`   | NN   | library                   | Modification time.                                |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -220,22 +224,24 @@ Better Auth user identity (illustrative mapped physical name, managed). **Owners
 **Cross-row / lifecycle rules:** Managed contract; actual generator names, defaults, ID type, mapping, constraints and plugins must be reconciled at pinned-version PoC. Never store a second email/name/password in profile.
 
 #### `accounts`
+
 Better Auth credential or OAuth identity. **Ownership: Better Auth (illustrative; generated schema controls).**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `text` | NN | PK; library generated | Auth account ID. |
-| `user_id` | `text` | NN | FK users.id / CASCADE | Auth user. |
-| `account_id` | `text` | NN | none | Provider identity or credential account identifier. |
-| `provider_id` | `text` | NN | none | Authentication provider. |
-| `access_token` | `text` | N | NULL | Sensitive OAuth token if required. |
-| `refresh_token` | `text` | N | NULL | Sensitive OAuth refresh token if required. |
-| `id_token` | `text` | N | NULL | Sensitive OIDC token if required. |
-| `access_token_expires_at` | `timestamptz` | N | NULL | Access token expiry. |
-| `refresh_token_expires_at` | `timestamptz` | N | NULL | Refresh token expiry. |
-| `scope` | `text` | N | NULL | Provider scope. |
-| `password` | `text` | N | NULL | Library password hash, never plaintext. |
-| `created_at` | `timestamptz` | NN | library | Creation time. |
-| `updated_at` | `timestamptz` | NN | library | Modification time. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference | Meaning                                             |
+| -------------------------- | --------------- | ---- | ------------------------- | --------------------------------------------------- |
+| `id`                       | `text`          | NN   | PK; library generated     | Auth account ID.                                    |
+| `user_id`                  | `text`          | NN   | FK users.id / CASCADE     | Auth user.                                          |
+| `account_id`               | `text`          | NN   | none                      | Provider identity or credential account identifier. |
+| `provider_id`              | `text`          | NN   | none                      | Authentication provider.                            |
+| `access_token`             | `text`          | N    | NULL                      | Sensitive OAuth token if required.                  |
+| `refresh_token`            | `text`          | N    | NULL                      | Sensitive OAuth refresh token if required.          |
+| `id_token`                 | `text`          | N    | NULL                      | Sensitive OIDC token if required.                   |
+| `access_token_expires_at`  | `timestamptz`   | N    | NULL                      | Access token expiry.                                |
+| `refresh_token_expires_at` | `timestamptz`   | N    | NULL                      | Refresh token expiry.                               |
+| `scope`                    | `text`          | N    | NULL                      | Provider scope.                                     |
+| `password`                 | `text`          | N    | NULL                      | Library password hash, never plaintext.             |
+| `created_at`               | `timestamptz`   | NN   | library                   | Creation time.                                      |
+| `updated_at`               | `timestamptz`   | NN   | library                   | Modification time.                                  |
 
 **Keys and constraints:** Candidate UQ(provider_id, account_id), verify library adapter and linking semantics.
 
@@ -246,17 +252,19 @@ Better Auth credential or OAuth identity. **Ownership: Better Auth (illustrative
 **Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow approved auth configuration. No business service reads credentials.
 
 #### `sessions`
+
 Better Auth authentication session, not a practice session. **Ownership: Better Auth (illustrative; generated schema controls).**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `text` | NN | PK; library generated | Auth session ID. |
-| `user_id` | `text` | NN | FK users.id / CASCADE | Referenced record. |
-| `token` | `text` | NN | UQ | Sensitive library session token. |
-| `expires_at` | `timestamptz` | NN | none | Session expiry. |
-| `ip_address` | `text` | N | NULL | Optional network metadata, minimize per policy. |
-| `user_agent` | `text` | N | NULL | Optional client metadata, minimize per policy. |
-| `created_at` | `timestamptz` | NN | library | Creation time. |
-| `updated_at` | `timestamptz` | NN | library | Modification time. |
+
+| Column       | PostgreSQL type | Null | Default / key / reference | Meaning                                         |
+| ------------ | --------------- | ---- | ------------------------- | ----------------------------------------------- |
+| `id`         | `text`          | NN   | PK; library generated     | Auth session ID.                                |
+| `user_id`    | `text`          | NN   | FK users.id / CASCADE     | Referenced record.                              |
+| `token`      | `text`          | NN   | UQ                        | Sensitive library session token.                |
+| `expires_at` | `timestamptz`   | NN   | none                      | Session expiry.                                 |
+| `ip_address` | `text`          | N    | NULL                      | Optional network metadata, minimize per policy. |
+| `user_agent` | `text`          | N    | NULL                      | Optional client metadata, minimize per policy.  |
+| `created_at` | `timestamptz`   | NN   | library                   | Creation time.                                  |
+| `updated_at` | `timestamptz`   | NN   | library                   | Modification time.                              |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -267,15 +275,17 @@ Better Auth authentication session, not a practice session. **Ownership: Better 
 **Cross-row / lifecycle rules:** Managed session revocation/expiry. Disabled profile denied even if session remains valid.
 
 #### `verifications`
+
 Better Auth verification/reset challenges. **Ownership: Better Auth (illustrative; generated schema controls).**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `text` | NN | PK; library generated | Challenge ID. |
-| `identifier` | `text` | NN | none | Library challenge identifier. |
-| `value` | `text` | NN | none | Sensitive challenge value managed by library. |
-| `expires_at` | `timestamptz` | NN | none | Expiry. |
-| `created_at` | `timestamptz` | N | library | Creation time, generator decides nullability. |
-| `updated_at` | `timestamptz` | N | library | Modification time, generator decides nullability. |
+
+| Column       | PostgreSQL type | Null | Default / key / reference | Meaning                                           |
+| ------------ | --------------- | ---- | ------------------------- | ------------------------------------------------- |
+| `id`         | `text`          | NN   | PK; library generated     | Challenge ID.                                     |
+| `identifier` | `text`          | NN   | none                      | Library challenge identifier.                     |
+| `value`      | `text`          | NN   | none                      | Sensitive challenge value managed by library.     |
+| `expires_at` | `timestamptz`   | NN   | none                      | Expiry.                                           |
+| `created_at` | `timestamptz`   | N    | library                   | Creation time, generator decides nullability.     |
+| `updated_at` | `timestamptz`   | N    | library                   | Modification time, generator decides nullability. |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -286,18 +296,20 @@ Better Auth verification/reset challenges. **Ownership: Better Auth (illustrativ
 **Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library.
 
 #### `user_profiles`
+
 Application identity, permissions and stable opaque route slug. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `auth_user_id` | `text` | N | FK users.id / RESTRICT | Unique auth link; NULL only after authorized unlink or during controlled provisioning, never usable for sign-in. |
-| `slug` | `text` | NN | UQ; server-generated | Opaque non-PII user slug. |
-| `role` | `text` | NN | none | student or lecturer; server-controlled. |
-| `status` | `text` | NN | none | active or inactive. |
-| `preferred_locale` | `text` | N | NULL | en or id; optional persistence pending O-09. |
-| `status_changed_at` | `timestamptz` | NN | now() | Last status transition. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column              | PostgreSQL type | Null | Default / key / reference | Meaning                                                                                                          |
+| ------------------- | --------------- | ---- | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`          | NN   | PK; UUIDv7                | Stable internal identifier.                                                                                      |
+| `auth_user_id`      | `text`          | N    | FK users.id / RESTRICT    | Unique auth link; NULL only after authorized unlink or during controlled provisioning, never usable for sign-in. |
+| `slug`              | `text`          | NN   | UQ; server-generated      | Opaque non-PII user slug.                                                                                        |
+| `role`              | `text`          | NN   | none                      | student or lecturer; server-controlled.                                                                          |
+| `status`            | `text`          | NN   | none                      | active or inactive.                                                                                              |
+| `preferred_locale`  | `text`          | N    | NULL                      | en or id; optional persistence pending O-09.                                                                     |
+| `status_changed_at` | `timestamptz`   | NN   | now()                     | Last status transition.                                                                                          |
+| `created_at`        | `timestamptz`   | NN   | now()                     | Server creation time.                                                                                            |
+| `updated_at`        | `timestamptz`   | NN   | now()                     | Server-maintained modification time.                                                                             |
 
 **Keys and constraints:** UQ(auth_user_id); UQ(slug).
 
@@ -308,18 +320,20 @@ Application identity, permissions and stable opaque route slug. **Ownership: app
 **Cross-row / lifecycle rules:** App-owned UUIDv7. All business FKs use profile ID, never library ID. Create profile safely with auth registration; deny protected access until consistent profile exists. Public registration only Student, active after successful registration under approved verification policy. First Lecturer restricted bootstrap; invitations only for later Lecturer. Role change and self/last Lecturer disable policy OPEN; no general privilege escalation. On deactivate revoke sessions and close gateway; historical results retained. Unlink only after authorized data removal and applicable approval; UUID is pseudonym, not anonymous.
 
 #### `lecturer_invitations`
+
 Single-use authorized Lecturer invitation. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `issued_by` | `uuid` | NN | FK user_profiles.id / RESTRICT | Authorizing Lecturer. |
-| `accepted_by` | `uuid` | N | FK user_profiles.id / SET NULL | Accepting Lecturer, if retained. |
-| `email` | `text` | NN | none | Intended canonical email; restricted PII. |
-| `token_hash` | `text` | NN | UQ | Hash of high-entropy secret, never raw token. |
-| `expires_at` | `timestamptz` | NN | none | Expiry per approved policy. |
-| `accepted_at` | `timestamptz` | N | NULL | Consumption timestamp. |
-| `revoked_at` | `timestamptz` | N | NULL | Revocation timestamp. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column        | PostgreSQL type | Null | Default / key / reference      | Meaning                                       |
+| ------------- | --------------- | ---- | ------------------------------ | --------------------------------------------- |
+| `id`          | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                   |
+| `issued_by`   | `uuid`          | NN   | FK user_profiles.id / RESTRICT | Authorizing Lecturer.                         |
+| `accepted_by` | `uuid`          | N    | FK user_profiles.id / SET NULL | Accepting Lecturer, if retained.              |
+| `email`       | `text`          | NN   | none                           | Intended canonical email; restricted PII.     |
+| `token_hash`  | `text`          | NN   | UQ                             | Hash of high-entropy secret, never raw token. |
+| `expires_at`  | `timestamptz`   | NN   | none                           | Expiry per approved policy.                   |
+| `accepted_at` | `timestamptz`   | N    | NULL                           | Consumption timestamp.                        |
+| `revoked_at`  | `timestamptz`   | N    | NULL                           | Revocation timestamp.                         |
+| `created_at`  | `timestamptz`   | NN   | now()                          | Server creation time.                         |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -330,6 +344,7 @@ Single-use authorized Lecturer invitation. **Ownership: application.**
 **Cross-row / lifecycle rules:** Lock invitation, verify hash/expiry/email ownership/issuer authority and consume atomically with role grant. Accepted_at remains consumption marker if accepted_by later cleared. No public Lecturer role picker. Expiry/resend/linking policy OPEN; cleanup of expired PII subject to policy.
 
 ### 02. Learning Content & Assets
+
 ```mermaid
 erDiagram
     learning_units {
@@ -413,16 +428,19 @@ erDiagram
     learning_unit_versions o|--o{ learning_asset_links : "unit_version_id"
     scenario_versions o|--o{ learning_asset_links : "scenario_version_id"
 ```
+
 #### `learning_units`
+
 Stable Unit identity, URL and current publication pointer. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `slug` | `text` | NN | UQ | Readable stable unit slug. |
-| `published_version_id` | `uuid` | N | FK learning_unit_versions.id / RESTRICT | Current sealed version; NULL = Draft/unpublished. |
-| `slug_locked_at` | `timestamptz` | N | NULL | Set at first publication; never reset. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference               | Meaning                                           |
+| ---------------------- | --------------- | ---- | --------------------------------------- | ------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                              | Stable internal identifier.                       |
+| `slug`                 | `text`          | NN   | UQ                                      | Readable stable unit slug.                        |
+| `published_version_id` | `uuid`          | N    | FK learning_unit_versions.id / RESTRICT | Current sealed version; NULL = Draft/unpublished. |
+| `slug_locked_at`       | `timestamptz`   | N    | NULL                                    | Set at first publication; never reset.            |
+| `created_at`           | `timestamptz`   | NN   | now()                                   | Server creation time.                             |
+| `updated_at`           | `timestamptz`   | NN   | now()                                   | Server-maintained modification time.              |
 
 **Keys and constraints:** UQ(slug). Composite FK (id,published_version_id) → learning_unit_versions(unit_id,id), RESTRICT/RESTRICT, in addition to or instead of simple pointer FK.
 
@@ -433,20 +451,22 @@ Stable Unit identity, URL and current publication pointer. **Ownership: applicat
 **Cross-row / lifecycle rules:** Pointer is the single publication truth: NULL Draft, otherwise Published. A new draft can coexist with currently published version. Slug cannot change after first publication; unit cannot be moved/reused. Publish/unpublish via locked service; require at least one valid scenario for student availability.
 
 #### `learning_unit_versions`
+
 Draft and immutable published unit content. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `unit_id` | `uuid` | NN | FK learning_units.id / CASCADE | Referenced record. |
-| `version_no` | `integer` | NN | none | Positive monotonic version within identity. |
-| `sealed_at` | `timestamptz` | N | NULL | Once set, version and owned content become immutable. |
-| `title` | `text` | NN | none | English title. |
-| `summary` | `text` | N | NULL | Unit overview. |
-| `objectives` | `jsonb` | NN | [] | Ordered objective objects with stable local keys and text. |
-| `materials` | `jsonb` | NN | none | Versioned Tiptap document; text, image asset references, tables, external media links. |
-| `schema_version` | `integer` | NN | 1 | Version of application-owned JSON contract; positive. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column           | PostgreSQL type | Null | Default / key / reference      | Meaning                                                                                |
+| ---------------- | --------------- | ---- | ------------------------------ | -------------------------------------------------------------------------------------- |
+| `id`             | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                                                            |
+| `unit_id`        | `uuid`          | NN   | FK learning_units.id / CASCADE | Referenced record.                                                                     |
+| `version_no`     | `integer`       | NN   | none                           | Positive monotonic version within identity.                                            |
+| `sealed_at`      | `timestamptz`   | N    | NULL                           | Once set, version and owned content become immutable.                                  |
+| `title`          | `text`          | NN   | none                           | English title.                                                                         |
+| `summary`        | `text`          | N    | NULL                           | Unit overview.                                                                         |
+| `objectives`     | `jsonb`         | NN   | []                             | Ordered objective objects with stable local keys and text.                             |
+| `materials`      | `jsonb`         | NN   | none                           | Versioned Tiptap document; text, image asset references, tables, external media links. |
+| `schema_version` | `integer`       | NN   | 1                              | Version of application-owned JSON contract; positive.                                  |
+| `created_at`     | `timestamptz`   | NN   | now()                          | Server creation time.                                                                  |
+| `updated_at`     | `timestamptz`   | NN   | now()                          | Server-maintained modification time.                                                   |
 
 **Keys and constraints:** UQ(unit_id,version_no); UQ(unit_id,id); partial UQ(unit_id) WHERE sealed_at IS NULL.
 
@@ -457,16 +477,18 @@ Draft and immutable published unit content. **Ownership: application.**
 **Cross-row / lifecycle rules:** Draft may be incomplete; readiness validates required objectives/material shape. Seal only after linked assets verified. No changes to sealed row or asset membership. Historical versions remain until approved deletion; CASCADE from identity only after service verifies never published/no historical references and clears pointer.
 
 #### `scenarios`
+
 Stable scenario identity scoped to parent unit. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `unit_id` | `uuid` | NN | FK learning_units.id / RESTRICT | Referenced record. |
-| `slug` | `text` | NN | none | Readable scenario slug unique within unit. |
-| `published_version_id` | `uuid` | N | FK scenario_versions.id / RESTRICT | Current sealed scenario version. |
-| `slug_locked_at` | `timestamptz` | N | NULL | Set at first publication. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference          | Meaning                                    |
+| ---------------------- | --------------- | ---- | ---------------------------------- | ------------------------------------------ |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                         | Stable internal identifier.                |
+| `unit_id`              | `uuid`          | NN   | FK learning_units.id / RESTRICT    | Referenced record.                         |
+| `slug`                 | `text`          | NN   | none                               | Readable scenario slug unique within unit. |
+| `published_version_id` | `uuid`          | N    | FK scenario_versions.id / RESTRICT | Current sealed scenario version.           |
+| `slug_locked_at`       | `timestamptz`   | N    | NULL                               | Set at first publication.                  |
+| `created_at`           | `timestamptz`   | NN   | now()                              | Server creation time.                      |
+| `updated_at`           | `timestamptz`   | NN   | now()                              | Server-maintained modification time.       |
 
 **Keys and constraints:** UQ(unit_id,slug); UQ(unit_id,id); composite FK (id,published_version_id) → scenario_versions(scenario_id,id), RESTRICT/RESTRICT.
 
@@ -477,21 +499,23 @@ Stable scenario identity scoped to parent unit. **Ownership: application.**
 **Cross-row / lifecycle rules:** Parent unit immutable. Unpublish prevents new sessions but preserves history. A scenario may have no activity configured during draft; student entry requires published valid parent and at least one enabled valid activity.
 
 #### `scenario_versions`
+
 Scenario information shared by all activity types. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `scenario_id` | `uuid` | NN | FK scenarios.id / CASCADE | Referenced record. |
-| `version_no` | `integer` | NN | none | Positive monotonic version within identity. |
-| `sealed_at` | `timestamptz` | N | NULL | Once set, version and owned content become immutable. |
-| `title` | `text` | NN | none | Scenario title. |
-| `summary` | `text` | N | NULL | Student-facing overview. |
-| `objectives` | `jsonb` | NN | [] | Ordered objective keys and descriptions. |
-| `context` | `jsonb` | NN | none | Structured scenario context, roles, approved facts and safe student-facing metadata. |
-| `materials` | `jsonb` | N | NULL | Optional scenario-specific rich text. |
-| `schema_version` | `integer` | NN | 1 | Version of application-owned JSON contract; positive. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column           | PostgreSQL type | Null | Default / key / reference | Meaning                                                                              |
+| ---------------- | --------------- | ---- | ------------------------- | ------------------------------------------------------------------------------------ |
+| `id`             | `uuid`          | NN   | PK; UUIDv7                | Stable internal identifier.                                                          |
+| `scenario_id`    | `uuid`          | NN   | FK scenarios.id / CASCADE | Referenced record.                                                                   |
+| `version_no`     | `integer`       | NN   | none                      | Positive monotonic version within identity.                                          |
+| `sealed_at`      | `timestamptz`   | N    | NULL                      | Once set, version and owned content become immutable.                                |
+| `title`          | `text`          | NN   | none                      | Scenario title.                                                                      |
+| `summary`        | `text`          | N    | NULL                      | Student-facing overview.                                                             |
+| `objectives`     | `jsonb`         | NN   | []                        | Ordered objective keys and descriptions.                                             |
+| `context`        | `jsonb`         | NN   | none                      | Structured scenario context, roles, approved facts and safe student-facing metadata. |
+| `materials`      | `jsonb`         | N    | NULL                      | Optional scenario-specific rich text.                                                |
+| `schema_version` | `integer`       | NN   | 1                         | Version of application-owned JSON contract; positive.                                |
+| `created_at`     | `timestamptz`   | NN   | now()                     | Server creation time.                                                                |
+| `updated_at`     | `timestamptz`   | NN   | now()                     | Server-maintained modification time.                                                 |
 
 **Keys and constraints:** UQ(scenario_id,version_no); UQ(scenario_id,id); partial UQ(scenario_id) WHERE sealed_at IS NULL.
 
@@ -502,25 +526,27 @@ Scenario information shared by all activity types. **Ownership: application.**
 **Cross-row / lifecycle rules:** No live restaurant facts; shared context is sealed. Separate public context from evaluator-only fields in service projection. Independent scenario and activity versions are pinned together at session start; publication validates compatibility, never resolves old sessions via current pointers.
 
 #### `learning_assets`
+
 R2 content and generated reference audio metadata; no student recordings. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `object_key` | `text` | NN | UQ | Opaque immutable private object key. |
-| `kind` | `text` | NN | none | image, activity_question_audio, vocab_example_audio, other_material. |
-| `content_type` | `text` | NN | none | Validated MIME type. |
-| `byte_size` | `bigint` | N | NULL | Verified positive byte count. |
-| `sha256` | `text` | N | NULL | Lowercase hex digest of verified bytes. |
-| `state` | `text` | NN | none | pending, ready, failed, deleting. |
-| `verified_at` | `timestamptz` | N | NULL | Validation completion. |
-| `source_digest` | `text` | N | NULL | Digest of exact TTS input and voice parameters. |
-| `ai_configuration_version_id` | `uuid` | N | FK ai_configuration_versions.id / RESTRICT | Actual generated-audio configuration, not student session configuration. |
-| `generation_metadata` | `jsonb` | N | NULL | Actual provider/model/voice/format, request config, no secrets. |
-| `reviewed_at` | `timestamptz` | N | NULL | Lecturer approval for this exact audio. |
-| `reviewed_by` | `uuid` | N | FK user_profiles.id / RESTRICT | Approving Lecturer. |
-| `created_by` | `uuid` | N | FK user_profiles.id / RESTRICT | Uploader or requester; NULL for authorized system operation. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                        | PostgreSQL type | Null | Default / key / reference                  | Meaning                                                                  |
+| ----------------------------- | --------------- | ---- | ------------------------------------------ | ------------------------------------------------------------------------ |
+| `id`                          | `uuid`          | NN   | PK; UUIDv7                                 | Stable internal identifier.                                              |
+| `object_key`                  | `text`          | NN   | UQ                                         | Opaque immutable private object key.                                     |
+| `kind`                        | `text`          | NN   | none                                       | image, activity_question_audio, vocab_example_audio, other_material.     |
+| `content_type`                | `text`          | NN   | none                                       | Validated MIME type.                                                     |
+| `byte_size`                   | `bigint`        | N    | NULL                                       | Verified positive byte count.                                            |
+| `sha256`                      | `text`          | N    | NULL                                       | Lowercase hex digest of verified bytes.                                  |
+| `state`                       | `text`          | NN   | none                                       | pending, ready, failed, deleting.                                        |
+| `verified_at`                 | `timestamptz`   | N    | NULL                                       | Validation completion.                                                   |
+| `source_digest`               | `text`          | N    | NULL                                       | Digest of exact TTS input and voice parameters.                          |
+| `ai_configuration_version_id` | `uuid`          | N    | FK ai_configuration_versions.id / RESTRICT | Actual generated-audio configuration, not student session configuration. |
+| `generation_metadata`         | `jsonb`         | N    | NULL                                       | Actual provider/model/voice/format, request config, no secrets.          |
+| `reviewed_at`                 | `timestamptz`   | N    | NULL                                       | Lecturer approval for this exact audio.                                  |
+| `reviewed_by`                 | `uuid`          | N    | FK user_profiles.id / RESTRICT             | Approving Lecturer.                                                      |
+| `created_by`                  | `uuid`          | N    | FK user_profiles.id / RESTRICT             | Uploader or requester; NULL for authorized system operation.             |
+| `created_at`                  | `timestamptz`   | NN   | now()                                      | Server creation time.                                                    |
+| `updated_at`                  | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                                     |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -531,14 +557,16 @@ R2 content and generated reference audio metadata; no student recordings. **Owne
 **Cross-row / lifecycle rules:** No presigned URL in DB. Use staging upload/verify → ready; do not replace bytes under used key. On regeneration create new object. Exact TTS source text digest and approval validated at publication. Referenced assets cannot be deleted or modified; cleanup with R2 deletion retries and orphan sweep. File limits, format, voice/pace and public delivery OPEN. Review is per immutable object and exact source digest. On deletion, restrict while any question/reference or material link exists. Use verified MIME/size only after upload; pending rows may lack byte size and digest.
 
 #### `learning_asset_links`
+
 Explicit FK-backed references from rich-text content versions to R2 assets. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `asset_id` | `uuid` | NN | FK learning_assets.id / RESTRICT | Referenced record. |
-| `unit_version_id` | `uuid` | N | FK learning_unit_versions.id / CASCADE | Referenced record. |
-| `scenario_version_id` | `uuid` | N | FK scenario_versions.id / CASCADE | Referenced record. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column                | PostgreSQL type | Null | Default / key / reference              | Meaning                     |
+| --------------------- | --------------- | ---- | -------------------------------------- | --------------------------- |
+| `id`                  | `uuid`          | NN   | PK; UUIDv7                             | Stable internal identifier. |
+| `asset_id`            | `uuid`          | NN   | FK learning_assets.id / RESTRICT       | Referenced record.          |
+| `unit_version_id`     | `uuid`          | N    | FK learning_unit_versions.id / CASCADE | Referenced record.          |
+| `scenario_version_id` | `uuid`          | N    | FK scenario_versions.id / CASCADE      | Referenced record.          |
+| `created_at`          | `timestamptz`   | NN   | now()                                  | Server creation time.       |
 
 **Keys and constraints:** Partial UQ(unit_version_id,asset_id) WHERE unit_version_id IS NOT NULL; partial UQ(scenario_version_id,asset_id) WHERE scenario_version_id IS NOT NULL.
 
@@ -549,6 +577,7 @@ Explicit FK-backed references from rich-text content versions to R2 assets. **Ow
 **Cross-row / lifecycle rules:** Added explicitly to avoid unprotected JSON-only asset references. Material JSON uses asset IDs; service checks exact set equality with links in same transaction and locks owner. Seal freezes links. Repeated placement in rich text uses one link. Audio question/reference FKs are direct, not through this table.
 
 ### 03. Activity Configuration
+
 ```mermaid
 erDiagram
     activity_configurations {
@@ -642,17 +671,20 @@ erDiagram
     vocab_configurations ||--o{ vocab_references : "configuration_version_id"
     learning_assets o|--o{ vocab_references : "audio_asset_id"
 ```
+
 #### `activity_configurations`
+
 Stable identity of an optional activity within a scenario. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `scenario_id` | `uuid` | NN | FK scenarios.id / RESTRICT | Referenced record. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `enabled` | `boolean` | NN | false | Availability switch, not publication proof. |
-| `published_version_id` | `uuid` | N | FK activity_configuration_versions.id / RESTRICT | Current sealed configuration. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference                        | Meaning                                     |
+| ---------------------- | --------------- | ---- | ------------------------------------------------ | ------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                                       | Stable internal identifier.                 |
+| `scenario_id`          | `uuid`          | NN   | FK scenarios.id / RESTRICT                       | Referenced record.                          |
+| `activity_type`        | `text`          | NN   | none                                             | conversation, activity or vocab_focus.      |
+| `enabled`              | `boolean`       | NN   | false                                            | Availability switch, not publication proof. |
+| `published_version_id` | `uuid`          | N    | FK activity_configuration_versions.id / RESTRICT | Current sealed configuration.               |
+| `created_at`           | `timestamptz`   | NN   | now()                                            | Server creation time.                       |
+| `updated_at`           | `timestamptz`   | NN   | now()                                            | Server-maintained modification time.        |
 
 **Keys and constraints:** UQ(scenario_id,activity_type); UQ(scenario_id,id,activity_type); composite FK (id,published_version_id) → activity_configuration_versions(configuration_id,id), RESTRICT/RESTRICT. UQ(id,activity_type).
 
@@ -663,19 +695,21 @@ Stable identity of an optional activity within a scenario. **Ownership: applicat
 **Cross-row / lifecycle rules:** Exactly three fixed types, no master table. Type and scenario immutable. Disable immediately blocks new sessions; open sessions retain pinned versions subject to approved recovery policy. Unpublish atomically clears pointer and disables.
 
 #### `activity_configuration_versions`
+
 Versioned common settings for all activity types. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `configuration_id` | `uuid` | NN | FK activity_configurations.id / CASCADE | Referenced record. |
-| `version_no` | `integer` | NN | none | Positive monotonic version within identity. |
-| `sealed_at` | `timestamptz` | N | NULL | Once set, version and owned content become immutable. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `ai_configuration_version_id` | `uuid` | N | FK ai_configuration_versions.id / RESTRICT | Pinned bundle at publication; may be NULL in an incomplete draft. |
-| `training_parameters` | `jsonb` | NN | {} | Approved common activity parameters only, versioned; no unapproved grading defaults. |
-| `schema_version` | `integer` | NN | 1 | Version of application-owned JSON contract; positive. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                        | PostgreSQL type | Null | Default / key / reference                  | Meaning                                                                              |
+| ----------------------------- | --------------- | ---- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `id`                          | `uuid`          | NN   | PK; UUIDv7                                 | Stable internal identifier.                                                          |
+| `configuration_id`            | `uuid`          | NN   | FK activity_configurations.id / CASCADE    | Referenced record.                                                                   |
+| `version_no`                  | `integer`       | NN   | none                                       | Positive monotonic version within identity.                                          |
+| `sealed_at`                   | `timestamptz`   | N    | NULL                                       | Once set, version and owned content become immutable.                                |
+| `activity_type`               | `text`          | NN   | none                                       | conversation, activity or vocab_focus.                                               |
+| `ai_configuration_version_id` | `uuid`          | N    | FK ai_configuration_versions.id / RESTRICT | Pinned bundle at publication; may be NULL in an incomplete draft.                    |
+| `training_parameters`         | `jsonb`         | NN   | {}                                         | Approved common activity parameters only, versioned; no unapproved grading defaults. |
+| `schema_version`              | `integer`       | NN   | 1                                          | Version of application-owned JSON contract; positive.                                |
+| `created_at`                  | `timestamptz`   | NN   | now()                                      | Server creation time.                                                                |
+| `updated_at`                  | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                                                 |
 
 **Keys and constraints:** UQ(configuration_id,version_no); UQ(configuration_id,id); UQ(id,activity_type); partial UQ(configuration_id) WHERE sealed_at IS NULL. Composite FK (configuration_id,activity_type) → activity_configurations(id,activity_type), CASCADE/RESTRICT; composite FK (ai_configuration_version_id,activity_type) → ai_configuration_versions(id,activity_type), RESTRICT/RESTRICT.
 
@@ -686,24 +720,26 @@ Versioned common settings for all activity types. **Ownership: application.**
 **Cross-row / lifecycle rules:** Service ensures same type as parent and AI config; exact one matching subtype at seal; draft may be incomplete. Bind applicable AI configuration version at publish; only approved configuration may be enabled for real scoring. Configuration content changes copy-on-write, including child questions and reference rows. Lock parent during copy/publish. A content-only draft may have NULL AI bundle. At seal require a sealed matching bundle; a preparation/fixture bundle is not authorization to process real participants or issue academic scores.
 
 #### `conversation_configurations`
+
 Conversation subtype (shared PK), approved simulated guest behavior. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `configuration_version_id` | `uuid` | NN | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity. |
-| `initiator` | `text` | NN | none | student or ai. |
-| `reference_dialogues` | `jsonb` | NN | [] | Ordered authored reference utterances, speaker/role and text. |
-| `guest_profile` | `jsonb` | NN | none | Simulated persona and preferences, not actual participant PII. |
-| `student_role` | `text` | NN | none | Host, waiter or other approved hospitality role. |
-| `meaning` | `text` | N | NULL | Communicative meaning/mission. |
-| `rules` | `jsonb` | NN | [] | Scenario interaction constraints. |
-| `simulation_facts` | `jsonb` | NN | {} | Approved fictional/reference facts, menu or booking availability and provenance. |
-| `simulation_events` | `jsonb` | NN | [] | Declared event keys, triggers, verified outcomes and allowed transitions. |
-| `adaptive_prompts` | `jsonb` | NN | [] | Trigger, guest prompt, competence and optional support policy. |
-| `objective_rules` | `jsonb` | NN | [] | Objective keys and approved evidence/end conditions. |
-| `expected_outcome` | `jsonb` | N | NULL | Expected final simulated reservation/order, not an operational ticket. |
-| `inactivity_limit_ms` | `bigint` | N | NULL | Approved inactivity limit, OPEN. |
-| `max_duration_ms` | `bigint` | N | NULL | Approved maximum duration, OPEN. |
-| `schema_version` | `integer` | NN | 1 | Version of application-owned JSON contract; positive. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                           | Meaning                                                                          |
+| -------------------------- | --------------- | ---- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `configuration_version_id` | `uuid`          | NN   | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity.                                                         |
+| `initiator`                | `text`          | NN   | none                                                | student or ai.                                                                   |
+| `reference_dialogues`      | `jsonb`         | NN   | []                                                  | Ordered authored reference utterances, speaker/role and text.                    |
+| `guest_profile`            | `jsonb`         | NN   | none                                                | Simulated persona and preferences, not actual participant PII.                   |
+| `student_role`             | `text`          | NN   | none                                                | Host, waiter or other approved hospitality role.                                 |
+| `meaning`                  | `text`          | N    | NULL                                                | Communicative meaning/mission.                                                   |
+| `rules`                    | `jsonb`         | NN   | []                                                  | Scenario interaction constraints.                                                |
+| `simulation_facts`         | `jsonb`         | NN   | {}                                                  | Approved fictional/reference facts, menu or booking availability and provenance. |
+| `simulation_events`        | `jsonb`         | NN   | []                                                  | Declared event keys, triggers, verified outcomes and allowed transitions.        |
+| `adaptive_prompts`         | `jsonb`         | NN   | []                                                  | Trigger, guest prompt, competence and optional support policy.                   |
+| `objective_rules`          | `jsonb`         | NN   | []                                                  | Objective keys and approved evidence/end conditions.                             |
+| `expected_outcome`         | `jsonb`         | N    | NULL                                                | Expected final simulated reservation/order, not an operational ticket.           |
+| `inactivity_limit_ms`      | `bigint`        | N    | NULL                                                | Approved inactivity limit, OPEN.                                                 |
+| `max_duration_ms`          | `bigint`        | N    | NULL                                                | Approved maximum duration, OPEN.                                                 |
+| `schema_version`           | `integer`       | NN   | 1                                                   | Version of application-owned JSON contract; positive.                            |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -714,14 +750,16 @@ Conversation subtype (shared PK), approved simulated guest behavior. **Ownership
 **Cross-row / lifecycle rules:** Subtype matches conversation; seal freezes child. Application validates objective keys against selected scenario version, event keys unique, allowed effects and no fabricated verification. Reference dialogue is grounding, not a rigid script; hint/assessment support policy OPEN. Runtime event/order state temporary; only approved outcome metadata persists. Exact end/recording policy O-04.
 
 #### `spoken_activity_configurations`
+
 AI Activity subtype. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `configuration_version_id` | `uuid` | NN | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity. |
-| `replay_limit` | `integer` | N | NULL | Approved replay count, NULL unresolved. |
-| `show_question_text` | `boolean` | N | NULL | Approved text visibility, NULL unresolved. |
-| `max_answer_duration_ms` | `bigint` | N | NULL | Approved time limit. |
-| `max_answer_submissions` | `integer` | N | NULL | Approved academic re-record policy bound. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                           | Meaning                                    |
+| -------------------------- | --------------- | ---- | --------------------------------------------------- | ------------------------------------------ |
+| `configuration_version_id` | `uuid`          | NN   | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity.                   |
+| `replay_limit`             | `integer`       | N    | NULL                                                | Approved replay count, NULL unresolved.    |
+| `show_question_text`       | `boolean`       | N    | NULL                                                | Approved text visibility, NULL unresolved. |
+| `max_answer_duration_ms`   | `bigint`        | N    | NULL                                                | Approved time limit.                       |
+| `max_answer_submissions`   | `integer`       | N    | NULL                                                | Approved academic re-record policy bound.  |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -732,18 +770,20 @@ AI Activity subtype. **Ownership: application.**
 **Cross-row / lifecycle rules:** Subtype matches activity. Exactly five distinct eligible questions per session, fixed system rule not editable count. At publication at least five eligible questions with reviewed playable audio. Recording/replay/re-record/timing remain O-05 and AI PoC.
 
 #### `vocab_configurations`
+
 Vocab Focus subtype. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `configuration_version_id` | `uuid` | NN | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity. |
-| `item_count` | `integer` | N | NULL | Approved count per session. |
-| `minimum_score` | `numeric` | N | NULL | Approved threshold on applicable scale. |
-| `max_academic_attempts` | `integer` | N | NULL | Approved attempt limit including initial try; NULL unresolved. |
-| `selection_policy` | `jsonb` | N | NULL | Approved selection strategy. |
-| `progression_policy` | `jsonb` | N | NULL | Approved retry/exhaustion/aggregation policy references. |
-| `reference_audio_enabled` | `boolean` | N | NULL | Approved availability, NULL unresolved. |
-| `reference_audio_replay_limit` | `integer` | N | NULL | Approved replay count. |
-| `schema_version` | `integer` | NN | 1 | Version of application-owned JSON contract; positive. |
+
+| Column                         | PostgreSQL type | Null | Default / key / reference                           | Meaning                                                        |
+| ------------------------------ | --------------- | ---- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `configuration_version_id`     | `uuid`          | NN   | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity.                                       |
+| `item_count`                   | `integer`       | N    | NULL                                                | Approved count per session.                                    |
+| `minimum_score`                | `numeric`       | N    | NULL                                                | Approved threshold on applicable scale.                        |
+| `max_academic_attempts`        | `integer`       | N    | NULL                                                | Approved attempt limit including initial try; NULL unresolved. |
+| `selection_policy`             | `jsonb`         | N    | NULL                                                | Approved selection strategy.                                   |
+| `progression_policy`           | `jsonb`         | N    | NULL                                                | Approved retry/exhaustion/aggregation policy references.       |
+| `reference_audio_enabled`      | `boolean`       | N    | NULL                                                | Approved availability, NULL unresolved.                        |
+| `reference_audio_replay_limit` | `integer`       | N    | NULL                                                | Approved replay count.                                         |
+| `schema_version`               | `integer`       | NN   | 1                                                   | Version of application-owned JSON contract; positive.          |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -754,19 +794,21 @@ Vocab Focus subtype. **Ownership: application.**
 **Cross-row / lifecycle rules:** Subtype matches vocab_focus. No academic defaults: validate all parameters against approved system rubric; publication/real usage blocked when required policy missing. Never infer NULL means unlimited or disabled. Validate pool size under approved selection strategy.
 
 #### `activity_questions`
+
 Question rows owned by one immutable Activity configuration version. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `configuration_version_id` | `uuid` | NN | FK spoken_activity_configurations.configuration_version_id / CASCADE | Referenced record. |
-| `question_key` | `uuid` | NN | UUIDv7 generated on first creation | Stable logical key copied to successor configuration versions, scoped to activity identity. |
-| `question_text` | `text` | NN | none | Exact English prompt. |
-| `reference_answer` | `text` | N | NULL | Example answer, not verbatim pronunciation reference. |
-| `expected_points` | `jsonb` | NN | [] | Approved expected answer points. |
-| `eligible` | `boolean` | NN | true | Whether offered in this version. |
-| `position` | `integer` | NN | none | Management ordering, not random session ordering. |
-| `audio_asset_id` | `uuid` | N | FK learning_assets.id / RESTRICT | Reviewed Gemini TTS audio. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                            | Meaning                                                                                     |
+| -------------------------- | --------------- | ---- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `id`                       | `uuid`          | NN   | PK; UUIDv7                                                           | Stable internal identifier.                                                                 |
+| `configuration_version_id` | `uuid`          | NN   | FK spoken_activity_configurations.configuration_version_id / CASCADE | Referenced record.                                                                          |
+| `question_key`             | `uuid`          | NN   | UUIDv7 generated on first creation                                   | Stable logical key copied to successor configuration versions, scoped to activity identity. |
+| `question_text`            | `text`          | NN   | none                                                                 | Exact English prompt.                                                                       |
+| `reference_answer`         | `text`          | N    | NULL                                                                 | Example answer, not verbatim pronunciation reference.                                       |
+| `expected_points`          | `jsonb`         | NN   | []                                                                   | Approved expected answer points.                                                            |
+| `eligible`                 | `boolean`       | NN   | true                                                                 | Whether offered in this version.                                                            |
+| `position`                 | `integer`       | NN   | none                                                                 | Management ordering, not random session ordering.                                           |
+| `audio_asset_id`           | `uuid`          | N    | FK learning_assets.id / RESTRICT                                     | Reviewed Gemini TTS audio.                                                                  |
+| `created_at`               | `timestamptz`   | NN   | now()                                                                | Server creation time.                                                                       |
 
 **Keys and constraints:** UQ(configuration_version_id,question_key); UQ(configuration_version_id,position); UQ(configuration_version_id,id).
 
@@ -777,18 +819,20 @@ Question rows owned by one immutable Activity configuration version. **Ownership
 **Cross-row / lifecycle rules:** At seal, eligible row requires valid question, answer reference or points and ready approved TTS whose source digest matches exact text/voice config. No reuse by reference to mutable question. Copy unchanged logical keys across versions; generate new IDs per row. Distinct session questions use source rows from one configuration; prohibit duplicate logical keys. Draft edit can invalidate audio link.
 
 #### `vocab_references`
+
 Version-owned reference words, phrases or sentences. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `configuration_version_id` | `uuid` | NN | FK vocab_configurations.configuration_version_id / CASCADE | Referenced record. |
-| `reference_key` | `uuid` | NN | UUIDv7 generated on first creation | Logical key copied to successor version. |
-| `reference_text` | `text` | NN | none | Exact English reference text. |
-| `text_kind` | `text` | NN | none | word, phrase or sentence. |
-| `eligible` | `boolean` | NN | true | Available in this configuration version. |
-| `position` | `integer` | NN | none | Management ordering. |
-| `audio_asset_id` | `uuid` | N | FK learning_assets.id / RESTRICT | Conditional reviewed example audio. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                  | Meaning                                  |
+| -------------------------- | --------------- | ---- | ---------------------------------------------------------- | ---------------------------------------- |
+| `id`                       | `uuid`          | NN   | PK; UUIDv7                                                 | Stable internal identifier.              |
+| `configuration_version_id` | `uuid`          | NN   | FK vocab_configurations.configuration_version_id / CASCADE | Referenced record.                       |
+| `reference_key`            | `uuid`          | NN   | UUIDv7 generated on first creation                         | Logical key copied to successor version. |
+| `reference_text`           | `text`          | NN   | none                                                       | Exact English reference text.            |
+| `text_kind`                | `text`          | NN   | none                                                       | word, phrase or sentence.                |
+| `eligible`                 | `boolean`       | NN   | true                                                       | Available in this configuration version. |
+| `position`                 | `integer`       | NN   | none                                                       | Management ordering.                     |
+| `audio_asset_id`           | `uuid`          | N    | FK learning_assets.id / RESTRICT                           | Conditional reviewed example audio.      |
+| `created_at`               | `timestamptz`   | NN   | now()                                                      | Server creation time.                    |
 
 **Keys and constraints:** UQ(configuration_version_id,reference_key); UQ(configuration_version_id,position); UQ(configuration_version_id,id).
 
@@ -799,6 +843,7 @@ Version-owned reference words, phrases or sentences. **Ownership: application.**
 **Cross-row / lifecycle rules:** Exact text stays pinned to attempts. If example audio approved and required, verify same digest/approval as question assets. Do not infer academic word-count threshold from text_kind. No universal reference pool or dictionary feature.
 
 ### 04. Practice Sessions
+
 ```mermaid
 erDiagram
     practice_sessions {
@@ -909,28 +954,31 @@ erDiagram
     vocab_item_attempts o|--o{ vocab_session_items : "selected_attempt_id"
     vocab_session_items ||--o{ vocab_item_attempts : "item_id"
 ```
+
 #### `practice_sessions`
+
 Authoritative practice attempt header for one Student and one activity; pins an exact version closure. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `student_id` | `uuid` | NN | FK user_profiles.id / RESTRICT | Referenced record. |
-| `slug` | `text` | NN | UQ; server-generated | Opaque high-entropy session slug. |
-| `unit_version_id` | `uuid` | NN | FK learning_unit_versions.id / RESTRICT | Referenced record. |
-| `scenario_version_id` | `uuid` | NN | FK scenario_versions.id / RESTRICT | Referenced record. |
-| `activity_configuration_version_id` | `uuid` | NN | FK activity_configuration_versions.id / RESTRICT | Referenced record. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `ai_configuration_version_id` | `uuid` | NN | FK ai_configuration_versions.id / RESTRICT | Referenced record. |
-| `creation_key` | `text` | NN | none | Opaque client operation idempotency key scoped to Student; not public identifier. |
-| `interaction_status` | `text` | NN | created | created, active, interrupted, finished, failed, cancelled. |
-| `end_reason` | `text` | N | NULL | Safe terminal reason code (manual_finish, objectives_met, inactivity, duration_limit, all_answers, vocab_policy, cancelled, technical_failure); applicability validated. |
-| `started_at` | `timestamptz` | N | NULL | Server-observed start. |
-| `ended_at` | `timestamptz` | N | NULL | Server-observed terminal time. |
-| `last_activity_at` | `timestamptz` | N | NULL | Last accepted interaction for recovery/limits. |
-| `state_revision` | `bigint` | NN | 0 | Optimistic concurrency revision. |
-| `synthetic` | `boolean` | NN | false | Explicit synthetic fixture marker, server-only; exclude from real research/statistics. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                              | PostgreSQL type | Null | Default / key / reference                        | Meaning                                                                                                                                                                  |
+| ----------------------------------- | --------------- | ---- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                | `uuid`          | NN   | PK; UUIDv7                                       | Stable internal identifier.                                                                                                                                              |
+| `student_id`                        | `uuid`          | NN   | FK user_profiles.id / RESTRICT                   | Referenced record.                                                                                                                                                       |
+| `slug`                              | `text`          | NN   | UQ; server-generated                             | Opaque high-entropy session slug.                                                                                                                                        |
+| `unit_version_id`                   | `uuid`          | NN   | FK learning_unit_versions.id / RESTRICT          | Referenced record.                                                                                                                                                       |
+| `scenario_version_id`               | `uuid`          | NN   | FK scenario_versions.id / RESTRICT               | Referenced record.                                                                                                                                                       |
+| `activity_configuration_version_id` | `uuid`          | NN   | FK activity_configuration_versions.id / RESTRICT | Referenced record.                                                                                                                                                       |
+| `activity_type`                     | `text`          | NN   | none                                             | conversation, activity or vocab_focus.                                                                                                                                   |
+| `ai_configuration_version_id`       | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT       | Referenced record.                                                                                                                                                       |
+| `creation_key`                      | `text`          | NN   | none                                             | Opaque client operation idempotency key scoped to Student; not public identifier.                                                                                        |
+| `interaction_status`                | `text`          | NN   | created                                          | created, active, interrupted, finished, failed, cancelled.                                                                                                               |
+| `end_reason`                        | `text`          | N    | NULL                                             | Safe terminal reason code (manual_finish, objectives_met, inactivity, duration_limit, all_answers, vocab_policy, cancelled, technical_failure); applicability validated. |
+| `started_at`                        | `timestamptz`   | N    | NULL                                             | Server-observed start.                                                                                                                                                   |
+| `ended_at`                          | `timestamptz`   | N    | NULL                                             | Server-observed terminal time.                                                                                                                                           |
+| `last_activity_at`                  | `timestamptz`   | N    | NULL                                             | Last accepted interaction for recovery/limits.                                                                                                                           |
+| `state_revision`                    | `bigint`        | NN   | 0                                                | Optimistic concurrency revision.                                                                                                                                         |
+| `synthetic`                         | `boolean`       | NN   | false                                            | Explicit synthetic fixture marker, server-only; exclude from real research/statistics.                                                                                   |
+| `created_at`                        | `timestamptz`   | NN   | now()                                            | Server creation time.                                                                                                                                                    |
+| `updated_at`                        | `timestamptz`   | NN   | now()                                            | Server-maintained modification time.                                                                                                                                     |
 
 **Keys and constraints:** UQ(slug); UQ(student_id,creation_key); UQ(id,activity_type); UQ(id,activity_configuration_version_id); UQ(id,ai_configuration_version_id); composite FK (activity_configuration_version_id,activity_type) → activity_configuration_versions(id,activity_type), RESTRICT/RESTRICT.
 
@@ -941,15 +989,17 @@ Authoritative practice attempt header for one Student and one activity; pins an 
 **Cross-row / lifecycle rules:** Create under locked/consistent publication snapshot: profile active Student, unit version belongs to scenario parent unit, scenario version belongs to configuration parent scenario, type/config/AI version agree, all sealed and available at start. Record these exact versions; never resolve using live pointers. Commit header, matching subtype, selected questions/items together before active. Lock row or CAS on state_revision for all transitions, idempotent finalization. Server decides terminal reason; timeout/manual Finish is not automatic score eligibility. Failed/cancelled history remains visible as status. No transcript, raw audio, provider credential or Live resumption token in this row. Historical references immutable; state transitions separately controlled. Require a pinned rubric (approved for real participants, explicitly synthetic for fixtures) before starting any scorable practice session. Enforce environment/pilot and privacy gates before processing any real participant.
 
 #### `conversation_sessions`
+
 Conversation-specific runtime summary, not a persistent transcript. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `session_id` | `uuid` | NN | PK; FK practice_sessions.id / CASCADE | Shared session identifier. |
-| `objective_outcomes` | `jsonb` | N | NULL | Only authorized objective-key status and safe evidence linkage; not raw dialogue. |
-| `objective_schema_version` | `integer` | NN | 1 | Version of objective summary schema. |
-| `student_turn_count` | `integer` | NN | 0 | Accepted student utterance/event count if reliable. |
-| `interruption_count` | `integer` | NN | 0 | Observed barge-in events if reliable. |
-| `resume_count` | `integer` | NN | 0 | Successful recoveries, not academic attempts. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference             | Meaning                                                                           |
+| -------------------------- | --------------- | ---- | ------------------------------------- | --------------------------------------------------------------------------------- |
+| `session_id`               | `uuid`          | NN   | PK; FK practice_sessions.id / CASCADE | Shared session identifier.                                                        |
+| `objective_outcomes`       | `jsonb`         | N    | NULL                                  | Only authorized objective-key status and safe evidence linkage; not raw dialogue. |
+| `objective_schema_version` | `integer`       | NN   | 1                                     | Version of objective summary schema.                                              |
+| `student_turn_count`       | `integer`       | NN   | 0                                     | Accepted student utterance/event count if reliable.                               |
+| `interruption_count`       | `integer`       | NN   | 0                                     | Observed barge-in events if reliable.                                             |
+| `resume_count`             | `integer`       | NN   | 0                                     | Successful recoveries, not academic attempts.                                     |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -960,12 +1010,14 @@ Conversation-specific runtime summary, not a persistent transcript. **Ownership:
 **Cross-row / lifecycle rules:** Subtype must match conversation. Store approved objective summary only; live state, attributed turns, timing, generated versus delivered guest playback and verification event/order state use bounded temporary evidence, not permanent transcript. Do not claim counters are approved academic metrics. Post-session Azure uses student-only audio; no guest playback or artificial gaps. Resume only under policy and evidence expiry.
 
 #### `activity_sessions`
+
 AI Activity session subtype, binds exact bank version. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `session_id` | `uuid` | NN | PK; FK practice_sessions.id / CASCADE | Shared session identifier. |
-| `configuration_version_id` | `uuid` | NN | FK spoken_activity_configurations.configuration_version_id / RESTRICT | Referenced record. |
-| `selection_completed_at` | `timestamptz` | NN | none | Server-selected question set sealed at creation. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                             | Meaning                                          |
+| -------------------------- | --------------- | ---- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| `session_id`               | `uuid`          | NN   | PK; FK practice_sessions.id / CASCADE                                 | Shared session identifier.                       |
+| `configuration_version_id` | `uuid`          | NN   | FK spoken_activity_configurations.configuration_version_id / RESTRICT | Referenced record.                               |
+| `selection_completed_at`   | `timestamptz`   | NN   | none                                                                  | Server-selected question set sealed at creation. |
 
 **Keys and constraints:** UQ(session_id,configuration_version_id); composite FK (session_id,configuration_version_id) → practice_sessions(id,activity_configuration_version_id), CASCADE/RESTRICT.
 
@@ -976,17 +1028,19 @@ AI Activity session subtype, binds exact bank version. **Ownership: application.
 **Cross-row / lifecycle rules:** Subtype must match activity. Exactly five distinct eligible question rows selected randomly before activation; no per-session AI-generated question. Selection fixed thereafter. Progress derived from accepted answer slots, not a mutable duplicated counter.
 
 #### `activity_session_questions`
+
 Selected question slots with fixed ordering and exact question version. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_id` | `uuid` | NN | FK activity_sessions.session_id / CASCADE | Referenced record. |
-| `configuration_version_id` | `uuid` | NN | FK spoken_activity_configurations.configuration_version_id / RESTRICT | Referenced record. |
-| `question_id` | `uuid` | NN | FK activity_questions.id / RESTRICT | Referenced record. |
-| `position` | `smallint` | NN | none | Slot 1 through 5. |
-| `played_count` | `integer` | NN | 0 | Server-observed play count, policy-dependent. |
-| `first_played_at` | `timestamptz` | N | NULL | First observed playback start. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                             | Meaning                                       |
+| -------------------------- | --------------- | ---- | --------------------------------------------------------------------- | --------------------------------------------- |
+| `id`                       | `uuid`          | NN   | PK; UUIDv7                                                            | Stable internal identifier.                   |
+| `session_id`               | `uuid`          | NN   | FK activity_sessions.session_id / CASCADE                             | Referenced record.                            |
+| `configuration_version_id` | `uuid`          | NN   | FK spoken_activity_configurations.configuration_version_id / RESTRICT | Referenced record.                            |
+| `question_id`              | `uuid`          | NN   | FK activity_questions.id / RESTRICT                                   | Referenced record.                            |
+| `position`                 | `smallint`      | NN   | none                                                                  | Slot 1 through 5.                             |
+| `played_count`             | `integer`       | NN   | 0                                                                     | Server-observed play count, policy-dependent. |
+| `first_played_at`          | `timestamptz`   | N    | NULL                                                                  | First observed playback start.                |
+| `created_at`               | `timestamptz`   | NN   | now()                                                                 | Server creation time.                         |
 
 **Keys and constraints:** UQ(session_id,position); UQ(session_id,question_id); UQ(id,session_id); composite FK (session_id,configuration_version_id) → activity_sessions(session_id,configuration_version_id), CASCADE/RESTRICT; composite FK (configuration_version_id,question_id) → activity_questions(configuration_version_id,id), RESTRICT/RESTRICT.
 
@@ -997,19 +1051,21 @@ Selected question slots with fixed ordering and exact question version. **Owners
 **Cross-row / lifecycle rules:** Maximum five enforced by unique positions; exactly five enforced at start and finalization via transactional cardinality check. Eligibility/audio approval checked at selection. No mutation of selected question IDs or order after activation.
 
 #### `activity_answers`
+
 Answer submissions per selected slot; supports approved re-recording without duplicating session. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_question_id` | `uuid` | NN | FK activity_session_questions.id / CASCADE | Referenced record. |
-| `submission_key` | `text` | NN | none | Idempotency key for one intended submission. |
-| `submission_no` | `integer` | NN | none | Technical submission sequence within question. |
-| `status` | `text` | NN | pending | pending, accepted, superseded, rejected, technical_failed. |
-| `submitted_at` | `timestamptz` | NN | now() | Server accepted submission envelope time. |
-| `accepted_at` | `timestamptz` | N | NULL | When valid response accepted for final assessment. |
-| `duration_ms` | `bigint` | N | NULL | Observed audio duration; not academic fluency score. |
-| `failure_code` | `text` | N | NULL | Safe reason code, never raw error payload. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                | PostgreSQL type | Null | Default / key / reference                  | Meaning                                                    |
+| --------------------- | --------------- | ---- | ------------------------------------------ | ---------------------------------------------------------- |
+| `id`                  | `uuid`          | NN   | PK; UUIDv7                                 | Stable internal identifier.                                |
+| `session_question_id` | `uuid`          | NN   | FK activity_session_questions.id / CASCADE | Referenced record.                                         |
+| `submission_key`      | `text`          | NN   | none                                       | Idempotency key for one intended submission.               |
+| `submission_no`       | `integer`       | NN   | none                                       | Technical submission sequence within question.             |
+| `status`              | `text`          | NN   | pending                                    | pending, accepted, superseded, rejected, technical_failed. |
+| `submitted_at`        | `timestamptz`   | NN   | now()                                      | Server accepted submission envelope time.                  |
+| `accepted_at`         | `timestamptz`   | N    | NULL                                       | When valid response accepted for final assessment.         |
+| `duration_ms`         | `bigint`        | N    | NULL                                       | Observed audio duration; not academic fluency score.       |
+| `failure_code`        | `text`          | N    | NULL                                       | Safe reason code, never raw error payload.                 |
+| `updated_at`          | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                       |
 
 **Keys and constraints:** UQ(session_question_id,submission_key); UQ(session_question_id,submission_no); partial UQ(session_question_id) WHERE status = accepted.
 
@@ -1020,12 +1076,14 @@ Answer submissions per selected slot; supports approved re-recording without dup
 **Cross-row / lifecycle rules:** Lock slot and session on submit/re-record; acceptance replaces prior accepted row only when approved re-recording permitted and before finalization. Technical failures do not silently consume academic limits. No permanent transcript or audio column. Before finished/assessment, all five slots each have one valid accepted answer; freeze chosen answers. Preserve authorized evidence per accepted answer; no partial academic final score. An accepted answer records a validated response, not a correct academic answer; a poor but usable response can be accepted and assessed.
 
 #### `vocab_sessions`
+
 Vocab Focus session subtype with pinned reference pool. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `session_id` | `uuid` | NN | PK; FK practice_sessions.id / CASCADE | Shared session identifier. |
-| `configuration_version_id` | `uuid` | NN | FK vocab_configurations.configuration_version_id / RESTRICT | Referenced record. |
-| `target_item_count` | `integer` | NN | none | Effective approved count from pinned configuration. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                   | Meaning                                             |
+| -------------------------- | --------------- | ---- | ----------------------------------------------------------- | --------------------------------------------------- |
+| `session_id`               | `uuid`          | NN   | PK; FK practice_sessions.id / CASCADE                       | Shared session identifier.                          |
+| `configuration_version_id` | `uuid`          | NN   | FK vocab_configurations.configuration_version_id / RESTRICT | Referenced record.                                  |
+| `target_item_count`        | `integer`       | NN   | none                                                        | Effective approved count from pinned configuration. |
 
 **Keys and constraints:** UQ(session_id,configuration_version_id); composite FK (session_id,configuration_version_id) → practice_sessions(id,activity_configuration_version_id), CASCADE/RESTRICT.
 
@@ -1036,19 +1094,21 @@ Vocab Focus session subtype with pinned reference pool. **Ownership: application
 **Cross-row / lifecycle rules:** Subtype must match vocab_focus. Effective count must equal pinned approved policy. Selection may be upfront or incremental per approved strategy; completion and count validation depend on O-06. No new full session on retry.
 
 #### `vocab_session_items`
+
 Presented reference item slots and effective progression outcome. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_id` | `uuid` | NN | FK vocab_sessions.session_id / CASCADE | Referenced record. |
-| `configuration_version_id` | `uuid` | NN | FK vocab_configurations.configuration_version_id / RESTRICT | Referenced record. |
-| `reference_id` | `uuid` | NN | FK vocab_references.id / RESTRICT | Referenced record. |
-| `position` | `integer` | NN | none | Presentation order. |
-| `status` | `text` | NN | pending | pending, in_progress, passed, exhausted, failed, skipped (only if policy permits). |
-| `selected_attempt_id` | `uuid` | N | NULL | Chosen academic attempt under approved aggregation rule. |
-| `resolved_at` | `timestamptz` | N | NULL | When item becomes terminal. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                     | PostgreSQL type | Null | Default / key / reference                                   | Meaning                                                                            |
+| -------------------------- | --------------- | ---- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `id`                       | `uuid`          | NN   | PK; UUIDv7                                                  | Stable internal identifier.                                                        |
+| `session_id`               | `uuid`          | NN   | FK vocab_sessions.session_id / CASCADE                      | Referenced record.                                                                 |
+| `configuration_version_id` | `uuid`          | NN   | FK vocab_configurations.configuration_version_id / RESTRICT | Referenced record.                                                                 |
+| `reference_id`             | `uuid`          | NN   | FK vocab_references.id / RESTRICT                           | Referenced record.                                                                 |
+| `position`                 | `integer`       | NN   | none                                                        | Presentation order.                                                                |
+| `status`                   | `text`          | NN   | pending                                                     | pending, in_progress, passed, exhausted, failed, skipped (only if policy permits). |
+| `selected_attempt_id`      | `uuid`          | N    | NULL                                                        | Chosen academic attempt under approved aggregation rule.                           |
+| `resolved_at`              | `timestamptz`   | N    | NULL                                                        | When item becomes terminal.                                                        |
+| `created_at`               | `timestamptz`   | NN   | now()                                                       | Server creation time.                                                              |
+| `updated_at`               | `timestamptz`   | NN   | now()                                                       | Server-maintained modification time.                                               |
 
 **Keys and constraints:** UQ(session_id,position); UQ(id,session_id); composite FK (session_id,configuration_version_id) → vocab_sessions(session_id,configuration_version_id), CASCADE/RESTRICT; composite FK (id,selected_attempt_id) → vocab_item_attempts(item_id,id), RESTRICT/RESTRICT. Composite FK (configuration_version_id,reference_id) → vocab_references(configuration_version_id,id), RESTRICT/RESTRICT.
 
@@ -1059,23 +1119,25 @@ Presented reference item slots and effective progression outcome. **Ownership: a
 **Cross-row / lifecycle rules:** Selection must use eligible version-owned pool. Do not enforce distinct reference IDs unless approved selection policy requires it; repeated sessions allow variation when pool permits. Position <= target count checked against parent. Selected attempt must be valid and belong to same item; selection/aggregation and skip/exhaustion remain OPEN. Clear selected pointer before authorized purge. Passed/exhausted selected_attempt_id is required if the approved policy uses that attempt for scoring; check score/threshold state against approved rule. A technical failure cannot be selected as an academic attempt.
 
 #### `vocab_item_attempts`
+
 Immediate per-item pronunciation evaluation and retry history. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `item_id` | `uuid` | NN | FK vocab_session_items.id / CASCADE | Referenced record. |
-| `submission_key` | `text` | NN | none | Idempotency key for intended reading. |
-| `submission_no` | `integer` | NN | none | Technical submission sequence. |
-| `academic_attempt_no` | `integer` | N | NULL | Approved retry counter; NULL for technical failures/pending. |
-| `status` | `text` | NN | pending | pending, processing, assessed, insufficient, technical_failed, rejected. |
-| `item_score` | `numeric` | N | NULL | Deterministic item score under approved rule, never raw provider composite as authority. |
-| `meets_threshold` | `boolean` | N | NULL | Backend comparison to approved threshold. |
-| `feedback` | `text` | N | NULL | Rule-based item feedback; no unauthorized transcript. |
-| `submitted_at` | `timestamptz` | NN | now() | Submission time. |
-| `assessed_at` | `timestamptz` | N | NULL | Terminal evaluation time. |
-| `duration_ms` | `bigint` | N | NULL | Observed audio duration. |
-| `failure_code` | `text` | N | NULL | Safe status reason. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                | PostgreSQL type | Null | Default / key / reference           | Meaning                                                                                  |
+| --------------------- | --------------- | ---- | ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`          | NN   | PK; UUIDv7                          | Stable internal identifier.                                                              |
+| `item_id`             | `uuid`          | NN   | FK vocab_session_items.id / CASCADE | Referenced record.                                                                       |
+| `submission_key`      | `text`          | NN   | none                                | Idempotency key for intended reading.                                                    |
+| `submission_no`       | `integer`       | NN   | none                                | Technical submission sequence.                                                           |
+| `academic_attempt_no` | `integer`       | N    | NULL                                | Approved retry counter; NULL for technical failures/pending.                             |
+| `status`              | `text`          | NN   | pending                             | pending, processing, assessed, insufficient, technical_failed, rejected.                 |
+| `item_score`          | `numeric`       | N    | NULL                                | Deterministic item score under approved rule, never raw provider composite as authority. |
+| `meets_threshold`     | `boolean`       | N    | NULL                                | Backend comparison to approved threshold.                                                |
+| `feedback`            | `text`          | N    | NULL                                | Rule-based item feedback; no unauthorized transcript.                                    |
+| `submitted_at`        | `timestamptz`   | NN   | now()                               | Submission time.                                                                         |
+| `assessed_at`         | `timestamptz`   | N    | NULL                                | Terminal evaluation time.                                                                |
+| `duration_ms`         | `bigint`        | N    | NULL                                | Observed audio duration.                                                                 |
+| `failure_code`        | `text`          | N    | NULL                                | Safe status reason.                                                                      |
+| `updated_at`          | `timestamptz`   | NN   | now()                               | Server-maintained modification time.                                                     |
 
 **Keys and constraints:** UQ(item_id,submission_key); UQ(item_id,submission_no); UQ(item_id,id); partial UQ(item_id,academic_attempt_no) WHERE academic_attempt_no IS NOT NULL.
 
@@ -1086,6 +1148,7 @@ Immediate per-item pronunciation evaluation and retry history. **Ownership: appl
 **Cross-row / lifecycle rules:** Item processing immediate, never wait behind batch final assessment. Lock item before assign academic counter; exact insufficient-evidence retry consumption OPEN, technical failure never counts. Valid score range and progression from pinned rubric/config; selected attempt must be assessed. Gemini final feedback cannot edit this row or its score.
 
 ### 05. Assessment & Results
+
 ```mermaid
 erDiagram
     assessment_results {
@@ -1160,29 +1223,32 @@ erDiagram
     vocab_item_attempts o|--o{ speech_assessments : "vocab_attempt_id"
     ai_configuration_versions ||--o{ speech_assessments : "ai_configuration_version_id"
 ```
+
 #### `assessment_results`
+
 One authoritative final outcome per practice session, with independent assessment and final-feedback states. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_id` | `uuid` | NN | FK practice_sessions.id / CASCADE | Referenced record. |
-| `rubric_version_id` | `uuid` | NN | FK rubric_versions.id / RESTRICT | Referenced record. |
-| `ai_configuration_version_id` | `uuid` | NN | FK ai_configuration_versions.id / RESTRICT | Referenced record. |
-| `status` | `text` | NN | pending | pending, processing, completed, withheld, failed, not_applicable. |
-| `final_score` | `numeric` | N | NULL | Unrounded-as-practical deterministic score in approved scale. |
-| `weighted_mean` | `numeric` | N | NULL | Conversation CEFR weighted mean if approved; otherwise NULL. |
-| `cefr_level` | `text` | N | NULL | A1, A2, B1, B2, C1, C2 only where approved. |
-| `feedback_status` | `text` | NN | pending | pending, processing, completed, failed, not_applicable. |
-| `feedback` | `text` | N | NULL | Authorized written feedback; Vocab summary independent of score. |
-| `feedback_language` | `text` | N | NULL | Actual language used, not an approved default. |
-| `score_details` | `jsonb` | N | NULL | Versioned deterministic calculation trace, selected evidence/attempt keys; no raw provider payload. |
-| `score_schema_version` | `integer` | NN | 1 | Version of score trace contract. |
-| `assessed_at` | `timestamptz` | N | NULL | Final outcome timestamp. |
-| `feedback_at` | `timestamptz` | N | NULL | Feedback terminal timestamp. |
-| `failure_code` | `text` | N | NULL | Safe outcome/error code; NE distinct from technical failure. |
-| `processing_revision` | `bigint` | NN | 0 | Worker compare-and-set generation, prevents stale writes. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                        | PostgreSQL type | Null | Default / key / reference                  | Meaning                                                                                             |
+| ----------------------------- | --------------- | ---- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `id`                          | `uuid`          | NN   | PK; UUIDv7                                 | Stable internal identifier.                                                                         |
+| `session_id`                  | `uuid`          | NN   | FK practice_sessions.id / CASCADE          | Referenced record.                                                                                  |
+| `rubric_version_id`           | `uuid`          | NN   | FK rubric_versions.id / RESTRICT           | Referenced record.                                                                                  |
+| `ai_configuration_version_id` | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT | Referenced record.                                                                                  |
+| `status`                      | `text`          | NN   | pending                                    | pending, processing, completed, withheld, failed, not_applicable.                                   |
+| `final_score`                 | `numeric`       | N    | NULL                                       | Unrounded-as-practical deterministic score in approved scale.                                       |
+| `weighted_mean`               | `numeric`       | N    | NULL                                       | Conversation CEFR weighted mean if approved; otherwise NULL.                                        |
+| `cefr_level`                  | `text`          | N    | NULL                                       | A1, A2, B1, B2, C1, C2 only where approved.                                                         |
+| `feedback_status`             | `text`          | NN   | pending                                    | pending, processing, completed, failed, not_applicable.                                             |
+| `feedback`                    | `text`          | N    | NULL                                       | Authorized written feedback; Vocab summary independent of score.                                    |
+| `feedback_language`           | `text`          | N    | NULL                                       | Actual language used, not an approved default.                                                      |
+| `score_details`               | `jsonb`         | N    | NULL                                       | Versioned deterministic calculation trace, selected evidence/attempt keys; no raw provider payload. |
+| `score_schema_version`        | `integer`       | NN   | 1                                          | Version of score trace contract.                                                                    |
+| `assessed_at`                 | `timestamptz`   | N    | NULL                                       | Final outcome timestamp.                                                                            |
+| `feedback_at`                 | `timestamptz`   | N    | NULL                                       | Feedback terminal timestamp.                                                                        |
+| `failure_code`                | `text`          | N    | NULL                                       | Safe outcome/error code; NE distinct from technical failure.                                        |
+| `processing_revision`         | `bigint`        | NN   | 0                                          | Worker compare-and-set generation, prevents stale writes.                                           |
+| `created_at`                  | `timestamptz`   | NN   | now()                                      | Server creation time.                                                                               |
+| `updated_at`                  | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                                                                |
 
 **Keys and constraints:** UQ(session_id); UQ(id,rubric_version_id); composite FK (session_id,ai_configuration_version_id) → practice_sessions(id,ai_configuration_version_id), CASCADE/RESTRICT.
 
@@ -1193,20 +1259,22 @@ One authoritative final outcome per practice session, with independent assessmen
 **Cross-row / lifecycle rules:** Rubric must equal pinned AI configuration rubric and activity type. Insert at finalization or authorized not-applicable status; no row for active session needed. Conversation/Activity score only after finished and valid evidence; Activity all five accepted. Vocab score follows chosen item attempts; final Gemini feedback separately retryable, never rewrites completed score. Withheld NE preserves allowed partial dimension ratings/feedback but no overall score/CEFR; technical failure not NE. Lock session/result, validate complete required criteria and score trace before committing result+dimension rows; no silent regrading. Authorized correction policy OPEN: freeze ordinary edits, use controlled correction/rebuild with auditable provenance if approved.
 
 #### `assessment_dimension_results`
+
 Relational rubric rating per criterion of one result. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `result_id` | `uuid` | NN | FK assessment_results.id / CASCADE | Referenced record. |
-| `rubric_version_id` | `uuid` | NN | FK rubric_versions.id / RESTRICT | Referenced record. |
-| `criterion_id` | `uuid` | NN | FK rubric_criteria.id / RESTRICT | Referenced record. |
-| `evidence_status` | `text` | NN | none | rated, ne, not_applicable only if rubric permits. |
-| `rating` | `numeric` | N | NULL | Validated criterion rating on approved scale. |
-| `weighted_score` | `numeric` | N | NULL | Backend-calculated contribution if applicable. |
-| `feedback` | `text` | N | NULL | Approved criterion-specific feedback. |
-| `evidence_details` | `jsonb` | N | NULL | Versioned allowlisted evidence linkage/quality flags; no raw transcript without policy. |
-| `schema_version` | `integer` | NN | 1 | Evidence JSON schema version. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column              | PostgreSQL type | Null | Default / key / reference          | Meaning                                                                                 |
+| ------------------- | --------------- | ---- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `id`                | `uuid`          | NN   | PK; UUIDv7                         | Stable internal identifier.                                                             |
+| `result_id`         | `uuid`          | NN   | FK assessment_results.id / CASCADE | Referenced record.                                                                      |
+| `rubric_version_id` | `uuid`          | NN   | FK rubric_versions.id / RESTRICT   | Referenced record.                                                                      |
+| `criterion_id`      | `uuid`          | NN   | FK rubric_criteria.id / RESTRICT   | Referenced record.                                                                      |
+| `evidence_status`   | `text`          | NN   | none                               | rated, ne, not_applicable only if rubric permits.                                       |
+| `rating`            | `numeric`       | N    | NULL                               | Validated criterion rating on approved scale.                                           |
+| `weighted_score`    | `numeric`       | N    | NULL                               | Backend-calculated contribution if applicable.                                          |
+| `feedback`          | `text`          | N    | NULL                               | Approved criterion-specific feedback.                                                   |
+| `evidence_details`  | `jsonb`         | N    | NULL                               | Versioned allowlisted evidence linkage/quality flags; no raw transcript without policy. |
+| `schema_version`    | `integer`       | NN   | 1                                  | Evidence JSON schema version.                                                           |
+| `created_at`        | `timestamptz`   | NN   | now()                              | Server creation time.                                                                   |
 
 **Keys and constraints:** UQ(result_id,criterion_id); composite FK (result_id,rubric_version_id) → assessment_results(id,rubric_version_id), CASCADE/RESTRICT; composite FK (rubric_version_id,criterion_id) → rubric_criteria(rubric_version_id,id), RESTRICT/RESTRICT.
 
@@ -1217,34 +1285,36 @@ Relational rubric rating per criterion of one result. **Ownership: application.*
 **Cross-row / lifecycle rules:** Ratings checked against criterion min/max/step/descriptors. Weighted score only if approved calculation. Validate required criterion coverage and NE policy at result finalization. Evidence references must belong to same session and authorized data class. For Conversation one required NE withholds overall score. Activity/Vocab do not inherit six dimensions automatically.
 
 #### `speech_assessments`
+
 Normalized Azure speech evidence; exact one source FK, supports segments and technical retries without polymorphic orphan IDs. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `conversation_session_id` | `uuid` | N | FK conversation_sessions.session_id / CASCADE | Referenced record. |
-| `activity_answer_id` | `uuid` | N | FK activity_answers.id / CASCADE | Referenced record. |
-| `vocab_attempt_id` | `uuid` | N | FK vocab_item_attempts.id / CASCADE | Referenced record. |
-| `ai_configuration_version_id` | `uuid` | NN | FK ai_configuration_versions.id / RESTRICT | Referenced record. |
-| `segment_no` | `integer` | NN | none | Segment number within source, 1 for whole-source assessment. |
-| `request_key` | `text` | NN | UQ | Server idempotency key for evidence operation. |
-| `status` | `text` | NN | none | valid, insufficient, technical_failed. |
-| `provider` | `text` | NN | azure | Speech provider; no other provider without decision. |
-| `actual_model` | `text` | N | NULL | Actual service/model identifier if exposed. |
-| `locale` | `text` | NN | none | Actual requested language/locale. |
-| `assessment_mode` | `text` | NN | none | Actual supported scripted/unscripted mode after PoC. |
-| `accuracy_score` | `numeric` | N | NULL | Provider acoustic metric, not final academic score. |
-| `fluency_score` | `numeric` | N | NULL | Provider metric where applicable. |
-| `completeness_score` | `numeric` | N | NULL | Provider metric where applicable. |
-| `prosody_score` | `numeric` | N | NULL | Provider metric where supported. |
-| `pronunciation_score` | `numeric` | N | NULL | Provider composite if available, not final academic score. |
-| `audio_duration_ms` | `bigint` | N | NULL | Measured source duration if available. |
-| `segment_start_ms` | `bigint` | N | NULL | Student evidence offset when supported. |
-| `segment_end_ms` | `bigint` | N | NULL | Student evidence end when supported. |
-| `metrics_details` | `jsonb` | N | NULL | Allowlisted word/phoneme/quality details; schema-versioned. |
-| `schema_version` | `integer` | NN | 1 | Evidence schema version. |
-| `assessed_at` | `timestamptz` | NN | now() | Provider evidence processing time. |
-| `failure_code` | `text` | N | NULL | Safe technical/evidence reason. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column                        | PostgreSQL type | Null | Default / key / reference                     | Meaning                                                      |
+| ----------------------------- | --------------- | ---- | --------------------------------------------- | ------------------------------------------------------------ |
+| `id`                          | `uuid`          | NN   | PK; UUIDv7                                    | Stable internal identifier.                                  |
+| `conversation_session_id`     | `uuid`          | N    | FK conversation_sessions.session_id / CASCADE | Referenced record.                                           |
+| `activity_answer_id`          | `uuid`          | N    | FK activity_answers.id / CASCADE              | Referenced record.                                           |
+| `vocab_attempt_id`            | `uuid`          | N    | FK vocab_item_attempts.id / CASCADE           | Referenced record.                                           |
+| `ai_configuration_version_id` | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT    | Referenced record.                                           |
+| `segment_no`                  | `integer`       | NN   | none                                          | Segment number within source, 1 for whole-source assessment. |
+| `request_key`                 | `text`          | NN   | UQ                                            | Server idempotency key for evidence operation.               |
+| `status`                      | `text`          | NN   | none                                          | valid, insufficient, technical_failed.                       |
+| `provider`                    | `text`          | NN   | azure                                         | Speech provider; no other provider without decision.         |
+| `actual_model`                | `text`          | N    | NULL                                          | Actual service/model identifier if exposed.                  |
+| `locale`                      | `text`          | NN   | none                                          | Actual requested language/locale.                            |
+| `assessment_mode`             | `text`          | NN   | none                                          | Actual supported scripted/unscripted mode after PoC.         |
+| `accuracy_score`              | `numeric`       | N    | NULL                                          | Provider acoustic metric, not final academic score.          |
+| `fluency_score`               | `numeric`       | N    | NULL                                          | Provider metric where applicable.                            |
+| `completeness_score`          | `numeric`       | N    | NULL                                          | Provider metric where applicable.                            |
+| `prosody_score`               | `numeric`       | N    | NULL                                          | Provider metric where supported.                             |
+| `pronunciation_score`         | `numeric`       | N    | NULL                                          | Provider composite if available, not final academic score.   |
+| `audio_duration_ms`           | `bigint`        | N    | NULL                                          | Measured source duration if available.                       |
+| `segment_start_ms`            | `bigint`        | N    | NULL                                          | Student evidence offset when supported.                      |
+| `segment_end_ms`              | `bigint`        | N    | NULL                                          | Student evidence end when supported.                         |
+| `metrics_details`             | `jsonb`         | N    | NULL                                          | Allowlisted word/phoneme/quality details; schema-versioned.  |
+| `schema_version`              | `integer`       | NN   | 1                                             | Evidence schema version.                                     |
+| `assessed_at`                 | `timestamptz`   | NN   | now()                                         | Provider evidence processing time.                           |
+| `failure_code`                | `text`          | N    | NULL                                          | Safe technical/evidence reason.                              |
+| `created_at`                  | `timestamptz`   | NN   | now()                                         | Server creation time.                                        |
 
 **Keys and constraints:** Partial UQ(conversation_session_id,segment_no) WHERE conversation_session_id IS NOT NULL AND status = valid; analogous partial UQ for activity_answer_id and vocab_attempt_id; UQ(request_key).
 
@@ -1255,6 +1325,7 @@ Normalized Azure speech evidence; exact one source FK, supports segments and tec
 **Cross-row / lifecycle rules:** Resolve source session and require pinned AI version/locale/mode binding; segment strategy OPEN. Allow only approved acoustic evidence, no recognized free-form text or transcript by default. Do not assume all metrics present or applicable; NULL is absent, not zero. Normalize per source without artificial guest gaps; no direct Azure→CEFR mapping. Technical retry can add a safe failed record and later one valid record per segment; provider usage separately tracks uncertain calls. Evidence used for scoring must be explicitly selected in trace; if retention later deletes evidence, preserve only authorized summary.
 
 ### 06. AI Configuration & Rubrics
+
 ```mermaid
 erDiagram
     rubric_versions {
@@ -1306,25 +1377,28 @@ erDiagram
     rubric_versions ||--o{ rubric_criteria : "rubric_version_id"
     rubric_versions o|--o{ ai_configuration_versions : "rubric_version_id"
 ```
+
 #### `rubric_versions`
+
 Immutable system-managed rubric version, no separate rubric master or generic builder. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `rubric_key` | `text` | NN | none | Stable system code within activity type. |
-| `version_no` | `integer` | NN | none | Version sequence within rubric key. |
-| `label` | `text` | NN | none | Readable rubric title. |
-| `score_min` | `numeric` | N | NULL | Approved minimum score, not assumed zero. |
-| `score_max` | `numeric` | N | NULL | Approved maximum score. |
-| `formula_key` | `text` | N | NULL | Versioned backend formula identifier, never executable user input. |
-| `formula_parameters` | `jsonb` | N | NULL | Approved weights/bands, scale, NE/aggregation semantics; no invented values. |
-| `source_reference` | `text` | N | NULL | Non-sensitive source/approval reference. |
-| `approval_reference` | `text` | N | NULL | Researcher approval record reference, not private chat content. |
-| `approved_at` | `timestamptz` | N | NULL | Actual approval time; NULL for proposed fixture. |
-| `schema_version` | `integer` | NN | 1 | Rubric JSON schema version. |
-| `sealed_at` | `timestamptz` | N | NULL | Once set, version and owned content become immutable. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column               | PostgreSQL type | Null | Default / key / reference | Meaning                                                                      |
+| -------------------- | --------------- | ---- | ------------------------- | ---------------------------------------------------------------------------- |
+| `id`                 | `uuid`          | NN   | PK; UUIDv7                | Stable internal identifier.                                                  |
+| `activity_type`      | `text`          | NN   | none                      | conversation, activity or vocab_focus.                                       |
+| `rubric_key`         | `text`          | NN   | none                      | Stable system code within activity type.                                     |
+| `version_no`         | `integer`       | NN   | none                      | Version sequence within rubric key.                                          |
+| `label`              | `text`          | NN   | none                      | Readable rubric title.                                                       |
+| `score_min`          | `numeric`       | N    | NULL                      | Approved minimum score, not assumed zero.                                    |
+| `score_max`          | `numeric`       | N    | NULL                      | Approved maximum score.                                                      |
+| `formula_key`        | `text`          | N    | NULL                      | Versioned backend formula identifier, never executable user input.           |
+| `formula_parameters` | `jsonb`         | N    | NULL                      | Approved weights/bands, scale, NE/aggregation semantics; no invented values. |
+| `source_reference`   | `text`          | N    | NULL                      | Non-sensitive source/approval reference.                                     |
+| `approval_reference` | `text`          | N    | NULL                      | Researcher approval record reference, not private chat content.              |
+| `approved_at`        | `timestamptz`   | N    | NULL                      | Actual approval time; NULL for proposed fixture.                             |
+| `schema_version`     | `integer`       | NN   | 1                         | Rubric JSON schema version.                                                  |
+| `sealed_at`          | `timestamptz`   | N    | NULL                      | Once set, version and owned content become immutable.                        |
+| `created_at`         | `timestamptz`   | NN   | now()                     | Server creation time.                                                        |
 
 **Keys and constraints:** UQ(activity_type,rubric_key,version_no); UQ(id,activity_type).
 
@@ -1335,23 +1409,25 @@ Immutable system-managed rubric version, no separate rubric master or generic bu
 **Cross-row / lifecycle rules:** New version for any formula, descriptors, weights, bands, thresholds or relevant interpretation change. Freeze rubric and criteria at seal; approval recorded before seal transaction; unapproved sealed fixtures usable only synthetic. Academic authorization is not inferred from source document. Verify required criteria, total weights if formula requires, and correct score scale. No arbitrary CEFR assignment to Activity/Vocab.
 
 #### `rubric_criteria`
+
 Version-owned criterion descriptors and scoring constraints. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `rubric_version_id` | `uuid` | NN | FK rubric_versions.id / CASCADE | Referenced record. |
-| `criterion_key` | `text` | NN | none | Stable logical criterion code within rubric. |
-| `label` | `text` | NN | none | Academic dimension name. |
-| `description` | `text` | N | NULL | Criterion definition. |
-| `position` | `integer` | NN | none | Presentation order. |
-| `required` | `boolean` | NN | none | Required evidence under approved rubric. |
-| `rating_min` | `numeric` | N | NULL | Approved rating lower bound. |
-| `rating_max` | `numeric` | N | NULL | Approved rating upper bound. |
-| `rating_step` | `numeric` | N | NULL | Approved step if discrete. |
-| `weight` | `numeric` | N | NULL | Approved contribution weight if applicable. |
-| `descriptors` | `jsonb` | NN | {} | Versioned rating descriptors/evidence instructions. |
-| `schema_version` | `integer` | NN | 1 | Descriptor schema version. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column              | PostgreSQL type | Null | Default / key / reference       | Meaning                                             |
+| ------------------- | --------------- | ---- | ------------------------------- | --------------------------------------------------- |
+| `id`                | `uuid`          | NN   | PK; UUIDv7                      | Stable internal identifier.                         |
+| `rubric_version_id` | `uuid`          | NN   | FK rubric_versions.id / CASCADE | Referenced record.                                  |
+| `criterion_key`     | `text`          | NN   | none                            | Stable logical criterion code within rubric.        |
+| `label`             | `text`          | NN   | none                            | Academic dimension name.                            |
+| `description`       | `text`          | N    | NULL                            | Criterion definition.                               |
+| `position`          | `integer`       | NN   | none                            | Presentation order.                                 |
+| `required`          | `boolean`       | NN   | none                            | Required evidence under approved rubric.            |
+| `rating_min`        | `numeric`       | N    | NULL                            | Approved rating lower bound.                        |
+| `rating_max`        | `numeric`       | N    | NULL                            | Approved rating upper bound.                        |
+| `rating_step`       | `numeric`       | N    | NULL                            | Approved step if discrete.                          |
+| `weight`            | `numeric`       | N    | NULL                            | Approved contribution weight if applicable.         |
+| `descriptors`       | `jsonb`         | NN   | {}                              | Versioned rating descriptors/evidence instructions. |
+| `schema_version`    | `integer`       | NN   | 1                               | Descriptor schema version.                          |
+| `created_at`        | `timestamptz`   | NN   | now()                           | Server creation time.                               |
 
 **Keys and constraints:** UQ(rubric_version_id,criterion_key); UQ(rubric_version_id,position); UQ(rubric_version_id,id).
 
@@ -1362,20 +1438,22 @@ Version-owned criterion descriptors and scoring constraints. **Ownership: applic
 **Cross-row / lifecycle rules:** Seal freezes criteria. Validate weight totals and descriptor coverage with formula-specific service; CHECK cannot query sibling rows. Conversation example has six dimensions, 1..6 step 1, weights 15/20/15/15/15/20, only use in synthetic fixture until researcher confirms. Activity and Vocab independent; rubric can define no dimension rows only if approved formula permits item-metric-only scoring.
 
 #### `ai_configuration_versions`
+
 Immutable bundle of exact capability-specific models, prompts and non-secret settings for one activity type. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `configuration_key` | `text` | NN | none | System logical configuration code. |
-| `version_no` | `integer` | NN | none | Monotonic sequence within key/type. |
-| `rubric_version_id` | `uuid` | N | FK rubric_versions.id / RESTRICT | Pinned rubric; NULL only for preparation/PoC, never real scoring. |
-| `capabilities` | `jsonb` | NN | none | Versioned capability map with exact provider/platform/model, prompt text/hash, generation/assessment parameters and adapter metadata. |
-| `config_digest` | `text` | NN | none | Canonical config hash; no secrets. |
-| `schema_version` | `integer` | NN | 1 | Capability map schema version. |
-| `source_revision` | `text` | N | NULL | Code/prompt revision identifier when available. |
-| `sealed_at` | `timestamptz` | N | NULL | Once set, version and owned content become immutable. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
+
+| Column              | PostgreSQL type | Null | Default / key / reference        | Meaning                                                                                                                               |
+| ------------------- | --------------- | ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`          | NN   | PK; UUIDv7                       | Stable internal identifier.                                                                                                           |
+| `activity_type`     | `text`          | NN   | none                             | conversation, activity or vocab_focus.                                                                                                |
+| `configuration_key` | `text`          | NN   | none                             | System logical configuration code.                                                                                                    |
+| `version_no`        | `integer`       | NN   | none                             | Monotonic sequence within key/type.                                                                                                   |
+| `rubric_version_id` | `uuid`          | N    | FK rubric_versions.id / RESTRICT | Pinned rubric; NULL only for preparation/PoC, never real scoring.                                                                     |
+| `capabilities`      | `jsonb`         | NN   | none                             | Versioned capability map with exact provider/platform/model, prompt text/hash, generation/assessment parameters and adapter metadata. |
+| `config_digest`     | `text`          | NN   | none                             | Canonical config hash; no secrets.                                                                                                    |
+| `schema_version`    | `integer`       | NN   | 1                                | Capability map schema version.                                                                                                        |
+| `source_revision`   | `text`          | N    | NULL                             | Code/prompt revision identifier when available.                                                                                       |
+| `sealed_at`         | `timestamptz`   | N    | NULL                             | Once set, version and owned content become immutable.                                                                                 |
+| `created_at`        | `timestamptz`   | NN   | now()                            | Server creation time.                                                                                                                 |
 
 **Keys and constraints:** UQ(activity_type,configuration_key,version_no); UQ(id,activity_type); composite FK (rubric_version_id,activity_type) → rubric_versions(id,activity_type), RESTRICT/RESTRICT (MATCH SIMPLE).
 
@@ -1386,6 +1464,7 @@ Immutable bundle of exact capability-specific models, prompts and non-secret set
 **Cross-row / lifecycle rules:** Store whole immutable bundle instead of separate model/prompt identities and bindings. Map capabilities by responsibility: Conversation Live, evaluator, Azure; Activity TTS, evaluator, Azure; Vocab Azure, Gemini final feedback, conditional TTS. Model IDs/locale/tier/SDK exact selection OPEN; reject unresolved required capability at real use. Pin sealed bundle in configuration version and session; actual provider/model invocation recorded in usage and generated asset/evidence metadata. No API keys, credentials, user transcript or dynamic personal payload. Revisions for changes, no silent fallback. TTS asset may reference an earlier sealed compatible bundle; approval tied to actual input/config.
 
 ### 07. Learning Statistics
+
 ```mermaid
 erDiagram
     student_statistics {
@@ -1475,21 +1554,24 @@ erDiagram
     learning_units ||--o| unit_statistics : "unit_id"
     scenarios ||--o| scenario_statistics : "scenario_id"
 ```
+
 #### `student_statistics`
+
 Personal overall activity statistics (no combined academic score). **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `student_id` | `uuid` | NN | FK user_profiles.id / CASCADE | Referenced record. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference     | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                    | Stable internal identifier.                                                                          |
+| `student_id`           | `uuid`          | NN   | FK user_profiles.id / CASCADE | Referenced record.                                                                                   |
+| `definition_version`   | `text`          | NN   | none                          | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                             | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                             | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                            | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                            | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                            | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                            | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                             | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                         | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(student_id).
 
@@ -1500,21 +1582,23 @@ Personal overall activity statistics (no combined academic score). **Ownership: 
 **Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. One row per Student; no profile of Lecturer. Type breakdown permits separate scores only.
 
 #### `student_unit_statistics`
+
 Personal per-unit statistics, including per-type breakdown. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `student_id` | `uuid` | NN | FK user_profiles.id / CASCADE | Referenced record. |
-| `unit_id` | `uuid` | NN | FK learning_units.id / CASCADE | Referenced record. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference      | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                                                                          |
+| `student_id`           | `uuid`          | NN   | FK user_profiles.id / CASCADE  | Referenced record.                                                                                   |
+| `unit_id`              | `uuid`          | NN   | FK learning_units.id / CASCADE | Referenced record.                                                                                   |
+| `definition_version`   | `text`          | NN   | none                           | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                              | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                              | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                             | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                             | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                             | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                             | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                              | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                          | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(student_id,unit_id).
 
@@ -1522,24 +1606,26 @@ Personal per-unit statistics, including per-type breakdown. **Ownership: applica
 
 **Indexes:** (unit_id,student_id).
 
-**Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. 
+**Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero.
 
 #### `student_activity_statistics`
+
 Personal statistics by activity type across units. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `student_id` | `uuid` | NN | FK user_profiles.id / CASCADE | Referenced record. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference     | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                    | Stable internal identifier.                                                                          |
+| `student_id`           | `uuid`          | NN   | FK user_profiles.id / CASCADE | Referenced record.                                                                                   |
+| `activity_type`        | `text`          | NN   | none                          | conversation, activity or vocab_focus.                                                               |
+| `definition_version`   | `text`          | NN   | none                          | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                             | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                             | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                            | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                            | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                            | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                            | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                             | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                         | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(student_id,activity_type).
 
@@ -1550,20 +1636,22 @@ Personal statistics by activity type across units. **Ownership: application.**
 **Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. All series/breakdowns must match activity_type.
 
 #### `unit_statistics`
+
 Pilot-level statistics for one learning unit. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `unit_id` | `uuid` | NN | FK learning_units.id / CASCADE | Referenced record. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference      | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                                                                          |
+| `unit_id`              | `uuid`          | NN   | FK learning_units.id / CASCADE | Referenced record.                                                                                   |
+| `definition_version`   | `text`          | NN   | none                           | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                              | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                              | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                             | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                             | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                             | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                             | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                              | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                          | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(unit_id).
 
@@ -1574,20 +1662,22 @@ Pilot-level statistics for one learning unit. **Ownership: application.**
 **Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. Per-type breakdown supports Lecturer unit detail. Do not filter out historic attempts simply because content is now Draft.
 
 #### `scenario_statistics`
+
 Pilot-level statistics for one scenario. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `scenario_id` | `uuid` | NN | FK scenarios.id / CASCADE | Referenced record. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                | Stable internal identifier.                                                                          |
+| `scenario_id`          | `uuid`          | NN   | FK scenarios.id / CASCADE | Referenced record.                                                                                   |
+| `definition_version`   | `text`          | NN   | none                      | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                         | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                         | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                        | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                        | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                        | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                        | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                         | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                     | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(scenario_id).
 
@@ -1598,20 +1688,22 @@ Pilot-level statistics for one scenario. **Ownership: application.**
 **Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. Per-type breakdown supports Lecturer scenario detail and local activity statistics.
 
 #### `activity_statistics`
+
 Pilot-wide statistics for one of the three activity types. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `activity_type` | `text` | NN | none | conversation, activity or vocab_focus. |
-| `definition_version` | `text` | NN | none | Versioned aggregation definition identifier (O-13); not a rubric version. |
-| `source_session_count` | `bigint` | NN | 0 | Derived count of in-scope source sessions under the versioned definition. |
-| `scored_session_count` | `bigint` | NN | 0 | Derived count of eligible completed scored outcomes only. |
-| `status_counts` | `jsonb` | NN | {} | Allowlisted interaction/assessment outcome counts, distinct dimensions. |
-| `activity_breakdown` | `jsonb` | NN | {} | Per-activity counts and authorized non-score metrics; no combined academic score. |
-| `score_series` | `jsonb` | NN | [] | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
-| `metric_details` | `jsonb` | NN | {} | Other approved derived metrics (duration etc.) only after O-13. |
-| `schema_version` | `integer` | NN | 1 | Aggregate payload contract version. |
-| `calculated_at` | `timestamptz` | NN | now() | Server calculation timestamp. |
+
+| Column                 | PostgreSQL type | Null | Default / key / reference | Meaning                                                                                              |
+| ---------------------- | --------------- | ---- | ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                   | `uuid`          | NN   | PK; UUIDv7                | Stable internal identifier.                                                                          |
+| `activity_type`        | `text`          | NN   | none                      | conversation, activity or vocab_focus.                                                               |
+| `definition_version`   | `text`          | NN   | none                      | Versioned aggregation definition identifier (O-13); not a rubric version.                            |
+| `source_session_count` | `bigint`        | NN   | 0                         | Derived count of in-scope source sessions under the versioned definition.                            |
+| `scored_session_count` | `bigint`        | NN   | 0                         | Derived count of eligible completed scored outcomes only.                                            |
+| `status_counts`        | `jsonb`         | NN   | {}                        | Allowlisted interaction/assessment outcome counts, distinct dimensions.                              |
+| `activity_breakdown`   | `jsonb`         | NN   | {}                        | Per-activity counts and authorized non-score metrics; no combined academic score.                    |
+| `score_series`         | `jsonb`         | NN   | []                        | Independent activity-type and approved comparability-key buckets; never average incompatible scores. |
+| `metric_details`       | `jsonb`         | NN   | {}                        | Other approved derived metrics (duration etc.) only after O-13.                                      |
+| `schema_version`       | `integer`       | NN   | 1                         | Aggregate payload contract version.                                                                  |
+| `calculated_at`        | `timestamptz`   | NN   | now()                     | Server calculation timestamp.                                                                        |
 
 **Keys and constraints:** UQ(activity_type).
 
@@ -1622,6 +1714,7 @@ Pilot-wide statistics for one of the three activity types. **Ownership: applicat
 **Cross-row / lifecycle rules:** Derived, rebuildable only. No manual updates from UI. Grain-specific uniqueness; exclude synthetic fixtures from production statistics. Exact eligible attempts, duration and metric semantics O-13, so illustrative counters/series are technical storage capacity, not approved definitions. See §8 for update/rebuild, status distinction, compatibility and privacy rules. Do not treat absent score as zero. All series/breakdowns match activity_type. Three rows are enough for type-wise pilot counts; do not sum distinct students across activity types. Overall pilot totals use approved additive counters or an authorized distinct-count query if a nonadditive overall metric is later approved. No extra aggregate table until needed.
 
 ### 08. Operational Data
+
 ```mermaid
 erDiagram
     ai_usage_records {
@@ -1662,37 +1755,56 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    ws_connection_tickets {
+        uuid id PK
+        text token_hash UK
+        uuid session_id FK
+        text session_slug
+        uuid student_id FK
+        text auth_session_id
+        text origin
+        timestamptz expires_at
+        timestamptz consumed_at
+        timestamptz revoked_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
     practice_sessions o|--o{ ai_usage_records : "session_id"
     learning_assets o|--o{ ai_usage_records : "asset_id"
     ai_configuration_versions ||--o{ ai_usage_records : "ai_configuration_version_id"
     practice_sessions ||--o{ temporary_evidence_refs : "session_id"
     activity_answers o|--o{ temporary_evidence_refs : "activity_answer_id"
     vocab_item_attempts o|--o{ temporary_evidence_refs : "vocab_attempt_id"
+    practice_sessions ||--o{ ws_connection_tickets : "session_id"
+    user_profiles ||--o{ ws_connection_tickets : "student_id"
 ```
+
 #### `ai_usage_records`
+
 Operational usage and provenance for individual AI provider requests, not a billing ledger. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_id` | `uuid` | N | FK practice_sessions.id / RESTRICT | Practice call when applicable. |
-| `asset_id` | `uuid` | N | FK learning_assets.id / SET NULL | TTS asset when applicable; metadata survives permitted asset cleanup. |
-| `ai_configuration_version_id` | `uuid` | NN | FK ai_configuration_versions.id / RESTRICT | Referenced record. |
-| `operation_key` | `text` | NN | UQ | Server-generated unique external invocation identity; new key for each actual billable call. |
-| `capability` | `text` | NN | none | live, evaluator, speech_assessment, tts, vocab_feedback; validated against activity type. |
-| `provider` | `text` | NN | none | google or azure. |
-| `actual_model` | `text` | N | NULL | Actual provider model identifier when exposed; otherwise mark unavailable, not guessed. |
-| `provider_request_id` | `text` | N | NULL | Safe provider correlation if permitted. |
-| `status` | `text` | NN | started | started, succeeded, failed, uncertain. |
-| `started_at` | `timestamptz` | NN | now() | Request start. |
-| `ended_at` | `timestamptz` | N | NULL | Terminal observation. |
-| `usage_metrics` | `jsonb` | N | NULL | Allowlisted usage units, e.g. token counts, audio duration, chars, request counts; no raw inputs. |
-| `estimated_cost` | `numeric` | N | NULL | Optional estimate with currency/rate basis; not invoice. |
-| `currency` | `text` | N | NULL | ISO currency code when estimate available. |
-| `pricing_reference` | `text` | N | NULL | Rate version/source and unit basis if estimate available. |
-| `schema_version` | `integer` | NN | 1 | Usage metrics schema version. |
-| `failure_code` | `text` | N | NULL | Safe failure/uncertain reason. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column                        | PostgreSQL type | Null | Default / key / reference                  | Meaning                                                                                           |
+| ----------------------------- | --------------- | ---- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `id`                          | `uuid`          | NN   | PK; UUIDv7                                 | Stable internal identifier.                                                                       |
+| `session_id`                  | `uuid`          | N    | FK practice_sessions.id / RESTRICT         | Practice call when applicable.                                                                    |
+| `asset_id`                    | `uuid`          | N    | FK learning_assets.id / SET NULL           | TTS asset when applicable; metadata survives permitted asset cleanup.                             |
+| `ai_configuration_version_id` | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT | Referenced record.                                                                                |
+| `operation_key`               | `text`          | NN   | UQ                                         | Server-generated unique external invocation identity; new key for each actual billable call.      |
+| `capability`                  | `text`          | NN   | none                                       | live, evaluator, speech_assessment, tts, vocab_feedback; validated against activity type.         |
+| `provider`                    | `text`          | NN   | none                                       | google or azure.                                                                                  |
+| `actual_model`                | `text`          | N    | NULL                                       | Actual provider model identifier when exposed; otherwise mark unavailable, not guessed.           |
+| `provider_request_id`         | `text`          | N    | NULL                                       | Safe provider correlation if permitted.                                                           |
+| `status`                      | `text`          | NN   | started                                    | started, succeeded, failed, uncertain.                                                            |
+| `started_at`                  | `timestamptz`   | NN   | now()                                      | Request start.                                                                                    |
+| `ended_at`                    | `timestamptz`   | N    | NULL                                       | Terminal observation.                                                                             |
+| `usage_metrics`               | `jsonb`         | N    | NULL                                       | Allowlisted usage units, e.g. token counts, audio duration, chars, request counts; no raw inputs. |
+| `estimated_cost`              | `numeric`       | N    | NULL                                       | Optional estimate with currency/rate basis; not invoice.                                          |
+| `currency`                    | `text`          | N    | NULL                                       | ISO currency code when estimate available.                                                        |
+| `pricing_reference`           | `text`          | N    | NULL                                       | Rate version/source and unit basis if estimate available.                                         |
+| `schema_version`              | `integer`       | NN   | 1                                          | Usage metrics schema version.                                                                     |
+| `failure_code`                | `text`          | N    | NULL                                       | Safe failure/uncertain reason.                                                                    |
+| `created_at`                  | `timestamptz`   | NN   | now()                                      | Server creation time.                                                                             |
+| `updated_at`                  | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                                                              |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -1703,23 +1815,25 @@ Operational usage and provenance for individual AI provider requests, not a bill
 **Cross-row / lifecycle rules:** Session calls require exact pinned AI bundle; TTS preparation can have no session and use actual sealed bundle. Usage per attempted call includes uncertain billing; do not invent rates or claim provider exactly-once. Retention and PII link policy OPEN. Restrict session purge until authorized usage unlink/delete; service may explicitly clear session_id for permitted nonpersonal aggregate usage if policy allows. No raw content, token secrets, provider raw payload or logs.
 
 #### `temporary_evidence_refs`
+
 Short-lived routing metadata for approved temporary evidence, excluded from permanent backup data. **Ownership: application.**
-| Column | PostgreSQL type | Null | Default / key / reference | Meaning |
-|---|---|---|---|---|
-| `id` | `uuid` | NN | PK; UUIDv7 | Stable internal identifier. |
-| `session_id` | `uuid` | NN | FK practice_sessions.id / RESTRICT | Referenced record. |
-| `activity_answer_id` | `uuid` | N | FK activity_answers.id / RESTRICT | Referenced record. |
-| `vocab_attempt_id` | `uuid` | N | FK vocab_item_attempts.id / RESTRICT | Referenced record. |
-| `kind` | `text` | NN | none | student_audio, transient_transcript, conversation_timeline, runtime_state; only approved short-lived classes. |
-| `locator` | `text` | NN | UQ | Opaque private storage reference, never raw path from browser or signed URL. |
-| `state` | `text` | NN | pending | pending, available, deleting. |
-| `expires_at` | `timestamptz` | NN | none | Hard upper bound from authorized processing/recovery policy. |
-| `byte_size` | `bigint` | N | NULL | Measured size after storage verification. |
-| `content_type` | `text` | N | NULL | Validated content type when applicable. |
-| `cleanup_attempts` | `integer` | NN | 0 | Technical cleanup retry count. |
-| `last_cleanup_at` | `timestamptz` | N | NULL | Last cleanup attempt time. |
-| `created_at` | `timestamptz` | NN | now() | Server creation time. |
-| `updated_at` | `timestamptz` | NN | now() | Server-maintained modification time. |
+
+| Column               | PostgreSQL type | Null | Default / key / reference            | Meaning                                                                                                       |
+| -------------------- | --------------- | ---- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`          | NN   | PK; UUIDv7                           | Stable internal identifier.                                                                                   |
+| `session_id`         | `uuid`          | NN   | FK practice_sessions.id / RESTRICT   | Referenced record.                                                                                            |
+| `activity_answer_id` | `uuid`          | N    | FK activity_answers.id / RESTRICT    | Referenced record.                                                                                            |
+| `vocab_attempt_id`   | `uuid`          | N    | FK vocab_item_attempts.id / RESTRICT | Referenced record.                                                                                            |
+| `kind`               | `text`          | NN   | none                                 | student_audio, transient_transcript, conversation_timeline, runtime_state; only approved short-lived classes. |
+| `locator`            | `text`          | NN   | UQ                                   | Opaque private storage reference, never raw path from browser or signed URL.                                  |
+| `state`              | `text`          | NN   | pending                              | pending, available, deleting.                                                                                 |
+| `expires_at`         | `timestamptz`   | NN   | none                                 | Hard upper bound from authorized processing/recovery policy.                                                  |
+| `byte_size`          | `bigint`        | N    | NULL                                 | Measured size after storage verification.                                                                     |
+| `content_type`       | `text`          | N    | NULL                                 | Validated content type when applicable.                                                                       |
+| `cleanup_attempts`   | `integer`       | NN   | 0                                    | Technical cleanup retry count.                                                                                |
+| `last_cleanup_at`    | `timestamptz`   | N    | NULL                                 | Last cleanup attempt time.                                                                                    |
+| `created_at`         | `timestamptz`   | NN   | now()                                | Server creation time.                                                                                         |
+| `updated_at`         | `timestamptz`   | NN   | now()                                | Server-maintained modification time.                                                                          |
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
@@ -1729,98 +1843,127 @@ Short-lived routing metadata for approved temporary evidence, excluded from perm
 
 **Cross-row / lifecycle rules:** Require exact matching source/session/type; answer FK mandatory for Activity audio, item FK mandatory for Vocab audio, both NULL for Conversation scope. Temporary backend/storage/TTL OPEN; locator is not provider key or public URL. Data never extends expiry on retry without approved policy. Cleanup transitions to deleting, delete object and any copies, then hard delete metadata; failures retry and orphan sweep. RESTRICT prevents accidental loss of locator before physical cleanup. Jobs carry only opaque reference ID. Deny new processing at expiry; purge after finalization/cancellation/failure when no authorized recovery remains. Exclude this table DATA from backup and do not store transcript/audio in DB, jobs, logs, WAL payload fields, or persistent R2. Restored queue referencing missing evidence fails/withholds, never regenerates evidence.
 
+#### `ws_connection_tickets`
+
+Short-lived single-use handshake tickets shared atomically between Next.js (`web`) and the dedicated WebSocket gateway (`realtime`) without Redis (`ADR-033`). Excluded from permanent backup data. **Ownership: application.**
+
+| Column            | PostgreSQL type | Null | Default / key / reference         | Meaning                                                                             |
+| ----------------- | --------------- | ---- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| `id`              | `uuid`          | NN   | PK; UUIDv7                        | Stable internal identifier.                                                         |
+| `token_hash`      | `text`          | NN   | UQ                                | Lowercase 64-char hex SHA-256 digest of the opaque ticket; never stores raw secret. |
+| `session_id`      | `uuid`          | NN   | FK practice_sessions.id / CASCADE | Target Conversation practice session.                                               |
+| `session_slug`    | `text`          | NN   | none                              | Denormalized canonical session slug checked during consumption.                     |
+| `student_id`      | `uuid`          | NN   | FK user_profiles.id / CASCADE     | Issuing Student profile.                                                            |
+| `auth_session_id` | `text`          | NN   | none                              | Better Auth session ID bound to ticket holder.                                      |
+| `origin`          | `text`          | NN   | none                              | Verified request Origin bound to ticket holder.                                     |
+| `expires_at`      | `timestamptz`   | NN   | none                              | Server-computed expiration timestamp (`> created_at`).                              |
+| `consumed_at`     | `timestamptz`   | N    | NULL                              | Single-use consumption timestamp set atomically by `hello` verification.            |
+| `revoked_at`      | `timestamptz`   | N    | NULL                              | Revocation timestamp on session cancel/finish or Student deactivation.              |
+| `created_at`      | `timestamptz`   | NN   | now()                             | Server creation time.                                                               |
+| `updated_at`      | `timestamptz`   | NN   | now()                             | Server-maintained modification time (`set_updated_at`).                             |
+
+**Keys and constraints:** Primary key and unique `token_hash` as listed above; FK cascade deletion only when owning session/profile is explicitly deleted under approved procedures.
+
+**Row checks:** Valid UUIDv7 `id`; `token_hash` matches 64-char lowercase hex SHA-256 digest; `session_slug`, `auth_session_id`, and `origin` non-empty; `expires_at > created_at`; `consumed_at` and `revoked_at` are mutually exclusive and `>= created_at` when non-null.
+
+**Indexes:** `session_id`; `student_id`; `expires_at` (opportunistic stale-ticket pruning).
+
+**Cross-row / lifecycle rules:** Never store raw tickets in PostgreSQL or logs. Gateway consumption must perform a single conditional `UPDATE ... WHERE token_hash = $1 AND session_slug = $2 AND auth_session_id = $3 AND origin = $4 AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING *` so concurrent replay attempts across processes allow at most one winner. Session finish/cancel revokes unconsumed tickets by `session_id`; account deactivation denies access and revokes active tickets by `student_id`. Exclude `ws_connection_tickets` DATA from permanent backups alongside `temporary_evidence_refs`.
+
 ## 5. Foreign key register and referential actions
 
 The table below enumerates all direct and composite references, including cyclic publication pointers. Every app-owned FK uses `ON UPDATE RESTRICT` because PKs and identity keys do not change. `CASCADE` is permitted only for owned child rows or disposable derived aggregates, never from user/content identity into historical practice sessions. A `CASCADE` from an explicitly authorized session/result purge does not grant permission to delete that parent. Composite references replace redundant simple references where the same relationship is already enforced. All FK targets are PKs or explicit unique tuples; `SET NULL` only targets nullable fields. For managed auth tables the shown actions are candidate generated behavior and must be confirmed by PoC.
 
-| Child table.column(s) | Parent table.column(s) | ON DELETE | ON UPDATE |
-|---|---|---|---|
-| `accounts(user_id)` | `users(id)` | CASCADE | RESTRICT |
-| `sessions(user_id)` | `users(id)` | CASCADE | RESTRICT |
-| `user_profiles(auth_user_id)` | `users(id)` | RESTRICT | RESTRICT |
-| `lecturer_invitations(issued_by)` | `user_profiles(id)` | RESTRICT | RESTRICT |
-| `lecturer_invitations(accepted_by)` | `user_profiles(id)` | SET NULL | RESTRICT |
-| `learning_units(published_version_id)` | `learning_unit_versions(id)` | RESTRICT | RESTRICT |
-| `learning_units(id, published_version_id)` | `learning_unit_versions(unit_id, id)` | RESTRICT | RESTRICT |
-| `learning_unit_versions(unit_id)` | `learning_units(id)` | CASCADE | RESTRICT |
-| `scenarios(unit_id)` | `learning_units(id)` | RESTRICT | RESTRICT |
-| `scenarios(published_version_id)` | `scenario_versions(id)` | RESTRICT | RESTRICT |
-| `scenarios(id, published_version_id)` | `scenario_versions(scenario_id, id)` | RESTRICT | RESTRICT |
-| `scenario_versions(scenario_id)` | `scenarios(id)` | CASCADE | RESTRICT |
-| `learning_assets(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `learning_assets(reviewed_by)` | `user_profiles(id)` | RESTRICT | RESTRICT |
-| `learning_assets(created_by)` | `user_profiles(id)` | RESTRICT | RESTRICT |
-| `learning_asset_links(asset_id)` | `learning_assets(id)` | RESTRICT | RESTRICT |
-| `learning_asset_links(unit_version_id)` | `learning_unit_versions(id)` | CASCADE | RESTRICT |
-| `learning_asset_links(scenario_version_id)` | `scenario_versions(id)` | CASCADE | RESTRICT |
-| `activity_configurations(scenario_id)` | `scenarios(id)` | RESTRICT | RESTRICT |
-| `activity_configurations(published_version_id)` | `activity_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `activity_configurations(id, published_version_id)` | `activity_configuration_versions(configuration_id, id)` | RESTRICT | RESTRICT |
-| `activity_configuration_versions(configuration_id)` | `activity_configurations(id)` | CASCADE | RESTRICT |
-| `activity_configuration_versions(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `activity_configuration_versions(configuration_id, activity_type)` | `activity_configurations(id, activity_type)` | CASCADE | RESTRICT |
-| `activity_configuration_versions(ai_configuration_version_id, activity_type)` | `ai_configuration_versions(id, activity_type)` | RESTRICT | RESTRICT |
-| `conversation_configurations(configuration_version_id)` | `activity_configuration_versions(id)` | CASCADE | RESTRICT |
-| `spoken_activity_configurations(configuration_version_id)` | `activity_configuration_versions(id)` | CASCADE | RESTRICT |
-| `vocab_configurations(configuration_version_id)` | `activity_configuration_versions(id)` | CASCADE | RESTRICT |
-| `activity_questions(configuration_version_id)` | `spoken_activity_configurations(configuration_version_id)` | CASCADE | RESTRICT |
-| `activity_questions(audio_asset_id)` | `learning_assets(id)` | RESTRICT | RESTRICT |
-| `vocab_references(configuration_version_id)` | `vocab_configurations(configuration_version_id)` | CASCADE | RESTRICT |
-| `vocab_references(audio_asset_id)` | `learning_assets(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(student_id)` | `user_profiles(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(unit_version_id)` | `learning_unit_versions(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(scenario_version_id)` | `scenario_versions(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(activity_configuration_version_id)` | `activity_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `practice_sessions(activity_configuration_version_id, activity_type)` | `activity_configuration_versions(id, activity_type)` | RESTRICT | RESTRICT |
-| `conversation_sessions(session_id)` | `practice_sessions(id)` | CASCADE | RESTRICT |
-| `activity_sessions(session_id)` | `practice_sessions(id)` | CASCADE | RESTRICT |
-| `activity_sessions(configuration_version_id)` | `spoken_activity_configurations(configuration_version_id)` | RESTRICT | RESTRICT |
-| `activity_sessions(session_id, configuration_version_id)` | `practice_sessions(id, activity_configuration_version_id)` | CASCADE | RESTRICT |
-| `activity_session_questions(session_id)` | `activity_sessions(session_id)` | CASCADE | RESTRICT |
-| `activity_session_questions(configuration_version_id)` | `spoken_activity_configurations(configuration_version_id)` | RESTRICT | RESTRICT |
-| `activity_session_questions(question_id)` | `activity_questions(id)` | RESTRICT | RESTRICT |
-| `activity_session_questions(session_id, configuration_version_id)` | `activity_sessions(session_id, configuration_version_id)` | CASCADE | RESTRICT |
-| `activity_session_questions(configuration_version_id, question_id)` | `activity_questions(configuration_version_id, id)` | RESTRICT | RESTRICT |
-| `activity_answers(session_question_id)` | `activity_session_questions(id)` | CASCADE | RESTRICT |
-| `vocab_sessions(session_id)` | `practice_sessions(id)` | CASCADE | RESTRICT |
-| `vocab_sessions(configuration_version_id)` | `vocab_configurations(configuration_version_id)` | RESTRICT | RESTRICT |
-| `vocab_sessions(session_id, configuration_version_id)` | `practice_sessions(id, activity_configuration_version_id)` | CASCADE | RESTRICT |
-| `vocab_session_items(session_id)` | `vocab_sessions(session_id)` | CASCADE | RESTRICT |
-| `vocab_session_items(configuration_version_id)` | `vocab_configurations(configuration_version_id)` | RESTRICT | RESTRICT |
-| `vocab_session_items(reference_id)` | `vocab_references(id)` | RESTRICT | RESTRICT |
-| `vocab_session_items(session_id, configuration_version_id)` | `vocab_sessions(session_id, configuration_version_id)` | CASCADE | RESTRICT |
-| `vocab_session_items(id, selected_attempt_id)` | `vocab_item_attempts(item_id, id)` | RESTRICT | RESTRICT |
-| `vocab_session_items(configuration_version_id, reference_id)` | `vocab_references(configuration_version_id, id)` | RESTRICT | RESTRICT |
-| `vocab_item_attempts(item_id)` | `vocab_session_items(id)` | CASCADE | RESTRICT |
-| `assessment_results(session_id)` | `practice_sessions(id)` | CASCADE | RESTRICT |
-| `assessment_results(rubric_version_id)` | `rubric_versions(id)` | RESTRICT | RESTRICT |
-| `assessment_results(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `assessment_results(session_id, ai_configuration_version_id)` | `practice_sessions(id, ai_configuration_version_id)` | CASCADE | RESTRICT |
-| `assessment_dimension_results(result_id)` | `assessment_results(id)` | CASCADE | RESTRICT |
-| `assessment_dimension_results(rubric_version_id)` | `rubric_versions(id)` | RESTRICT | RESTRICT |
-| `assessment_dimension_results(criterion_id)` | `rubric_criteria(id)` | RESTRICT | RESTRICT |
-| `assessment_dimension_results(result_id, rubric_version_id)` | `assessment_results(id, rubric_version_id)` | CASCADE | RESTRICT |
-| `assessment_dimension_results(rubric_version_id, criterion_id)` | `rubric_criteria(rubric_version_id, id)` | RESTRICT | RESTRICT |
-| `speech_assessments(conversation_session_id)` | `conversation_sessions(session_id)` | CASCADE | RESTRICT |
-| `speech_assessments(activity_answer_id)` | `activity_answers(id)` | CASCADE | RESTRICT |
-| `speech_assessments(vocab_attempt_id)` | `vocab_item_attempts(id)` | CASCADE | RESTRICT |
-| `speech_assessments(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `rubric_criteria(rubric_version_id)` | `rubric_versions(id)` | CASCADE | RESTRICT |
-| `ai_configuration_versions(rubric_version_id)` | `rubric_versions(id)` | RESTRICT | RESTRICT |
-| `ai_configuration_versions(rubric_version_id, activity_type)` | `rubric_versions(id, activity_type)` | RESTRICT | RESTRICT |
-| `student_statistics(student_id)` | `user_profiles(id)` | CASCADE | RESTRICT |
-| `student_unit_statistics(student_id)` | `user_profiles(id)` | CASCADE | RESTRICT |
-| `student_unit_statistics(unit_id)` | `learning_units(id)` | CASCADE | RESTRICT |
-| `student_activity_statistics(student_id)` | `user_profiles(id)` | CASCADE | RESTRICT |
-| `unit_statistics(unit_id)` | `learning_units(id)` | CASCADE | RESTRICT |
-| `scenario_statistics(scenario_id)` | `scenarios(id)` | CASCADE | RESTRICT |
-| `ai_usage_records(session_id)` | `practice_sessions(id)` | RESTRICT | RESTRICT |
-| `ai_usage_records(asset_id)` | `learning_assets(id)` | SET NULL | RESTRICT |
-| `ai_usage_records(ai_configuration_version_id)` | `ai_configuration_versions(id)` | RESTRICT | RESTRICT |
-| `temporary_evidence_refs(session_id)` | `practice_sessions(id)` | RESTRICT | RESTRICT |
-| `temporary_evidence_refs(activity_answer_id)` | `activity_answers(id)` | RESTRICT | RESTRICT |
-| `temporary_evidence_refs(vocab_attempt_id)` | `vocab_item_attempts(id)` | RESTRICT | RESTRICT |
+| Child table.column(s)                                                         | Parent table.column(s)                                     | ON DELETE | ON UPDATE |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------- | --------- | --------- |
+| `accounts(user_id)`                                                           | `users(id)`                                                | CASCADE   | RESTRICT  |
+| `sessions(user_id)`                                                           | `users(id)`                                                | CASCADE   | RESTRICT  |
+| `user_profiles(auth_user_id)`                                                 | `users(id)`                                                | RESTRICT  | RESTRICT  |
+| `lecturer_invitations(issued_by)`                                             | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `lecturer_invitations(accepted_by)`                                           | `user_profiles(id)`                                        | SET NULL  | RESTRICT  |
+| `learning_units(published_version_id)`                                        | `learning_unit_versions(id)`                               | RESTRICT  | RESTRICT  |
+| `learning_units(id, published_version_id)`                                    | `learning_unit_versions(unit_id, id)`                      | RESTRICT  | RESTRICT  |
+| `learning_unit_versions(unit_id)`                                             | `learning_units(id)`                                       | CASCADE   | RESTRICT  |
+| `scenarios(unit_id)`                                                          | `learning_units(id)`                                       | RESTRICT  | RESTRICT  |
+| `scenarios(published_version_id)`                                             | `scenario_versions(id)`                                    | RESTRICT  | RESTRICT  |
+| `scenarios(id, published_version_id)`                                         | `scenario_versions(scenario_id, id)`                       | RESTRICT  | RESTRICT  |
+| `scenario_versions(scenario_id)`                                              | `scenarios(id)`                                            | CASCADE   | RESTRICT  |
+| `learning_assets(ai_configuration_version_id)`                                | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `learning_assets(reviewed_by)`                                                | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `learning_assets(created_by)`                                                 | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `learning_asset_links(asset_id)`                                              | `learning_assets(id)`                                      | RESTRICT  | RESTRICT  |
+| `learning_asset_links(unit_version_id)`                                       | `learning_unit_versions(id)`                               | CASCADE   | RESTRICT  |
+| `learning_asset_links(scenario_version_id)`                                   | `scenario_versions(id)`                                    | CASCADE   | RESTRICT  |
+| `activity_configurations(scenario_id)`                                        | `scenarios(id)`                                            | RESTRICT  | RESTRICT  |
+| `activity_configurations(published_version_id)`                               | `activity_configuration_versions(id)`                      | RESTRICT  | RESTRICT  |
+| `activity_configurations(id, published_version_id)`                           | `activity_configuration_versions(configuration_id, id)`    | RESTRICT  | RESTRICT  |
+| `activity_configuration_versions(configuration_id)`                           | `activity_configurations(id)`                              | CASCADE   | RESTRICT  |
+| `activity_configuration_versions(ai_configuration_version_id)`                | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `activity_configuration_versions(configuration_id, activity_type)`            | `activity_configurations(id, activity_type)`               | CASCADE   | RESTRICT  |
+| `activity_configuration_versions(ai_configuration_version_id, activity_type)` | `ai_configuration_versions(id, activity_type)`             | RESTRICT  | RESTRICT  |
+| `conversation_configurations(configuration_version_id)`                       | `activity_configuration_versions(id)`                      | CASCADE   | RESTRICT  |
+| `spoken_activity_configurations(configuration_version_id)`                    | `activity_configuration_versions(id)`                      | CASCADE   | RESTRICT  |
+| `vocab_configurations(configuration_version_id)`                              | `activity_configuration_versions(id)`                      | CASCADE   | RESTRICT  |
+| `activity_questions(configuration_version_id)`                                | `spoken_activity_configurations(configuration_version_id)` | CASCADE   | RESTRICT  |
+| `activity_questions(audio_asset_id)`                                          | `learning_assets(id)`                                      | RESTRICT  | RESTRICT  |
+| `vocab_references(configuration_version_id)`                                  | `vocab_configurations(configuration_version_id)`           | CASCADE   | RESTRICT  |
+| `vocab_references(audio_asset_id)`                                            | `learning_assets(id)`                                      | RESTRICT  | RESTRICT  |
+| `practice_sessions(student_id)`                                               | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `practice_sessions(unit_version_id)`                                          | `learning_unit_versions(id)`                               | RESTRICT  | RESTRICT  |
+| `practice_sessions(scenario_version_id)`                                      | `scenario_versions(id)`                                    | RESTRICT  | RESTRICT  |
+| `practice_sessions(activity_configuration_version_id)`                        | `activity_configuration_versions(id)`                      | RESTRICT  | RESTRICT  |
+| `practice_sessions(ai_configuration_version_id)`                              | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `practice_sessions(activity_configuration_version_id, activity_type)`         | `activity_configuration_versions(id, activity_type)`       | RESTRICT  | RESTRICT  |
+| `conversation_sessions(session_id)`                                           | `practice_sessions(id)`                                    | CASCADE   | RESTRICT  |
+| `activity_sessions(session_id)`                                               | `practice_sessions(id)`                                    | CASCADE   | RESTRICT  |
+| `activity_sessions(configuration_version_id)`                                 | `spoken_activity_configurations(configuration_version_id)` | RESTRICT  | RESTRICT  |
+| `activity_sessions(session_id, configuration_version_id)`                     | `practice_sessions(id, activity_configuration_version_id)` | CASCADE   | RESTRICT  |
+| `activity_session_questions(session_id)`                                      | `activity_sessions(session_id)`                            | CASCADE   | RESTRICT  |
+| `activity_session_questions(configuration_version_id)`                        | `spoken_activity_configurations(configuration_version_id)` | RESTRICT  | RESTRICT  |
+| `activity_session_questions(question_id)`                                     | `activity_questions(id)`                                   | RESTRICT  | RESTRICT  |
+| `activity_session_questions(session_id, configuration_version_id)`            | `activity_sessions(session_id, configuration_version_id)`  | CASCADE   | RESTRICT  |
+| `activity_session_questions(configuration_version_id, question_id)`           | `activity_questions(configuration_version_id, id)`         | RESTRICT  | RESTRICT  |
+| `activity_answers(session_question_id)`                                       | `activity_session_questions(id)`                           | CASCADE   | RESTRICT  |
+| `vocab_sessions(session_id)`                                                  | `practice_sessions(id)`                                    | CASCADE   | RESTRICT  |
+| `vocab_sessions(configuration_version_id)`                                    | `vocab_configurations(configuration_version_id)`           | RESTRICT  | RESTRICT  |
+| `vocab_sessions(session_id, configuration_version_id)`                        | `practice_sessions(id, activity_configuration_version_id)` | CASCADE   | RESTRICT  |
+| `vocab_session_items(session_id)`                                             | `vocab_sessions(session_id)`                               | CASCADE   | RESTRICT  |
+| `vocab_session_items(configuration_version_id)`                               | `vocab_configurations(configuration_version_id)`           | RESTRICT  | RESTRICT  |
+| `vocab_session_items(reference_id)`                                           | `vocab_references(id)`                                     | RESTRICT  | RESTRICT  |
+| `vocab_session_items(session_id, configuration_version_id)`                   | `vocab_sessions(session_id, configuration_version_id)`     | CASCADE   | RESTRICT  |
+| `vocab_session_items(id, selected_attempt_id)`                                | `vocab_item_attempts(item_id, id)`                         | RESTRICT  | RESTRICT  |
+| `vocab_session_items(configuration_version_id, reference_id)`                 | `vocab_references(configuration_version_id, id)`           | RESTRICT  | RESTRICT  |
+| `vocab_item_attempts(item_id)`                                                | `vocab_session_items(id)`                                  | CASCADE   | RESTRICT  |
+| `assessment_results(session_id)`                                              | `practice_sessions(id)`                                    | CASCADE   | RESTRICT  |
+| `assessment_results(rubric_version_id)`                                       | `rubric_versions(id)`                                      | RESTRICT  | RESTRICT  |
+| `assessment_results(ai_configuration_version_id)`                             | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `assessment_results(session_id, ai_configuration_version_id)`                 | `practice_sessions(id, ai_configuration_version_id)`       | CASCADE   | RESTRICT  |
+| `assessment_dimension_results(result_id)`                                     | `assessment_results(id)`                                   | CASCADE   | RESTRICT  |
+| `assessment_dimension_results(rubric_version_id)`                             | `rubric_versions(id)`                                      | RESTRICT  | RESTRICT  |
+| `assessment_dimension_results(criterion_id)`                                  | `rubric_criteria(id)`                                      | RESTRICT  | RESTRICT  |
+| `assessment_dimension_results(result_id, rubric_version_id)`                  | `assessment_results(id, rubric_version_id)`                | CASCADE   | RESTRICT  |
+| `assessment_dimension_results(rubric_version_id, criterion_id)`               | `rubric_criteria(rubric_version_id, id)`                   | RESTRICT  | RESTRICT  |
+| `speech_assessments(conversation_session_id)`                                 | `conversation_sessions(session_id)`                        | CASCADE   | RESTRICT  |
+| `speech_assessments(activity_answer_id)`                                      | `activity_answers(id)`                                     | CASCADE   | RESTRICT  |
+| `speech_assessments(vocab_attempt_id)`                                        | `vocab_item_attempts(id)`                                  | CASCADE   | RESTRICT  |
+| `speech_assessments(ai_configuration_version_id)`                             | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `rubric_criteria(rubric_version_id)`                                          | `rubric_versions(id)`                                      | CASCADE   | RESTRICT  |
+| `ai_configuration_versions(rubric_version_id)`                                | `rubric_versions(id)`                                      | RESTRICT  | RESTRICT  |
+| `ai_configuration_versions(rubric_version_id, activity_type)`                 | `rubric_versions(id, activity_type)`                       | RESTRICT  | RESTRICT  |
+| `student_statistics(student_id)`                                              | `user_profiles(id)`                                        | CASCADE   | RESTRICT  |
+| `student_unit_statistics(student_id)`                                         | `user_profiles(id)`                                        | CASCADE   | RESTRICT  |
+| `student_unit_statistics(unit_id)`                                            | `learning_units(id)`                                       | CASCADE   | RESTRICT  |
+| `student_activity_statistics(student_id)`                                     | `user_profiles(id)`                                        | CASCADE   | RESTRICT  |
+| `unit_statistics(unit_id)`                                                    | `learning_units(id)`                                       | CASCADE   | RESTRICT  |
+| `scenario_statistics(scenario_id)`                                            | `scenarios(id)`                                            | CASCADE   | RESTRICT  |
+| `ai_usage_records(session_id)`                                                | `practice_sessions(id)`                                    | RESTRICT  | RESTRICT  |
+| `ai_usage_records(asset_id)`                                                  | `learning_assets(id)`                                      | SET NULL  | RESTRICT  |
+| `ai_usage_records(ai_configuration_version_id)`                               | `ai_configuration_versions(id)`                            | RESTRICT  | RESTRICT  |
+| `temporary_evidence_refs(session_id)`                                         | `practice_sessions(id)`                                    | RESTRICT  | RESTRICT  |
+| `temporary_evidence_refs(activity_answer_id)`                                 | `activity_answers(id)`                                     | RESTRICT  | RESTRICT  |
+| `temporary_evidence_refs(vocab_attempt_id)`                                   | `vocab_item_attempts(id)`                                  | RESTRICT  | RESTRICT  |
+| `ws_connection_tickets(session_id)`                                           | `practice_sessions(id)`                                    | CASCADE   | RESTRICT  |
+| `ws_connection_tickets(student_id)`                                           | `user_profiles(id)`                                        | CASCADE   | RESTRICT  |
 
 ## 6. Integrity enforcement and transaction boundaries
 
@@ -1828,30 +1971,30 @@ The table below enumerates all direct and composite references, including cyclic
 
 Do not implement cross-table queries inside CHECK constraints. Use FKs and UNIQUE first, named deferred constraint triggers for structural cross-row invariants where practical, and locked service transactions for policy-dependent checks. Trigger implementation, privileges and Drizzle custom migration representation must be tested before release. The following is an exhaustive design register of material invariants; routine row-level checks are in §4.
 
-| ID | Invariant | Enforcement |
-|---|---|---|
-| INV-01 | Profile has at most one auth identity; active requires linked account; only Student self-registration | FK/UQ/CHECK; auth/service transaction or fail-closed recoverable profile provisioning; authorization on every access. |
-| INV-02 | Only authorized Lecturer invites Lecturer; no duplicate consumption | Token hash unique; lock invite + issuer; validate verified intended identity, expiry and role; consume once atomically with grant. No public role update. |
-| INV-03 | Content identity and first-published slug stable | UQ and immutable identity/slug lock trigger; server collision handling; no moving scenario between units. |
-| INV-04 | Published pointer refers to same identity and sealed version | Composite FK + pointer update trigger validates sealed_at; lock parent and version. NULL pointer unpublishes without deleting version. |
-| INV-05 | A sealed version and children cannot be edited/deleted through ordinary DML | BEFORE UPDATE/DELETE guards on versions and owned children; allow draft→sealed once; asset membership and question/vocab rows locked by seal. Controlled, audited privacy removal only through separately privileged approved path. |
-| INV-06 | Exactly one matching activity configuration subtype | Parent type composite FK; deferred constraint trigger on seal/child changes validates one matching child; draft may be incomplete; reject wrong subtype even in draft. |
-| INV-07 | Published Activity has >=5 eligible distinct valid questions with exact reviewed TTS | Parent lock; count and validation at publication/enable/start; immutable bank and audio references. Invalid Activity does not disable unrelated valid types. |
-| INV-08 | Vocab has valid pool and policy | Publication/start validates item count, selection, reference audio, approved thresholds/retries/rubric; no default for OPEN values. |
-| INV-09 | R2 references consistent and authorized | Direct FK or material link FK; compare link set to parsed document; verify actual MIME, bytes, immutable asset and approved digest. Ref changes and seal under owner lock. |
-| INV-10 | Session content closure belongs to one scenario/unit and matching activity/AI config | Start transaction with consistent snapshot; lock profile/unit/scenario/config identities in stable order, then read pointers; validate pinned version relationships and approved policy, insert session+matching subtype/selection. Database trigger on insert/update validates ownership closure. Never resolve historical content through latest pointers. |
-| INV-11 | Exactly one matching practice subtype at creation commit | Deferred constraint trigger on parent/child; child shared PK; validate matching type and pinned config for Activity/Vocab. No mutation of subtype identity or pinned versions. |
-| INV-12 | Activity question selection exactly five distinct eligible rows | Composite membership FK, UQ slots 1..5 and question IDs, count at activation. Lock parent; immutable selection; enforce count at transition to active/finished. |
-| INV-13 | Activity finished only after all five slots have one accepted answer | Partial UQ accepted per slot; locked slot/session transitions, cardinality and evidence checks at finalization; no final score for incomplete/failed sessions. Re-record controlled by policy, technical failure not academic failure. |
-| INV-14 | Vocab selected item and attempt belong to same pinned pool/session | Composite FKs; lock session/item; validate eligible reference, position <= target, approved progression, retry count, selected attempt status and score. Technical retry never consumes academic attempt. |
-| INV-15 | Interaction and assessment separate; allowed transition and once-only terminal outcome | State transition guard + row lock or revision CAS; one result per session; no late submissions after terminal; terminal result writes checked against source state. |
-| INV-16 | Score follows pinned rubric and validated evidence, not provider/client final score | Composite FKs and server validation, allowed statuses, ranges/steps, required criterion coverage, weight sum and formula; result and dimensions committed atomically. Conversation required NE implies withheld and NULL overall/CEFR. Vocab final feedback cannot edit score. |
-| INV-17 | Speech assessment source exclusive and valid | Row CHECK num_nonnulls=1, actual FK to subtype/answer/attempt; validate pinned bundle and source session; unique valid segment/source and request key. |
-| INV-18 | Temporary evidence belongs to correct source and expires | FK + service validates session membership/type, expiry, locator ownership; no processing after expiry; cleanup deletes bytes before metadata. |
-| INV-19 | Historical identity and result protected | RESTRICT FKs to identity/version; immutable pins and final result fields; authorized purge only. No cascading from unit/scenario/user identity into historical practice records. |
-| INV-20 | Aggregate derived from authorized comparable records | Six unique grains; source-only calculation; strict versioned JSON; worker lock per grain; transactional enqueue or recovery, idempotent rebuild, no cross-activity combined score. |
-| INV-21 | Production data processing and privacy boundaries | Server gate for consent/provider approval/retention; no raw audio/transcript in durable results; synthetic isolation, no unapproved personal data. Restrict historical access to owner/authorized Lecturer even after unpublish/deactivation. |
-| INV-22 | Configuration and actual provider provenance preserved | Immutable AI bundle and rubric links; record actual capability/model/configuration on usage, speech and TTS asset; mismatch fails explicitly; no silent fallback. |
+| ID     | Invariant                                                                                             | Enforcement                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| INV-01 | Profile has at most one auth identity; active requires linked account; only Student self-registration | FK/UQ/CHECK; auth/service transaction or fail-closed recoverable profile provisioning; authorization on every access.                                                                                                                                                                                                                                        |
+| INV-02 | Only authorized Lecturer invites Lecturer; no duplicate consumption                                   | Token hash unique; lock invite + issuer; validate verified intended identity, expiry and role; consume once atomically with grant. No public role update.                                                                                                                                                                                                    |
+| INV-03 | Content identity and first-published slug stable                                                      | UQ and immutable identity/slug lock trigger; server collision handling; no moving scenario between units.                                                                                                                                                                                                                                                    |
+| INV-04 | Published pointer refers to same identity and sealed version                                          | Composite FK + pointer update trigger validates sealed_at; lock parent and version. NULL pointer unpublishes without deleting version.                                                                                                                                                                                                                       |
+| INV-05 | A sealed version and children cannot be edited/deleted through ordinary DML                           | BEFORE UPDATE/DELETE guards on versions and owned children; allow draft→sealed once; asset membership and question/vocab rows locked by seal. Controlled, audited privacy removal only through separately privileged approved path.                                                                                                                          |
+| INV-06 | Exactly one matching activity configuration subtype                                                   | Parent type composite FK; deferred constraint trigger on seal/child changes validates one matching child; draft may be incomplete; reject wrong subtype even in draft.                                                                                                                                                                                       |
+| INV-07 | Published Activity has >=5 eligible distinct valid questions with exact reviewed TTS                  | Parent lock; count and validation at publication/enable/start; immutable bank and audio references. Invalid Activity does not disable unrelated valid types.                                                                                                                                                                                                 |
+| INV-08 | Vocab has valid pool and policy                                                                       | Publication/start validates item count, selection, reference audio, approved thresholds/retries/rubric; no default for OPEN values.                                                                                                                                                                                                                          |
+| INV-09 | R2 references consistent and authorized                                                               | Direct FK or material link FK; compare link set to parsed document; verify actual MIME, bytes, immutable asset and approved digest. Ref changes and seal under owner lock.                                                                                                                                                                                   |
+| INV-10 | Session content closure belongs to one scenario/unit and matching activity/AI config                  | Start transaction with consistent snapshot; lock profile/unit/scenario/config identities in stable order, then read pointers; validate pinned version relationships and approved policy, insert session+matching subtype/selection. Database trigger on insert/update validates ownership closure. Never resolve historical content through latest pointers. |
+| INV-11 | Exactly one matching practice subtype at creation commit                                              | Deferred constraint trigger on parent/child; child shared PK; validate matching type and pinned config for Activity/Vocab. No mutation of subtype identity or pinned versions.                                                                                                                                                                               |
+| INV-12 | Activity question selection exactly five distinct eligible rows                                       | Composite membership FK, UQ slots 1..5 and question IDs, count at activation. Lock parent; immutable selection; enforce count at transition to active/finished.                                                                                                                                                                                              |
+| INV-13 | Activity finished only after all five slots have one accepted answer                                  | Partial UQ accepted per slot; locked slot/session transitions, cardinality and evidence checks at finalization; no final score for incomplete/failed sessions. Re-record controlled by policy, technical failure not academic failure.                                                                                                                       |
+| INV-14 | Vocab selected item and attempt belong to same pinned pool/session                                    | Composite FKs; lock session/item; validate eligible reference, position <= target, approved progression, retry count, selected attempt status and score. Technical retry never consumes academic attempt.                                                                                                                                                    |
+| INV-15 | Interaction and assessment separate; allowed transition and once-only terminal outcome                | State transition guard + row lock or revision CAS; one result per session; no late submissions after terminal; terminal result writes checked against source state.                                                                                                                                                                                          |
+| INV-16 | Score follows pinned rubric and validated evidence, not provider/client final score                   | Composite FKs and server validation, allowed statuses, ranges/steps, required criterion coverage, weight sum and formula; result and dimensions committed atomically. Conversation required NE implies withheld and NULL overall/CEFR. Vocab final feedback cannot edit score.                                                                               |
+| INV-17 | Speech assessment source exclusive and valid                                                          | Row CHECK num_nonnulls=1, actual FK to subtype/answer/attempt; validate pinned bundle and source session; unique valid segment/source and request key.                                                                                                                                                                                                       |
+| INV-18 | Temporary evidence belongs to correct source and expires                                              | FK + service validates session membership/type, expiry, locator ownership; no processing after expiry; cleanup deletes bytes before metadata.                                                                                                                                                                                                                |
+| INV-19 | Historical identity and result protected                                                              | RESTRICT FKs to identity/version; immutable pins and final result fields; authorized purge only. No cascading from unit/scenario/user identity into historical practice records.                                                                                                                                                                             |
+| INV-20 | Aggregate derived from authorized comparable records                                                  | Six unique grains; source-only calculation; strict versioned JSON; worker lock per grain; transactional enqueue or recovery, idempotent rebuild, no cross-activity combined score.                                                                                                                                                                           |
+| INV-21 | Production data processing and privacy boundaries                                                     | Server gate for consent/provider approval/retention; no raw audio/transcript in durable results; synthetic isolation, no unapproved personal data. Restrict historical access to owner/authorized Lecturer even after unpublish/deactivation.                                                                                                                |
+| INV-22 | Configuration and actual provider provenance preserved                                                | Immutable AI bundle and rubric links; record actual capability/model/configuration on usage, speech and TTS asset; mismatch fails explicitly; no silent fallback.                                                                                                                                                                                            |
 
 ### 6.2 Publication and versioning
 
@@ -1896,14 +2039,14 @@ Assessment state: absent while not required, pending → processing → complete
 
 Use versioned structured Zod validation, then database integrity. Provider supplies evidence/judgments, backend alone computes approved score. Never silently clip or coerce invalid scores. Ratings and metrics must be finite, allowed for that criterion/activity and match pinned versions. Record actual rubric and model provenance. The supplied Conversation example is a **proposed academic reference**, not production approval:
 
-| Dimension | Proposed weight |
-|---|---:|
-| Overall Oral Production and Coherence | 15% |
-| Fluency and Spontaneity | 20% |
-| Pronunciation and Intelligibility | 15% |
-| Grammatical Range and Accuracy | 15% |
-| Vocabulary Range and Appropriateness | 15% |
-| Interactional and Pragmatic Competence | 20% |
+| Dimension                              | Proposed weight |
+| -------------------------------------- | --------------: |
+| Overall Oral Production and Coherence  |             15% |
+| Fluency and Spontaneity                |             20% |
+| Pronunciation and Intelligibility      |             15% |
+| Grammatical Range and Accuracy         |             15% |
+| Vocabulary Range and Appropriateness   |             15% |
+| Interactional and Pragmatic Competence |             20% |
 
 For ratings 1–6, `S = sum(rating_i / 6 * weight_i)`; example `(4,3,4,3,4,4)` yields `60.833333…`, weighted mean `M=3.65`, B2. Use unrounded calculation for classification. Source bands A1 [1,1.5), A2 [1.5,2.5), B1 [2.5,3.5), B2 [3.5,4.5), C1 [4.5,5.5), C2 [5.5,6]. Fully rated minimum 100/6. If a required dimension is NE, withhold total and CEFR; do not impute zero, treat technical failure as NE or infer pronunciation from transcript alone. This is task-specific and not CEFR certification. Activity and Vocab require independently approved rubrics; no five-dimension equal-weight default, three-word threshold, score band or direct Azure-to-CEFR conversion. A deterministic formula with identical validated inputs/config is reproducible; provider judgments may vary.
 
@@ -1912,10 +2055,21 @@ Examples of JSON contracts (illustrative structure only, not approved academic v
 ```json
 {
   "schemaVersion": 1,
-  "facts": {"restaurant": "Ocean View Restaurant", "source": "approved scenario"},
-  "events": [{"key": "kitchen_verification", "trigger": "student_requests_verification", "allowedOutcomeKeys": ["verified_response"]}],
-  "adaptivePrompts": [{"triggerKey": "missing_order_recap", "competence": "confirmation"}],
-  "expectedOutcome": {"kind": "simulated_order_confirmation"}
+  "facts": {
+    "restaurant": "Ocean View Restaurant",
+    "source": "approved scenario"
+  },
+  "events": [
+    {
+      "key": "kitchen_verification",
+      "trigger": "student_requests_verification",
+      "allowedOutcomeKeys": ["verified_response"]
+    }
+  ],
+  "adaptivePrompts": [
+    { "triggerKey": "missing_order_recap", "competence": "confirmation" }
+  ],
+  "expectedOutcome": { "kind": "simulated_order_confirmation" }
 }
 ```
 
@@ -1924,7 +2078,13 @@ Use separate columns `simulation_facts`, `simulation_events`, `adaptive_prompts`
 ```json
 {
   "schemaVersion": 1,
-  "words": [{"word": "reservation", "accuracyScore": 86, "phonemes": [{"phoneme": "r", "accuracyScore": 92}]}]
+  "words": [
+    {
+      "word": "reservation",
+      "accuracyScore": 86,
+      "phonemes": [{ "phoneme": "r", "accuracyScore": 92 }]
+    }
+  ]
 }
 ```
 
@@ -1932,18 +2092,18 @@ Example speech detail is appropriate only for approved reference-word evidence; 
 
 ## 7. Query patterns, indexes and exports
 
-| Use case | Access path / index strategy |
-|---|---|
-| Unit catalog | Unit published pointer and slug UQ; join sealed version and available scenarios; optional partial index on published pointer nonnull only after EXPLAIN. |
-| Unit/scenario URL | Unit slug UQ, scenario `(unit_id,slug)` UQ; scope match before resolving available configurations `(scenario_id,activity_type)`. |
-| Lecturer editing | Parent/version_no UQ; partial draft UQ; bank `(configuration_version_id,eligible)` and ordered position UQ. |
-| Session history | `practice_sessions(student_id,created_at DESC,id)` and unique slug. Cursor uses stable `(created_at,id)` pair; created_at is attempted time, approved display/time semantics O-13. |
-| Lecturer results | Filter by Student, unit/scenario identity joined via pinned versions, activity_type, period; indexes on version IDs and time, time/type, Student/time. Offset pagination (`page` / `pageSize` per `docs/contracts/paths/results.yaml` and `docs/contracts/README.md` API-05) with deterministic ordering and stable internal `id` tie-breakers; no cross-pilot leak. Use approved time basis (created/started/ended) consistently. |
-| Result detail | Unique session_id → result; result_id+criterion_id UQ; join versioned rubric; answer/question/item/speech indexes. |
-| Student/user management | `user_profiles(role,status,id)` plus auth email identity lookup; do not search tokens. |
-| Stats dashboard | Dedicated aggregate unique grain indexes; no repeated raw aggregation on ordinary page loads. Filtered research exports use authoritative records, not aggregates. |
-| Worker recovery | Session `(interaction_status,updated_at)`; result `(status,updated_at)`; temporary expiry index; usage status/time. |
-| Asset cleanup | Asset state/time and inverse FKs; no deleting referenced assets; verify R2 and database consistency. |
+| Use case                | Access path / index strategy                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit catalog            | Unit published pointer and slug UQ; join sealed version and available scenarios; optional partial index on published pointer nonnull only after EXPLAIN.                                                                                                                                                                                                                                                                           |
+| Unit/scenario URL       | Unit slug UQ, scenario `(unit_id,slug)` UQ; scope match before resolving available configurations `(scenario_id,activity_type)`.                                                                                                                                                                                                                                                                                                   |
+| Lecturer editing        | Parent/version_no UQ; partial draft UQ; bank `(configuration_version_id,eligible)` and ordered position UQ.                                                                                                                                                                                                                                                                                                                        |
+| Session history         | `practice_sessions(student_id,created_at DESC,id)` and unique slug. Cursor uses stable `(created_at,id)` pair; created_at is attempted time, approved display/time semantics O-13.                                                                                                                                                                                                                                                 |
+| Lecturer results        | Filter by Student, unit/scenario identity joined via pinned versions, activity_type, period; indexes on version IDs and time, time/type, Student/time. Offset pagination (`page` / `pageSize` per `docs/contracts/paths/results.yaml` and `docs/contracts/README.md` API-05) with deterministic ordering and stable internal `id` tie-breakers; no cross-pilot leak. Use approved time basis (created/started/ended) consistently. |
+| Result detail           | Unique session_id → result; result_id+criterion_id UQ; join versioned rubric; answer/question/item/speech indexes.                                                                                                                                                                                                                                                                                                                 |
+| Student/user management | `user_profiles(role,status,id)` plus auth email identity lookup; do not search tokens.                                                                                                                                                                                                                                                                                                                                             |
+| Stats dashboard         | Dedicated aggregate unique grain indexes; no repeated raw aggregation on ordinary page loads. Filtered research exports use authoritative records, not aggregates.                                                                                                                                                                                                                                                                 |
+| Worker recovery         | Session `(interaction_status,updated_at)`; result `(status,updated_at)`; temporary expiry index; usage status/time.                                                                                                                                                                                                                                                                                                                |
+| Asset cleanup           | Asset state/time and inverse FKs; no deleting referenced assets; verify R2 and database consistency.                                                                                                                                                                                                                                                                                                                               |
 
 Avoid indexing all columns. Add B-tree indexes on all referencing FK tuples unless a left-prefix existing key covers them; composite FK index column order follows referencing tuple where required. For nullable unique pointers, normal UNIQUE permits multiple NULL; partial uniqueness where stated avoids ambiguity. GIN only if measured JSON search need; do not expose arbitrary JSON predicate API. No partitioning, materialized views, read replicas, dedicated search DB or data warehouse initially. Reassess after workload PoC. For monitoring filter combinations, avoid building all index permutations; inspect plans and representative volume. Bound page size and streaming CSV memory; exact limits API/Deployment. Use role/ownership/pilot checks in service; CSV columns/granularity O-08, include historical versions and safe result metadata when approved, no raw audio/transcript/PII beyond authorization. Prevent CSV spreadsheet formula injection, sanitize output, use consistent time zone and null representation. No combined score or final score for failed/NE. Distinguish status-only sessions by left joining result; never turn NULL into zero.
 
@@ -1966,18 +2126,18 @@ Six separate aggregate tables implement dedicated query grains. `student_statist
 
 ## 9. Data lifecycle, deletion, privacy and storage
 
-| Entity / data class | Routine action | Authorized removal / FK consequences |
-|---|---|---|
-| Auth identity / profile | Deactivate app profile and revoke auth sessions; no ordinary delete button | Follow approved privacy request. RESTRICT auth deletion while linked; explicit inactive unlink and approved profile/result deletion or approved pseudonymization. Auth child session/account cleanup by library. UUID or opaque slug alone is not anonymization. |
-| Invitations / auth challenges | Revoke, expire, purge as approved | Delete expired sensitive data under retention policy; consumption state prevents reuse. |
-| Unit/scenario/config | Unpublish or disable; no archive/global soft delete | Hard delete never-published unreferenced draft only; clear pointers, verify historical closure and children; parent identity RESTRICT protects referenced data. Sealed history retained until lawful authorized purge. |
-| Draft versions/questions/reference rows/material links | Edit or hard delete if unused | Owned child CASCADE only on authorized parent draft deletion; RESTRICT historical references. |
-| Published versions and AI/rubric | Immutable; new version for changes | RESTRICT while referenced; sealed guard; controlled removal only after policy and dependencies satisfied. |
-| Practice and result | Status lifecycle; immutable historical score/context | No Lecturer ordinary hard-delete action; authorized privacy/research removal only; purge owned subtype/evidence/dimension records through controlled session deletion. |
-| Temporary evidence | Physically delete when no longer necessary or expired | Delete bytes in actual store and replicas/copies first; remove metadata after confirmation; retry and alert, deny expired processing even if cleanup fails. No permanent audio archive. |
-| R2 persistent assets | Reuse immutable reviewed assets | RESTRICT while linked; mark deleting only after lock/eligibility check; external deletion idempotent then remove metadata; orphan sweep. |
-| Derived aggregates | Recompute on changes | CASCADE for deleted dimensions or explicitly delete/rebuild affected scope; privacy-safe invalidation before public reads. |
-| AI usage and logs | Minimal redacted metadata | Retention policy OPEN; explicit unlink/delete as approved; no secret, transcript, raw audio, raw response. |
+| Entity / data class                                    | Routine action                                                             | Authorized removal / FK consequences                                                                                                                                                                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth identity / profile                                | Deactivate app profile and revoke auth sessions; no ordinary delete button | Follow approved privacy request. RESTRICT auth deletion while linked; explicit inactive unlink and approved profile/result deletion or approved pseudonymization. Auth child session/account cleanup by library. UUID or opaque slug alone is not anonymization. |
+| Invitations / auth challenges                          | Revoke, expire, purge as approved                                          | Delete expired sensitive data under retention policy; consumption state prevents reuse.                                                                                                                                                                          |
+| Unit/scenario/config                                   | Unpublish or disable; no archive/global soft delete                        | Hard delete never-published unreferenced draft only; clear pointers, verify historical closure and children; parent identity RESTRICT protects referenced data. Sealed history retained until lawful authorized purge.                                           |
+| Draft versions/questions/reference rows/material links | Edit or hard delete if unused                                              | Owned child CASCADE only on authorized parent draft deletion; RESTRICT historical references.                                                                                                                                                                    |
+| Published versions and AI/rubric                       | Immutable; new version for changes                                         | RESTRICT while referenced; sealed guard; controlled removal only after policy and dependencies satisfied.                                                                                                                                                        |
+| Practice and result                                    | Status lifecycle; immutable historical score/context                       | No Lecturer ordinary hard-delete action; authorized privacy/research removal only; purge owned subtype/evidence/dimension records through controlled session deletion.                                                                                           |
+| Temporary evidence                                     | Physically delete when no longer necessary or expired                      | Delete bytes in actual store and replicas/copies first; remove metadata after confirmation; retry and alert, deny expired processing even if cleanup fails. No permanent audio archive.                                                                          |
+| R2 persistent assets                                   | Reuse immutable reviewed assets                                            | RESTRICT while linked; mark deleting only after lock/eligibility check; external deletion idempotent then remove metadata; orphan sweep.                                                                                                                         |
+| Derived aggregates                                     | Recompute on changes                                                       | CASCADE for deleted dimensions or explicitly delete/rebuild affected scope; privacy-safe invalidation before public reads.                                                                                                                                       |
+| AI usage and logs                                      | Minimal redacted metadata                                                  | Retention policy OPEN; explicit unlink/delete as approved; no secret, transcript, raw audio, raw response.                                                                                                                                                       |
 
 ### 9.1 Controlled deletion and recovery
 
@@ -1986,7 +2146,7 @@ No global `deleted_at`, archive state or Trash feature. Deactivation is access c
 ### 9.2 Temporary evidence and backups
 
 - Student audio and transient transcript/timeline/state stay in bounded private temporary storage, not DB BLOB, rich text, durable queue payloads, Pino logs or persistent R2 bucket. Storage mechanism (private VPS vs isolated temporary R2), format, TTL, provider data processing/retention and consent OPEN; require approval before actual participant data. Only authorized processing services resolve opaque temporary IDs. Never expose raw locators publicly. No storage of actual guest profiles tied to real Student identity; simulated guest content is authored academic material.
-- Temporary reference metadata is operational and must not be restored as valid evidence. Configure encrypted DB backups to exclude `temporary_evidence_refs` table data, while retaining schema, and exclude any raw media/transient storage volumes. Ensure job payloads are references only, so restore cannot resurrect media. Database WAL/physical snapshots may retain metadata: choose approved backup strategy, restrict access, enforce retention and restore invalidation; never claim SQL deletion erases every historical physical copy. Exclude unauthorized transcript/audio from all DB rows so WAL cannot contain raw evidence by design. R2 backup bucket isolated from learning assets; RPO/RTO, encryption and restore procedures in Deployment. If pg-boss restores pending jobs with missing evidence, fail/withhold safely, never regenerate missing recordings.
+- Temporary reference and WebSocket ticket metadata are operational and must not be restored as valid evidence. Configure encrypted DB backups to exclude `temporary_evidence_refs` and `ws_connection_tickets` table data, while retaining schema, and exclude any raw media/transient storage volumes. Ensure job payloads are references only, so restore cannot resurrect media. Database WAL/physical snapshots may retain metadata: choose approved backup strategy, restrict access, enforce retention and restore invalidation; never claim SQL deletion erases every historical physical copy. Exclude unauthorized transcript/audio from all DB rows so WAL cannot contain raw evidence by design. R2 backup bucket isolated from learning assets; RPO/RTO, encryption and restore procedures in Deployment. If pg-boss restores pending jobs with missing evidence, fail/withhold safely, never regenerate missing recordings.
 - Do not introduce a consent table or capture workflow by assumption; actual consent mechanism, authorization record, permitted data, legal basis and deletion obligations remain O-07. A real participant processing gate is mandatory regardless of whether consent is administered outside the app. If researcher requires in-app consent/versioned consent records, explicitly extend schema before real use. Synthetic development fixtures never use real student names/voices.
 
 ## 10. Library ownership, migration, seed and compatibility gates
@@ -2001,7 +2161,7 @@ Local foundation reconciliation: Better Auth **1.7.30**, Drizzle ORM **0.45.4**,
 
 Use selected Bun runtime and Drizzle Bun SQL integration. Verify pinned stable/compatible versions, UUIDv7 generator, transaction rollback, savepoints if needed, numeric precision/BigInt and timestamp encoding, `jsonb` shape round trips (no double encoding), partial unique indexes, composite FKs, deferrable constraint triggers and connection pooling. PostgreSQL 18 supports native uuidv7 but release remains OPEN. Application UUIDv7 generation is an alternative if release lacks native function; no silent v4 fallback. All runtime processes (Next, realtime, worker) have bounded pools; total connections plus queue/migration/admin reserve must fit DB capacity, exact budget based on PoC. No automatic Node switch on compatibility failure; report to team.
 
-Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Four reviewed migrations cover the 41 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
+Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Five reviewed migrations (`0000_initial_schema`–`0004_ws_connection_tickets`, `ADR-033`) cover the 42 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), immutable practice subtype parent IDs, and cross-process single-use WS connection tickets. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
 
 ### 10.3 pg-boss
 
@@ -2017,38 +2177,38 @@ Use library-managed schema in same environment database, no direct custom DDL or
 
 All current FRs have an explicit storage or non-storage mapping. `Covered by design` means schema capacity and invariant specified; does not mean implementation tested or academic requirements approved. Use Test Strategy and future API/AI Evaluation for executable tests. IDs are unchanged.
 
-| Requirements | Design coverage / acceptance checks | Remaining gate |
-|---|---|---|
-| FR-101 | Responsive UI/visual foundation; no DB table needed. | Browser/UI tests. |
-| FR-102–103 | Better Auth core tables, unique profile link, Student-only self-registration, active access. | Pinned library, verification/linking. |
-| FR-104–106 | Lecturer invitation, profile status/role, library sessions/reset; revoke and deny unauthorized. | O-09/email/invite policy. |
-| FR-107 | Optional profile preferred_locale, no translation of exercise content. | Locale persistence O-09; i18n UI. |
-| FR-201 | Units/scenarios and immutable versions, Tiptap rich-text and asset links; external links, tables/images. | Material format/extensions/approval O-12. |
-| FR-202 | Conversation subtype, versioned scenario context/roles/objectives/meaning/rules/dialogue/facts/events. | Approved facts/objective semantics O-01/04. |
-| FR-203–204 | Version-owned questions/answer points and vocab reference text/type/pool; FK membership. | Content pool O-02. |
-| FR-205–206 | Enabled and publication pointers, exact subtype, readiness and approved parameters. | Academic parameters/asset policy. |
-| FR-207 | >=5 valid eligible questions with reviewed TTS before Activity publish. | Content/TTS validation. |
-| FR-208–209 | Optional types, no prerequisite field; dynamic units/scenarios and stable slugs. | Initial content approval. |
-| FR-301–302 | Versioned Conversation input/grounding, transient Student evidence, Gemini Live runtime. | Voice/device/provider PoC. |
-| FR-303–305 | Objective rules/outcomes, initiator, lifecycle/reason/revision and configured limits; end once. | O-04 limits/objective/recovery policy. |
-| FR-306–307 | Post-session assessment + dimension/speech records, explicit withheld/failed, idempotent jobs/usage. | O-03/04 and AI validation. |
-| FR-401 | Five positions, unique question IDs, exact bank composite FK, locked random selection. | Selection tests; approved eligible pool. |
-| FR-402–403 | Reviewed question audio, selected slots, answer submissions, one accepted per slot; progress. | Replay/re-record/time policy O-05. |
-| FR-404–405 | All five accepted, one whole-session result, repeat session may select different set. | Activity rubric O-03, no global unique combinations. |
-| FR-501–502 | Exact reference pool/member, item attempts, Azure metrics and immediate feedback. | Audio/locale/mode PoC. |
-| FR-503–506 | Pinned item count, threshold and retry policy, separate technical/academic attempts, selected outcome and independent session score. | O-03/O-06, no invented values. |
-| FR-601–603 | Session history/status, immutable content/AI pins, one result, score/feedback/dimensions; NE no zero. | Approved output/evidence policy. |
-| FR-604–605 | Owner profile, role/pilot-scoped queries and direct slug authorization. | O-07/09; single pilot scope assumption. |
-| FR-606–607 | Version-to-identity joins, indexes by Student/type/time; filtered CSV from authoritative data. | O-08 export granularity, time basis. |
-| FR-608 | Immutable unit/scenario/config/rubric/AI versions, actual capability and TTS provenance. | O-12 exact content format, provider model IDs. |
-| FR-609 | Six dedicated persisted aggregate tables; pg-boss rebuild, type/compatibility-separated score series. | O-13 metrics/grain/eligibility. |
-| BR-001–002 | Optional activities and system-managed rubric configuration, not user scoring builder. | Researcher approval. |
-| BR-003–004 | Post-session scoring for Conversation/Activity; immediate Vocab items; immutable historical references. | Policy/PoC. |
-| BR-005 | Backend deterministic formula, validate evidence, NE/failed separate, no Gemini alteration of Vocab score. | Approved rubric/precision and calibration. |
-| BR-006 | Temporary-only Student audio, no permanent transcript without approval, physical cleanup. | O-07/11. |
-| NFR-001–002 | UI/browser accessibility and bilingual presentation; database supports locale/content only. | UI/UX tests. |
-| NFR-003–005 | FK/authorization boundaries, fail-closed state, cleanup and privacy, no secret/raw evidence. | Security/retention/provider checks. |
-| NFR-006–007 | Bounded pools, indexes, versioned evidence, queue and restore design; reproducible score inputs. | Measured targets and academic benchmarks. |
+| Requirements | Design coverage / acceptance checks                                                                                                  | Remaining gate                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| FR-101       | Responsive UI/visual foundation; no DB table needed.                                                                                 | Browser/UI tests.                                    |
+| FR-102–103   | Better Auth core tables, unique profile link, Student-only self-registration, active access.                                         | Pinned library, verification/linking.                |
+| FR-104–106   | Lecturer invitation, profile status/role, library sessions/reset; revoke and deny unauthorized.                                      | O-09/email/invite policy.                            |
+| FR-107       | Optional profile preferred_locale, no translation of exercise content.                                                               | Locale persistence O-09; i18n UI.                    |
+| FR-201       | Units/scenarios and immutable versions, Tiptap rich-text and asset links; external links, tables/images.                             | Material format/extensions/approval O-12.            |
+| FR-202       | Conversation subtype, versioned scenario context/roles/objectives/meaning/rules/dialogue/facts/events.                               | Approved facts/objective semantics O-01/04.          |
+| FR-203–204   | Version-owned questions/answer points and vocab reference text/type/pool; FK membership.                                             | Content pool O-02.                                   |
+| FR-205–206   | Enabled and publication pointers, exact subtype, readiness and approved parameters.                                                  | Academic parameters/asset policy.                    |
+| FR-207       | >=5 valid eligible questions with reviewed TTS before Activity publish.                                                              | Content/TTS validation.                              |
+| FR-208–209   | Optional types, no prerequisite field; dynamic units/scenarios and stable slugs.                                                     | Initial content approval.                            |
+| FR-301–302   | Versioned Conversation input/grounding, transient Student evidence, Gemini Live runtime.                                             | Voice/device/provider PoC.                           |
+| FR-303–305   | Objective rules/outcomes, initiator, lifecycle/reason/revision and configured limits; end once.                                      | O-04 limits/objective/recovery policy.               |
+| FR-306–307   | Post-session assessment + dimension/speech records, explicit withheld/failed, idempotent jobs/usage.                                 | O-03/04 and AI validation.                           |
+| FR-401       | Five positions, unique question IDs, exact bank composite FK, locked random selection.                                               | Selection tests; approved eligible pool.             |
+| FR-402–403   | Reviewed question audio, selected slots, answer submissions, one accepted per slot; progress.                                        | Replay/re-record/time policy O-05.                   |
+| FR-404–405   | All five accepted, one whole-session result, repeat session may select different set.                                                | Activity rubric O-03, no global unique combinations. |
+| FR-501–502   | Exact reference pool/member, item attempts, Azure metrics and immediate feedback.                                                    | Audio/locale/mode PoC.                               |
+| FR-503–506   | Pinned item count, threshold and retry policy, separate technical/academic attempts, selected outcome and independent session score. | O-03/O-06, no invented values.                       |
+| FR-601–603   | Session history/status, immutable content/AI pins, one result, score/feedback/dimensions; NE no zero.                                | Approved output/evidence policy.                     |
+| FR-604–605   | Owner profile, role/pilot-scoped queries and direct slug authorization.                                                              | O-07/09; single pilot scope assumption.              |
+| FR-606–607   | Version-to-identity joins, indexes by Student/type/time; filtered CSV from authoritative data.                                       | O-08 export granularity, time basis.                 |
+| FR-608       | Immutable unit/scenario/config/rubric/AI versions, actual capability and TTS provenance.                                             | O-12 exact content format, provider model IDs.       |
+| FR-609       | Six dedicated persisted aggregate tables; pg-boss rebuild, type/compatibility-separated score series.                                | O-13 metrics/grain/eligibility.                      |
+| BR-001–002   | Optional activities and system-managed rubric configuration, not user scoring builder.                                               | Researcher approval.                                 |
+| BR-003–004   | Post-session scoring for Conversation/Activity; immediate Vocab items; immutable historical references.                              | Policy/PoC.                                          |
+| BR-005       | Backend deterministic formula, validate evidence, NE/failed separate, no Gemini alteration of Vocab score.                           | Approved rubric/precision and calibration.           |
+| BR-006       | Temporary-only Student audio, no permanent transcript without approval, physical cleanup.                                            | O-07/11.                                             |
+| NFR-001–002  | UI/browser accessibility and bilingual presentation; database supports locale/content only.                                          | UI/UX tests.                                         |
+| NFR-003–005  | FK/authorization boundaries, fail-closed state, cleanup and privacy, no secret/raw evidence.                                         | Security/retention/provider checks.                  |
+| NFR-006–007  | Bounded pools, indexes, versioned evidence, queue and restore design; reproducible score inputs.                                     | Measured targets and academic benchmarks.            |
 
 ### 11.1 Database-specific test checklist
 
@@ -2063,24 +2223,24 @@ All current FRs have an explicit storage or non-storage mapping. `Covered by des
 
 ## 12. Open decisions and implementation gates
 
-| Dependency | Status | Design consequence / owner |
-|---|---|---|
-| O-01, O-02 | OPEN | Researcher approves initial units/scenarios, facts, question bank and vocab texts. Unit 1/2 support demonstrated structurally, not approved content package. |
-| O-03 | BLOCKED | Researcher + team approve rubric/formula/score precision/NE criteria and reference examples; no production score until approved. |
-| O-04 | OPEN | Transcript visibility/retention, exact objective/end/inactivity/max duration and incomplete Conversation behavior; current model uses temporary evidence. |
-| O-05 | OPEN | Replay/text visibility/re-record/answer limits and incomplete Activity handling; baseline still requires five valid answers. |
-| O-06 | OPEN | Vocab item count, thresholds/retry/exhaustion/selection/aggregation; no defaults. |
-| O-07 | OPEN | Consent, privacy, provider terms, retention, approved evidence fields, lawful deletion/anonymization, backups. Block real participant processing until authorized. |
-| O-08 | OPEN | CSV columns/granularity and research fields; no assumption of permanent transcript. |
-| O-09 | OPEN | Auth verification/linking/invitation/session/locale policy and Better Auth generated schema. |
-| O-10/O-11 | OPEN | Pilot size, capacity/browser targets, model/SDK/locale/mode, temporary storage/TTL, VPS/credit and recovery. Driver now selected but PoC required. |
-| O-12 | PARTIALLY RESOLVED / OPEN | Immutable published versions selected; exact format/approval/versioning granularity/feedback language and assets remain open where specified. |
-| O-13 | OPEN | Statistics metrics, exact grain beyond current supported scope, comparability and eligibility; definition version gate. |
-| DB version/UUID | LOCAL VERIFIED / PRODUCTION OPEN | Local PostgreSQL 18.3 with native uuidv7 and Bun 1.3.14/Drizzle 0.45.4 verified; production release and operational budgets unresolved. |
-| Managed schema | PARTIALLY VERIFIED / OPEN | Better Auth 1.7.30 core schema reconciled and parity-tested; pg-boss queue runtime/transaction compatibility and production migration policy require their own evidence. |
-| S5 source | BLOCKED | Additional analysis inaccessible (404/403). Review once shared; reconcile any approved additional requirements before final academic validation. |
-| Pilot scope | PROPOSED | One authorized pilot population per environment; confirm no additional cohort/tenant isolation requirement. |
-| Physical design review | PROPOSED | Team review this 41-table design, trigger feasibility, immutable/corrective lifecycle and integration into current docs. |
+| Dependency             | Status                           | Design consequence / owner                                                                                                                                               |
+| ---------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| O-01, O-02             | OPEN                             | Researcher approves initial units/scenarios, facts, question bank and vocab texts. Unit 1/2 support demonstrated structurally, not approved content package.             |
+| O-03                   | BLOCKED                          | Researcher + team approve rubric/formula/score precision/NE criteria and reference examples; no production score until approved.                                         |
+| O-04                   | OPEN                             | Transcript visibility/retention, exact objective/end/inactivity/max duration and incomplete Conversation behavior; current model uses temporary evidence.                |
+| O-05                   | OPEN                             | Replay/text visibility/re-record/answer limits and incomplete Activity handling; baseline still requires five valid answers.                                             |
+| O-06                   | OPEN                             | Vocab item count, thresholds/retry/exhaustion/selection/aggregation; no defaults.                                                                                        |
+| O-07                   | OPEN                             | Consent, privacy, provider terms, retention, approved evidence fields, lawful deletion/anonymization, backups. Block real participant processing until authorized.       |
+| O-08                   | OPEN                             | CSV columns/granularity and research fields; no assumption of permanent transcript.                                                                                      |
+| O-09                   | OPEN                             | Auth verification/linking/invitation/session/locale policy and Better Auth generated schema.                                                                             |
+| O-10/O-11              | OPEN                             | Pilot size, capacity/browser targets, model/SDK/locale/mode, temporary storage/TTL, VPS/credit and recovery. Driver now selected but PoC required.                       |
+| O-12                   | PARTIALLY RESOLVED / OPEN        | Immutable published versions selected; exact format/approval/versioning granularity/feedback language and assets remain open where specified.                            |
+| O-13                   | OPEN                             | Statistics metrics, exact grain beyond current supported scope, comparability and eligibility; definition version gate.                                                  |
+| DB version/UUID        | LOCAL VERIFIED / PRODUCTION OPEN | Local PostgreSQL 18.3 with native uuidv7 and Bun 1.3.14/Drizzle 0.45.4 verified; production release and operational budgets unresolved.                                  |
+| Managed schema         | PARTIALLY VERIFIED / OPEN        | Better Auth 1.7.30 core schema reconciled and parity-tested; pg-boss queue runtime/transaction compatibility and production migration policy require their own evidence. |
+| S5 source              | BLOCKED                          | Additional analysis inaccessible (404/403). Review once shared; reconcile any approved additional requirements before final academic validation.                         |
+| Pilot scope            | PROPOSED                         | One authorized pilot population per environment; confirm no additional cohort/tenant isolation requirement.                                                              |
+| Physical design review | PROPOSED / EVOLVED               | Team review this 42-table design (updated via ADR-033 `ws_connection_tickets`), trigger feasibility, immutable/corrective lifecycle and integration into current docs.   |
 
 ## 13. Integration and document verification
 
@@ -2095,4 +2255,3 @@ Structural verification performed during authoring: table inventory, unique colu
 - Better Auth [core schema and migration ownership](https://better-auth.com/docs/concepts/database).
 - pg-boss [database backends](https://github.com/timgit/pg-boss/blob/master/docs/database-backends.md), [transaction adapters](https://github.com/timgit/pg-boss/blob/master/docs/api/adapters.md). Upstream master is not a pinned release; verify the selected release.
 - Repository authorities in §1 and source register S1–S7. No provider pricing or version-specific deployment claims are made.
-

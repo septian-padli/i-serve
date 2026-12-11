@@ -510,6 +510,7 @@ paths:
       - assessment_results
       - activity_answers
       - vocab_item_attempts
+      - ws_connection_tickets
       x-open-dependencies:
       - O-03
       - O-04
@@ -648,6 +649,7 @@ paths:
       - practice_sessions
       - temporary_evidence_refs
       - assessment_results
+      - ws_connection_tickets
       x-open-dependencies: []
       x-idempotency: state-guarded
       x-concurrency: if-match

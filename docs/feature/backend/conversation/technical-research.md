@@ -10,6 +10,7 @@
 ### 1.1 Pinned Dependencies
 
 From [package.json](../../../../package.json):
+
 - **Runtime & package manager:** `bun@1.3.14`
 - **Web & Auth:** `next@16.5.1`, `better-auth@1.7.30`
 - **Database & Jobs:** `drizzle-orm@0.45.4` (`drizzle-orm/bun-sql`), `pg-boss@12.41.0`, PostgreSQL `18.3` ([compose.yaml](../../../../compose.yaml))
@@ -103,6 +104,7 @@ From [package.json](../../../../package.json):
 ### 3.3 Exact Rational Scoring Engine (Zero IEEE-754 Float Drift)
 
 Per [contracts/README.md](../../../contracts/README.md), scoring and CEFR band classification must never use JavaScript floating-point math.
+
 - Implement exact rational arithmetic (`{ num: bigint; den: bigint }` reduced by `gcd`):
   - Each rated criterion contributes `(rating_i / 6) * weight_i` as an exact fraction.
   - Sum $S = \sum (\text{rating}_i \times \text{weight}_i) / 6$ and weighted mean $M = (S \times 6) / 100$.
@@ -140,6 +142,7 @@ Per [contracts/README.md](../../../contracts/README.md), scoring and CEFR band c
 ### 4.3 `POC-03` Validation Plan
 
 Before locking `CON-09` and `O-11`, `POC-03` must benchmark:
+
 1. Unscripted REST turn-segmented vs STT-derived scripted REST vs continuous streaming (if turns > 30 s are common and require an isolated Node/WS sidecar or raw WS).
 2. Supported locale (`O-04`/`CON-09`) and prosody availability (prosody is documented primarily for `en-US`; missing metrics must persist as `null`, never `0`).
 3. Intelligibility fairness on Indonesian-accented English without penalizing identifiable non-native accent features (`AI_ARCHITECTURE.md` §3.3).
@@ -150,24 +153,24 @@ Before locking `CON-09` and `O-11`, `POC-03` must benchmark:
 
 ### 5.1 Trade-Off A — `SYS-12` Temporary Student Audio Storage (`OPEN`)
 
-| Dimension | Option 1: Private VPS Shared Docker Volume | Option 2: Isolated Temporary Cloudflare R2 Bucket |
-|---|---|---|
-| **Architecture** | Named Docker volume mounted into `realtime` and `worker` containers (excluded from backup scripts), storing `{sessionId}/segment-{n}.pcm` + transient timeline JSON. | Dedicated private R2 bucket (separate from learning assets) with short object lifecycle TTL + explicit `DeleteObject` after worker completion. |
-| **Latency & VPS Load** | Sub-millisecond local disk I/O; zero external network egress during live turn streaming; uses a small bounded slice of the `53.6 GiB` free disk. | Adds upload/download HTTP latency and TLS overhead per turn/session on `2 vCPU`. |
-| **Multi-Process Sharing** | Works seamlessly between `realtime` and `worker` on the **same single VPS** (`SYS-19`), but does not span multiple hosts. | Works across hosts, though single-VPS Compose is the selected topology. |
-| **Privacy & Backup Isolation** | Requires strict Docker volume exclusion from host snapshots/backups (`DATABASE.md` §10.2) and startup/periodic orphan sweeper. | Provider-side lifecycle rule acts as secondary safety net alongside explicit worker deletion; requires verifying R2 temporary retention terms (`O-07`). |
-| **Status / Gate** | **`OPEN`** — Recommend abstracting behind `TemporaryEvidenceStore` interface in Phases 2–3 (using in-memory store for tests) and ratifying via team ADR before Phase 4 staging. |
+| Dimension                      | Option 1: Private VPS Shared Docker Volume                                                                                                                                      | Option 2: Isolated Temporary Cloudflare R2 Bucket                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Architecture**               | Named Docker volume mounted into `realtime` and `worker` containers (excluded from backup scripts), storing `{sessionId}/segment-{n}.pcm` + transient timeline JSON.            | Dedicated private R2 bucket (separate from learning assets) with short object lifecycle TTL + explicit `DeleteObject` after worker completion.          |
+| **Latency & VPS Load**         | Sub-millisecond local disk I/O; zero external network egress during live turn streaming; uses a small bounded slice of the `53.6 GiB` free disk.                                | Adds upload/download HTTP latency and TLS overhead per turn/session on `2 vCPU`.                                                                        |
+| **Multi-Process Sharing**      | Works seamlessly between `realtime` and `worker` on the **same single VPS** (`SYS-19`), but does not span multiple hosts.                                                       | Works across hosts, though single-VPS Compose is the selected topology.                                                                                 |
+| **Privacy & Backup Isolation** | Requires strict Docker volume exclusion from host snapshots/backups (`DATABASE.md` §10.2) and startup/periodic orphan sweeper.                                                  | Provider-side lifecycle rule acts as secondary safety net alongside explicit worker deletion; requires verifying R2 temporary retention terms (`O-07`). |
+| **Status / Gate**              | **`OPEN`** — Recommend abstracting behind `TemporaryEvidenceStore` interface in Phases 2–3 (using in-memory store for tests) and ratifying via team ADR before Phase 4 staging. |
 
-### 5.2 Trade-Off B — Cross-Process Atomic WS Connection Ticket Storage (`OPEN`)
+### 5.2 Trade-Off B — Cross-Process Atomic WS Connection Ticket Storage (`RESOLVED — ADR-033`)
 
 In production/staging, Next.js (`web`) issues tickets via `POST /api/v1/sessions/{sessionSlug}/conversation/ticket`, while the separate `ws` gateway (`realtime`) consumes them atomically (`iserve.conversation.v1` requires single-use consumption + cross-process revocation without Redis `SYS-10`).
 
-| Dimension | Option 1: Dedicated PostgreSQL Table (`app.ws_connection_tickets`) | Option 2: Stateless HMAC-SHA256 Token + PostgreSQL Consumed/Revoked `jti` Ledger | Purely Stateless Signed Token (Rejected) |
-|---|---|---|---|
-| **Single-Use Atomicity** | Single `UPDATE app.ws_connection_tickets SET consumed_at = now() WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now() RETURNING *` guarantees exactly-once consumption across processes. | Requires `INSERT INTO ... (jti, expires_at) ON CONFLICT DO NOTHING RETURNING jti` inside a DB transaction — effectively still requires a DB table. | **Fails requirement:** Cannot prevent concurrent replay across processes or within a ticket's TTL. |
-| **Cross-Process Revocation** | Can revoke by `session_id` or `student_id` on account deactivation or session cancel/finish. | Requires extra lookup against `user_profiles` / `practice_sessions` + `jti` table. | **Fails requirement:** Cannot revoke issued tickets before expiry. |
-| **Schema & Governance Impact** | Adds 1 operational table (excluded from research backups, like `temporary_evidence_refs`); requires team ADR + reviewed Drizzle migration (`contracts/README.md` §5 forbids smuggling tables silently). | Still adds 1 operational table for `jti` tracking, with more complex revocation logic. | N/A (non-compliant with [realtime/conversation.yaml](../../../contracts/realtime/conversation.yaml)). |
-| **Status / Gate** | **`OPEN`** — Phase 1–2 implements a `TicketStore` interface (in-memory adapter for unit/single-process integration tests); Phase 4 requires a team ADR + reviewed Drizzle migration for Option 1 (or Option 2) before multi-process staging. |
+| Dimension                      | Option 1: Dedicated PostgreSQL Table (`app.ws_connection_tickets`)                                                                                                                                                                                                                     | Option 2: Stateless HMAC-SHA256 Token + PostgreSQL Consumed/Revoked `jti` Ledger                                                                   | Purely Stateless Signed Token (Rejected)                                                              |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Single-Use Atomicity**       | Single `UPDATE app.ws_connection_tickets SET consumed_at = now() WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now() RETURNING *` guarantees exactly-once consumption across processes.                                                                               | Requires `INSERT INTO ... (jti, expires_at) ON CONFLICT DO NOTHING RETURNING jti` inside a DB transaction — effectively still requires a DB table. | **Fails requirement:** Cannot prevent concurrent replay across processes or within a ticket's TTL.    |
+| **Cross-Process Revocation**   | Can revoke by `session_id` or `student_id` on account deactivation or session cancel/finish.                                                                                                                                                                                           | Requires extra lookup against `user_profiles` / `practice_sessions` + `jti` table.                                                                 | **Fails requirement:** Cannot revoke issued tickets before expiry.                                    |
+| **Schema & Governance Impact** | Adds 1 operational table (excluded from research backups, like `temporary_evidence_refs`); requires team ADR + reviewed Drizzle migration (`contracts/README.md` §5 forbids smuggling tables silently).                                                                                | Still adds 1 operational table for `jti` tracking, with more complex revocation logic.                                                             | N/A (non-compliant with [realtime/conversation.yaml](../../../contracts/realtime/conversation.yaml)). |
+| **Status / Gate**              | **`RESOLVED (INTERNAL — ADR-033)`** — Option 1 implemented via `app.ws_connection_tickets` (`drizzle/0004_ws_connection_tickets.sql`) and `PostgresTicketStore`; `InMemoryTicketStore` remains available for isolated unit tests. Numeric TTL configuration stays under `O-04`/`O-11`. |
 
 ### 5.3 Trade-Off C — Decoupling M03 Development from Unbuilt M02 Endpoints
 

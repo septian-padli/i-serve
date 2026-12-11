@@ -10,7 +10,7 @@ transport:
     - Active Student profile, valid auth cookie, matching session ownership and type, allowed state, approved academic/privacy configuration
     - Same-origin or explicit trusted Origin, TLS, server-resolved identity; reject cross-site and unknown origins
     - Short-lived single-use ticket bound to session slug, auth session and origin; transmit only in hello control frame, not query string or logs
-    - Ticket storage/atomic consumption and cross-process revocation require PoC; no permanent provider credential or resume token reaches browser
+    - Persisted as SHA-256 hashes in app.ws_connection_tickets (`ADR-033`) for atomic single-use consumption and cross-process revocation; no permanent provider credential or resume token reaches browser; numeric TTL remains O-04/O-11
   initial_state: unauthenticated_control_only
   handshake:
     - HTTP upgrade checks origin, cookie and authorized session; no audio/provider processing before verified hello

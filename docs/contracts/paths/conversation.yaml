@@ -5,8 +5,7 @@ paths:
       - conversation
       operationId: issueConversationTicket
       summary: Authorize a short-lived realtime connection
-      description: Conversation type, active/allowed resume, cookie and Origin bound ticket; one-time consumption;
-        no provider token. Gateway rechecks session/role/expiry. TTL and shared ticket implementation PoC gate.
+      description: Conversation type, active/allowed resume, cookie and Origin bound ticket; persisted as SHA-256 hash in PostgreSQL ws_connection_tickets (`ADR-033`) for atomic single-use cross-process consumption; no provider token. Gateway rechecks session/role/expiry. Numeric TTL remains O-04/O-11 gate.
       security:
       - sessionCookie: []
       x-access: student-owner
@@ -18,6 +17,7 @@ paths:
       x-database-tables:
       - practice_sessions
       - conversation_sessions
+      - ws_connection_tickets
       x-open-dependencies:
       - O-04
       - O-07

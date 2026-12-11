@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import {
   connectionTicketSchema,
   type ConnectionTicket,
 } from '../../contracts/dto';
+import { getAuthDb } from '../../infrastructure/auth/database';
 import type { DatabaseClient } from '../../infrastructure/database/client';
 import {
   practiceSessions,
   temporaryEvidenceRefs,
+  wsConnectionTickets,
 } from '../../infrastructure/database/schema';
 import type { DomainFailure } from './policy-gate';
 
@@ -28,12 +30,9 @@ export interface IssuedTicketRecord {
 }
 
 /**
- * Port for single-use WebSocket connection tickets.
- *
- * NOTE: `InMemoryTicketStore` is suitable only for single-process development
- * and automated tests. Cross-process deployment between Next.js and the
- * dedicated `ws` gateway requires a team ADR + reviewed database persistence
- * before Phase 4 staging (`realtime/conversation.yaml`).
+ * Port for single-use WebSocket connection tickets (`ADR-033`, backed by
+ * `app.ws_connection_tickets` in PostgreSQL for cross-process consumption
+ * between Next.js and the dedicated `ws` gateway).
  */
 export interface TicketStore {
   issue(
@@ -125,13 +124,109 @@ export class InMemoryTicketStore implements TicketStore {
   }
 }
 
-const globalForTicketStore = globalThis as typeof globalThis & {
-  __iserveTicketStore?: TicketStore;
-};
+export class PostgresTicketStore implements TicketStore {
+  constructor(private readonly db: AppDb) {}
 
-export function getTicketStore(): TicketStore {
-  globalForTicketStore.__iserveTicketStore ??= new InMemoryTicketStore();
-  return globalForTicketStore.__iserveTicketStore;
+  async issue(
+    record: Omit<IssuedTicketRecord, 'consumedAt' | 'revokedAt'>,
+  ): Promise<void> {
+    await this.db.insert(wsConnectionTickets).values({
+      tokenHash: record.tokenHash,
+      sessionId: record.sessionId,
+      sessionSlug: record.sessionSlug,
+      studentId: record.studentId,
+      authSessionId: record.authSessionId,
+      origin: record.origin,
+      expiresAt: record.expiresAt,
+    });
+
+    // Opportunistic sweep of tickets expired well past grace window
+    await this.db
+      .delete(wsConnectionTickets)
+      .where(
+        lte(wsConnectionTickets.expiresAt, sql`now() - interval '5 minutes'`),
+      )
+      .catch(() => undefined);
+  }
+
+  async consume(input: {
+    token: string;
+    sessionSlug: string;
+    authSessionId: string;
+    origin: string;
+    now?: Date;
+  }): Promise<IssuedTicketRecord | null> {
+    const tokenHash = hashConnectionTicket(input.token);
+    const expiryPredicate = input.now
+      ? gt(wsConnectionTickets.expiresAt, input.now)
+      : sql`${wsConnectionTickets.expiresAt} > now()`;
+
+    const [consumed] = await this.db
+      .update(wsConnectionTickets)
+      .set({
+        consumedAt: sql`GREATEST(now(), ${wsConnectionTickets.createdAt})`,
+      })
+      .where(
+        and(
+          eq(wsConnectionTickets.tokenHash, tokenHash),
+          eq(wsConnectionTickets.sessionSlug, input.sessionSlug),
+          eq(wsConnectionTickets.authSessionId, input.authSessionId),
+          eq(wsConnectionTickets.origin, input.origin),
+          isNull(wsConnectionTickets.consumedAt),
+          isNull(wsConnectionTickets.revokedAt),
+          expiryPredicate,
+        ),
+      )
+      .returning();
+
+    if (!consumed) return null;
+
+    return {
+      tokenHash: consumed.tokenHash,
+      sessionId: consumed.sessionId,
+      sessionSlug: consumed.sessionSlug,
+      studentId: consumed.studentId,
+      authSessionId: consumed.authSessionId,
+      origin: consumed.origin,
+      expiresAt: consumed.expiresAt,
+      consumedAt: consumed.consumedAt,
+      revokedAt: consumed.revokedAt,
+    };
+  }
+
+  async revokeBySession(sessionId: string): Promise<void> {
+    await this.db
+      .update(wsConnectionTickets)
+      .set({
+        revokedAt: sql`GREATEST(now(), ${wsConnectionTickets.createdAt})`,
+      })
+      .where(
+        and(
+          eq(wsConnectionTickets.sessionId, sessionId),
+          isNull(wsConnectionTickets.consumedAt),
+          isNull(wsConnectionTickets.revokedAt),
+        ),
+      );
+  }
+
+  async revokeByStudent(studentId: string): Promise<void> {
+    await this.db
+      .update(wsConnectionTickets)
+      .set({
+        revokedAt: sql`GREATEST(now(), ${wsConnectionTickets.createdAt})`,
+      })
+      .where(
+        and(
+          eq(wsConnectionTickets.studentId, studentId),
+          isNull(wsConnectionTickets.consumedAt),
+          isNull(wsConnectionTickets.revokedAt),
+        ),
+      );
+  }
+}
+
+export function getTicketStore(db?: AppDb): TicketStore {
+  return new PostgresTicketStore(db ?? getAuthDb());
 }
 
 export type IssueTicketResult =

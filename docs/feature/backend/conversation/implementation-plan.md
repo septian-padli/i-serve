@@ -77,6 +77,7 @@ src/
    - Insert an explicitly labeled `[SYNTHETIC]` unit version, scenario version, published/enabled `conversation` configuration, sealed `ai_configuration_versions`, and sealed `rubric_versions` (with 6 criteria matching the supplied CEFR dimensions/weights) so `app.check_practice_session_closure()` passes unmodified.
 
 **Phase 0 Exit Gate:**
+
 - `bun run contracts:verify` (`check`, `fixtures`, `parity`, `types`, `lint`) passes.
 - `bun run contracts:test` and `bun run typecheck` pass.
 
@@ -112,6 +113,7 @@ src/
    - Never expose raw transcripts, evaluator prompts, or hidden scenario answers/rules.
 
 **Phase 1 Exit Gate:**
+
 - `bun test tests/conversation` (REST lifecycle, IDOR, `If-Match` 428/412, `Idempotency-Key` replay/409, cursor tampering, capability mapping) passes.
 - `bun run typecheck && bun run lint && bun run build` passes.
 
@@ -139,6 +141,7 @@ src/
    - On `SIGINT`/`SIGTERM`, terminate active sockets cleanly without awaiting Bun's non-firing `server.close(cb)`.
 
 **Phase 2 Exit Gate:**
+
 - `bun test tests/realtime` passes all `CON-01` and `CON-02` cases from [SEMANTIC_TEST_PLAN.md](../../../../verification/SEMANTIC_TEST_PLAN.md) (invalid origin/ticket/epoch, binary before hello, manual 1009 oversized frame, barge-in flush, stale playback ignore, reconnect with gap, `transcript_delta` off by default).
 
 ---
@@ -186,21 +189,24 @@ sequenceDiagram
    - Verify Pino redaction across all worker/gateway paths (zero raw audio, transcripts, or tickets in log sinks).
 
 **Phase 3 Exit Gate:**
+
 - `bun test tests/worker` and `bun test tests/conversation` pass (`AI-02` worked example & boundaries, `RES-01` historical immutability, duplicate job delivery idempotency, crash/expiry cleanup, Pino redaction assertions).
 
 ---
 
 ### Phase 4 — Decision Ratification, ADR Gates & Live Provider PoC
 
-**Goal:** Resolve the remaining `OPEN` technical infrastructure gates (`SYS-12`, WS ticket table, SDK installation) and validate real provider integration under controlled synthetic-audio PoCs.
+**Goal:** Resolve the remaining `OPEN` technical infrastructure gates (`SYS-12` local server storage ADR, SDK installation) and validate real provider integration under controlled synthetic-audio PoCs. Cross-process WS tickets (`app.ws_connection_tickets`) were ratified via `ADR-033`.
 
 #### Blocking Entry Checklist (Must Be Approved Before Coding Phase 4)
-1. **Team ADR for `SYS-12`:** Ratify Private VPS shared Docker volume vs isolated temporary Cloudflare R2 bucket (and backup exclusion setup).
-2. **Team ADR + Reviewed Drizzle Migration for WS Tickets:** Ratify `app.ws_connection_tickets` (or approved `jti` revocation table) for cross-process atomic single-use consumption between `web` and `realtime`.
+
+1. **Team ADR for `SYS-12`:** Ratify Private VPS shared local directory/volume vs alternative temporary storage (and backup exclusion setup).
+2. **WS Tickets (`COMPLETED — ADR-033`):** `app.ws_connection_tickets` (`drizzle/0004_ws_connection_tickets.sql`) and `PostgresTicketStore` handle cross-process atomic single-use consumption between `web` and `realtime`.
 3. **Dependency Approval (`AGENTS.md` §3):** Approve installing `@google/genai` (and confirm Bun-native Azure Speech REST v1 primary vs Node Speech SDK sidecar benchmark).
 4. **Environment & Budget Secrets:** Add `GEMINI_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, and budget/timeout configs to validated [env.ts](../../../../src/infrastructure/config/env.ts) (never committed to Git).
 
 #### Phase 4 Execution Scope
+
 1. **Live Adapters:**
    - `GeminiLiveAdapter`: `@google/genai` `ai.live.connect()` with `inputAudioTranscription`, `outputAudioTranscription`, `sessionResumption`, `contextWindowCompression`, and `GoAway` handling (fallback to direct Bun `WebSocket` `BidiGenerateContent` if Bun SDK transport fails).
    - `GeminiEvaluatorAdapter`: `ai.models.generateContent()` with `responseMimeType: 'application/json'`, Gemini-compatible `responseJsonSchema`, prompt-injection fencing, and `usageMetadata`/`modelVersion` recording.
@@ -216,10 +222,10 @@ sequenceDiagram
 
 ## 3. Cross-Phase Verification & Traceability Matrix
 
-| Phase | Target Test Suites & Commands | Traceability Covered |
-|---|---|---|
-| Phase 0 | `bun run contracts:verify`, `bun run contracts:test`, `bun run typecheck` | Contract-first parity (`API-01–02`), policy gates (`O-01/03/04/07`) |
-| Phase 1 | `bun test tests/conversation`, `bun run lint`, `bun run build` | `FR-304–307`, `FR-601–604`, `FR-608`, `BR-001/004`, `NFR-003–004`, `RES-01` |
-| Phase 2 | `bun test tests/realtime` | `FR-301–305`, `FR-307`, `CON-01–07`, `CON-14`, `NFR-003–005`, `SEMANTIC_TEST_PLAN` `CON-01`, `CON-02` |
+| Phase   | Target Test Suites & Commands                                                | Traceability Covered                                                                                      |
+| ------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Phase 0 | `bun run contracts:verify`, `bun run contracts:test`, `bun run typecheck`    | Contract-first parity (`API-01–02`), policy gates (`O-01/03/04/07`)                                       |
+| Phase 1 | `bun test tests/conversation`, `bun run lint`, `bun run build`               | `FR-304–307`, `FR-601–604`, `FR-608`, `BR-001/004`, `NFR-003–004`, `RES-01`                               |
+| Phase 2 | `bun test tests/realtime`                                                    | `FR-301–305`, `FR-307`, `CON-01–07`, `CON-14`, `NFR-003–005`, `SEMANTIC_TEST_PLAN` `CON-01`, `CON-02`     |
 | Phase 3 | `bun test tests/worker`, `bun test tests/conversation`, Pino redaction tests | `FR-306`, `FR-608–609`, `BR-003/005/006`, `CON-08/10–13`, `NFR-004–005/007`, `SEMANTIC_TEST_PLAN` `AI-02` |
-| Phase 4 | Controlled PoC scripts (synthetic audio) + `playwright` E2E later | `POC-01`, `POC-02`, `POC-03`, `POC-05`, `POC-06`, `NFR-006` |
+| Phase 4 | Controlled PoC scripts (synthetic audio) + `playwright` E2E later            | `POC-01`, `POC-02`, `POC-03`, `POC-05`, `POC-06`, `NFR-006`                                               |
