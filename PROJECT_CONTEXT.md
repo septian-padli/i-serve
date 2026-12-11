@@ -57,7 +57,7 @@ Precedence: latest mutually confirmed agreement, then the approved proposal, the
 
 ## 6. Academic Context
 
-The book follows five stages: Orient, Explore and Learn, Practice and Apply, Receive Feedback and Refine, and Transfer and Sustain. The application supports relevant activities without implementing every stage as a separate workflow. Initial testing covers two units or scenarios selected by the researcher (`OPEN`).
+The book follows five stages: Orient, Explore and Learn, Practice and Apply, Receive Feedback and Refine, and Transfer and Sustain. The application supports relevant activities without implementing every stage as a separate workflow. Initial pilot testing covers **Unit 2 (Menu Talk and Order Taking)** and **Unit 5 (Handling Complaint)** (`ADR-043`); Conversation and Vocab materials are supplied in [docs/academic/](docs/academic/README.md), while M04 AI Activity question banks remain `OPEN`.
 
 | Unit | Topic |
 |---|---|
@@ -95,7 +95,7 @@ Out of baseline scope: structured writing submissions, peer feedback, reflection
 | Authentication and UI | Self-hosted Better Auth (`/api/auth/*`); shadcn/ui, Tailwind, Lucide, Motion, DM Sans, light mode, selected ElevenLabs UI visuals, Zustand, React Hook Form, Tiptap (`INTERNAL`); email delivery, i18n library and auth layout `OPEN`. The landing finalizes the application-wide experimental editorial identity and the single shared token/component foundation (ADR-036, ADR-041): pill controls, 12px inputs, 16px cards, 24px panels, Fraunces `display`/`page`/`section` roles, and lavender/mint/peach activity identity. The landing and Student Dashboard are migrated reference implementations; other surface compositions remain unmigrated. The self-hosted Fraunces display role is declared once in `src/app/globals.css` with files in `src/app/fonts/`; `gsap`/`three`/React Three Fiber remain landing-local; two section-local orbs follow ADR-035. |
 | API, jobs and realtime | Contract-first OpenAPI 3.1 (`/api/v1/*`, `/api/health*`), Route Handlers, JSON Schema Draft 2020-12, Zod, typed success responses, RFC 9457 Problem Details, hybrid pagination, `pg-boss`, dedicated `ws` gateway (`INTERNAL`); Redis excluded initially. |
 | AI providers | Gemini Live (Conversation voice), Gemini LLM (rubric evaluation and Vocab feedback), Gemini TTS (reviewed Activity audio), Azure Speech (pronunciation/fluency evidence), deterministic backend scoring (`INTERNAL`). Model IDs, Azure modes/locale, SDKs, transcripts, limits, incomplete-session assessment and rubrics remain `OPEN`/`BLOCKED`. |
-| Storage and tooling | Cloudflare R2 via AWS SDK v3, Pino, ESLint, Prettier, Playwright, GitHub Actions (`INTERNAL`); temporary audio storage and unit/integration runner `OPEN`. |
+| Storage and tooling | S3-compatible object storage via AWS SDK v3 (`LocalMockAssetStorage` locally, self-hosted Garage on pre-handover staging VPS, Cloudflare R2 for production/post-handover per `ADR-044`), Pino, ESLint, Prettier, Playwright, GitHub Actions (`INTERNAL`); `LocalFileEvidenceStore` for single-VPS temporary audio (`ADR-040`), unit/integration runner `OPEN`. |
 | Hosting | Single VPS, Cloudflare DNS, Docker Compose, isolated local/staging/production environments, encrypted DB backups to R2 (`INTERNAL`); VPS sizing/provider, reverse proxy, proxy mode and operational configuration `OPEN`. |
 | Delivery terms | Three-month infrastructure period covering development and pilot (`CONTRACTUAL`); client-owned service accounts; development and initial pilot AI credit covered by the team; workload assumptions are not capacity commitments. |
 
@@ -130,9 +130,9 @@ The proposal is approved and coordination established; academic inputs remain in
 
 | Dependency | Owner | Status / next action |
 |---|---|---|
-| Initial units, scenarios, question bank and vocabulary | Researcher | `OPEN`; select two initial units/scenarios and approve content. |
-| Rubrics, scoring, thresholds and retry policies | Researcher | `BLOCKED` for final scoring validation; supply approved rules and examples. |
-| Voice UX, session limits and transcript display | Team + researcher | Full-duplex Conversation, barge-in, configurable initiator and backend proxy confirmed (`INTERNAL`); transcript, exact limits, incomplete sessions and presentation policies `OPEN`. |
+| Initial units, scenarios, question bank and vocabulary | Researcher | `OPEN` (partial); Unit 2 & Unit 5 selected (`ADR-043`) with Conversation & Vocab data supplied; M04 simulated guest-situation question banks remain pending. |
+| Rubrics, scoring, thresholds and retry policies | Researcher | `BLOCKED` (partial); cross-activity models confirmed (`ADR-043`: 6-dim CEFR for M03 & M04 Option 2, length-adaptive pronunciation for M05 Option 1); validation of weights/cut scores, human calibration, Vocab 2-word rule and numeric thresholds/retries remain pending (`O-03`, `O-06`). |
+| Voice UX, session limits and transcript display | Team + researcher | Full-duplex Conversation, barge-in, configurable initiator and backend proxy confirmed (`INTERNAL`); transcript, Conversation max-duration alignment (`5–8`/`8–10` min vs operational cap), incomplete sessions and presentation policies `OPEN`. |
 | Research export, consent, retention and recording evidence | Researcher + team | `OPEN`; settle before real pilot data. |
 | Pilot enrollment and usage assumptions | Researcher + team | `OPEN`; validate capacity and budget. |
 | Runtime PoC, model/SDK details, temporary audio, VPS specs and initial credit | Team | Core DB, API contracts, architecture and AI providers selected (`INTERNAL`); exact models/SDKs, Bun SQL PoC, temporary audio, VPS sizing, reverse proxy, test runner and credit allocation `OPEN`. |
@@ -157,7 +157,8 @@ The proposal is approved and coordination established; academic inputs remain in
 | docs/ARCHITECTURE.md, docs/AI_ARCHITECTURE.md | Stack, deployment/security and AI/audio pipelines. |
 | docs/DATABASE.md, docs/api-spec.yaml, docs/contracts/ | Data model, OpenAPI 3.1, canonical schemas and WS protocol. |
 | docs/CODING_STANDARDS.md, docs/TEST_STRATEGY.md | Implementation conventions and verification gates. |
-| docs/AI_EVALUATION.md, docs/DEPLOYMENT.md | AI validation and deployment procedures (deferred). |
+| docs/academic/ | Distilled researcher rubric, Unit 2 & Unit 5 packages, and reconciled speech-metrics research (`ADR-043`). |
+| docs/AI_EVALUATION.md, docs/DEPLOYMENT.md | Baseline AI evaluation/calibration protocol and deployment procedures. |
 | docs/DECISIONS.md, verification/ | Decision history and contract verification artifacts. |
 
 Update affected specifications with their implementation. Use requirement IDs for traceability. Record unresolved decisions with owners and dependencies; obtain client agreement for material scope changes and researcher approval for academic rules.
