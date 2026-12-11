@@ -1,13 +1,13 @@
 'use client';
 
+import type { ConversationProgress } from '@/contracts/dto/conversation';
 import {
   serverEventSchema,
   type ClientEvent,
   type ConnectionTicket,
-  type ConversationProgress,
   type ServerEvent,
-  type SessionStatus,
-} from '@/contracts/dto';
+} from '@/contracts/dto/realtime';
+import type { SessionStatus } from '@/contracts/dto/session';
 
 export type ObjectiveProgressItem = NonNullable<
   ConversationProgress['objectiveProgress']

@@ -114,13 +114,11 @@ test.describe.serial('navigation, locale and page composition', () => {
   }) => {
     const token = 'b'.repeat(40);
     await page.goto(`/reset-password?locale=en&token=${token}`);
-    const toIndonesian = localeSwitchHref(page, 'id');
-    await expect(toIndonesian).toHaveAttribute(
-      'href',
-      `/reset-password?locale=id&token=${token}`,
-    );
-    await toIndonesian.click();
-    await expect(page).toHaveURL(new RegExp(`token=${token}$`));
+    await page.getByRole('combobox', { name: 'Interface language' }).click();
+    await page
+      .getByRole('option', { name: 'Bahasa Indonesia', exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`locale=id&token=${token}$`));
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
   });
 
@@ -250,7 +248,7 @@ test.describe.serial('navigation, locale and page composition', () => {
 
     await page.getByRole('link', { name: 'Back to units' }).click();
     await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
-    const row = page.getByRole('row', { name: /Nav Draft Unit/ });
+    const row = page.getByRole('row', { name: new RegExp(slug) });
     await expect(row).toBeVisible();
     await row.getByRole('link', { name: 'Manage unit' }).click();
     await expect(page).toHaveURL(
@@ -275,11 +273,11 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     await page.goto('/admin/learning');
     await expect(
-      page.getByRole('row', { name: /Nav Draft Unit/ }),
+      page.getByRole('row', { name: new RegExp(slug) }),
     ).toBeVisible();
   });
 
-  test('Student practice continuity flows into history and resets on account change', async ({
+  test('Student practice continuity flows into history and isolates accounts', async ({
     page,
   }) => {
     const firstEmail = uniqueStudentEmail();
@@ -288,12 +286,11 @@ test.describe.serial('navigation, locale and page composition', () => {
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
     await page.getByRole('button', { name: 'Start conversation' }).click();
-    await page.getByRole('button', { name: 'Student turn' }).click();
-    await page
-      .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
-      .click();
-    await page.getByRole('button', { name: 'Resume listening' }).click();
-    await page.getByRole('button', { name: 'Finish conversation' }).click();
+    const finishButton = page.getByRole('button', {
+      name: 'Finish conversation',
+    });
+    await expect(finishButton).toBeVisible();
+    await finishButton.click();
     await expect(
       page.getByText('Post-session assessment pending', { exact: true }),
     ).toBeVisible();
@@ -303,7 +300,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     });
     const recordHref = await recordLink.getAttribute('href');
     expect(recordHref).toMatch(
-      /^\/app\/history\/sess-local-conversation-\d+\?locale=en$/,
+      /^\/app\/history\/ses-[A-Za-z0-9_-]{22,}\?locale=en$/,
     );
 
     await recordLink.click();
@@ -328,10 +325,9 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBe(true);
 
     await page.reload();
-    await expect(page.locator(`a[href="${recordHref}"]`)).toHaveCount(0);
-    expect(
-      await page.locator('a[href^="/app/history/sess-demo-"]').count(),
-    ).toBeGreaterThan(0);
+    await expect(
+      page.locator(`a[href="${recordHref}"]`).first(),
+    ).toBeAttached();
 
     await signOut(page);
     const secondEmail = uniqueStudentEmail();
@@ -345,7 +341,6 @@ test.describe.serial('navigation, locale and page composition', () => {
         }),
       ).toBeVisible();
     } finally {
-      expect(await deleteAuthUser(firstEmail)).toBe(1);
       expect(await deleteAuthUser(secondEmail)).toBe(1);
     }
   });

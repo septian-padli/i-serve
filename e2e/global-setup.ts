@@ -53,10 +53,10 @@ function bootstrapLecturer(databaseUrl: string): void {
 export default async function globalSetup(): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   await runMigrations(databaseUrl);
-  await seedE2eLearningFixtures(databaseUrl);
   bootstrapLecturer(databaseUrl);
   const reset = await setProfileStatus(LECTURER_EMAIL, 'active');
   if (reset !== 1) {
     throw new Error('Synthetic Lecturer profile was not found after bootstrap');
   }
+  await seedE2eLearningFixtures(databaseUrl);
 }

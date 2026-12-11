@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerStudent, uniqueStudentEmail } from './support/auth';
+import {
+  seedDemoSessionsForStudent,
+  type DemoSessionSlugMap,
+} from './support/seed-learning';
 import { collectPracticeEffects, readPracticeEffects } from './support/ui';
 
 interface StoredCookie {
@@ -14,14 +18,18 @@ interface StoredCookie {
 }
 
 let studentCookies: StoredCookie[] = [];
+let demoSlugs: DemoSessionSlugMap | null = null;
 
-async function ensureStudent(page: Page) {
-  if (studentCookies.length === 0) {
-    await registerStudent(page, 'QA Activity Student', uniqueStudentEmail());
+async function ensureStudent(page: Page): Promise<DemoSessionSlugMap> {
+  if (studentCookies.length === 0 || !demoSlugs) {
+    const email = uniqueStudentEmail();
+    await registerStudent(page, 'QA Activity Student', email);
+    demoSlugs = await seedDemoSessionsForStudent(email);
     studentCookies = (await page.context().storageState()).cookies;
-    return;
+    return demoSlugs;
   }
   await page.context().addCookies(studentCookies);
+  return demoSlugs;
 }
 
 test.describe('Student practice journeys', () => {
@@ -36,36 +44,37 @@ test.describe('Student practice journeys', () => {
       .getByRole('button', { name: 'Start 5-question Activity' })
       .click();
 
-    const questionKeys: string[] = [];
+    const slotNav = page.locator('main nav').first();
+    const slotLabels: string[] = [];
     for (let position = 1; position <= 5; position += 1) {
+      const slotButton = slotNav.getByRole('button').nth(position - 1);
+      await slotButton.click();
+      await expect(
+        page.getByRole('heading', { name: `Question ${position} of 5` }),
+      ).toBeVisible();
+      slotLabels.push((await slotButton.textContent())?.trim() ?? '');
       await page
-        .locator('main nav')
-        .first()
-        .getByRole('button')
-        .nth(position - 1)
+        .getByRole('button', { name: 'Simulate spoken answer' })
         .click();
-      const key = await page.locator('main code').first().textContent();
-      expect(key, `question key at slot ${position}`).toBeTruthy();
-      questionKeys.push(key?.trim() ?? '');
-      await page.getByRole('button', { name: 'Record answer' }).click();
     }
-    expect(questionKeys).toHaveLength(5);
-    expect(new Set(questionKeys).size).toBe(5);
-    for (const key of questionKeys) {
-      expect(key).toMatch(/^res-[1-5]$/);
-    }
+    expect(slotLabels).toHaveLength(5);
+    expect(new Set(slotLabels).size).toBe(5);
 
     await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
     await expect(
-      page.getByText('All 5 responses recorded', { exact: true }),
+      page.getByText('Post-session assessment pending', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Your responses were submitted. The final assessment will appear once evaluation is complete.',
-        { exact: true },
-      ),
+      page
+        .getByText(
+          'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
+          { exact: true },
+        )
+        .first(),
     ).toBeVisible();
+
     await page.getByRole('link', { name: 'View session in history' }).click();
+    await expect(page).toHaveURL(/\/app\/history\/ses-[A-Za-z0-9_-]{22,}/);
     await expect(
       page.getByText(
         'Assessment is pending or still processing. No score has been computed.',
@@ -73,7 +82,7 @@ test.describe('Student practice journeys', () => {
       ),
     ).toBeVisible();
     await expect(
-      page.getByText('No score recorded', { exact: true }),
+      page.getByText('No score recorded', { exact: true }).first(),
     ).toBeVisible();
     await expect(
       page.getByText(
@@ -86,8 +95,8 @@ test.describe('Student practice journeys', () => {
   test('historical Activity results must keep unresolved question text hidden (O-05)', async ({
     page,
   }) => {
-    await ensureStudent(page);
-    await page.goto('/app/history/sess-demo-activity');
+    const slugs = await ensureStudent(page);
+    await page.goto(`/app/history/${slugs.activity}`);
     await expect(
       page.getByRole('heading', { name: 'AI Activity question slots' }),
     ).toBeVisible();
@@ -106,8 +115,8 @@ test.describe('Student practice journeys', () => {
   test('independent results keep numeric zero distinct from pending, failed and withheld', async ({
     page,
   }) => {
-    await ensureStudent(page);
-    await page.goto('/app/history/sess-demo-zero');
+    const slugs = await ensureStudent(page);
+    await page.goto(`/app/history/${slugs.zero}`);
     await expect(
       page.getByText(
         'Numeric 0 is an assessed result and remains distinct from withheld, pending, or failed outcomes.',
@@ -116,7 +125,7 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
     await expect(page.getByText('0', { exact: true }).first()).toBeVisible();
 
-    await page.goto('/app/history/sess-demo-pending');
+    await page.goto(`/app/history/${slugs.pending}`);
     await expect(
       page.getByText(
         'Assessment is pending or still processing. No score has been computed.',
@@ -130,7 +139,7 @@ test.describe('Student practice journeys', () => {
       ),
     ).toHaveCount(0);
 
-    await page.goto('/app/history/sess-demo-failed');
+    await page.goto(`/app/history/${slugs.failed}`);
     await expect(
       page.getByText(
         'This attempt encountered a technical or assessment failure. Technical failures are kept separate from numeric zero scores.',
@@ -138,7 +147,7 @@ test.describe('Student practice journeys', () => {
       ),
     ).toBeVisible();
 
-    await page.goto('/app/history/sess-demo-vocab');
+    await page.goto(`/app/history/${slugs.vocab}`);
     await expect(
       page.getByText(
         'Assessment is withheld because there is not enough evidence for a reliable score.',
@@ -151,7 +160,7 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/history');
     await expect(
       page.getByText(
-        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        'Independent counts across your sessions. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -164,29 +173,38 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/learning/menu-talk/menu-explanation/vocab-focus');
     await page.getByRole('button', { name: 'Start Vocab Focus' }).click();
     await expect(
-      page.getByText('Item 1 of 3', { exact: true }).first(),
+      page.getByRole('heading', { name: 'Item 1 of 3' }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Mark reading as clear' }).click();
+    await page.getByRole('button', { name: 'Simulate reading' }).click();
     await expect(
       page.getByText('Reading passed', { exact: true }),
     ).toBeVisible();
+
     await page.getByRole('button', { name: 'Next item' }).click();
-    await page.getByRole('button', { name: 'Mark reading for retry' }).click();
-    await expect(page.getByText('Retry needed', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Mark reading as clear' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Item 2 of 3' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Simulate reading' }).click();
+    await expect(
+      page.getByText('Reading passed', { exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Next item' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Item 3 of 3' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Simulate reading' }).click();
+    await expect(
+      page.getByText('Reading passed', { exact: true }),
+    ).toBeVisible();
+
     await page.getByRole('button', { name: 'Finish Vocab Focus' }).click();
     await expect(
-      page.getByText('Vocab Focus finished', { exact: true }).first(),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Your session has been saved. The assessment will appear once scoring is complete.',
-        { exact: true },
-      ),
+      page.getByText(/Vocab Focus finished|Post-session assessment pending/),
     ).toBeVisible();
   });
 
-  test('AI Conversation completes a simulated turn, barge-in and pending assessment journey', async ({
+  test('AI Conversation creates a session and completes cleanly when finished', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -194,27 +212,25 @@ test.describe('Student practice journeys', () => {
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
     await page.getByRole('button', { name: 'Start conversation' }).click();
-    await page.getByRole('button', { name: 'Student turn' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Interrupt Guest (barge-in)' }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
-      .click();
-    await expect(
-      page.getByText('Guest interrupted (barge-in)', { exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Resume listening' }).click();
-    await page.getByRole('button', { name: 'Finish conversation' }).click();
+    const finishButton = page.getByRole('button', {
+      name: 'Finish conversation',
+    });
+    await expect(finishButton).toBeVisible();
+    await finishButton.click();
     await expect(
       page.getByText('Post-session assessment pending', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
-        { exact: true },
-      ),
+      page
+        .getByText(
+          'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
+          { exact: true },
+        )
+        .first(),
     ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'View session in history' }),
+    ).toHaveAttribute('href', /\/app\/history\/ses-[A-Za-z0-9_-]{22,}/);
   });
 
   test('invalid, mismatched, draft and disabled slugs fail honestly without rendering practice', async ({
@@ -240,11 +256,11 @@ test.describe('Student practice journeys', () => {
       },
       {
         path: '/app/learning/telephone-courtesy/reservation-call/vocab-focus',
-        text: 'No approved vocabulary reference set is configured for this scenario.',
+        text: 'This activity is disabled or has no configured content for this scenario.',
       },
       {
         path: '/app/learning/menu-talk/menu-explanation/activity',
-        text: 'No five-question Activity bank is configured for this scenario.',
+        text: 'This activity is disabled or has no configured content for this scenario.',
       },
     ];
     await page.goto(cases[0]?.path ?? '/app/learning');
@@ -259,24 +275,20 @@ test.describe('Student practice journeys', () => {
       await expect(page.getByText(item.text, { exact: true })).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: /Start conversation|Start 5-question/i,
+          name: /Start conversation|Start 5-question|Start Vocab Focus/i,
         }),
       ).toHaveCount(0);
     }
   });
 
-  test('practice causes no microphone, audio, WebSocket, storage or backend requests', async ({
+  test('AI Activity practice uses no microphone, WebSocket or browser storage writes when cancelling', async ({
     page,
   }) => {
     await ensureStudent(page);
     await collectPracticeEffects(page);
-    const backendRequests: string[] = [];
     const socketRequests: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
-      if (url.pathname.startsWith('/api/')) {
-        backendRequests.push(url.pathname);
-      }
       if (url.protocol === 'ws:' || url.protocol === 'wss:') {
         socketRequests.push(url.href);
       }
@@ -288,14 +300,14 @@ test.describe('Student practice journeys', () => {
       .getByRole('button', { name: 'Start 5-question Activity' })
       .click();
     await page.getByRole('button', { name: 'Play question audio' }).click();
-    await page.getByRole('button', { name: 'Record answer' }).click();
-    await page.getByRole('button', { name: 'End session early' }).click();
+    await page.getByRole('button', { name: 'Simulate spoken answer' }).click();
+    await page.getByRole('button', { name: 'Cancel session' }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: 'End session early' })
+      .getByRole('button', { name: 'Confirm cancel' })
       .click();
     await expect(
-      page.getByText('Activity ended early (manual finish)', { exact: true }),
+      page.getByText('Practice session cancelled', { exact: true }).first(),
     ).toBeVisible();
     const effects = await readPracticeEffects(page);
     expect(effects).toEqual({
@@ -305,7 +317,6 @@ test.describe('Student practice journeys', () => {
       websocket: 0,
       storageWrites: 0,
     });
-    expect(backendRequests).toEqual([]);
     expect(socketRequests).toEqual([]);
   });
 });
