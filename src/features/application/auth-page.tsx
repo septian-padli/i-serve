@@ -69,6 +69,27 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
 
     const current = await fetch('/api/v1/me', { cache: 'no-store' });
     if (!current.ok) {
+      let code: string | undefined;
+      try {
+        const body = (await current.json()) as { code?: string };
+        code = body.code;
+      } catch {
+        // Ignore parse failure
+      }
+      await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }).catch(() => null);
+
+      if (code === 'ACCOUNT_INACTIVE') {
+        throw new Error(
+          locale === 'id'
+            ? 'Akun Anda saat ini nonaktif. Hubungi dosen atau administrator.'
+            : 'Your account is currently inactive. Contact your lecturer or administrator.',
+        );
+      }
+
       throw new Error(
         locale === 'id'
           ? 'Akun belum dapat diakses. Coba masuk kembali.'
@@ -78,7 +99,10 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
 
     const profile = profileSchema.parse(await current.json());
     window.location.assign(
-      localeHref(profile.role === 'lecturer' ? '/admin' : '/app', locale),
+      localeHref(
+        profile.role === 'lecturer' ? '/admin' : '/app',
+        profile.preferredLocale ?? locale,
+      ),
     );
   }
 

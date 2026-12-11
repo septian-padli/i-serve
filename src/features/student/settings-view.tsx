@@ -1,13 +1,17 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
-import { Globe, LogOut, ShieldCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Globe, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { getUiCopy } from '@/lib/ui/i18n';
+import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
-import { usePrototype } from '@/features/prototype';
+import {
+  ApiProblemError,
+  identityClient,
+} from '@/features/identity/api-client';
 import { PageHeader, SectionCard, StatusBadge } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -17,45 +21,217 @@ import { Input } from '@/components/ui/input';
 import { getStudentUiCopy } from './student-copy';
 
 export function StudentSettingsView() {
-  const { profile, locale } = useProtectedSession();
+  const router = useRouter();
+  const { profile, locale, updateProfile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const uiCopy = getUiCopy(locale);
-  const { actions } = usePrototype();
+
+  const etagRef = React.useRef<string | null>(null);
 
   const [displayName, setDisplayName] = React.useState(profile.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
-  const [previewNotice, setPreviewNotice] = React.useState(false);
+  const [profileFeedback, setProfileFeedback] = React.useState<string | null>(
+    null,
+  );
+  const [profileSaveError, setProfileSaveError] = React.useState<string | null>(
+    null,
+  );
+  const [profilePending, setProfilePending] = React.useState(false);
+
+  const [localePending, setLocalePending] = React.useState<UiLocale | null>(
+    null,
+  );
+  const [localeFeedback, setLocaleFeedback] = React.useState<string | null>(
+    null,
+  );
+  const [localeError, setLocaleError] = React.useState<string | null>(null);
+
+  const [currentPassword, setCurrentPassword] = React.useState('');
+  const [newPassword, setNewPassword] = React.useState('');
+  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [passwordError, setPasswordError] = React.useState<string | null>(null);
+  const [passwordFeedback, setPasswordFeedback] = React.useState<string | null>(
+    null,
+  );
+  const [passwordPending, setPasswordPending] = React.useState(false);
+
   const [signOutPending, setSignOutPending] = React.useState(false);
   const [signOutError, setSignOutError] = React.useState<string | null>(null);
 
-  const handlePreviewSubmit = (event: React.FormEvent) => {
+  React.useEffect(() => {
+    let active = true;
+    void identityClient
+      .getMe()
+      .then((res) => {
+        if (!active) return;
+        etagRef.current = res.etag;
+      })
+      .catch(() => {
+        // ETag will be fetched on demand when saving
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function ensureEtag(): Promise<string> {
+    if (etagRef.current) return etagRef.current;
+    const latest = await identityClient.getMe();
+    etagRef.current = latest.etag;
+    if (!latest.etag) {
+      throw new Error('Missing profile ETag');
+    }
+    return latest.etag;
+  }
+
+  const handleProfileSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = displayName.trim();
     if (!trimmed) {
       setNameError(copy.settings.displayNameRequired);
-      setPreviewNotice(false);
+      setProfileFeedback(null);
+      setProfileSaveError(null);
       return;
     }
     if (trimmed.length < 2) {
       setNameError(copy.settings.displayNameTooShort);
-      setPreviewNotice(false);
+      setProfileFeedback(null);
+      setProfileSaveError(null);
       return;
     }
+
     setNameError(null);
-    setPreviewNotice(true);
+    setProfileFeedback(null);
+    setProfileSaveError(null);
+    setProfilePending(true);
+
+    try {
+      const etag = await ensureEtag();
+      const updated = await identityClient.updateMe({ name: trimmed }, etag);
+      etagRef.current = updated.etag;
+      updateProfile(updated.data);
+      setDisplayName(updated.data.name);
+      setProfileFeedback(copy.settings.profileSavedFeedback);
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiProblemError && error.status === 412) {
+        const refreshed = await identityClient.getMe().catch(() => null);
+        if (refreshed) {
+          etagRef.current = refreshed.etag;
+          updateProfile(refreshed.data);
+          setDisplayName(refreshed.data.name);
+        }
+        setProfileSaveError(copy.settings.staleProfileError);
+      } else {
+        setProfileSaveError(
+          error instanceof ApiProblemError
+            ? error.message
+            : copy.settings.profileSaveError,
+        );
+      }
+    } finally {
+      setProfilePending(false);
+    }
   };
 
-  const handleResetPreview = () => {
+  const handleResetProfile = () => {
     setDisplayName(profile.name);
     setNameError(null);
-    setPreviewNotice(false);
+    setProfileFeedback(null);
+    setProfileSaveError(null);
+  };
+
+  const handleLocaleChange = async (nextLocale: UiLocale) => {
+    setLocaleFeedback(null);
+    setLocaleError(null);
+    setLocalePending(nextLocale);
+    try {
+      const etag = await ensureEtag();
+      const updated = await identityClient.updateMe(
+        { preferredLocale: nextLocale },
+        etag,
+      );
+      etagRef.current = updated.etag;
+      updateProfile(updated.data);
+      setLocaleFeedback(copy.settings.localeSavedFeedback);
+      router.push(localeHref('/app/settings', nextLocale));
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiProblemError && error.status === 412) {
+        const refreshed = await identityClient.getMe().catch(() => null);
+        if (refreshed) {
+          etagRef.current = refreshed.etag;
+          updateProfile(refreshed.data);
+          setDisplayName(refreshed.data.name);
+        }
+        setLocaleError(copy.settings.staleProfileError);
+      } else {
+        setLocaleError(
+          error instanceof ApiProblemError
+            ? error.message
+            : copy.settings.localeSaveError,
+        );
+      }
+    } finally {
+      setLocalePending(null);
+    }
+  };
+
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordFeedback(null);
+
+    if (!currentPassword) {
+      setPasswordError(copy.settings.currentPasswordRequired);
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError(copy.settings.newPasswordMinLength);
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError(copy.settings.newPasswordSameAsCurrent);
+      return;
+    }
+    if (confirmPassword !== newPassword) {
+      setPasswordError(copy.settings.confirmPasswordMismatch);
+      return;
+    }
+
+    setPasswordPending(true);
+    try {
+      await identityClient.changePassword({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: true,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordFeedback(copy.settings.passwordChangedFeedback);
+    } catch (error) {
+      if (error instanceof ApiProblemError) {
+        if (
+          error.code === 'INVALID_PASSWORD' ||
+          error.message.toLowerCase().includes('invalid password')
+        ) {
+          setPasswordError(copy.settings.passwordChangeInvalidCurrent);
+        } else {
+          setPasswordError(error.message || copy.settings.passwordChangeError);
+        }
+      } else {
+        setPasswordError(copy.settings.passwordChangeError);
+      }
+    } finally {
+      setPasswordPending(false);
+    }
   };
 
   const handleSignOut = async () => {
     setSignOutPending(true);
     setSignOutError(null);
     try {
-      actions.signOut();
       const response = await fetch('/api/auth/sign-out', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -152,13 +328,17 @@ export function StudentSettingsView() {
         </SectionCard>
 
         <SectionCard
-          title={copy.settings.editPreviewTitle}
-          description={copy.settings.editPreviewDescription}
+          title={copy.settings.editProfileTitle}
+          description={copy.settings.editProfileDescription}
           className="lg:col-span-3"
         >
-          <form onSubmit={handlePreviewSubmit} noValidate className="space-y-4">
+          <form
+            onSubmit={(event) => void handleProfileSubmit(event)}
+            noValidate
+            className="space-y-4"
+          >
             <FormField
-              id="student-display-name-preview"
+              id="student-display-name"
               label={copy.settings.displayNameField}
               required
               requiredText={uiCopy.actions.requiredIndicator}
@@ -168,38 +348,43 @@ export function StudentSettingsView() {
                 <Input
                   {...fieldProps}
                   value={displayName}
+                  disabled={profilePending}
                   onChange={(event) => {
                     setDisplayName(event.target.value);
-                    setPreviewNotice(false);
+                    setProfileFeedback(null);
+                    setProfileSaveError(null);
                     if (nameError) setNameError(null);
                   }}
                 />
               )}
             </FormField>
 
-            {previewNotice ? (
-              <Alert variant="info" title={copy.settings.previewOnlyTitle}>
-                <p>{copy.settings.saveUnavailableFeedback}</p>
-              </Alert>
+            {profileFeedback ? (
+              <Alert variant="success">{profileFeedback}</Alert>
+            ) : null}
+            {profileSaveError ? (
+              <Alert variant="destructive">{profileSaveError}</Alert>
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 type="submit"
-                variant="secondary"
+                variant="default"
                 size="sm"
+                loading={profilePending}
                 className="min-h-11 sm:min-h-11"
               >
-                {copy.settings.savePreviewAction}
+                {copy.settings.saveProfileAction}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={profilePending}
                 className="min-h-11 sm:min-h-11"
-                onClick={handleResetPreview}
+                onClick={handleResetProfile}
               >
-                {copy.settings.resetPreviewAction}
+                {copy.settings.resetProfileAction}
               </Button>
             </div>
           </form>
@@ -228,32 +413,36 @@ export function StudentSettingsView() {
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
-                asChild
+                type="button"
                 size="sm"
                 className="min-h-11 flex-1 sm:min-h-11 sm:flex-none"
                 variant={locale === 'en' ? 'default' : 'outline'}
+                loading={localePending === 'en'}
+                disabled={localePending !== null}
+                aria-pressed={locale === 'en'}
+                onClick={() => void handleLocaleChange('en')}
               >
-                <Link
-                  href={localeHref('/app/settings', 'en')}
-                  aria-current={locale === 'en' ? 'true' : undefined}
-                >
-                  {copy.settings.englishOption}
-                </Link>
+                {copy.settings.englishOption}
               </Button>
               <Button
-                asChild
+                type="button"
                 size="sm"
                 className="min-h-11 flex-1 sm:min-h-11 sm:flex-none"
                 variant={locale === 'id' ? 'default' : 'outline'}
+                loading={localePending === 'id'}
+                disabled={localePending !== null}
+                aria-pressed={locale === 'id'}
+                onClick={() => void handleLocaleChange('id')}
               >
-                <Link
-                  href={localeHref('/app/settings', 'id')}
-                  aria-current={locale === 'id' ? 'true' : undefined}
-                >
-                  {copy.settings.indonesianOption}
-                </Link>
+                {copy.settings.indonesianOption}
               </Button>
             </div>
+            {localeFeedback ? (
+              <Alert variant="success">{localeFeedback}</Alert>
+            ) : null}
+            {localeError ? (
+              <Alert variant="destructive">{localeError}</Alert>
+            ) : null}
             <p className="text-xs leading-relaxed text-muted-foreground">
               {copy.settings.localePolicyNote}
             </p>
@@ -268,7 +457,113 @@ export function StudentSettingsView() {
             <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
           }
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
+            <form
+              onSubmit={(event) => void handleChangePassword(event)}
+              noValidate
+              className="space-y-4 rounded-xl border border-border p-4"
+            >
+              <div className="flex items-start gap-2">
+                <KeyRound
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {copy.settings.changePasswordTitle}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {copy.settings.changePasswordDescription}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <FormField
+                  id="student-current-password"
+                  label={copy.settings.currentPasswordLabel}
+                  required
+                  requiredText={uiCopy.actions.requiredIndicator}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="current-password"
+                      disabled={passwordPending}
+                      value={currentPassword}
+                      onChange={(event) => {
+                        setCurrentPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="student-new-password"
+                  label={copy.settings.newPasswordLabel}
+                  required
+                  requiredText={uiCopy.actions.requiredIndicator}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="new-password"
+                      disabled={passwordPending}
+                      value={newPassword}
+                      onChange={(event) => {
+                        setNewPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="student-confirm-password"
+                  label={copy.settings.confirmPasswordLabel}
+                  required
+                  requiredText={uiCopy.actions.requiredIndicator}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="new-password"
+                      disabled={passwordPending}
+                      value={confirmPassword}
+                      onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+              </div>
+
+              {passwordFeedback ? (
+                <Alert variant="success">{passwordFeedback}</Alert>
+              ) : null}
+              {passwordError ? (
+                <Alert variant="destructive">{passwordError}</Alert>
+              ) : null}
+
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                loading={passwordPending}
+                className="min-h-11 sm:min-h-11"
+              >
+                {copy.settings.changePasswordAction}
+              </Button>
+            </form>
+
             <dl className="divide-y divide-border text-sm">
               <div className="space-y-0.5 pb-3">
                 <dt className="text-xs font-medium text-muted-foreground">
