@@ -29,12 +29,18 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive-hover active:bg-destructive-hover',
         link: 'text-primary underline-offset-4 hover:underline',
+        editorial:
+          'bg-brand-fuchsia text-white shadow-[0_8px_20px_-14px_rgba(168,0,183,0.55)] hover:bg-brand-fuchsia-deep',
+        editorialOutline:
+          'border border-[var(--editorial-button-border,var(--line-strong))] bg-transparent text-inherit hover:bg-[color-mix(in_srgb,currentColor_7%,transparent)]',
       },
       size: {
         default: 'min-h-11 px-4 py-2',
         sm: 'min-h-11 px-3 py-1.5 sm:min-h-9',
         lg: 'min-h-12 px-6 py-2.5 text-base',
         icon: 'size-11',
+        editorial:
+          'min-h-12 gap-[0.55rem] rounded-full px-[1.4rem] py-[0.7rem] text-[0.95rem] font-semibold tracking-[-0.006em] transition-[background-color,color,border-color,transform] duration-180 ease-[ease]',
       },
     },
     defaultVariants: {

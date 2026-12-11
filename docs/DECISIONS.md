@@ -260,6 +260,15 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DESIGN.md](DESIGN.md) §§10, 15–16; `src/features/landing/`, `e2e/landing.spec.ts`, `e2e/bundle-boundary.spec.ts`.
 - **Supersedes / superseded by:** Narrows ADR-033's single persistent orb stage and ADR-034's per-chapter orb choreography for the public landing page only. All other terms of ADR-033 and ADR-034 remain intact.
 
+### ADR-036 — Finalized Application Visual Foundation from the Implemented Landing (`INTERNAL`)
+- **Date / owner:** 2026-12-11; project lead authorizes finalization of the current local landing, not a new redesign.
+- **Context:** The implemented landing differs from historical colour pins and now serves as the visual reference for future application surfaces. Shared foundations must not duplicate a second landing theme.
+- **Decision:** Finalize **Playful Immersive Learning — Experimental Editorial** application-wide: warm paper and editorial ink, implemented fuchsia `#A800B7`, cobalt `#193CB8`, independent lavender/mint/peach activity families, DM Sans interface type and Fraunces display role. `globals.css` owns shared values and semantic Tailwind integration. Landing chapter modules, composition, font declarations, GSAP choreography and WebGL/fallback presentation remain feature-local. Reuse shared Button variants, navigation, brand and language controls through composition.
+- **Rationale / alternatives:** Promote the existing values rather than silently recolouring the landing or maintaining competing token systems. Unique editorial scenes remain explicit rather than generic factories.
+- **Consequences:** Only the landing composition is finalized. Authentication, Student, Practice and Lecturer migration remains pending; global colour changes on those surfaces are accepted, functional/accessibility regressions are not. Keep exactly two local orbs, existing pointer behaviour and independent closing idle state. The project lead explicitly retains the local baseline without a user pause button; automatic offscreen/hidden-tab pause, reduced motion, WebGL fallback and bundle isolation remain required. No microphone, live AI or academic change is authorized. WebP artwork provenance and redistribution rights remain OPEN.
+- **References:** [DESIGN.md](DESIGN.md), [ASSET_REGISTER.md](ASSET_REGISTER.md), [CODING_STANDARDS.md](CODING_STANDARDS.md), `src/app/globals.css`, `src/features/landing/`.
+- **Supersedes / superseded by:** Supersedes ADR-011/034's historical palette pins and landing-only shared-token/display-role restriction; supersedes ADR-033–035's user pause-button requirement. Preserves light-only non-landing surfaces, section-local night environments, ADR-035 placement and ADR-033 heavy dependency isolation. Historical entries remain unchanged.
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.

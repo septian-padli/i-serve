@@ -5,9 +5,6 @@ const ID_HERO = 'Melampaui sekadar menu.';
 
 export async function switchToIndonesian(page: Page): Promise<void> {
   await page.goto('/?locale=id');
-  await expect(
-    page.getByRole('link', { name: 'Bahasa Indonesia', exact: true }).first(),
-  ).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
 }
 
@@ -51,7 +48,12 @@ test.describe('public landing and infrastructure health', () => {
   test('switches interface copy to Indonesian without changing routes', async ({
     page,
   }) => {
-    await switchToIndonesian(page);
+    await page.goto('/');
+    await page.getByRole('combobox').click();
+    await page
+      .getByRole('option', { name: 'Bahasa Indonesia', exact: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
 
     const main = page.getByRole('main');
     await expect(
@@ -62,110 +64,68 @@ test.describe('public landing and infrastructure health', () => {
     ).toHaveAttribute('href', /\/register/);
   });
 
-  test('supports the three activity previews, pause control and keyboard navigation', async ({
+  test('keeps preview controls, anchors and footer destinations functional', async ({
     page,
   }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    // Pause / resume ambient motion toggle
-    const pauseButton = page.getByRole('button', {
-      name: 'Pause motion',
-      exact: true,
-    });
-    await expect(pauseButton).toHaveAttribute('aria-pressed', 'false');
-    await pauseButton.click();
-    await expect(
-      page.getByRole('button', { name: 'Resume motion', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.landing-root')).toHaveAttribute(
-      'data-motion-paused',
-      'true',
-    );
-    await page
-      .getByRole('button', { name: 'Resume motion', exact: true })
-      .click();
-
-    // Chapter 02 voice-state control drives the orb state label
-    const enterScene = page.locator('[data-scene="enter"]');
-    const speakingChip = enterScene.getByRole('button', {
-      name: 'Speaking',
-      exact: true,
-    });
-    await speakingChip.scrollIntoViewIfNeeded();
-    await speakingChip.click();
-    await expect(speakingChip).toHaveAttribute('aria-pressed', 'true');
-    await expect(enterScene.locator('[data-orb-state]')).toHaveAttribute(
-      'data-orb-state',
-      'speaking',
-    );
-
-    // Conversation voice-state controls
     const conversation = page.locator('[data-scene="conversation"]');
-    const listenButton = conversation.getByRole('button', {
-      name: 'Listening',
-      exact: true,
-    });
-    await listenButton.click();
-    await expect(listenButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(conversation.getByText(/gathers inward/)).toBeVisible();
+    for (const state of ['Ready', 'Listening', 'Processing', 'Speaking']) {
+      const control = conversation.getByRole('button', {
+        name: state,
+        exact: true,
+      });
+      await control.click();
+      await expect(control).toHaveAttribute('aria-pressed', 'true');
+      await expect(conversation.locator('.landing-wave')).toHaveAttribute(
+        'data-active',
+        state === 'Ready' ? 'idle' : state.toLowerCase(),
+      );
+    }
 
-    // Five-question activity tabs
     const activity = page.locator('[data-scene="activity"]');
-    const activityTab = activity.getByRole('tab', { name: /03/ });
-    await activityTab.click();
-    await expect(activityTab).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      activity.getByText(/Two guests ordered the grilled salmon/),
-    ).toBeVisible();
+    const questions = activity.getByRole('tab');
+    for (let index = 0; index < 5; index += 1) {
+      await questions.nth(index).click();
+      await expect(questions.nth(index)).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(activity.getByRole('tabpanel')).toHaveAttribute(
+        'aria-labelledby',
+        (await questions.nth(index).getAttribute('id')) as string,
+      );
+      await expect(
+        activity.locator('.landing-activity__prompt'),
+      ).not.toBeEmpty();
+    }
+    await questions.first().focus();
+    await page.keyboard.press('End');
+    await expect(questions.last()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Home');
+    await expect(questions.first()).toHaveAttribute('aria-selected', 'true');
 
-    // Vocab Focus tier switching
     const vocab = page.locator('[data-scene="vocab"]');
-    const sentenceTab = vocab.getByRole('tab', {
-      name: 'Sentence',
-      exact: true,
-    });
-    await sentenceTab.click();
-    await expect(sentenceTab).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      vocab.getByText(
-        'May I confirm your dietary preferences before I place the order?',
-      ),
-    ).toBeVisible();
+    const references = new Set<string>();
+    for (const tab of await vocab.getByRole('tab').all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(vocab.getByRole('tabpanel')).toHaveAttribute(
+        'aria-labelledby',
+        (await tab.getAttribute('id')) as string,
+      );
+      references.add(await vocab.locator('.landing-vocab__word').innerText());
+    }
+    expect(references.size).toBe(3);
 
-    expect(errors).toEqual([]);
-  });
-
-  test('pausing motion actually freezes scroll-linked decoration', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-
-    const parallax = page.locator('[data-scene="vocab"] [data-parallax]');
-    await parallax.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(900);
-
-    const root = page.locator('.landing-root');
-    await page
-      .getByRole('button', { name: 'Pause motion', exact: true })
-      .click();
-    await expect(root).toHaveAttribute('data-motion-paused', 'true');
-    await page.waitForTimeout(500);
-
-    const before = await parallax.evaluate(
-      (element) => getComputedStyle(element).transform,
-    );
-
-    await page.evaluate(() => window.scrollBy(0, 260));
-    await page.waitForTimeout(600);
-
-    const after = await parallax.evaluate(
-      (element) => getComputedStyle(element).transform,
-    );
-    expect(after).toBe(before);
+    for (const link of await page.locator('.landing-footer a').all()) {
+      const href = await link.getAttribute('href');
+      expect(href).toMatch(/^#scene-/);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.locator(href as string)).toBeInViewport();
+    }
   });
 
   test('slow upward scroll restores the light environment cleanly', async ({
@@ -180,6 +140,10 @@ test.describe('public landing and infrastructure health', () => {
     await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
     await page.waitForTimeout(600);
     await expect(root).toHaveAttribute('data-theme-polarity', 'dark');
+    await expect(page.getByRole('combobox')).toHaveCSS(
+      'color',
+      'rgb(248, 242, 232)',
+    );
 
     // Reverse scrolling back to a light chapter
     await page.locator('[data-scene="conversation"]').scrollIntoViewIfNeeded();
@@ -199,6 +163,10 @@ test.describe('public landing and infrastructure health', () => {
     await page.waitForTimeout(700);
     await expect(root).toHaveAttribute('data-theme-polarity', 'light');
     await expect(root).toHaveAttribute('data-active-chapter', 'arrival');
+    await expect(page.getByRole('combobox')).toHaveCSS(
+      'color',
+      'rgb(33, 23, 48)',
+    );
   });
 
   test('honors reduced motion and WebGL fallback without broken layout', async ({
@@ -230,9 +198,6 @@ test.describe('public landing and infrastructure health', () => {
     await expect(page.locator('.landing-fallback__body')).toHaveCount(2);
     await expect(page.locator('[data-orb-section]')).toHaveCount(2);
     await expect(page.locator('[data-orb-section] canvas')).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Pause motion', exact: true }),
-    ).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

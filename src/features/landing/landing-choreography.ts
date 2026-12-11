@@ -82,8 +82,14 @@ function createStaticObservation({
 export function createLandingChoreography(
   options: LandingChoreographyOptions,
 ): LandingChoreography {
-  const { root, reducedMotion, paused, playIntro, setPolarity, onActiveChapter } =
-    options;
+  const {
+    root,
+    reducedMotion,
+    paused,
+    playIntro,
+    setPolarity,
+    onActiveChapter,
+  } = options;
 
   if (reducedMotion || paused) {
     return createStaticObservation({ root, setPolarity, onActiveChapter });

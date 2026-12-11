@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { getLandingCopy } from './landing-copy';
 import { LandingPage } from './landing-page';
 import {
@@ -43,14 +44,24 @@ describe('landing copy and localization invariants', () => {
   });
 
   test('renders semantic English and Indonesian landing HTML without blocking on WebGL', () => {
+    const routerStub = {
+      push: () => {},
+      replace: () => {},
+      refresh: () => {},
+      back: () => {},
+      forward: () => {},
+      prefetch: () => {},
+    } as never;
     const enMarkup = renderToStaticMarkup(
-      <LandingPage
-        locale="en"
-        loginHref="/login?locale=en"
-        registerHref="/register?locale=en"
-        enHref="/?locale=en"
-        idHref="/?locale=id"
-      />,
+      <AppRouterContext.Provider value={routerStub}>
+        <LandingPage
+          locale="en"
+          loginHref="/login?locale=en"
+          registerHref="/register?locale=en"
+          enHref="/?locale=en"
+          idHref="/?locale=id"
+        />
+      </AppRouterContext.Provider>,
     );
     expect(enMarkup).toContain('Go beyond');
     expect(enMarkup).toContain('the menu.');
@@ -87,13 +98,15 @@ describe('landing copy and localization invariants', () => {
     }
 
     const idMarkup = renderToStaticMarkup(
-      <LandingPage
-        locale="id"
-        loginHref="/login?locale=id"
-        registerHref="/register?locale=id"
-        enHref="/?locale=en"
-        idHref="/?locale=id"
-      />,
+      <AppRouterContext.Provider value={routerStub}>
+        <LandingPage
+          locale="id"
+          loginHref="/login?locale=id"
+          registerHref="/register?locale=id"
+          enHref="/?locale=en"
+          idHref="/?locale=id"
+        />
+      </AppRouterContext.Provider>,
     );
     expect(idMarkup).toContain('lang="id"');
     expect(idMarkup).toContain('Melampaui');

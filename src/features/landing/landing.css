@@ -1,3 +1,5 @@
+@import './orb.css';
+
 /*
  * Landing-only visual system (`/`).
  *
@@ -39,91 +41,34 @@
 }
 
 /*
- * Every token here is scoped to `.landing-root`. Authentication, Student and
- * Lecturer routes keep the application's light-only palette in globals.css.
- * Values are the implementation baseline of DESIGN.md v2.0, not global tokens.
+ * The landing consumes the authoritative editorial palette from
+ * src/app/globals.css (ADR-036) and aliases shared semantic tokens here so
+ * Button, BrandMark and LanguageSwitcher keep their landing appearance.
  */
 
 .landing-root {
-  /* Warm editorial paper */
-  --paper: #faf4e9;
-  --paper-deep: #f2e7d6;
-  --paper-white: #fffdf8;
-
-  /* Ink */
-  --ink: #211730;
-  --ink-soft: #443a52;
-  --ink-muted: #5c5169;
-
-  /* Brand */
-  --fuchsia: #a800b7;
-  --fuchsia-deep: #8a0194;
-  --fuchsia-wash: #fbe6f3;
-  --cobalt: #193cb8;
-  --cobalt-wash: #e5ecfb;
-
-  /* Activity environments */
-  --lavender: #e9dcfb;
-  --lavender-soft: #f4ecfe;
-  --lavender-ink: #3b2364;
-  --mint: #dcf2e6;
-  --mint-soft: #edf9f2;
-  --mint-ink: #14503f;
-  --peach: #ffe3c2;
-  --peach-soft: #fff0dc;
-  --peach-ink: #5c340f;
-
-  /* Focused night environment */
-  --night: #16101f;
-  --night-raised: #221830;
-  --night-ink: #f8f2e8;
-  --night-muted: #c7bad8;
-  --night-line: rgba(248, 242, 232, 0.16);
-
-  /* Structural */
-  --line: rgba(33, 23, 48, 0.14);
-  --line-strong: rgba(33, 23, 48, 0.34);
-  --radius-band: clamp(2rem, 4.6vw, 4.5rem);
-  --shadow-soft: 0 22px 60px -30px rgba(33, 23, 48, 0.35);
-  --shadow-float: 0 30px 80px -40px rgba(33, 23, 48, 0.5);
-
-  /* Shared primitives (Button, BrandMark, LanguageSwitcher) inherit these
-     landing-scoped aliases; the rest of the application is untouched. */
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --card: var(--paper-white);
-  --card-foreground: var(--ink);
-  --primary: var(--fuchsia);
-  --primary-hover: var(--fuchsia-deep);
-  --primary-foreground: #ffffff;
-  --primary-subtle: var(--fuchsia-wash);
-  --secondary: var(--cobalt);
-  --secondary-foreground: #ffffff;
-  --secondary-hover: #142f8f;
+  --editorial-display-font:
+    'Fraunces Landing', Georgia, 'Times New Roman', serif;
+  --font-display: var(--editorial-display-font);
   --muted: rgba(33, 23, 48, 0.07);
-  --muted-foreground: var(--ink-muted);
-  --accent: var(--fuchsia-wash);
-  --accent-foreground: var(--fuchsia-deep);
-  --border: var(--line);
   --input: var(--line-strong);
-  --ring: var(--fuchsia);
 
   position: relative;
   min-height: 100dvh;
   overflow-x: clip;
   background-color: var(--paper);
   color: var(--ink);
-  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 .landing-root ::selection {
-  background: var(--fuchsia);
+  background: var(--brand-fuchsia);
   color: #fff;
 }
 
 .landing-root :focus-visible {
-  outline: 2px solid var(--fuchsia);
+  outline: 2px solid var(--brand-fuchsia);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -181,7 +126,7 @@
 /* ---------- Type ---------- */
 
 .landing-display {
-  font-family: 'Fraunces Landing', Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-weight: 480;
   font-variation-settings:
     'SOFT' 55,
@@ -200,12 +145,12 @@
     'SOFT' 90,
     'WONK' 1,
     'opsz' 120;
-  color: var(--fuchsia);
+  color: var(--brand-fuchsia);
   letter-spacing: -0.04em;
 }
 
 .landing-h2 {
-  font-family: 'Fraunces Landing', Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-weight: 480;
   font-variation-settings:
     'SOFT' 45,
@@ -228,7 +173,7 @@
 }
 
 .landing-h3 {
-  font-family: 'Fraunces Landing', Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-weight: 520;
   font-size: clamp(1.6rem, 2.4vw, 2.2rem);
   line-height: 1.02;
@@ -251,7 +196,7 @@
 }
 
 .landing-num {
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variant-numeric: lining-nums tabular-nums;
   font-variation-settings:
     'SOFT' 0,
@@ -289,6 +234,7 @@
   --muted: rgba(248, 242, 232, 0.12);
   --border: var(--night-line);
   --input: rgba(248, 242, 232, 0.45);
+  --editorial-button-border: var(--input);
   /* Fuchsia on night paper is 2.97:1; the nav's active underline and label
      need the light tint to stay legible on the dark header. */
   --primary: #f0abfc;
@@ -341,15 +287,15 @@
   --muted-foreground: var(--ink-muted);
   --border: var(--line);
   --input: var(--line-strong);
-  --primary: var(--fuchsia);
-  --ring: var(--fuchsia);
+  --primary: var(--brand-fuchsia);
+  --ring: var(--brand-fuchsia);
   /* Shared nav drawer (ResponsiveNav) reads the sidebar token family; the
      landing header aliases it to the editorial palette instead of the
      Lecturer sidebar's white/fuchsia defaults. */
   --sidebar-foreground: var(--ink-soft);
-  --sidebar-accent: var(--fuchsia-wash);
-  --sidebar-accent-foreground: var(--fuchsia-deep);
-  --sidebar-ring: var(--fuchsia);
+  --sidebar-accent: var(--brand-fuchsia-wash);
+  --sidebar-accent-foreground: var(--brand-fuchsia-deep);
+  --sidebar-ring: var(--brand-fuchsia);
   color: var(--ink);
   border-top: 1px solid var(--line);
   background: var(--paper-white);
@@ -358,47 +304,8 @@
 
 /* ---------- Buttons ---------- */
 
-.landing-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  min-height: 3rem;
-  padding: 0.7rem 1.4rem;
-  border-radius: 999px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: -0.006em;
-  white-space: nowrap;
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    border-color 180ms ease,
-    transform 180ms ease;
-}
-
-.landing-cta--primary {
-  background: var(--fuchsia);
-  color: #fff;
-  box-shadow: 0 14px 30px -18px rgba(168, 0, 183, 0.85);
-}
-
-.landing-cta--primary:hover {
-  background: var(--fuchsia-deep);
-}
-
-.landing-cta--ghost {
-  border: 1px solid var(--line-strong);
-  color: inherit;
-  background: transparent;
-}
-
-.landing-cta--ghost:hover {
-  background: color-mix(in srgb, currentColor 7%, transparent);
-}
-
-.landing-night .landing-cta--ghost {
-  border-color: var(--night-line);
+.landing-night {
+  --editorial-button-border: var(--night-line);
 }
 
 /* The magnetic wrapper moves an inner span only; the link keeps its hit area. */
@@ -539,7 +446,7 @@
   left: auto;
   max-width: 17rem;
   border-radius: 1.15rem 1.15rem 0.25rem 1.15rem;
-  background: var(--fuchsia-wash);
+  background: var(--brand-fuchsia-wash);
   transform: rotate(-1.2deg);
 }
 
@@ -550,7 +457,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--fuchsia-deep);
+  color: var(--brand-fuchsia-deep);
 }
 
 /* ---------- Chapter 02 - the pass ---------- */
@@ -569,7 +476,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.1em;
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 40,
     'WONK' 1,
@@ -645,8 +552,8 @@
 /* ---------- Conversation ---------- */
 
 .landing-conversation {
-  background: var(--lavender);
-  color: var(--lavender-ink);
+  background: var(--activity-lavender);
+  color: var(--activity-lavender-ink);
 }
 
 .landing-conversation .landing-h2 {
@@ -662,11 +569,11 @@
 }
 
 .landing-conversation .landing-note {
-  color: color-mix(in srgb, var(--lavender-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 72%, transparent);
 }
 
 .landing-conversation .landing-lead {
-  color: color-mix(in srgb, var(--lavender-ink) 88%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 88%, transparent);
 }
 
 .landing-night .landing-lead {
@@ -690,7 +597,7 @@
   position: relative;
   padding-left: clamp(1rem, 3vw, 2.5rem);
   border-left: 2px solid
-    color-mix(in srgb, var(--lavender-ink) 26%, transparent);
+    color-mix(in srgb, var(--activity-lavender-ink) 26%, transparent);
 }
 
 .landing-quote__label {
@@ -701,12 +608,12 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--lavender-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 72%, transparent);
 }
 
 .landing-quote__text {
   margin-top: 0.7rem;
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 60,
     'WONK' 0,
@@ -720,11 +627,11 @@
 
 .landing-quote--reply {
   margin-left: clamp(0rem, 10vw, 9rem);
-  border-left-color: var(--fuchsia);
+  border-left-color: var(--brand-fuchsia);
 }
 
 .landing-quote--reply .landing-quote__label {
-  color: var(--fuchsia-deep);
+  color: var(--brand-fuchsia-deep);
 }
 
 .landing-state-control {
@@ -740,10 +647,11 @@
   min-height: 2.75rem;
   padding: 0.45rem 0.95rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--lavender-ink) 26%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--activity-lavender-ink) 26%, transparent);
   font-size: 0.8rem;
   font-weight: 600;
-  color: color-mix(in srgb, var(--lavender-ink) 80%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 80%, transparent);
   transition:
     background-color 180ms ease,
     color 180ms ease,
@@ -751,8 +659,8 @@
 }
 
 .landing-state-chip[aria-pressed='true'] {
-  background: var(--lavender-ink);
-  border-color: var(--lavender-ink);
+  background: var(--activity-lavender-ink);
+  border-color: var(--activity-lavender-ink);
   color: #fff;
 }
 
@@ -775,7 +683,8 @@
   flex-direction: column;
   gap: 0.9rem;
   padding-top: 1.4rem;
-  border-top: 1px solid color-mix(in srgb, var(--lavender-ink) 18%, transparent);
+  border-top: 1px solid
+    color-mix(in srgb, var(--activity-lavender-ink) 18%, transparent);
 }
 
 .landing-objectives li {
@@ -783,7 +692,7 @@
   gap: 0.7rem;
   font-size: 0.95rem;
   line-height: 1.5;
-  color: color-mix(in srgb, var(--lavender-ink) 92%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 92%, transparent);
 }
 
 .landing-objectives svg {
@@ -796,7 +705,8 @@
   flex-direction: column;
   gap: 0.9rem;
   padding-top: 1.4rem;
-  border-top: 1px solid color-mix(in srgb, var(--lavender-ink) 18%, transparent);
+  border-top: 1px solid
+    color-mix(in srgb, var(--activity-lavender-ink) 18%, transparent);
 }
 
 .landing-turnflow ol {
@@ -822,7 +732,7 @@
   top: 1.6rem;
   bottom: 0.15rem;
   width: 1px;
-  background: color-mix(in srgb, var(--lavender-ink) 24%, transparent);
+  background: color-mix(in srgb, var(--activity-lavender-ink) 24%, transparent);
 }
 
 .landing-turnflow__num {
@@ -833,10 +743,11 @@
   width: 1.45rem;
   height: 1.45rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--lavender-ink) 32%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--activity-lavender-ink) 32%, transparent);
   font-size: 0.68rem;
   font-weight: 700;
-  color: color-mix(in srgb, var(--lavender-ink) 85%, transparent);
+  color: color-mix(in srgb, var(--activity-lavender-ink) 85%, transparent);
 }
 
 .landing-wave {
@@ -857,17 +768,17 @@
 }
 
 .landing-wave[data-active='speaking'] span {
-  background: var(--fuchsia);
+  background: var(--brand-fuchsia);
   opacity: 0.95;
 }
 
 .landing-wave[data-active='listening'] span {
-  background: var(--cobalt);
+  background: var(--brand-cobalt);
   opacity: 0.85;
 }
 
 .landing-wave[data-active='processing'] span {
-  background: color-mix(in srgb, var(--lavender-ink) 70%, transparent);
+  background: color-mix(in srgb, var(--activity-lavender-ink) 70%, transparent);
 }
 
 /* ---------- Activity ---------- */
@@ -898,7 +809,7 @@
 
 .landing-activity__tab[aria-selected='true'] {
   opacity: 1;
-  border-bottom-color: var(--fuchsia);
+  border-bottom-color: var(--brand-fuchsia);
 }
 
 .landing-activity__tab:hover,
@@ -907,7 +818,7 @@
 }
 
 .landing-activity__num {
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 0,
     'WONK' 0,
@@ -919,7 +830,7 @@
 }
 
 .landing-activity__tab[aria-selected='true'] .landing-activity__num {
-  color: var(--fuchsia);
+  color: var(--brand-fuchsia);
 }
 
 .landing-activity__focus {
@@ -934,16 +845,17 @@
   position: relative;
   margin-top: clamp(1.75rem, 4vw, 3rem);
   padding: clamp(1.5rem, 3.4vw, 3rem);
-  background: var(--mint);
+  background: var(--activity-mint);
   border-radius: clamp(1.2rem, 2.4vw, 2rem);
-  color: var(--mint-ink);
+  color: var(--activity-mint-ink);
 }
 
 .landing-activity__panel::before {
   content: '';
   position: absolute;
   inset: 0.65rem;
-  border: 1px dashed color-mix(in srgb, var(--mint-ink) 24%, transparent);
+  border: 1px dashed
+    color-mix(in srgb, var(--activity-mint-ink) 24%, transparent);
   border-radius: calc(clamp(1.2rem, 2.4vw, 2rem) - 0.5rem);
   pointer-events: none;
 }
@@ -960,7 +872,8 @@
   flex-direction: column;
   gap: 0.9rem;
   padding-top: 1.25rem;
-  border-top: 1px solid color-mix(in srgb, var(--mint-ink) 28%, transparent);
+  border-top: 1px solid
+    color-mix(in srgb, var(--activity-mint-ink) 28%, transparent);
 }
 
 .landing-activity__dots {
@@ -972,16 +885,16 @@
   width: 1.6rem;
   height: 0.28rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--mint-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--activity-mint-ink) 22%, transparent);
 }
 
 .landing-activity__dots span[data-on='true'] {
-  background: var(--mint-ink);
+  background: var(--activity-mint-ink);
 }
 
 .landing-activity__prompt {
   position: relative;
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 50,
     'WONK' 1,
@@ -999,23 +912,23 @@
   position: relative;
   margin-inline: auto;
   width: min(100% - 2rem, 92rem);
-  background: var(--peach);
-  color: var(--peach-ink);
+  background: var(--activity-peach);
+  color: var(--activity-peach-ink);
   border-radius: var(--radius-band);
   padding: clamp(3rem, 7vw, 7rem) clamp(1.2rem, 5vw, 5rem);
   box-shadow: var(--shadow-soft);
 }
 
 .landing-vocab .landing-note {
-  color: color-mix(in srgb, var(--peach-ink) 70%, transparent);
+  color: color-mix(in srgb, var(--activity-peach-ink) 70%, transparent);
 }
 
 .landing-vocab .landing-lead {
-  color: color-mix(in srgb, var(--peach-ink) 85%, transparent);
+  color: color-mix(in srgb, var(--activity-peach-ink) 85%, transparent);
 }
 
 .landing-vocab__word {
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 70,
     'WONK' 1,
@@ -1040,18 +953,19 @@
   min-height: 2.75rem;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--peach-ink) 30%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--activity-peach-ink) 30%, transparent);
   font-size: 0.82rem;
   font-weight: 600;
-  color: color-mix(in srgb, var(--peach-ink) 80%, transparent);
+  color: color-mix(in srgb, var(--activity-peach-ink) 80%, transparent);
   transition:
     background-color 180ms ease,
     color 180ms ease;
 }
 
 .landing-vocab__tier[aria-selected='true'] {
-  background: var(--peach-ink);
-  color: var(--peach);
+  background: var(--activity-peach-ink);
+  color: var(--activity-peach);
 }
 
 /* ---------- Journey ---------- */
@@ -1115,14 +1029,14 @@
 }
 
 .landing-journey__step-num {
-  font-family: 'Fraunces Landing', Georgia, serif;
+  font-family: var(--font-display);
   font-variation-settings:
     'SOFT' 0,
     'WONK' 0,
     'opsz' 144;
   font-size: 1.05rem;
   letter-spacing: 0.02em;
-  color: var(--fuchsia-deep);
+  color: var(--brand-fuchsia-deep);
 }
 
 /* ---------- Roles ---------- */
@@ -1143,7 +1057,7 @@
 
 .landing-role--student {
   padding: clamp(1.6rem, 3.4vw, 3rem);
-  background: var(--fuchsia-wash);
+  background: var(--brand-fuchsia-wash);
   border-radius: var(--radius-band);
 }
 
@@ -1163,12 +1077,12 @@
 }
 
 .landing-role--student .landing-role__badge {
-  background: var(--fuchsia);
+  background: var(--brand-fuchsia);
   color: #fff;
 }
 
 .landing-role--lecturer .landing-role__badge {
-  background: var(--cobalt);
+  background: var(--brand-cobalt);
   color: #fff;
 }
 
@@ -1189,11 +1103,11 @@
 .landing-role li svg {
   flex: none;
   margin-top: 0.15rem;
-  color: var(--fuchsia-deep);
+  color: var(--brand-fuchsia-deep);
 }
 
 .landing-role--lecturer li svg {
-  color: var(--cobalt);
+  color: var(--brand-cobalt);
 }
 
 /* ---------- Closing ---------- */
@@ -1291,200 +1205,6 @@
   padding-block: 1.4rem;
   border-top: 1px solid var(--night-line);
   font-size: 0.72rem;
-}
-
-/* ---------- Section-local orb / fallback ---------- */
-
-.landing-orb-scene {
-  --orb-aura: rgba(168, 0, 183, 0.4);
-  --orb-aura-soft: rgba(37, 99, 235, 0.16);
-  position: relative;
-  isolation: isolate;
-  pointer-events: none;
-}
-
-.landing-orb-scene[data-orb-voice='listening'] {
-  --orb-aura: rgba(56, 189, 248, 0.3);
-  --orb-aura-soft: rgba(168, 0, 183, 0.16);
-}
-
-.landing-orb-scene[data-orb-voice='processing'] {
-  --orb-aura: rgba(129, 140, 248, 0.32);
-  --orb-aura-soft: rgba(34, 211, 238, 0.12);
-}
-
-.landing-orb-scene[data-orb-voice='speaking'] {
-  --orb-aura: rgba(217, 70, 239, 0.36);
-  --orb-aura-soft: rgba(251, 146, 60, 0.14);
-}
-
-.landing-orb-scene__halo {
-  position: absolute;
-  inset: -10%;
-  z-index: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 48%,
-    var(--orb-aura),
-    var(--orb-aura-soft) 42%,
-    transparent 68%
-  );
-  filter: blur(26px);
-}
-
-.landing-orb-scene__orbit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 0;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid rgba(240, 171, 252, 0.18);
-  transform-origin: center;
-}
-
-.landing-orb-scene__orbit--outer {
-  width: 110%;
-  transform: translate(-50%, -50%) rotate(-16deg) scaleY(0.34);
-}
-
-.landing-orb-scene__orbit--inner {
-  width: 88%;
-  border-color: rgba(125, 211, 252, 0.14);
-  transform: translate(-50%, -50%) rotate(18deg) scaleY(0.46);
-}
-
-.landing-orb-scene .landing-orb {
-  position: relative;
-  z-index: 1;
-}
-
-.landing-orb {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  isolation: isolate;
-  pointer-events: none;
-}
-
-/* Local pointer interaction is desktop-only and never blocks page controls. */
-.landing-orb--interactive {
-  pointer-events: auto;
-}
-
-.landing-orb--interactive canvas {
-  pointer-events: none;
-}
-
-@media (pointer: coarse) {
-  .landing-orb--interactive {
-    pointer-events: none;
-  }
-}
-
-.landing-root[data-motion-paused='true'] .landing-orb--interactive {
-  pointer-events: none;
-}
-
-.landing-orb__canvas {
-  position: absolute;
-  inset: 0;
-}
-
-.landing-fallback {
-  position: absolute;
-  inset: 13%;
-  z-index: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  transition: opacity 700ms ease;
-}
-
-.landing-fallback__body {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: radial-gradient(
-    circle at 32% 28%,
-    rgba(255, 246, 255, 0.96) 0%,
-    rgba(240, 171, 252, 0.72) 18%,
-    rgba(168, 0, 183, 0.78) 44%,
-    rgba(25, 60, 184, 0.82) 72%,
-    rgba(22, 16, 31, 0.9) 100%
-  );
-  box-shadow:
-    inset 0 0 60px rgba(255, 255, 255, 0.24),
-    0 30px 90px -30px rgba(168, 0, 183, 0.55);
-}
-
-.landing-fallback__vein {
-  position: absolute;
-  inset: 12%;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  opacity: 0.55;
-  transform: rotate(-18deg) scaleX(1.05);
-}
-
-.landing-fallback__ring {
-  position: absolute;
-  border-radius: 999px;
-  border: 1px solid rgba(168, 0, 183, 0.32);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .landing-root:not([data-motion-paused='true']) .landing-fallback__body {
-    animation: landing-breathe 14s ease-in-out infinite;
-  }
-  .landing-root:not([data-motion-paused='true']) .landing-fallback__ring {
-    animation: landing-orbit 45s linear infinite;
-  }
-  .landing-root:not([data-motion-paused='true'])
-    .landing-fallback__ring--reverse {
-    animation-direction: reverse;
-    animation-duration: 60s;
-  }
-  .landing-root:not([data-motion-paused='true']) .landing-wave span {
-    animation: landing-wave 2.2s ease-in-out infinite;
-  }
-  .landing-orb[data-orb-paused='true'] .landing-fallback__body,
-  .landing-orb[data-orb-paused='true'] .landing-fallback__ring {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes landing-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    border-radius: 48% 52% 55% 45% / 52% 46% 54% 48%;
-  }
-  50% {
-    transform: scale(1.015);
-    border-radius: 52% 48% 47% 53% / 47% 53% 47% 53%;
-  }
-}
-
-@keyframes landing-orbit {
-  from {
-    transform: rotate(0deg) scale(1);
-  }
-  to {
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-@keyframes landing-wave {
-  0%,
-  100% {
-    transform: scaleY(0.46);
-  }
-  50% {
-    transform: scaleY(1);
-  }
 }
 
 /* ---------- Responsive composition ---------- */
@@ -1623,11 +1343,6 @@
   .landing-conversation__voice {
     flex: 1;
     gap: 0.6rem;
-    padding: 1.2rem 1.3rem 1.1rem;
-    border: 1px solid
-      color-mix(in srgb, var(--lavender-ink) 20%, transparent);
-    border-radius: 1rem;
-    background: color-mix(in srgb, #fff 38%, transparent);
   }
   .landing-conversation__voice .landing-wave {
     height: 5.5rem;
@@ -1658,7 +1373,8 @@
     padding-top: 0;
     padding-left: 1.4rem;
     border-top: 0;
-    border-left: 1px solid color-mix(in srgb, var(--mint-ink) 28%, transparent);
+    border-left: 1px solid
+      color-mix(in srgb, var(--activity-mint-ink) 28%, transparent);
   }
   .landing-vocab__word {
     font-size: clamp(2.6rem, 8.2vw, 5.4rem);
@@ -1710,7 +1426,8 @@
     padding-top: 0;
     padding-left: 1.4rem;
     border-top: 0;
-    border-left: 1px solid color-mix(in srgb, var(--mint-ink) 28%, transparent);
+    border-left: 1px solid
+      color-mix(in srgb, var(--activity-mint-ink) 28%, transparent);
   }
   .landing-journey__steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1728,11 +1445,6 @@
   .landing-conversation__voice {
     flex: 1;
     gap: 0.6rem;
-    padding: 1.4rem 1.5rem 1.2rem;
-    border: 1px solid
-      color-mix(in srgb, var(--lavender-ink) 20%, transparent);
-    border-radius: 1rem;
-    background: color-mix(in srgb, #fff 38%, transparent);
   }
   .landing-conversation__voice .landing-wave {
     height: 7rem;

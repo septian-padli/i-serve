@@ -19,8 +19,10 @@ Define the application structure, runtime boundaries, integration patterns and i
 | Framework | Full-stack Next.js; App Router implementation direction | INTERNAL / PROPOSED router detail |
 | Authentication | Self-hosted Better Auth | INTERNAL |
 | Infrastructure | Cloudflare domain/DNS, one VPS, Cloudflare R2 | INTERNAL |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visual components only; approved Playful Immersive Learning landing baseline (ADR-034); landing-only Fraunces display face; scoped `gsap@3.15.1`, `three@0.187.0`, `@react-three/fiber@9.8.2` isolated to public `/` (`src/features/landing/`, ADR-033) | INTERNAL |
+| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans; selected ElevenLabs UI visuals. Application-wide editorial tokens and Fraunces display role finalized from the landing (ADR-036); other surface compositions remain unmigrated. Fraunces declarations and `gsap@3.15.1`, `three@0.187.0`, `@react-three/fiber@9.8.2` remain isolated to `/` (`src/features/landing/`, ADR-033/035). | INTERNAL |
 | AI | Gemini Live, LLM, TTS and Azure Speech; see AI Architecture | INTERNAL / OPEN model, SDK and academic details |
+
+Frontend foundations live in `src/app/globals.css` and shared components. Landing chapter modules live in `src/features/landing/sections/`; `landing.css` owns composition, font loading and local night environments; `orb.css` owns procedural fallback/presentation. Exactly two local orbs initialize near the viewport and pause offscreen or in hidden tabs. No persistent stage, microphone capture or live provider integration is introduced.
 
 The following register records all 26 system architecture answers from 2026-12-08. INTERNAL denotes a selected technology or direction, not a successful integration test. Conditional choices are not unconditional dependencies.
 

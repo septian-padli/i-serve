@@ -18,7 +18,7 @@ The application provides contextual speaking practice, rubric-based assessment, 
 | M05 Vocab Focus & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
 | M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and authorized CSV export. |
 
-Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. The shared application UI is light-only; the public landing `/` additionally uses the approved Playful Immersive Learning experimental editorial direction. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md) for authoritative scope and visual specifications.
+Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). Shared tokens adopt that foundation; Authentication, Student, Practice and Lecturer compositions have not migrated. Night environments remain landing-local. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
 
 ## 2. User Roles
 
@@ -36,7 +36,7 @@ The first Lecturer is provisioned through a restricted bootstrap. Invited Lectur
 | Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (41 tables). |
 | Authentication | Self-hosted Better Auth (`/api/auth/*`). |
 | API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway. |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Zustand, React Hook Form, Tiptap. Landing only: Fraunces, `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |
+| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Landing-only loading: Fraunces fonts, `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |
 | AI providers | Gemini Live/LLM/TTS and Azure Speech, behind server-side adapters and deterministic scoring. |
 | Storage / operations | Cloudflare R2, Pino, Docker Compose on a single VPS, GitHub Actions. |
 

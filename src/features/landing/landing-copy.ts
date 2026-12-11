@@ -9,8 +9,6 @@ export interface LandingCopy {
     menuLabel: string;
     menuCloseLabel: string;
     menuTitle: string;
-    pauseMotion: string;
-    resumeMotion: string;
     sceneLinks: {
       practice: string;
       journey: string;
@@ -158,8 +156,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Open menu',
       menuCloseLabel: 'Close menu',
       menuTitle: 'Menu',
-      pauseMotion: 'Pause motion',
-      resumeMotion: 'Resume motion',
       sceneLinks: {
         practice: 'The practice',
         journey: 'The route',
@@ -442,8 +438,6 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Buka menu',
       menuCloseLabel: 'Tutup menu',
       menuTitle: 'Menu',
-      pauseMotion: 'Jeda animasi',
-      resumeMotion: 'Lanjutkan animasi',
       sceneLinks: {
         practice: 'Latihannya',
         journey: 'Alurnya',

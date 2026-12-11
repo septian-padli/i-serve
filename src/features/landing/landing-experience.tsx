@@ -1,8 +1,9 @@
 'use client';
 
-import * as React from 'react';
 import Link from 'next/link';
-import { Menu, Pause, Play, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import * as React from 'react';
+import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -10,6 +11,7 @@ import { BrandMark } from '@/components/layout/brand-mark';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { SkipLink } from '@/components/layout/skip-link';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
+import { Button } from '@/components/ui/button';
 import { getLandingCopy } from './landing-copy';
 import type { OrbVoiceState } from './orb-director';
 import {
@@ -26,7 +28,7 @@ import {
   LandingFooter,
   RolesSection,
   VocabSection,
-} from './landing-sections';
+} from './sections';
 import './landing.css';
 
 export interface LandingExperienceProps {
@@ -63,6 +65,7 @@ export function LandingExperience({
   className,
 }: LandingExperienceProps) {
   const copy = getLandingCopy(locale);
+  const router = useRouter();
   const uiCopy = getUiCopy(locale);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -82,7 +85,6 @@ export function LandingExperience({
       ? 'conversation'
       : activeScene
   }`;
-  const [isUserPaused, setIsUserPaused] = React.useState(false);
   const [enterOrbState, setEnterOrbState] =
     React.useState<Exclude<OrbVoiceState, 'transition'>>('listening');
   const [conversationState, setConversationState] =
@@ -97,8 +99,8 @@ export function LandingExperience({
     const controller = createLandingChoreography({
       root,
       reducedMotion,
-      paused: isUserPaused,
-      playIntro: !introPlayedRef.current && !isUserPaused,
+      paused: false,
+      playIntro: !introPlayedRef.current,
       setPolarity: setThemePolarity,
       onActiveChapter: setActiveScene,
     });
@@ -131,7 +133,7 @@ export function LandingExperience({
       for (const timer of timers) window.clearTimeout(timer);
       controller.destroy();
     };
-  }, [locale, reducedMotion, isUserPaused]);
+  }, [locale, reducedMotion]);
 
   const handleSelectEnterOrb = React.useCallback(
     (nextState: Exclude<OrbVoiceState, 'transition'>) => {
@@ -195,7 +197,7 @@ export function LandingExperience({
       ref={rootRef}
       lang={locale}
       data-theme-polarity={themePolarity}
-      data-motion-paused={isUserPaused || reducedMotion ? 'true' : 'false'}
+      data-motion-paused={reducedMotion ? 'true' : 'false'}
       className={cn('landing-root flex flex-col', className)}
     >
       <SkipLink label={copy.nav.skipToContent} />
@@ -223,53 +225,35 @@ export function LandingExperience({
             aria-label={copy.nav.primaryNavLabel}
             className="flex items-center gap-1.5"
           >
-            {!reducedMotion ? (
-              <button
-                type="button"
-                aria-pressed={isUserPaused}
-                aria-label={
-                  isUserPaused ? copy.nav.resumeMotion : copy.nav.pauseMotion
-                }
-                title={
-                  isUserPaused ? copy.nav.resumeMotion : copy.nav.pauseMotion
-                }
-                onClick={() => setIsUserPaused((prev) => !prev)}
-                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] text-current transition-colors hover:border-[var(--line-strong)]"
-              >
-                {isUserPaused ? (
-                  <Play aria-hidden="true" className="size-4" />
-                ) : (
-                  <Pause aria-hidden="true" className="size-4" />
-                )}
-                <span className="sr-only">
-                  {isUserPaused ? copy.nav.resumeMotion : copy.nav.pauseMotion}
-                </span>
-              </button>
-            ) : null}
-
-            <span className="hidden sm:block">
+            <div className="hidden sm:block">
               <LanguageSwitcher
+                variant="dropdown"
                 locale={locale}
-                localeHrefBuilder={(next) => (next === 'id' ? idHref : enHref)}
+                onLocaleChange={(next) =>
+                  router.push(next === 'id' ? idHref : enHref)
+                }
+                className="w-auto gap-1.5 rounded-full border-transparent bg-transparent px-2.5 text-[0.82rem] font-semibold text-foreground shadow-none hover:bg-muted"
               />
-            </span>
-
+            </div>
             <span className="hidden md:block">
-              <Link
-                href={loginHref}
-                className="landing-nav-link whitespace-nowrap px-2"
-              >
-                {uiCopy.actions.signIn}
-              </Link>
+              <Button asChild variant="editorialOutline" size="editorial">
+                <Link
+                  href={loginHref}
+                  className="min-h-9 whitespace-nowrap px-4 text-[0.82rem]"
+                >
+                  {uiCopy.actions.signIn}
+                </Link>
+              </Button>
             </span>
-
             <span className="hidden sm:block">
-              <Link
-                href={registerHref}
-                className="landing-cta landing-cta--primary min-h-11 whitespace-nowrap px-4 text-[0.82rem]"
-              >
-                {uiCopy.actions.register}
-              </Link>
+              <Button asChild variant="editorial" size="editorial">
+                <Link
+                  href={registerHref}
+                  className="min-h-9 whitespace-nowrap px-4 text-[0.82rem]"
+                >
+                  {uiCopy.actions.register}
+                </Link>
+              </Button>
             </span>
 
             <details
@@ -321,13 +305,15 @@ export function LandingExperience({
                 >
                   {uiCopy.actions.signIn}
                 </Link>
-                <Link
-                  href={registerHref}
-                  onClick={closeMenu}
-                  className="landing-cta landing-cta--primary mt-2"
-                >
-                  {uiCopy.actions.register}
-                </Link>
+                <Button asChild variant="editorial" size="editorial">
+                  <Link
+                    href={registerHref}
+                    onClick={closeMenu}
+                    className="mt-2"
+                  >
+                    {uiCopy.actions.register}
+                  </Link>
+                </Button>
               </div>
             </details>
           </nav>
@@ -344,7 +330,7 @@ export function LandingExperience({
           copy={copy}
           activeState={enterOrbState}
           onSelectState={handleSelectEnterOrb}
-          isPaused={isUserPaused}
+          isPaused={false}
           reducedMotion={reducedMotion}
         />
         <ConversationSection
@@ -364,7 +350,7 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
-          isPaused={isUserPaused}
+          isPaused={false}
           reducedMotion={reducedMotion}
         />
       </main>

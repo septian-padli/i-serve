@@ -1,7 +1,7 @@
 # Design System & User Experience
 
-> **Version:** 2.0 (application baseline) | **Status:** visual direction `APPROVED`; landing implementation complete, broader redesign not started
-> **Date:** 2026-12-10 (WIB) | **Codename:** i-serve | **Product name:** `OPEN`
+> **Version:** 2.1 (finalized visual baseline) | **Status:** project-lead-approved art direction; landing implementation, other surface migration pending
+> **Date:** 2026-12-11 (WIB) | **Codename:** i-serve | **Product name:** `OPEN`
 > **Languages:** English and Indonesian | **Appearance:** light-only application; scoped hybrid public landing
 > **Provenance:** adopted from the `i-serve-design` workspace `docs/DESIGN.md` v2.0 (snapshot `b6158514e881372c2d182e3fbc735d075ea2b704`), itself derived from this repository at `cac318f21cf0f7d77b20ece5fec5bb2364a251ff99931b60e795e8aded102f4f`.
 
@@ -21,9 +21,9 @@ This document is the application repository's design baseline. It supersedes the
 
 **Status vocabulary:** `APPROVED` = project-lead-approved visual choice; `INHERITED` = existing accepted product or engineering decision; `PROPOSED` = candidate token or composition requiring validation; `OPEN` = undecided; `BLOCKED` = awaiting approval or evidence. These labels describe design maturity, not a replacement for the decision register's CONTRACTUAL/INTERNAL/PROPOSED vocabulary.
 
-**Implementation status (2026-12-10).** The public landing page `/` has been redesigned and implemented under [ADR-033](DECISIONS.md) and [ADR-034](DECISIONS.md). The application-wide visual baseline is approved, but authentication, Student and Lecturer pages have **not** been redesigned; they still use the light-only v1.0 visual system. This document distinguishes current implemented UI from intended future appearance whenever the two differ.
+**Implementation status (2026-12-11).** The project lead finalized the current landing as the authoritative application-wide visual reference in [ADR-036](DECISIONS.md). Shared tokens and reusable controls now use that foundation. Authentication, Student, Practice and Lecturer compositions have **not** migrated; changed global colours do not establish completion of their visual migration.
 
-**Scope of this version.** Landing-only implementation, bilingual copy and creative direction. No new route, role, academic rule, assessment behaviour, microphone integration or AI provider capability is authorized here. The 26 route types and the two-role model remain unchanged.
+**Scope of this version.** Finalize the existing landing without redesigning it, consolidate shared frontend foundations, and define expression levels for future migration. No new route, role, academic rule, assessment behaviour, microphone integration or AI capability is authorized. The 26 route types and two-role model remain unchanged.
 
 ## 1. Design vision
 
@@ -32,8 +32,8 @@ This document is the application repository's design baseline. It supersedes the
 | Principle | Design implication |
 |---|---|
 | Friendly by design | Warm paper surfaces, rounded geometry, adult editorial illustration, supportive language. |
-| Immersive by interaction | Purposeful motion, layered 2D composition, one signature 3D Voice Orb on the landing page. |
-| Purple by identity | Fuchsia 700 remains primary; blue remains secondary; pastels never replace brand hierarchy. |
+| Immersive by interaction | Purposeful motion, layered 2D composition, two section-local placements of the signature Voice Orb. |
+| Purple by identity | Implemented fuchsia primary and complementary cobalt; pastels identify activities, never status. |
 | Clear by default | One focal point and one obvious next action per logical area; predictable controls. |
 | Mature playfulness | Character comes from composition and typography, not mascots, gamification or stickers. |
 | Credible learning | Actual availability, independent assessment and honest feedback outrank marketing spectacle. |
@@ -47,20 +47,20 @@ External references (Lexora, Plopp, FunPark, keyboard onboarding, earlier i-serv
 
 | Surface | Expression | Priority | Current implementation |
 |---|---|---|---|
-| Landing `/` | Highest: cinematic, layered 2D art, one 3D orb | Memorable story, clear CTA, accurate claims | **Implemented (v2.0)** |
-| Authentication | Warm, composed, illustrated | Trust, completion, error recovery | v1.0 light UI; redesign not started |
-| Student dashboard and learning | Playful premium, colourful accents | Discover and resume relevant practice | v1.0 light UI; redesign not started |
-| Focused practice | Expressive but quiet | Task focus, status, accessible controls | v1.0 light UI; redesign not started |
-| History and results | Calm, readable, limited decoration | Evidence and feedback | v1.0 light UI; redesign not started |
-| Lecturer dashboard | Soft professional | Research overview and actions | v1.0 light UI; redesign not started |
-| Lecturer forms and tables | Lowest decorative density | Scanability, validation, reliable management | v1.0 light UI; redesign not started |
+| Landing `/` | Expressive, cinematic editorial; section-local orbs | Memorable story, clear CTA, accurate claims | Implemented; authoritative reference |
+| Authentication | Warm, minimal editorial | Trust, completion, error recovery | Existing composition; migration pending |
+| Student dashboard and learning | Playful, immersive, approachable | Discover and resume relevant practice | Existing composition; migration pending |
+| Focused practice | Focused and interactive | Task focus, status, accessible controls | Existing composition; migration pending |
+| History and results | Calm, readable, limited decoration | Evidence and feedback | Existing composition; migration pending |
+| Lecturer dashboard | Restrained, soft professional, data-oriented | Research overview and actions | Existing composition; migration pending |
+| Lecturer forms and tables | Lowest decorative density | Scanability, validation, reliable management | Existing composition; migration pending |
 
 ## 2. Brand identity
 
-- **APPROVED:** retain Fuchsia 700 from the pinned Tailwind palette as the primary brand. Do not replace it with violet, pink or another purple.
-- **APPROVED:** retain blue as the secondary brand family. Blue 900 is the inherited starting point; alternate shades remain `PROPOSED` until validated.
-- **APPROVED:** DM Sans remains the application typeface for body, controls and learning content.
-- **APPROVED (landing only):** one additional display typeface may be used on `/`. The implemented choice is **Fraunces Variable** (SIL OFL 1.1), self-hosted and scoped to the landing bundle. It does not replace DM Sans on any other surface.
+- **APPROVED:** the rendered landing fuchsia `#A800B7` is the canonical primary, with `#8A0194` hover and `#FBE6F3` wash. This replaces the historical Tailwind Fuchsia 700 requirement, not the purple identity.
+- **APPROVED:** complementary cobalt `#193CB8`, with `#142F8F` hover and `#E5ECFB` wash, replaces the historical Blue 900 starting point.
+- **APPROVED:** DM Sans Variable is the interface/body typeface. Fraunces Variable is the application-wide editorial display role, not the default body font.
+- **IMPLEMENTED:** Fraunces WOFF2 declarations remain route-local to the landing; the global display role has a serif fallback until a surface opts into the font. No font request is required on Authentication, Student or Lecturer routes.
 - **APPROVED:** retain the temporary i-serve mark/wordmark. The official product name, logo and brand assets remain `OPEN`.
 - Preserve the purple/blue identity inspired by FBSB UNY without implying official affiliation or adopting institutional assets.
 - Use `i-serve` and *Beyond the Menu* consistently; never claim certification, endorsement or proven learning outcomes.
@@ -69,24 +69,22 @@ External references (Lexora, Plopp, FunPark, keyboard onboarding, earlier i-serv
 
 ### 3.1 Brand and supporting palette
 
-Role assignments are approved; exact supporting values remain `PROPOSED` except where implementation evidence has validated them. Resolve native Tailwind values from the pinned version rather than copying approximate HEX from an image.
+The exact implemented values below are approved foundations, not candidate colours. `src/app/globals.css` owns their values, shared semantic roles, and Tailwind `@theme inline` integration. Historical Tailwind fuchsia/blue/zinc mappings are superseded by ADR-036; status colours remain independent.
 
-| Token / role | Candidate | Status / usage |
+| Canonical token / role | Value | Use |
 |---|---|---|
-| `primary` | Tailwind `fuchsia-700` | APPROVED; principal CTA, selected state, key emphasis |
-| `primary-foreground` | `#FFFFFF` | INHERITED; verify on primary |
-| `primary-hover` | `fuchsia-800` | INHERITED mapping |
-| `primary-subtle` | `fuchsia-50` / `fuchsia-100` | PROPOSED surface variants |
-| `secondary` | `blue-900`; explore `blue-800` / `blue-700` | Blue family APPROVED; final shade PROPOSED |
-| `background` (application) | `zinc-50` | INHERITED; light-only surfaces |
-| `landing-paper` | `#FAF4E9` | Implemented landing canvas (validated in browser) |
-| `landing-ink` | `#211730` | Implemented landing text; high contrast on paper |
-| `landing-ink-muted` | `#5C5169` | Implemented muted landing text; verify ≥4.5:1 on paper |
-| `landing-night` | `#16101F` | Implemented focused dark environment |
-| `landing-night-ink` | `#F8F2E8` | Implemented dark-environment text |
-| `landing-night-muted` | `#C7BAD8` | Implemented dark-environment secondary text |
-| `accent` / `accent-foreground` | `fuchsia-100` / `fuchsia-800` | INHERITED application mapping |
-| `ring` | `fuchsia-700` | APPROVED focus colour; contrast required |
+| `brand-fuchsia` / `primary` | `#A800B7` | Principal CTA and selected emphasis |
+| `brand-fuchsia-deep` / `primary-hover` | `#8A0194` | Primary hover |
+| `brand-fuchsia-wash` / `primary-subtle` | `#FBE6F3` | Supporting brand surface |
+| `brand-cobalt` / `secondary` | `#193CB8` | Complementary emphasis |
+| `paper` / `background` | `#FAF4E9` | Warm canvas |
+| `paper-deep` / `muted` | `#F2E7D6` | Recessed surface; landing uses a local translucent muted alias |
+| `paper-white` / `card`, `popover` | `#FFFDF8` | Raised light surfaces |
+| `ink` / `foreground` | `#211730` | Primary text |
+| `ink-soft`, `ink-muted` | `#443A52`, `#5C5169` | Supporting text |
+| `night`, `night-raised` | `#16101F`, `#221830` | Section-local night environments only |
+| `night-ink`, `night-muted` | `#F8F2E8`, `#C7BAD8` | Night text |
+| `ring` | `brand-fuchsia`; light fuchsia in night sections | Focus indicator |
 
 ### 3.2 Activity colours
 
@@ -96,7 +94,7 @@ Role assignments are approved; exact supporting values remain `PROPOSED` except 
 | AI Activity | Mint | `#DCF2E6` | `#14503F` |
 | Vocab Focus | Amber / peach | `#FFE3C2` | `#5C340F` |
 
-Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Keep primary actions fuchsia. Never use mint to imply success or amber to imply warning merely because an activity owns that colour. Token values are landing-scoped until a future authorized redesign adopts them elsewhere.
+Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Keep primary actions fuchsia. Never infer success from mint or warning from peach. Global `activity-lavender`, `activity-mint` and `activity-peach` families each expose surface, soft and ink tokens; page composition migration remains separate.
 
 ### 3.3 Semantic status and theme mapping
 
@@ -107,13 +105,13 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 - Warm neutral canvas and soft pastel fields provide atmosphere; text must stay legible across the whole field.
 - Use saturated fuchsia sparingly for high-priority actions. One primary action per logical area.
 - Reserve blue for secondary emphasis and context.
-- Use semantic variables rather than scattered HEX values. Landing tokens live in `src/features/landing/landing.css` and must not migrate into global CSS without a separate approved redesign.
+- Use semantic variables rather than scattered HEX values. `globals.css` owns shared values; `landing.css` owns editorial composition, local night aliases and route-local font loading; `orb.css` owns orb presentation and fallback.
 - Validate rendered text contrast (4.5:1 normal, 3:1 large), non-text contrast (3:1 where applicable) and focus visibility, including hover, disabled states, gradients and light/night transitions.
 - Authentication, Student and Lecturer UI remain **light-only**. The landing's night environment is section-scoped; there is no global dark mode or theme switcher.
 
 ## 4. Typography
 
-Use DM Sans Variable for all application interfaces and learning content. Landing pages add Fraunces Variable for display only.
+Use `font-sans` (DM Sans Variable) for interfaces and learning content and `font-display` (Fraunces Variable when loaded) for editorial headings. The landing opts into Fraunces locally; future surfaces choose display density according to §1.2.
 
 | Role | Typeface | Implemented scale |
 |---|---|---|
@@ -147,9 +145,9 @@ Use DM Sans Variable for all application interfaces and learning content. Landin
 
 ### 5.2 Implemented artwork and licensing
 
-The landing uses **original inline SVG artwork** authored for this repository in `src/features/landing/illustrations.tsx`: a service scene, a conversation table, a learning-path diagram, a brush underline and plate rings. These carry no third-party licence, make no external requests, and are safe for source-code handover.
+The current landing renders five local WebP illustrations from `public/assets/images/`: hero service scene, menu conversation, book, table and microphone. `src/features/landing/illustrations.tsx` contains legacy inline SVG artwork but is not imported by the current landing. Do not describe those SVGs as the rendered illustrations.
 
-The maintained register is [ASSET_REGISTER.md](ASSET_REGISTER.md). No stock illustration pack was added. If a future iteration uses DrawKit, Storyset, unDraw or comparable free libraries, record in the asset register: asset ID, title/pack, provider, exact URL, licence URL and verification date, permitted uses, attribution, modification notes, placement, storage/handoff rights and reviewer. Do not distribute whole packs or commit assets whose terms forbid source-code redistribution. Decorative SVGs are hidden from assistive technology; informative artwork needs an equivalent text alternative.
+[ASSET_REGISTER.md](ASSET_REGISTER.md) records actual placement and evidence. The WebP creator, original source, licence and redistribution rights remain **OPEN**; local presence does not prove ownership. Preserve the current artwork, but resolve provenance before public redistribution or handover. Procedural orb source and font licences are recorded separately.
 
 ### 5.3 Asset production
 
@@ -269,7 +267,7 @@ Headline: **Go beyond the menu.** Supporting copy states that i-serve is English
 Preserve sign-in and Student registration routes, temporary brand, locale switch, skip link and accessible navigation. Primary actions and essential copy must never depend on WebGL, animation or motion preference. Provide:
 - two section-local, lazily loaded procedural orbs (Chapters 02 and 08 only);
 - an intentionally designed CSS fallback orb inside each of those two sections;
-- a pause/resume control that actually freezes ambient and scroll-linked decorative motion;
+- automatic orb pause/resume when offscreen or the tab is hidden; no user pause button in the approved local baseline;
 - full `prefers-reduced-motion` handling;
 - contrast across environment interpolation, not only at endpoints.
 
@@ -392,7 +390,7 @@ The landing's interactive state chips are the authoritative control; the orb its
 
 Landing implementation: one GSAP context with chapter tracking, geometry-derived light/night polarity, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. The orb has no scroll choreography; it moves only with its parent section. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
 
-Pause/resume freezes ambient CSS animation, the orb clock, pointer effects and scroll-linked decorative tweens; it does not hide content or block navigation. Reduced motion disables parallax, pinning, magnetic movement and continuous loops while preserving every chapter and control.
+Orb rendering and fallback loops pause offscreen or when the tab is hidden, then resume on return. The approved baseline has no user pause button. Reduced motion disables parallax, magnetic movement and continuous loops while preserving every chapter and control.
 
 Clean up GSAP contexts/matchMedia, listeners, ScrollTriggers, geometry, materials and context-loss handlers on unmount and locale change. Recalculate on resize and font loading. Do not claim universal frame rates; verify under documented conditions.
 
@@ -460,8 +458,8 @@ The exact browser/device matrix and operational performance targets remain `OPEN
 
 | Area | Destination / constraint |
 |---|---|
-| Global light tokens | `src/app/globals.css`; unchanged by the landing redesign. |
-| Landing | `src/features/landing/`; landing-scoped tokens, fonts, illustrations, shaders and motion. |
+| Shared foundation | `src/app/globals.css`; canonical editorial values, semantic roles and Tailwind integration. |
+| Landing | `src/features/landing/sections/` for chapter modules; `landing.css` for composition, local font loading and environments; `orb.css` for orb presentation; shaders and choreography remain feature-local. |
 | Public/auth | Existing public/auth shell; visual redesign not started. |
 | Navigation | `src/components/layout/`; preserve route access and account state. |
 | Student/Lecturer | Existing role feature directories; presentation changes require separate approval. |
@@ -473,7 +471,7 @@ Preserve Better Auth, server-side authorization, database/migrations, canonical 
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| V-01 | Identity: playful premium, adult, Fuchsia 700 primary, blue secondary, DM Sans body, warm application. | Tokens and rendered views. |
+| V-01 | Identity: playful premium, adult, `#A800B7` fuchsia primary, cobalt secondary, DM Sans body, warm paper. | Tokens and rendered views. |
 | V-02 | Illustration: selective flat 2D, coherent family, no mascot or non-orb 3D object. | Asset register and rendered placements. |
 | V-03 | Rights: artwork licensed for intended use or original; handoff documented. | Asset register and licence file. |
 | V-04 | Landing chapters complete, desktop/mobile, EN/ID, accessible hierarchy. | Browser evidence and screenshots. |
@@ -485,7 +483,7 @@ Preserve Better Auth, server-side authorization, database/migrations, canonical 
 | V-10 | Responsive at 320px reflow intent and representative widths; EN/ID expansion and safe areas. | Browser evidence. |
 | V-11 | Product integrity: two roles, unchanged 26 routes, independent assessments, honest previews, no unapproved metrics. | Requirements mapping and copy review. |
 | V-12 | Handoff: token mapping, components, provenance, motion, revision and known gaps. | This document and repository evidence. |
-| V-13 | Human acceptance of actual visuals and tokens. | Project-lead review; **not yet recorded**. |
+| V-13 | Project lead finalizes the current landing as the application visual reference. | Recorded in ADR-036; not a claim of academic, accessibility or release certification. |
 
 Design review success is not implementation success. Verify real route/auth behaviour, responsive rendering, keyboard/AT behaviour, live animation/fallback, bundle dependencies, mock reset and regression separately. Academic and deployment gates remain separate.
 
@@ -496,15 +494,15 @@ Design review success is not implementation success. Verify real route/auth beha
 | Area | Decision |
 |---|---|
 | Creative identity | APPROVED: Playful Immersive Learning — experimental editorial. |
-| Brand | APPROVED: Fuchsia 700 primary; blue secondary family; DM Sans application body; temporary logo. |
-| Display type | APPROVED (landing only): Fraunces Variable, SIL OFL 1.1, self-hosted. |
-| Visual language | APPROVED: warm paper, pastel fields, flat 2D original artwork, periodic dramatic night scenes. |
+| Brand | APPROVED: implemented `#A800B7` fuchsia, `#193CB8` cobalt, warm paper and ink; DM Sans interface; temporary logo. |
+| Display type | APPROVED: application-wide Fraunces display role; font declarations currently landing-local. |
+| Visual language | APPROVED: warm paper, pastel fields, flat editorial 2D artwork, scoped night scenes. |
 | Activity differentiation | APPROVED: lavender Conversation, mint Activity, amber/peach Vocab Focus. |
 | Components | APPROVED: soft rounding, pill controls, organic surfaces, soft shadows, subtle borders. |
 | Navigation | INHERITED: Student top nav / mobile bottom nav; Lecturer sidebar and drawer. |
 | Authentication | INHERITED functionality and security; intended split-screen visual; light only. |
 | Motion and orb | APPROVED/INHERITED: landing 3D organic energy orb, GSAP storytelling, 2D practice visuals; ADR-033 isolation retained. |
-| Assets | APPROVED: free-licensed or original artwork only; original inline SVG implemented. |
+| Assets | Preserve implemented WebP art; provenance/redistribution rights OPEN. Procedural orb and self-hosted fonts recorded separately. |
 | Implementation | APPROVED: direct code development for the landing; no extra design-tool production required. |
 | Product | INHERITED: 26 route types, two roles, EN/ID UI, English exercises, independent assessments, privacy, WCAG 2.2 AA target. |
 
@@ -512,7 +510,7 @@ Design review success is not implementation success. Verify real route/auth beha
 
 | Status | Item | Owner / resolution |
 |---|---|---|
-| PROPOSED | Exact secondary blue, neutral ramp, pastel shades, numeric type/radius/spacing/elevation/motion tokens outside landing. | Design lead + project lead; validate during future redesign. |
+| PROPOSED | Additional tokens not represented by the current landing and surface-specific compositions. | Validate only during authorized surface migration; do not redefine approved foundations. |
 | PROPOSED | Authentication, Student and Lecturer compositions and illustration placement. | Designer; not started. |
 | OPEN | Final product name, logo and brand assets. | Project lead/team and client where applicable. |
 | OPEN | Exact illustration packs and rights if external assets are adopted later. | Team; verify before use. |
@@ -527,20 +525,18 @@ This table preserves design-relevant dependencies; it does not reopen decisions 
 
 ### 23.3 Supersession and repository synchronization
 
-ADR-034 records the Playful Immersive Learning visual identity. It **partially supersedes** ADR-011's fixed Blue 900, zinc-first neutral preference, fixed 8 px base radius, restrained decoration and single-typeface guidance for the public landing page, and **refines** ADR-033's visual language while retaining its landing-only technical scope, fallbacks, pause control and bundle isolation. Fuchsia 700, DM Sans for the application, accessibility, light-only core UI and all product boundaries are retained. Historical ADRs remain intact.
+ADR-036 finalizes the implemented landing as the application-wide reference and supersedes ADR-011/034's historical colour pins and landing-only token/display-role restrictions. ADR-033's expensive dependency isolation and ADR-035's section-local placement remain. The project lead explicitly retains the local baseline without a user pause button; reduced motion, automatic offscreen/hidden-tab pause and WebGL fallback remain required.
 
-`PROJECT_CONTEXT.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/TEST_STRATEGY.md` and the affected `docs/sitemap.yaml` status note were synchronised in the same change. `REQUIREMENTS.md`, database, canonical contracts and AI policy were not changed.
-
-No new academic or functional requirement is created by the visual baseline. The next authorized step is human visual review of the landing, then a separately approved rollout to the remaining surfaces.
+Global semantic colours may affect existing pages without migrating their composition. Authentication, Student, Practice and Lecturer redesigns remain separate work. No new academic or functional requirement is created by this visual baseline.
 
 ## 24. Current implementation vs intended appearance
 
 | Surface | Current | Intended (approved direction) |
 |---|---|---|
-| Landing `/` | Experimental editorial implementation described above | Same direction, refined through human review |
-| Authentication | v1.0 light UI, existing auth shell | Warm split-screen, 2D illustration, focused form |
-| Student | v1.0 light UI | Playful premium light dashboard and learning surfaces |
-| Lecturer | v1.0 light UI | Soft professional light monitoring and forms |
-| Practice | v1.0 light UI, 2D voice visuals | Same structure with approved activity colour and state treatment |
+| Landing `/` | Finalized experimental editorial reference | Preserve current composition, copy, interactions and motion |
+| Authentication | Existing auth composition with shared foundation | Warm, minimal editorial |
+| Student | Existing composition with shared foundation | Playful, immersive, approachable |
+| Lecturer | Existing composition with shared foundation | Restrained, soft professional, data-oriented |
+| Practice | Existing composition and 2D voice visuals | Focused, interactive activity treatment |
 
-Do not infer that the approved landing tokens have been applied globally. They have not.
+Shared tokens are global; adoption of the finalized compositions is not. Do not claim the other surfaces have migrated.
