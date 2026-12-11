@@ -20,6 +20,11 @@ export function ClosingSection({
   isPaused: boolean;
   reducedMotion: boolean;
 }) {
+  const facts = [
+    { title: copy.closing.scopeTitle, body: copy.closing.scopeBody },
+    { title: copy.closing.privacyTitle, body: copy.closing.privacyBody },
+  ];
+
   return (
     <section
       id="scene-closing"
@@ -63,20 +68,17 @@ export function ClosingSection({
               voiceState="idle"
               isPaused={isPaused}
               reducedMotion={reducedMotion}
-              interactive
             />
           </div>
         </div>
 
         <div className="landing-closing__facts">
-          <div className="landing-closing__fact">
-            <h3>{copy.closing.scopeTitle}</h3>
-            <p>{copy.closing.scopeBody}</p>
-          </div>
-          <div className="landing-closing__fact">
-            <h3>{copy.closing.privacyTitle}</h3>
-            <p>{copy.closing.privacyBody}</p>
-          </div>
+          {facts.map((fact) => (
+            <div key={fact.title} className="landing-closing__fact">
+              <h3>{fact.title}</h3>
+              <p>{fact.body}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>

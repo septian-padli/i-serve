@@ -3,6 +3,7 @@
 import type { LandingCopy } from '../landing-copy';
 import type { OrbVoiceState } from '../orb-director';
 import { SectionOrb } from '../section-orb';
+import { StateChipGroup } from './shared';
 
 export function EnterSection({
   copy,
@@ -62,27 +63,12 @@ export function EnterSection({
             <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-[var(--night-muted)]">
               {copy.enter.orbCue}
             </p>
-            <div
-              role="group"
-              aria-label={copy.enter.orbActionLabel}
-              className="landing-state-control"
-            >
-              {copy.enter.orbStates.map((state) => (
-                <button
-                  key={state.id}
-                  type="button"
-                  aria-pressed={state.id === activeState}
-                  onClick={() => onSelectState(state.id)}
-                  className="landing-state-chip"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="landing-state-chip__dot"
-                  />
-                  {state.label}
-                </button>
-              ))}
-            </div>
+            <StateChipGroup
+              label={copy.enter.orbActionLabel}
+              options={copy.enter.orbStates}
+              active={activeState}
+              onSelect={onSelectState}
+            />
           </div>
         </div>
 

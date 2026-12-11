@@ -3,6 +3,12 @@
 import type { LandingCopy } from '../landing-copy';
 import { SectionHeading } from './shared';
 
+const DIAGRAM_NODES = [
+  { modifier: 'book', src: '/assets/images/book-illustration.webp' },
+  { modifier: 'table', src: '/assets/images/table-illustration.webp' },
+  { modifier: 'mic', src: '/assets/images/mic-illustration.webp' },
+] as const;
+
 export function JourneySection({ copy }: { copy: LandingCopy }) {
   return (
     <section
@@ -24,30 +30,15 @@ export function JourneySection({ copy }: { copy: LandingCopy }) {
 
         <div className="mt-10 lg:mt-14" data-parallax="12">
           <div className="landing-journey__diagram" aria-hidden="true">
-            <div className="landing-journey__node landing-journey__node--book">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/images/book-illustration.webp"
-                alt=""
-                draggable={false}
-              />
-            </div>
-            <div className="landing-journey__node landing-journey__node--table">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/images/table-illustration.webp"
-                alt=""
-                draggable={false}
-              />
-            </div>
-            <div className="landing-journey__node landing-journey__node--mic">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/images/mic-illustration.webp"
-                alt=""
-                draggable={false}
-              />
-            </div>
+            {DIAGRAM_NODES.map((node) => (
+              <div
+                key={node.modifier}
+                className={`landing-journey__node landing-journey__node--${node.modifier}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={node.src} alt="" draggable={false} />
+              </div>
+            ))}
           </div>
         </div>
 

@@ -2,8 +2,12 @@
 
 import { Bot, Check, UserRound } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import type { OrbVoiceState } from '../orb-director';
-import { WAVE_HEIGHTS, SectionHeading } from './shared';
+import {
+  SectionHeading,
+  StateChipGroup,
+  WaveBars,
+  type LandingVoiceState,
+} from './shared';
 
 export function ConversationSection({
   copy,
@@ -11,8 +15,8 @@ export function ConversationSection({
   onSelectState,
 }: {
   copy: LandingCopy;
-  activeState: Exclude<OrbVoiceState, 'transition'>;
-  onSelectState: (state: Exclude<OrbVoiceState, 'transition'>) => void;
+  activeState: LandingVoiceState;
+  onSelectState: (state: LandingVoiceState) => void;
 }) {
   const active =
     copy.conversation.interactiveStates.find((s) => s.id === activeState) ??
@@ -91,45 +95,16 @@ export function ConversationSection({
               <p className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
                 {copy.conversation.statePrompt}
               </p>
-              <div
-                role="group"
-                aria-label={copy.conversation.statePrompt}
-                className="landing-state-control"
-              >
-                {copy.conversation.interactiveStates.map((state) => (
-                  <button
-                    key={state.id}
-                    type="button"
-                    aria-pressed={state.id === activeState}
-                    onClick={() => onSelectState(state.id)}
-                    className="landing-state-chip"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="landing-state-chip__dot"
-                    />
-                    {state.label}
-                  </button>
-                ))}
-              </div>
+              <StateChipGroup
+                label={copy.conversation.statePrompt}
+                options={copy.conversation.interactiveStates}
+                active={activeState}
+                onSelect={onSelectState}
+              />
             </div>
 
             <div className="landing-conversation__voice flex flex-col justify-center gap-2">
-              <div
-                aria-hidden="true"
-                className="landing-wave"
-                data-active={activeState}
-              >
-                {WAVE_HEIGHTS[activeState].map((height, index) => (
-                  <span
-                    key={index}
-                    style={{
-                      height: `${Math.max(8, height)}%`,
-                      animationDelay: `${index * 78}ms`,
-                    }}
-                  />
-                ))}
-              </div>
+              <WaveBars activeState={activeState} />
               <p aria-live="polite" className="text-xs opacity-80">
                 <span className="font-semibold">{active.label}</span>
                 {' - '}

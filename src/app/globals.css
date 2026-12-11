@@ -1,9 +1,46 @@
 @import 'tailwindcss';
 
+/*
+ * Self-hosted display face for every route. SIL OFL 1.1; license at
+ * `src/app/fonts/OFL.txt`. Files are fetched only where `--font-display` is
+ * used, so body copy never requests Fraunces.
+ */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fonts/fraunces-latin-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 97%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fonts/fraunces-latin-italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 97%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   /*
-   * Editorial palette (finalized landing art direction, ADR-036).
-   * Single authoritative definition; landing.css consumes these values.
+   * Editorial palette (finalized application art direction, ADR-038).
+   * Single authoritative definition; every route consumes these values.
    * Activity families are decorative environments, never status colours.
    */
   --paper: #faf4e9;
@@ -33,6 +70,7 @@
   --night-line: rgba(248, 242, 232, 0.16);
   --line: rgba(33, 23, 48, 0.14);
   --line-strong: rgba(33, 23, 48, 0.34);
+  --editorial-display-font: 'Fraunces', Georgia, 'Times New Roman', serif;
   --editorial-band-radius: clamp(2rem, 4.6vw, 4.5rem);
   --editorial-shadow-soft: 0 22px 60px -30px rgba(33, 23, 48, 0.35);
   --editorial-shadow-float: 0 30px 80px -40px rgba(33, 23, 48, 0.5);
@@ -109,7 +147,7 @@
   --font-sans:
     'DM Sans Variable', 'DM Sans', ui-sans-serif, system-ui, -apple-system,
     sans-serif;
-  /* Routes opt into the self-hosted display face without a global font request. */
+  /* Shared display face; the fallback stack covers first paint. */
   --font-display: var(
     --editorial-display-font,
     Georgia,
@@ -242,6 +280,40 @@
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
+  }
+
+  /* App-only link convention; utilities and rich text keep their own offsets. */
+  .application-surface :where(a),
+  body:has(.application-surface) :where(a) {
+    text-underline-offset: 0.2em;
+  }
+}
+
+/*
+ * Application surface marker. Student, Lecturer, Practice and auth roots add
+ * `.application-surface` for behavioural hooks only: one authoritative
+ * editorial foundation applies app-wide, and surfaces vary composition, not
+ * tokens. `body:has(...)` repeats the marker for portals (dialog, popper)
+ * mounted outside the shell.
+ */
+.application-surface,
+body:has(.application-surface) {
+  font-family: var(--font-sans);
+  caret-color: var(--primary);
+}
+
+/* App-only preference pass; the global reduce rule still covers landing. */
+@media (prefers-reduced-motion: reduce) {
+  .application-surface *,
+  .application-surface *::before,
+  .application-surface *::after,
+  body:has(.application-surface) *,
+  body:has(.application-surface) *::before,
+  body:has(.application-surface) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

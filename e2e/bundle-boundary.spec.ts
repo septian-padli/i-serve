@@ -32,7 +32,7 @@ const LECTURER_SHELL_MARKER = 'w-[4.5rem]';
 // `max-w-36 truncate` appears in both shells, so the Student header class string
 // is the marker that can actually prove StudentShell is absent from Lecturer chunks.
 const STUDENT_SHELL_MARKER =
-  'mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5';
+  'mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8';
 
 /** Routes that mount the rich-text editor; `prosemirror-view` is valid there. */
 const EDITOR_MANIFEST_SUFFIXES = [
@@ -250,7 +250,7 @@ test('Bundle guard catches a deliberately injected cross-role marker', () => {
   }
 });
 
-test('Landing display font stays out of the auth, Student and Lecturer CSS', () => {
+test('Shared display font is declared once and never ships shader code to app routes', () => {
   const authManifest = collectFiles(APP_DIR).find((file) =>
     file.endsWith(
       join('(public)', 'login', 'page_client-reference-manifest.js'),
@@ -263,18 +263,18 @@ test('Landing display font stays out of the auth, Student and Lecturer CSS', () 
     source: readFileSync(join(STATIC_CHUNKS, name), 'utf8'),
   }));
   expect(authCss.length, 'auth CSS chunks').toBeGreaterThan(0);
-  for (const chunk of authCss) {
-    expect(
-      chunk.source.includes('Fraunces Landing'),
-      `auth CSS must not define the landing display font (${chunk.name})`,
-    ).toBe(false);
-    expect(
-      chunk.source.includes('Fraunces'),
-      `auth CSS must not reference Fraunces (${chunk.name})`,
-    ).toBe(false);
-  }
+  // One authoritative foundation declares the shared display face. An app
+  // route must reference it and must not define a second, scoped family.
+  const authCssSource = authCss.map((chunk) => chunk.source).join('\n');
+  expect(
+    authCssSource.match(/font-family:\s*['"]?Fraunces['"]?/g)?.length,
+    'auth CSS references the shared Fraunces face once per style',
+  ).toBe(2);
+  expect(authCssSource, 'no landing-scoped font family alias').not.toContain(
+    'Fraunces Landing',
+  );
 
-  // Positive control: the landing route does ship the scoped font.
+  // Positive control: the landing route consumes the same shared declaration.
   const landingManifest = collectFiles(APP_DIR).find((file) =>
     file.endsWith(join('app', '(public)', 'page_client-reference-manifest.js')),
   );
@@ -284,8 +284,10 @@ test('Landing display font stays out of the auth, Student and Lecturer CSS', () 
   );
   expect(landingCss.length).toBeGreaterThan(0);
   expect(
-    landingCss.some((source) => source.includes('Fraunces Landing')),
-    'landing CSS should define the display font',
+    landingCss.some((source) =>
+      /font-family:\s*['"]?Fraunces['"]?/.test(source),
+    ),
+    'landing CSS should consume the shared display font',
   ).toBe(true);
 
   // Authentication JS chunks must also stay free of landing motion/shader code.

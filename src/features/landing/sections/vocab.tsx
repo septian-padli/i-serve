@@ -6,11 +6,11 @@ import type { LandingCopy } from '../landing-copy';
 import { SectionHeading, VOCAB_CURVES } from './shared';
 
 export function VocabSection({ copy }: { copy: LandingCopy }) {
+  const tiers = copy.vocab.tiers;
   const [tier, setTier] = React.useState<'word' | 'phrase' | 'sentence'>(
     'phrase',
   );
-  const active =
-    copy.vocab.tiers.find((item) => item.id === tier) ?? copy.vocab.tiers[0];
+  const active = tiers.find((item) => item.id === tier) ?? tiers[0];
 
   return (
     <section
@@ -40,7 +40,7 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               aria-label={copy.vocab.tierLabel}
               className="flex flex-wrap gap-2"
             >
-              {copy.vocab.tiers.map((item) => (
+              {tiers.map((item) => (
                 <button
                   key={item.id}
                   type="button"

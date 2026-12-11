@@ -80,9 +80,9 @@ describe('landing copy and localization invariants', () => {
     ].map((match) => match[1]);
     expect(orbSections).toEqual(['enter', 'closing']);
     expect(enMarkup.match(/class="landing-fallback__body"/g)).toHaveLength(2);
-    // Both section-local orbs accept local pointer interaction.
-    expect(enMarkup.match(/data-orb-interactive="true"/g)).toHaveLength(2);
-    expect(enMarkup.match(/data-orb-interactive="false"/g)).toBeNull();
+    // Only the Enter orb accepts local pointer interaction; Closing is ambient.
+    expect(enMarkup.match(/data-orb-interactive="true"/g)).toHaveLength(1);
+    expect(enMarkup.match(/data-orb-interactive="false"/g)).toHaveLength(1);
     // Section landmarks for the redesigned narrative.
     for (const scene of [
       'arrival',

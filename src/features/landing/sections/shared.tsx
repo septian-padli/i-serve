@@ -6,10 +6,14 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import type { OrbVoiceState } from '../orb-director';
 
-export const WAVE_HEIGHTS: Record<
-  Exclude<OrbVoiceState, 'transition'>,
-  readonly number[]
-> = {
+export type LandingVoiceState = Exclude<OrbVoiceState, 'transition'>;
+
+export interface StateChipOption {
+  id: LandingVoiceState;
+  label: string;
+}
+
+export const WAVE_HEIGHTS: Record<LandingVoiceState, readonly number[]> = {
   idle: [10, 18, 14, 22, 16, 12, 20, 15, 11, 17, 13, 9, 15, 11],
   listening: [16, 34, 24, 46, 32, 52, 38, 28, 42, 30, 22, 16, 26, 18],
   processing: [22, 28, 34, 40, 46, 40, 34, 40, 46, 34, 28, 22, 30, 24],
@@ -23,6 +27,51 @@ export const VOCAB_CURVES: Record<'word' | 'phrase' | 'sentence', string> = {
   sentence:
     'M 0 40 C 30 12, 58 70, 92 34 C 126 2, 156 74, 192 36 C 228 14, 258 68, 296 34 C 330 10, 358 66, 396 38 C 428 16, 456 58, 480 40',
 };
+
+export function StateChipGroup({
+  label,
+  options,
+  active,
+  onSelect,
+}: {
+  label: string;
+  options: readonly StateChipOption[];
+  active: LandingVoiceState;
+  onSelect: (state: LandingVoiceState) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="landing-state-control">
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          aria-pressed={option.id === active}
+          onClick={() => onSelect(option.id)}
+          className="landing-state-chip"
+        >
+          <span aria-hidden="true" className="landing-state-chip__dot" />
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function WaveBars({ activeState }: { activeState: LandingVoiceState }) {
+  return (
+    <div aria-hidden="true" className="landing-wave" data-active={activeState}>
+      {WAVE_HEIGHTS[activeState].map((height, index) => (
+        <span
+          key={index}
+          style={{
+            height: `${Math.max(8, height)}%`,
+            animationDelay: `${index * 78}ms`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 
 interface MagneticLinkProps {
   href: string;

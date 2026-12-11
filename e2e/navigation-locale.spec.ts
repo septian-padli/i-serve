@@ -156,6 +156,11 @@ test.describe.serial('navigation, locale and page composition', () => {
       ).toBeVisible();
     }
     await page.goto('/app');
+    // `/app` streams a loading shell first; wait for the real Student shell so
+    // the keyboard focus target exists before the first Tab.
+    await expect(
+      page.getByRole('navigation', { name: 'Mobile navigation' }),
+    ).toBeVisible();
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', {
       name: 'Skip to main content',

@@ -1,10 +1,42 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Check } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
 import { MagneticLink, SectionHeading } from './shared';
+
+type RoleCopy = LandingCopy['roles']['student'];
+
+function RolePanel({
+  variant,
+  role,
+  cta,
+}: {
+  variant: 'student' | 'lecturer';
+  role: RoleCopy;
+  cta: ReactNode;
+}) {
+  return (
+    <article className={`landing-role landing-role--${variant}`}>
+      <span className="landing-role__badge">{role.badge}</span>
+      <h3 className="landing-h3">{role.title}</h3>
+      <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
+        {role.description}
+      </p>
+      <ul>
+        {role.points.map((point) => (
+          <li key={point}>
+            <Check aria-hidden="true" className="size-4" />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2">{cta}</div>
+    </article>
+  );
+}
 
 export function RolesSection({
   copy,
@@ -37,47 +69,21 @@ export function RolesSection({
         </div>
 
         <div className="landing-roles__grid">
-          <article className="landing-role landing-role--student">
-            <span className="landing-role__badge">
-              {copy.roles.student.badge}
-            </span>
-            <h3 className="landing-h3">{copy.roles.student.title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
-              {copy.roles.student.description}
-            </p>
-            <ul>
-              {copy.roles.student.points.map((point) => (
-                <li key={point}>
-                  <Check aria-hidden="true" className="size-4" />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2">
+          <RolePanel
+            variant="student"
+            role={copy.roles.student}
+            cta={
               <MagneticLink href={registerHref} className="w-full sm:w-auto">
                 {copy.roles.student.ctaLabel}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </MagneticLink>
-            </div>
-          </article>
+            }
+          />
 
-          <article className="landing-role landing-role--lecturer">
-            <span className="landing-role__badge">
-              {copy.roles.lecturer.badge}
-            </span>
-            <h3 className="landing-h3">{copy.roles.lecturer.title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
-              {copy.roles.lecturer.description}
-            </p>
-            <ul>
-              {copy.roles.lecturer.points.map((point) => (
-                <li key={point}>
-                  <Check aria-hidden="true" className="size-4" />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2">
+          <RolePanel
+            variant="lecturer"
+            role={copy.roles.lecturer}
+            cta={
               <Button
                 asChild
                 variant="editorialOutline"
@@ -86,8 +92,8 @@ export function RolesSection({
               >
                 <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>
               </Button>
-            </div>
-          </article>
+            }
+          />
         </div>
       </div>
     </section>
