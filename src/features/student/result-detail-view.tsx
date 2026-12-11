@@ -15,6 +15,7 @@ import {
   PageHeader,
   SectionCard,
   StatusBadge,
+  type StatusBadgeKind,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +28,18 @@ import {
   findPublishedUnit,
   interactionStatusBadgeKind,
 } from './student-helpers';
+
+type VocabStatus =
+  'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
+
+const VOCAB_STATUS_BADGE_KIND: Record<VocabStatus, StatusBadgeKind> = {
+  pending: 'pending',
+  in_progress: 'in_progress',
+  passed: 'completed',
+  exhausted: 'withheld',
+  failed: 'failed',
+  skipped: 'unavailable',
+};
 
 export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
   const { locale } = useProtectedSession();
@@ -88,6 +101,8 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
     assessmentStatus === 'completed'
       ? (assessment?.finalScore ?? summary.finalScore)
       : null;
+  const isNumericZero =
+    scoreValue !== null && scoreValue.trim() !== '' && Number(scoreValue) === 0;
 
   return (
     <div className="space-y-6">
@@ -140,251 +155,206 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-        <SectionCard
-          title={copy.resultDetail.assessmentTitle}
-          badge={
-            <Badge variant="outline">
-              {copy.common.activityNames[summary.status.activityType]}
-            </Badge>
-          }
-        >
-          <div className="space-y-5">
-            {summary.status.interactionStatus === 'cancelled' ||
-            assessmentStatus === 'not_applicable' ? (
-              <Alert
-                variant="warning"
-                title={copy.resultDetail.assessmentLabel}
-              >
-                <p>{copy.resultDetail.cancelledNotice}</p>
-              </Alert>
-            ) : null}
+      <SectionCard
+        title={copy.resultDetail.assessmentTitle}
+        badge={
+          <Badge variant="outline">
+            {copy.common.activityNames[summary.status.activityType]}
+          </Badge>
+        }
+      >
+        <div className="space-y-5">
+          {summary.status.interactionStatus === 'cancelled' ||
+          assessmentStatus === 'not_applicable' ? (
+            <Alert variant="warning" title={copy.resultDetail.assessmentLabel}>
+              <p>{copy.resultDetail.cancelledNotice}</p>
+            </Alert>
+          ) : null}
 
-            {assessmentStatus === 'failed' ||
-            summary.status.interactionStatus === 'failed' ? (
-              <Alert
-                variant="destructive"
-                title={copy.resultDetail.assessmentLabel}
-              >
-                <p>{copy.resultDetail.failedNotice}</p>
-              </Alert>
-            ) : null}
+          {assessmentStatus === 'failed' ||
+          summary.status.interactionStatus === 'failed' ? (
+            <Alert
+              variant="destructive"
+              title={copy.resultDetail.assessmentLabel}
+            >
+              <p>{copy.resultDetail.failedNotice}</p>
+            </Alert>
+          ) : null}
 
-            {assessmentStatus === 'withheld' ? (
-              <Alert
-                variant="warning"
-                title={copy.resultDetail.assessmentLabel}
-              >
-                <p>{copy.resultDetail.withheldNotice}</p>
-              </Alert>
-            ) : null}
+          {assessmentStatus === 'withheld' ? (
+            <Alert variant="warning" title={copy.resultDetail.assessmentLabel}>
+              <p>{copy.resultDetail.withheldNotice}</p>
+            </Alert>
+          ) : null}
 
-            {assessmentStatus === 'pending' ||
-            assessmentStatus === 'processing' ? (
-              <Alert variant="info" title={copy.resultDetail.assessmentLabel}>
-                <p>{copy.resultDetail.pendingNotice}</p>
-              </Alert>
-            ) : null}
+          {assessmentStatus === 'pending' ||
+          assessmentStatus === 'processing' ? (
+            <Alert variant="info" title={copy.resultDetail.assessmentLabel}>
+              <p>{copy.resultDetail.pendingNotice}</p>
+            </Alert>
+          ) : null}
 
-            <MetricGrid
-              columns={3}
-              items={[
-                {
-                  label: copy.resultDetail.scoreLabel,
-                  value: scoreValue,
-                  emptyValueLabel: copy.common.noScore,
-                  tone: scoreValue !== null ? 'primary' : 'muted',
-                  helperText:
-                    scoreValue === '0'
-                      ? copy.resultDetail.zeroScoreNote
-                      : undefined,
-                },
-                {
-                  label: copy.resultDetail.meanLabel,
-                  value: assessment?.weightedMean ?? null,
-                  emptyValueLabel: copy.resultDetail.unresolvedMetric,
-                },
-                {
-                  label: copy.resultDetail.cefrLabel,
-                  value: assessment?.cefrLevel ?? null,
-                  emptyValueLabel: copy.resultDetail.unresolvedMetric,
-                },
-              ]}
-            />
+          <MetricGrid
+            columns={3}
+            items={[
+              {
+                label: copy.resultDetail.scoreLabel,
+                value: scoreValue,
+                emptyValueLabel: copy.common.noScore,
+                tone: scoreValue !== null ? 'primary' : 'muted',
+                helperText: isNumericZero
+                  ? copy.resultDetail.zeroScoreNote
+                  : undefined,
+              },
+              {
+                label: copy.resultDetail.meanLabel,
+                value: assessment?.weightedMean ?? null,
+                emptyValueLabel: copy.resultDetail.unresolvedMetric,
+              },
+              {
+                label: copy.resultDetail.cefrLabel,
+                value: assessment?.cefrLevel ?? null,
+                emptyValueLabel: copy.resultDetail.unresolvedMetric,
+              },
+            ]}
+          />
 
-            <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
-              <h3 className="text-sm font-semibold text-foreground">
-                {copy.resultDetail.feedbackTitle}
-              </h3>
-              <p className="text-sm leading-relaxed text-foreground">
-                {assessment?.feedback ?? copy.resultDetail.feedbackUnavailable}
-              </p>
-              {assessment?.assessedAt ? (
-                <p className="text-xs text-muted-foreground">
-                  {copy.resultDetail.assessedAtLabel}:{' '}
-                  {formatUtcTimestamp(assessment.assessedAt, locale)}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                {copy.resultDetail.dimensionsTitle}
-              </h3>
-              {assessment && assessment.dimensions.length > 0 ? (
-                <div className="divide-y divide-border rounded-md border border-border bg-card">
-                  {assessment.dimensions.map((dimension) => (
-                    <div
-                      key={dimension.criterionKey}
-                      className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-medium text-foreground">
-                          {dimension.label}
-                        </p>
-                        {dimension.feedback ? (
-                          <p className="text-xs text-muted-foreground">
-                            {dimension.feedback}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {dimension.rating ?? dimension.evidenceStatus}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.resultDetail.dimensionsEmpty}
-                </p>
-              )}
-            </div>
-          </div>
-        </SectionCard>
-
-        <div className="space-y-6">
-          <SectionCard title={copy.resultDetail.contextTitle}>
-            <dl className="space-y-2.5 text-sm">
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.activityLabel}
-                </dt>
-                <dd className="font-medium text-foreground">
-                  {copy.common.activityNames[summary.status.activityType]}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.unitLabel}
-                </dt>
-                <dd className="text-right font-medium text-foreground">
-                  {summary.unitTitle}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.scenarioLabel}
-                </dt>
-                <dd className="text-right font-medium text-foreground">
-                  {summary.scenarioTitle}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.endReasonLabel}
-                </dt>
-                <dd className="text-right font-medium text-foreground">
-                  {summary.status.endReason
-                    ? copy.common.endReasons[summary.status.endReason]
-                    : copy.common.noScore}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.startedAtLabel}
-                </dt>
-                <dd className="text-right text-xs text-foreground">
-                  {summary.status.startedAt
-                    ? formatUtcTimestamp(summary.status.startedAt, locale)
-                    : '-'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2">
-                <dt className="text-muted-foreground">
-                  {copy.resultDetail.endedAtLabel}
-                </dt>
-                <dd className="text-right text-xs text-foreground">
-                  {summary.status.endedAt
-                    ? formatUtcTimestamp(summary.status.endedAt, locale)
-                    : '-'}
-                </dd>
-              </div>
-            </dl>
-          </SectionCard>
-
-          {detail ? (
-            <SectionCard title={copy.resultDetail.versionsTitle}>
-              <dl className="space-y-2 text-xs">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">
-                    {copy.resultDetail.unitVersionLabel}
-                  </dt>
-                  <dd className="font-semibold tabular-nums text-foreground">
-                    v{detail.versions.unitVersion}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">
-                    {copy.resultDetail.scenarioVersionLabel}
-                  </dt>
-                  <dd className="font-semibold tabular-nums text-foreground">
-                    v{detail.versions.scenarioVersion}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">
-                    {copy.resultDetail.configVersionLabel}
-                  </dt>
-                  <dd className="font-semibold tabular-nums text-foreground">
-                    v{detail.versions.configurationVersion}
-                  </dd>
-                </div>
-                <div className="flex flex-col gap-0.5 pt-1">
-                  <dt className="text-muted-foreground">
-                    {copy.resultDetail.rubricPinLabel}
-                  </dt>
-                  <dd className="break-all font-mono text-[11px] text-foreground">
-                    {detail.versions.rubricVersionId}
-                  </dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-muted-foreground">
-                    {copy.resultDetail.aiPinLabel}
-                  </dt>
-                  <dd className="break-all font-mono text-[11px] text-foreground">
-                    {detail.versions.aiConfigurationVersionId}
-                  </dd>
-                </div>
-              </dl>
-            </SectionCard>
+          {assessment?.assessedAt ? (
+            <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {copy.resultDetail.assessedAtLabel}:
+              </span>{' '}
+              <time dateTime={assessment.assessedAt}>
+                {formatUtcTimestamp(assessment.assessedAt, locale)}
+              </time>
+            </p>
           ) : null}
         </div>
-      </div>
+      </SectionCard>
+
+      <SectionCard title={copy.resultDetail.contextTitle}>
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.activityLabel}
+            </dt>
+            <dd className="break-words font-medium text-foreground">
+              {copy.common.activityNames[summary.status.activityType]}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.unitLabel}
+            </dt>
+            <dd className="break-words font-medium text-foreground">
+              {summary.unitTitle}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.scenarioLabel}
+            </dt>
+            <dd className="break-words font-medium text-foreground">
+              {summary.scenarioTitle}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.endReasonLabel}
+            </dt>
+            <dd className="break-words font-medium text-foreground">
+              {summary.status.endReason
+                ? copy.common.endReasons[summary.status.endReason]
+                : copy.common.noScore}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.startedAtLabel}
+            </dt>
+            <dd className="break-words text-xs font-medium tabular-nums text-foreground">
+              {summary.status.startedAt
+                ? formatUtcTimestamp(summary.status.startedAt, locale)
+                : '-'}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.resultDetail.endedAtLabel}
+            </dt>
+            <dd className="break-words text-xs font-medium tabular-nums text-foreground">
+              {summary.status.endedAt
+                ? formatUtcTimestamp(summary.status.endedAt, locale)
+                : '-'}
+            </dd>
+          </div>
+        </dl>
+      </SectionCard>
+
+      <SectionCard title={copy.resultDetail.feedbackTitle}>
+        {assessment?.feedback ? (
+          <p className="max-w-prose break-words text-sm leading-relaxed text-foreground">
+            {assessment.feedback}
+          </p>
+        ) : (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {copy.resultDetail.feedbackUnavailable}
+          </p>
+        )}
+      </SectionCard>
+
+      <SectionCard title={copy.resultDetail.dimensionsTitle}>
+        {assessment && assessment.dimensions.length > 0 ? (
+          <ul className="divide-y divide-border">
+            {assessment.dimensions.map((dimension) => {
+              const dimensionValue =
+                dimension.rating ??
+                (dimension.evidenceStatus === 'not_applicable'
+                  ? copy.common.assessmentStatuses.not_applicable
+                  : copy.resultDetail.unresolvedMetric);
+
+              return (
+                <li
+                  key={dimension.criterionKey}
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words text-sm font-medium text-foreground">
+                      {dimension.label}
+                    </p>
+                    {dimension.feedback ? (
+                      <p className="max-w-prose break-words text-xs leading-relaxed text-muted-foreground">
+                        {dimension.feedback}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                    {dimensionValue}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {copy.resultDetail.dimensionsEmpty}
+          </p>
+        )}
+      </SectionCard>
 
       {detail && detail.activityQuestions.length > 0 ? (
         <SectionCard title={copy.resultDetail.questionsTitle}>
-          <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+          <ol className="divide-y divide-border">
             {detail.activityQuestions.map((slot) => (
               <li
                 key={slot.position}
-                className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">
                     {copy.resultDetail.questionSlotLabel(slot.position)}
                   </p>
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="break-words text-sm font-medium text-foreground">
                     {slot.questionText ?? copy.resultDetail.questionTextHidden}
                   </p>
                 </div>
@@ -398,6 +368,7 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
                       : copy.common.assessmentStatuses.pending
                   }
                   locale={locale}
+                  className="self-start sm:self-center"
                 />
               </li>
             ))}
@@ -407,30 +378,83 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
 
       {detail && detail.vocabItems.length > 0 ? (
         <SectionCard title={copy.resultDetail.vocabTitle}>
-          <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+          <ol className="divide-y divide-border">
             {detail.vocabItems.map((item) => (
               <li
                 key={item.position}
-                className="flex flex-wrap items-center justify-between gap-3 p-4"
+                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary">
-                      {copy.vocab.textKindLabels[item.textKind]}
-                    </Badge>
-                    <span lang="en" className="font-semibold text-foreground">
-                      {item.referenceText}
-                    </span>
-                  </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge variant="secondary">
+                    {copy.vocab.textKindLabels[item.textKind]}
+                  </Badge>
+                  <span
+                    lang="en"
+                    className="break-words font-semibold text-foreground"
+                  >
+                    {item.referenceText}
+                  </span>
                 </div>
                 <StatusBadge
-                  status={item.status === 'passed' ? 'completed' : 'pending'}
+                  status={VOCAB_STATUS_BADGE_KIND[item.status]}
                   label={copy.resultDetail.vocabStatusLabels[item.status]}
                   locale={locale}
+                  className="self-start sm:self-center"
                 />
               </li>
             ))}
           </ol>
+        </SectionCard>
+      ) : null}
+
+      {detail ? (
+        <SectionCard title={copy.resultDetail.versionsTitle}>
+          <dl className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.unitVersionLabel}
+                </dt>
+                <dd className="text-sm font-semibold tabular-nums text-foreground">
+                  v{detail.versions.unitVersion}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.scenarioVersionLabel}
+                </dt>
+                <dd className="text-sm font-semibold tabular-nums text-foreground">
+                  v{detail.versions.scenarioVersion}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.configVersionLabel}
+                </dt>
+                <dd className="text-sm font-semibold tabular-nums text-foreground">
+                  v{detail.versions.configurationVersion}
+                </dd>
+              </div>
+            </div>
+            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.rubricPinLabel}
+                </dt>
+                <dd className="break-all font-mono text-[11px] text-foreground">
+                  {detail.versions.rubricVersionId}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.aiPinLabel}
+                </dt>
+                <dd className="break-all font-mono text-[11px] text-foreground">
+                  {detail.versions.aiConfigurationVersionId}
+                </dd>
+              </div>
+            </div>
+          </dl>
         </SectionCard>
       ) : null}
     </div>

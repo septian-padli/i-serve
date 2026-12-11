@@ -81,6 +81,80 @@ export function UserManagement() {
     return students.slice(start, start + PAGE_SIZE);
   }, [safePage, students]);
 
+  const renderStudentCard = (user: PrototypeUser) => {
+    const nextStatus = user.status === 'active' ? 'inactive' : 'active';
+    return (
+      <article className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <Link
+              href={localeHref(`/admin/users/${user.slug}`, locale)}
+              className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {user.name}
+            </Link>
+            <p className="break-words text-xs text-muted-foreground">
+              {user.slug}
+            </p>
+            <p className="break-words text-sm text-muted-foreground">
+              {user.email}
+            </p>
+          </div>
+          <StatusBadge status={user.status} locale={locale} />
+        </div>
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.users.columns.locale}
+            </dt>
+            <dd className="text-sm text-foreground">
+              {user.preferredLocale
+                ? user.preferredLocale.toUpperCase()
+                : copy.common.notSet}
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.users.columns.sessions}
+            </dt>
+            <dd className="text-sm font-semibold tabular-nums text-foreground">
+              {sessionCountByUser.get(user.slug) ?? 0}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <Button asChild variant="outline" className="w-full">
+            <Link
+              href={localeHref(`/admin/users/${user.slug}`, locale)}
+              aria-label={`${copy.users.inspectAction}: ${user.name}`}
+            >
+              {copy.users.inspectAction}
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            aria-label={`${
+              nextStatus === 'active'
+                ? copy.users.toggleActiveAction
+                : copy.users.toggleInactiveAction
+            }: ${user.name}`}
+            onClick={() =>
+              setPendingToggle({ userSlug: user.slug, nextStatus })
+            }
+          >
+            {nextStatus === 'active'
+              ? copy.users.toggleActiveAction
+              : copy.users.toggleInactiveAction}
+          </Button>
+        </div>
+      </article>
+    );
+  };
+
   const resetFilters = () => {
     setSearch('');
     setStatusFilter('all');
@@ -157,7 +231,10 @@ export function UserManagement() {
         return (
           <div className="flex flex-wrap justify-end gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link href={localeHref(`/admin/users/${user.slug}`, locale)}>
+              <Link
+                href={localeHref(`/admin/users/${user.slug}`, locale)}
+                aria-label={`${copy.users.inspectAction}: ${user.name}`}
+              >
                 {copy.users.inspectAction}
               </Link>
             </Button>
@@ -165,6 +242,11 @@ export function UserManagement() {
               type="button"
               variant="outline"
               size="sm"
+              aria-label={`${
+                nextStatus === 'active'
+                  ? copy.users.toggleActiveAction
+                  : copy.users.toggleInactiveAction
+              }: ${user.name}`}
               onClick={() =>
                 setPendingToggle({ userSlug: user.slug, nextStatus })
               }
@@ -240,6 +322,7 @@ export function UserManagement() {
             getRowKey={(user) => user.slug}
             caption={copy.users.studentsTitle}
             mobileLayout="cards"
+            mobileRender={renderStudentCard}
             locale={locale}
           />
           {students.length > 0 ? (
@@ -260,20 +343,20 @@ export function UserManagement() {
         description={copy.users.lecturersDescription}
       >
         <div className="space-y-6">
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold text-foreground">{profile.name}</p>
-                <Badge variant="secondary">
-                  {copy.users.currentAccountBadge}
-                </Badge>
-                <StatusBadge status={profile.status} locale={locale} />
-              </div>
-              <p className="text-sm text-muted-foreground">{profile.email}</p>
-              <p className="text-xs text-muted-foreground">
-                {copy.users.realAccountNote}
-              </p>
+          <div className="space-y-1 border-b border-border pb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-semibold text-foreground">{profile.name}</p>
+              <Badge variant="secondary">
+                {copy.users.currentAccountBadge}
+              </Badge>
+              <StatusBadge status={profile.status} locale={locale} />
             </div>
+            <p className="break-words text-sm text-muted-foreground">
+              {profile.email}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {copy.users.realAccountNote}
+            </p>
           </div>
 
           <DemoNotice
@@ -283,7 +366,7 @@ export function UserManagement() {
             locale={locale}
           />
 
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <FormField
               id="lecturer-invite-email"
               label={copy.users.inviteEmailLabel}

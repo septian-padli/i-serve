@@ -30,6 +30,7 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
 
@@ -64,6 +65,7 @@ export function ResultMonitoring() {
   >('all');
   const [periodFilter, setPeriodFilter] = React.useState<PeriodFilter>('all');
   const [page, setPage] = React.useState(1);
+  const csvNoteId = React.useId();
 
   const studentNameBySlug = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -258,7 +260,13 @@ export function ResultMonitoring() {
       header: copy.results.columns.score,
       align: 'right',
       cell: (session) => (
-        <span className="font-semibold text-foreground">
+        <span
+          className={
+            session.finalScore !== null
+              ? 'font-semibold tabular-nums text-foreground'
+              : 'text-sm text-muted-foreground'
+          }
+        >
           {session.finalScore !== null
             ? session.finalScore
             : copy.common.noScoreRecorded}
@@ -299,10 +307,29 @@ export function ResultMonitoring() {
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <Button type="button" variant="outline" disabled>
-            <Download className="size-4" aria-hidden="true" />
-            <span>{copy.results.csvExportButton}</span>
-          </Button>
+          <div className="flex max-w-xs flex-col gap-2 sm:items-end">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled
+                aria-describedby={csvNoteId}
+              >
+                <Download className="size-4" aria-hidden="true" />
+                <span>{copy.results.csvExportButton}</span>
+              </Button>
+              <Badge variant="neutral">
+                {copy.results.csvUnavailableBadge}
+              </Badge>
+            </div>
+            <p
+              id={csvNoteId}
+              className="text-left text-xs leading-relaxed text-muted-foreground sm:text-right"
+            >
+              {copy.results.csvExportDescription}
+            </p>
+          </div>
         }
       />
 
@@ -384,7 +411,11 @@ export function ResultMonitoring() {
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
       >
-        <MetricGrid items={summaryStats} columns={6} />
+        <MetricGrid
+          items={summaryStats}
+          columns={3}
+          ariaLabel={copy.results.statsTitle}
+        />
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>

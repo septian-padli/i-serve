@@ -222,156 +222,178 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
       <ActionFeedbackAlert feedback={null} error={submitError} />
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        <SectionCard title={copy.scenarioCreate.infoTitle}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              id="scenario-create-title"
-              label={copy.scenarioCreate.titleLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              error={titleError}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  ref={titleRef}
-                  value={title}
-                  onChange={(event) => handleTitleChange(event.target.value)}
-                  placeholder={copy.scenarioCreate.titlePlaceholder}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="scenario-create-slug"
-              label={copy.scenarioCreate.slugLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              description={copy.scenarioCreate.slugDescription}
-              error={slugError}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  ref={slugRef}
-                  value={slug}
-                  onChange={(event) => {
-                    setSlugEdited(true);
-                    setSlug(event.target.value.toLowerCase());
-                    setSlugError(null);
-                    setIsDirty(true);
-                  }}
-                  placeholder={copy.scenarioCreate.slugPlaceholder}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="scenario-create-summary"
-              label={copy.scenarioCreate.summaryLabel}
-              className="sm:col-span-2"
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  value={summary}
-                  onChange={(event) => {
-                    setSummary(event.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder={copy.scenarioCreate.summaryPlaceholder}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="scenario-create-context"
-              label={copy.scenarioCreate.contextLabel}
-              description={copy.scenarioCreate.contextDescription}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              error={contextError}
-              className="sm:col-span-2"
-            >
-              {(fieldProps) => (
-                <Textarea
-                  {...fieldProps}
-                  ref={contextRef}
-                  rows={4}
-                  value={context}
-                  onChange={(event) => {
-                    setContext(event.target.value);
-                    setContextError(null);
-                    setIsDirty(true);
-                  }}
-                  placeholder={copy.scenarioCreate.contextPlaceholder}
-                />
-              )}
-            </FormField>
-          </div>
-        </SectionCard>
-
-        <SectionCard title={copy.scenarioCreate.objectivesTitle}>
-          <div className="space-y-3">
-            {objectives.map((objective, idx) => (
-              <div
-                key={objective.key}
-                className="flex flex-col gap-2 sm:flex-row sm:items-center"
+        <div className="grid gap-6 xl:grid-cols-5 xl:items-start">
+          <SectionCard
+            title={copy.scenarioCreate.infoTitle}
+            className="min-w-0 xl:col-span-3"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                id="scenario-create-title"
+                label={copy.scenarioCreate.titleLabel}
+                required
+                requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                error={titleError}
               >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    ref={titleRef}
+                    value={title}
+                    onChange={(event) => handleTitleChange(event.target.value)}
+                    placeholder={copy.scenarioCreate.titlePlaceholder}
+                  />
+                )}
+              </FormField>
+
+              <FormField
+                id="scenario-create-slug"
+                label={copy.scenarioCreate.slugLabel}
+                required
+                requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                description={copy.scenarioCreate.slugDescription}
+                error={slugError}
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    ref={slugRef}
+                    value={slug}
+                    onChange={(event) => {
+                      setSlugEdited(true);
+                      setSlug(event.target.value.toLowerCase());
+                      setSlugError(null);
+                      setIsDirty(true);
+                    }}
+                    placeholder={copy.scenarioCreate.slugPlaceholder}
+                  />
+                )}
+              </FormField>
+
+              <FormField
+                id="scenario-create-summary"
+                label={copy.scenarioCreate.summaryLabel}
+                className="sm:col-span-2"
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    value={summary}
+                    onChange={(event) => {
+                      setSummary(event.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder={copy.scenarioCreate.summaryPlaceholder}
+                  />
+                )}
+              </FormField>
+
+              <FormField
+                id="scenario-create-context"
+                label={copy.scenarioCreate.contextLabel}
+                description={copy.scenarioCreate.contextDescription}
+                required
+                requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                error={contextError}
+                className="sm:col-span-2"
+              >
+                {(fieldProps) => (
+                  <Textarea
+                    {...fieldProps}
+                    ref={contextRef}
+                    rows={4}
+                    value={context}
+                    onChange={(event) => {
+                      setContext(event.target.value);
+                      setContextError(null);
+                      setIsDirty(true);
+                    }}
+                    placeholder={copy.scenarioCreate.contextPlaceholder}
+                  />
+                )}
+              </FormField>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title={copy.scenarioCreate.objectivesTitle}
+            className="min-w-0 xl:col-span-2"
+          >
+            <div className="space-y-3">
+              {objectives.map((objective, idx) => (
+                <div key={objective.key} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
+                  >
+                    {idx + 1}
+                  </span>
+                  <Input
+                    className="min-w-0 flex-1"
+                    aria-label={`${copy.scenarioCreate.objectivesTitle} ${idx + 1}`}
+                    value={objective.text}
+                    onChange={(event) => {
+                      setObjectives((prev) =>
+                        prev.map((item) =>
+                          item.key === objective.key
+                            ? { ...item, text: event.target.value }
+                            : item,
+                        ),
+                      );
+                      setIsDirty(true);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${copy.common.removeItem} ${idx + 1}`}
+                    className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                    onClick={() => {
+                      setObjectives((prev) =>
+                        prev.filter((item) => item.key !== objective.key),
+                      );
+                      setIsDirty(true);
+                    }}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
                 <Input
-                  aria-label={`${copy.scenarioCreate.objectivesTitle} ${idx + 1}`}
-                  value={objective.text}
-                  onChange={(event) => {
-                    setObjectives((prev) =>
-                      prev.map((item) =>
-                        item.key === objective.key
-                          ? { ...item, text: event.target.value }
-                          : item,
-                      ),
-                    );
-                    setIsDirty(true);
-                  }}
+                  className="min-w-0 flex-1"
+                  aria-label={copy.scenarioCreate.objectivePlaceholder}
+                  value={newObjective}
+                  onChange={(event) => setNewObjective(event.target.value)}
+                  placeholder={copy.scenarioCreate.objectivePlaceholder}
                 />
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setObjectives((prev) =>
-                      prev.filter((item) => item.key !== objective.key),
-                    );
-                    setIsDirty(true);
-                  }}
+                  className="shrink-0"
+                  onClick={handleAddObjective}
                 >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                  <span>{copy.common.removeItem}</span>
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{copy.scenarioCreate.addObjective}</span>
                 </Button>
               </div>
-            ))}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                aria-label={copy.scenarioCreate.objectivePlaceholder}
-                value={newObjective}
-                onChange={(event) => setNewObjective(event.target.value)}
-                placeholder={copy.scenarioCreate.objectivePlaceholder}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleAddObjective}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{copy.scenarioCreate.addObjective}</span>
-              </Button>
             </div>
-          </div>
-        </SectionCard>
+          </SectionCard>
+        </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button type="button" variant="outline" onClick={handleCancel}>
+        <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleCancel}
+            className="w-full sm:w-auto"
+          >
             {copy.common.cancel}
           </Button>
-          <Button type="submit">{copy.common.createDraft}</Button>
+          <Button type="submit" className="w-full sm:w-auto">
+            {copy.common.createDraft}
+          </Button>
         </div>
       </form>
 

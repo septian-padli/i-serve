@@ -9,6 +9,7 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { usePrototype } from '@/features/prototype';
 import {
   ConfirmDialog,
+  DemoNotice,
   MetricGrid,
   PracticeFrame,
   SectionCard,
@@ -249,42 +250,47 @@ export function ConversationPractice({
   };
 
   const contextPanel = (
-    <div className="space-y-4">
-      <SectionCard title={copy.conversation.contextTitle} headingLevel="h2">
-        <div className="space-y-4 text-sm">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {copy.conversation.contextSummaryLabel}
-            </p>
-            <p className="mt-1 leading-relaxed text-foreground">
-              {scenario.context}
-            </p>
-          </div>
+    <SectionCard title={copy.conversation.contextTitle}>
+      <dl className="space-y-5 text-sm">
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {copy.conversation.contextSummaryLabel}
+          </dt>
+          <dd className="mt-1.5 max-w-prose text-pretty leading-relaxed text-foreground">
+            {scenario.context}
+          </dd>
+        </div>
 
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {copy.conversation.studentRoleLabel}
-            </p>
-            <p className="mt-1 text-foreground">
-              {copy.conversation.studentRoleFallback}
-            </p>
-          </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {copy.conversation.studentRoleLabel}
+          </dt>
+          <dd className="mt-1.5 text-foreground">
+            {copy.conversation.studentRoleFallback}
+          </dd>
+        </div>
 
-          {unit.objectives.length > 0 ? (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {copy.unitDetail.objectivesTitle}
-              </p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-foreground">
+        {unit.objectives.length > 0 ? (
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {copy.unitDetail.objectivesTitle}
+            </dt>
+            <dd className="mt-1.5">
+              <ul className="list-disc space-y-1.5 pl-5 text-foreground marker:text-muted-foreground">
                 {unit.objectives.map((objective) => (
-                  <li key={objective.key}>{objective.text}</li>
+                  <li
+                    key={objective.key}
+                    className="text-pretty leading-relaxed"
+                  >
+                    {objective.text}
+                  </li>
                 ))}
               </ul>
-            </div>
-          ) : null}
-        </div>
-      </SectionCard>
-    </div>
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+    </SectionCard>
   );
 
   return (
@@ -300,93 +306,129 @@ export function ConversationPractice({
       contextPanel={contextPanel}
       voiceState={voiceState}
       controls={
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label={voiceState.label}
+          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+        >
           {phase === 'ready' ? (
-            <Button type="button" onClick={handleStart}>
+            <Button
+              type="button"
+              size="lg"
+              className="w-full sm:w-auto"
+              onClick={handleStart}
+            >
               <Play className="size-4" aria-hidden="true" />
               <span>{copy.conversation.startAction}</span>
             </Button>
           ) : null}
 
           {phase === 'listening' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button type="button" onClick={handleStudentTurn}>
-                <Mic className="size-4" aria-hidden="true" />
-                <span>{copy.conversation.simulateStudentTurn}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleGuestTurn}
-              >
-                <Volume2 className="size-4" aria-hidden="true" />
-                <span>{copy.conversation.simulateGuestTurn}</span>
-              </Button>
-              <Button type="button" variant="outline" onClick={handleFinish}>
-                <span>{copy.conversation.finishAction}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setCancelDialogOpen(true)}
-              >
-                <PhoneOff className="size-4" aria-hidden="true" />
-                <span>{copy.practice.cancelSessionAction}</span>
-              </Button>
-            </div>
+            <>
+              <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={handleStudentTurn}
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.simulateStudentTurn}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleGuestTurn}
+                >
+                  <Volume2 className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.simulateGuestTurn}</span>
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
+                <Button type="button" variant="outline" onClick={handleFinish}>
+                  <span>{copy.conversation.finishAction}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setCancelDialogOpen(true)}
+                >
+                  <PhoneOff className="size-4" aria-hidden="true" />
+                  <span>{copy.practice.cancelSessionAction}</span>
+                </Button>
+              </div>
+            </>
           ) : null}
 
           {phase === 'guest-speaking' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button type="button" onClick={handleBargeIn}>
-                <PauseCircle className="size-4" aria-hidden="true" />
-                <span>{copy.conversation.bargeInAction}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleCompleteGuestTurn}
-              >
-                <span>{copy.conversation.completeGuestTurnAction}</span>
-              </Button>
-              <Button type="button" variant="outline" onClick={handleFinish}>
-                <span>{copy.conversation.finishAction}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setCancelDialogOpen(true)}
-              >
-                <PhoneOff className="size-4" aria-hidden="true" />
-                <span>{copy.practice.cancelSessionAction}</span>
-              </Button>
-            </div>
+            <>
+              <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={handleBargeIn}
+                >
+                  <PauseCircle className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.bargeInAction}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleCompleteGuestTurn}
+                >
+                  <span>{copy.conversation.completeGuestTurnAction}</span>
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
+                <Button type="button" variant="outline" onClick={handleFinish}>
+                  <span>{copy.conversation.finishAction}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setCancelDialogOpen(true)}
+                >
+                  <PhoneOff className="size-4" aria-hidden="true" />
+                  <span>{copy.practice.cancelSessionAction}</span>
+                </Button>
+              </div>
+            </>
           ) : null}
 
           {phase === 'interrupted' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button type="button" onClick={() => setPhase('listening')}>
-                <Mic className="size-4" aria-hidden="true" />
-                <span>{copy.conversation.resumeListeningAction}</span>
-              </Button>
-              <Button type="button" variant="outline" onClick={handleFinish}>
-                <span>{copy.conversation.finishAction}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setCancelDialogOpen(true)}
-              >
-                <PhoneOff className="size-4" aria-hidden="true" />
-                <span>{copy.practice.cancelSessionAction}</span>
-              </Button>
-            </div>
+            <>
+              <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={() => setPhase('listening')}
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.resumeListeningAction}</span>
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
+                <Button type="button" variant="outline" onClick={handleFinish}>
+                  <span>{copy.conversation.finishAction}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setCancelDialogOpen(true)}
+                >
+                  <PhoneOff className="size-4" aria-hidden="true" />
+                  <span>{copy.practice.cancelSessionAction}</span>
+                </Button>
+              </div>
+            </>
           ) : null}
 
           {phase === 'assessment-pending' || phase === 'cancelled' ? (
             <div className="flex flex-wrap items-center gap-2.5">
               {sessionSlug ? (
-                <Button asChild>
+                <Button asChild size="lg" className="w-full sm:w-auto">
                   <Link
                     href={localeHref(`/app/history/${sessionSlug}`, locale)}
                   >
@@ -417,22 +459,28 @@ export function ConversationPractice({
         </Alert>
       ) : null}
 
-      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <h1 className="max-w-[24ch] text-balance text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
         {scenario.title}
       </h1>
 
-      <SectionCard title={copy.conversation.title}>
+      <SectionCard
+        title={copy.conversation.title}
+        description={copy.conversation.policyNoteBody}
+      >
         <div className="space-y-5">
+          <DemoNotice variant="simulation" locale={locale} />
+
           {phase === 'ready' ? (
-            <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-              <p className="text-sm font-medium text-foreground">
+            <fieldset className="rounded-lg border border-border bg-muted/40 p-4">
+              <legend className="px-1 text-sm font-medium text-foreground">
                 {copy.conversation.initiatorLabel}
-              </p>
-              <div className="flex flex-wrap gap-2">
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   size="sm"
                   variant={initiator === 'student' ? 'default' : 'outline'}
+                  aria-pressed={initiator === 'student'}
                   onClick={() => setInitiator('student')}
                 >
                   {copy.conversation.initiatorStudent}
@@ -441,12 +489,13 @@ export function ConversationPractice({
                   type="button"
                   size="sm"
                   variant={initiator === 'ai' ? 'default' : 'outline'}
+                  aria-pressed={initiator === 'ai'}
                   onClick={() => setInitiator('ai')}
                 >
                   {copy.conversation.initiatorGuest}
                 </Button>
               </div>
-            </div>
+            </fieldset>
           ) : null}
 
           <MetricGrid

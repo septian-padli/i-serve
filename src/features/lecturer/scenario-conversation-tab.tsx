@@ -9,7 +9,7 @@ import {
   type PrototypeLecturerScenarioConfig,
   type PrototypeScenario,
 } from '@/features/prototype';
-import { SectionCard } from '@/components/patterns';
+import { MetricGrid, SectionCard } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -203,43 +203,50 @@ export function ScenarioConversationTab({
         </SectionCard>
 
         <SectionCard title={copy.scenarioDetail.conversation.dialoguesTitle}>
-          <div className="space-y-3">
-            {conv.referenceDialogues.map((line, index) => (
-              <div
-                key={`dialogue-${index}`}
-                className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <span className="text-xs font-semibold text-primary">
-                    {line.speaker === 'student'
-                      ? copy.scenarioDetail.conversation.speakerStudent
-                      : copy.scenarioDetail.conversation.speakerGuest}
-                  </span>
-                  <p className="text-sm text-foreground">{line.text}</p>
-                </div>
-                {isDraft ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setConv((prev) => ({
-                        ...prev,
-                        referenceDialogues: prev.referenceDialogues.filter(
-                          (_, idx) => idx !== index,
-                        ),
-                      }))
-                    }
+          <div className="space-y-4">
+            {conv.referenceDialogues.length > 0 ? (
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                {conv.referenceDialogues.map((line, index) => (
+                  <li
+                    key={`dialogue-${index}`}
+                    className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
                   >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                    <span>{copy.common.removeItem}</span>
-                  </Button>
-                ) : null}
-              </div>
-            ))}
+                    <div className="min-w-0 space-y-1">
+                      <span className="text-xs font-semibold text-primary">
+                        {line.speaker === 'student'
+                          ? copy.scenarioDetail.conversation.speakerStudent
+                          : copy.scenarioDetail.conversation.speakerGuest}
+                      </span>
+                      <p className="text-sm leading-relaxed text-foreground">
+                        {line.text}
+                      </p>
+                    </div>
+                    {isDraft ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full shrink-0 sm:w-auto"
+                        onClick={() =>
+                          setConv((prev) => ({
+                            ...prev,
+                            referenceDialogues: prev.referenceDialogues.filter(
+                              (_, idx) => idx !== index,
+                            ),
+                          }))
+                        }
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        <span>{copy.common.removeItem}</span>
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             {isDraft ? (
-              <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
                 <div>
                   <Label htmlFor="conv-new-speaker" className="sr-only">
                     Speaker
@@ -278,6 +285,7 @@ export function ScenarioConversationTab({
                 <Button
                   type="button"
                   variant="outline"
+                  className="sm:col-span-2 lg:col-span-1"
                   onClick={() => {
                     const trimmed = newDialogueText.trim();
                     if (!trimmed) return;
@@ -302,14 +310,14 @@ export function ScenarioConversationTab({
         </SectionCard>
 
         <SectionCard title={copy.scenarioDetail.conversation.rulesTitle}>
-          <div className="space-y-3">
-            {conv.rules.map((rule) => (
+          <div className="space-y-2">
+            {conv.rules.map((rule, index) => (
               <div
                 key={rule.key}
                 className="flex flex-col gap-2 sm:flex-row sm:items-center"
               >
                 <Input
-                  aria-label={rule.key}
+                  aria-label={`${copy.scenarioDetail.conversation.rulesTitle} ${index + 1}`}
                   disabled={!isDraft}
                   value={rule.text}
                   onChange={(event) =>
@@ -328,6 +336,7 @@ export function ScenarioConversationTab({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="w-full shrink-0 sm:w-auto"
                     onClick={() =>
                       setConv((prev) => ({
                         ...prev,
@@ -345,7 +354,7 @@ export function ScenarioConversationTab({
             ))}
 
             {isDraft ? (
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="grid gap-2 pt-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <Input
                   aria-label={copy.scenarioDetail.conversation.rulePlaceholder}
                   value={newRuleText}
@@ -355,6 +364,7 @@ export function ScenarioConversationTab({
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full sm:w-auto"
                   onClick={() => {
                     const trimmed = newRuleText.trim();
                     if (!trimmed) return;
@@ -380,43 +390,50 @@ export function ScenarioConversationTab({
         </SectionCard>
 
         <SectionCard title={copy.scenarioDetail.conversation.factsTitle}>
-          <div className="space-y-3">
-            {conv.simulationFacts.map((fact) => (
-              <div
-                key={fact.key}
-                className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-0.5 text-sm">
-                  <p className="font-semibold text-foreground">
-                    {fact.key}: {fact.value}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {fact.description}
-                  </p>
-                </div>
-                {isDraft ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setConv((prev) => ({
-                        ...prev,
-                        simulationFacts: prev.simulationFacts.filter(
-                          (item) => item.key !== fact.key,
-                        ),
-                      }))
-                    }
+          <div className="space-y-4">
+            {conv.simulationFacts.length > 0 ? (
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                {conv.simulationFacts.map((fact) => (
+                  <li
+                    key={fact.key}
+                    className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
                   >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                    <span>{copy.common.removeItem}</span>
-                  </Button>
-                ) : null}
-              </div>
-            ))}
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm leading-snug text-foreground">
+                        <span className="font-semibold">{fact.key}</span>
+                        <span className="text-muted-foreground">: </span>
+                        <span>{fact.value}</span>
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {fact.description}
+                      </p>
+                    </div>
+                    {isDraft ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full shrink-0 sm:w-auto"
+                        onClick={() =>
+                          setConv((prev) => ({
+                            ...prev,
+                            simulationFacts: prev.simulationFacts.filter(
+                              (item) => item.key !== fact.key,
+                            ),
+                          }))
+                        }
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        <span>{copy.common.removeItem}</span>
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             {isDraft ? (
-              <div className="grid gap-2 sm:grid-cols-4">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <Input
                   aria-label={
                     copy.scenarioDetail.conversation.factKeyPlaceholder
@@ -450,6 +467,7 @@ export function ScenarioConversationTab({
                 <Button
                   type="button"
                   variant="outline"
+                  className="sm:col-span-2 lg:col-span-1"
                   onClick={() => {
                     if (!newFactKey.trim() || !newFactValue.trim()) return;
                     setConv((prev) => ({
@@ -478,7 +496,9 @@ export function ScenarioConversationTab({
 
         {isDraft ? (
           <div className="flex justify-end">
-            <Button type="submit">{copy.common.saveDraft}</Button>
+            <Button type="submit" className="w-full sm:w-auto">
+              {copy.common.saveDraft}
+            </Button>
           </div>
         ) : null}
       </form>
@@ -486,28 +506,23 @@ export function ScenarioConversationTab({
       <SectionCard
         title={copy.scenarioDetail.conversation.unresolvedLimitsTitle}
       >
-        <div className="space-y-4">
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.conversation.inactivityLimitLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {conv.inactivityLimitMs ??
-                  copy.scenarioDetail.conversation.limitsUnresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.conversation.maxDurationLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {conv.maxDurationMs ??
-                  copy.scenarioDetail.conversation.limitsUnresolvedValue}
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <MetricGrid
+          columns={2}
+          items={[
+            {
+              label: copy.scenarioDetail.conversation.inactivityLimitLabel,
+              value: conv.inactivityLimitMs,
+              emptyValueLabel:
+                copy.scenarioDetail.conversation.limitsUnresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.conversation.maxDurationLabel,
+              value: conv.maxDurationMs,
+              emptyValueLabel:
+                copy.scenarioDetail.conversation.limitsUnresolvedValue,
+            },
+          ]}
+        />
       </SectionCard>
     </div>
   );

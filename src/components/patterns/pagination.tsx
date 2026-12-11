@@ -51,11 +51,14 @@ export function Pagination(props: PaginationProps) {
       <nav
         aria-label={props.ariaLabel ?? copy.label}
         className={cn(
-          'flex flex-wrap items-center justify-between gap-3 pt-2',
+          'flex max-w-full min-w-0 flex-wrap items-center justify-between gap-3 pt-2',
           props.className,
         )}
       >
-        <p className="text-xs font-medium tabular-nums text-muted-foreground">
+        <p
+          aria-live="polite"
+          className="min-w-0 text-sm font-medium tabular-nums text-muted-foreground"
+        >
           {props.loadedCount !== undefined && props.totalCount !== undefined
             ? `${props.loadedCount} / ${props.totalCount}`
             : !props.hasMore
@@ -74,7 +77,7 @@ export function Pagination(props: PaginationProps) {
             {copy.loadMore}
           </Button>
         ) : (
-          <span className="text-xs font-medium text-muted-foreground">
+          <span className="text-sm font-medium text-muted-foreground">
             {copy.allLoaded}
           </span>
         )}
@@ -91,11 +94,14 @@ export function Pagination(props: PaginationProps) {
     <nav
       aria-label={props.ariaLabel ?? copy.label}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4',
+        'flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-4',
         props.className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+      <div
+        aria-live="polite"
+        className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground"
+      >
         <span className="tabular-nums text-foreground">
           {formatTemplate(copy.pageOf, {
             page: currentPage,
@@ -109,11 +115,11 @@ export function Pagination(props: PaginationProps) {
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          className="min-h-11 px-3"
           disabled={!canPrev}
           onClick={() => props.onPageChange(currentPage - 1)}
         >
@@ -123,7 +129,7 @@ export function Pagination(props: PaginationProps) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          className="min-h-11 px-3"
           disabled={!canNext}
           onClick={() => props.onPageChange(currentPage + 1)}
         >

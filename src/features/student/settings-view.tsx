@@ -89,34 +89,39 @@ export function StudentSettingsView() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.profileTitle}
           description={copy.settings.profileDescription}
+          className="lg:col-span-2"
         >
-          <dl className="space-y-3 text-sm">
-            <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2.5">
-              <dt className="text-muted-foreground">
+          <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.nameLabel}
               </dt>
-              <dd className="font-semibold text-foreground">{profile.name}</dd>
+              <dd className="font-semibold leading-snug break-words text-foreground">
+                {profile.name}
+              </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2.5">
-              <dt className="text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.emailLabel}
               </dt>
-              <dd className="font-medium text-foreground">{profile.email}</dd>
+              <dd className="font-medium leading-snug break-words text-foreground">
+                {profile.email}
+              </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2.5">
-              <dt className="text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.roleLabel}
               </dt>
               <dd>
                 <Badge variant="default">{uiCopy.roles[profile.role]}</Badge>
               </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2.5">
-              <dt className="text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.statusLabel}
               </dt>
               <dd>
@@ -127,19 +132,19 @@ export function StudentSettingsView() {
                 />
               </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2.5">
-              <dt className="text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.createdLabel}
               </dt>
-              <dd className="text-xs text-foreground">
+              <dd className="text-xs leading-snug text-foreground">
                 {formatUtcTimestamp(profile.createdAt, locale)}
               </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="text-muted-foreground">
+            <div className="min-w-0 space-y-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.updatedLabel}
               </dt>
-              <dd className="text-xs text-foreground">
+              <dd className="text-xs leading-snug text-foreground">
                 {formatUtcTimestamp(profile.updatedAt, locale)}
               </dd>
             </div>
@@ -149,6 +154,7 @@ export function StudentSettingsView() {
         <SectionCard
           title={copy.settings.editPreviewTitle}
           description={copy.settings.editPreviewDescription}
+          className="lg:col-span-3"
         >
           <form onSubmit={handlePreviewSubmit} noValidate className="space-y-4">
             <FormField
@@ -164,6 +170,7 @@ export function StudentSettingsView() {
                   value={displayName}
                   onChange={(event) => {
                     setDisplayName(event.target.value);
+                    setPreviewNotice(false);
                     if (nameError) setNameError(null);
                   }}
                 />
@@ -171,19 +178,25 @@ export function StudentSettingsView() {
             </FormField>
 
             {previewNotice ? (
-              <Alert variant="success" title={copy.settings.editPreviewTitle}>
+              <Alert variant="info" title={copy.settings.previewOnlyTitle}>
                 <p>{copy.settings.saveUnavailableFeedback}</p>
               </Alert>
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <Button type="submit" variant="secondary" size="sm">
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                className="min-h-11 sm:min-h-11"
+              >
                 {copy.settings.savePreviewAction}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-11 sm:min-h-11"
                 onClick={handleResetPreview}
               >
                 {copy.settings.resetPreviewAction}
@@ -193,19 +206,31 @@ export function StudentSettingsView() {
         </SectionCard>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.languageTitle}
           description={copy.settings.languageDescription}
+          className="lg:col-span-2"
           actions={
             <Globe className="size-5 text-secondary" aria-hidden="true" />
           }
         >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {copy.settings.currentLocaleLabel}
+              </p>
+              <p className="text-base font-semibold text-foreground">
+                {locale === 'en'
+                  ? copy.settings.englishOption
+                  : copy.settings.indonesianOption}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 asChild
                 size="sm"
+                className="min-h-11 flex-1 sm:min-h-11 sm:flex-none"
                 variant={locale === 'en' ? 'default' : 'outline'}
               >
                 <Link
@@ -218,6 +243,7 @@ export function StudentSettingsView() {
               <Button
                 asChild
                 size="sm"
+                className="min-h-11 flex-1 sm:min-h-11 sm:flex-none"
                 variant={locale === 'id' ? 'default' : 'outline'}
               >
                 <Link
@@ -237,13 +263,14 @@ export function StudentSettingsView() {
         <SectionCard
           title={copy.settings.securityTitle}
           description={copy.settings.securityDescription}
+          className="lg:col-span-3"
           actions={
             <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
           }
         >
           <div className="space-y-4">
-            <dl className="space-y-3 text-sm">
-              <div className="space-y-0.5 border-b border-border pb-2.5">
+            <dl className="divide-y divide-border text-sm">
+              <div className="space-y-0.5 pb-3">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {copy.settings.authMethodLabel}
                 </dt>
@@ -251,7 +278,7 @@ export function StudentSettingsView() {
                   {copy.settings.authMethodValue}
                 </dd>
               </div>
-              <div className="space-y-0.5 border-b border-border pb-2.5">
+              <div className="space-y-0.5 py-3">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {copy.settings.passwordResetLabel}
                 </dt>
@@ -259,7 +286,7 @@ export function StudentSettingsView() {
                   {copy.settings.passwordResetUnavailable}
                 </dd>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 pt-3">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {copy.settings.googleLinkLabel}
                 </dt>
@@ -269,14 +296,27 @@ export function StudentSettingsView() {
               </div>
             </dl>
 
-            <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {copy.settings.signOutTitle}
-                </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.settings.signOutDescription}
-                </p>
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    {copy.settings.signOutTitle}
+                  </p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {copy.settings.signOutDescription}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 shrink-0 sm:min-h-11"
+                  loading={signOutPending}
+                  onClick={() => void handleSignOut()}
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  <span>{copy.settings.signOutAction}</span>
+                </Button>
               </div>
               {signOutError ? (
                 <p
@@ -286,16 +326,6 @@ export function StudentSettingsView() {
                   {signOutError}
                 </p>
               ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                loading={signOutPending}
-                onClick={() => void handleSignOut()}
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                <span>{copy.settings.signOutAction}</span>
-              </Button>
             </div>
           </div>
         </SectionCard>

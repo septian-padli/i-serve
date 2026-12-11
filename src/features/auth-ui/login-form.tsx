@@ -9,7 +9,6 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -29,6 +28,9 @@ import type {
   AuthSubmitResult,
   LoginFormValues,
 } from './types';
+
+const HEADING_CLASS_NAME =
+  'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface LoginFormProps {
   locale?: UiLocale;
@@ -138,28 +140,32 @@ export function LoginForm({
   };
 
   return (
-    <Card className={cn('w-full', className)}>
-      <CardHeader className="space-y-2">
-        <div>
-          <Badge variant="secondary">{copy.login.accessBadge}</Badge>
-        </div>
+    <Card
+      className={cn(
+        'w-full rounded-2xl border-border bg-card shadow-none',
+        className,
+      )}
+    >
+      <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
-            {copy.login.title}
-          </h1>
+          <h1 className={HEADING_CLASS_NAME}>{copy.login.title}</h1>
         ) : (
-          <CardTitle className="text-2xl font-bold tracking-tight">
+          <CardTitle className={HEADING_CLASS_NAME}>
             {copy.login.title}
           </CardTitle>
         )}
-        <CardDescription className="leading-relaxed">
+        <CardDescription className="text-pretty text-base leading-relaxed">
           {copy.login.description}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
         {activeError ? (
-          <div ref={errorBannerRef} tabIndex={-1} className="outline-none">
+          <div
+            ref={errorBannerRef}
+            tabIndex={-1}
+            className="scroll-mt-6 outline-none"
+          >
             <Alert variant="destructive" title={copy.login.errorBannerTitle}>
               {activeError}
             </Alert>
@@ -169,7 +175,8 @@ export function LoginForm({
         <form
           noValidate
           onSubmit={handleSubmit(handleValidSubmit)}
-          className="space-y-4"
+          aria-busy={isBusy || undefined}
+          className="space-y-5"
         >
           <FormField
             id={emailId}
@@ -260,7 +267,7 @@ export function LoginForm({
       </CardContent>
 
       {registerHref ? (
-        <CardFooter className="justify-between gap-2 text-sm">
+        <CardFooter className="justify-between gap-x-4 gap-y-1 border-t-0 px-5 pb-5 pt-0 text-sm sm:px-7 sm:pb-7">
           <span className="text-muted-foreground">
             {copy.login.noAccountPrompt}
           </span>

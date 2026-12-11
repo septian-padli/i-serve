@@ -307,7 +307,7 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 | Exact Gemini models/SDKs, Azure assessment modes/locale, Activity Azure timing and Vocab audio path | OPEN | Team + researcher; PoC and evaluation (core providers superseded by ADR-018–019) |
 | Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
 | Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
-| Authentication layout, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
+| Authentication final composition/implementation, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
 | VPS sizing/provider, domain + origin-certificate procedure and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details) |
 
 ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.

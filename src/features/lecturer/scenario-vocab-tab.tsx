@@ -11,7 +11,12 @@ import {
   type PrototypeVocabReference,
   type PrototypeVocabTextKind,
 } from '@/features/prototype';
-import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
+import {
+  EmptyState,
+  MetricGrid,
+  SectionCard,
+  StatusBadge,
+} from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
@@ -179,13 +184,17 @@ export function ScenarioVocabTab({
               </FormField>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Checkbox
                 label={copy.scenarioDetail.vocab.eligibleCheckboxLabel}
                 checked={newEligible}
                 onChange={(event) => setNewEligible(event.target.checked)}
               />
-              <Button type="button" onClick={handleAddItem}>
+              <Button
+                type="button"
+                className="w-full sm:w-auto"
+                onClick={handleAddItem}
+              >
                 <Plus className="size-4" aria-hidden="true" />
                 <span>{copy.scenarioDetail.vocab.addItemAction}</span>
               </Button>
@@ -205,171 +214,176 @@ export function ScenarioVocabTab({
           />
         ) : (
           <div className="space-y-4">
-            {items.map((item) => {
-              const detail = details[item.key] ?? {
-                eligible: true,
-                audioStatus: 'not_generated' as const,
-              };
-              const audioBadgeStatus =
-                detail.audioStatus === 'ready'
-                  ? 'ready'
-                  : detail.audioStatus === 'pending'
-                    ? 'pending'
-                    : detail.audioStatus === 'failed'
-                      ? 'failed'
-                      : 'unavailable';
-              return (
-                <div
-                  key={item.key}
-                  className="space-y-3 rounded-lg border border-border bg-background p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge
-                        status={detail.eligible ? 'eligible' : 'ineligible'}
-                        locale={locale}
-                      />
-                      <StatusBadge
-                        status={audioBadgeStatus}
-                        label={
-                          copy.scenarioDetail.activity.audioStatuses[
-                            detail.audioStatus
-                          ]
+            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              {items.map((item) => {
+                const detail = details[item.key] ?? {
+                  eligible: true,
+                  audioStatus: 'not_generated' as const,
+                };
+                const audioBadgeStatus =
+                  detail.audioStatus === 'ready'
+                    ? 'ready'
+                    : detail.audioStatus === 'pending'
+                      ? 'pending'
+                      : detail.audioStatus === 'failed'
+                        ? 'failed'
+                        : 'unavailable';
+                return (
+                  <div key={item.key} className="space-y-3 p-3.5 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <StatusBadge
+                          status={detail.eligible ? 'eligible' : 'ineligible'}
+                          locale={locale}
+                        />
+                        <StatusBadge
+                          status={audioBadgeStatus}
+                          label={
+                            copy.scenarioDetail.activity.audioStatuses[
+                              detail.audioStatus
+                            ]
+                          }
+                          locale={locale}
+                        />
+                      </div>
+                      {isDraft ? (
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                            onClick={() => {
+                              const updatedDetails = {
+                                ...details,
+                                [item.key]: {
+                                  ...detail,
+                                  audioStatus: nextAudioStatus(
+                                    detail.audioStatus,
+                                  ),
+                                },
+                              };
+                              setDetails(updatedDetails);
+                              persistPool(items, updatedDetails);
+                            }}
+                          >
+                            <Volume2 className="size-4" aria-hidden="true" />
+                            <span>
+                              {copy.scenarioDetail.activity.cycleAudioPreview}
+                            </span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                            onClick={() => handleDeleteItem(item.key)}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                            <span>{copy.common.removeItem}</span>
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <FormField
+                        id={`vocab-text-${item.key}`}
+                        label={copy.scenarioDetail.vocab.referenceTextLabel}
+                        className="sm:col-span-2"
+                      >
+                        {(fieldProps) => (
+                          <Input
+                            {...fieldProps}
+                            disabled={!isDraft}
+                            value={item.text}
+                            onChange={(event) =>
+                              setItems((prev) =>
+                                prev.map((v) =>
+                                  v.key === item.key
+                                    ? { ...v, text: event.target.value }
+                                    : v,
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </FormField>
+
+                      <FormField
+                        id={`vocab-kind-${item.key}`}
+                        label={copy.scenarioDetail.vocab.textKindLabel}
+                      >
+                        {(fieldProps) => (
+                          <Select
+                            disabled={!isDraft}
+                            required={fieldProps.required}
+                            value={item.textKind}
+                            onValueChange={(value) =>
+                              setItems((prev) =>
+                                prev.map((v) =>
+                                  v.key === item.key
+                                    ? {
+                                        ...v,
+                                        textKind:
+                                          value as PrototypeVocabTextKind,
+                                      }
+                                    : v,
+                                ),
+                              )
+                            }
+                          >
+                            <SelectTrigger
+                              id={fieldProps.id}
+                              aria-describedby={fieldProps['aria-describedby']}
+                              aria-invalid={fieldProps['aria-invalid']}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="word">
+                                  {copy.scenarioDetail.vocab.kinds.word}
+                                </SelectItem>
+                                <SelectItem value="phrase">
+                                  {copy.scenarioDetail.vocab.kinds.phrase}
+                                </SelectItem>
+                                <SelectItem value="sentence">
+                                  {copy.scenarioDetail.vocab.kinds.sentence}
+                                </SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </FormField>
+                    </div>
+
+                    <div className="border-t border-border pt-3">
+                      <Checkbox
+                        label={copy.scenarioDetail.vocab.eligibleCheckboxLabel}
+                        disabled={!isDraft}
+                        checked={detail.eligible}
+                        onChange={(event) =>
+                          setDetails((prev) => ({
+                            ...prev,
+                            [item.key]: {
+                              ...detail,
+                              eligible: event.target.checked,
+                            },
+                          }))
                         }
-                        locale={locale}
                       />
                     </div>
-                    {isDraft ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const updatedDetails = {
-                              ...details,
-                              [item.key]: {
-                                ...detail,
-                                audioStatus: nextAudioStatus(
-                                  detail.audioStatus,
-                                ),
-                              },
-                            };
-                            setDetails(updatedDetails);
-                            persistPool(items, updatedDetails);
-                          }}
-                        >
-                          <Volume2 className="size-4" aria-hidden="true" />
-                          <span>
-                            {copy.scenarioDetail.activity.cycleAudioPreview}
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteItem(item.key)}
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                          <span>{copy.common.removeItem}</span>
-                        </Button>
-                      </div>
-                    ) : null}
                   </div>
-
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <FormField
-                      id={`vocab-text-${item.key}`}
-                      label={copy.scenarioDetail.vocab.referenceTextLabel}
-                      className="sm:col-span-2"
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          disabled={!isDraft}
-                          value={item.text}
-                          onChange={(event) =>
-                            setItems((prev) =>
-                              prev.map((v) =>
-                                v.key === item.key
-                                  ? { ...v, text: event.target.value }
-                                  : v,
-                              ),
-                            )
-                          }
-                        />
-                      )}
-                    </FormField>
-
-                    <FormField
-                      id={`vocab-kind-${item.key}`}
-                      label={copy.scenarioDetail.vocab.textKindLabel}
-                    >
-                      {(fieldProps) => (
-                        <Select
-                          disabled={!isDraft}
-                          required={fieldProps.required}
-                          value={item.textKind}
-                          onValueChange={(value) =>
-                            setItems((prev) =>
-                              prev.map((v) =>
-                                v.key === item.key
-                                  ? {
-                                      ...v,
-                                      textKind: value as PrototypeVocabTextKind,
-                                    }
-                                  : v,
-                              ),
-                            )
-                          }
-                        >
-                          <SelectTrigger
-                            id={fieldProps.id}
-                            aria-describedby={fieldProps['aria-describedby']}
-                            aria-invalid={fieldProps['aria-invalid']}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="word">
-                                {copy.scenarioDetail.vocab.kinds.word}
-                              </SelectItem>
-                              <SelectItem value="phrase">
-                                {copy.scenarioDetail.vocab.kinds.phrase}
-                              </SelectItem>
-                              <SelectItem value="sentence">
-                                {copy.scenarioDetail.vocab.kinds.sentence}
-                              </SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </FormField>
-                  </div>
-
-                  <Checkbox
-                    label={copy.scenarioDetail.vocab.eligibleCheckboxLabel}
-                    disabled={!isDraft}
-                    checked={detail.eligible}
-                    onChange={(event) =>
-                      setDetails((prev) => ({
-                        ...prev,
-                        [item.key]: {
-                          ...detail,
-                          eligible: event.target.checked,
-                        },
-                      }))
-                    }
-                  />
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
 
             {isDraft ? (
               <div className="flex justify-end">
                 <Button
                   type="button"
+                  className="w-full sm:w-auto"
                   onClick={() => persistPool(items, details)}
                 >
                   {copy.common.saveDraft}
@@ -384,61 +398,43 @@ export function ScenarioVocabTab({
         title={copy.scenarioDetail.vocab.trainingConfigTitle}
         description={copy.scenarioDetail.vocab.trainingConfigDescription}
       >
-        <div className="space-y-4">
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.itemCountLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.vocabConfig.itemCount ?? copy.common.unresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.minimumScoreLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.vocabConfig.minimumScore ?? copy.common.unresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.maxAttemptsLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.vocabConfig.maxAcademicAttempts ??
-                  copy.common.unresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.audioEnabledLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.vocabConfig.referenceAudioEnabled ??
-                  copy.common.unresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.audioReplayLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.vocabConfig.referenceAudioReplayLimit ??
-                  copy.common.unresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.vocab.scoringFormulaLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {copy.scenarioDetail.vocab.scoringFormulaValue}
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <MetricGrid
+          columns={3}
+          items={[
+            {
+              label: copy.scenarioDetail.vocab.itemCountLabel,
+              value: config.vocabConfig.itemCount,
+              emptyValueLabel: copy.common.unresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.vocab.minimumScoreLabel,
+              value: config.vocabConfig.minimumScore,
+              emptyValueLabel: copy.common.unresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.vocab.maxAttemptsLabel,
+              value: config.vocabConfig.maxAcademicAttempts,
+              emptyValueLabel: copy.common.unresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.vocab.audioEnabledLabel,
+              value:
+                config.vocabConfig.referenceAudioEnabled === null
+                  ? copy.common.unresolvedValue
+                  : '',
+              emptyValueLabel: '',
+            },
+            {
+              label: copy.scenarioDetail.vocab.audioReplayLabel,
+              value: config.vocabConfig.referenceAudioReplayLimit,
+              emptyValueLabel: copy.common.unresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.vocab.scoringFormulaLabel,
+              value: copy.scenarioDetail.vocab.scoringFormulaValue,
+            },
+          ]}
+        />
       </SectionCard>
     </div>
   );

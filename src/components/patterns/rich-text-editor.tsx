@@ -775,6 +775,7 @@ export function RichTextEditor({
           onOpenChange={setLinkOpen}
           title={copy.linkUrlLabel}
           closeLabel={copy.cancelLabel}
+          closeOnBackdropClick={false}
           footer={
             <div className="flex flex-wrap justify-end gap-2">
               <Button
@@ -802,10 +803,15 @@ export function RichTextEditor({
               inputMode="url"
               placeholder={copy.linkUrlPlaceholder}
               aria-invalid={linkError ? true : undefined}
+              aria-describedby={linkError ? `${fieldId}-link-error` : undefined}
               onChange={(event) => setLinkInput(event.target.value)}
             />
             {linkError ? (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                id={`${fieldId}-link-error`}
+                role="alert"
+                className="text-sm text-destructive"
+              >
                 {linkError}
               </p>
             ) : null}
@@ -816,6 +822,7 @@ export function RichTextEditor({
           onOpenChange={setImageOpen}
           title={copy.blockTypes.image}
           closeLabel={copy.cancelLabel}
+          closeOnBackdropClick={false}
           footer={
             <div className="flex flex-wrap justify-end gap-2">
               <Button
@@ -844,21 +851,33 @@ export function RichTextEditor({
                 id={`${fieldId}-image-asset`}
                 value={imageAssetId}
                 aria-invalid={imageError ? true : undefined}
+                aria-describedby={
+                  imageError ? `${fieldId}-image-error` : undefined
+                }
                 onChange={(event) => setImageAssetId(event.target.value)}
               />
               {imageError ? (
-                <p role="alert" className="text-sm text-destructive">
+                <p
+                  id={`${fieldId}-image-error`}
+                  role="alert"
+                  className="text-sm text-destructive"
+                >
                   {imageError}
                 </p>
               ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${fieldId}-image-alt`}>
+              <Label
+                htmlFor={`${fieldId}-image-alt`}
+                required
+                requiredText={uiCopy.actions.requiredIndicator}
+              >
                 {copy.imageAltLabel}
               </Label>
               <Input
                 id={`${fieldId}-image-alt`}
                 value={imageAlt}
+                aria-required="true"
                 onChange={(event) => setImageAlt(event.target.value)}
               />
             </div>

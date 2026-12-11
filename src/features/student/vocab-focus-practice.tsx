@@ -276,7 +276,8 @@ export function VocabFocusPractice({
                 </Button>
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="outline"
+                  className="text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground"
                   onClick={() => setCancelDialogOpen(true)}
                 >
                   <PhoneOff className="size-4" aria-hidden="true" />
@@ -310,15 +311,15 @@ export function VocabFocusPractice({
         </div>
       }
     >
+      <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        {scenario.title}
+      </h1>
+
       {actionError ? (
         <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
           <p>{actionError}</p>
         </Alert>
       ) : null}
-
-      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        {scenario.title}
-      </h1>
 
       {phase === 'ready' ? (
         <SectionCard title={copy.vocab.title} description={scenario.context}>
@@ -337,9 +338,35 @@ export function VocabFocusPractice({
             </Badge>
           }
           actions={
-            <span className="text-xs font-medium tabular-nums text-muted-foreground">
+            <span className="rounded-md border border-border/70 bg-muted px-2 py-1 text-xs font-medium tabular-nums text-muted-foreground">
               {copy.vocab.attemptCounter(currentAttempts)}
             </span>
+          }
+          footer={
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <Button
+                type="button"
+                variant={
+                  currentState === 'retry_needed' ? 'outline' : 'default'
+                }
+                className="w-full sm:w-auto"
+                onClick={() => simulateReading('marked_complete')}
+              >
+                <Mic className="size-4" aria-hidden="true" />
+                <span>{copy.vocab.simulatePassAction}</span>
+              </Button>
+              <Button
+                type="button"
+                variant={
+                  currentState === 'retry_needed' ? 'default' : 'outline'
+                }
+                className="w-full sm:w-auto"
+                onClick={() => simulateReading('retry_needed')}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                <span>{copy.vocab.simulateRetryAction}</span>
+              </Button>
+            </div>
           }
         >
           <div className="space-y-5">
@@ -349,28 +376,10 @@ export function VocabFocusPractice({
               </p>
               <p
                 lang="en"
-                className="mt-2 text-2xl font-bold tracking-tight text-foreground"
+                className="mt-2 max-w-[42ch] text-pretty break-words text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl"
               >
                 {currentItem.text}
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                onClick={() => simulateReading('marked_complete')}
-              >
-                <Mic className="size-4" aria-hidden="true" />
-                <span>{copy.vocab.simulatePassAction}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => simulateReading('retry_needed')}
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                <span>{copy.vocab.simulateRetryAction}</span>
-              </Button>
             </div>
 
             {currentState === 'retry_needed' ? (

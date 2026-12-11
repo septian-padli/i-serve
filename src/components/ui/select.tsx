@@ -123,7 +123,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-sm py-2 pr-8 pl-2.5 text-sm text-popover-foreground outline-hidden select-none transition-colors duration-100 sm:min-h-9 sm:py-1.5',
+        'relative flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-sm py-2 pr-8 pl-2.5 text-sm text-popover-foreground outline-hidden select-none transition-colors duration-100 sm:min-h-9 sm:py-1.5',
         'focus:bg-accent focus:text-accent-foreground',
         'data-[state=checked]:bg-primary-subtle data-[state=checked]:font-medium data-[state=checked]:text-accent-foreground focus:data-[state=checked]:bg-accent',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',

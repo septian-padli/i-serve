@@ -14,8 +14,8 @@ export interface StatCardProps {
 
 const TONE_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
   default: 'border-border bg-card',
-  primary: 'border-fuchsia-200 bg-primary-subtle',
-  secondary: 'border-blue-200 bg-secondary-subtle',
+  primary: 'border-primary/25 bg-primary-subtle',
+  secondary: 'border-secondary/25 bg-secondary-subtle',
   muted: 'border-border bg-muted/60',
 };
 
@@ -42,26 +42,26 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 rounded-lg border p-4 shadow-xs',
+        'flex min-w-0 flex-col gap-1.5 rounded-xl border p-3.5 sm:p-4',
         TONE_CLASSES[tone],
         className,
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <dt className="text-xs font-medium leading-snug text-muted-foreground">
+        <dt className="min-w-0 text-xs font-medium leading-snug text-muted-foreground">
           {label}
         </dt>
         {icon ? (
-          <span className="text-muted-foreground" aria-hidden="true">
+          <span className="shrink-0 text-muted-foreground" aria-hidden="true">
             {icon}
           </span>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <dd
           className={cn(
-            'text-2xl font-bold tracking-tight tabular-nums',
+            'min-w-0 break-words text-xl font-semibold leading-tight tracking-tight tabular-nums sm:text-2xl',
             isMissing ? 'text-muted-foreground' : 'text-foreground',
           )}
         >

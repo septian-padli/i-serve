@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { ServerOff, ShieldX } from 'lucide-react';
 import type { UiLocale } from '@/lib/ui/types';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { Role } from '@/infrastructure/auth/guard';
+import { buttonVariants } from '@/components/ui/button';
 import { DocumentLanguage } from './document-language';
 import { localeHref, resolveLocale } from './locale';
 import { SkipLink } from '@/components/layout/skip-link';
@@ -46,31 +48,40 @@ export function ProtectedAccessDenied({
       <main
         id="main-content"
         lang={locale}
-        className="mx-auto max-w-lg space-y-5 px-6 py-16"
+        className="application-surface mx-auto my-12 flex w-[calc(100%-2rem)] max-w-lg flex-col items-start gap-4 rounded-3xl border border-border bg-card p-6 text-foreground sm:my-16 sm:p-8"
       >
         <DocumentLanguage locale={locale} />
-        <h1 className="text-2xl font-bold">
-          {locale === 'id'
-            ? unavailable
-              ? 'Layanan belum tersedia'
-              : 'Akses ditolak'
-            : unavailable
-              ? 'Service unavailable'
-              : 'Access denied'}
-        </h1>
-        <p>
-          {locale === 'id'
-            ? unavailable
-              ? 'Tidak dapat memeriksa sesi. Coba lagi nanti.'
-              : 'Akun Anda tidak memiliki akses ke halaman ini.'
-            : unavailable
-              ? 'Unable to check your session. Try again later.'
-              : 'Your account does not have access to this page.'}
-        </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex size-11 items-center justify-center rounded-xl bg-muted text-foreground">
+          {unavailable ? (
+            <ServerOff className="size-5" aria-hidden="true" />
+          ) : (
+            <ShieldX className="size-5" aria-hidden="true" />
+          )}
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">
+            {locale === 'id'
+              ? unavailable
+                ? 'Layanan belum tersedia'
+                : 'Akses ditolak'
+              : unavailable
+                ? 'Service unavailable'
+                : 'Access denied'}
+          </h1>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {locale === 'id'
+              ? unavailable
+                ? 'Tidak dapat memeriksa sesi. Coba lagi nanti.'
+                : 'Akun Anda tidak memiliki akses ke halaman ini.'
+              : unavailable
+                ? 'Unable to check your session. Try again later.'
+                : 'Your account does not have access to this page.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
           {workspaceHref ? (
             <Link
-              className="inline-flex min-h-11 items-center rounded-md px-3 text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={buttonVariants({ variant: 'default' })}
               href={workspaceHref}
             >
               {locale === 'id'
@@ -79,7 +90,9 @@ export function ProtectedAccessDenied({
             </Link>
           ) : null}
           <Link
-            className="inline-flex min-h-11 items-center rounded-md px-3 text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={buttonVariants({
+              variant: workspaceHref ? 'outline' : 'default',
+            })}
             href={localeHref('/login', locale)}
           >
             {locale === 'id' ? 'Kembali ke halaman masuk' : 'Return to sign in'}

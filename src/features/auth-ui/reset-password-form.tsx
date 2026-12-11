@@ -3,12 +3,12 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Link2Off } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Link2Off } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -26,6 +26,9 @@ import {
   type ResetPreviewFormValues,
 } from './schemas';
 import { classifyAuthLinkToken } from './token-state';
+
+const HEADING_CLASS_NAME =
+  'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface ResetPasswordFormProps {
   locale?: UiLocale;
@@ -84,29 +87,26 @@ export function ResetPasswordForm({
         : null;
 
   return (
-    <Card className={className}>
-      <CardHeader className="space-y-2">
-        <div>
-          <Badge variant="neutral">
-            <KeyRound aria-hidden="true" />
-            {copy.common.passwordResetAction}
-          </Badge>
-        </div>
+    <Card
+      className={cn(
+        'w-full rounded-2xl border-border bg-card shadow-none',
+        className,
+      )}
+    >
+      <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
-            {copy.reset.title}
-          </h1>
+          <h1 className={HEADING_CLASS_NAME}>{copy.reset.title}</h1>
         ) : (
-          <CardTitle className="text-2xl font-bold tracking-tight">
+          <CardTitle className={HEADING_CLASS_NAME}>
             {copy.reset.title}
           </CardTitle>
         )}
-        <CardDescription className="leading-relaxed">
+        <CardDescription className="text-pretty text-base leading-relaxed">
           {copy.reset.description}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
         {linkState ? (
           <Alert variant="warning" title={linkState.title}>
             {linkState.body}
@@ -120,7 +120,11 @@ export function ResetPasswordForm({
         {canPreview ? (
           <>
             {previewed ? (
-              <div ref={resultRef} tabIndex={-1} className="outline-none">
+              <div
+                ref={resultRef}
+                tabIndex={-1}
+                className="scroll-mt-6 outline-none"
+              >
                 <Alert variant="info" title={copy.reset.resultTitle}>
                   {copy.reset.resultBody}
                 </Alert>
@@ -130,7 +134,7 @@ export function ResetPasswordForm({
             <form
               noValidate
               onSubmit={handleSubmit(() => setPreviewed(true))}
-              className="space-y-4"
+              className="space-y-5"
             >
               <FormField
                 id={passwordId}
@@ -199,7 +203,7 @@ export function ResetPasswordForm({
         ) : null}
       </CardContent>
 
-      <CardFooter className="justify-between gap-2">
+      <CardFooter className="justify-between gap-x-4 gap-y-1 border-t-0 px-5 pb-5 pt-0 sm:px-7 sm:pb-7">
         <Link
           href={loginHref}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

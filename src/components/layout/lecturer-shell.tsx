@@ -71,7 +71,10 @@ export function LecturerShell({
   return (
     <div
       lang={locale}
-      className={cn('flex min-h-dvh bg-background text-foreground', className)}
+      className={cn(
+        'application-surface flex min-h-dvh bg-background font-sans text-foreground selection:bg-primary-subtle',
+        className,
+      )}
     >
       <SkipLink label={copy.actions.skipToContent} />
 
@@ -79,13 +82,13 @@ export function LecturerShell({
       <aside
         id={sidebarNavId}
         className={cn(
-          'hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'hidden shrink-0 flex-col border-r border-border bg-card text-card-foreground transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-dvh',
           collapsed ? 'w-[4.5rem]' : 'w-64',
         )}
       >
         <div
           className={cn(
-            'flex h-16 items-center border-b border-sidebar-border px-3',
+            'flex h-16 shrink-0 items-center border-b border-border px-3',
             collapsed ? 'justify-center' : 'justify-between gap-2 px-4',
           )}
         >
@@ -104,6 +107,7 @@ export function LecturerShell({
               aria-controls={sidebarNavId}
               aria-label={copy.actions.collapseSidebar}
               onClick={() => setCollapsed(true)}
+              className="text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <PanelLeftClose className="size-4" aria-hidden="true" />
             </Button>
@@ -112,7 +116,7 @@ export function LecturerShell({
 
         <nav
           aria-label={copy.landmarks.sidebarNav}
-          className="flex-1 overflow-y-auto p-3"
+          className="flex-1 overflow-y-auto px-3 py-4"
         >
           {collapsed ? (
             <div className="mb-2 flex justify-center">
@@ -124,6 +128,7 @@ export function LecturerShell({
                 aria-controls={sidebarNavId}
                 aria-label={copy.actions.expandSidebar}
                 onClick={() => setCollapsed(false)}
+                className="text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <PanelLeftOpen className="size-4" aria-hidden="true" />
               </Button>
@@ -139,7 +144,7 @@ export function LecturerShell({
         </nav>
 
         {identity || onSignOut ? (
-          <div className="border-t border-sidebar-border p-3">
+          <div className="border-t border-border p-3">
             {!collapsed && identity ? (
               <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
@@ -180,6 +185,7 @@ export function LecturerShell({
         title={`${copy.brand.codename} (${copy.roles.lecturer})`}
         closeLabel={copy.actions.closeMenu}
         side="left"
+        className="border-border bg-card text-card-foreground"
       >
         <nav aria-label={copy.landmarks.sidebarNav}>
           <ResponsiveNav
@@ -228,13 +234,13 @@ export function LecturerShell({
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <Button
               type="button"
               variant="outline"
               size="default"
-              className="lg:hidden"
+              className="text-secondary hover:border-primary hover:bg-accent hover:text-primary lg:hidden"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
             >
@@ -242,7 +248,7 @@ export function LecturerShell({
               <span>{copy.actions.openMenu}</span>
             </Button>
             {pageTitle ? (
-              <p className="truncate text-base font-semibold text-foreground">
+              <p className="truncate text-base font-semibold tracking-tight text-secondary">
                 {pageTitle}
               </p>
             ) : null}
@@ -271,7 +277,7 @@ export function LecturerShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 outline-none sm:px-6 sm:py-8"
+          className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8"
         >
           {banner}
           {children}

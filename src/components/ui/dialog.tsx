@@ -12,6 +12,7 @@ export interface DialogProps {
   description?: string;
   closeLabel?: string;
   closeOnBackdropClick?: boolean;
+  closeOnEscape?: boolean;
   maxWidthClassName?: string;
   className?: string;
   footer?: React.ReactNode;
@@ -25,6 +26,7 @@ export function Dialog({
   description,
   closeLabel = 'Close',
   closeOnBackdropClick = true,
+  closeOnEscape = true,
   maxWidthClassName = 'max-w-lg',
   className,
   footer,
@@ -88,7 +90,7 @@ export function Dialog({
       aria-describedby={description ? descriptionId : undefined}
       onClose={() => onOpenChange(false)}
       onCancel={(event) => {
-        if (!closeOnBackdropClick) {
+        if (!closeOnEscape) {
           event.preventDefault();
           return;
         }
@@ -129,7 +131,9 @@ export function Dialog({
       </div>
 
       {children ? (
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {children}
+        </div>
       ) : null}
 
       {footer ? (

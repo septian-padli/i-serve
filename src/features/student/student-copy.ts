@@ -316,6 +316,7 @@ export interface StudentUiCopy {
     savePreviewAction: string;
     resetPreviewAction: string;
     saveUnavailableFeedback: string;
+    previewOnlyTitle: string;
     languageTitle: string;
     languageDescription: string;
     currentLocaleLabel: string;
@@ -732,16 +733,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       statusLabel: 'Account status',
       createdLabel: 'Created at',
       updatedLabel: 'Last updated',
-      editPreviewTitle: 'Edit profile',
+      editPreviewTitle: 'Preview display name',
       editPreviewDescription:
-        'Update your display name. Changes are validated before saving.',
+        'Validate a display name locally. This preview does not change your live profile.',
       displayNameField: 'Display name',
       displayNameRequired: 'Display name is required.',
       displayNameTooShort: 'Display name must be at least 2 characters.',
-      savePreviewAction: 'Save changes',
+      savePreviewAction: 'Preview changes',
       resetPreviewAction: 'Reset',
       saveUnavailableFeedback:
-        'Your display name has been updated for this session.',
+        'Your display name was not saved. The live profile is unchanged.',
+      previewOnlyTitle: 'Preview only',
       languageTitle: 'Interface language',
       languageDescription:
         'Switch UI chrome between English and Indonesian. Hospitality practice content stays in English.',
@@ -1162,16 +1164,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       statusLabel: 'Status akun',
       createdLabel: 'Dibuat pada',
       updatedLabel: 'Terakhir diperbarui',
-      editPreviewTitle: 'Ubah profil',
+      editPreviewTitle: 'Pratinjau nama tampilan',
       editPreviewDescription:
-        'Perbarui nama tampilan Anda. Perubahan divalidasi sebelum disimpan.',
+        'Validasi nama tampilan secara lokal. Pratinjau ini tidak mengubah profil aktif Anda.',
       displayNameField: 'Nama tampilan',
       displayNameRequired: 'Nama tampilan wajib diisi.',
       displayNameTooShort: 'Nama tampilan minimal 2 karakter.',
-      savePreviewAction: 'Simpan perubahan',
+      savePreviewAction: 'Pratinjau perubahan',
       resetPreviewAction: 'Atur ulang',
       saveUnavailableFeedback:
-        'Nama tampilan Anda telah diperbarui untuk sesi ini.',
+        'Nama tampilan tidak disimpan. Profil aktif tidak berubah.',
+      previewOnlyTitle: 'Hanya pratinjau',
       languageTitle: 'Bahasa antarmuka',
       languageDescription:
         'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia. Konten latihan perhotelan tetap berbahasa Inggris.',

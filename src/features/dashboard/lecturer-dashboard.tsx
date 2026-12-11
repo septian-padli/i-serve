@@ -2,13 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import {
-  BookOpen,
-  ChartNoAxesCombined,
-  Plus,
-  Settings,
-  Users,
-} from 'lucide-react';
+import { ChartNoAxesCombined, Plus, Settings } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -16,17 +10,15 @@ import { localeHref } from '@/features/application/locale';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   DataTable,
-  MetricGrid,
+  DemoNotice,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
-  type StatCardProps,
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerDashboardCopy } from './lecturer-dashboard-copy';
 import {
-  ActivityStatsGrid,
   ActivityTypeBadge,
   DashboardStateView,
   SessionOutcomeDisplay,
@@ -64,6 +56,43 @@ const DEFAULT_LECTURER_ROUTES = [
   '/admin/results',
   '/admin/settings',
 ] as const;
+
+function MonitoringSection({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  description: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const headingId = React.useId();
+  return (
+    <section aria-labelledby={headingId} className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h2
+            id={headingId}
+            className="text-balance text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl"
+          >
+            {title}
+          </h2>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        </div>
+        {actions ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function LecturerDashboard({
   profile,
@@ -109,7 +138,7 @@ export function LecturerDashboard({
   const canViewResults = availableSet.has('/admin/results');
   const canOpenSettings = availableSet.has('/admin/settings');
 
-  const overallMetrics = React.useMemo<StatCardProps[]>(() => {
+  const overallMetricGroups = React.useMemo(() => {
     const aggregate = resolvedData?.overallStatistics.aggregate;
     if (!aggregate) return [];
     const total = Number(aggregate.sourceSessionCount);
@@ -123,31 +152,38 @@ export function LecturerDashboard({
       Number(aggregate.statusCounts.interaction.cancelled ?? '0');
     return [
       {
-        label: copy.common.totalSessionsLabel,
-        value: total,
-        tone: 'primary',
+        id: 'volume',
+        metrics: [
+          {
+            label: copy.common.totalSessionsLabel,
+            value: total,
+          },
+          {
+            label: copy.common.scoredSessionsLabel,
+            value: scored,
+          },
+          {
+            label: copy.common.nonScoredSessionsLabel,
+            value: Math.max(0, total - scored),
+          },
+        ],
       },
       {
-        label: copy.common.scoredSessionsLabel,
-        value: scored,
-      },
-      {
-        label: copy.common.pendingSessionsLabel,
-        value: pending,
-      },
-      {
-        label: copy.common.withheldSessionsLabel,
-        value: withheld,
-      },
-      {
-        label: copy.common.failedOrCancelledLabel,
-        value: failedOrCancelled,
-        tone: 'muted',
-      },
-      {
-        label: copy.common.nonScoredSessionsLabel,
-        value: Math.max(0, total - scored),
-        tone: 'muted',
+        id: 'outcomes',
+        metrics: [
+          {
+            label: copy.common.pendingSessionsLabel,
+            value: pending,
+          },
+          {
+            label: copy.common.withheldSessionsLabel,
+            value: withheld,
+          },
+          {
+            label: copy.common.failedOrCancelledLabel,
+            value: failedOrCancelled,
+          },
+        ],
       },
     ];
   }, [copy.common, resolvedData]);
@@ -287,7 +323,7 @@ export function LecturerDashboard({
   );
 
   return (
-    <div className={cn('space-y-8', className)}>
+    <div className={cn('space-y-6', className)}>
       <PageHeader
         title={
           resolvedIdentity
@@ -324,6 +360,14 @@ export function LecturerDashboard({
                   </Link>
                 </Button>
               ) : null}
+              {canOpenSettings ? (
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={localeHref('/admin/settings', locale)}>
+                    <Settings className="size-4" aria-hidden="true" />
+                    <span>{copy.lecturer.settingsAction}</span>
+                  </Link>
+                </Button>
+              ) : null}
             </div>
           ) : null
         }
@@ -342,66 +386,34 @@ export function LecturerDashboard({
         />
       ) : (
         <>
-          <nav
-            aria-label={copy.lecturer.quickActionsLabel}
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {canManageLearning ? (
-              <Link
-                href={localeHref('/admin/learning', locale)}
-                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <BookOpen
-                  className="size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <span>{copy.lecturer.manageLearningAction}</span>
-              </Link>
-            ) : null}
-            {canManageUsers ? (
-              <Link
-                href={localeHref('/admin/users', locale)}
-                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <Users
-                  className="size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <span>{copy.lecturer.manageUsersAction}</span>
-              </Link>
-            ) : null}
-            {canViewResults ? (
-              <Link
-                href={localeHref('/admin/results', locale)}
-                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <ChartNoAxesCombined
-                  className="size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <span>{copy.lecturer.viewResultsAction}</span>
-              </Link>
-            ) : null}
-            {canOpenSettings ? (
-              <Link
-                href={localeHref('/admin/settings', locale)}
-                className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:border-primary/50 hover:bg-primary-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <Settings
-                  className="size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <span>{copy.lecturer.settingsAction}</span>
-              </Link>
-            ) : null}
-          </nav>
+          {resolvedData.fixtureMeta.isSynthetic ? (
+            <DemoNotice variant="synthetic" locale={locale} />
+          ) : null}
 
           <SectionCard
             title={copy.lecturer.overallTitle}
             description={copy.lecturer.overallDescription}
           >
             <div className="space-y-4">
-              <MetricGrid items={overallMetrics} columns={6} />
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
+                {overallMetricGroups.map((group) => (
+                  <dl
+                    key={group.id}
+                    className="grid grid-cols-3 gap-x-4 gap-y-3"
+                  >
+                    {group.metrics.map((metric) => (
+                      <div key={metric.label} className="min-w-0 space-y-1">
+                        <dt className="text-xs font-medium leading-snug text-muted-foreground">
+                          {metric.label}
+                        </dt>
+                        <dd className="text-xl font-semibold leading-tight tracking-tight text-foreground tabular-nums sm:text-2xl">
+                          {metric.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ))}
+              </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.common.noCombinedScoreNote}
               </p>
@@ -412,13 +424,69 @@ export function LecturerDashboard({
             title={copy.lecturer.activityStatsTitle}
             description={copy.lecturer.activityStatsDescription}
           >
-            <ActivityStatsGrid
-              locale={locale}
-              items={resolvedData.activityStatistics.activities}
-            />
+            <div className="grid gap-6 md:grid-cols-3">
+              {resolvedData.activityStatistics.activities.map((item) => {
+                const { activityType, statistics } = item;
+                const aggregate = statistics.aggregate;
+                const primarySeries = aggregate?.scoreSeries[0] ?? null;
+                return (
+                  <div key={activityType} className="min-w-0 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {copy.common.activityLabels[activityType]}
+                      </h3>
+                      <StatusBadge status={statistics.status} locale={locale} />
+                    </div>
+                    {aggregate ? (
+                      <dl className="space-y-1.5 text-sm">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">
+                            {copy.common.totalSessionsLabel}
+                          </dt>
+                          <dd className="font-semibold text-foreground tabular-nums">
+                            {aggregate.sourceSessionCount}
+                          </dd>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">
+                            {copy.common.scoredSessionsLabel}
+                          </dt>
+                          <dd className="font-semibold text-foreground tabular-nums">
+                            {aggregate.scoredSessionCount}
+                          </dd>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-muted-foreground">
+                            {copy.common.averageSampleLabel}
+                          </dt>
+                          <dd className="font-semibold text-foreground tabular-nums">
+                            {primarySeries?.averageScore ??
+                              copy.common.noScoreRecorded}
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {copy.common.noScoreRecorded}
+                      </p>
+                    )}
+                    {primarySeries ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {copy.common.scoreScaleLabel}:{' '}
+                        {primarySeries.scoreScale.minimum}
+                        {locale === 'id' ? ' s.d. ' : ' to '}
+                        {primarySeries.scoreScale.maximum} (
+                        {copy.common.eligibleCountLabel}:{' '}
+                        {primarySeries.eligibleCount})
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
           </SectionCard>
 
-          <SectionCard
+          <MonitoringSection
             title={copy.lecturer.unitStatsTitle}
             description={copy.lecturer.unitStatsDescription}
             actions={
@@ -439,9 +507,9 @@ export function LecturerDashboard({
               mobileLayout="cards"
               locale={locale}
             />
-          </SectionCard>
+          </MonitoringSection>
 
-          <SectionCard
+          <MonitoringSection
             title={copy.lecturer.studentStatsTitle}
             description={copy.lecturer.studentStatsDescription}
             actions={
@@ -462,9 +530,9 @@ export function LecturerDashboard({
               mobileLayout="cards"
               locale={locale}
             />
-          </SectionCard>
+          </MonitoringSection>
 
-          <SectionCard
+          <MonitoringSection
             title={copy.lecturer.recentTitle}
             description={copy.lecturer.recentDescription}
             actions={
@@ -477,11 +545,11 @@ export function LecturerDashboard({
               ) : null
             }
           >
-            <div className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-border rounded-xl border border-border bg-card px-4 sm:px-6">
               {resolvedData.recentActivities.map((entry) => (
-                <div
+                <li
                   key={entry.session.status.sessionSlug}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -530,10 +598,10 @@ export function LecturerDashboard({
                       </Button>
                     ) : null}
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
-          </SectionCard>
+            </ul>
+          </MonitoringSection>
         </>
       )}
     </div>

@@ -16,8 +16,6 @@ export interface AuthShellProps {
   onLocaleChange?: (nextLocale: UiLocale) => void;
   localeHrefBuilder?: (nextLocale: UiLocale) => string;
   homeHref?: string;
-  /** Optional compact label shown above the page content (e.g. current flow). */
-  eyebrow?: string;
   /** Replaces the default account-context panel beside the form. */
   aside?: React.ReactNode;
   className?: string;
@@ -29,7 +27,6 @@ export function AuthShell({
   onLocaleChange,
   localeHrefBuilder,
   homeHref = '/',
-  eyebrow,
   aside,
   className,
   children,
@@ -41,7 +38,7 @@ export function AuthShell({
     <div
       lang={locale}
       className={cn(
-        'flex min-h-dvh flex-col bg-background text-foreground',
+        'application-surface flex min-h-dvh flex-col bg-background text-foreground',
         className,
       )}
     >
@@ -61,7 +58,7 @@ export function AuthShell({
             />
             <Link
               href={homeHref}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span>{authCopy.shell.backToLanding}</span>
@@ -74,16 +71,9 @@ export function AuthShell({
         tabIndex={-1}
         className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none sm:px-6 sm:py-12 lg:py-16"
       >
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-14">
-          <div className="order-1 min-w-0 space-y-4">
-            {eyebrow ? (
-              <p className="text-xs font-semibold tracking-wide text-secondary uppercase">
-                {eyebrow}
-              </p>
-            ) : null}
-            {children}
-          </div>
-          <div className="order-2 min-w-0">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-stretch lg:gap-12">
+          <div className="min-w-0">{children}</div>
+          <div className="min-w-0">
             {aside ?? <AuthContextPanel locale={locale} />}
           </div>
         </div>
@@ -108,36 +98,43 @@ function AuthContextPanel({ locale }: { locale: UiLocale }) {
   return (
     <aside
       aria-labelledby="auth-context-title"
-      className="rounded-lg border border-border bg-card p-5 sm:p-6"
+      className="flex h-full flex-col rounded-3xl border border-secondary/20 bg-secondary-subtle/55 p-6 sm:p-8"
     >
-      <h2
-        id="auth-context-title"
-        className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary-subtle text-secondary">
-          <ShieldCheck className="size-4" aria-hidden="true" />
+      <div className="flex items-start gap-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+          <ShieldCheck className="size-5" aria-hidden="true" />
         </span>
-        <span>{copy.shell.asideTitle}</span>
-      </h2>
-      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-        {copy.shell.asideDescription}
-      </p>
-      <ul className="mt-5 space-y-3">
+        <div className="min-w-0">
+          <h2
+            id="auth-context-title"
+            className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+          >
+            {copy.shell.asideTitle}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {copy.shell.asideDescription}
+          </p>
+        </div>
+      </div>
+      <ul className="mt-6 flex flex-1 flex-col divide-y divide-secondary/15 border-y border-secondary/15">
         {copy.shell.asidePoints.map((point, index) => {
           const Icon = CONTEXT_ICONS[index % CONTEXT_ICONS.length];
           return (
-            <li key={point} className="flex items-start gap-3 text-sm">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-subtle text-primary">
+            <li
+              key={point}
+              className="flex items-start gap-3 py-3.5 first:pt-4 last:pb-4"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-card text-secondary">
                 <Icon className="size-4" aria-hidden="true" />
               </span>
-              <span className="pt-1 leading-relaxed text-foreground">
+              <span className="pt-1 text-sm leading-relaxed text-foreground">
                 {point}
               </span>
             </li>
           );
         })}
       </ul>
-      <p className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-auto pt-5 text-xs leading-relaxed text-muted-foreground">
         {copy.shell.asideFoundationNote}
       </p>
     </aside>

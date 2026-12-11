@@ -72,7 +72,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
       value: userSessions.length,
-      tone: 'primary',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
@@ -82,20 +81,22 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       label: 'AI Conversation',
       value: userSessions.filter((s) => s.activityType === 'conversation')
         .length,
+      tone: 'primary',
     },
     {
       label: 'AI Activity',
       value: userSessions.filter((s) => s.activityType === 'activity').length,
+      tone: 'secondary',
     },
     {
       label: 'Vocab Focus',
       value: userSessions.filter((s) => s.activityType === 'vocab_focus')
         .length,
+      tone: 'muted',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
       value: userSessions.filter((s) => s.finalScore === null).length,
-      tone: 'muted',
     },
   ];
 
@@ -146,13 +147,52 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       align: 'right',
       cell: (session) => (
         <Button asChild variant="outline" size="sm">
-          <Link href={localeHref(`/admin/results/${session.slug}`, locale)}>
+          <Link
+            href={localeHref(`/admin/results/${session.slug}`, locale)}
+            aria-label={`${copy.userDetail.inspectResultAction}: ${session.scenarioTitle}`}
+          >
             {copy.userDetail.inspectResultAction}
           </Link>
         </Button>
       ),
     },
   ];
+
+  const renderHistoryCard = (session: PrototypeSession) => (
+    <article className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <ActivityTypeBadge
+          locale={locale}
+          activityType={session.activityType}
+        />
+        <SessionOutcomeDisplay
+          locale={locale}
+          summary={toSessionSummary(session)}
+        />
+      </div>
+
+      <div className="mt-3 min-w-0 space-y-1">
+        <p className="break-words font-semibold text-foreground">
+          {session.scenarioTitle}
+        </p>
+        <p className="break-words text-xs text-muted-foreground">
+          {session.unitTitle}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {formatUtcTimestamp(session.createdAt, locale)}
+        </p>
+      </div>
+
+      <Button asChild variant="outline" className="mt-4 w-full">
+        <Link
+          href={localeHref(`/admin/results/${session.slug}`, locale)}
+          aria-label={`${copy.userDetail.inspectResultAction}: ${session.scenarioTitle}`}
+        >
+          {copy.userDetail.inspectResultAction}
+        </Link>
+      </Button>
+    </article>
+  );
 
   const handleConfirmToggle = () => {
     setFeedback(null);
@@ -275,7 +315,11 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             title={copy.userDetail.statsTitle}
             description={copy.userDetail.statsDescription}
           >
-            <MetricGrid items={studentStats} columns={6} />
+            <MetricGrid
+              items={studentStats}
+              columns={6}
+              ariaLabel={copy.userDetail.statsTitle}
+            />
           </SectionCard>
 
           <SectionCard
@@ -288,6 +332,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               getRowKey={(session) => session.slug}
               caption={copy.userDetail.historyTitle}
               mobileLayout="cards"
+              mobileRender={renderHistoryCard}
               locale={locale}
               emptyState={
                 <EmptyState

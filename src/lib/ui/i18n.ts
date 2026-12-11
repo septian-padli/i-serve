@@ -88,6 +88,9 @@ export interface UiDictionary {
     emptyDefaultDescription: string;
     errorDefaultTitle: string;
     errorDefaultDescription: string;
+    notFoundTitle: string;
+    notFoundDescription: string;
+    errorRecoveryDescription: string;
   };
   statuses: {
     draft: string;
@@ -260,6 +263,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       emptyDefaultDescription: 'No items are available to show right now.',
       errorDefaultTitle: 'Unable to load content',
       errorDefaultDescription: 'An error occurred while loading this section.',
+      notFoundTitle: 'Page not found',
+      notFoundDescription:
+        'The page you requested does not exist or is no longer available.',
+      errorRecoveryDescription:
+        'We could not complete this request. Try again. If the problem continues, return home.',
     },
     statuses: {
       draft: 'Draft',
@@ -269,11 +277,12 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
     },
     patterns: {
       demoNotice: {
-        syntheticTitle: 'Session information',
-        syntheticBody: 'Changes apply to your current session in this browser.',
-        simulationTitle: 'Practice mode',
+        syntheticTitle: 'Synthetic learning preview',
+        syntheticBody:
+          'Learning content, sessions and results use synthetic data. Changes stay in this browser session and reset on reload.',
+        simulationTitle: 'Simulated voice practice',
         simulationBody:
-          'Voice controls update the current practice session state.',
+          'Controls simulate practice states. No microphone audio is recorded and no AI service is connected.',
         unavailableTitle: 'Action unavailable',
         unavailableBody:
           'This action cannot be completed right now. Try again later.',
@@ -332,12 +341,12 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         error: 'Error',
         expired: 'Expired',
         ineligible: 'Ineligible',
-        synthetic: 'Active',
-        simulation: 'Practice',
+        synthetic: 'Synthetic data',
+        simulation: 'Simulation',
         info: 'Info',
       },
       practiceFrame: {
-        simulationBadge: 'In session',
+        simulationBadge: 'Simulation: no audio recorded',
         exitLabel: 'Exit practice',
         showContext: 'Show scenario context',
         hideContext: 'Hide scenario context',
@@ -461,6 +470,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         'Belum ada item yang tersedia untuk ditampilkan.',
       errorDefaultTitle: 'Gagal memuat konten',
       errorDefaultDescription: 'Terjadi kendala saat memuat bagian ini.',
+      notFoundTitle: 'Halaman tidak ditemukan',
+      notFoundDescription:
+        'Halaman yang Anda minta tidak tersedia atau sudah dipindahkan.',
+      errorRecoveryDescription:
+        'Kami tidak dapat menyelesaikan permintaan ini. Coba lagi. Jika masalah berlanjut, kembali ke beranda.',
     },
     statuses: {
       draft: 'Draf',
@@ -470,12 +484,12 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
     },
     patterns: {
       demoNotice: {
-        syntheticTitle: 'Informasi sesi',
+        syntheticTitle: 'Pratinjau pembelajaran sintetis',
         syntheticBody:
-          'Perubahan berlaku pada sesi Anda saat ini di peramban ini.',
-        simulationTitle: 'Mode latihan',
+          'Konten pembelajaran, sesi, dan hasil memakai data sintetis. Perubahan hanya berlaku dalam sesi peramban ini dan diatur ulang saat halaman dimuat ulang.',
+        simulationTitle: 'Simulasi latihan suara',
         simulationBody:
-          'Kontrol suara memperbarui status sesi latihan saat ini.',
+          'Kontrol menyimulasikan status latihan. Tidak ada audio mikrofon yang direkam atau layanan AI yang terhubung.',
         unavailableTitle: 'Tindakan tidak tersedia',
         unavailableBody:
           'Tindakan ini belum dapat diselesaikan saat ini. Coba lagi nanti.',
@@ -533,12 +547,12 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         error: 'Galat',
         expired: 'Kedaluwarsa',
         ineligible: 'Belum memenuhi syarat',
-        synthetic: 'Aktif',
-        simulation: 'Latihan',
+        synthetic: 'Data sintetis',
+        simulation: 'Simulasi',
         info: 'Info',
       },
       practiceFrame: {
-        simulationBadge: 'Dalam sesi',
+        simulationBadge: 'Simulasi: tanpa rekaman audio',
         exitLabel: 'Keluar latihan',
         showContext: 'Lihat konteks skenario',
         hideContext: 'Sembunyikan konteks skenario',

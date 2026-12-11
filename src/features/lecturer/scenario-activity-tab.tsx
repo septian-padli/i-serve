@@ -11,7 +11,12 @@ import {
   type PrototypeLecturerScenarioConfig,
   type PrototypeScenario,
 } from '@/features/prototype';
-import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
+import {
+  EmptyState,
+  MetricGrid,
+  SectionCard,
+  StatusBadge,
+} from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
@@ -134,7 +139,7 @@ export function ScenarioActivityTab({
           />
         }
       >
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {copy.scenarioDetail.activity.audioPreviewNotice}
         </p>
       </SectionCard>
@@ -204,13 +209,17 @@ export function ScenarioActivityTab({
               </FormField>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Checkbox
                 label={copy.scenarioDetail.activity.eligibleCheckboxLabel}
                 checked={newEligible}
                 onChange={(event) => setNewEligible(event.target.checked)}
               />
-              <Button type="button" onClick={handleAddQuestion}>
+              <Button
+                type="button"
+                className="w-full sm:w-auto"
+                onClick={handleAddQuestion}
+              >
                 <Plus className="size-4" aria-hidden="true" />
                 <span>{copy.scenarioDetail.activity.addQuestionAction}</span>
               </Button>
@@ -230,178 +239,186 @@ export function ScenarioActivityTab({
           />
         ) : (
           <div className="space-y-4">
-            {questions.map((item, idx) => {
-              const detail = details[item.key] ?? {
-                referenceAnswer: null,
-                expectedPoints: [],
-                audioStatus: 'not_generated' as const,
-              };
-              const audioBadgeStatus =
-                detail.audioStatus === 'ready'
-                  ? 'ready'
-                  : detail.audioStatus === 'pending'
-                    ? 'pending'
-                    : detail.audioStatus === 'failed'
-                      ? 'failed'
-                      : 'unavailable';
+            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              {questions.map((item, idx) => {
+                const detail = details[item.key] ?? {
+                  referenceAnswer: null,
+                  expectedPoints: [],
+                  audioStatus: 'not_generated' as const,
+                };
+                const audioBadgeStatus =
+                  detail.audioStatus === 'ready'
+                    ? 'ready'
+                    : detail.audioStatus === 'pending'
+                      ? 'pending'
+                      : detail.audioStatus === 'failed'
+                        ? 'failed'
+                        : 'unavailable';
 
-              return (
-                <div
-                  key={item.key}
-                  className="space-y-3 rounded-lg border border-border bg-background p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        #{idx + 1} ({item.key})
-                      </span>
-                      <StatusBadge
-                        status={item.eligible ? 'eligible' : 'ineligible'}
-                        locale={locale}
-                      />
-                      <StatusBadge
-                        status={audioBadgeStatus}
-                        label={
-                          copy.scenarioDetail.activity.audioStatuses[
-                            detail.audioStatus
-                          ]
-                        }
-                        locale={locale}
-                      />
-                    </div>
-                    {isDraft ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const updatedDetails = {
-                              ...details,
-                              [item.key]: {
-                                ...detail,
-                                audioStatus: nextAudioStatus(
-                                  detail.audioStatus,
-                                ),
-                              },
-                            };
-                            setDetails(updatedDetails);
-                            persistBank(questions, updatedDetails);
-                          }}
-                        >
-                          <Volume2 className="size-4" aria-hidden="true" />
-                          <span>
-                            {copy.scenarioDetail.activity.cycleAudioPreview}
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteQuestion(item.key)}
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                          <span>{copy.common.removeItem}</span>
-                        </Button>
+                return (
+                  <div key={item.key} className="space-y-3 p-3.5 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          #{idx + 1} ({item.key})
+                        </span>
+                        <StatusBadge
+                          status={item.eligible ? 'eligible' : 'ineligible'}
+                          locale={locale}
+                        />
+                        <StatusBadge
+                          status={audioBadgeStatus}
+                          label={
+                            copy.scenarioDetail.activity.audioStatuses[
+                              detail.audioStatus
+                            ]
+                          }
+                          locale={locale}
+                        />
                       </div>
-                    ) : null}
-                  </div>
+                      {isDraft ? (
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                            onClick={() => {
+                              const updatedDetails = {
+                                ...details,
+                                [item.key]: {
+                                  ...detail,
+                                  audioStatus: nextAudioStatus(
+                                    detail.audioStatus,
+                                  ),
+                                },
+                              };
+                              setDetails(updatedDetails);
+                              persistBank(questions, updatedDetails);
+                            }}
+                          >
+                            <Volume2 className="size-4" aria-hidden="true" />
+                            <span>
+                              {copy.scenarioDetail.activity.cycleAudioPreview}
+                            </span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                            onClick={() => handleDeleteQuestion(item.key)}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                            <span>{copy.common.removeItem}</span>
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
 
-                  <FormField
-                    id={`q-text-${item.key}`}
-                    label={copy.scenarioDetail.activity.questionTextLabel}
-                  >
-                    {(fieldProps) => (
-                      <Input
-                        {...fieldProps}
+                    <FormField
+                      id={`q-text-${item.key}`}
+                      label={copy.scenarioDetail.activity.questionTextLabel}
+                    >
+                      {(fieldProps) => (
+                        <Input
+                          {...fieldProps}
+                          disabled={!isDraft}
+                          value={item.text}
+                          onChange={(event) =>
+                            setQuestions((prev) =>
+                              prev.map((q) =>
+                                q.key === item.key
+                                  ? { ...q, text: event.target.value }
+                                  : q,
+                              ),
+                            )
+                          }
+                        />
+                      )}
+                    </FormField>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <FormField
+                        id={`q-ref-${item.key}`}
+                        label={
+                          copy.scenarioDetail.activity.referenceAnswerLabel
+                        }
+                      >
+                        {(fieldProps) => (
+                          <Textarea
+                            {...fieldProps}
+                            rows={2}
+                            disabled={!isDraft}
+                            value={detail.referenceAnswer ?? ''}
+                            onChange={(event) =>
+                              setDetails((prev) => ({
+                                ...prev,
+                                [item.key]: {
+                                  ...detail,
+                                  referenceAnswer: event.target.value || null,
+                                },
+                              }))
+                            }
+                          />
+                        )}
+                      </FormField>
+
+                      <FormField
+                        id={`q-pts-${item.key}`}
+                        label={copy.scenarioDetail.activity.expectedPointsLabel}
+                      >
+                        {(fieldProps) => (
+                          <Textarea
+                            {...fieldProps}
+                            rows={2}
+                            disabled={!isDraft}
+                            value={detail.expectedPoints.join('\n')}
+                            onChange={(event) =>
+                              setDetails((prev) => ({
+                                ...prev,
+                                [item.key]: {
+                                  ...detail,
+                                  expectedPoints: event.target.value
+                                    .split('\n')
+                                    .map((line) => line.trim())
+                                    .filter((line) => line.length > 0),
+                                },
+                              }))
+                            }
+                          />
+                        )}
+                      </FormField>
+                    </div>
+
+                    <div className="border-t border-border pt-3">
+                      <Checkbox
+                        label={
+                          copy.scenarioDetail.activity.eligibleCheckboxLabel
+                        }
                         disabled={!isDraft}
-                        value={item.text}
+                        checked={item.eligible}
                         onChange={(event) =>
                           setQuestions((prev) =>
                             prev.map((q) =>
                               q.key === item.key
-                                ? { ...q, text: event.target.value }
+                                ? { ...q, eligible: event.target.checked }
                                 : q,
                             ),
                           )
                         }
                       />
-                    )}
-                  </FormField>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField
-                      id={`q-ref-${item.key}`}
-                      label={copy.scenarioDetail.activity.referenceAnswerLabel}
-                    >
-                      {(fieldProps) => (
-                        <Textarea
-                          {...fieldProps}
-                          rows={2}
-                          disabled={!isDraft}
-                          value={detail.referenceAnswer ?? ''}
-                          onChange={(event) =>
-                            setDetails((prev) => ({
-                              ...prev,
-                              [item.key]: {
-                                ...detail,
-                                referenceAnswer: event.target.value || null,
-                              },
-                            }))
-                          }
-                        />
-                      )}
-                    </FormField>
-
-                    <FormField
-                      id={`q-pts-${item.key}`}
-                      label={copy.scenarioDetail.activity.expectedPointsLabel}
-                    >
-                      {(fieldProps) => (
-                        <Textarea
-                          {...fieldProps}
-                          rows={2}
-                          disabled={!isDraft}
-                          value={detail.expectedPoints.join('\n')}
-                          onChange={(event) =>
-                            setDetails((prev) => ({
-                              ...prev,
-                              [item.key]: {
-                                ...detail,
-                                expectedPoints: event.target.value
-                                  .split('\n')
-                                  .map((line) => line.trim())
-                                  .filter((line) => line.length > 0),
-                              },
-                            }))
-                          }
-                        />
-                      )}
-                    </FormField>
+                    </div>
                   </div>
-
-                  <Checkbox
-                    label={copy.scenarioDetail.activity.eligibleCheckboxLabel}
-                    disabled={!isDraft}
-                    checked={item.eligible}
-                    onChange={(event) =>
-                      setQuestions((prev) =>
-                        prev.map((q) =>
-                          q.key === item.key
-                            ? { ...q, eligible: event.target.checked }
-                            : q,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
 
             {isDraft ? (
               <div className="flex justify-end">
                 <Button
                   type="button"
+                  className="w-full sm:w-auto"
                   onClick={() => persistBank(questions, details)}
                 >
                   {copy.common.saveDraft}
@@ -413,46 +430,37 @@ export function ScenarioActivityTab({
       </SectionCard>
 
       <SectionCard title={copy.scenarioDetail.activity.unresolvedPolicyTitle}>
-        <div className="space-y-4">
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.activity.replayLimitLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.activityConfig.replayLimit ??
-                  copy.scenarioDetail.activity.policyUnresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.activity.showQuestionTextLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.activityConfig.showQuestionText ??
-                  copy.scenarioDetail.activity.policyUnresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.activity.maxAnswerDurationLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.activityConfig.maxAnswerDurationMs ??
-                  copy.scenarioDetail.activity.policyUnresolvedValue}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.scenarioDetail.activity.maxSubmissionsLabel}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {config.activityConfig.maxAnswerSubmissions ??
-                  copy.scenarioDetail.activity.policyUnresolvedValue}
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <MetricGrid
+          columns={4}
+          items={[
+            {
+              label: copy.scenarioDetail.activity.replayLimitLabel,
+              value: config.activityConfig.replayLimit,
+              emptyValueLabel:
+                copy.scenarioDetail.activity.policyUnresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.activity.showQuestionTextLabel,
+              value:
+                config.activityConfig.showQuestionText === null
+                  ? copy.scenarioDetail.activity.policyUnresolvedValue
+                  : '',
+              emptyValueLabel: '',
+            },
+            {
+              label: copy.scenarioDetail.activity.maxAnswerDurationLabel,
+              value: config.activityConfig.maxAnswerDurationMs,
+              emptyValueLabel:
+                copy.scenarioDetail.activity.policyUnresolvedValue,
+            },
+            {
+              label: copy.scenarioDetail.activity.maxSubmissionsLabel,
+              value: config.activityConfig.maxAnswerSubmissions,
+              emptyValueLabel:
+                copy.scenarioDetail.activity.policyUnresolvedValue,
+            },
+          ]}
+        />
       </SectionCard>
     </div>
   );

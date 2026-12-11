@@ -16,7 +16,6 @@ import {
 import {
   EmptyState,
   MetricGrid,
-  PageHeader,
   SectionCard,
   StatusBadge,
 } from '@/components/patterns';
@@ -238,27 +237,34 @@ export function StudentDashboard({
   const canOpenLearning = availableSet.has('/app/learning');
   const canOpenHistory = availableSet.has('/app/history');
   const canOpenSettings = availableSet.has('/app/settings');
+  const welcomeTitle = resolvedIdentity
+    ? `${copy.student.welcomePrefix} ${resolvedIdentity.displayName}`
+    : copy.student.pageTitle;
+  const overallHeadingId = React.useId();
+  const activityHeadingId = React.useId();
 
   return (
     <div className={cn('space-y-8', className)}>
-      <PageHeader
-        title={
-          resolvedIdentity
-            ? `${copy.student.welcomePrefix} ${resolvedIdentity.displayName}`
-            : copy.student.pageTitle
-        }
-        description={copy.student.welcomeSubtitle}
-        status={
-          resolvedIdentity ? (
-            <Badge variant="default">
-              {uiCopy.roles[resolvedIdentity.role]}
-            </Badge>
-          ) : undefined
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+      <header className="border-b border-border pb-6 sm:pb-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-3.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="max-w-3xl break-words text-balance text-4xl font-bold leading-[1.08] tracking-tight text-foreground sm:text-[2.75rem]">
+                {welcomeTitle}
+              </h1>
+              {resolvedIdentity ? (
+                <Badge variant="default">
+                  {uiCopy.roles[resolvedIdentity.role]}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
+              {copy.student.welcomeSubtitle}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
             {canOpenLearning ? (
-              <Button asChild size="sm">
+              <Button asChild size="lg">
                 <Link href={localeHref('/app/learning', locale)}>
                   <BookOpen className="size-4" aria-hidden="true" />
                   <span>{copy.student.browseLearningAction}</span>
@@ -266,7 +272,7 @@ export function StudentDashboard({
               </Button>
             ) : null}
             {canOpenHistory ? (
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="ghost" size="sm">
                 <Link href={localeHref('/app/history', locale)}>
                   <History className="size-4" aria-hidden="true" />
                   <span>{copy.student.viewHistoryAction}</span>
@@ -282,8 +288,8 @@ export function StudentDashboard({
               </Button>
             ) : null}
           </div>
-        }
-      />
+        </div>
+      </header>
 
       {effectiveState !== 'ready' ? (
         <DashboardStateView
@@ -298,37 +304,37 @@ export function StudentDashboard({
         />
       ) : (
         <>
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-            <SectionCard
-              title={copy.student.continueTitle}
-              description={copy.student.continueDescription}
-            >
-              <div className="space-y-4">
-                {publishedUnits.length === 0 ? (
-                  <EmptyState
-                    title={copy.student.noPublishedUnits}
-                    description={copy.student.freeSelectionNote}
-                  />
-                ) : (
-                  <div className="space-y-3">
-                    {publishedUnits.map(
-                      ({ unit, publicUnit, enabledActivities, href }) => (
-                        <article
-                          key={unit.slug}
-                          className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-background p-4 sm:flex-row sm:items-center"
-                        >
-                          <div className="min-w-0 space-y-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-semibold text-foreground">
-                                {unit.title}
-                              </h3>
-                              <StatusBadge status="published" locale={locale} />
-                            </div>
-                            {unit.summary ? (
-                              <p className="text-sm leading-relaxed text-muted-foreground">
-                                {unit.summary}
-                              </p>
-                            ) : null}
+          <SectionCard
+            title={copy.student.continueTitle}
+            description={copy.student.continueDescription}
+          >
+            <div className="space-y-4">
+              {publishedUnits.length === 0 ? (
+                <EmptyState
+                  title={copy.student.noPublishedUnits}
+                  description={copy.student.freeSelectionNote}
+                />
+              ) : (
+                <div className="divide-y divide-border">
+                  {publishedUnits.map(
+                    ({ unit, publicUnit, enabledActivities, href }) => (
+                      <article
+                        key={unit.slug}
+                        className="grid gap-4 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8"
+                      >
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                            <h3 className="text-base font-semibold leading-snug text-foreground sm:text-lg">
+                              {unit.title}
+                            </h3>
+                            <StatusBadge status="published" locale={locale} />
+                          </div>
+                          {unit.summary ? (
+                            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                              {unit.summary}
+                            </p>
+                          ) : null}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <span>
                                 {copy.student.publishedScenariosCount(
@@ -343,7 +349,7 @@ export function StudentDashboard({
                               </span>
                             </div>
                             {enabledActivities.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              <div className="flex flex-wrap gap-1.5">
                                 {enabledActivities.map((activityType) => (
                                   <ActivityTypeBadge
                                     key={activityType}
@@ -358,54 +364,71 @@ export function StudentDashboard({
                               </p>
                             )}
                           </div>
+                        </div>
 
-                          <div className="shrink-0">
-                            {canOpenLearning ? (
-                              <Button asChild size="sm">
-                                <Link href={href}>
-                                  <span>{copy.student.openUnitAction}</span>
-                                  <ArrowRight
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                </Link>
-                              </Button>
-                            ) : null}
+                        {canOpenLearning ? (
+                          <div className="flex lg:justify-end">
+                            <Button
+                              asChild
+                              className="w-full sm:w-auto lg:w-auto"
+                            >
+                              <Link href={href}>
+                                <span>{copy.student.openUnitAction}</span>
+                                <ArrowRight
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            </Button>
                           </div>
-                        </article>
-                      ),
-                    )}
-                  </div>
-                )}
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.student.freeSelectionNote}
-                </p>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              title={copy.student.overallTitle}
-              description={copy.student.overallDescription}
-            >
-              <div className="space-y-4">
-                <MetricGrid
-                  items={liveOverallMetrics}
-                  columns={2}
-                  ariaLabel={copy.student.overallTitle}
-                />
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.common.noCombinedScoreNote}
-                </p>
-              </div>
-            </SectionCard>
-          </div>
-
-          <SectionCard
-            title={copy.student.activityStatsTitle}
-            description={copy.student.activityStatsDescription}
-          >
-            <ActivityStatsGrid locale={locale} items={liveActivitySummaries} />
+                        ) : null}
+                      </article>
+                    ),
+                  )}
+                </div>
+              )}
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.student.freeSelectionNote}
+              </p>
+            </div>
           </SectionCard>
+
+          <section aria-labelledby={overallHeadingId} className="space-y-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <h2
+                id={overallHeadingId}
+                className="text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl"
+              >
+                {copy.student.overallTitle}
+              </h2>
+              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-right">
+                {copy.student.overallDescription}
+              </p>
+            </div>
+            <MetricGrid
+              items={liveOverallMetrics}
+              columns={6}
+              ariaLabel={copy.student.overallTitle}
+            />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.common.noCombinedScoreNote}
+            </p>
+          </section>
+
+          <section aria-labelledby={activityHeadingId} className="space-y-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <h2
+                id={activityHeadingId}
+                className="text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl"
+              >
+                {copy.student.activityStatsTitle}
+              </h2>
+              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-right">
+                {copy.student.activityStatsDescription}
+              </p>
+            </div>
+            <ActivityStatsGrid locale={locale} items={liveActivitySummaries} />
+          </section>
 
           <SectionCard
             title={copy.student.recentTitle}
@@ -435,13 +458,13 @@ export function StudentDashboard({
                 }
               />
             ) : (
-              <div className="divide-y divide-border rounded-lg border border-border bg-card">
+              <div className="divide-y divide-border">
                 {recentRows.map(({ routeSlug, summary }) => (
                   <div
                     key={routeSlug}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                   >
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <ActivityTypeBadge
                           locale={locale}
@@ -451,7 +474,7 @@ export function StudentDashboard({
                           {formatUtcTimestamp(summary.status.createdAt, locale)}
                         </span>
                       </div>
-                      <p className="font-semibold text-foreground">
+                      <p className="text-sm font-semibold leading-snug text-foreground sm:text-base">
                         {summary.scenarioTitle}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -459,7 +482,7 @@ export function StudentDashboard({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
                       <SessionOutcomeDisplay
                         locale={locale}
                         summary={summary}

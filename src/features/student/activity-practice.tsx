@@ -346,7 +346,8 @@ export function ActivityPractice({
 
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="outline"
+                  className="text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground"
                   onClick={() => setCancelDialogOpen(true)}
                 >
                   <PhoneOff className="size-4" aria-hidden="true" />
@@ -382,15 +383,15 @@ export function ActivityPractice({
         </div>
       }
     >
+      <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        {scenario.title}
+      </h1>
+
       {actionError ? (
         <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
           <p>{actionError}</p>
         </Alert>
       ) : null}
-
-      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        {scenario.title}
-      </h1>
 
       {phase === 'ready' ? (
         <SectionCard title={copy.activity.title} description={scenario.context}>
@@ -404,39 +405,60 @@ export function ActivityPractice({
         <div className="space-y-4">
           <nav
             aria-label={copy.activity.progressLabel(acceptedCount)}
-            className="grid grid-cols-5 gap-2"
+            className="rounded-xl bg-muted/60 p-2 sm:p-3"
           >
-            {[1, 2, 3, 4, 5].map((position) => {
-              const answered = acceptedPositions.includes(position);
-              const played = playedPositions.includes(position);
-              const selected = activeSlot === position;
-              return (
-                <button
-                  key={position}
-                  type="button"
-                  aria-current={selected ? 'step' : undefined}
-                  onClick={() => setActiveSlot(position)}
-                  className={cn(
-                    'flex min-h-11 flex-col items-center justify-center rounded-md border px-2 py-2 text-xs font-semibold transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    selected
-                      ? 'border-primary bg-primary-subtle text-accent-foreground'
-                      : answered
-                        ? 'border-green-200 bg-success-subtle text-success-subtle-foreground'
-                        : 'border-border bg-card text-foreground hover:bg-muted',
-                  )}
-                >
-                  <span className="tabular-nums">Q{position}</span>
-                  <span className="mt-0.5 text-[11px] font-medium">
-                    {answered
-                      ? copy.activity.answerRecordedBadge
-                      : played
-                        ? copy.activity.audioPlayedBadge
-                        : copy.activity.answerPendingBadge}
-                  </span>
-                </button>
-              );
-            })}
+            <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
+              {[1, 2, 3, 4, 5].map((position) => {
+                const answered = acceptedPositions.includes(position);
+                const played = playedPositions.includes(position);
+                const selected = activeSlot === position;
+                return (
+                  <li key={position} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-current={selected ? 'step' : undefined}
+                      onClick={() => setActiveSlot(position)}
+                      className={cn(
+                        'flex h-full min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-center transition-colors',
+                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        selected
+                          ? 'border-primary bg-primary-subtle text-accent-foreground'
+                          : answered
+                            ? 'border-green-200 bg-success-subtle text-success-subtle-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-muted',
+                      )}
+                    >
+                      <span className="flex items-center gap-1 text-xs font-semibold">
+                        {answered ? (
+                          <CheckCircle2
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : played ? (
+                          <Volume2
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Mic
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="tabular-nums">Q{position}</span>
+                      </span>
+                      <span className="text-xs font-medium leading-tight">
+                        {answered
+                          ? copy.activity.answerRecordedBadge
+                          : played
+                            ? copy.activity.audioPlayedBadge
+                            : copy.activity.answerPendingBadge}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
           </nav>
 
           <SectionCard
@@ -451,6 +473,37 @@ export function ActivityPractice({
                 }
                 locale={locale}
               />
+            }
+            footer={
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={handlePlayAudio}
+                >
+                  <Volume2 className="size-4" aria-hidden="true" />
+                  <span>
+                    {isSlotPlayed
+                      ? copy.activity.replayAudioAction
+                      : copy.activity.playAudioAction}
+                  </span>
+                </Button>
+
+                <Button
+                  type="button"
+                  className="w-full sm:w-auto"
+                  disabled={isSlotAccepted}
+                  onClick={handleSubmitAnswer}
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                  <span>
+                    {isSlotAccepted
+                      ? copy.activity.answerRecordedBadge
+                      : copy.activity.submitAnswerAction}
+                  </span>
+                </Button>
+              </div>
             }
           >
             <div className="space-y-4">
@@ -481,34 +534,6 @@ export function ActivityPractice({
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {copy.activity.audioPromptDescription}
                 </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handlePlayAudio}
-                >
-                  <Volume2 className="size-4" aria-hidden="true" />
-                  <span>
-                    {isSlotPlayed
-                      ? copy.activity.replayAudioAction
-                      : copy.activity.playAudioAction}
-                  </span>
-                </Button>
-
-                <Button
-                  type="button"
-                  disabled={isSlotAccepted}
-                  onClick={handleSubmitAnswer}
-                >
-                  <Mic className="size-4" aria-hidden="true" />
-                  <span>
-                    {isSlotAccepted
-                      ? copy.activity.answerRecordedBadge
-                      : copy.activity.submitAnswerAction}
-                  </span>
-                </Button>
               </div>
             </div>
           </SectionCard>

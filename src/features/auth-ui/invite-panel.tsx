@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { ArrowLeft, Check, MailWarning, ShieldAlert } from 'lucide-react';
+import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -13,6 +13,9 @@ import {
 } from '@/components/ui/card';
 import { getAuthCopy } from './auth-copy';
 import { classifyAuthLinkToken } from './token-state';
+
+const HEADING_CLASS_NAME =
+  'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface InvitePanelProps {
   locale?: UiLocale;
@@ -47,41 +50,41 @@ export function InvitePanel({
   const StateIcon = invalid ? MailWarning : ShieldAlert;
 
   return (
-    <Card className={className}>
-      <CardHeader className="space-y-2">
-        <div>
-          <Badge variant="secondary">{copy.common.lecturerInviteLabel}</Badge>
-        </div>
+    <Card
+      className={cn(
+        'w-full rounded-2xl border-border bg-card shadow-none',
+        className,
+      )}
+    >
+      <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
-            {copy.invite.title}
-          </h1>
+          <h1 className={HEADING_CLASS_NAME}>{copy.invite.title}</h1>
         ) : (
-          <CardTitle className="text-2xl font-bold tracking-tight">
+          <CardTitle className={HEADING_CLASS_NAME}>
             {copy.invite.title}
           </CardTitle>
         )}
-        <CardDescription className="leading-relaxed">
+        <CardDescription className="text-pretty text-base leading-relaxed">
           {copy.invite.description}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
         <Alert variant="warning" title={stateTitle}>
           {stateBody}
         </Alert>
 
-        <section className="rounded-md border border-border bg-muted/40 p-4">
+        <section className="space-y-3 border-t border-border pt-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <StateIcon className="size-4 text-secondary" aria-hidden="true" />
             <span>{copy.invite.previewTitle}</span>
           </h2>
-          <ol className="mt-3 space-y-2.5">
+          <ol className="space-y-2.5">
             {copy.invite.previewItems.map((item, index) => (
               <li key={item} className="flex items-start gap-2.5 text-sm">
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm bg-card text-xs font-semibold text-secondary"
+                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-foreground"
                 >
                   {index + 1}
                 </span>
@@ -100,7 +103,7 @@ export function InvitePanel({
         </p>
       </CardContent>
 
-      <CardFooter className="justify-between gap-2">
+      <CardFooter className="justify-between gap-x-4 gap-y-1 border-t-0 px-5 pb-5 pt-0 sm:px-7 sm:pb-7">
         <Link
           href={loginHref}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

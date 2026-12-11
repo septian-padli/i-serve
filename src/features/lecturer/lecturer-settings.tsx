@@ -2,9 +2,11 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { Globe, ShieldCheck } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { PageHeader, SectionCard, StatusBadge } from '@/components/patterns';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -25,56 +27,55 @@ export function LecturerSettings() {
           { label: copy.nav.settings },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={
-          <Badge variant="secondary">
-            {locale === 'id' ? 'Dosen' : 'Lecturer'}
-          </Badge>
-        }
+        status={<StatusBadge status={profile.status} locale={locale} />}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.profileTitle}
           description={copy.settings.profileDescription}
+          className="lg:col-span-2"
         >
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <div>
+          <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2">
+            <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.nameLabel}
               </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
+              <dd className="font-semibold leading-snug break-words text-foreground">
                 {profile.name}
               </dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.emailLabel}
               </dt>
-              <dd className="mt-1 text-sm text-foreground">{profile.email}</dd>
+              <dd className="font-medium leading-snug break-words text-foreground">
+                {profile.email}
+              </dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.roleLabel}
               </dt>
-              <dd className="mt-1">
-                <Badge variant="secondary">
+              <dd>
+                <Badge variant="default">
                   {locale === 'id' ? 'Dosen' : 'Lecturer'}
                 </Badge>
               </dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.statusLabel}
               </dt>
-              <dd className="mt-1">
+              <dd>
                 <StatusBadge status={profile.status} locale={locale} />
               </dd>
             </div>
-            <div className="sm:col-span-2">
+            <div className="min-w-0 space-y-0.5 sm:col-span-2">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.settings.slugLabel}
               </dt>
-              <dd className="mt-1 text-xs text-muted-foreground">
+              <dd className="text-xs leading-snug text-muted-foreground">
                 {profile.slug}
               </dd>
             </div>
@@ -84,28 +85,40 @@ export function LecturerSettings() {
         <SectionCard
           title={copy.settings.preferencesTitle}
           description={copy.settings.preferencesDescription}
+          className="lg:col-span-3"
+          actions={
+            <Globe className="size-5 text-secondary" aria-hidden="true" />
+          }
         >
           <div className="space-y-4">
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {copy.settings.languageLabel}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   asChild
+                  className="min-h-11 flex-1 sm:min-h-9 sm:flex-none"
                   variant={locale === 'en' ? 'default' : 'outline'}
                   size="sm"
                 >
-                  <Link href={localeHref('/admin/settings', 'en')}>
+                  <Link
+                    href={localeHref('/admin/settings', 'en')}
+                    aria-current={locale === 'en' ? 'true' : undefined}
+                  >
                     English (EN)
                   </Link>
                 </Button>
                 <Button
                   asChild
+                  className="min-h-11 flex-1 sm:min-h-9 sm:flex-none"
                   variant={locale === 'id' ? 'default' : 'outline'}
                   size="sm"
                 >
-                  <Link href={localeHref('/admin/settings', 'id')}>
+                  <Link
+                    href={localeHref('/admin/settings', 'id')}
+                    aria-current={locale === 'id' ? 'true' : undefined}
+                  >
                     Bahasa Indonesia (ID)
                   </Link>
                 </Button>
@@ -121,8 +134,17 @@ export function LecturerSettings() {
       <SectionCard
         title={copy.settings.securityTitle}
         description={copy.settings.securityDescription}
+        actions={
+          <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
+        }
       >
-        <div className="space-y-6">
+        <div className="space-y-4">
+          <Alert variant="info" title={copy.settings.passwordNoticeTitle}>
+            <p className="text-sm leading-relaxed">
+              {copy.settings.passwordNoticeBody}
+            </p>
+          </Alert>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="settings-profile-name"
@@ -150,7 +172,7 @@ export function LecturerSettings() {
             </FormField>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button type="button" variant="outline" disabled>
               {copy.settings.saveProfileDisabled}
             </Button>

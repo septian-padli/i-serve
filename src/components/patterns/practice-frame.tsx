@@ -104,6 +104,7 @@ export function PracticeFrame({
 }: PracticeFrameProps) {
   const uiCopy = getUiCopy(locale);
   const frameCopy = uiCopy.patterns.practiceFrame;
+  const contextPanelId = React.useId();
   const [contextOpen, setContextOpen] = React.useState(false);
   const [exitDialogOpen, setExitDialogOpen] = React.useState(false);
 
@@ -120,33 +121,38 @@ export function PracticeFrame({
   return (
     <div
       className={cn(
-        'flex min-h-dvh flex-col bg-background text-foreground',
+        'application-surface flex min-h-dvh flex-col bg-background text-foreground',
         className,
       )}
     >
       <SkipLink label={uiCopy.actions.skipToContent} />
 
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-border/70 bg-card">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+          <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
             <BrandMark href="/app" codename={uiCopy.brand.codename} compact />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-sm font-semibold text-foreground sm:text-base">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="break-words text-sm font-semibold leading-snug text-foreground sm:text-base">
                   {title}
                 </p>
+                <StatusBadge
+                  status="simulation"
+                  label={frameCopy.simulationBadge}
+                  locale={locale}
+                />
               </div>
               {subtitle ? (
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">
                   {subtitle}
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
             {progressLabel ? (
-              <span className="rounded-sm border border-border bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
+              <span className="whitespace-nowrap rounded-md border border-border/70 bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
                 {progressLabel}
               </span>
             ) : null}
@@ -181,20 +187,20 @@ export function PracticeFrame({
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-xs"
+            className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary-subtle text-secondary">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-subtle text-secondary">
                 {VoiceIcon ? (
                   <VoiceIcon className="size-5" aria-hidden={true} />
                 ) : null}
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">
+                <p className="break-words text-sm font-semibold leading-snug text-foreground">
                   {voiceState.label}
                 </p>
                 {voiceState.detail ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">
                     {voiceState.detail}
                   </p>
                 ) : null}
@@ -203,6 +209,7 @@ export function PracticeFrame({
             <StatusBadge
               status={VOICE_BADGE_MAP[voiceState.status]}
               locale={locale}
+              className="self-start sm:self-auto"
             />
           </div>
         ) : null}
@@ -214,10 +221,11 @@ export function PracticeFrame({
                 type="button"
                 variant="outline"
                 aria-expanded={contextOpen}
+                aria-controls={contextOpen ? contextPanelId : undefined}
                 onClick={() => setContextOpen((prev) => !prev)}
-                className="w-full justify-between"
+                className="min-h-11 w-full justify-between text-left"
               >
-                <span>
+                <span className="min-w-0 break-words">
                   {contextOpen
                     ? frameCopy.hideContext
                     : (contextTitle ?? frameCopy.showContext)}
@@ -228,7 +236,11 @@ export function PracticeFrame({
                   <ChevronDown className="size-4" aria-hidden="true" />
                 )}
               </Button>
-              {contextOpen ? <div className="mt-3">{contextPanel}</div> : null}
+              {contextOpen ? (
+                <div id={contextPanelId} className="mt-3">
+                  {contextPanel}
+                </div>
+              ) : null}
             </div>
 
             <aside className="hidden lg:block">{contextPanel}</aside>
@@ -236,11 +248,11 @@ export function PracticeFrame({
             <div className="min-w-0 space-y-5">{children}</div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-5">{children}</div>
+          <div className="mx-auto w-full max-w-2xl space-y-5">{children}</div>
         )}
 
         {controls ? (
-          <div className="mt-auto rounded-lg border border-border bg-card p-4 shadow-xs">
+          <div className="mt-auto rounded-xl border border-border/70 bg-card p-4 shadow-xs sm:p-5">
             {controls}
           </div>
         ) : null}

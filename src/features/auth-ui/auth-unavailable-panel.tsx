@@ -40,6 +40,8 @@ export function AuthUnavailablePanel({
   const inviteAvailable = Boolean(capabilities?.lecturerInviteAvailable);
   const [googlePending, setGooglePending] = React.useState(false);
   const googleNoteId = React.useId();
+  const resetNoteId = React.useId();
+  const inviteNoteId = React.useId();
 
   const handleGoogleClick = async () => {
     if (!googleAvailable || !onGoogleSignIn || googlePending || disabled) {
@@ -82,14 +84,14 @@ export function AuthUnavailablePanel({
               variant="outline"
               disabled
               aria-describedby={googleNoteId}
-              className="w-full justify-between"
+              className="h-auto min-h-11 w-full flex-wrap justify-between gap-2 whitespace-normal py-2 text-left"
             >
               <span>{copy.common.googleAction}</span>
               <Badge variant="neutral">{copy.common.unavailableBadge}</Badge>
             </Button>
             <p
               id={googleNoteId}
-              className="text-xs leading-relaxed text-muted-foreground"
+              className="text-sm leading-relaxed text-muted-foreground"
             >
               {copy.common.googleUnavailableNote}
             </p>
@@ -104,6 +106,7 @@ export function AuthUnavailablePanel({
             {forgotPasswordHref ? (
               <Link
                 href={forgotPasswordHref}
+                aria-describedby={resetAvailable ? undefined : resetNoteId}
                 className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {copy.common.passwordResetAction}
@@ -118,7 +121,10 @@ export function AuthUnavailablePanel({
             )}
           </div>
           {resetAvailable ? null : (
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p
+              id={resetNoteId}
+              className="text-sm leading-relaxed text-muted-foreground"
+            >
               {copy.common.passwordResetUnavailableNote}
             </p>
           )}
@@ -131,6 +137,7 @@ export function AuthUnavailablePanel({
           {inviteHref ? (
             <Link
               href={inviteHref}
+              aria-describedby={inviteAvailable ? undefined : inviteNoteId}
               className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {copy.common.lecturerInviteLabel}
@@ -145,7 +152,10 @@ export function AuthUnavailablePanel({
           )}
         </div>
         {inviteAvailable ? null : (
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p
+            id={inviteNoteId}
+            className="text-sm leading-relaxed text-muted-foreground"
+          >
             {copy.common.lecturerInviteUnavailableNote}
           </p>
         )}

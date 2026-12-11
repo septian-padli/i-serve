@@ -124,7 +124,7 @@ export function Sheet({
           <X className="size-5" aria-hidden="true" />
         </Button>
       </div>
-      <div className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {children}
       </div>
     </dialog>

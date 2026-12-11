@@ -106,7 +106,7 @@ export function UnitManagement() {
             </Link>
             <p className="text-xs text-muted-foreground">{unit.slug}</p>
             {unit.summary ? (
-              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              <p className="line-clamp-2 max-w-md text-xs leading-relaxed text-muted-foreground">
                 {unit.summary}
               </p>
             ) : null}
@@ -156,6 +156,72 @@ export function UnitManagement() {
   );
 
   const hasActiveFilters = search.trim().length > 0 || statusFilter !== 'all';
+
+  const renderUnitCard = (unit: PrototypeUnit) => {
+    const scenarioCount = scenarioCountByUnit.get(unit.slug) ?? 0;
+    const sessionCount = sessionCountByUnit.get(unit.slug) ?? 0;
+    return (
+      <article className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <Link
+              href={localeHref(`/admin/learning/${unit.slug}`, locale)}
+              className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {unit.title}
+            </Link>
+            <p className="break-words text-xs text-muted-foreground">
+              {unit.slug}
+            </p>
+          </div>
+          <StatusBadge
+            status={unit.status}
+            locale={locale}
+            className="shrink-0"
+          />
+        </div>
+
+        {unit.summary ? (
+          <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+            {unit.summary}
+          </p>
+        ) : null}
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.learning.columns.scenarios}
+            </dt>
+            <dd className="text-sm font-semibold tabular-nums text-foreground">
+              {scenarioCount}
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.learning.columns.sessions}
+            </dt>
+            <dd className="text-sm font-semibold tabular-nums text-foreground">
+              {sessionCount}
+            </dd>
+          </div>
+          <div className="col-span-2 space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.learning.columns.updatedAt}
+            </dt>
+            <dd className="text-sm text-muted-foreground">
+              {formatUtcTimestamp(unit.updatedAt, locale)}
+            </dd>
+          </div>
+        </dl>
+
+        <Button asChild variant="outline" className="mt-4 w-full">
+          <Link href={localeHref(`/admin/learning/${unit.slug}`, locale)}>
+            {copy.learning.manageAction}
+          </Link>
+        </Button>
+      </article>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -223,6 +289,7 @@ export function UnitManagement() {
             caption={copy.learning.tableCaption}
             state={viewState}
             mobileLayout="cards"
+            mobileRender={renderUnitCard}
             locale={locale}
             loadingState={<LoadingState label={copy.learning.loadingLabel} />}
             errorState={

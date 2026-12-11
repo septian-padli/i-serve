@@ -101,7 +101,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn('max-w-full min-w-0 space-y-3', className)}>
       {mobileLayout === 'cards' ? (
         <div className="space-y-3 md:hidden">
           {rows.map((row, index) => {
@@ -114,20 +114,20 @@ export function DataTable<T>({
             return (
               <div
                 key={key}
-                className="rounded-lg border border-border bg-card p-4 shadow-xs"
+                className="rounded-2xl border border-border bg-card p-4"
               >
-                <dl className="space-y-2.5 text-sm">
+                <dl className="space-y-3 text-sm">
                   {columns
                     .filter((column) => !column.hideOnMobileCard)
                     .map((column) => (
                       <div
                         key={column.id}
-                        className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/60 pb-2 last:border-b-0 last:pb-0"
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 pb-2.5 last:border-b-0 last:pb-0"
                       >
-                        <dt className="text-xs font-medium text-muted-foreground">
+                        <dt className="text-sm leading-snug font-medium text-muted-foreground">
                           {column.header}
                         </dt>
-                        <dd className="text-right font-medium text-foreground">
+                        <dd className="min-w-0 text-right leading-snug font-medium break-words text-foreground">
                           {column.cell(row)}
                         </dd>
                       </div>
@@ -144,7 +144,7 @@ export function DataTable<T>({
         role="region"
         aria-labelledby={captionId}
         className={cn(
-          'overflow-x-auto rounded-lg border border-border bg-card shadow-xs',
+          'w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           mobileLayout === 'cards' && 'hidden md:block',
         )}
@@ -161,14 +161,15 @@ export function DataTable<T>({
             {caption}
           </caption>
           <thead>
-            <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
+            <tr className="border-b border-border bg-muted/60 text-sm font-semibold text-muted-foreground">
               {columns.map((column) => (
                 <th
                   key={column.id}
                   scope="col"
                   className={cn(
-                    'px-4 py-3 whitespace-nowrap',
+                    'px-4 py-3 leading-5 whitespace-nowrap',
                     ALIGN_CLASSES[column.align ?? 'left'],
+                    column.align === 'right' && 'tabular-nums',
                     column.headerClassName,
                   )}
                 >
@@ -181,7 +182,7 @@ export function DataTable<T>({
             {rows.map((row, index) => (
               <tr
                 key={getRowKey(row, index)}
-                className="transition-colors hover:bg-muted/30"
+                className="transition-colors hover:bg-muted/30 focus-within:bg-muted/30"
               >
                 {columns.map((column) => {
                   const CellTag = column.isRowHeader ? 'th' : 'td';
@@ -190,7 +191,7 @@ export function DataTable<T>({
                       key={column.id}
                       scope={column.isRowHeader ? 'row' : undefined}
                       className={cn(
-                        'px-4 py-3 align-middle text-foreground',
+                        'px-4 py-3.5 align-middle break-words text-foreground',
                         column.isRowHeader && 'font-medium',
                         column.align === 'right' && 'tabular-nums',
                         ALIGN_CLASSES[column.align ?? 'left'],

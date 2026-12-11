@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Check, MailQuestion } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
@@ -21,6 +22,9 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getAuthCopy } from './auth-copy';
 import { createRecoverySchema, type RecoveryFormValues } from './schemas';
+
+const HEADING_CLASS_NAME =
+  'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface ForgotPasswordFormProps {
   locale?: UiLocale;
@@ -60,26 +64,32 @@ export function ForgotPasswordForm({
   }, [checked]);
 
   return (
-    <Card className={className}>
-      <CardHeader className="space-y-2">
-        <div></div>
+    <Card
+      className={cn(
+        'w-full rounded-2xl border-border bg-card shadow-none',
+        className,
+      )}
+    >
+      <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
-            {copy.forgot.title}
-          </h1>
+          <h1 className={HEADING_CLASS_NAME}>{copy.forgot.title}</h1>
         ) : (
-          <CardTitle className="text-2xl font-bold tracking-tight">
+          <CardTitle className={HEADING_CLASS_NAME}>
             {copy.forgot.title}
           </CardTitle>
         )}
-        <CardDescription className="leading-relaxed">
+        <CardDescription className="text-pretty text-base leading-relaxed">
           {copy.forgot.description}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
         {checked ? (
-          <div ref={resultRef} tabIndex={-1} className="outline-none">
+          <div
+            ref={resultRef}
+            tabIndex={-1}
+            className="scroll-mt-6 outline-none"
+          >
             <Alert variant="warning" title={copy.forgot.unavailableTitle}>
               {copy.forgot.unavailableBody}
             </Alert>
@@ -89,7 +99,7 @@ export function ForgotPasswordForm({
         <form
           noValidate
           onSubmit={handleSubmit(() => setChecked(true))}
-          className="space-y-4"
+          className="space-y-5"
         >
           <FormField
             id={emailId}
@@ -120,7 +130,7 @@ export function ForgotPasswordForm({
           </Button>
         </form>
 
-        <section className="space-y-2 border-t border-border pt-4">
+        <section className="space-y-3 border-t border-border pt-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <MailQuestion
               className="size-4 text-secondary"
@@ -142,7 +152,7 @@ export function ForgotPasswordForm({
         </section>
       </CardContent>
 
-      <CardFooter>
+      <CardFooter className="border-t-0 px-5 pb-5 pt-0 sm:px-7 sm:pb-7">
         <Link
           href={loginHref}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

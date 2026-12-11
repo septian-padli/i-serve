@@ -46,19 +46,20 @@ export function SectionCard({
   return (
     <Card
       id={id}
+      role={title ? 'group' : undefined}
       aria-labelledby={title ? headingId : undefined}
-      className={cn('overflow-hidden', className)}
+      className={cn('overflow-hidden rounded-xl shadow-none', className)}
     >
       {hasHeader ? (
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               {title ? (
                 <HeadingTag
                   id={headingId}
                   className={cn(
-                    'font-semibold tracking-tight text-card-foreground',
-                    headingLevel === 'h2' ? 'text-xl' : 'text-lg',
+                    'text-balance font-semibold leading-tight tracking-tight text-card-foreground',
+                    headingLevel === 'h2' ? 'text-xl sm:text-2xl' : 'text-xl',
                   )}
                 >
                   {title}
@@ -67,7 +68,7 @@ export function SectionCard({
               {badge}
             </div>
             {description ? (
-              <CardDescription className="max-w-prose">
+              <CardDescription className="max-w-prose text-sm leading-relaxed">
                 {description}
               </CardDescription>
             ) : null}

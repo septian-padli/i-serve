@@ -23,9 +23,28 @@ import {
   SectionCard,
   StatusBadge,
 } from '@/components/patterns';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert } from './shared';
+
+function assessmentStatusKind(status: PrototypeAssessmentStatus | null) {
+  switch (status) {
+    case 'completed':
+      return 'completed' as const;
+    case 'withheld':
+      return 'withheld' as const;
+    case 'failed':
+      return 'failed' as const;
+    case 'pending':
+      return 'pending' as const;
+    case 'processing':
+      return 'processing' as const;
+    case null:
+    case 'not_applicable':
+      return 'unavailable' as const;
+  }
+}
 
 export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
   const { locale } = useProtectedSession();
@@ -62,10 +81,10 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
   const lecturerDetail = rawResult ? toLecturerResultDetail(rawResult) : null;
   const student = users.find((item) => item.slug === session.ownerSlug);
 
-  const assessmentStatus =
-    lecturerDetail?.result.assessment?.status ?? session.assessmentStatus;
-  const finalScore =
-    lecturerDetail?.result.assessment?.finalScore ?? session.finalScore;
+  const assessment = lecturerDetail?.result.assessment ?? null;
+  const assessmentStatus = assessment?.status ?? session.assessmentStatus;
+  const feedbackStatus = assessment?.feedbackStatus ?? session.feedbackStatus;
+  const finalScore = assessment?.finalScore ?? session.finalScore;
 
   const handleConfirmPreview = () => {
     if (!previewTarget) return;
@@ -121,83 +140,138 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
               }
               locale={locale}
             />
+            <StatusBadge
+              status={assessmentStatusKind(assessmentStatus)}
+              label={
+                assessmentStatus === 'not_applicable'
+                  ? copy.common.noScoreRecorded
+                  : undefined
+              }
+              locale={locale}
+            />
           </div>
         }
       />
 
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         <SectionCard
-          title={copy.resultDetail.studentCardTitle}
-          actions={
-            <Button asChild variant="outline" size="sm">
-              <Link
-                href={localeHref(`/admin/users/${session.ownerSlug}`, locale)}
-              >
-                {copy.resultDetail.inspectStudentAction}
-              </Link>
-            </Button>
+          title={copy.resultDetail.assessmentCardTitle}
+          badge={
+            <StatusBadge
+              status={assessmentStatusKind(assessmentStatus)}
+              label={
+                assessmentStatus === 'not_applicable'
+                  ? copy.common.noScoreRecorded
+                  : undefined
+              }
+              locale={locale}
+            />
           }
         >
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.users.columns.name}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
-                {lecturerDetail?.studentName ??
-                  student?.name ??
-                  session.ownerSlug}
-              </dd>
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+              <div className="rounded-lg border border-border bg-muted/40 p-4">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.scoreLabel}
+                </p>
+                <p className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+                  {finalScore !== null
+                    ? finalScore
+                    : copy.common.noScoreRecorded}
+                </p>
+                {finalScore === null ? (
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    {copy.resultDetail.scoreClearedNote}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-4">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.feedbackLabel}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed break-words text-foreground">
+                  {assessment?.feedback ?? copy.resultDetail.noFeedback}
+                </p>
+              </div>
             </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.users.columns.email}
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {student?.email ?? copy.common.notSet}
-              </dd>
-            </div>
-          </dl>
+
+            {rawResult?.illustrativeNote ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {rawResult.illustrativeNote}
+              </p>
+            ) : null}
+          </div>
         </SectionCard>
 
-        <SectionCard title={copy.resultDetail.sessionOverviewTitle}>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.interactionLabel}
-              </dt>
-              <dd className="mt-1">
-                <StatusBadge
-                  status={
-                    session.interactionStatus === 'created'
-                      ? 'pending'
-                      : session.interactionStatus
-                  }
-                  label={
-                    session.interactionStatus === 'created'
-                      ? locale === 'id'
-                        ? 'Dibuat'
-                        : 'Created'
-                      : undefined
-                  }
-                  locale={locale}
-                />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.assessmentLabel}
-              </dt>
-              <dd className="mt-1">
-                {assessmentStatus ? (
+        <div className="space-y-6">
+          <SectionCard
+            title={copy.resultDetail.studentCardTitle}
+            actions={
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  href={localeHref(`/admin/users/${session.ownerSlug}`, locale)}
+                >
+                  {copy.resultDetail.inspectStudentAction}
+                </Link>
+              </Button>
+            }
+          >
+            <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+              <div className="min-w-0 space-y-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.users.columns.name}
+                </dt>
+                <dd className="font-semibold leading-snug break-words text-foreground">
+                  {lecturerDetail?.studentName ??
+                    student?.name ??
+                    session.ownerSlug}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.users.columns.email}
+                </dt>
+                <dd className="leading-snug break-words text-foreground">
+                  {student?.email ?? copy.common.notSet}
+                </dd>
+              </div>
+            </dl>
+          </SectionCard>
+
+          <SectionCard title={copy.resultDetail.sessionOverviewTitle}>
+            <dl className="divide-y divide-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.interactionLabel}
+                </dt>
+                <dd>
                   <StatusBadge
                     status={
-                      assessmentStatus === 'not_applicable'
-                        ? 'unavailable'
-                        : assessmentStatus
+                      session.interactionStatus === 'created'
+                        ? 'pending'
+                        : session.interactionStatus
                     }
+                    label={
+                      session.interactionStatus === 'created'
+                        ? locale === 'id'
+                          ? 'Dibuat'
+                          : 'Created'
+                        : undefined
+                    }
+                    locale={locale}
+                  />
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.assessmentLabel}
+                </dt>
+                <dd>
+                  <StatusBadge
+                    status={assessmentStatusKind(assessmentStatus)}
                     label={
                       assessmentStatus === 'not_applicable'
                         ? copy.common.noScoreRecorded
@@ -205,89 +279,56 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
                     }
                     locale={locale}
                   />
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {copy.common.notSet}
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.endReasonLabel}
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {session.endReason ?? copy.common.notSet}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.startedAtLabel}
-              </dt>
-              <dd className="mt-1 text-xs text-muted-foreground">
-                {session.startedAt
-                  ? formatUtcTimestamp(session.startedAt, locale)
-                  : copy.common.notSet}
-              </dd>
-            </div>
-          </dl>
-        </SectionCard>
-      </div>
-
-      <SectionCard
-        title={copy.resultDetail.assessmentCardTitle}
-        badge={
-          <StatusBadge
-            status={
-              assessmentStatus === 'completed'
-                ? 'completed'
-                : assessmentStatus === 'withheld'
-                  ? 'withheld'
-                  : assessmentStatus === 'failed'
-                    ? 'failed'
-                    : assessmentStatus === 'pending' ||
-                        assessmentStatus === 'processing'
-                      ? 'pending'
-                      : 'unavailable'
-            }
-            locale={locale}
-          />
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-md border border-border bg-background p-4">
-              <p className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.scoreLabel}
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                {finalScore !== null ? finalScore : copy.common.noScoreRecorded}
-              </p>
-              {finalScore === null ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {copy.resultDetail.scoreClearedNote}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="rounded-md border border-border bg-background p-4">
-              <p className="text-xs font-medium text-muted-foreground">
-                {copy.resultDetail.feedbackLabel}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-foreground">
-                {lecturerDetail?.result.assessment?.feedback ??
-                  copy.resultDetail.noFeedback}
-              </p>
-            </div>
-          </div>
-
-          {rawResult?.illustrativeNote ? (
-            <p className="text-xs text-muted-foreground">
-              {rawResult.illustrativeNote}
-            </p>
-          ) : null}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.feedbackStatusLabel}
+                </dt>
+                <dd>
+                  <StatusBadge
+                    status={
+                      feedbackStatus === null ||
+                      feedbackStatus === 'not_applicable'
+                        ? 'unavailable'
+                        : feedbackStatus
+                    }
+                    locale={locale}
+                  />
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.endReasonLabel}
+                </dt>
+                <dd className="text-sm text-foreground">
+                  {session.endReason ?? copy.common.notSet}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.startedAtLabel}
+                </dt>
+                <dd className="text-xs text-muted-foreground">
+                  {session.startedAt
+                    ? formatUtcTimestamp(session.startedAt, locale)
+                    : copy.common.notSet}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.resultDetail.endedAtLabel}
+                </dt>
+                <dd className="text-xs text-muted-foreground">
+                  {session.endedAt
+                    ? formatUtcTimestamp(session.endedAt, locale)
+                    : copy.common.notSet}
+                </dd>
+              </div>
+            </dl>
+          </SectionCard>
         </div>
-      </SectionCard>
+      </div>
 
       {lecturerDetail ? (
         <SectionCard title={copy.resultDetail.versionsTitle}>
@@ -316,19 +357,25 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
                 v{lecturerDetail.result.versions.configurationVersion}
               </dd>
             </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
+            <div className="min-w-0 rounded-md border border-border bg-muted/40 p-3">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.resultDetail.rubricVersionLabel}
               </dt>
-              <dd className="mt-1 truncate text-xs font-medium text-foreground">
+              <dd
+                className="mt-1 truncate text-xs font-medium text-foreground"
+                title={lecturerDetail.result.versions.rubricVersionId}
+              >
                 {lecturerDetail.result.versions.rubricVersionId}
               </dd>
             </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
+            <div className="min-w-0 rounded-md border border-border bg-muted/40 p-3">
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.resultDetail.aiConfigVersionLabel}
               </dt>
-              <dd className="mt-1 truncate text-xs font-medium text-foreground">
+              <dd
+                className="mt-1 truncate text-xs font-medium text-foreground"
+                title={lecturerDetail.result.versions.aiConfigurationVersionId}
+              >
                 {lecturerDetail.result.versions.aiConfigurationVersionId}
               </dd>
             </div>
@@ -337,14 +384,21 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
       ) : null}
 
       {lecturerDetail && lecturerDetail.result.activityQuestions.length > 0 ? (
-        <SectionCard title={copy.resultDetail.questionsTitle}>
+        <SectionCard
+          title={copy.resultDetail.questionsTitle}
+          badge={
+            <Badge variant="neutral">
+              {lecturerDetail.result.activityQuestions.length}
+            </Badge>
+          }
+        >
           <ul className="divide-y divide-border rounded-lg border border-border">
             {lecturerDetail.result.activityQuestions.map((item) => (
               <li
                 key={item.position}
                 className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
               >
-                <span className="font-medium text-foreground">
+                <span className="min-w-0 font-medium text-foreground">
                   {item.position}.{' '}
                   {item.questionText ?? copy.resultDetail.questionTextHidden}
                 </span>
@@ -361,14 +415,21 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
       ) : null}
 
       {lecturerDetail && lecturerDetail.result.vocabItems.length > 0 ? (
-        <SectionCard title={copy.resultDetail.vocabTitle}>
+        <SectionCard
+          title={copy.resultDetail.vocabTitle}
+          badge={
+            <Badge variant="neutral">
+              {lecturerDetail.result.vocabItems.length}
+            </Badge>
+          }
+        >
           <ul className="divide-y divide-border rounded-lg border border-border">
             {lecturerDetail.result.vocabItems.map((item) => (
               <li
                 key={item.position}
                 className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
               >
-                <span className="font-medium text-foreground">
+                <span className="min-w-0 font-medium text-foreground">
                   {item.position}. {item.referenceText} ({item.textKind})
                 </span>
                 <StatusBadge

@@ -62,7 +62,8 @@ export function FilterBar({
   className,
 }: FilterBarProps) {
   const copy = getUiCopy(locale).patterns.filterBar;
-  const searchId = React.useId();
+  const idPrefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const searchId = `${idPrefix}-search`;
 
   const showReset =
     Boolean(onReset) &&
@@ -75,14 +76,17 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs',
+        'flex max-w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4',
         className,
       )}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
         {search ? (
           <div className="min-w-0 sm:col-span-2 lg:min-w-60 lg:flex-1">
-            <Label htmlFor={searchId} className="mb-1.5 block text-xs">
+            <Label
+              htmlFor={searchId}
+              className="mb-1.5 block text-sm leading-5 font-medium"
+            >
               {search.label ?? copy.searchLabel}
             </Label>
             <div className="relative flex items-center">
@@ -103,13 +107,16 @@ export function FilterBar({
         ) : null}
 
         {filters.map((filter) => {
-          const selectId = `filter-${filter.id}`;
+          const selectId = `${idPrefix}-filter-${filter.id}`;
           const selectedOption = filter.options.find(
             (option) => option.value === filter.value,
           );
           return (
             <div key={filter.id} className="min-w-0 lg:min-w-44">
-              <Label htmlFor={selectId} className="mb-1.5 block text-xs">
+              <Label
+                htmlFor={selectId}
+                className="mb-1.5 block text-sm leading-5 font-medium"
+              >
                 {filter.label}
               </Label>
               <Select value={filter.value} onValueChange={filter.onChange}>
@@ -119,7 +126,11 @@ export function FilterBar({
                 <SelectContent>
                   <SelectGroup>
                     {filter.options.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
+                      <SelectItem
+                        key={option.value}
+                        value={option.value}
+                        className="min-h-11 sm:min-h-11"
+                      >
                         {option.label}
                       </SelectItem>
                     ))}
@@ -131,8 +142,13 @@ export function FilterBar({
         })}
 
         {showReset && onReset ? (
-          <div className="flex items-end">
-            <Button type="button" variant="outline" onClick={onReset}>
+          <div className="flex min-w-0 items-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={onReset}
+            >
               <RotateCcw className="size-4" aria-hidden="true" />
               <span>{resetLabel ?? copy.reset}</span>
             </Button>
@@ -140,7 +156,7 @@ export function FilterBar({
         ) : null}
 
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1 lg:ml-auto">
             {actions}
           </div>
         ) : null}

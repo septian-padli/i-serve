@@ -781,9 +781,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       toggleActiveAction: 'Activate',
       toggleInactiveAction: 'Deactivate',
       confirmToggleTitle: 'Change account status?',
-      confirmActivateBody: 'This updates the student account status to active.',
-      confirmDeactivateBody:
-        'This updates the student account status to inactive.',
+      confirmActivateBody: 'This updates the account status to active.',
+      confirmDeactivateBody: 'This updates the account status to inactive.',
       currentAccountBadge: 'Authenticated session',
       realAccountNote:
         'Authenticated Lecturer profile from Better Auth. Status and role cannot be edited here.',
@@ -805,7 +804,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       createdLabel: 'Created',
       updatedLabel: 'Updated',
       statusPreviewTitle: 'Account status',
-      statusPreviewDescription: 'Change the account status for this student.',
+      statusPreviewDescription: 'Change the account status for this user.',
       statsTitle: 'Independent student statistics',
       statsDescription:
         'Session volume across the three independent speaking activities.',
@@ -1280,10 +1279,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       toggleActiveAction: 'Aktifkan',
       toggleInactiveAction: 'Nonaktifkan',
       confirmToggleTitle: 'Ubah status akun?',
-      confirmActivateBody:
-        'Tindakan ini mengubah status akun mahasiswa menjadi aktif.',
+      confirmActivateBody: 'Tindakan ini mengubah status akun menjadi aktif.',
       confirmDeactivateBody:
-        'Tindakan ini mengubah status akun mahasiswa menjadi nonaktif.',
+        'Tindakan ini mengubah status akun menjadi nonaktif.',
       currentAccountBadge: 'Sesi terautentikasi',
       realAccountNote:
         'Profil Dosen terautentikasi dari Better Auth. Status dan peran tidak dapat diubah di sini.',
@@ -1305,7 +1303,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       createdLabel: 'Dibuat',
       updatedLabel: 'Diperbarui',
       statusPreviewTitle: 'Status akun',
-      statusPreviewDescription: 'Ubah status akun mahasiswa ini.',
+      statusPreviewDescription: 'Ubah status akun pengguna ini.',
       statsTitle: 'Statistik mahasiswa independen',
       statsDescription:
         'Volume sesi pada tiga aktivitas berbicara yang berdiri sendiri.',
