@@ -131,9 +131,12 @@ export function isNavItemActive(
   }
   const hashIndex = pathname.indexOf('#');
   const hashPart = hashIndex >= 0 ? pathname.slice(hashIndex) : '';
-  const base = (hashIndex >= 0 ? pathname.slice(0, hashIndex) : pathname) || '/';
+  const base =
+    (hashIndex >= 0 ? pathname.slice(0, hashIndex) : pathname) || '/';
   if (hashPart) {
-    return item.matchExact ? hashPart === item.href : base === item.href || base.startsWith(`${item.href}/`);
+    return item.matchExact
+      ? hashPart === item.href
+      : base === item.href || base.startsWith(`${item.href}/`);
   }
   return item.matchExact
     ? base === item.href
