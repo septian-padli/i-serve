@@ -2,7 +2,14 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Bot, Check, Mic, UserRound } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Bot,
+  Check,
+  Mic,
+  UserRound,
+} from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { LandingCopy } from './landing-copy';
 import type { OrbVoiceState } from './orb-director';
@@ -125,7 +132,6 @@ export function HeroSection({
     >
       <div className="landing-wrap landing-wrap--wide">
         <div className="landing-hero__stage">
-
           <div className="landing-hero__art" data-parallax="26">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -519,7 +525,6 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
     setCycle((prev) => prev + 1);
   };
 
-
   const current =
     copy.activity.questions[activeIndex] ?? copy.activity.questions[0];
 
@@ -684,7 +689,10 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               aria-labelledby={`vocab-tab-${tier}`}
               className="flex flex-col gap-4 border-t border-[color-mix(in_srgb,var(--peach-ink)_22%,transparent)] pt-6"
             >
-              <p className={`landing-vocab__word landing-vocab__word--${tier}`} lang="en">
+              <p
+                className={`landing-vocab__word landing-vocab__word--${tier}`}
+                lang="en"
+              >
                 {active.referenceText}
               </p>
               <p className="max-w-[40ch] text-sm leading-relaxed opacity-85">
@@ -760,15 +768,27 @@ export function JourneySection({ copy }: { copy: LandingCopy }) {
           <div className="landing-journey__diagram" aria-hidden="true">
             <div className="landing-journey__node landing-journey__node--book">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/images/book-illustration.webp" alt="" draggable={false} />
+              <img
+                src="/assets/images/book-illustration.webp"
+                alt=""
+                draggable={false}
+              />
             </div>
             <div className="landing-journey__node landing-journey__node--table">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/images/table-illustration.webp" alt="" draggable={false} />
+              <img
+                src="/assets/images/table-illustration.webp"
+                alt=""
+                draggable={false}
+              />
             </div>
             <div className="landing-journey__node landing-journey__node--mic">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/images/mic-illustration.webp" alt="" draggable={false} />
+              <img
+                src="/assets/images/mic-illustration.webp"
+                alt=""
+                draggable={false}
+              />
             </div>
           </div>
         </div>
@@ -960,13 +980,29 @@ export function ClosingSection({
 }
 
 export function LandingFooter({ copy }: { copy: LandingCopy }) {
+  const year = new Date().getFullYear();
+
   return (
     <footer className="landing-footer">
-      <div className="landing-wrap landing-footer__inner">
-        <p className="font-semibold text-[var(--night-ink)]">
-          i-serve · Beyond the Menu
-        </p>
-        <p>{copy.closing.footerNote}</p>
+      <div className="landing-wrap landing-footer__main">
+        <div className="landing-footer__brand">
+          <p className="landing-footer__wordmark">i-serve</p>
+          <p className="landing-footer__tagline">{copy.closing.footerNote}</p>
+        </div>
+        <nav
+          aria-label={copy.nav.pageSectionsLabel}
+          className="landing-footer__links"
+        >
+          {copy.closing.footerLinks.map((link) => (
+            <a key={link.href} href={link.href} className="landing-nav-link">
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+      <div className="landing-wrap landing-footer__legal">
+        <p>© {year} i-serve · Beyond the Menu</p>
+        <p>{copy.closing.footerRights}</p>
       </div>
     </footer>
   );

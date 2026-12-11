@@ -145,6 +145,7 @@ export interface LandingCopy {
     privacyBody: string;
     footerNote: string;
     footerRights: string;
+    footerLinks: { href: string; label: string }[];
   };
 }
 
@@ -425,6 +426,11 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'When voice practice is active, student audio is processed temporarily for the session and its assessment. It is never kept as a permanent voice recording.',
       footerNote:
         'Bilingual research web application · Beyond the Menu (English for Hospitality)',
+      footerLinks: [
+        { href: '#scene-conversation', label: 'The practice' },
+        { href: '#scene-journey', label: 'The route' },
+        { href: '#scene-roles', label: 'Who it’s for' },
+      ],
       footerRights: 'English for hospitality · Speaking practice',
     },
   },
@@ -705,6 +711,11 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         'Saat latihan suara aktif, audio mahasiswa diproses sementara untuk sesi dan penilaiannya. Audio tidak pernah disimpan sebagai rekaman suara permanen.',
       footerNote:
         'Aplikasi web penelitian dwibahasa · Beyond the Menu (English for Hospitality)',
+      footerLinks: [
+        { href: '#scene-conversation', label: 'Latihan' },
+        { href: '#scene-journey', label: 'Alur' },
+        { href: '#scene-roles', label: 'Untuk siapa' },
+      ],
       footerRights: 'Bahasa Inggris perhotelan · Latihan berbicara',
     },
   },
