@@ -10,14 +10,32 @@ import {
   Mic,
   PhoneOff,
   Play,
+  Radio,
+  Square,
   Volume2,
 } from 'lucide-react';
+import type {
+  ActivitySession,
+  ScenarioPublic,
+  SessionStatus,
+  UnitPublic,
+} from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { usePrototype } from '@/features/prototype';
+import {
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
+import {
+  BrowserAudioRecorder,
+  createSyntheticWavBlob,
+  m04Client,
+} from '@/features/activity/api-client';
 import {
   ConfirmDialog,
+  ErrorState,
+  LoadingState,
   PracticeFrame,
   SectionCard,
   StatusBadge,
@@ -27,67 +45,205 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { getStudentUiCopy } from './student-copy';
-import {
-  findPublishedScenarioInUnit,
-  findPublishedUnit,
-  getActivityAvailability,
-} from './student-helpers';
 
 type ActivityPhase =
-  'ready' | 'active' | 'completed-all' | 'completed-early' | 'cancelled';
+  | 'ready'
+  | 'active'
+  | 'finishing'
+  | 'assessment-pending'
+  | 'completed'
+  | 'cancelled';
 
 export function ActivityPractice({
   unitSlug,
   scenarioSlug,
+  initialUnit,
+  initialScenario,
 }: {
   unitSlug: string;
   scenarioSlug: string;
+  initialUnit?: UnitPublic | null;
+  initialScenario?: ScenarioPublic | null;
 }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state, actions } = usePrototype();
-
-  const publishedUnit = findPublishedUnit(state.units, unitSlug);
-  const resolved = findPublishedScenarioInUnit(
-    state.units,
-    state.scenarios,
-    unitSlug,
-    scenarioSlug,
-  );
-  const availability = resolved
-    ? getActivityAvailability(resolved.scenario, 'activity')
-    : undefined;
-
-  const eligibleQuestionCount = React.useMemo(() => {
-    if (!resolved) return 0;
-    const seen = new Set<string>();
-    for (const q of resolved.scenario.questions) {
-      if (q.eligible && !seen.has(q.key)) {
-        seen.add(q.key);
-        if (seen.size === 5) break;
-      }
-    }
-    return seen.size;
-  }, [resolved]);
-
-  const [phase, setPhase] = React.useState<ActivityPhase>('ready');
-  const [activeSlot, setActiveSlot] = React.useState<number>(1);
-  const [sessionSlug, setSessionSlug] = React.useState<string | null>(null);
-  const [answeredCountOnFinish, setAnsweredCountOnFinish] = React.useState(0);
-  const [actionError, setActionError] = React.useState<string | null>(null);
-  const [finishEarlyDialogOpen, setFinishEarlyDialogOpen] =
-    React.useState(false);
-  const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
-
   const routePath = `/app/learning/${unitSlug}/${scenarioSlug}/activity`;
 
-  if (!resolved) {
+  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
+    initialUnit ?? null,
+  );
+  const [publicScenario, setPublicScenario] =
+    React.useState<ScenarioPublic | null>(initialScenario ?? null);
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'not_found' | 'error'
+  >(
+    initialUnit !== undefined && initialScenario !== undefined
+      ? initialUnit && initialScenario
+        ? 'ready'
+        : 'not_found'
+      : 'loading',
+  );
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  const [phase, setPhase] = React.useState<ActivityPhase>('ready');
+  const [sessionData, setSessionData] = React.useState<ActivitySession | null>(
+    null,
+  );
+  const [sessionStatus, setSessionStatus] =
+    React.useState<SessionStatus | null>(null);
+  const [activeSlot, setActiveSlot] = React.useState<number>(1);
+  const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
+  const [isRecording, setIsRecording] = React.useState(false);
+  const [isBusy, setIsBusy] = React.useState(false);
+  const [actionError, setActionError] = React.useState<string | null>(null);
+  const [micNote, setMicNote] = React.useState<string | null>(null);
+  const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
+
+  const etagRef = React.useRef<string | null>(null);
+  const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollRunRef = React.useRef(0);
+
+  const clearPollTimer = React.useCallback(() => {
+    pollRunRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (initialUnit !== undefined && initialScenario !== undefined) {
+      return;
+    }
+
+    let cancelled = false;
+    async function loadContent() {
+      setLoadState('loading');
+      try {
+        const [unitData, scenarioData] = await Promise.all([
+          m02Client.getPublicUnit(unitSlug),
+          m02Client.getPublicScenario(unitSlug, scenarioSlug),
+        ]);
+        if (cancelled) return;
+        setPublicUnit(unitData);
+        setPublicScenario(scenarioData);
+        setLoadState('ready');
+      } catch (err) {
+        if (cancelled) return;
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setPublicUnit(null);
+          setPublicScenario(null);
+          setLoadState('not_found');
+        } else {
+          setLoadState('error');
+        }
+      }
+    }
+
+    void loadContent();
+    return () => {
+      cancelled = true;
+    };
+  }, [unitSlug, scenarioSlug, reloadNonce, initialUnit, initialScenario]);
+
+  React.useEffect(() => {
+    return () => {
+      clearPollTimer();
+      recorderRef.current?.cleanup();
+      recorderRef.current = null;
+    };
+  }, [clearPollTimer]);
+
+  const pollAssessmentUntilTerminal = React.useCallback(
+    (slug: string, initialDelayMs = 1000) => {
+      clearPollTimer();
+      const runId = pollRunRef.current;
+
+      void (async () => {
+        let delayMs = initialDelayMs;
+        while (pollRunRef.current === runId) {
+          await new Promise<void>((resolve) => {
+            pollTimerRef.current = setTimeout(resolve, delayMs);
+          });
+          if (pollRunRef.current !== runId) return;
+
+          try {
+            const { data, etag } = await m04Client.getSessionStatus(slug);
+            if (pollRunRef.current !== runId) return;
+            if (etag) etagRef.current = etag;
+            setSessionStatus(data);
+
+            if (
+              data.assessmentStatus === 'completed' ||
+              data.assessmentStatus === 'withheld' ||
+              data.assessmentStatus === 'failed' ||
+              data.interactionStatus === 'failed' ||
+              data.interactionStatus === 'cancelled'
+            ) {
+              setPhase(
+                data.interactionStatus === 'cancelled'
+                  ? 'cancelled'
+                  : 'completed',
+              );
+              return;
+            }
+
+            delayMs = data.pollAfterMs ?? 1500;
+          } catch {
+            delayMs = 2000;
+          }
+        }
+      })();
+    },
+    [clearPollTimer],
+  );
+
+  if (loadState === 'loading') {
+    return (
+      <PracticeFrame
+        title={copy.common.activityNames.activity}
+        locale={locale}
+        localeHrefBuilder={(next) => localeHref(routePath, next)}
+        onExit={() =>
+          router.push(localeHref(`/app/learning/${unitSlug}`, locale))
+        }
+      >
+        <LoadingState label={copy.learning.loadingLabel} />
+      </PracticeFrame>
+    );
+  }
+
+  if (loadState === 'error') {
+    return (
+      <PracticeFrame
+        title={copy.common.activityNames.activity}
+        locale={locale}
+        localeHrefBuilder={(next) => localeHref(routePath, next)}
+        onExit={() =>
+          router.push(localeHref(`/app/learning/${unitSlug}`, locale))
+        }
+      >
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      </PracticeFrame>
+    );
+  }
+
+  if (loadState === 'not_found' || !publicUnit || !publicScenario) {
     return (
       <PracticeUnavailableState
         title={copy.activity.title}
         unitSlug={unitSlug}
-        hasPublishedUnit={Boolean(publishedUnit)}
+        hasPublishedUnit={Boolean(publicUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
         localePath={routePath}
@@ -95,52 +251,28 @@ export function ActivityPractice({
     );
   }
 
+  const availability = publicScenario.activities.find(
+    (entry) => entry.activityType === 'activity',
+  );
   if (!availability?.available) {
     return (
       <PracticeUnavailableState
-        title={resolved.scenario.title}
+        title={publicScenario.title}
         unitSlug={unitSlug}
         hasPublishedUnit
-        reason={
-          availability?.unavailableReason ?? copy.practice.unavailableActivity
-        }
+        reason={copy.practice.unavailableActivity}
         locale={locale}
         localePath={routePath}
       />
     );
   }
 
-  if (eligibleQuestionCount !== 5) {
-    return (
-      <PracticeUnavailableState
-        title={resolved.scenario.title}
-        unitSlug={unitSlug}
-        hasPublishedUnit
-        reason={copy.practice.insufficientQuestions}
-        locale={locale}
-        localePath={routePath}
-      />
-    );
-  }
-
-  const { unit, scenario } = resolved;
-  const activePractice =
-    state.practice &&
-    state.practice.activityType === 'activity' &&
-    state.practice.scenarioSlug === scenario.slug &&
-    state.practice.sessionSlug === sessionSlug
-      ? state.practice
-      : null;
-
-  const playedPositions = activePractice?.playedPositions ?? [];
-  const acceptedPositions = activePractice?.acceptedPositions ?? [];
-  const acceptedCount =
-    phase === 'active' ? acceptedPositions.length : answeredCountOnFinish;
-
-  const isSlotPlayed = playedPositions.includes(activeSlot);
-  const isSlotAccepted = acceptedPositions.includes(activeSlot);
-  const currentQuestionKey =
-    activePractice?.questionKeys[activeSlot - 1] ?? null;
+  const slots = sessionData?.progress.questions ?? [];
+  const acceptedCount = sessionData?.progress.acceptedCount ?? 0;
+  const activeSlotObj = slots.find((s) => s.position === activeSlot) ?? null;
+  const isSlotPlayed = (activeSlotObj?.playedCount ?? 0) > 0;
+  const isSlotAccepted = activeSlotObj?.accepted ?? false;
+  const sessionSlug = sessionData?.summary.status.sessionSlug ?? null;
 
   const voiceState: PracticeVoiceState = (() => {
     switch (phase) {
@@ -152,11 +284,13 @@ export function ActivityPractice({
         };
       case 'active':
         return {
-          status: isSlotAccepted
-            ? 'ready'
-            : isSlotPlayed
-              ? 'listening'
-              : 'ready',
+          status: isRecording
+            ? 'listening'
+            : isSlotAccepted
+              ? 'ready'
+              : isSlotPlayed
+                ? 'listening'
+                : 'ready',
           label: copy.activity.slotHeading(activeSlot),
           detail: isSlotAccepted
             ? copy.activity.answerRecordedBadge
@@ -164,12 +298,18 @@ export function ActivityPractice({
               ? copy.activity.answerPendingBadge
               : copy.activity.audioNotPlayedBadge,
         };
-      case 'completed-all':
-      case 'completed-early':
+      case 'finishing':
+      case 'assessment-pending':
+        return {
+          status: 'processing',
+          label: copy.conversation.statusLabels.assessmentPending,
+          detail: copy.conversation.pendingResultBody,
+        };
+      case 'completed':
         return {
           status: 'finished',
           label: copy.practice.sessionCompletedTitle,
-          detail: copy.activity.progressLabel(answeredCountOnFinish),
+          detail: copy.activity.progressLabel(acceptedCount),
         };
       case 'cancelled':
         return {
@@ -180,113 +320,177 @@ export function ActivityPractice({
     }
   })();
 
-  const handleStart = () => {
+  const refreshSession = async (slug: string) => {
+    const { data, etag } = await m04Client.getActivitySession(slug);
+    if (etag) etagRef.current = etag;
+    setSessionData(data);
+    setSessionStatus(data.summary.status);
+  };
+
+  const handleStart = async () => {
+    clearPollTimer();
     setActionError(null);
-    const result = actions.startPractice({
-      scenarioSlug: scenario.slug,
-      activityType: 'activity',
-    });
-    if (!result.ok || !result.sessionSlug || result.questionCount !== 5) {
+    setMicNote(null);
+    setAudioUrl(null);
+    setIsBusy(true);
+    try {
+      const { data, etag } = await m04Client.createActivitySession({
+        unitSlug,
+        scenarioSlug,
+      });
+      etagRef.current = etag;
+      setSessionData(data);
+      setSessionStatus(data.summary.status);
+      setActiveSlot(data.progress.currentPosition ?? 1);
+      setPhase('active');
+    } catch (err) {
       setActionError(
-        result.reason
-          ? copy.common.actionErrors[result.reason]
-          : copy.practice.insufficientQuestions,
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
       );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handlePlayAudio = async () => {
+    if (!sessionSlug || !etagRef.current) return;
+    setActionError(null);
+    setIsBusy(true);
+    try {
+      const { data, etag } = await m04Client.playQuestionAudio(
+        sessionSlug,
+        activeSlot,
+        etagRef.current,
+      );
+      if (etag) etagRef.current = etag;
+      setAudioUrl(data.url);
+      await refreshSession(sessionSlug);
+      if (audioRef.current) {
+        audioRef.current.src = data.url;
+        void audioRef.current.play().catch(() => {
+          // Autoplay may be blocked in headless browsers; user can press native play control.
+        });
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const submitBlobForActiveSlot = async (blob: Blob) => {
+    if (!sessionSlug || !etagRef.current) return;
+    setIsBusy(true);
+    try {
+      const { etag } = await m04Client.submitAnswer(
+        sessionSlug,
+        activeSlot,
+        etagRef.current,
+        blob,
+      );
+      if (etag) etagRef.current = etag;
+      await refreshSession(sessionSlug);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleStartRecording = async () => {
+    setActionError(null);
+    setMicNote(null);
+    const recorder = new BrowserAudioRecorder();
+    recorderRef.current = recorder;
+    const res = await recorder.start();
+    if (res.ok) {
+      setIsRecording(true);
       return;
     }
-    setSessionSlug(result.sessionSlug);
-    setActiveSlot(1);
-    setAnsweredCountOnFinish(0);
-    setPhase('active');
+    setMicNote(
+      locale === 'id'
+        ? `Mikrofon tidak aktif (${res.reason}). Gunakan tombol simulasi jawaban di bawah.`
+        : `Microphone unavailable (${res.reason}). Use the simulated response button below.`,
+    );
   };
 
-  const handlePlayAudio = () => {
+  const handleStopAndSubmitRecording = async () => {
     setActionError(null);
-    const result = actions.recordQuestionPlayed(activeSlot);
-    if (!result.ok) {
+    const recorder = recorderRef.current;
+    setIsRecording(false);
+    if (!recorder) return;
+    const blob = await recorder.stop();
+    await submitBlobForActiveSlot(blob);
+  };
+
+  const handleSimulatedAnswer = async () => {
+    setActionError(null);
+    const blob = createSyntheticWavBlob();
+    await submitBlobForActiveSlot(blob);
+  };
+
+  const handleFinishAll = async () => {
+    if (!sessionSlug || !etagRef.current || acceptedCount !== 5) return;
+    setActionError(null);
+    setPhase('finishing');
+    try {
+      const { data, etag } = await m04Client.finishSession(
+        sessionSlug,
+        etagRef.current,
+      );
+      if (etag) etagRef.current = etag;
+      setSessionStatus(data);
+      setPhase('assessment-pending');
+      pollAssessmentUntilTerminal(sessionSlug, data.pollAfterMs ?? 1000);
+    } catch (err) {
+      setPhase('active');
       setActionError(
-        result.reason
-          ? copy.common.actionErrors[result.reason]
-          : copy.practice.stateErrorTitle,
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
       );
     }
   };
 
-  const handleSubmitAnswer = () => {
+  const handleCancelConfirm = async () => {
+    clearPollTimer();
+    setCancelDialogOpen(false);
     setActionError(null);
-    const result = actions.submitQuestion(activeSlot);
-    if (!result.ok) {
-      setActionError(
-        result.reason
-          ? copy.common.actionErrors[result.reason]
-          : copy.practice.stateErrorTitle,
-      );
-    }
-  };
-
-  const handleFinishAll = () => {
-    if (acceptedPositions.length !== 5) return;
-    setActionError(null);
-    const count = acceptedPositions.length;
-    const result = actions.finishPractice();
-    if (!result.ok) {
-      setActionError(
-        result.reason
-          ? copy.common.actionErrors[result.reason]
-          : copy.practice.stateErrorTitle,
-      );
-      return;
-    }
-    setAnsweredCountOnFinish(count);
-    setPhase('completed-all');
-  };
-
-  const handleFinishEarlyConfirm = () => {
-    setActionError(null);
-    const count = acceptedPositions.length;
-    const result = actions.finishPractice();
-    setFinishEarlyDialogOpen(false);
-    if (!result.ok) {
-      setActionError(
-        result.reason
-          ? copy.common.actionErrors[result.reason]
-          : copy.practice.stateErrorTitle,
-      );
-      return;
-    }
-    setAnsweredCountOnFinish(count);
-    setPhase('completed-early');
-  };
-
-  const handleCancelConfirm = () => {
-    setActionError(null);
-    if (state.practice?.sessionSlug === sessionSlug) {
-      const result = actions.cancelPractice();
-      if (!result.ok) {
-        setActionError(
-          result.reason
-            ? copy.common.actionErrors[result.reason]
-            : copy.practice.stateErrorTitle,
+    recorderRef.current?.cleanup();
+    setIsRecording(false);
+    if (sessionSlug && etagRef.current) {
+      try {
+        const { data, etag } = await m04Client.cancelSession(
+          sessionSlug,
+          etagRef.current,
         );
-        setCancelDialogOpen(false);
-        return;
+        if (etag) etagRef.current = etag;
+        setSessionStatus(data);
+      } catch {
+        // Best-effort cancel.
       }
     }
-    setCancelDialogOpen(false);
     setPhase('cancelled');
   };
 
   const handleExit = () => {
-    if (phase === 'active' && state.practice?.sessionSlug === sessionSlug) {
-      actions.cancelPractice();
-    }
-    router.push(localeHref(`/app/learning/${unit.slug}`, locale));
+    clearPollTimer();
+    recorderRef.current?.cleanup();
+    router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
   };
+
+  const scenarioSummary =
+    publicScenario.context.brief ??
+    publicScenario.summary ??
+    publicScenario.context.setting ??
+    '';
 
   return (
     <PracticeFrame
       title={copy.common.activityNames.activity}
-      subtitle={unit.title}
+      subtitle={publicUnit.title}
       progressLabel={copy.activity.progressLabel(acceptedCount)}
       locale={locale}
       localeHrefBuilder={(next) => localeHref(routePath, next)}
@@ -297,7 +501,11 @@ export function ActivityPractice({
       controls={
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase === 'ready' ? (
-            <Button type="button" onClick={handleStart}>
+            <Button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleStart()}
+            >
               <Play className="size-4" aria-hidden="true" />
               <span>{copy.activity.startAction}</span>
             </Button>
@@ -310,8 +518,11 @@ export function ActivityPractice({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={activeSlot <= 1}
-                  onClick={() => setActiveSlot((prev) => Math.max(1, prev - 1))}
+                  disabled={activeSlot <= 1 || isRecording}
+                  onClick={() => {
+                    setAudioUrl(null);
+                    setActiveSlot((prev) => Math.max(1, prev - 1));
+                  }}
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   <span>{copy.activity.previousSlot}</span>
@@ -320,8 +531,11 @@ export function ActivityPractice({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={activeSlot >= 5}
-                  onClick={() => setActiveSlot((prev) => Math.min(5, prev + 1))}
+                  disabled={activeSlot >= 5 || isRecording}
+                  onClick={() => {
+                    setAudioUrl(null);
+                    setActiveSlot((prev) => Math.min(5, prev + 1));
+                  }}
                 >
                   <span>{copy.activity.nextSlot}</span>
                   <ChevronRight className="size-4" aria-hidden="true" />
@@ -329,20 +543,16 @@ export function ActivityPractice({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {acceptedPositions.length === 5 ? (
-                  <Button type="button" onClick={handleFinishAll}>
+                {acceptedCount === 5 ? (
+                  <Button
+                    type="button"
+                    disabled={isBusy || isRecording}
+                    onClick={() => void handleFinishAll()}
+                  >
                     <CheckCircle2 className="size-4" aria-hidden="true" />
                     <span>{copy.activity.finishAllAction}</span>
                   </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setFinishEarlyDialogOpen(true)}
-                  >
-                    <span>{copy.activity.finishEarlyAction}</span>
-                  </Button>
-                )}
+                ) : null}
 
                 <Button
                   type="button"
@@ -357,8 +567,8 @@ export function ActivityPractice({
             </>
           ) : null}
 
-          {phase === 'completed-all' ||
-          phase === 'completed-early' ||
+          {phase === 'assessment-pending' ||
+          phase === 'completed' ||
           phase === 'cancelled' ? (
             <div className="flex flex-wrap items-center gap-2.5">
               {sessionSlug ? (
@@ -370,11 +580,17 @@ export function ActivityPractice({
                   </Link>
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" onClick={handleStart}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleStart()}
+              >
                 <span>{copy.practice.startNewAttempt}</span>
               </Button>
               <Button asChild variant="ghost">
-                <Link href={localeHref(`/app/learning/${unit.slug}`, locale)}>
+                <Link
+                  href={localeHref(`/app/learning/${publicUnit.slug}`, locale)}
+                >
                   <span>{copy.practice.returnToUnit}</span>
                 </Link>
               </Button>
@@ -384,7 +600,7 @@ export function ActivityPractice({
       }
     >
       <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        {scenario.title}
+        {publicScenario.title}
       </h1>
 
       {actionError ? (
@@ -393,31 +609,49 @@ export function ActivityPractice({
         </Alert>
       ) : null}
 
+      {micNote ? (
+        <Alert
+          variant="info"
+          title={
+            locale === 'id' ? 'Mode audio fallback' : 'Audio fallback mode'
+          }
+        >
+          <p>{micNote}</p>
+        </Alert>
+      ) : null}
+
       {phase === 'ready' ? (
-        <SectionCard title={copy.activity.title} description={scenario.context}>
+        <SectionCard
+          title={copy.activity.title}
+          description={scenarioSummary || undefined}
+        >
           <p className="text-sm leading-relaxed text-muted-foreground">
             {copy.activity.audioPromptDescription}
           </p>
         </SectionCard>
       ) : null}
 
-      {phase === 'active' && activePractice ? (
+      {phase === 'active' && sessionData ? (
         <div className="space-y-4">
           <nav
             aria-label={copy.activity.progressLabel(acceptedCount)}
             className="rounded-xl bg-muted/60 p-2 sm:p-3"
           >
             <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
-              {[1, 2, 3, 4, 5].map((position) => {
-                const answered = acceptedPositions.includes(position);
-                const played = playedPositions.includes(position);
-                const selected = activeSlot === position;
+              {sessionData.progress.questions.map((slot) => {
+                const answered = slot.accepted;
+                const played = slot.playedCount > 0;
+                const selected = activeSlot === slot.position;
                 return (
-                  <li key={position} className="min-w-0">
+                  <li key={slot.position} className="min-w-0">
                     <button
                       type="button"
                       aria-current={selected ? 'step' : undefined}
-                      onClick={() => setActiveSlot(position)}
+                      disabled={isRecording}
+                      onClick={() => {
+                        setAudioUrl(null);
+                        setActiveSlot(slot.position);
+                      }}
                       className={cn(
                         'flex h-full min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-center transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -445,7 +679,7 @@ export function ActivityPractice({
                             aria-hidden="true"
                           />
                         )}
-                        <span className="tabular-nums">Q{position}</span>
+                        <span className="tabular-nums">Q{slot.position}</span>
                       </span>
                       <span className="text-xs font-medium leading-tight">
                         {answered
@@ -475,12 +709,13 @@ export function ActivityPractice({
               />
             }
             footer={
-              <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
                 <Button
                   type="button"
                   variant="outline"
+                  disabled={isBusy || isRecording}
                   className="w-full sm:w-auto"
-                  onClick={handlePlayAudio}
+                  onClick={() => void handlePlayAudio()}
                 >
                   <Volume2 className="size-4" aria-hidden="true" />
                   <span>
@@ -490,29 +725,57 @@ export function ActivityPractice({
                   </span>
                 </Button>
 
+                {isRecording ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isBusy}
+                    className="w-full sm:w-auto"
+                    onClick={() => void handleStopAndSubmitRecording()}
+                  >
+                    <Square className="size-4" aria-hidden="true" />
+                    <span>
+                      {locale === 'id'
+                        ? 'Hentikan & kirim jawaban'
+                        : 'Stop & submit answer'}
+                    </span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={isBusy}
+                    className="w-full sm:w-auto"
+                    onClick={() => void handleStartRecording()}
+                  >
+                    <Mic className="size-4" aria-hidden="true" />
+                    <span>{copy.activity.submitAnswerAction}</span>
+                  </Button>
+                )}
+
                 <Button
                   type="button"
+                  variant="secondary"
+                  disabled={isBusy || isRecording}
                   className="w-full sm:w-auto"
-                  disabled={isSlotAccepted}
-                  onClick={handleSubmitAnswer}
+                  onClick={() => void handleSimulatedAnswer()}
                 >
-                  <Mic className="size-4" aria-hidden="true" />
+                  <Radio className="size-4" aria-hidden="true" />
                   <span>
-                    {isSlotAccepted
-                      ? copy.activity.answerRecordedBadge
-                      : copy.activity.submitAnswerAction}
+                    {locale === 'id'
+                      ? 'Simulasikan jawaban suara'
+                      : 'Simulate spoken answer'}
                   </span>
                 </Button>
               </div>
             }
           >
             <div className="space-y-4">
-              {currentQuestionKey ? (
-                <p className="text-xs font-medium text-muted-foreground">
-                  {copy.activity.slotIdentifierLabel}:{' '}
-                  <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">
-                    {currentQuestionKey}
-                  </code>
+              {activeSlotObj?.questionText ? (
+                <p
+                  lang="en"
+                  className="rounded-lg border border-border bg-card p-3.5 text-sm font-medium text-foreground"
+                >
+                  {activeSlotObj.questionText}
                 </p>
               ) : null}
 
@@ -534,21 +797,33 @@ export function ActivityPractice({
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {copy.activity.audioPromptDescription}
                 </p>
+                {audioUrl ? (
+                  <audio
+                    ref={audioRef}
+                    controls
+                    src={audioUrl}
+                    className="mt-3 w-full"
+                  />
+                ) : null}
               </div>
             </div>
           </SectionCard>
         </div>
       ) : null}
 
-      {phase === 'completed-all' ? (
-        <Alert variant="success" title={copy.activity.completedAllTitle}>
-          <p>{copy.activity.completedAllBody}</p>
+      {phase === 'finishing' || phase === 'assessment-pending' ? (
+        <Alert variant="info" title={copy.conversation.pendingResultTitle}>
+          <p>{copy.conversation.pendingResultBody}</p>
         </Alert>
       ) : null}
 
-      {phase === 'completed-early' ? (
-        <Alert variant="warning" title={copy.activity.completedEarlyTitle}>
-          <p>{copy.activity.completedEarlyBody(answeredCountOnFinish)}</p>
+      {phase === 'completed' ? (
+        <Alert variant="success" title={copy.activity.completedAllTitle}>
+          <p>
+            {sessionStatus?.assessmentStatus
+              ? copy.common.assessmentStatuses[sessionStatus.assessmentStatus]
+              : copy.activity.completedAllBody}
+          </p>
         </Alert>
       ) : null}
 
@@ -559,20 +834,6 @@ export function ActivityPractice({
       ) : null}
 
       <ConfirmDialog
-        open={finishEarlyDialogOpen}
-        onOpenChange={setFinishEarlyDialogOpen}
-        title={copy.activity.finishEarlyConfirmTitle}
-        description={copy.activity.finishEarlyConfirmDescription(
-          acceptedPositions.length,
-        )}
-        confirmLabel={copy.activity.finishEarlyConfirmAction}
-        cancelLabel={copy.practice.stayAction}
-        variant="default"
-        locale={locale}
-        onConfirm={handleFinishEarlyConfirm}
-      />
-
-      <ConfirmDialog
         open={cancelDialogOpen}
         onOpenChange={setCancelDialogOpen}
         title={copy.practice.cancelConfirmTitle}
@@ -581,7 +842,7 @@ export function ActivityPractice({
         cancelLabel={copy.practice.stayAction}
         variant="destructive"
         locale={locale}
-        onConfirm={handleCancelConfirm}
+        onConfirm={() => void handleCancelConfirm()}
       />
     </PracticeFrame>
   );

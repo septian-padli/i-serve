@@ -1,9 +1,17 @@
 import {
+  ACTIVITY_PROGRESS_SOURCE_ID,
+  ACTIVITY_SESSION_SOURCE_ID,
+  AUDIO_ACCESS_SOURCE_ID,
+  QUESTION_SLOT_SOURCE_ID,
+} from './activity';
+import {
+  ANSWER_SUBMISSION_SOURCE_ID,
   ASSESSMENT_SOURCE_ID,
   DIMENSION_RESULT_SOURCE_ID,
   NORMALIZED_SPEECH_EVIDENCE_SOURCE_ID,
   PROVIDER_JUDGMENT_SOURCE_ID,
   RESULT_DETAIL_SOURCE_ID,
+  VOCAB_ATTEMPT_SOURCE_ID,
 } from './assessment';
 import {
   ASSET_ACCESS_SOURCE_ID,
@@ -81,6 +89,11 @@ import {
   SESSION_FINISH_SOURCE_ID,
   SESSION_STATUS_SOURCE_ID,
 } from './session';
+import {
+  VOCAB_PROGRESS_SOURCE_ID,
+  VOCAB_SESSION_SOURCE_ID,
+  VOCAB_SLOT_SOURCE_ID,
+} from './vocab';
 
 /** Runtime DTOs implemented so far, each tied to its canonical JSON Schema URN. */
 export const dtoSourceIds = {
@@ -90,6 +103,15 @@ export const dtoSourceIds = {
   sessionCreate: SESSION_CREATE_SOURCE_ID,
   sessionStatus: SESSION_STATUS_SOURCE_ID,
   conversationSession: CONVERSATION_SESSION_SOURCE_ID,
+  questionSlot: QUESTION_SLOT_SOURCE_ID,
+  activityProgress: ACTIVITY_PROGRESS_SOURCE_ID,
+  activitySession: ACTIVITY_SESSION_SOURCE_ID,
+  vocabSlot: VOCAB_SLOT_SOURCE_ID,
+  vocabProgress: VOCAB_PROGRESS_SOURCE_ID,
+  vocabSession: VOCAB_SESSION_SOURCE_ID,
+  vocabAttempt: VOCAB_ATTEMPT_SOURCE_ID,
+  audioAccess: AUDIO_ACCESS_SOURCE_ID,
+  answerSubmission: ANSWER_SUBMISSION_SOURCE_ID,
   sessionFinish: SESSION_FINISH_SOURCE_ID,
   historyPage: HISTORY_PAGE_SOURCE_ID,
   connectionTicket: CONNECTION_TICKET_SOURCE_ID,

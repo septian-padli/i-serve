@@ -1,3 +1,5 @@
+import { finishActivitySession } from '@/features/activity/activity-lifecycle';
+import { finishVocabSession } from '@/features/vocab-focus/vocab-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -9,7 +11,12 @@ import {
 import { finishOwnSession } from '@/features/conversation/session-lifecycle';
 import { getTicketStore } from '@/features/conversation/ticket-service';
 import { getAuthDb } from '@/infrastructure/auth/database';
-import { getOptionalAssessmentDispatcher } from '@/infrastructure/queue/boss';
+import { and, eq, practiceSessions } from '@/infrastructure/database/client';
+import {
+  getOptionalActivityAssessmentDispatcher,
+  getOptionalAssessmentDispatcher,
+  getOptionalVocabAssessmentDispatcher,
+} from '@/infrastructure/queue/boss';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,14 +38,49 @@ export async function POST(
   const bodyResult = await readJsonObjectBody(request);
   if (!bodyResult.ok) return bodyResult.response;
 
-  const outcome = await finishOwnSession(getAuthDb(), {
-    studentId: authResult.identity.profileId,
-    sessionSlug: slugCheck.sessionSlug,
-    ifMatchHeader: request.headers.get('if-match'),
-    rawBody: bodyResult.body,
-    onFinished: getOptionalAssessmentDispatcher(),
-    ticketStore: getTicketStore(),
-  });
+  const db = getAuthDb();
+  const [header] = await db
+    .select({ activityType: practiceSessions.activityType })
+    .from(practiceSessions)
+    .where(
+      and(
+        eq(practiceSessions.slug, slugCheck.sessionSlug),
+        eq(practiceSessions.studentId, authResult.identity.profileId),
+      ),
+    )
+    .limit(1);
+
+  if (!header) {
+    return domainFailureResponse(request, {
+      status: 404,
+      code: 'RESOURCE_NOT_FOUND',
+      detail: 'Practice session was not found',
+    });
+  }
+
+  const outcome =
+    header.activityType === 'activity'
+      ? await finishActivitySession(db, {
+          studentId: authResult.identity.profileId,
+          sessionSlug: slugCheck.sessionSlug,
+          ifMatchHeader: request.headers.get('if-match'),
+          onFinished: getOptionalActivityAssessmentDispatcher(),
+        })
+      : header.activityType === 'vocab_focus'
+        ? await finishVocabSession(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+            ifMatchHeader: request.headers.get('if-match'),
+            onFinished: getOptionalVocabAssessmentDispatcher(),
+          })
+        : await finishOwnSession(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+            ifMatchHeader: request.headers.get('if-match'),
+            rawBody: bodyResult.body,
+            onFinished: getOptionalAssessmentDispatcher(),
+            ticketStore: getTicketStore(),
+          });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

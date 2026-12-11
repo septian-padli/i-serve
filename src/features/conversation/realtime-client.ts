@@ -1,0 +1,593 @@
+'use client';
+
+import {
+  serverEventSchema,
+  type ClientEvent,
+  type ConnectionTicket,
+  type ConversationProgress,
+  type ServerEvent,
+  type SessionStatus,
+} from '@/contracts/dto';
+
+export type ObjectiveProgressItem = NonNullable<
+  ConversationProgress['objectiveProgress']
+>[number];
+
+const BINARY_PROTOCOL_VERSION = 1;
+const BINARY_HEADER_BYTES = 25;
+const INPUT_SAMPLE_RATE_HZ = 16_000;
+const OUTPUT_SAMPLE_RATE_HZ = 24_000;
+const INPUT_FRAME_SAMPLES = 1600; // 100ms at 16 kHz
+
+export interface DecodedBinaryAudioFrame {
+  protocolVersion: number;
+  audioSequence: bigint;
+  playbackGeneration: bigint;
+  captureOffsetMs: bigint;
+  payload: Uint8Array;
+}
+
+export function encodeBrowserAudioFrame(input: {
+  audioSequence: bigint;
+  playbackGeneration: bigint;
+  captureOffsetMs: bigint;
+  payload: Uint8Array;
+}): Uint8Array {
+  const out = new Uint8Array(BINARY_HEADER_BYTES + input.payload.byteLength);
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  view.setUint8(0, BINARY_PROTOCOL_VERSION);
+  view.setBigUint64(1, input.audioSequence, false);
+  view.setBigUint64(9, input.playbackGeneration, false);
+  view.setBigUint64(17, input.captureOffsetMs, false);
+  out.set(input.payload, BINARY_HEADER_BYTES);
+  return out;
+}
+
+export function decodeBrowserAudioFrame(
+  buffer: ArrayBuffer,
+): DecodedBinaryAudioFrame | null {
+  if (buffer.byteLength <= BINARY_HEADER_BYTES) return null;
+  const raw = new Uint8Array(buffer);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const protocolVersion = view.getUint8(0);
+  if (protocolVersion !== BINARY_PROTOCOL_VERSION) return null;
+  return {
+    protocolVersion,
+    audioSequence: view.getBigUint64(1, false),
+    playbackGeneration: view.getBigUint64(9, false),
+    captureOffsetMs: view.getBigUint64(17, false),
+    payload: raw.subarray(BINARY_HEADER_BYTES),
+  };
+}
+
+function downsampleToInt16Pcm(
+  input: Float32Array,
+  inputSampleRate: number,
+  targetSampleRate: number,
+): Int16Array {
+  if (inputSampleRate === targetSampleRate) {
+    const pcm = new Int16Array(input.length);
+    for (let i = 0; i < input.length; i += 1) {
+      const clamped = Math.max(-1, Math.min(1, input[i]));
+      pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    }
+    return pcm;
+  }
+
+  const ratio = inputSampleRate / targetSampleRate;
+  const outputLength = Math.max(1, Math.floor(input.length / ratio));
+  const pcm = new Int16Array(outputLength);
+  let offsetBuffer = 0;
+  for (let i = 0; i < outputLength; i += 1) {
+    const nextOffset = Math.min(input.length, Math.round((i + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let j = offsetBuffer; j < nextOffset; j += 1) {
+      sum += input[j];
+      count += 1;
+    }
+    const sample = count > 0 ? sum / count : 0;
+    const clamped = Math.max(-1, Math.min(1, sample));
+    pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    offsetBuffer = nextOffset;
+  }
+  return pcm;
+}
+
+export interface ConversationRealtimeCallbacks {
+  onReady?: (
+    payload: Extract<ServerEvent, { type: 'ready' }>['payload'],
+  ) => void;
+  onState?: (status: SessionStatus) => void;
+  onAudioAck?: (lastAcceptedAudioSequence: string) => void;
+  onPlaybackStart?: (playbackGeneration: string) => void;
+  onPlaybackStop?: (
+    playbackGeneration: string,
+    reason: Extract<
+      ServerEvent,
+      { type: 'playback_stop' }
+    >['payload']['reason'],
+  ) => void;
+  onPlaybackIdle?: () => void;
+  onObjectiveProgress?: (objectives: ObjectiveProgressItem[]) => void;
+  onTranscriptDelta?: (payload: {
+    speaker: 'student' | 'guest';
+    text: string;
+    final: boolean;
+  }) => void;
+  onError?: (payload: {
+    code: string;
+    message: string;
+    retryable: boolean;
+  }) => void;
+  onTerminal?: (status: SessionStatus) => void;
+  onClose?: (event: { code: number; reason: string }) => void;
+}
+
+export class ConversationRealtimeClient {
+  private socket: WebSocket | null = null;
+  private clientSeq = 0n;
+  private audioSeq = 0n;
+  private openedAtMs = Date.now();
+  private stateRevision = '1';
+  private activePlaybackGen: string | null = null;
+  private interruptedGenerations = new Set<string>();
+
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private playbackIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private mediaStream: MediaStream | null = null;
+  private captureContext: AudioContext | null = null;
+  private captureProcessor: ScriptProcessorNode | null = null;
+  private captureSource: MediaStreamAudioSourceNode | null = null;
+  private captureRemainder = new Int16Array(0);
+  private micMuted = false;
+
+  private playbackContext: AudioContext | null = null;
+  private playbackCursorTime = 0;
+  private activePlaybackSources = new Set<AudioBufferSourceNode>();
+
+  constructor(private readonly callbacks: ConversationRealtimeCallbacks) {}
+
+  get currentStateRevision(): string {
+    return this.stateRevision;
+  }
+
+  get currentPlaybackGeneration(): string | null {
+    return this.activePlaybackGen;
+  }
+
+  get isOpen(): boolean {
+    return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
+  }
+
+  connect(ticket: ConnectionTicket): void {
+    this.close();
+    this.clientSeq = 0n;
+    this.audioSeq = 0n;
+    this.openedAtMs = Date.now();
+    this.interruptedGenerations.clear();
+    this.activePlaybackGen = null;
+
+    const ws = new WebSocket(ticket.url, ['iserve.conversation.v1']);
+    ws.binaryType = 'arraybuffer';
+    this.socket = ws;
+
+    ws.onopen = () => {
+      this.sendControl({
+        type: 'hello',
+        sequence: this.nextSeq(),
+        payload: {
+          protocolVersion: '1.0',
+          ticket: ticket.ticket,
+          supportedInputFormats: [
+            {
+              codec: 'pcm_s16le',
+              sampleRateHz: INPUT_SAMPLE_RATE_HZ,
+              channels: 1,
+              frameDurationMs: 100,
+            },
+          ],
+          supportedOutputFormats: [
+            {
+              codec: 'pcm_s16le',
+              sampleRateHz: OUTPUT_SAMPLE_RATE_HZ,
+              channels: 1,
+              frameDurationMs: 100,
+            },
+          ],
+          resumeAfterServerSequence: null,
+        },
+      });
+
+      this.pingTimer = setInterval(() => {
+        if (this.isOpen) {
+          this.sendControl({
+            type: 'ping',
+            sequence: this.nextSeq(),
+            payload: {},
+          });
+        }
+      }, 15_000);
+    };
+
+    ws.onmessage = (event) => {
+      if (event.data instanceof ArrayBuffer) {
+        this.handleBinaryFrame(event.data);
+        return;
+      }
+      if (typeof event.data === 'string') {
+        this.handleTextFrame(event.data);
+      }
+    };
+
+    ws.onerror = () => {
+      this.callbacks.onError?.({
+        code: 'PROVIDER_UNAVAILABLE',
+        message: 'Realtime voice socket connection error',
+        retryable: true,
+      });
+    };
+
+    ws.onclose = (ev) => {
+      this.cleanupSocketResources();
+      this.callbacks.onClose?.({ code: ev.code, reason: ev.reason });
+    };
+  }
+
+  private nextSeq(): string {
+    this.clientSeq += 1n;
+    return this.clientSeq.toString();
+  }
+
+  private sendControl(event: ClientEvent): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify(event));
+  }
+
+  private handleTextFrame(raw: string): void {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(raw);
+    } catch {
+      return;
+    }
+
+    const validated = serverEventSchema.safeParse(parsedJson);
+    if (!validated.success) return;
+
+    const ev = validated.data;
+    switch (ev.type) {
+      case 'ready':
+        this.stateRevision = ev.payload.stateRevision;
+        this.callbacks.onReady?.(ev.payload);
+        break;
+      case 'state':
+        this.stateRevision = ev.payload.status.stateRevision;
+        this.callbacks.onState?.(ev.payload.status);
+        break;
+      case 'audio_ack':
+        this.callbacks.onAudioAck?.(ev.payload.lastAcceptedAudioSequence);
+        break;
+      case 'playback_start':
+        this.activePlaybackGen = ev.payload.playbackGeneration;
+        this.interruptedGenerations.delete(ev.payload.playbackGeneration);
+        this.callbacks.onPlaybackStart?.(ev.payload.playbackGeneration);
+        break;
+      case 'playback_stop':
+        this.interruptedGenerations.add(ev.payload.playbackGeneration);
+        if (this.activePlaybackGen === ev.payload.playbackGeneration) {
+          this.activePlaybackGen = null;
+        }
+        this.stopPlaybackAudio();
+        this.callbacks.onPlaybackStop?.(
+          ev.payload.playbackGeneration,
+          ev.payload.reason,
+        );
+        break;
+      case 'objective_progress':
+        this.callbacks.onObjectiveProgress?.(ev.payload.objectives);
+        break;
+      case 'transcript_delta':
+        this.callbacks.onTranscriptDelta?.(ev.payload);
+        break;
+      case 'error':
+        this.callbacks.onError?.({
+          code: ev.payload.code,
+          message: ev.payload.message,
+          retryable: ev.payload.retryable,
+        });
+        break;
+      case 'terminal':
+        this.stateRevision = ev.payload.status.stateRevision;
+        this.stopMicrophone();
+        this.stopPlaybackAudio();
+        this.callbacks.onTerminal?.(ev.payload.status);
+        break;
+      case 'pong':
+        break;
+    }
+  }
+
+  private handleBinaryFrame(buffer: ArrayBuffer): void {
+    const frame = decodeBrowserAudioFrame(buffer);
+    if (!frame) return;
+    const gen = frame.playbackGeneration.toString();
+    if (this.interruptedGenerations.has(gen)) {
+      return;
+    }
+
+    this.playOutputPcm(frame.payload);
+    this.sendControl({
+      type: 'playback_ack',
+      sequence: this.nextSeq(),
+      payload: {
+        playbackGeneration: gen,
+        lastPlayedAudioSequence: frame.audioSequence.toString(),
+      },
+    });
+
+    if (this.playbackIdleTimer) {
+      clearTimeout(this.playbackIdleTimer);
+    }
+    this.playbackIdleTimer = setTimeout(() => {
+      if (this.activePlaybackGen === gen) {
+        this.activePlaybackGen = null;
+        this.callbacks.onPlaybackIdle?.();
+      }
+    }, 600);
+  }
+
+  private playOutputPcm(payload: Uint8Array): void {
+    if (typeof window === 'undefined' || !('AudioContext' in window)) {
+      return;
+    }
+    const sampleCount = Math.floor(payload.byteLength / 2);
+    if (sampleCount === 0) return;
+
+    this.playbackContext ??= new window.AudioContext({
+      sampleRate: OUTPUT_SAMPLE_RATE_HZ,
+    });
+    const ctx = this.playbackContext;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    const view = new DataView(
+      payload.buffer,
+      payload.byteOffset,
+      sampleCount * 2,
+    );
+    const floatSamples = new Float32Array(sampleCount);
+    for (let i = 0; i < sampleCount; i += 1) {
+      floatSamples[i] = view.getInt16(i * 2, true) / 0x8000;
+    }
+
+    const audioBuffer = ctx.createBuffer(1, sampleCount, OUTPUT_SAMPLE_RATE_HZ);
+    audioBuffer.copyToChannel(floatSamples, 0);
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(ctx.destination);
+
+    const startAt = Math.max(ctx.currentTime, this.playbackCursorTime);
+    this.playbackCursorTime = startAt + audioBuffer.duration;
+    this.activePlaybackSources.add(source);
+    source.onended = () => {
+      this.activePlaybackSources.delete(source);
+    };
+    source.start(startAt);
+  }
+
+  private stopPlaybackAudio(): void {
+    if (this.playbackIdleTimer) {
+      clearTimeout(this.playbackIdleTimer);
+      this.playbackIdleTimer = null;
+    }
+    for (const source of this.activePlaybackSources) {
+      try {
+        source.stop();
+      } catch {
+        // Ignore already-stopped nodes.
+      }
+    }
+    this.activePlaybackSources.clear();
+    if (this.playbackContext) {
+      this.playbackCursorTime = this.playbackContext.currentTime;
+    }
+  }
+
+  async startMicrophone(): Promise<
+    { ok: true } | { ok: false; reason: string }
+  > {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof window === 'undefined' ||
+      !('AudioContext' in window)
+    ) {
+      return {
+        ok: false,
+        reason:
+          'Browser microphone capture is not supported in this environment.',
+      };
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
+      });
+      this.mediaStream = stream;
+
+      const ctx = new window.AudioContext();
+      this.captureContext = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      this.captureSource = source;
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      this.captureProcessor = processor;
+
+      processor.onaudioprocess = (event) => {
+        if (this.micMuted || !this.isOpen) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const resampled = downsampleToInt16Pcm(
+          input,
+          ctx.sampleRate,
+          INPUT_SAMPLE_RATE_HZ,
+        );
+        this.pushPcmSamples(resampled);
+      };
+
+      source.connect(processor);
+      processor.connect(ctx.destination);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        reason:
+          err instanceof Error
+            ? err.message
+            : 'Microphone permission was denied or unavailable.',
+      };
+    }
+  }
+
+  setMicMuted(muted: boolean): void {
+    this.micMuted = muted;
+  }
+
+  private pushPcmSamples(samples: Int16Array): void {
+    const merged = new Int16Array(
+      this.captureRemainder.length + samples.length,
+    );
+    merged.set(this.captureRemainder, 0);
+    merged.set(samples, this.captureRemainder.length);
+
+    let offset = 0;
+    while (offset + INPUT_FRAME_SAMPLES <= merged.length) {
+      const frameSamples = merged.subarray(
+        offset,
+        offset + INPUT_FRAME_SAMPLES,
+      );
+      const bytes = new Uint8Array(
+        frameSamples.buffer,
+        frameSamples.byteOffset,
+        frameSamples.byteLength,
+      );
+      this.sendPcmChunk(bytes);
+      offset += INPUT_FRAME_SAMPLES;
+    }
+
+    this.captureRemainder = merged.slice(offset);
+  }
+
+  private sendPcmChunk(pcmBytes: Uint8Array): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+    if (pcmBytes.byteLength === 0) return;
+
+    this.audioSeq += 1n;
+    const frame = encodeBrowserAudioFrame({
+      audioSequence: this.audioSeq,
+      playbackGeneration: 0n,
+      captureOffsetMs: BigInt(Math.max(0, Date.now() - this.openedAtMs)),
+      payload: pcmBytes,
+    });
+    this.socket.send(frame);
+  }
+
+  sendSimulatedSpeechTurn(frameCount = 2): void {
+    const samples = new Int16Array(INPUT_FRAME_SAMPLES);
+    for (let i = 0; i < samples.length; i += 1) {
+      samples[i] = Math.round(
+        Math.sin((2 * Math.PI * 440 * i) / INPUT_SAMPLE_RATE_HZ) * 3200,
+      );
+    }
+    const bytes = new Uint8Array(samples.buffer);
+    for (let f = 0; f < frameCount; f += 1) {
+      this.sendPcmChunk(bytes);
+    }
+  }
+
+  stopMicrophone(): void {
+    if (this.captureProcessor) {
+      this.captureProcessor.disconnect();
+      this.captureProcessor.onaudioprocess = null;
+      this.captureProcessor = null;
+    }
+    if (this.captureSource) {
+      this.captureSource.disconnect();
+      this.captureSource = null;
+    }
+    if (this.captureContext) {
+      void this.captureContext.close();
+      this.captureContext = null;
+    }
+    if (this.mediaStream) {
+      for (const track of this.mediaStream.getTracks()) {
+        track.stop();
+      }
+      this.mediaStream = null;
+    }
+    this.captureRemainder = new Int16Array(0);
+  }
+
+  interrupt(playbackGeneration?: string): void {
+    const target = playbackGeneration ?? this.activePlaybackGen;
+    if (!target) return;
+    this.interruptedGenerations.add(target);
+    this.stopPlaybackAudio();
+    this.sendControl({
+      type: 'interrupt',
+      sequence: this.nextSeq(),
+      payload: { playbackGeneration: target },
+    });
+  }
+
+  finish(expectedStateRevision = this.stateRevision): void {
+    this.stopMicrophone();
+    this.sendControl({
+      type: 'finish',
+      sequence: this.nextSeq(),
+      payload: { expectedStateRevision },
+    });
+  }
+
+  cancel(expectedStateRevision = this.stateRevision): void {
+    this.stopMicrophone();
+    this.stopPlaybackAudio();
+    this.sendControl({
+      type: 'cancel',
+      sequence: this.nextSeq(),
+      payload: { expectedStateRevision },
+    });
+  }
+
+  private cleanupSocketResources(): void {
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    this.stopMicrophone();
+    this.stopPlaybackAudio();
+    if (this.playbackContext) {
+      void this.playbackContext.close();
+      this.playbackContext = null;
+    }
+    this.socket = null;
+  }
+
+  close(): void {
+    const ws = this.socket;
+    this.cleanupSocketResources();
+    if (
+      ws &&
+      (ws.readyState === WebSocket.OPEN ||
+        ws.readyState === WebSocket.CONNECTING)
+    ) {
+      ws.close(1000, 'Client closed');
+    }
+  }
+}

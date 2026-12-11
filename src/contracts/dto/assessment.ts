@@ -498,5 +498,7 @@ export type ProviderJudgment = z.infer<typeof providerJudgmentSchema>;
 export type DimensionResult = z.infer<typeof dimensionResultSchema>;
 export type Assessment = z.infer<typeof assessmentSchema>;
 export type SpeechEvidenceView = z.infer<typeof speechEvidenceViewSchema>;
+export type AnswerSubmission = z.infer<typeof answerSubmissionSchema>;
+export type VocabAttempt = z.infer<typeof vocabAttemptSchema>;
 export type ResultProvenance = z.infer<typeof resultProvenanceSchema>;
 export type ResultDetail = z.infer<typeof resultDetailSchema>;
