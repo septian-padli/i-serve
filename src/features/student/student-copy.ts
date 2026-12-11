@@ -271,6 +271,7 @@ export interface StudentUiCopy {
     interactionLabel: string;
     assessmentLabel: string;
     endReasonLabel: string;
+    endReasonPending: string;
     startedAtLabel: string;
     endedAtLabel: string;
     sessionRefLabel: string;
@@ -288,7 +289,11 @@ export interface StudentUiCopy {
     assessedAtLabel: string;
     feedbackTitle: string;
     feedbackUnavailable: string;
+    assessmentUnavailableHint: string;
     unresolvedMetric: string;
+    createdNotice: string;
+    inProgressNotice: string;
+    continuePracticeAction: string;
     withheldNotice: string;
     pendingNotice: string;
     failedNotice: string;
@@ -304,23 +309,19 @@ export interface StudentUiCopy {
       'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
       string
     >;
+    speechEvidenceTitle: string;
+    speechStatusLabels: Record<string, string>;
     openUnitAction: string;
   };
   settings: {
     title: string;
     description: string;
-    noticeTitle: string;
-    noticeBody: string;
     profileTitle: string;
     profileDescription: string;
     nameLabel: string;
     emailLabel: string;
     roleLabel: string;
-    statusLabel: string;
     createdLabel: string;
-    updatedLabel: string;
-    editProfileTitle: string;
-    editProfileDescription: string;
     displayNameField: string;
     displayNameRequired: string;
     displayNameTooShort: string;
@@ -337,10 +338,15 @@ export interface StudentUiCopy {
     localePolicyNote: string;
     localeSavedFeedback: string;
     localeSaveError: string;
+    audioPrivacyTitle: string;
+    audioPrivacyDescription: string;
+    audioPrivacyBody: string;
+    audioPrivacyDetail: string;
     securityTitle: string;
     securityDescription: string;
     authMethodLabel: string;
     authMethodValue: string;
+    authMethodBadge: string;
     changePasswordTitle: string;
     changePasswordDescription: string;
     currentPasswordLabel: string;
@@ -356,8 +362,6 @@ export interface StudentUiCopy {
     passwordChangeError: string;
     passwordResetLabel: string;
     passwordResetUnavailable: string;
-    googleLinkLabel: string;
-    googleLinkUnavailable: string;
     signOutTitle: string;
     signOutDescription: string;
     signOutAction: string;
@@ -670,11 +674,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       title: 'Learning History',
       description:
         'Review your practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
-      summaryTitle: 'Filtered attempt breakdown',
-      summaryDescription:
-        'Independent counts. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
+      summaryTitle: 'Session summary',
+      summaryDescription: 'Each activity type is counted separately.',
       searchLabel: 'Search sessions',
-      searchPlaceholder: 'Search by scenario, unit, or session slug...',
+      searchPlaceholder: 'Search by scenario or unit...',
       activityFilterLabel: 'Activity type',
       statusFilterLabel: 'Outcome status',
       unitFilterLabel: 'Learning unit',
@@ -691,17 +694,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       columns: {
         activity: 'Activity',
         scenario: 'Scenario & Unit',
-        date: 'Started / Created',
+        date: 'Date',
         interaction: 'Interaction',
         assessment: 'Assessment',
         score: 'Score',
-        action: 'Detail',
+        action: 'Action',
       },
       emptyTitle: 'No matching practice sessions',
       emptyFilteredDescription:
         'No sessions matched your active filters. Reset filters to view your full history.',
       emptyNoSessionsDescription:
-        'No practice attempts exist in this browser session yet. Open the learning catalog to start practicing.',
+        'No practice attempts exist yet. Open the learning catalog to start practicing.',
       browseUnitsAction: 'Browse learning catalog',
       totalLabel: 'Matching sessions',
       scoredLabel: 'Scored',
@@ -713,23 +716,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'This session record does not exist or does not belong to your student profile.',
       titleFallback: 'Practice Session Result',
-      contextTitle: 'Session context',
+      contextTitle: 'Session details',
       activityLabel: 'Activity type',
       unitLabel: 'Unit',
       scenarioLabel: 'Scenario',
       interactionLabel: 'Interaction status',
       assessmentLabel: 'Assessment status',
       endReasonLabel: 'End reason',
+      endReasonPending: 'Not ended yet',
       startedAtLabel: 'Started at',
       endedAtLabel: 'Ended at',
       sessionRefLabel: 'Canonical reference',
-      versionsTitle: 'Traceability version pins',
+      versionsTitle: 'Technical session info',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Config version',
       rubricPinLabel: 'Rubric version ID',
       aiPinLabel: 'AI config version ID',
-      assessmentTitle: 'Independent assessment outcome',
+      assessmentTitle: 'Assessment outcome',
       scoreLabel: 'Activity score',
       zeroScoreNote:
         'Numeric 0 is an assessed result and remains distinct from withheld, pending, or failed outcomes.',
@@ -738,7 +742,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       assessedAtLabel: 'Assessed at',
       feedbackTitle: 'Written feedback',
       feedbackUnavailable: 'No written feedback is available for this attempt.',
+      assessmentUnavailableHint:
+        'Feedback and rubric details will appear here once this session is completed and assessed.',
       unresolvedMetric: 'Not available',
+      createdNotice:
+        'This session has been created and has not been completed yet. Open the practice activity to continue.',
+      inProgressNotice:
+        'This practice session is still in progress. Your results will be prepared after you finish.',
+      continuePracticeAction: 'Continue practice',
       withheldNotice:
         'Assessment is withheld because there is not enough evidence for a reliable score.',
       pendingNotice:
@@ -763,27 +774,27 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         failed: 'Failed',
         skipped: 'Skipped',
       },
+      speechEvidenceTitle: 'Speech analysis',
+      speechStatusLabels: {
+        completed: 'Completed',
+        pending: 'Pending',
+        processing: 'Processing',
+        failed: 'Failed',
+        unavailable: 'Unavailable',
+        skipped: 'Skipped',
+      },
       openUnitAction: 'Open unit',
     },
     settings: {
       title: 'Account Settings',
       description:
-        'Update your display name, interface language preference, and account password.',
-      noticeTitle: 'Profile updates',
-      noticeBody:
-        'Your display name, interface language, and password changes are persisted directly to your account.',
-      profileTitle: 'Authenticated student profile',
-      profileDescription:
-        'Authoritative identity fields loaded from your server session.',
+        'Manage your profile, interface language, and account security.',
+      profileTitle: 'My profile',
+      profileDescription: 'Your student account details and display name.',
       nameLabel: 'Full name',
       emailLabel: 'Email address',
       roleLabel: 'Account role',
-      statusLabel: 'Account status',
-      createdLabel: 'Created at',
-      updatedLabel: 'Last updated',
-      editProfileTitle: 'Update display name',
-      editProfileDescription:
-        'Save a new display name for your student account.',
+      createdLabel: 'Member since',
       displayNameField: 'Display name',
       displayNameRequired: 'Display name is required.',
       displayNameTooShort: 'Display name must be at least 2 characters.',
@@ -795,19 +806,27 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Your profile was updated elsewhere. The latest state has been loaded, please submit again.',
       languageTitle: 'Interface language',
       languageDescription:
-        'Switch UI chrome between English and Indonesian and save it as your account preference. Hospitality practice content stays in English.',
+        'Choose your preferred language for menus and labels. Hospitality practice content stays in English.',
       currentLocaleLabel: 'Current interface language',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
       localePolicyNote:
-        'Your preferred language is saved to your profile for future sessions.',
+        'Your language preference is saved to your profile for future sessions.',
       localeSavedFeedback: 'Language preference saved.',
       localeSaveError: 'Unable to save language preference.',
+      audioPrivacyTitle: 'Practice audio and privacy',
+      audioPrivacyDescription:
+        'How voice audio is handled during speaking practice.',
+      audioPrivacyBody:
+        'Your voice is processed only to run speaking practice and session feedback.',
+      audioPrivacyDetail:
+        'Voice recordings are not stored permanently on your student account.',
       securityTitle: 'Security and password',
       securityDescription:
-        'Change your password or sign out from your current session.',
-      authMethodLabel: 'Email and password',
-      authMethodValue: 'Active (database-backed Better Auth)',
+        'Update your password or sign out from your current session.',
+      authMethodLabel: 'Sign-in method',
+      authMethodValue: 'Email and password',
+      authMethodBadge: 'Active',
       changePasswordTitle: 'Change password',
       changePasswordDescription:
         'Enter your current password to set a new password (minimum 8 characters).',
@@ -823,11 +842,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangedFeedback: 'Password updated successfully.',
       passwordChangeInvalidCurrent: 'Your current password is incorrect.',
       passwordChangeError: 'Unable to update password. Please try again.',
-      passwordResetLabel: 'Email password recovery',
+      passwordResetLabel: 'Forgot password',
       passwordResetUnavailable:
-        'Password reset emails are unavailable until email delivery is configured',
-      googleLinkLabel: 'Google account linking',
-      googleLinkUnavailable: 'Not connected',
+        'Email password recovery is not available yet. Contact your lecturer or administrator if you forget your password.',
       signOutTitle: 'Active session',
       signOutDescription:
         'Signing out ends your current authentication session.',
@@ -1140,11 +1157,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       title: 'Riwayat Pembelajaran',
       description:
         'Tinjau percobaan latihan Anda pada AI Conversation, AI Activity, dan Vocab Focus.',
-      summaryTitle: 'Rincian percobaan sesuai filter',
-      summaryDescription:
-        'Jumlah independen. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nol.',
+      summaryTitle: 'Ringkasan sesi',
+      summaryDescription: 'Setiap jenis aktivitas dihitung secara terpisah.',
       searchLabel: 'Cari sesi',
-      searchPlaceholder: 'Cari skenario, unit, atau slug sesi...',
+      searchPlaceholder: 'Cari skenario atau unit...',
       activityFilterLabel: 'Jenis aktivitas',
       statusFilterLabel: 'Status hasil',
       unitFilterLabel: 'Unit pembelajaran',
@@ -1161,17 +1177,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       columns: {
         activity: 'Aktivitas',
         scenario: 'Skenario & Unit',
-        date: 'Waktu mulai / dibuat',
+        date: 'Waktu',
         interaction: 'Interaksi',
         assessment: 'Penilaian',
         score: 'Skor',
-        action: 'Detail',
+        action: 'Aksi',
       },
       emptyTitle: 'Tidak ada sesi yang cocok',
       emptyFilteredDescription:
         'Tidak ada sesi yang sesuai dengan filter aktif Anda. Atur ulang filter untuk melihat semua riwayat.',
       emptyNoSessionsDescription:
-        'Belum ada percobaan latihan pada sesi peramban ini. Buka katalog pembelajaran untuk mulai berlatih.',
+        'Belum ada percobaan latihan. Buka katalog pembelajaran untuk mulai berlatih.',
       browseUnitsAction: 'Buka katalog pembelajaran',
       totalLabel: 'Sesi sesuai filter',
       scoredLabel: 'Berskor',
@@ -1183,23 +1199,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'Catatan sesi ini tidak ada atau bukan milik profil mahasiswa Anda.',
       titleFallback: 'Hasil Sesi Latihan',
-      contextTitle: 'Konteks sesi',
+      contextTitle: 'Detail sesi',
       activityLabel: 'Jenis aktivitas',
       unitLabel: 'Unit',
       scenarioLabel: 'Skenario',
       interactionLabel: 'Status interaksi',
       assessmentLabel: 'Status penilaian',
       endReasonLabel: 'Alasan berakhir',
+      endReasonPending: 'Belum berakhir',
       startedAtLabel: 'Waktu mulai',
       endedAtLabel: 'Waktu selesai',
       sessionRefLabel: 'Referensi kanonis',
-      versionsTitle: 'Pin versi keterlacakan',
+      versionsTitle: 'Info teknis sesi',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
       rubricPinLabel: 'ID versi rubrik',
       aiPinLabel: 'ID versi konfigurasi AI',
-      assessmentTitle: 'Hasil penilaian independen',
+      assessmentTitle: 'Hasil penilaian',
       scoreLabel: 'Skor aktivitas',
       zeroScoreNote:
         'Angka 0 merupakan hasil penilaian nyata dan tetap dibedakan dari status ditahan, menunggu, atau gagal.',
@@ -1209,7 +1226,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       feedbackTitle: 'Umpan balik tertulis',
       feedbackUnavailable:
         'Belum ada umpan balik tertulis untuk percobaan ini.',
+      assessmentUnavailableHint:
+        'Umpan balik dan rincian kriteria akan tampil di sini setelah sesi diselesaikan dan dinilai.',
       unresolvedMetric: 'Belum tersedia',
+      createdNotice:
+        'Sesi ini baru dibuat dan belum diselesaikan. Buka aktivitas latihan untuk melanjutkan.',
+      inProgressNotice:
+        'Sesi latihan ini masih berlangsung. Hasil akan disiapkan setelah Anda menyelesaikannya.',
+      continuePracticeAction: 'Lanjutkan latihan',
       withheldNotice:
         'Penilaian ditahan karena bukti belum cukup untuk menghasilkan skor yang andal.',
       pendingNotice:
@@ -1234,27 +1258,26 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         failed: 'Gagal',
         skipped: 'Dilewati',
       },
+      speechEvidenceTitle: 'Analisis ucapan',
+      speechStatusLabels: {
+        completed: 'Selesai',
+        pending: 'Menunggu',
+        processing: 'Diproses',
+        failed: 'Gagal',
+        unavailable: 'Tidak tersedia',
+        skipped: 'Dilewati',
+      },
       openUnitAction: 'Buka unit',
     },
     settings: {
       title: 'Pengaturan Akun',
-      description:
-        'Perbarui nama tampilan, preferensi bahasa antarmuka, dan kata sandi akun Anda.',
-      noticeTitle: 'Pembaruan profil',
-      noticeBody:
-        'Perubahan nama tampilan, bahasa antarmuka, dan kata sandi disimpan langsung ke akun Anda.',
-      profileTitle: 'Profil mahasiswa terautentikasi',
-      profileDescription:
-        'Identitas otoritatif yang dimuat dari sesi server Anda.',
+      description: 'Kelola profil, bahasa antarmuka, dan keamanan akun Anda.',
+      profileTitle: 'Profil saya',
+      profileDescription: 'Detail akun mahasiswa dan nama tampilan Anda.',
       nameLabel: 'Nama lengkap',
       emailLabel: 'Alamat email',
       roleLabel: 'Peran akun',
-      statusLabel: 'Status akun',
-      createdLabel: 'Dibuat pada',
-      updatedLabel: 'Terakhir diperbarui',
-      editProfileTitle: 'Ubah nama tampilan',
-      editProfileDescription:
-        'Simpan nama tampilan baru untuk akun mahasiswa Anda.',
+      createdLabel: 'Bergabung sejak',
       displayNameField: 'Nama tampilan',
       displayNameRequired: 'Nama tampilan wajib diisi.',
       displayNameTooShort: 'Nama tampilan minimal 2 karakter.',
@@ -1266,7 +1289,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Profil Anda berubah di tempat lain. Data terbaru telah dimuat, silakan simpan ulang.',
       languageTitle: 'Bahasa antarmuka',
       languageDescription:
-        'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia serta simpan ke profil akun. Konten latihan perhotelan tetap berbahasa Inggris.',
+        'Pilih bahasa untuk menu dan label aplikasi. Konten latihan perhotelan tetap berbahasa Inggris.',
       currentLocaleLabel: 'Bahasa antarmuka aktif',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
@@ -1274,11 +1297,19 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
       localeSavedFeedback: 'Preferensi bahasa disimpan.',
       localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
+      audioPrivacyTitle: 'Audio latihan dan privasi',
+      audioPrivacyDescription:
+        'Cara penanganan suara Anda saat mengikuti latihan berbicara.',
+      audioPrivacyBody:
+        'Suara Anda hanya diproses untuk menjalankan latihan berbicara dan umpan balik sesi.',
+      audioPrivacyDetail:
+        'Rekaman suara tidak disimpan secara permanen di akun mahasiswa Anda.',
       securityTitle: 'Keamanan dan kata sandi',
       securityDescription:
-        'Ubah kata sandi akun atau akhiri sesi login Anda saat ini.',
-      authMethodLabel: 'Email dan kata sandi',
-      authMethodValue: 'Aktif (Better Auth berbasis basis data)',
+        'Perbarui kata sandi atau akhiri sesi masuk Anda saat ini.',
+      authMethodLabel: 'Metode masuk',
+      authMethodValue: 'Email dan kata sandi',
+      authMethodBadge: 'Aktif',
       changePasswordTitle: 'Ubah kata sandi',
       changePasswordDescription:
         'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
@@ -1295,11 +1326,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangeInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',
       passwordChangeError:
         'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
-      passwordResetLabel: 'Pemulihan kata sandi via email',
+      passwordResetLabel: 'Lupa kata sandi',
       passwordResetUnavailable:
-        'Email reset kata sandi belum tersedia sebelum layanan email dikonfigurasi',
-      googleLinkLabel: 'Tautan akun Google',
-      googleLinkUnavailable: 'Belum terhubung',
+        'Reset kata sandi melalui email belum tersedia. Hubungi dosen atau administrator jika Anda lupa kata sandi.',
       signOutTitle: 'Sesi aktif',
       signOutDescription:
         'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',

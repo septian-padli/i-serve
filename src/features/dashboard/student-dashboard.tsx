@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import {
   EmptyState,
   MetricGrid,
+  RowActionLink,
   SectionHeader,
   type StatCardProps,
 } from '@/components/patterns';
@@ -222,20 +223,11 @@ function RecentAttemptCard({
           </div>
 
           {canOpenHistory ? (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
+            <RowActionLink
+              href={localeHref(`/app/history/${routeSlug}`, locale)}
+              label={copy.student.viewDetailAction}
               className="text-foreground/80 group-hover:bg-muted group-hover:text-foreground"
-            >
-              <Link href={localeHref(`/app/history/${routeSlug}`, locale)}>
-                <span>{copy.student.viewDetailAction}</span>
-                <ArrowRight
-                  className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            </Button>
+            />
           ) : null}
         </div>
       </div>

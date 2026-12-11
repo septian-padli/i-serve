@@ -56,9 +56,12 @@ export interface UiDictionary {
     signIn: string;
     register: string;
     signOut: string;
+    signOutConfirmTitle: string;
+    signOutConfirmDescription: string;
     retry: string;
     back: string;
     requiredIndicator: string;
+    settings: string;
   };
   landmarks: {
     primaryNav: string;
@@ -233,16 +236,20 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       signIn: 'Sign in',
       register: 'Student registration',
       signOut: 'Sign out',
+      signOutConfirmTitle: 'Sign out of i-serve?',
+      signOutConfirmDescription:
+        'You will end your current session and return to the sign-in page.',
       retry: 'Try again',
       back: 'Back',
       requiredIndicator: 'Required',
+      settings: 'Settings',
     },
     landmarks: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
       sidebarNav: 'Lecturer navigation',
       breadcrumb: 'Breadcrumb',
-      accountControls: 'Account and language controls',
+      accountControls: 'Account controls',
     },
     nav: {
       student: {
@@ -441,16 +448,20 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       signIn: 'Masuk',
       register: 'Registrasi mahasiswa',
       signOut: 'Keluar',
+      signOutConfirmTitle: 'Keluar dari i-serve?',
+      signOutConfirmDescription:
+        'Sesi Anda saat ini akan diakhiri dan Anda akan diarahkan kembali ke halaman masuk.',
       retry: 'Coba lagi',
       back: 'Kembali',
       requiredIndicator: 'Wajib diisi',
+      settings: 'Pengaturan',
     },
     landmarks: {
       primaryNav: 'Navigasi utama',
       mobileNav: 'Navigasi seluler',
       sidebarNav: 'Navigasi dosen',
       breadcrumb: 'Jejak navigasi',
-      accountControls: 'Kontrol akun dan bahasa',
+      accountControls: 'Kontrol akun',
     },
     nav: {
       student: {

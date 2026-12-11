@@ -340,6 +340,14 @@ describe('student routes SSR rendering and boundaries', () => {
         locale,
       );
       expect(history).toContain('Taking a Reservation by Phone');
+      const historyCopy = getStudentUiCopy(locale);
+      expect(history).toContain(`>${historyCopy.history.columns.action}</th>`);
+      expect(history).toContain(
+        `aria-label="${historyCopy.common.viewResult}"`,
+      );
+      const allLoadedLabel =
+        locale === 'id' ? 'Semua item ditampilkan' : 'All items shown';
+      expect(history.split(allLoadedLabel).length - 1).toBe(1);
 
       const zeroResultFixture = findOwnResult(
         PROTOTYPE_FIXTURES.results,
@@ -357,6 +365,35 @@ describe('student routes SSR rendering and boundaries', () => {
         getStudentUiCopy(locale).resultDetail.zeroScoreNote,
       );
 
+      const createdDetail = {
+        ...toResultDetail(zeroResultFixture),
+        session: {
+          ...toResultDetail(zeroResultFixture).session,
+          finalScore: null,
+          status: {
+            ...toResultDetail(zeroResultFixture).session.status,
+            interactionStatus: 'created' as const,
+            assessmentStatus: null,
+            endReason: null,
+            startedAt: null,
+            endedAt: null,
+          },
+        },
+        assessment: null,
+      };
+      const resultCreated = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={createdDetail.session.status.sessionSlug}
+          initialDetail={createdDetail}
+        />,
+        locale,
+      );
+      const detailCopy = getStudentUiCopy(locale).resultDetail;
+      expect(resultCreated).toContain(detailCopy.createdNotice);
+      expect(resultCreated).toContain(detailCopy.endReasonPending);
+      expect(resultCreated).not.toContain(detailCopy.feedbackUnavailable);
+      expect(resultCreated).not.toContain(detailCopy.dimensionsEmpty);
+
       const resultMissing = renderWithStudentShell(
         <ResultDetailView
           sessionSlug={PROTOTYPE_SLUGS.invalid.session}
@@ -369,8 +406,13 @@ describe('student routes SSR rendering and boundaries', () => {
       );
 
       const settings = renderWithStudentShell(<StudentSettingsView />, locale);
+      const settingsCopy = getStudentUiCopy(locale).settings;
       expect(settings).toContain('Student Test');
       expect(settings).toContain('student-test@example.test');
+      expect(settings).toContain(settingsCopy.audioPrivacyTitle);
+      expect(settings).toContain(settingsCopy.audioPrivacyDetail);
+      expect(settings).not.toContain('Better Auth');
+      expect(settings).not.toContain('UTC');
     }
   });
 

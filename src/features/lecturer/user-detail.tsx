@@ -38,6 +38,7 @@ import {
   LoadingState,
   MetricGrid,
   PageHeader,
+  RowActionLink,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
@@ -320,17 +321,16 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       header: copy.results.columns.action,
       align: 'right',
       cell: (row) => (
-        <Button asChild variant="outline" size="sm">
-          <Link
+        <div className="flex justify-end">
+          <RowActionLink
             href={localeHref(
               `/admin/results/${row.session.status.sessionSlug}`,
               locale,
             )}
-            aria-label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
-          >
-            {copy.userDetail.inspectResultAction}
-          </Link>
-        </Button>
+            label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
+            tooltip={copy.userDetail.inspectResultAction}
+          />
+        </div>
       ),
     },
   ];

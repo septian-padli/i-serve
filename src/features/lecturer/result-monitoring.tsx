@@ -28,6 +28,7 @@ import {
   MetricGrid,
   PageHeader,
   Pagination,
+  RowActionLink,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
@@ -331,16 +332,15 @@ export function ResultMonitoring() {
       header: copy.results.columns.action,
       align: 'right',
       cell: (row) => (
-        <Button asChild variant="outline" size="sm">
-          <Link
+        <div className="flex justify-end">
+          <RowActionLink
             href={localeHref(
               `/admin/results/${row.session.status.sessionSlug}`,
               locale,
             )}
-          >
-            {copy.results.inspectAction}
-          </Link>
-        </Button>
+            label={copy.results.inspectAction}
+          />
+        </div>
       ),
     },
   ];

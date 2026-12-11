@@ -61,8 +61,8 @@ export function Pagination(props: PaginationProps) {
         >
           {props.loadedCount !== undefined && props.totalCount !== undefined
             ? `${props.loadedCount} / ${props.totalCount}`
-            : !props.hasMore
-              ? copy.allLoaded
+            : props.loadedCount !== undefined
+              ? formatTemplate(copy.itemsTotal, { total: props.loadedCount })
               : null}
         </p>
 

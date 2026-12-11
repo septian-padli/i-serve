@@ -66,7 +66,6 @@ export function LandingExperience({
   const uiCopy = getUiCopy(locale);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const menuRef = React.useRef<HTMLDetailsElement>(null);
   const introPlayedRef = React.useRef(false);
 
   const reducedMotion = React.useSyncExternalStore(
@@ -146,20 +145,6 @@ export function LandingExperience({
     [],
   );
 
-  const closeMenu = React.useCallback(() => {
-    menuRef.current?.removeAttribute('open');
-  }, []);
-
-  const handleMenuKeyDown = (
-    event: React.KeyboardEvent<HTMLDetailsElement>,
-  ) => {
-    if (event.key === 'Escape') {
-      closeMenu();
-      const summary = menuRef.current?.querySelector('summary');
-      summary?.focus();
-    }
-  };
-
   // Shared horizontal nav (same component as the Student shell), themed by the
   // landing-scoped token aliases on `.landing-root`.
   const sceneNavItems = React.useMemo(
@@ -211,9 +196,6 @@ export function LandingExperience({
         idHref={idHref}
         enHref={enHref}
         onLocaleChange={(next) => router.push(next === 'id' ? idHref : enHref)}
-        menuRef={menuRef}
-        onMenuKeyDown={handleMenuKeyDown}
-        onCloseMenu={closeMenu}
       />
 
       <main id="main-content" tabIndex={-1} className="relative outline-none">

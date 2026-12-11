@@ -258,3 +258,49 @@ export function formatRelativeTimestamp(
   });
   return formatter.format(value, unit);
 }
+
+/**
+ * Formats an ISO timestamp as a deterministic date in Asia/Jakarta time.
+ */
+export function formatStudentDate(
+  isoTimestamp: string,
+  locale: UiLocale,
+): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) {
+    return isoTimestamp;
+  }
+  return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(date);
+}
+
+/**
+ * Formats an ISO timestamp with WIB time in Asia/Jakarta time so students
+ * never see raw UTC offsets.
+ */
+export function formatStudentDateTime(
+  isoTimestamp: string,
+  locale: UiLocale,
+): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) {
+    return isoTimestamp;
+  }
+  const formatted = new Intl.DateTimeFormat(
+    locale === 'id' ? 'id-ID' : 'en-US',
+    {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Jakarta',
+    },
+  ).format(date);
+  return `${formatted} WIB`;
+}

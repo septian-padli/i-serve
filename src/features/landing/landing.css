@@ -233,8 +233,8 @@
   right: 0;
 }
 
-.landing-menu-panel {
-  /* The panel is always paper-white, but it sits inside `.landing-header`,
+.landing-sheet {
+  /* The drawer is always paper-white, but it sits inside `.landing-header`,
      which flips to the night palette over dark scenes. Re-alias the shared
      component tokens so the drawer and language switcher stay light. */
   --foreground: var(--ink);
@@ -254,9 +254,7 @@
   --sidebar-accent-foreground: var(--brand-fuchsia-deep);
   --sidebar-ring: var(--brand-fuchsia);
   color: var(--ink);
-  border-top: 1px solid var(--line);
   background: var(--paper-white);
-  box-shadow: var(--shadow-float);
 }
 
 /* The magnetic wrapper moves an inner span only; the link keeps its hit area. */

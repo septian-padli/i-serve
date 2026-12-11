@@ -206,18 +206,17 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expectDestinations(page, links);
   });
 
-  test('Locale switch keeps the Lecturer pathname and filters', async ({
+  test('Lecturer routes follow the URL locale without an in-shell switcher', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
     await page.goto('/admin/results?locale=en&period=last_7d');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(localeSwitchHref(page, 'id')).toHaveAttribute(
-      'href',
-      '/admin/results?locale=id&period=last_7d',
-    );
-    await localeSwitchHref(page, 'id').click();
-    await expect(page).toHaveURL(/\/admin\/results\?locale=id&period=last_7d$/);
+    await expect(
+      page.getByRole('link', { name: 'Bahasa Indonesia', exact: true }),
+    ).toHaveCount(0);
+    await page.goto('/admin/results?locale=id&period=last_7d');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     await expect(
       page.getByRole('heading', {
         level: 1,

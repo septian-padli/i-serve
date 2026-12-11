@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
-import { Plus } from 'lucide-react';
+import { Plus, Settings2 } from 'lucide-react';
 import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
@@ -19,6 +19,7 @@ import {
   LoadingState,
   PageHeader,
   Pagination,
+  RowActionLink,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
@@ -250,11 +251,13 @@ export function UnitManagement() {
         header: copy.learning.columns.action,
         align: 'right',
         cell: (unit) => (
-          <Button asChild variant="outline" size="sm">
-            <Link href={localeHref(`/admin/learning/${unit.slug}`, locale)}>
-              {copy.learning.manageAction}
-            </Link>
-          </Button>
+          <div className="flex justify-end">
+            <RowActionLink
+              href={localeHref(`/admin/learning/${unit.slug}`, locale)}
+              label={copy.learning.manageAction}
+              icon={<Settings2 aria-hidden="true" />}
+            />
+          </div>
         ),
       },
     ],
