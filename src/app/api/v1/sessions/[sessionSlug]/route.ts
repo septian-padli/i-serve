@@ -1,3 +1,5 @@
+import { loadActivitySessionDetail } from '@/features/activity/activity-lifecycle';
+import { loadVocabSessionDetail } from '@/features/vocab-focus/vocab-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -6,6 +8,7 @@ import {
 } from '@/features/conversation/http';
 import { loadConversationSessionDetail } from '@/features/conversation/session-read';
 import { getAuthDb } from '@/infrastructure/auth/database';
+import { and, eq, practiceSessions } from '@/infrastructure/database/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,10 +24,41 @@ export async function GET(
   const slugCheck = parseSessionSlugParam(sessionSlug);
   if (!slugCheck.ok) return slugCheck.response(request);
 
-  const outcome = await loadConversationSessionDetail(getAuthDb(), {
-    studentId: authResult.identity.profileId,
-    sessionSlug: slugCheck.sessionSlug,
-  });
+  const db = getAuthDb();
+  const [header] = await db
+    .select({ activityType: practiceSessions.activityType })
+    .from(practiceSessions)
+    .where(
+      and(
+        eq(practiceSessions.slug, slugCheck.sessionSlug),
+        eq(practiceSessions.studentId, authResult.identity.profileId),
+      ),
+    )
+    .limit(1);
+
+  if (!header) {
+    return domainFailureResponse(request, {
+      status: 404,
+      code: 'RESOURCE_NOT_FOUND',
+      detail: 'Practice session was not found',
+    });
+  }
+
+  const outcome =
+    header.activityType === 'activity'
+      ? await loadActivitySessionDetail(db, {
+          studentId: authResult.identity.profileId,
+          sessionSlug: slugCheck.sessionSlug,
+        })
+      : header.activityType === 'vocab_focus'
+        ? await loadVocabSessionDetail(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+          })
+        : await loadConversationSessionDetail(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+          });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

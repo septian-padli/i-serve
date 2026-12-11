@@ -15,6 +15,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
+      ENABLE_QUEUE_DISPATCH: ${ENABLE_QUEUE_DISPATCH:-true}
     expose:
       - '3000'
     depends_on:
@@ -50,12 +51,29 @@ services:
       - .env
     environment:
       NODE_ENV: production
+      REALTIME_HOST: 0.0.0.0
       REALTIME_PORT: 3001
+      ENABLE_QUEUE_DISPATCH: ${ENABLE_QUEUE_DISPATCH:-true}
+      TEMPORARY_EVIDENCE_DIR: /var/lib/iserve/tmp-evidence
     expose:
       - '3001'
+    volumes:
+      - tmp_evidence:/var/lib/iserve/tmp-evidence
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bun',
+          '-e',
+          "const s = await Bun.connect({ hostname: '127.0.0.1', port: 3001, socket: { data() {} } }); s.end();",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks:
       default: {}
       iserve-proxy:
@@ -74,6 +92,9 @@ services:
       - .env
     environment:
       NODE_ENV: production
+      TEMPORARY_EVIDENCE_DIR: /var/lib/iserve/tmp-evidence
+    volumes:
+      - tmp_evidence:/var/lib/iserve/tmp-evidence
     depends_on:
       db:
         condition: service_healthy
@@ -109,3 +130,5 @@ networks:
 volumes:
   pgdata:
     name: iserve-prod-pgdata
+  tmp_evidence:
+    name: iserve-prod-tmp-evidence

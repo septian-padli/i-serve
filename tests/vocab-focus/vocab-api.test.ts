@@ -1,0 +1,583 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { SQL } from 'bun';
+import {
+  audioAccessSchema,
+  problemSchema,
+  resultDetailSchema,
+  sessionStatusSchema,
+  vocabAttemptSchema,
+  vocabSessionSchema,
+} from '../../src/contracts/dto';
+import {
+  MockAzureSpeechAdapter,
+  setSharedSpeechAssessmentAdapterForTest,
+} from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { runMigrations } from '../../scripts/database/migrate';
+import { createProfile } from '../database/helpers';
+import {
+  createPublishedVocabFixture,
+  type SealedVocabFixture,
+} from './helpers/sealed-vocab-fixture';
+
+const BASE_URL = 'http://localhost:3000';
+const originalDevUrl = process.env.DATABASE_URL;
+const testUrl = process.env.TEST_DATABASE_URL;
+
+if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
+if (!originalDevUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testUrl, originalDevUrl);
+process.env.DATABASE_URL = testUrl;
+
+let sql: SQL;
+let auth: typeof import('../../src/infrastructure/auth');
+let authRoute: typeof import('../../src/app/api/auth/[...all]/route');
+let sessionsRoute: typeof import('../../src/app/api/v1/sessions/route');
+let sessionDetailRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/route');
+let finishRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/finish/route');
+let resultRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/result/route');
+let audioRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/audio/route');
+let attemptsRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/route');
+let attemptDetailRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/[submissionNo]/route');
+let attemptLookupRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/lookup/route');
+let mockContentRoute: typeof import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
+
+let student1Cookie = '';
+let student2Cookie = '';
+let fixture: SealedVocabFixture;
+let unresolvedPolicyFixture: SealedVocabFixture;
+
+const password = 'Correct-Horse-Battery-9';
+
+function cookieHeader(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(';', 1)[0])
+    .filter(Boolean)
+    .join('; ');
+}
+
+async function signUpStudent(email: string, name: string) {
+  const response = await authRoute.POST(
+    new Request(`${BASE_URL}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: { origin: BASE_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password, name }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  return cookieHeader(response);
+}
+
+function makeAudioFile(size = 640, type = 'audio/wav') {
+  return new File([new Uint8Array(size).fill(42)], 'reading.wav', { type });
+}
+
+beforeAll(async () => {
+  sql = new SQL(testUrl, { max: 2 });
+  await sql`DROP SCHEMA IF EXISTS app CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+  await runMigrations(testUrl);
+
+  auth = await import('../../src/infrastructure/auth');
+  authRoute = await import('../../src/app/api/auth/[...all]/route');
+  sessionsRoute = await import('../../src/app/api/v1/sessions/route');
+  sessionDetailRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/route');
+  finishRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/finish/route');
+  resultRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/result/route');
+  audioRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/audio/route');
+  attemptsRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/route');
+  attemptDetailRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/[submissionNo]/route');
+  attemptLookupRoute =
+    await import('../../src/app/api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/lookup/route');
+  mockContentRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
+
+  const suffix = Date.now().toString(36);
+  student1Cookie = await signUpStudent(
+    `voc1.${suffix}@example.test`,
+    'Vocab One',
+  );
+  student2Cookie = await signUpStudent(
+    `voc2.${suffix}@example.test`,
+    'Vocab Two',
+  );
+
+  const lecturer = await createProfile(sql, 'lecturer');
+  fixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 5,
+    itemCount: 3,
+    minimumScore: '80',
+    maxAcademicAttempts: 2,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
+    lecturerProfileId: lecturer.profileId,
+  });
+
+  unresolvedPolicyFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 2,
+    itemCount: 2,
+    minimumScore: null,
+    maxAcademicAttempts: null,
+    referenceAudioEnabled: false,
+    withAudioAssets: false,
+    lecturerProfileId: lecturer.profileId,
+  });
+});
+
+afterAll(async () => {
+  setSharedSpeechAssessmentAdapterForTest(null);
+  await auth.closeAuth();
+  await sql.close();
+  process.env.DATABASE_URL = originalDevUrl;
+});
+
+describe('M05 Vocab Focus REST lifecycle', () => {
+  test('creates Vocab Focus session idempotently and enforces policy check on unset thresholds', async () => {
+    const idemKey = `voc-create-${crypto.randomUUID()}`;
+    const createRes = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': idemKey,
+        },
+        body: JSON.stringify({
+          unitSlug: fixture.unitSlug,
+          scenarioSlug: fixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const created = vocabSessionSchema.parse(await createRes.json());
+    expect(created.progress.targetItemCount).toBe(3);
+    expect(created.progress.items).toHaveLength(3);
+    expect(created.progress.currentPosition).toBe(1);
+    expect(created.progress.items[0].audioAvailable).toBe(true);
+
+    const replayRes = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': idemKey,
+        },
+        body: JSON.stringify({
+          unitSlug: fixture.unitSlug,
+          scenarioSlug: fixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(replayRes.status).toBe(201);
+    const replayed = vocabSessionSchema.parse(await replayRes.json());
+    expect(replayed.summary.status.sessionSlug).toBe(
+      created.summary.status.sessionSlug,
+    );
+
+    // Null minimum_score / max_academic_attempts fails closed on attempt submit
+    const policyRes = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': `voc-nopolicy-${crypto.randomUUID()}`,
+        },
+        body: JSON.stringify({
+          unitSlug: unresolvedPolicyFixture.unitSlug,
+          scenarioSlug: unresolvedPolicyFixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(policyRes.status).toBe(201);
+    const policySlug = vocabSessionSchema.parse(await policyRes.json()).summary
+      .status.sessionSlug;
+    const policyEtag = policyRes.headers.get('etag')!;
+
+    const form = new FormData();
+    form.append('audio', makeAudioFile());
+    const rejectedSubmit = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${policySlug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': policyEtag,
+            'idempotency-key': `voc-nopol-sub-${crypto.randomUUID()}`,
+          },
+          body: form,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: policySlug, position: '1' }) },
+    );
+    expect(rejectedSubmit.status).toBe(409);
+    expect(problemSchema.parse(await rejectedSubmit.json()).code).toBe(
+      'ACADEMIC_POLICY_REQUIRED',
+    );
+  });
+
+  test('enforces scoped audio, retry/pass/exhaustion rules, tech failure preservation, lookup, and finish', async () => {
+    const adapter = new MockAzureSpeechAdapter();
+    setSharedSpeechAssessmentAdapterForTest(adapter);
+
+    const createRes = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': `voc-flow-${crypto.randomUUID()}`,
+        },
+        body: JSON.stringify({
+          unitSlug: fixture.unitSlug,
+          scenarioSlug: fixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    let etag = createRes.headers.get('etag')!;
+    const created = vocabSessionSchema.parse(await createRes.json());
+    const slug = created.summary.status.sessionSlug;
+
+    // Direct mock-content access without scoped signature -> 403
+    const directDenied = await mockContentRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/assets/${fixture.audioAssetIds[0]}/mock-content`,
+        { headers: { cookie: student1Cookie } },
+      ),
+      { params: Promise.resolve({ assetId: fixture.audioAssetIds[0] }) },
+    );
+    expect(directDenied.status).toBe(403);
+
+    // Play reference audio -> scoped URL succeeds for owner, fails for student2
+    const audioRes = await audioRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+          },
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(audioRes.status).toBe(200);
+    etag = audioRes.headers.get('etag')!;
+    const access = audioAccessSchema.parse(await audioRes.json());
+
+    const signedUrl = new URL(access.url, BASE_URL);
+    const assetMatch = signedUrl.pathname.match(
+      /assets\/([^/]+)\/mock-content/,
+    );
+    expect(assetMatch).not.toBeNull();
+    const grantedStream = await mockContentRoute.GET(
+      new Request(signedUrl.toString(), {
+        headers: { cookie: student1Cookie },
+      }),
+      { params: Promise.resolve({ assetId: assetMatch![1] }) },
+    );
+    expect(grantedStream.status).toBe(200);
+
+    const otherStudentStream = await mockContentRoute.GET(
+      new Request(signedUrl.toString(), {
+        headers: { cookie: student2Cookie },
+      }),
+      { params: Promise.resolve({ assetId: assetMatch![1] }) },
+    );
+    expect(otherStudentStream.status).toBe(403);
+
+    // Item 1: (1) technical_failed -> does NOT consume academic retry
+    adapter.enqueueModes('technical_failed');
+    const techKey = `voc-i1-tech-${crypto.randomUUID()}`;
+    const f1 = new FormData();
+    f1.append('audio', makeAudioFile());
+    const techRes = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': techKey,
+          },
+          body: f1,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(techRes.status).toBe(201);
+    etag = techRes.headers.get('etag')!;
+    const techDto = vocabAttemptSchema.parse(await techRes.json());
+    expect(techDto.status).toBe('technical_failed');
+    expect(techDto.academicAttemptNo).toBeNull();
+
+    // Item 1: (2) below threshold (65 < 80) -> academicAttemptNo=1, item in_progress
+    adapter.enqueueScores(65);
+    const belowKey = `voc-i1-low-${crypto.randomUUID()}`;
+    const f2 = new FormData();
+    f2.append('audio', makeAudioFile());
+    const lowRes = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': belowKey,
+          },
+          body: f2,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(lowRes.status).toBe(201);
+    etag = lowRes.headers.get('etag')!;
+    const lowDto = vocabAttemptSchema.parse(await lowRes.json());
+    expect(lowDto.status).toBe('assessed');
+    expect(lowDto.academicAttemptNo).toBe(1);
+    expect(lowDto.meetsThreshold).toBe(false);
+    expect(lowDto.itemScore).toBe('65');
+
+    // Lookup recovers lowDto cleanly; GET by submissionNo works
+    const lookupRes = await attemptLookupRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts/lookup`,
+        {
+          headers: { cookie: student1Cookie, 'idempotency-key': belowKey },
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(lookupRes.status).toBe(200);
+    expect(vocabAttemptSchema.parse(await lookupRes.json()).submissionNo).toBe(
+      lowDto.submissionNo,
+    );
+
+    const detailRes = await attemptDetailRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts/${lowDto.submissionNo}`,
+        { headers: { cookie: student1Cookie } },
+      ),
+      {
+        params: Promise.resolve({
+          sessionSlug: slug,
+          position: '1',
+          submissionNo: String(lowDto.submissionNo),
+        }),
+      },
+    );
+    expect(detailRes.status).toBe(200);
+
+    // Item 1: (3) insufficient speech -> still does NOT consume retry #2
+    adapter.enqueueModes('insufficient');
+    const f3 = new FormData();
+    f3.append('audio', makeAudioFile());
+    const insufRes = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': `voc-i1-ins-${crypto.randomUUID()}`,
+          },
+          body: f3,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(insufRes.status).toBe(201);
+    etag = insufRes.headers.get('etag')!;
+    const insufDto = vocabAttemptSchema.parse(await insufRes.json());
+    expect(insufDto.status).toBe('insufficient');
+    expect(insufDto.academicAttemptNo).toBeNull();
+
+    // Item 1: (4) pass (88 >= 80) -> academicAttemptNo=2, item passed
+    adapter.enqueueScores(88);
+    const f4 = new FormData();
+    f4.append('audio', makeAudioFile());
+    const passRes = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': `voc-i1-pass-${crypto.randomUUID()}`,
+          },
+          body: f4,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(passRes.status).toBe(201);
+    etag = passRes.headers.get('etag')!;
+    const passDto = vocabAttemptSchema.parse(await passRes.json());
+    expect(passDto.meetsThreshold).toBe(true);
+    expect(passDto.academicAttemptNo).toBe(2);
+
+    // Further submit on passed item -> 409 RETRY_NOT_ALLOWED
+    const fExtra = new FormData();
+    fExtra.append('audio', makeAudioFile());
+    const blockedRes = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': `voc-i1-extra-${crypto.randomUUID()}`,
+          },
+          body: fExtra,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '1' }) },
+    );
+    expect(blockedRes.status).toBe(409);
+    expect(problemSchema.parse(await blockedRes.json()).code).toBe(
+      'RETRY_NOT_ALLOWED',
+    );
+
+    // Premature finish with unresolved items 2 and 3 -> 409 INVALID_TRANSITION
+    const earlyFinish = await finishRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}/finish`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'if-match': etag,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(earlyFinish.status).toBe(409);
+
+    // Item 2: exhaust retries (70, then 74 -> status = exhausted)
+    adapter.enqueueScores(70, 74);
+    for (let k = 1; k <= 2; k += 1) {
+      const f = new FormData();
+      f.append('audio', makeAudioFile());
+      const res = await attemptsRoute.POST(
+        new Request(
+          `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/2/attempts`,
+          {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: student1Cookie,
+              'if-match': etag,
+              'idempotency-key': `voc-i2-a${k}-${crypto.randomUUID()}`,
+            },
+            body: f,
+          },
+        ),
+        { params: Promise.resolve({ sessionSlug: slug, position: '2' }) },
+      );
+      expect(res.status).toBe(201);
+      etag = res.headers.get('etag')!;
+    }
+
+    // Item 3: pass immediately (90 >= 80)
+    adapter.enqueueScores(90);
+    const fItem3 = new FormData();
+    fItem3.append('audio', makeAudioFile());
+    const i3Res = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/3/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': etag,
+            'idempotency-key': `voc-i3-pass-${crypto.randomUUID()}`,
+          },
+          body: fItem3,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: slug, position: '3' }) },
+    );
+    expect(i3Res.status).toBe(201);
+    etag = i3Res.headers.get('etag')!;
+
+    // Verify GET /sessions/{slug} shows currentPosition = null & statuses
+    const getSess = await sessionDetailRoute.GET(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}`, {
+        headers: { cookie: student1Cookie },
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(getSess.status).toBe(200);
+    const sessionDto = vocabSessionSchema.parse(await getSess.json());
+    expect(sessionDto.progress.currentPosition).toBeNull();
+    expect(sessionDto.progress.items.map((i) => i.status)).toEqual([
+      'passed',
+      'exhausted',
+      'passed',
+    ]);
+
+    // Finish session
+    const finishRes = await finishRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}/finish`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'if-match': etag,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(finishRes.status).toBe(202);
+    const finishStatus = sessionStatusSchema.parse(await finishRes.json());
+    expect(finishStatus.interactionStatus).toBe('finished');
+    expect(finishStatus.endReason).toBe('vocab_policy');
+
+    const resBeforeWorker = await resultRoute.GET(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}/result`, {
+        headers: { cookie: student1Cookie },
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(resBeforeWorker.status).toBe(200);
+    const detail = resultDetailSchema.parse(await resBeforeWorker.json());
+    expect(detail.assessment?.status).toBe('pending');
+    expect(detail.vocabItems).toHaveLength(3);
+  });
+});

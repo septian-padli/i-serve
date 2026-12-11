@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   assetKindSchema,
   assetStateSchema,
@@ -644,10 +645,48 @@ export async function storeMockAssetUploadBytes(
   return { ok: true };
 }
 
+export function signScopedAudioAccessToken(params: {
+  assetId: string;
+  studentId: string;
+  expiresMs: number;
+}): string {
+  const secret =
+    process.env.BETTER_AUTH_SECRET || 'local-dev-audio-access-secret-key';
+  return createHmac('sha256', secret)
+    .update(
+      `audio:v1:${params.assetId}:${params.studentId}:${params.expiresMs}`,
+    )
+    .digest('base64url');
+}
+
+function verifyScopedAudioAccessToken(params: {
+  assetId: string;
+  studentId: string;
+  expiresMs: number;
+  sig: string;
+}): boolean {
+  if (!Number.isFinite(params.expiresMs) || params.expiresMs <= Date.now()) {
+    return false;
+  }
+  const expected = signScopedAudioAccessToken({
+    assetId: params.assetId,
+    studentId: params.studentId,
+    expiresMs: params.expiresMs,
+  });
+  const a = Buffer.from(expected);
+  const b = Buffer.from(params.sig);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export async function loadMockAssetContent(
   db: DatabaseClient['db'],
   assetId: string,
   role: 'student' | 'lecturer',
+  scopedAccess?: {
+    studentId: string;
+    expires: string | null;
+    sig: string | null;
+  },
 ): Promise<
   | { ok: true; bytes: Uint8Array; contentType: string }
   | { ok: false; failure: DomainFailure }
@@ -674,7 +713,22 @@ export async function loadMockAssetContent(
     };
   }
 
-  const allowed = await isAssetAuthorizedForCaller(db, row, role);
+  let allowed = await isAssetAuthorizedForCaller(db, row, role);
+  if (
+    !allowed &&
+    role === 'student' &&
+    (row.kind === 'activity_question_audio' ||
+      row.kind === 'vocab_example_audio') &&
+    scopedAccess?.expires &&
+    scopedAccess?.sig
+  ) {
+    allowed = verifyScopedAudioAccessToken({
+      assetId: row.id,
+      studentId: scopedAccess.studentId,
+      expiresMs: Number(scopedAccess.expires),
+      sig: scopedAccess.sig,
+    });
+  }
   if (!allowed) {
     return {
       ok: false,

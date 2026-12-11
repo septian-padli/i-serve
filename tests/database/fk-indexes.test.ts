@@ -151,15 +151,15 @@ describe('foreign key leading indexes', () => {
     });
   });
 
-  test('latest migration adds only the three approved indexes', async () => {
+  test('migration 0004 adds only the three approved indexes', async () => {
     const journal = JSON.parse(
       await Bun.file(
         `${import.meta.dir}/../../drizzle/meta/_journal.json`,
       ).text(),
     ) as { entries: { idx: number; tag: string }[] };
-    const latest = journal.entries.at(-1);
-    expect(latest?.idx).toBe(4);
-    const tag = latest?.tag as string;
+    const fkMigration = journal.entries.find((entry) => entry.idx === 4);
+    expect(fkMigration).toBeDefined();
+    const tag = fkMigration?.tag as string;
     const migration = await Bun.file(
       `${import.meta.dir}/../../drizzle/${tag}.sql`,
     ).text();

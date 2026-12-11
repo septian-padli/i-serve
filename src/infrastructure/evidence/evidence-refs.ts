@@ -2,11 +2,15 @@ import { eq, sql, type DatabaseClient } from '../database/client';
 import { temporaryEvidenceRefs } from '../database/schema';
 
 type AppDb = DatabaseClient['db'];
+type DbTransaction = Parameters<Parameters<AppDb['transaction']>[0]>[0];
+type AppDbOrTx = AppDb | DbTransaction;
 
 export async function upsertTemporaryEvidenceRef(
-  db: AppDb,
+  db: AppDbOrTx,
   params: {
     sessionId: string;
+    activityAnswerId?: string | null;
+    vocabAttemptId?: string | null;
     kind:
       | 'student_audio'
       | 'transient_transcript'
@@ -22,6 +26,8 @@ export async function upsertTemporaryEvidenceRef(
     .insert(temporaryEvidenceRefs)
     .values({
       sessionId: params.sessionId,
+      activityAnswerId: params.activityAnswerId ?? null,
+      vocabAttemptId: params.vocabAttemptId ?? null,
       kind: params.kind,
       locator: params.locator,
       state: 'available',

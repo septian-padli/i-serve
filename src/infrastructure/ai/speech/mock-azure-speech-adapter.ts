@@ -11,13 +11,16 @@ export interface MockAzureSpeechAdapterOptions {
   defaultMode?: MockAzureSpeechMode;
   locale?: string;
   actualModel?: string;
+  defaultPronunciationScore?: number;
 }
 
 export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
   private readonly defaultMode: MockAzureSpeechMode;
   private readonly locale: string;
   private readonly actualModel: string;
+  private readonly defaultPronunciationScore: number | undefined;
   private readonly modeQueue: MockAzureSpeechMode[] = [];
+  private readonly scoreQueue: number[] = [];
   readonly recordedCalls: Array<{
     sessionId: string;
     segmentNo: number;
@@ -29,10 +32,15 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
     this.locale = options.locale ?? 'en-US';
     this.actualModel =
       options.actualModel ?? 'azure-speech-pronunciation-mock-v1';
+    this.defaultPronunciationScore = options.defaultPronunciationScore;
   }
 
   enqueueModes(...modes: MockAzureSpeechMode[]): void {
     this.modeQueue.push(...modes);
+  }
+
+  enqueueScores(...scores: number[]): void {
+    this.scoreQueue.push(...scores);
   }
 
   async assessSegment(
@@ -45,6 +53,9 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
     });
 
     const mode = this.modeQueue.shift() ?? this.defaultMode;
+    const queuedScore = this.scoreQueue.shift();
+    const overrideScore = queuedScore ?? this.defaultPronunciationScore;
+    const assessmentMode = input.assessmentMode ?? 'unscripted';
     const durationMs = Math.max(
       1,
       Math.round(
@@ -59,21 +70,23 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       throw new Error('SPEECH_PROVIDER_UNAVAILABLE');
     }
 
+    const source = input.source ?? {
+      kind: 'conversation' as const,
+      conversationSessionId: input.sessionId,
+    };
+
     if (mode === 'technical_failed') {
       return {
         evidence: {
           sessionId: input.sessionId,
           aiConfigurationVersionId: input.aiConfigurationVersionId,
-          source: {
-            kind: 'conversation',
-            conversationSessionId: input.sessionId,
-          },
+          source,
           segmentNo: input.segmentNo,
           status: 'technical_failed',
           provider: 'azure',
           actualModel: this.actualModel,
           locale,
-          assessmentMode: 'unscripted',
+          assessmentMode,
           metrics: null,
           audioDurationMs: String(durationMs),
           failureCode: 'SPEECH_PROVIDER_TIMEOUT',
@@ -89,16 +102,13 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
         evidence: {
           sessionId: input.sessionId,
           aiConfigurationVersionId: input.aiConfigurationVersionId,
-          source: {
-            kind: 'conversation',
-            conversationSessionId: input.sessionId,
-          },
+          source,
           segmentNo: input.segmentNo,
           status: 'insufficient',
           provider: 'azure',
           actualModel: this.actualModel,
           locale,
-          assessmentMode: 'unscripted',
+          assessmentMode,
           metrics: {
             accuracyScore: null,
             fluencyScore: null,
@@ -116,31 +126,45 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       };
     }
 
+    const refFirstWord = input.referenceText?.trim().split(/\s+/)[0];
+    const sampleWord =
+      refFirstWord && refFirstWord.length > 0 ? refFirstWord : 'hello';
+    const pronunciationScore =
+      overrideScore !== undefined ? String(overrideScore) : '84';
+    const accuracyScore =
+      overrideScore !== undefined ? String(overrideScore) : '86.5';
+    const wordAccuracy =
+      overrideScore !== undefined ? String(overrideScore) : '90';
+    const phonemeAccuracy =
+      overrideScore !== undefined ? String(overrideScore) : '92';
+
     return {
       evidence: {
         sessionId: input.sessionId,
         aiConfigurationVersionId: input.aiConfigurationVersionId,
-        source: {
-          kind: 'conversation',
-          conversationSessionId: input.sessionId,
-        },
+        source,
         segmentNo: input.segmentNo,
         status: 'valid',
         provider: 'azure',
         actualModel: this.actualModel,
         locale,
-        assessmentMode: 'unscripted',
+        assessmentMode,
         metrics: {
-          accuracyScore: '86.5',
+          accuracyScore,
           fluencyScore: '81',
           completenessScore: '92',
           prosodyScore: '79.5',
-          pronunciationScore: '84',
+          pronunciationScore,
           words: [
             {
-              word: 'hello',
-              accuracyScore: '90',
-              phonemes: [{ phoneme: 'h', accuracyScore: '92' }],
+              word: sampleWord,
+              accuracyScore: wordAccuracy,
+              phonemes: [
+                {
+                  phoneme: sampleWord[0]?.toLowerCase() ?? 'h',
+                  accuracyScore: phonemeAccuracy,
+                },
+              ],
             },
           ],
         },
@@ -152,4 +176,16 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       usageMetrics: { audioDurationMs: durationMs, billed: true },
     };
   }
+}
+
+let sharedSpeechAdapter: SpeechAssessmentAdapter = new MockAzureSpeechAdapter();
+
+export function getSharedSpeechAssessmentAdapter(): SpeechAssessmentAdapter {
+  return sharedSpeechAdapter;
+}
+
+export function setSharedSpeechAssessmentAdapterForTest(
+  adapter: SpeechAssessmentAdapter | null,
+): void {
+  sharedSpeechAdapter = adapter ?? new MockAzureSpeechAdapter();
 }

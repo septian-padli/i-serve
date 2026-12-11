@@ -50,7 +50,7 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 
 - DB port must never be published publicly; bind `127.0.0.1` only for operator debugging or keep internal-only.
 - Keep provider keys server-side; separate least-privilege R2 credentials by use.
-- `APP_IMAGE` / build source and Compose definitions are now repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `app` and `db` by default while `realtime` and `worker` remain gated under `profiles: ["full"]` until `start:realtime` / `start:worker` land.
+- `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
 
 ## 5. Operations (baseline)
@@ -64,7 +64,7 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 
 - **Workflows:** [quality.yml](../.github/workflows/quality.yml) runs format, lint, typecheck, contract verification, database/contract/auth/integration tests, production build, and Playwright E2E; [deploy.yml](../.github/workflows/deploy.yml) invokes `quality.yml` as a gate, builds the `linux/amd64` Bun container image via [Dockerfile](../Dockerfile), pushes to GHCR (`ghcr.io/septian-padli/i-serve`), and deploys over SSH using [deploy.sh](../deploy/scripts/deploy.sh).
 - **Environment mapping:** `staging` branch -> `/opt/iserve/staging` (`https://dev.i-serve.web.id`); `main` branch -> `/opt/iserve/production` (`https://i-serve.web.id`), using GitHub Repository Secrets (`VPS_*`) with optional GitHub Environments if enabled later.
-- **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, and verify `/api/health` and `/api/health/ready` internally and over HTTPS.
+- **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, `realtime`, and `worker` (`--profile full`), and verify `/api/health`, `/api/health/ready`, `realtime:3001`, and `worker` status internally and over HTTPS.
 - **Details & activation checklist:** See [implementation-plan.md](chore/ci-cd/implementation-plan.md) and [post-execution.md](chore/ci-cd/post-execution.md).
 
 ## 7. Backup / Restore / Incident (OPEN)
@@ -78,5 +78,5 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - VPS sizing/provider confirmation and resource budgets (O-10/O-11).
 - Secret population in VPS `/opt/iserve/{staging,production}/.env` and GitHub Environment/Secret setup (`VPS_*`).
 - DB backup execution to R2 and restore testing (SYS-24).
-- Enabling `realtime` and `worker` services (`--profile full`) after `feature/conversation` merges.
 - Observability, rate-limit/WAF tuning, and SLO targets.
+- Live end-to-end verification of `realtime` and `worker` (`--profile full`) after next staging rollout.

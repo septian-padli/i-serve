@@ -1,14 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  gt,
+  isNull,
+  lte,
+  practiceSessions,
+  realtimeConnectionTickets,
+  temporaryEvidenceRefs,
+  type DatabaseClient,
+} from '../../infrastructure/database/client';
 import {
   connectionTicketSchema,
   type ConnectionTicket,
 } from '../../contracts/dto';
-import type { DatabaseClient } from '../../infrastructure/database/client';
-import {
-  practiceSessions,
-  temporaryEvidenceRefs,
-} from '../../infrastructure/database/schema';
+import { getAuthDb } from '../../infrastructure/auth/database';
 import type { DomainFailure } from './policy-gate';
 
 type AppDb = DatabaseClient['db'];
@@ -125,20 +131,110 @@ export class InMemoryTicketStore implements TicketStore {
   }
 }
 
-const globalForTicketStore = globalThis as typeof globalThis & {
-  __iserveTicketStore?: TicketStore;
-};
+/**
+ * PostgreSQL-backed single-use WebSocket connection ticket store (ADR-039).
+ * Enables atomic cross-process ticket issuance (`app`) and consumption (`realtime`).
+ */
+export class PostgresTicketStore implements TicketStore {
+  constructor(private readonly db: AppDb) {}
 
-export function getTicketStore(): TicketStore {
-  globalForTicketStore.__iserveTicketStore ??= new InMemoryTicketStore();
-  return globalForTicketStore.__iserveTicketStore;
+  async issue(
+    record: Omit<IssuedTicketRecord, 'consumedAt' | 'revokedAt'>,
+  ): Promise<void> {
+    const now = new Date();
+    await this.db
+      .delete(realtimeConnectionTickets)
+      .where(lte(realtimeConnectionTickets.expiresAt, now));
+
+    await this.db.insert(realtimeConnectionTickets).values({
+      tokenHash: record.tokenHash,
+      sessionId: record.sessionId,
+      sessionSlug: record.sessionSlug,
+      studentId: record.studentId,
+      authSessionId: record.authSessionId,
+      origin: record.origin,
+      expiresAt: record.expiresAt,
+    });
+  }
+
+  async consume(input: {
+    token: string;
+    sessionSlug: string;
+    authSessionId: string;
+    origin: string;
+    now?: Date;
+  }): Promise<IssuedTicketRecord | null> {
+    const now = input.now ?? new Date();
+    const tokenHash = hashConnectionTicket(input.token);
+
+    const [consumed] = await this.db
+      .update(realtimeConnectionTickets)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(realtimeConnectionTickets.tokenHash, tokenHash),
+          eq(realtimeConnectionTickets.sessionSlug, input.sessionSlug),
+          eq(realtimeConnectionTickets.authSessionId, input.authSessionId),
+          eq(realtimeConnectionTickets.origin, input.origin),
+          isNull(realtimeConnectionTickets.consumedAt),
+          isNull(realtimeConnectionTickets.revokedAt),
+          gt(realtimeConnectionTickets.expiresAt, now),
+        ),
+      )
+      .returning({
+        tokenHash: realtimeConnectionTickets.tokenHash,
+        sessionId: realtimeConnectionTickets.sessionId,
+        sessionSlug: realtimeConnectionTickets.sessionSlug,
+        studentId: realtimeConnectionTickets.studentId,
+        authSessionId: realtimeConnectionTickets.authSessionId,
+        origin: realtimeConnectionTickets.origin,
+        expiresAt: realtimeConnectionTickets.expiresAt,
+        consumedAt: realtimeConnectionTickets.consumedAt,
+        revokedAt: realtimeConnectionTickets.revokedAt,
+      });
+
+    return consumed ?? null;
+  }
+
+  async revokeBySession(sessionId: string): Promise<void> {
+    const now = new Date();
+    await this.db
+      .update(realtimeConnectionTickets)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(realtimeConnectionTickets.sessionId, sessionId),
+          isNull(realtimeConnectionTickets.revokedAt),
+        ),
+      );
+  }
+
+  async revokeByStudent(studentId: string): Promise<void> {
+    const now = new Date();
+    await this.db
+      .update(realtimeConnectionTickets)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(realtimeConnectionTickets.studentId, studentId),
+          isNull(realtimeConnectionTickets.revokedAt),
+        ),
+      );
+  }
+}
+
+export function getTicketStore(db?: AppDb): TicketStore {
+  return new PostgresTicketStore(db ?? getAuthDb());
 }
 
 export type IssueTicketResult =
   | { ok: true; ticket: ConnectionTicket }
   | { ok: false; failure: DomainFailure };
 
-function buildWebsocketUrl(baseUrl: string, sessionSlug: string): string {
+function buildWebsocketUrl(requestUrl: string, sessionSlug: string): string {
+  const overrideBase = process.env.REALTIME_PUBLIC_URL?.trim();
+  const baseUrl =
+    overrideBase && overrideBase.length > 0 ? overrideBase : requestUrl;
   const url = new URL(`/ws/v1/conversation/${sessionSlug}`, baseUrl);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   return url.toString();

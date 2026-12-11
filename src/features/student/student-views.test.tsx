@@ -13,8 +13,11 @@ import { StudentDashboard } from '@/features/dashboard';
 import {
   PROTOTYPE_FIXTURES,
   PROTOTYPE_SLUGS,
+  toHistoryPage,
+  toResultDetail,
   toUnitPublic,
 } from '@/features/prototype';
+import type { ScenarioPublic } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
@@ -184,6 +187,28 @@ describe('student routes SSR rendering and boundaries', () => {
       const publishedUnits = PROTOTYPE_FIXTURES.units
         .filter((u) => u.status === 'published')
         .map((u) => toUnitPublic(u, PROTOTYPE_FIXTURES.scenarios));
+      const reservationScenarioFixture = PROTOTYPE_FIXTURES.scenarios.find(
+        (s) => s.slug === PROTOTYPE_SLUGS.scenarios.reservationCall,
+      )!;
+      const reservationUnitFixture = publishedUnits.find(
+        (u) => u.slug === PROTOTYPE_SLUGS.units.telephoneCourtesy,
+      )!;
+      const reservationScenarioPublic: ScenarioPublic = {
+        slug: reservationScenarioFixture.slug,
+        unitSlug: reservationUnitFixture.slug,
+        title: reservationScenarioFixture.title,
+        summary: null,
+        objectives: reservationUnitFixture.objectives,
+        context: {
+          brief: reservationScenarioFixture.context,
+        },
+        materials: null,
+        version: 1,
+        activities: reservationScenarioFixture.activities.map((a) => ({
+          activityType: a.activityType,
+          available: a.available,
+        })),
+      };
 
       const catalog = renderWithStudentShell(
         <LearningCatalog initialUnits={publishedUnits} />,
@@ -230,6 +255,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <ConversationPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -240,6 +267,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <ActivityPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -250,6 +279,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <VocabFocusPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -258,11 +289,48 @@ describe('student routes SSR rendering and boundaries', () => {
         getStudentUiCopy(locale).practice.unavailableTitle,
       );
 
-      const history = renderWithStudentShell(<HistoryList />, locale);
+      const vocabAvailable = renderWithStudentShell(
+        <VocabFocusPractice
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={{
+            ...reservationScenarioPublic,
+            activities: reservationScenarioPublic.activities.map((a) =>
+              a.activityType === 'vocab_focus' ? { ...a, available: true } : a,
+            ),
+          }}
+        />,
+        locale,
+      );
+      expect(vocabAvailable).toContain('<h1');
+      expect(vocabAvailable).toContain(
+        getStudentUiCopy(locale).vocab.startAction,
+      );
+
+      const ownSessions = getOwnSessions(
+        PROTOTYPE_FIXTURES.sessions,
+        PROTOTYPE_SLUGS.users.student,
+      );
+      const historyPageFixture = toHistoryPage(ownSessions, {
+        nextCursor: null,
+      });
+      const history = renderWithStudentShell(
+        <HistoryList initialPage={historyPageFixture} />,
+        locale,
+      );
       expect(history).toContain('Taking a Reservation by Phone');
 
+      const zeroResultFixture = findOwnResult(
+        PROTOTYPE_FIXTURES.results,
+        PROTOTYPE_SLUGS.users.student,
+        PROTOTYPE_SLUGS.sessions.zero,
+      )!;
       const resultZero = renderWithStudentShell(
-        <ResultDetailView sessionSlug={PROTOTYPE_SLUGS.sessions.zero} />,
+        <ResultDetailView
+          sessionSlug={PROTOTYPE_SLUGS.sessions.zero}
+          initialDetail={toResultDetail(zeroResultFixture)}
+        />,
         locale,
       );
       expect(resultZero).toContain(
@@ -270,7 +338,10 @@ describe('student routes SSR rendering and boundaries', () => {
       );
 
       const resultMissing = renderWithStudentShell(
-        <ResultDetailView sessionSlug={PROTOTYPE_SLUGS.invalid.session} />,
+        <ResultDetailView
+          sessionSlug={PROTOTYPE_SLUGS.invalid.session}
+          initialDetail={null}
+        />,
         locale,
       );
       expect(resultMissing).toContain(
