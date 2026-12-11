@@ -5,6 +5,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import { E2E_DEMO_SESSION_SLUGS } from './support/seed-learning';
 
 async function signInAsLecturer(page: Page): Promise<void> {
   await page.goto('/login');
@@ -122,7 +123,7 @@ test.describe.serial('review remediation regressions', () => {
     ).toHaveCount(0);
     await page.goto('/admin/results');
     await expectSearchHintReadable(page, 'results search');
-    await page.goto('/admin/results/sess-demo-activity');
+    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.activity}`);
     await expect(
       page.getByText(/Question text is not displayed for this attempt/),
     ).toHaveCount(5);
@@ -187,7 +188,9 @@ test.describe.serial('review remediation regressions', () => {
         .getByRole('link', { name: 'Users', exact: true }),
       'Users breadcrumb link',
     );
-    await page.goto('/admin/results/sess-demo-conversation?locale=id');
+    await page.goto(
+      `/admin/results/${E2E_DEMO_SESSION_SLUGS.conversation}?locale=id`,
+    );
     await minimumTargetBox(
       page
         .getByRole('navigation', { name: 'Rute dosen' })

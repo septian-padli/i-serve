@@ -66,9 +66,12 @@ export interface BannerImageMetadata {
   readonly height: number;
 }
 
+export type StudentBannerRoute =
+  '/app/learning' | '/app/history' | '/app/settings';
+
 export interface BannerAction {
   readonly label: string;
-  readonly route: '/app/learning';
+  readonly route: StudentBannerRoute;
 }
 
 export interface StudentBannerSlide {
@@ -81,6 +84,31 @@ export interface StudentBannerSlide {
   readonly action?: BannerAction;
   /** Optional artwork; slides without it fall back to the editorial surface. */
   readonly image?: BannerImageMetadata;
+}
+
+export interface LocalizedBannerText {
+  readonly badgeLabel: string;
+  readonly title: string;
+  readonly description: string;
+  readonly actionLabel: string;
+  readonly imageAlt: string;
+}
+
+export interface BannerImageDraft extends BannerImageMetadata {
+  /** Original uncropped source URL so the 4:1 crop can be adjusted anytime. */
+  readonly originalSrc?: string;
+  /** Original uploaded file name for display in the dropzone summary. */
+  readonly fileName?: string;
+}
+
+export interface StudentBannerDraft {
+  readonly id: string;
+  readonly isActive: boolean;
+  readonly tone: StudentBannerTone;
+  readonly actionEnabled: boolean;
+  readonly actionRoute: StudentBannerRoute;
+  readonly image?: BannerImageDraft;
+  readonly locales: Record<'en' | 'id', LocalizedBannerText>;
 }
 
 export interface StudentDashboardData {

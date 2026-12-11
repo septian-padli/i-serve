@@ -3,7 +3,6 @@
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
-import { ChartNoAxesCombined, Plus, Settings } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -53,6 +52,7 @@ const DEFAULT_LECTURER_ROUTES = [
   '/admin',
   '/admin/learning',
   '/admin/learning/create',
+  '/admin/banners',
   '/admin/users',
   '/admin/results',
   '/admin/settings',
@@ -121,11 +121,8 @@ export function LecturerDashboard({
       : null;
 
   const canManageLearning = availableSet.has('/admin/learning');
-  const canCreateUnit =
-    availableSet.has('/admin/learning/create') || canManageLearning;
   const canManageUsers = availableSet.has('/admin/users');
   const canViewResults = availableSet.has('/admin/results');
-  const canOpenSettings = availableSet.has('/admin/settings');
 
   const overallMetricGroups = React.useMemo(() => {
     const aggregate = resolvedData?.overallStatistics.aggregate;
@@ -325,39 +322,6 @@ export function LecturerDashboard({
             <Badge variant="secondary">
               {uiCopy.roles[resolvedIdentity.role]}
             </Badge>
-          ) : null
-        }
-        actions={
-          resolvedIdentity ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {canCreateUnit ? (
-                <Button asChild size="sm">
-                  <Link href={localeHref('/admin/learning/create', locale)}>
-                    <Plus className="size-4" aria-hidden="true" />
-                    <span>{copy.lecturer.createUnitAction}</span>
-                  </Link>
-                </Button>
-              ) : null}
-              {canViewResults ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={localeHref('/admin/results', locale)}>
-                    <ChartNoAxesCombined
-                      className="size-4"
-                      aria-hidden="true"
-                    />
-                    <span>{copy.lecturer.viewResultsAction}</span>
-                  </Link>
-                </Button>
-              ) : null}
-              {canOpenSettings ? (
-                <Button asChild variant="ghost" size="sm">
-                  <Link href={localeHref('/admin/settings', locale)}>
-                    <Settings className="size-4" aria-hidden="true" />
-                    <span>{copy.lecturer.settingsAction}</span>
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
           ) : null
         }
       />

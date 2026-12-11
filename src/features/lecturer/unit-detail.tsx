@@ -688,6 +688,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
                   `/api/v1/assets/${assetId}/mock-content`
                 }
                 locale={locale}
+                surface="inline"
               />
             </div>
 

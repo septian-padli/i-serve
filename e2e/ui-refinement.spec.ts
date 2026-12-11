@@ -25,13 +25,12 @@ interface Box {
 }
 
 const STUDENT_NAME = 'QA Refinement Student';
-const ACTIVITY_PATH =
-  '/app/learning/telephone-courtesy/reservation-call/activity';
 const DISPLAY_NAME_FIELD = new RegExp(
   String.raw`^(?:display name|nama tampilan)(?: \((?:required|wajib diisi)\))?$`,
   'i',
 );
-
+const ACTIVITY_PATH =
+  '/app/learning/telephone-courtesy/reservation-call/activity';
 let studentCookies: StoredCookie[] = [];
 let lecturerCookies: StoredCookie[] = [];
 
@@ -157,7 +156,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
-  test('Practice finish and exit dialogs focus Cancel and Enter does not finish', async ({
+  test('Practice cancel and exit dialogs focus Keep practicing / Stay and Enter does not cancel', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -165,30 +164,30 @@ test.describe.serial('UI refinement contracts', () => {
     await page
       .getByRole('button', { name: 'Start 5-question Activity', exact: true })
       .click();
-    const finishEarly = page.getByRole('button', {
-      name: 'End session early',
+    const cancelSession = page.getByRole('button', {
+      name: 'Cancel session',
       exact: true,
     });
-    await finishEarly.click();
-    const finishDialog = page.getByRole('dialog');
+    await cancelSession.click();
+    const cancelDialog = page.getByRole('dialog');
     await expect(
-      finishDialog.getByRole('heading', {
-        name: 'End AI Activity before all 5 answers?',
+      cancelDialog.getByRole('heading', {
+        name: 'Cancel active practice session?',
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      finishDialog.getByRole('button', {
+      cancelDialog.getByRole('button', {
         name: 'Keep practicing',
         exact: true,
       }),
     ).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(finishDialog).toBeHidden();
+    await expect(cancelDialog).toBeHidden();
     await expect(
-      page.getByText('Activity ended early (manual finish)', { exact: true }),
+      page.getByText('Practice session cancelled', { exact: true }),
     ).toHaveCount(0);
-    await expect(finishEarly).toBeVisible();
+    await expect(cancelSession).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Record answer', exact: true }),
     ).toBeVisible();

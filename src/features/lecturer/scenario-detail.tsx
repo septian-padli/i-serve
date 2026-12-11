@@ -628,6 +628,7 @@ export function ScenarioDetail({
                       `/api/v1/assets/${assetId}/mock-content`
                     }
                     locale={locale}
+                    surface="inline"
                   />
 
                   <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">

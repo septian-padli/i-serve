@@ -5,6 +5,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { signIn } from './support/auth';
+import { E2E_DEMO_SESSION_SLUGS } from './support/seed-learning';
 
 interface StoredCookie {
   name: string;
@@ -262,7 +263,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
-    await page.goto('/admin/results/sess-demo-zero');
+    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.zero}`);
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -272,7 +273,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(page.getByText('Final score', { exact: true })).toBeVisible();
     await expect(page.getByText('0', { exact: true }).first()).toBeVisible();
 
-    await page.goto('/admin/results/sess-demo-pending');
+    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.pending}`);
     await expect(
       page.getByText('No score recorded', { exact: true }),
     ).toBeVisible();
@@ -283,7 +284,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ),
     ).toBeVisible();
 
-    await page.goto('/admin/results/sess-demo-failed');
+    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.failed}`);
     await expect(
       page.getByText('No score recorded', { exact: true }),
     ).toBeVisible();
@@ -311,14 +312,27 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Send invitation' }),
+      page.getByText(
+        'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Invite unavailable' }),
     ).toBeDisabled();
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
       name: 'Export CSV',
     });
-    await expect(exportButton).toBeDisabled();
+    await expect(exportButton).toBeEnabled();
+    await exportButton.click();
+    await expect(
+      page.getByText(
+        'Research CSV export requires O-07 privacy and O-08 dataset column approval before enabling in production',
+        { exact: true },
+      ),
+    ).toBeVisible();
 
     await page.goto('/admin/settings');
     await expect(

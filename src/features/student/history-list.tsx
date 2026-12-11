@@ -4,11 +4,19 @@ import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  Award,
+  ChevronRight,
+  Clock,
+  ListChecks,
+} from 'lucide-react';
 import type { HistoryPage, SessionSummary } from '@/contracts/dto';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { Skeleton } from '@/components/ui/state-feedback';
 import {
   m03Client,
   type HistoryQueryParams,
@@ -18,7 +26,6 @@ import {
   EmptyState,
   ErrorState,
   FilterBar,
-  LoadingState,
   MetricGrid,
   PageHeader,
   Pagination,
@@ -31,10 +38,82 @@ import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
+  formatRelativeTimestamp,
   interactionStatusBadgeKind,
 } from './student-helpers';
 
 const PAGE_LIMIT = 10;
+
+/**
+ * Decorative score gauge. The academic score scale is not ratified, so the bar
+ * is normalised against the highest visible score in the current list instead
+ * of a hardcoded maximum. The numeric value stays authoritative and the bar is
+ * hidden from assistive technology.
+ */
+function ScoreMeter({
+  score,
+  max,
+  className,
+}: {
+  score: number;
+  max: number;
+  className?: string;
+}) {
+  if (!(max > 0) || !Number.isFinite(score)) return null;
+  const ratio = Math.min(1, Math.max(0, score / max));
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'block h-1.5 w-full overflow-hidden rounded-full bg-muted',
+        className,
+      )}
+    >
+      <span
+        className="block h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+        style={{ width: `${Math.max(6, Math.round(ratio * 100))}%` }}
+      />
+    </span>
+  );
+}
+
+function HistoryTableSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(cardVariants({ variant: 'default' }), 'overflow-hidden')}
+    >
+      <span className="sr-only">{label}</span>
+      <div className="hidden border-b border-border bg-muted/40 px-4 py-3 sm:block">
+        <div className="flex gap-6">
+          {[18, 30, 16, 14, 12].map((width, index) => (
+            <Skeleton
+              key={index}
+              className="h-3"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="divide-y divide-border">
+        {Array.from({ length: 5 }).map((_, rowIndex) => (
+          <div key={rowIndex} className="space-y-2 px-4 py-4 sm:py-3.5">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-4 flex-1 sm:max-w-64" />
+              <Skeleton className="ml-auto hidden h-4 w-14 sm:block" />
+            </div>
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="ml-auto h-3 w-10" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface HistoryRow {
   routeSlug: string;
@@ -223,6 +302,17 @@ export function HistoryList({
     statusFilter !== 'all' ||
     unitFilter !== 'all';
 
+  const scoreScaleMax = React.useMemo(() => {
+    let max = 0;
+    for (const item of filteredItems) {
+      const parsed = item.finalScore === null ? NaN : Number(item.finalScore);
+      if (Number.isFinite(parsed) && parsed > max) {
+        max = parsed;
+      }
+    }
+    return max;
+  }, [filteredItems]);
+
   const rows = React.useMemo<HistoryRow[]>(
     () =>
       filteredItems.map((summary) => ({
@@ -256,7 +346,16 @@ export function HistoryList({
       cell: (row) => (
         <div className="min-w-0 space-y-0.5">
           <p className="font-semibold text-foreground">
-            {row.summary.scenarioTitle}
+            <Link
+              href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+              className="inline-flex items-center gap-1 rounded-sm underline-offset-4 transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {row.summary.scenarioTitle}
+              <ChevronRight
+                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </Link>
           </p>
           <p className="text-xs text-muted-foreground">
             {row.summary.unitTitle}
@@ -267,11 +366,24 @@ export function HistoryList({
     {
       id: 'date',
       header: copy.history.columns.date,
-      cell: (row) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
-          {formatUtcTimestamp(row.summary.status.createdAt, locale)}
-        </span>
-      ),
+      cell: (row) => {
+        const absolute = formatUtcTimestamp(
+          row.summary.status.createdAt,
+          locale,
+        );
+        const relative = formatRelativeTimestamp(
+          row.summary.status.createdAt,
+          locale,
+        );
+        return (
+          <span
+            className="whitespace-nowrap text-xs text-muted-foreground"
+            title={relative ? absolute : undefined}
+          >
+            {relative ?? absolute}
+          </span>
+        );
+      },
     },
     {
       id: 'interaction',
@@ -313,16 +425,24 @@ export function HistoryList({
       id: 'score',
       header: copy.history.columns.score,
       align: 'right',
-      cell: (row) =>
-        row.summary.finalScore !== null ? (
-          <span className="text-base font-semibold tabular-nums text-foreground">
-            {row.summary.finalScore}
-          </span>
+      cell: (row) => {
+        const score =
+          row.summary.finalScore === null
+            ? null
+            : Number(row.summary.finalScore);
+        return score !== null && Number.isFinite(score) ? (
+          <div className="ml-auto w-full max-w-28 space-y-1.5">
+            <span className="block text-base font-semibold tabular-nums text-foreground">
+              {row.summary.finalScore}
+            </span>
+            <ScoreMeter score={score} max={scoreScaleMax} />
+          </div>
         ) : (
           <span className="text-xs font-medium text-muted-foreground">
             {copy.common.noScore}
           </span>
-        ),
+        );
+      },
     },
     {
       id: 'action',
@@ -333,7 +453,7 @@ export function HistoryList({
           asChild
           variant="outline"
           size="sm"
-          className="min-h-11 sm:min-h-11"
+          className="relative z-10 min-h-11 sm:min-h-11"
         >
           <Link href={localeHref(`/app/history/${row.routeSlug}`, locale)}>
             {copy.common.viewResult}
@@ -345,15 +465,32 @@ export function HistoryList({
 
   const renderMobileRow = (row: HistoryRow) => {
     const { summary } = row;
+    const score =
+      summary.finalScore === null ? null : Number(summary.finalScore);
+    const absoluteDate = formatUtcTimestamp(summary.status.createdAt, locale);
+    const relativeDate = formatRelativeTimestamp(
+      summary.status.createdAt,
+      locale,
+    );
     return (
-      <article className={cn(cardVariants(), 'p-4')}>
+      <article
+        className={cn(
+          cardVariants(),
+          'p-4 transition-shadow duration-150 hover:shadow-[var(--shadow-raised)] motion-reduce:transition-none',
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <ActivityBadge activityType={summary.status.activityType}>
               {copy.common.activityNames[summary.status.activityType]}
             </ActivityBadge>
             <h3 className="text-base font-semibold leading-snug text-foreground">
-              {summary.scenarioTitle}
+              <Link
+                href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+                className="rounded-sm underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {summary.scenarioTitle}
+              </Link>
             </h3>
             <p className="text-sm text-muted-foreground">{summary.unitTitle}</p>
           </div>
@@ -361,10 +498,17 @@ export function HistoryList({
             <p className="text-xs font-medium text-muted-foreground">
               {copy.history.columns.score}
             </p>
-            {summary.finalScore !== null ? (
-              <p className="text-lg font-semibold tabular-nums text-foreground">
-                {summary.finalScore}
-              </p>
+            {score !== null && Number.isFinite(score) ? (
+              <>
+                <p className="text-lg font-semibold tabular-nums text-foreground">
+                  {summary.finalScore}
+                </p>
+                <ScoreMeter
+                  score={score}
+                  max={scoreScaleMax}
+                  className="mt-1.5"
+                />
+              </>
             ) : (
               <p className="text-xs font-medium leading-snug break-words text-muted-foreground">
                 {copy.common.noScore}
@@ -373,9 +517,12 @@ export function HistoryList({
           </div>
         </div>
 
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p
+          className="mt-3 text-xs text-muted-foreground"
+          title={relativeDate ? absoluteDate : undefined}
+        >
           <span className="sr-only">{copy.history.columns.date}: </span>
-          {formatUtcTimestamp(summary.status.createdAt, locale)}
+          {relativeDate ?? absoluteDate}
         </p>
 
         <dl className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
@@ -454,18 +601,22 @@ export function HistoryList({
               label: copy.history.totalLabel,
               value: filteredStats.total,
               tone: 'primary',
+              icon: <ListChecks className="size-4" />,
             },
             {
               label: copy.history.scoredLabel,
               value: filteredStats.scored,
+              icon: <Award className="size-4" />,
             },
             {
               label: copy.history.pendingLabel,
               value: filteredStats.pendingOrWithheld,
+              icon: <Clock className="size-4" />,
             },
             {
               label: copy.history.failedOrCancelledLabel,
               value: filteredStats.failedOrCancelled,
+              icon: <AlertTriangle className="size-4" />,
             },
           ]}
         />
@@ -476,6 +627,7 @@ export function HistoryList({
 
       <FilterBar
         locale={locale}
+        className="bg-card/95 lg:sticky lg:top-16 lg:z-20 lg:backdrop-blur-sm"
         search={{
           value: search,
           onChange: setSearch,
@@ -534,7 +686,7 @@ export function HistoryList({
       />
 
       {loadState === 'loading' ? (
-        <LoadingState label={copy.learning.loadingLabel} />
+        <HistoryTableSkeleton label={copy.learning.loadingLabel} />
       ) : loadState === 'error' ? (
         <ErrorState
           title={copy.learning.errorTitle}
@@ -559,6 +711,9 @@ export function HistoryList({
             columns={columns}
             rows={rows}
             getRowKey={(row) => row.routeSlug}
+            getRowClassName={() =>
+              'group relative transition-colors duration-150 motion-reduce:transition-none'
+            }
             caption={copy.history.tableCaption}
             mobileLayout="cards"
             mobileRender={renderMobileRow}
