@@ -81,10 +81,19 @@ export {
   type ProblemCode,
 } from './problem';
 export {
+  ACCOUNT_STATUS_PATCH_SOURCE_ID,
+  PROFILE_PATCH_SOURCE_ID,
   PROFILE_SOURCE_ID,
+  USER_PAGE_SOURCE_ID,
+  accountStatusPatchSchema,
+  profilePatchSchema,
   profileSchema,
+  userPageSchema,
   userSlugSchema,
+  type AccountStatusPatch,
   type Profile,
+  type ProfilePatch,
+  type UserPage,
 } from './profile';
 export {
   AUDIO_FORMAT_SOURCE_ID,

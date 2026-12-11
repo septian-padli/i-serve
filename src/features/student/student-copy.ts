@@ -319,25 +319,41 @@ export interface StudentUiCopy {
     statusLabel: string;
     createdLabel: string;
     updatedLabel: string;
-    editPreviewTitle: string;
-    editPreviewDescription: string;
+    editProfileTitle: string;
+    editProfileDescription: string;
     displayNameField: string;
     displayNameRequired: string;
     displayNameTooShort: string;
-    savePreviewAction: string;
-    resetPreviewAction: string;
-    saveUnavailableFeedback: string;
-    previewOnlyTitle: string;
+    saveProfileAction: string;
+    resetProfileAction: string;
+    profileSavedFeedback: string;
+    profileSaveError: string;
+    staleProfileError: string;
     languageTitle: string;
     languageDescription: string;
     currentLocaleLabel: string;
     englishOption: string;
     indonesianOption: string;
     localePolicyNote: string;
+    localeSavedFeedback: string;
+    localeSaveError: string;
     securityTitle: string;
     securityDescription: string;
     authMethodLabel: string;
     authMethodValue: string;
+    changePasswordTitle: string;
+    changePasswordDescription: string;
+    currentPasswordLabel: string;
+    newPasswordLabel: string;
+    confirmPasswordLabel: string;
+    currentPasswordRequired: string;
+    newPasswordMinLength: string;
+    newPasswordSameAsCurrent: string;
+    confirmPasswordMismatch: string;
+    changePasswordAction: string;
+    passwordChangedFeedback: string;
+    passwordChangeInvalidCurrent: string;
+    passwordChangeError: string;
     passwordResetLabel: string;
     passwordResetUnavailable: string;
     googleLinkLabel: string;
@@ -752,10 +768,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     settings: {
       title: 'Account Settings',
       description:
-        'Inspect your authenticated student profile, switch interface language, and manage your session.',
+        'Update your display name, interface language preference, and account password.',
       noticeTitle: 'Profile updates',
       noticeBody:
-        'Your account profile below comes from your live session. Contact your administrator for changes to your email address or password.',
+        'Your display name, interface language, and password changes are persisted directly to your account.',
       profileTitle: 'Authenticated student profile',
       profileDescription:
         'Authoritative identity fields loaded from your server session.',
@@ -765,32 +781,51 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       statusLabel: 'Account status',
       createdLabel: 'Created at',
       updatedLabel: 'Last updated',
-      editPreviewTitle: 'Preview display name',
-      editPreviewDescription:
-        'Validate a display name locally. This preview does not change your live profile.',
+      editProfileTitle: 'Update display name',
+      editProfileDescription:
+        'Save a new display name for your student account.',
       displayNameField: 'Display name',
       displayNameRequired: 'Display name is required.',
       displayNameTooShort: 'Display name must be at least 2 characters.',
-      savePreviewAction: 'Preview changes',
-      resetPreviewAction: 'Reset',
-      saveUnavailableFeedback:
-        'Your display name was not saved. The live profile is unchanged.',
-      previewOnlyTitle: 'Preview only',
+      saveProfileAction: 'Save name',
+      resetProfileAction: 'Reset',
+      profileSavedFeedback: 'Display name updated.',
+      profileSaveError: 'Unable to update your profile right now.',
+      staleProfileError:
+        'Your profile was updated elsewhere. The latest state has been loaded, please submit again.',
       languageTitle: 'Interface language',
       languageDescription:
-        'Switch UI chrome between English and Indonesian. Hospitality practice content stays in English.',
+        'Switch UI chrome between English and Indonesian and save it as your account preference. Hospitality practice content stays in English.',
       currentLocaleLabel: 'Current interface language',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Your language choice applies to the current session.',
-      securityTitle: 'Security and sign-in methods',
+      localePolicyNote:
+        'Your preferred language is saved to your profile for future sessions.',
+      localeSavedFeedback: 'Language preference saved.',
+      localeSaveError: 'Unable to save language preference.',
+      securityTitle: 'Security and password',
       securityDescription:
-        'Review available authentication capabilities for your student account.',
+        'Change your password or sign out from your current session.',
       authMethodLabel: 'Email and password',
       authMethodValue: 'Active (database-backed Better Auth)',
-      passwordResetLabel: 'Password change / recovery',
+      changePasswordTitle: 'Change password',
+      changePasswordDescription:
+        'Enter your current password to set a new password (minimum 8 characters).',
+      currentPasswordLabel: 'Current password',
+      newPasswordLabel: 'New password',
+      confirmPasswordLabel: 'Confirm new password',
+      currentPasswordRequired: 'Current password is required.',
+      newPasswordMinLength: 'New password must be at least 8 characters.',
+      newPasswordSameAsCurrent:
+        'New password must differ from your current password.',
+      confirmPasswordMismatch: 'Password confirmation does not match.',
+      changePasswordAction: 'Update password',
+      passwordChangedFeedback: 'Password updated successfully.',
+      passwordChangeInvalidCurrent: 'Your current password is incorrect.',
+      passwordChangeError: 'Unable to update password. Please try again.',
+      passwordResetLabel: 'Email password recovery',
       passwordResetUnavailable:
-        'Contact your administrator to reset your password',
+        'Password reset emails are unavailable until email delivery is configured',
       googleLinkLabel: 'Google account linking',
       googleLinkUnavailable: 'Not connected',
       signOutTitle: 'Active session',
@@ -1204,10 +1239,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     settings: {
       title: 'Pengaturan Akun',
       description:
-        'Lihat profil mahasiswa terautentikasi Anda, ganti bahasa antarmuka, dan kelola sesi.',
+        'Perbarui nama tampilan, preferensi bahasa antarmuka, dan kata sandi akun Anda.',
       noticeTitle: 'Pembaruan profil',
       noticeBody:
-        'Profil akun di bawah berasal dari sesi Anda. Hubungi administrator untuk perubahan alamat email atau kata sandi.',
+        'Perubahan nama tampilan, bahasa antarmuka, dan kata sandi disimpan langsung ke akun Anda.',
       profileTitle: 'Profil mahasiswa terautentikasi',
       profileDescription:
         'Identitas otoritatif yang dimuat dari sesi server Anda.',
@@ -1217,32 +1252,52 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       statusLabel: 'Status akun',
       createdLabel: 'Dibuat pada',
       updatedLabel: 'Terakhir diperbarui',
-      editPreviewTitle: 'Pratinjau nama tampilan',
-      editPreviewDescription:
-        'Validasi nama tampilan secara lokal. Pratinjau ini tidak mengubah profil aktif Anda.',
+      editProfileTitle: 'Ubah nama tampilan',
+      editProfileDescription:
+        'Simpan nama tampilan baru untuk akun mahasiswa Anda.',
       displayNameField: 'Nama tampilan',
       displayNameRequired: 'Nama tampilan wajib diisi.',
       displayNameTooShort: 'Nama tampilan minimal 2 karakter.',
-      savePreviewAction: 'Pratinjau perubahan',
-      resetPreviewAction: 'Atur ulang',
-      saveUnavailableFeedback:
-        'Nama tampilan tidak disimpan. Profil aktif tidak berubah.',
-      previewOnlyTitle: 'Hanya pratinjau',
+      saveProfileAction: 'Simpan nama',
+      resetProfileAction: 'Atur ulang',
+      profileSavedFeedback: 'Nama tampilan diperbarui.',
+      profileSaveError: 'Tidak dapat memperbarui profil saat ini.',
+      staleProfileError:
+        'Profil Anda berubah di tempat lain. Data terbaru telah dimuat, silakan simpan ulang.',
       languageTitle: 'Bahasa antarmuka',
       languageDescription:
-        'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia. Konten latihan perhotelan tetap berbahasa Inggris.',
+        'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia serta simpan ke profil akun. Konten latihan perhotelan tetap berbahasa Inggris.',
       currentLocaleLabel: 'Bahasa antarmuka aktif',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Pilihan bahasa Anda berlaku untuk sesi ini.',
-      securityTitle: 'Keamanan dan metode masuk',
+      localePolicyNote:
+        'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
+      localeSavedFeedback: 'Preferensi bahasa disimpan.',
+      localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
+      securityTitle: 'Keamanan dan kata sandi',
       securityDescription:
-        'Tinjau kapabilitas autentikasi yang tersedia untuk akun mahasiswa Anda.',
+        'Ubah kata sandi akun atau akhiri sesi login Anda saat ini.',
       authMethodLabel: 'Email dan kata sandi',
       authMethodValue: 'Aktif (Better Auth berbasis basis data)',
-      passwordResetLabel: 'Ubah / pulihkan kata sandi',
+      changePasswordTitle: 'Ubah kata sandi',
+      changePasswordDescription:
+        'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
+      currentPasswordLabel: 'Kata sandi saat ini',
+      newPasswordLabel: 'Kata sandi baru',
+      confirmPasswordLabel: 'Konfirmasi kata sandi baru',
+      currentPasswordRequired: 'Kata sandi saat ini wajib diisi.',
+      newPasswordMinLength: 'Kata sandi baru minimal 8 karakter.',
+      newPasswordSameAsCurrent:
+        'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+      confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      changePasswordAction: 'Perbarui kata sandi',
+      passwordChangedFeedback: 'Kata sandi berhasil diperbarui.',
+      passwordChangeInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',
+      passwordChangeError:
+        'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
+      passwordResetLabel: 'Pemulihan kata sandi via email',
       passwordResetUnavailable:
-        'Hubungi administrator untuk mengatur ulang kata sandi',
+        'Email reset kata sandi belum tersedia sebelum layanan email dikonfigurasi',
       googleLinkLabel: 'Tautan akun Google',
       googleLinkUnavailable: 'Belum terhubung',
       signOutTitle: 'Sesi aktif',
