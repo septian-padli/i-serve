@@ -213,6 +213,11 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page
       .getByRole('textbox', { name: 'Communicative meaning and purpose' })
       .fill('Confirm a reservation and clarify guest needs.');
+    await page.getByRole('textbox', { name: 'Fact key' }).fill('restaurant');
+    await page
+      .getByRole('textbox', { name: 'Value' })
+      .fill('The Horizon Dining Room');
+    await page.getByRole('button', { name: 'Add fact' }).click();
     await page
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Save draft' })
