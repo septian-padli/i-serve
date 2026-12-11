@@ -1,38 +1,75 @@
 @import 'tailwindcss';
 
 :root {
+  /*
+   * Editorial palette (finalized landing art direction, ADR-036).
+   * Single authoritative definition; landing.css consumes these values.
+   * Activity families are decorative environments, never status colours.
+   */
+  --paper: #faf4e9;
+  --paper-deep: #f2e7d6;
+  --paper-white: #fffdf8;
+  --ink: #211730;
+  --ink-soft: #443a52;
+  --ink-muted: #5c5169;
+  --brand-fuchsia: #a800b7;
+  --brand-fuchsia-deep: #8a0194;
+  --brand-fuchsia-wash: #fbe6f3;
+  --brand-cobalt: #193cb8;
+  --brand-cobalt-wash: #e5ecfb;
+  --activity-lavender: #e9dcfb;
+  --activity-lavender-soft: #f4ecfe;
+  --activity-lavender-ink: #3b2364;
+  --activity-mint: #dcf2e6;
+  --activity-mint-soft: #edf9f2;
+  --activity-mint-ink: #14503f;
+  --activity-peach: #ffe3c2;
+  --activity-peach-soft: #fff0dc;
+  --activity-peach-ink: #5c340f;
+  --night: #16101f;
+  --night-raised: #221830;
+  --night-ink: #f8f2e8;
+  --night-muted: #c7bad8;
+  --night-line: rgba(248, 242, 232, 0.16);
+  --line: rgba(33, 23, 48, 0.14);
+  --line-strong: rgba(33, 23, 48, 0.34);
+  --editorial-band-radius: clamp(2rem, 4.6vw, 4.5rem);
+  --editorial-shadow-soft: 0 22px 60px -30px rgba(33, 23, 48, 0.35);
+  --editorial-shadow-float: 0 30px 80px -40px rgba(33, 23, 48, 0.5);
+  --radius-band: var(--editorial-band-radius);
+  --shadow-soft: var(--editorial-shadow-soft);
+  --shadow-float: var(--editorial-shadow-float);
+
   color-scheme: light;
 
-  /* Surfaces and text (Zinc base, light mode only per DESIGN.md) */
-  --background: var(--color-zinc-50);
-  --foreground: var(--color-zinc-950);
-  --card: #ffffff;
-  --card-foreground: var(--color-zinc-950);
-  --popover: #ffffff;
-  --popover-foreground: var(--color-zinc-950);
+  /* Shared semantic roles use the finalized editorial foundation. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-white);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-white);
+  --popover-foreground: var(--ink);
 
-  /* Primary brand (Fuchsia 700 / 800 / 50) */
-  --primary: var(--color-fuchsia-700);
+  --primary: var(--brand-fuchsia);
   --primary-foreground: #ffffff;
-  --primary-hover: var(--color-fuchsia-800);
-  --primary-subtle: var(--color-fuchsia-50);
+  --primary-hover: var(--brand-fuchsia-deep);
+  --primary-subtle: var(--brand-fuchsia-wash);
 
-  /* Secondary brand (Blue 900 / 950 / 50) */
-  --secondary: var(--color-blue-900);
+  --secondary: var(--brand-cobalt);
   --secondary-foreground: #ffffff;
-  --secondary-hover: var(--color-blue-950);
-  --secondary-subtle: var(--color-blue-50);
+  --secondary-hover: #142f8f;
+  --secondary-subtle: var(--brand-cobalt-wash);
 
   /* Neutral and accent surfaces */
-  --muted: var(--color-zinc-100);
-  --muted-foreground: var(--color-zinc-600);
-  --accent: var(--color-fuchsia-100);
-  --accent-foreground: var(--color-fuchsia-800);
+  --muted: var(--paper-deep);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--brand-fuchsia-wash);
+  --accent-foreground: var(--brand-fuchsia-deep);
 
   /* Borders and focus ring: --input uses zinc-500 (4.83:1 on white) for WCAG 1.4.11 3:1 control contrast */
-  --border: var(--color-zinc-200);
+  --border: var(--line);
   --input: var(--color-zinc-500);
-  --ring: var(--color-fuchsia-700);
+  --ring: var(--brand-fuchsia);
 
   /* Semantic status tokens (paired foregrounds verified >= 4.5:1) */
   --destructive: var(--color-red-600);
@@ -57,12 +94,12 @@
   --info-subtle-foreground: var(--color-blue-700);
 
   /* Lecturer sidebar tokens */
-  --sidebar: #ffffff;
-  --sidebar-foreground: var(--color-zinc-950);
-  --sidebar-accent: var(--color-fuchsia-100);
-  --sidebar-accent-foreground: var(--color-fuchsia-800);
-  --sidebar-border: var(--color-zinc-200);
-  --sidebar-ring: var(--color-fuchsia-700);
+  --sidebar: var(--paper-white);
+  --sidebar-foreground: var(--ink);
+  --sidebar-accent: var(--brand-fuchsia-wash);
+  --sidebar-accent-foreground: var(--brand-fuchsia-deep);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand-fuchsia);
 
   /* Base radius (8px per DESIGN.md) */
   --radius: 0.5rem;
@@ -72,6 +109,44 @@
   --font-sans:
     'DM Sans Variable', 'DM Sans', ui-sans-serif, system-ui, -apple-system,
     sans-serif;
+  /* Routes opt into the self-hosted display face without a global font request. */
+  --font-display: var(
+    --editorial-display-font,
+    Georgia,
+    'Times New Roman',
+    serif
+  );
+
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-paper-white: var(--paper-white);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-brand-fuchsia: var(--brand-fuchsia);
+  --color-brand-fuchsia-deep: var(--brand-fuchsia-deep);
+  --color-brand-fuchsia-wash: var(--brand-fuchsia-wash);
+  --color-brand-cobalt: var(--brand-cobalt);
+  --color-brand-cobalt-wash: var(--brand-cobalt-wash);
+  --color-activity-lavender: var(--activity-lavender);
+  --color-activity-lavender-soft: var(--activity-lavender-soft);
+  --color-activity-lavender-ink: var(--activity-lavender-ink);
+  --color-activity-mint: var(--activity-mint);
+  --color-activity-mint-soft: var(--activity-mint-soft);
+  --color-activity-mint-ink: var(--activity-mint-ink);
+  --color-activity-peach: var(--activity-peach);
+  --color-activity-peach-soft: var(--activity-peach-soft);
+  --color-activity-peach-ink: var(--activity-peach-ink);
+  --color-night: var(--night);
+  --color-night-raised: var(--night-raised);
+  --color-night-ink: var(--night-ink);
+  --color-night-muted: var(--night-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --radius-editorial-band: var(--editorial-band-radius);
+  --shadow-editorial-soft: var(--editorial-shadow-soft);
+  --shadow-editorial-float: var(--editorial-shadow-float);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

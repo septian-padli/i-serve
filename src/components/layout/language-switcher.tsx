@@ -1,12 +1,22 @@
 'use client';
 
 import Link from 'next/link';
+import { Globe } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy, UI_LOCALES } from '@/lib/ui/i18n';
 import type { LocaleSwitchProps, UiLocale } from '@/lib/ui/types';
 
 export interface LanguageSwitcherProps extends LocaleSwitchProps {
   className?: string;
+  variant?: 'segmented' | 'dropdown';
 }
 
 export function LanguageSwitcher({
@@ -14,6 +24,7 @@ export function LanguageSwitcher({
   onLocaleChange,
   localeHrefBuilder,
   className,
+  variant = 'segmented',
 }: LanguageSwitcherProps) {
   const copy = getUiCopy(locale);
 
@@ -21,6 +32,30 @@ export function LanguageSwitcher({
     en: { short: copy.locale.english, full: 'English' },
     id: { short: copy.locale.indonesian, full: 'Bahasa Indonesia' },
   };
+
+  if (variant === 'dropdown') {
+    return (
+      <Select
+        value={locale}
+        onValueChange={onLocaleChange}
+        disabled={!onLocaleChange}
+      >
+        <SelectTrigger aria-label={copy.locale.label} className={className}>
+          <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
+          <SelectValue>{locale.toUpperCase()}</SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end">
+          <SelectGroup>
+            {UI_LOCALES.map((itemLocale) => (
+              <SelectItem key={itemLocale} value={itemLocale}>
+                {labels[itemLocale].full}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    );
+  }
 
   return (
     <div

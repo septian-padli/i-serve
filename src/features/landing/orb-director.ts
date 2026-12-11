@@ -4,54 +4,46 @@ export type OrbVoiceState =
 export interface QualityProfile {
   readonly isMobile: boolean;
   readonly maxDpr: number;
-  readonly sphereSegments: number;
+  readonly coreSegments: number;
   readonly particleCount: number;
-  readonly haloSegments: number;
+  readonly echoSegments: number;
 }
 
+/**
+ * Per-orb rendering state. One director instance owns one section-local orb;
+ * nothing here tracks page scroll, viewport position or pointer input.
+ */
 export interface OrbDirectorState {
-  /** Normalized full-page scroll progress (0..1) updated by ScrollTrigger. */
-  scrollProgress: number;
-  /** Active scene index (0..7) mapped from scroll position. */
-  sceneIndex: number;
-  /** Smooth 0 (light) to 1 (dark) environment polarity mix. */
+  /** Environment mix: 0 = light paper, 1 = night. Both orb sections are dark. */
   darkMix: number;
-  /** Target spatial anchor X in camera space. */
-  targetX: number;
-  /** Target spatial anchor Y in camera space. */
-  targetY: number;
-  /** Target scale multiplier driven by scroll narrative. */
-  targetScale: number;
-  /** Target camera Z depth for zoom-in / pull-back moments. */
-  targetCameraZ: number;
-  /** Opacity/intensity factor (1.0 = focal centerpiece, 0.35 = ambient). */
+  /** Opacity/intensity factor for the orb visual. */
   focusDim: number;
-  /** Current voice state from either scroll chapter or interactive preview. */
+  /** Voice state from the section's own controls, or idle. */
   voiceState: OrbVoiceState;
-  /** Optional explicit override from Scene 03 interactive controls. */
-  overrideVoiceState: OrbVoiceState | null;
-  /** Normalized pointer offset (-1..1). */
+  /** Container-local pointer position (-1..1); zero for ambient orbs. */
   pointerX: number;
   pointerY: number;
-  /** True when user pauses persistent nonessential motion or tab is hidden. */
+  /** Damped pointer influence (0..1); zero when the cursor leaves. */
+  pointerStrength: number;
+  /** Increments on each click so the renderer can start a bounded ripple. */
+  clickSerial: number;
+  /** True when the user pauses motion, the orb is offscreen, or the tab hides. */
   isPaused: boolean;
 }
 
-export function createOrbDirector(): OrbDirectorState {
+export function createOrbDirector(
+  overrides: Partial<OrbDirectorState> = {},
+): OrbDirectorState {
   return {
-    scrollProgress: 0,
-    sceneIndex: 0,
     darkMix: 0,
-    targetX: 1.95,
-    targetY: 0.05,
-    targetScale: 0.9,
-    targetCameraZ: 5.5,
-    focusDim: 1.0,
+    focusDim: 1,
     voiceState: 'idle',
-    overrideVoiceState: null,
     pointerX: 0,
     pointerY: 0,
+    pointerStrength: 0,
+    clickSerial: 0,
     isPaused: false,
+    ...overrides,
   };
 }
 
@@ -59,27 +51,27 @@ export function resolveQualityProfile(viewportWidth: number): QualityProfile {
   if (viewportWidth < 640) {
     return {
       isMobile: true,
-      maxDpr: 1.2,
-      sphereSegments: 28,
-      particleCount: 160,
-      haloSegments: 48,
+      maxDpr: 1.15,
+      coreSegments: 36,
+      particleCount: 140,
+      echoSegments: 80,
     };
   }
   if (viewportWidth < 1024) {
     return {
       isMobile: false,
-      maxDpr: 1.35,
-      sphereSegments: 36,
-      particleCount: 300,
-      haloSegments: 64,
+      maxDpr: 1.3,
+      coreSegments: 46,
+      particleCount: 280,
+      echoSegments: 110,
     };
   }
   return {
     isMobile: false,
     maxDpr: 1.5,
-    sphereSegments: 44,
-    particleCount: 440,
-    haloSegments: 80,
+    coreSegments: 80,
+    particleCount: 520,
+    echoSegments: 150,
   };
 }
 

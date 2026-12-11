@@ -4,6 +4,8 @@ import {
   History,
   House,
   LayoutDashboard,
+  Mic,
+  Route,
   Settings,
   Users,
 } from 'lucide-react';
@@ -30,5 +32,9 @@ export function NavIcon({ name, className }: NavIconProps) {
       return <Users className={className} aria-hidden="true" />;
     case 'chart-no-axes-combined':
       return <ChartNoAxesCombined className={className} aria-hidden="true" />;
+    case 'mic':
+      return <Mic className={className} aria-hidden="true" />;
+    case 'route':
+      return <Route className={className} aria-hidden="true" />;
   }
 }

@@ -129,9 +129,16 @@ export function isNavItemActive(
   if (item.disabled) {
     return false;
   }
-  const cleanPath = pathname.split(/[?#]/)[0] || '/';
-  if (item.matchExact) {
-    return cleanPath === item.href;
+  const hashIndex = pathname.indexOf('#');
+  const hashPart = hashIndex >= 0 ? pathname.slice(hashIndex) : '';
+  const base =
+    (hashIndex >= 0 ? pathname.slice(0, hashIndex) : pathname) || '/';
+  if (hashPart) {
+    return item.matchExact
+      ? hashPart === item.href
+      : base === item.href || base.startsWith(`${item.href}/`);
   }
-  return cleanPath === item.href || cleanPath.startsWith(`${item.href}/`);
+  return item.matchExact
+    ? base === item.href
+    : base === item.href || base.startsWith(`${item.href}/`);
 }
