@@ -220,7 +220,7 @@ Reuse and customise local shadcn/ui primitives. Their behaviour and accessibilit
 
 ### 7.1 One unified component system
 
-The application has ONE shared component system (ADR-039). Every surface composes the same primitives; the landing is expressive and functional surfaces are restrained, but neither declares a second visual system. There is no pill landing identity versus 8px functional identity; that historical split (ADR-037/ADR-038 restrictions) is superseded. Reuse and customise the shadcn/ui-based primitives in `src/components/`; their behaviour and accessibility are the starting point, not their default appearance.
+The application has ONE shared component system (ADR-041). Every surface composes the same primitives; the landing is expressive and functional surfaces are restrained, but neither declares a second visual system. There is no pill landing identity versus 8px functional identity; that historical split (ADR-037/ADR-038 restrictions) is superseded. Reuse and customise the shadcn/ui-based primitives in `src/components/`; their behaviour and accessibility are the starting point, not their default appearance.
 
 ### 7.2 Default control geometry
 
@@ -280,7 +280,7 @@ The landing composes the same primitives at ENERGY 3 with editorial bands, overs
 
 ## 8. Layout, spacing, shape and elevation
 
-**One geometry system, expressed with surface-appropriate intensity.** Pill controls, 12px inputs, 16px cards and 24px feature panels are the shared defaults everywhere (ADR-039); the landing adds editorial bands, ambient shadows and night environments on top. Functional surfaces apply the same geometry at lower decorative density. There is no separate 8px functional control radius.
+**One geometry system, expressed with surface-appropriate intensity.** Pill controls, 12px inputs, 16px cards and 24px feature panels are the shared defaults everywhere (ADR-041); the landing adds editorial bands, ambient shadows and night environments on top. Functional surfaces apply the same geometry at lower decorative density. There is no separate 8px functional control radius.
 
 | Token group | Shared contract | Landing expression |
 |---|---|---|
@@ -619,7 +619,7 @@ Design review success is not implementation success. Verify real route/auth beha
 | Display type | APPROVED: Fraunces is the shared display role, self-hosted from `src/app/fonts/`; DM Sans remains the interface/body typeface. |
 | Visual language | APPROVED: warm paper, pastel activity fields, flat 2D artwork and scoped landing night scenes; expression intensity varies by surface. |
 | Activity differentiation | APPROVED: lavender/mint/peach activity families with icon and label on every surface. |
-| Components | APPROVED: one unified component system (ADR-039): shared pill controls, 12px inputs, 16px cards, 24px feature panels; shape and size independent; activity colours never encode status. Implemented in `src/components/`; landing, Student Dashboard and Authentication migrated. |
+| Components | APPROVED: one unified component system (ADR-041): shared pill controls, 12px inputs, 16px cards, 24px feature panels; shape and size independent; activity colours never encode status. Implemented in `src/components/`; landing, Student Dashboard and Authentication migrated. |
 | Navigation | INHERITED: Student top nav / mobile bottom nav; Lecturer sidebar and drawer. |
 | Authentication | INHERITED functionality and security; warm minimal editorial split-screen implemented through `AuthShell`; light only. |
 | Motion and orb | APPROVED/INHERITED: landing 3D orb and GSAP storytelling; application MOTION 1 state-only; 2D practice visuals; ADR-033 isolation retained. |
@@ -648,7 +648,7 @@ This table preserves design-relevant dependencies; it does not reopen decisions 
 
 ADR-036 finalized the current landing as the authoritative reference; ADR-037 briefly narrowed it to a landing-only exception. **ADR-038 finalizes the landing identity as the application-wide art direction:** one editorial token foundation, Fraunces as the shared display role and DM Sans as the interface/body face, with expression intensity varying by surface. The landing remains implemented and preserved. ADR-033's dependency isolation, ADR-035's section-local placement and the recorded no-pause-button baseline remain; reduced motion, automatic offscreen/hidden-tab pause and WebGL fallback remain required.
 
-ADR-039 supersedes the pill-landing versus 8px-functional split: pill controls, 12px inputs, 16px cards and 24px feature panels are the defaults on every surface, and activity identity is lavender/mint/peach everywhere. The Student Dashboard `/app` and the Authentication shell are migrated to the shared primitives and rendered-verified. Practice surfaces and Lecturer inherit the shared primitives mechanically; their compositions are not redesigned and no route-level verification beyond smoke checks is claimed. No new academic or functional requirement is created by this visual contract.
+ADR-041 supersedes the pill-landing versus 8px-functional split: pill controls, 12px inputs, 16px cards and 24px feature panels are the defaults on every surface, and activity identity is lavender/mint/peach everywhere. The Student Dashboard `/app` and the Authentication shell are migrated to the shared primitives and rendered-verified. Practice surfaces and Lecturer inherit the shared primitives mechanically; their compositions are not redesigned and no route-level verification beyond smoke checks is claimed. No new academic or functional requirement is created by this visual contract.
 
 ## 24. Current implementation vs intended appearance
 

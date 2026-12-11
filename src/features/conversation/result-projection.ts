@@ -2,7 +2,10 @@ import {
   and,
   asc,
   eq,
+  activityAnswers,
   activityConfigurationVersions,
+  activityQuestions,
+  activitySessionQuestions,
   aiConfigurationVersions,
   aiUsageRecords,
   assessmentDimensionResults,
@@ -15,12 +18,20 @@ import {
   scenarioVersions,
   scenarios,
   speechAssessments,
+  spokenActivityConfigurations,
+  vocabItemAttempts,
+  vocabReferences,
+  vocabSessionItems,
 } from '../../infrastructure/database/client';
 import {
   resultDetailSchema,
   wordMetricSchema,
+  type AnswerSubmission,
   type ResultDetail,
   type ResultProvenance,
+  type SpeechEvidenceView,
+  type VocabAttempt,
+  type VocabItemStatus,
 } from '../../contracts/dto';
 import { z } from 'zod';
 import type { DomainFailure } from './policy-gate';
@@ -59,6 +70,8 @@ export async function getOwnResult(
       sessionId: practiceSessions.id,
       slug: practiceSessions.slug,
       activityType: practiceSessions.activityType,
+      activityConfigurationVersionId:
+        practiceSessions.activityConfigurationVersionId,
       interactionStatus: practiceSessions.interactionStatus,
       endReason: practiceSessions.endReason,
       stateRevision: practiceSessions.stateRevision,
@@ -124,13 +137,18 @@ export async function getOwnResult(
     };
   }
 
-  if (header.activityType !== 'conversation') {
+  if (
+    header.activityType !== 'conversation' &&
+    header.activityType !== 'activity' &&
+    header.activityType !== 'vocab_focus'
+  ) {
     return {
       ok: false,
       failure: {
         status: 409,
         code: 'INVALID_TRANSITION',
-        detail: 'Result endpoint currently supports conversation sessions',
+        detail:
+          'Result endpoint supports conversation, activity, and vocab_focus sessions',
       },
     };
   }
@@ -171,22 +189,334 @@ export async function getOwnResult(
         .orderBy(asc(rubricCriteria.position))
     : [];
 
-  const speechRows = await db
-    .select({
-      segmentNo: speechAssessments.segmentNo,
-      status: speechAssessments.status,
-      locale: speechAssessments.locale,
-      accuracyScore: speechAssessments.accuracyScore,
-      fluencyScore: speechAssessments.fluencyScore,
-      completenessScore: speechAssessments.completenessScore,
-      prosodyScore: speechAssessments.prosodyScore,
-      pronunciationScore: speechAssessments.pronunciationScore,
-      metricsDetails: speechAssessments.metricsDetails,
-      assessedAt: speechAssessments.assessedAt,
-    })
-    .from(speechAssessments)
-    .where(eq(speechAssessments.conversationSessionId, header.sessionId))
-    .orderBy(asc(speechAssessments.segmentNo));
+  let speechMetrics: ResultDetail['speechMetrics'] = [];
+  let activityQuestionsProjected: ResultDetail['activityQuestions'] = [];
+  let vocabItemsProjected: ResultDetail['vocabItems'] = [];
+
+  if (header.activityType === 'conversation') {
+    const speechRows = await db
+      .select({
+        segmentNo: speechAssessments.segmentNo,
+        status: speechAssessments.status,
+        locale: speechAssessments.locale,
+        accuracyScore: speechAssessments.accuracyScore,
+        fluencyScore: speechAssessments.fluencyScore,
+        completenessScore: speechAssessments.completenessScore,
+        prosodyScore: speechAssessments.prosodyScore,
+        pronunciationScore: speechAssessments.pronunciationScore,
+        metricsDetails: speechAssessments.metricsDetails,
+        assessedAt: speechAssessments.assessedAt,
+      })
+      .from(speechAssessments)
+      .where(eq(speechAssessments.conversationSessionId, header.sessionId))
+      .orderBy(asc(speechAssessments.segmentNo));
+
+    speechMetrics = speechRows.map((row) => ({
+      source: {
+        kind: 'conversation' as const,
+        segmentNo: row.segmentNo,
+      },
+      status: row.status as SpeechEvidenceView['status'],
+      metrics:
+        row.status === 'technical_failed'
+          ? null
+          : {
+              accuracyScore: row.accuracyScore,
+              fluencyScore: row.fluencyScore,
+              completenessScore: row.completenessScore,
+              prosodyScore: row.prosodyScore,
+              pronunciationScore: row.pronunciationScore,
+              words: extractWordsFromMetricsDetails(row.metricsDetails),
+            },
+      locale: row.locale,
+      assessedAt: row.assessedAt.toISOString(),
+    }));
+  } else if (header.activityType === 'activity') {
+    const [spokenConfig] = await db
+      .select({
+        showQuestionText: spokenActivityConfigurations.showQuestionText,
+      })
+      .from(spokenActivityConfigurations)
+      .where(
+        eq(
+          spokenActivityConfigurations.configurationVersionId,
+          header.activityConfigurationVersionId,
+        ),
+      )
+      .limit(1);
+    const revealText = spokenConfig?.showQuestionText === true;
+
+    const slotRows = await db
+      .select({
+        slotId: activitySessionQuestions.id,
+        position: activitySessionQuestions.position,
+        questionText: activityQuestions.questionText,
+      })
+      .from(activitySessionQuestions)
+      .innerJoin(
+        activityQuestions,
+        eq(activityQuestions.id, activitySessionQuestions.questionId),
+      )
+      .where(eq(activitySessionQuestions.sessionId, header.sessionId))
+      .orderBy(asc(activitySessionQuestions.position));
+
+    const answerRows = await db
+      .select({
+        answer: activityAnswers,
+        position: activitySessionQuestions.position,
+      })
+      .from(activityAnswers)
+      .innerJoin(
+        activitySessionQuestions,
+        eq(activitySessionQuestions.id, activityAnswers.sessionQuestionId),
+      )
+      .where(eq(activitySessionQuestions.sessionId, header.sessionId))
+      .orderBy(
+        asc(activitySessionQuestions.position),
+        asc(activityAnswers.submissionNo),
+      );
+
+    const bySlot = new Map<
+      string,
+      Array<typeof activityAnswers.$inferSelect>
+    >();
+    for (const row of answerRows) {
+      const list = bySlot.get(row.answer.sessionQuestionId) ?? [];
+      list.push(row.answer);
+      bySlot.set(row.answer.sessionQuestionId, list);
+    }
+
+    activityQuestionsProjected = slotRows.map((slot) => {
+      const submissions = bySlot.get(slot.slotId) ?? [];
+      const accepted = submissions.find((s) => s.status === 'accepted');
+      return {
+        position: slot.position,
+        questionText: revealText ? slot.questionText : null,
+        acceptedSubmissionNo: accepted ? accepted.submissionNo : null,
+        submissions: submissions.map((sub) => ({
+          submissionNo: sub.submissionNo,
+          position: slot.position,
+          status: sub.status as AnswerSubmission['status'],
+          acceptedAt: sub.acceptedAt ? sub.acceptedAt.toISOString() : null,
+          failureCode: sub.failureCode,
+          stateRevision: String(header.stateRevision),
+        })),
+      };
+    });
+
+    const answerSpeechRows = await db
+      .select({
+        position: activitySessionQuestions.position,
+        submissionNo: activityAnswers.submissionNo,
+        segmentNo: speechAssessments.segmentNo,
+        status: speechAssessments.status,
+        locale: speechAssessments.locale,
+        accuracyScore: speechAssessments.accuracyScore,
+        fluencyScore: speechAssessments.fluencyScore,
+        completenessScore: speechAssessments.completenessScore,
+        prosodyScore: speechAssessments.prosodyScore,
+        pronunciationScore: speechAssessments.pronunciationScore,
+        metricsDetails: speechAssessments.metricsDetails,
+        assessedAt: speechAssessments.assessedAt,
+      })
+      .from(speechAssessments)
+      .innerJoin(
+        activityAnswers,
+        eq(activityAnswers.id, speechAssessments.activityAnswerId),
+      )
+      .innerJoin(
+        activitySessionQuestions,
+        eq(activitySessionQuestions.id, activityAnswers.sessionQuestionId),
+      )
+      .where(eq(activitySessionQuestions.sessionId, header.sessionId))
+      .orderBy(
+        asc(activitySessionQuestions.position),
+        asc(speechAssessments.segmentNo),
+      );
+
+    speechMetrics = answerSpeechRows.map((row) => ({
+      source: {
+        kind: 'activity_answer' as const,
+        position: row.position,
+        submissionNo: row.submissionNo,
+        segmentNo: row.segmentNo,
+      },
+      status: row.status as SpeechEvidenceView['status'],
+      metrics:
+        row.status === 'technical_failed'
+          ? null
+          : {
+              accuracyScore: row.accuracyScore,
+              fluencyScore: row.fluencyScore,
+              completenessScore: row.completenessScore,
+              prosodyScore: row.prosodyScore,
+              pronunciationScore: row.pronunciationScore,
+              words: extractWordsFromMetricsDetails(row.metricsDetails),
+            },
+      locale: row.locale,
+      assessedAt: row.assessedAt.toISOString(),
+    }));
+  } else if (header.activityType === 'vocab_focus') {
+    const itemRows = await db
+      .select({
+        itemId: vocabSessionItems.id,
+        position: vocabSessionItems.position,
+        status: vocabSessionItems.status,
+        selectedAttemptId: vocabSessionItems.selectedAttemptId,
+        referenceText: vocabReferences.referenceText,
+        textKind: vocabReferences.textKind,
+      })
+      .from(vocabSessionItems)
+      .innerJoin(
+        vocabReferences,
+        eq(vocabReferences.id, vocabSessionItems.referenceId),
+      )
+      .where(eq(vocabSessionItems.sessionId, header.sessionId))
+      .orderBy(asc(vocabSessionItems.position));
+
+    const attemptRows = await db
+      .select({
+        attempt: vocabItemAttempts,
+        position: vocabSessionItems.position,
+      })
+      .from(vocabItemAttempts)
+      .innerJoin(
+        vocabSessionItems,
+        eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+      )
+      .where(eq(vocabSessionItems.sessionId, header.sessionId))
+      .orderBy(
+        asc(vocabSessionItems.position),
+        asc(vocabItemAttempts.submissionNo),
+      );
+
+    const vocabSpeechRows = await db
+      .select({
+        vocabAttemptId: speechAssessments.vocabAttemptId,
+        position: vocabSessionItems.position,
+        submissionNo: vocabItemAttempts.submissionNo,
+        segmentNo: speechAssessments.segmentNo,
+        status: speechAssessments.status,
+        locale: speechAssessments.locale,
+        accuracyScore: speechAssessments.accuracyScore,
+        fluencyScore: speechAssessments.fluencyScore,
+        completenessScore: speechAssessments.completenessScore,
+        prosodyScore: speechAssessments.prosodyScore,
+        pronunciationScore: speechAssessments.pronunciationScore,
+        metricsDetails: speechAssessments.metricsDetails,
+        assessedAt: speechAssessments.assessedAt,
+      })
+      .from(speechAssessments)
+      .innerJoin(
+        vocabItemAttempts,
+        eq(vocabItemAttempts.id, speechAssessments.vocabAttemptId),
+      )
+      .innerJoin(
+        vocabSessionItems,
+        eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+      )
+      .where(eq(vocabSessionItems.sessionId, header.sessionId))
+      .orderBy(
+        asc(vocabSessionItems.position),
+        asc(vocabItemAttempts.submissionNo),
+        asc(speechAssessments.segmentNo),
+      );
+
+    const speechByAttemptId = new Map<
+      string,
+      (typeof vocabSpeechRows)[number]
+    >();
+    for (const sRow of vocabSpeechRows) {
+      if (sRow.vocabAttemptId && !speechByAttemptId.has(sRow.vocabAttemptId)) {
+        speechByAttemptId.set(sRow.vocabAttemptId, sRow);
+      }
+    }
+
+    const attemptsByItem = new Map<
+      string,
+      Array<typeof vocabItemAttempts.$inferSelect>
+    >();
+    for (const row of attemptRows) {
+      const list = attemptsByItem.get(row.attempt.itemId) ?? [];
+      list.push(row.attempt);
+      attemptsByItem.set(row.attempt.itemId, list);
+    }
+
+    vocabItemsProjected = itemRows.map((slot) => {
+      const attempts = attemptsByItem.get(slot.itemId) ?? [];
+      const selectedAttempt = slot.selectedAttemptId
+        ? attempts.find((a) => a.id === slot.selectedAttemptId)
+        : undefined;
+      return {
+        position: slot.position,
+        referenceText: slot.referenceText,
+        textKind: slot.textKind as 'word' | 'phrase' | 'sentence',
+        status: slot.status as VocabItemStatus,
+        selectedSubmissionNo: selectedAttempt
+          ? selectedAttempt.submissionNo
+          : null,
+        attempts: attempts.map((attempt) => {
+          const isPending =
+            attempt.status === 'pending' || attempt.status === 'processing';
+          const speechRow = speechByAttemptId.get(attempt.id);
+          return {
+            position: slot.position,
+            submissionNo: attempt.submissionNo,
+            academicAttemptNo: attempt.academicAttemptNo,
+            status: attempt.status as VocabAttempt['status'],
+            itemScore: attempt.status === 'assessed' ? attempt.itemScore : null,
+            meetsThreshold:
+              attempt.status === 'assessed' ? attempt.meetsThreshold : null,
+            feedback: attempt.feedback,
+            metrics:
+              speechRow && speechRow.status !== 'technical_failed'
+                ? {
+                    accuracyScore: speechRow.accuracyScore,
+                    fluencyScore: speechRow.fluencyScore,
+                    completenessScore: speechRow.completenessScore,
+                    prosodyScore: speechRow.prosodyScore,
+                    pronunciationScore: speechRow.pronunciationScore,
+                    words: extractWordsFromMetricsDetails(
+                      speechRow.metricsDetails,
+                    ),
+                  }
+                : null,
+            stateRevision: String(header.stateRevision),
+            assessedAt: isPending
+              ? null
+              : (
+                  attempt.assessedAt ??
+                  attempt.updatedAt ??
+                  attempt.submittedAt
+                ).toISOString(),
+          };
+        }),
+      };
+    });
+
+    speechMetrics = vocabSpeechRows.map((row) => ({
+      source: {
+        kind: 'vocab_attempt' as const,
+        position: row.position,
+        submissionNo: row.submissionNo,
+        segmentNo: row.segmentNo,
+      },
+      status: row.status as SpeechEvidenceView['status'],
+      metrics:
+        row.status === 'technical_failed'
+          ? null
+          : {
+              accuracyScore: row.accuracyScore,
+              fluencyScore: row.fluencyScore,
+              completenessScore: row.completenessScore,
+              prosodyScore: row.prosodyScore,
+              pronunciationScore: row.pronunciationScore,
+              words: extractWordsFromMetricsDetails(row.metricsDetails),
+            },
+      locale: row.locale,
+      assessedAt: row.assessedAt.toISOString(),
+    }));
+  }
 
   const usageRows = await db
     .select({
@@ -289,28 +619,9 @@ export async function getOwnResult(
       rubricVersionId: header.pinnedRubricVersionId,
     },
     assessment,
-    speechMetrics: speechRows.map((row) => ({
-      source: {
-        kind: 'conversation' as const,
-        segmentNo: row.segmentNo,
-      },
-      status: row.status,
-      metrics:
-        row.status === 'technical_failed'
-          ? null
-          : {
-              accuracyScore: row.accuracyScore,
-              fluencyScore: row.fluencyScore,
-              completenessScore: row.completenessScore,
-              prosodyScore: row.prosodyScore,
-              pronunciationScore: row.pronunciationScore,
-              words: extractWordsFromMetricsDetails(row.metricsDetails),
-            },
-      locale: row.locale,
-      assessedAt: row.assessedAt.toISOString(),
-    })),
-    activityQuestions: [],
-    vocabItems: [],
+    speechMetrics,
+    activityQuestions: activityQuestionsProjected,
+    vocabItems: vocabItemsProjected,
     provenance,
   });
 

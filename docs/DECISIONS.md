@@ -15,24 +15,28 @@ Record material decisions, their rationale and consequences without duplicating 
 ## 2. Accepted Baseline
 
 ### ADR-001 — Project identity and scope (`INTERNAL`)
+
 - **Decision:** Use `i-serve` as the project/repository codename. The official product name remains TBD. Build a responsive, bilingual research-supporting English for Hospitality web application, not a general-purpose LMS or restaurant operations system.
 - **Rationale:** Maintain a clear technical identity and focus on the agreed learning workflows without prematurely fixing the public brand.
 - **Consequences:** Keep the six-module scope and approved academic boundaries; new product capabilities require scope review. Codename is not an approved public brand.
 - **References:** [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md), [REQUIREMENTS.md](REQUIREMENTS.md), [sitemap.yaml](sitemap.yaml).
 
 ### ADR-002 — Documentation-first development (`INTERNAL`)
+
 - **Decision:** Establish product, design and technical baselines before application initialization. Maintain English repository artifacts and use Indonesian for team/agent discussion and reports.
 - **Rationale:** Give two developers and coding agents consistent, concise context before shared implementation work.
 - **Consequences:** Documentation is incremental, not a requirement to resolve every future detail before development. No framework initialization or dependency installation is authorized by this record.
 - **References:** [README.md](../README.md), [AGENTS.md](../AGENTS.md), [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ### ADR-003 — Documentation structure and ownership (`INTERNAL`)
+
 - **Decision:** Maintain the original fourteen primary documentation files plus `docs/DEPLOYMENT.md` (fifteen total). Integrate workflow/dataflow and security/privacy into the existing specifications rather than creating separate documents.
 - **Rationale:** Adapt the documentation discipline of Mereqkit without duplicating its larger multi-service specification structure.
 - **Consequences:** System workflows and authorization belong in `ARCHITECTURE.md`; AI/session workflows and provider privacy in `AI_ARCHITECTURE.md`; retention and integrity in `DATABASE.md`; verification in `TEST_STRATEGY.md`; operational security, backup and recovery in `DEPLOYMENT.md`. Update document indexes to reflect the new file.
 - **References:** [README.md](../README.md), [AGENTS.md](../AGENTS.md), [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md); project lead documentation decision, 2026-12-08.
 
 ### ADR-004 — Full-stack Next.js direction (`INTERNAL`)
+
 - **Decision:** Use Next.js as the primary full-stack framework in a single application with distinct Student and Lecturer route areas.
 - **Rationale:** Keep the initial system manageable for a two-developer team; the earlier Go/React split is no longer the binding baseline.
 - **Consequences:** Supporting architecture, runtime and language details, database, authentication, AI services, background processing and package versions remain open. This does not prohibit justified supporting services after approval.
@@ -40,6 +44,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** Supporting architecture, language/runtime, package manager, database, authentication, AI provider and background-processing decisions have been partially resolved by ADR-018–023. Refer to ADR-026 for the selected testing approach and quality gates. Next.js remains the accepted application framework. Exact dependency versions and applicable compatibility checks remain `OPEN`.
 
 ### ADR-005 — Self-hosted infrastructure direction (`INTERNAL`)
+
 - **Decision:** Use a self-hosted VPS as the planning baseline, with authorized access to client-owned service accounts as required by the existing agreement.
 - **Rationale:** Align technical planning with the agreed operational and handover arrangements.
 - **Consequences:** VPS sizing, provider, deployment topology, security controls and verified operational procedures remain to be specified; no infrastructure is claimed to be provisioned by this decision.
@@ -47,6 +52,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-024 establishes the single-VPS, Docker Compose, Cloudflare DNS and Cloudflare R2 infrastructure baseline. VPS provider and sizing, ingress configuration, operational procedures and applicable verification remain `OPEN`.
 
 ### ADR-006 — Roles and account access (`INTERNAL`)
+
 - **Decision:** Maintain exactly two product roles: Student and Lecturer. Student self-registration activates the account; initial Lecturer provisioning is restricted and subsequent Lecturer onboarding is by authorized invitation. Lecturers monitor all Students within the pilot scope.
 - **Rationale:** Support straightforward student onboarding and authorized research monitoring while preventing public privilege escalation.
 - **Consequences:** Enforce role, account-status and resource authorization server-side. Students access only their own results and statistics. Auth library, verification, linking, invitation lifecycle and exact status transitions remain open.
@@ -54,24 +60,28 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** Better Auth has been selected through ADR-022. The existing Student and Lecturer roles remain unchanged. Account verification, linking, invitation lifecycle and exact account-status transitions remain `OPEN`.
 
 ### ADR-007 — Learning content hierarchy (`INTERNAL`)
+
 - **Decision:** Model Unit → one or more Scenarios → optional Conversation, Activity and Vocab Focus. Use Draft/Published readiness checks and support rich text, images, tables and external media links. Students freely choose available published activities. Initially implement/test two researcher-selected units or scenarios.
 - **Rationale:** Match the approved learning scope while allowing additional content without redesigning the application.
 - **Consequences:** No compulsory learning order or fabricated content. Initial content selection and exact asset/versioning implementation remain open; publication requires valid configured content.
 - **References:** [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) §§6–7; [REQUIREMENTS.md](REQUIREMENTS.md) M02, BR-001, O-01/O-12.
 
 ### ADR-008 — Independent assessment and research traceability (`INTERNAL`)
+
 - **Decision:** Keep results separate by activity. Activity uses five unique eligible bank questions and evaluates after completion; Conversation evaluates after completion; Vocab Focus uses reference-text pronunciation assessment and approved training parameters. Use system-configured rubrics, not a complex rubric builder. Associate historical results with content, rubric, prompt and model versions; distinguish failed/cancelled sessions from scored attempts.
 - **Rationale:** Preserve research integrity and reproducibility without inventing academic rules or adding a general assessment platform.
 - **Consequences:** No combined academic score or silent historical regrading. Final scoring, retry policies, thresholds, examples and evaluation calibration require researcher approval. CSV remains the agreed export format; exact fields are open.
 - **References:** [REQUIREMENTS.md](REQUIREMENTS.md) M03–M06, BR-002–004, O-02–06/O-08.
 
 ### ADR-009 — Audio privacy and approved research data (`INTERNAL`)
+
 - **Decision:** Respect the existing prohibition on permanent student voice recording storage. Limit audio handling to necessary temporary processing; do not enable permanent transcript storage or real participant data processing before applicable approval.
 - **Rationale:** Minimize privacy exposure and protect the research data boundary.
 - **Consequences:** Account for temporary files, provider processing, logs, backups and deletion. Use labeled synthetic fixtures while approvals are missing. Do not infer that any provider, retention duration or consent mechanism is approved.
 - **References:** [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) §9; [REQUIREMENTS.md](REQUIREMENTS.md) BR-006, NFR-005, O-07.
 
 ### ADR-010 — UI component foundation (`INTERNAL`)
+
 - **Decision:** Use standard shadcn/ui with custom design, Tailwind CSS, Lucide React, Motion and selected ElevenLabs UI visual components only. Do not adopt a general-purpose third-party dashboard template or additional component suite as the baseline.
 - **Rationale:** Retain component flexibility and consistent design while limiting unnecessary UI dependencies.
 - **Consequences:** ElevenLabs UI is not a decision to use ElevenLabs AI services, SDK or voice transport. Check library compatibility and licensing before installation. Supporting editor, chart, form and localization libraries are not selected.
@@ -79,30 +89,35 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-021 selects React Hook Form and Tiptap for form management and rich text editing. The existing UI component foundation remains valid. Charting, localization implementation, exact package versions and applicable compatibility checks remain undecided.
 
 ### ADR-011 — Visual language and accessibility (`INTERNAL`)
+
 - **Decision:** Use DM Sans, Fuchsia 700 primary, Blue 900 secondary, Zinc neutrals, light mode only, 8px base radius, subtle elevation, balanced density and default Tailwind type scale (learning body at least 16px at default root size). Use restrained motion with more expressive voice states; target WCAG 2.2 AA, keyboard navigation and reduced motion.
 - **Rationale:** Provide a coherent, accessible academic EdTech experience reflecting the FBSB UNY color direction without claiming official brand assets.
 - **Consequences:** Centralize semantic tokens; supporting shades, spacing and transitions remain design defaults. Actual contrast and accessibility require verification; no compliance claim is made.
 - **References:** [DESIGN.md](DESIGN.md) §§3–6, 10–11.
 
 ### ADR-012 — Shared authentication and role-based routing (`INTERNAL`)
+
 - **Decision:** Use a simple public landing page, shared `/login`, Student `/register`, `/forgot-password`, `/reset-password` and dedicated `/invite`. Redirect authenticated users after login to `/app` (Student) or `/admin` (Lecturer). Keep the same URLs when switching English/Indonesian UI locale; exercise content remains English.
 - **Rationale:** Avoid duplicated authentication and locale-specific route trees while separating role responsibilities.
 - **Consequences:** Route prefixes are not security boundaries. Authentication visual layout, token handling, locale persistence and provider integration remain open.
 - **References:** [DESIGN.md](DESIGN.md) §7; [sitemap.yaml](sitemap.yaml).
 
 ### ADR-013 — Student information architecture (`INTERNAL`)
+
 - **Decision:** Four primary destinations (Home, Learning, History, Settings); nine page types in total. Merge Unit and Scenario detail into one Unit page while retaining the underlying scenario data hierarchy. Use desktop top navigation, mobile bottom navigation and focused AI practice pages. Reuse one Result Detail route for all three activities.
 - **Rationale:** Reduce navigation steps, maintain learning context and avoid unnecessary page duplication.
 - **Consequences:** Scenario slug segments identify practice context without requiring a standalone Student scenario page. Activity-specific result content follows approved assessment data; exact UI and interaction rules are not decided here.
 - **References:** [DESIGN.md](DESIGN.md) §§7–9; [sitemap.yaml](sitemap.yaml) `student`.
 
 ### ADR-014 — Lecturer information architecture (`INTERNAL`)
+
 - **Decision:** Five primary destinations (Dashboard, Learning, Users, Results, Settings); eleven page types in total. Use a collapsible sidebar and top header. Combine Student/Lecturer management in Users with User Detail; use dedicated Unit and Scenario creation routes; consolidate all three activity configurations in one Scenario Management page.
 - **Rationale:** Keep related management responsibilities together without unnecessary navigation or separate configuration routes.
 - **Consequences:** Account operations remain subject to approved permissions. CSV export stays in Results; no separate Analytics, rubric builder or system-administration module is introduced.
 - **References:** [DESIGN.md](DESIGN.md) §§7–9; [sitemap.yaml](sitemap.yaml) `lecturer`.
 
 ### ADR-015 — Slug-based dynamic routes (`INTERNAL`)
+
 - **Decision:** Use slug-based resource identifiers in URLs rather than the earlier ID-based route proposal.
 - **Rationale:** Support readable resource paths, particularly for learning units and scenarios.
 - **Consequences:** Define generation, uniqueness, stability, rename and reserved-segment policies in the data/architecture specifications. User/session slugs must not expose personal or sensitive data. This does not choose database primary keys or replace authorization.
@@ -110,6 +125,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-027 and ADR-028 define the slug generation, uniqueness, pre-publish editability, post-publish immutability and opaque user/session slug policies; implementation verification remains pending.
 
 ### ADR-016 — Embedded learning statistics (`INTERNAL`)
+
 - **Decision:** Integrate statistics into existing pages: personal overall, unit and activity statistics for Students; pilot-wide, Student, unit, scenario and activity statistics for Lecturers. No separate Analytics or Statistics route.
 - **Rationale:** Make learning activity visible in context without expanding the navigation.
 - **Consequences:** Treat specific metrics, duration measurement, aggregation, comparable score groups and eligible attempt definitions as open. Keep scores independent and missing values distinct from zero; specify metrics in Requirements before implementation and obtain applicable academic approval. This decision is not a new contractual commitment.
@@ -117,12 +133,14 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-028 establishes six dedicated persisted aggregate statistics tables with asynchronous `pg-boss` synchronization and idempotent rebuilds. Specific metrics, eligibility, duration measurement and academic comparability remain `OPEN` (O-13).
 
 ### ADR-017 — Git collaboration and agent autonomy (`INTERNAL`)
+
 - **Decision:** Use `main`, `dev` and short-lived `feature/*` or `fix/*` branches with pull requests; track work in GitHub Issues & Projects. Agents may make scoped local edits and run relevant checks; commits, pushes, merges, branch changes and deployment require explicit instruction. Produce formal implementation plans only when requested.
 - **Rationale:** Preserve shared work, limit unnecessary agent context and verification overhead, and maintain reviewable changes.
 - **Consequences:** No unrelated investigation/refactoring or speculative documentation updates. Material technical, scope, cost and security decisions require approval. Report actual verification and blockers; maintain affected documents in the same change where practical.
 - **References:** [AGENTS.md](../AGENTS.md) §§2–12; [README.md](../README.md).
 
 ### ADR-018 — AI Provider Allocation and Independent Activity Pipelines (`INTERNAL`)
+
 - **Decision:** Allocate two vendors across four capabilities: Google Gemini Live (full-duplex Virtual Guest for Conversation only), Google Gemini LLM (contextual rubric evaluation for Conversation/Activity and final feedback only for Vocab Focus), Google Gemini TTS (pre-generated, Lecturer-reviewed Activity question audio and conditional Vocab example audio), and Microsoft Azure Speech Pronunciation Assessment (acoustic pronunciation/fluency evidence across all three activities). Keep the three activity pipelines independent.
 - **Rationale:** Match each provider capability to a focused pedagogical and technical responsibility without per-turn LLM judging in Conversation, per-item LLM feedback in Vocab, or unnecessary Live usage in Activity/Vocab.
 - **Consequences:** Exact Gemini model IDs, Google API platform/tier, SDKs, Azure assessment modes/locale, Activity Azure timing, Vocab audio connection path and academic rubrics remain `OPEN` or `BLOCKED` pending PoC and researcher approval.
@@ -130,6 +148,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / updates:** Partially supersedes the `OPEN` AI-provider entries in ADR-004 and §3.
 
 ### ADR-019 — Realtime Conversation and Evidence Processing (`INTERNAL`)
+
 - **Decision:** Implement AI Conversation with natural full-duplex voice interaction, Student interruption (barge-in), scenario-configurable initiator (AI or Student), a backend WebSocket proxy to Gemini Live, versioned scenario-grounded system prompts, and asynchronous post-session Azure speech evidence and Gemini evaluation. Attempt authorized session resumption where viable; otherwise record interrupted/failed outcomes without false completion.
 - **Rationale:** Support natural hospitality role-play while keeping provider credentials server-side, excluding AI speech from Student pronunciation evidence, and decoupling evaluation from live turn latency.
 - **Consequences:** Transcript visibility/persistence, exact inactivity/maximum-duration limits, objective validation details and incomplete-session assessment policy remain `OPEN`.
@@ -137,6 +156,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / updates:** Supersedes the earlier `OPEN` Conversation voice-mode and transport statements in ADR-004, Requirements M03 and Design §9.
 
 ### ADR-020 — Hybrid Assessment and Deterministic Scoring (`INTERNAL`)
+
 - **Decision:** Treat provider outputs as evidence or rubric judgments rather than authoritative final scores. Validate structured provider outputs in the backend (using Zod per SYS-08) and compute deterministic score calculations, weighting, aggregation, classification and threshold rules in application logic according to researcher-approved formulas. Withhold Conversation overall score and CEFR estimate when required evidence is insufficient (`NE`), and prevent Vocab Focus Gemini feedback from altering calculated scores.
 - **Rationale:** Ensure deterministic score calculation from identical validated scoring inputs and rubric configuration, while preserving traceability of potentially variable AI-generated judgments. Reject invalid provider/client payloads and keep academic scoring rules under backend control.
 - **Consequences:** Technical scoring architecture is confirmed (`BR-005` updated to `INTERNAL`), while supplied Conversation rubric weights/bands, Activity dimensions/weights and Vocab formulas/thresholds/retries remain `BLOCKED` pending researcher approval.
@@ -144,6 +164,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / updates:** Upgrades `BR-005` from `PROPOSED` to `INTERNAL`.
 
 ### ADR-021 — Modular Monolith and Application Technology Stack (`INTERNAL`)
+
 - **Decision:** Structure the application as a single-repository modular monolith using Next.js Full Stack, TypeScript, Bun runtime and Bun package manager, REST with Next.js Route Handlers, Zod validation, Pino structured logging, native Next.js data fetching (TanStack Query when justified), Zustand, React Hook Form and Tiptap.
 - **Rationale:** Keep shared domain logic, type safety and operational footprint manageable for a two-developer team without distributed-service complexity.
 - **Consequences:** Bun is the intended application runtime as well as package manager; do not silently substitute Node.js. Exact package versions, i18n library/locale persistence, email delivery and Bun runtime compatibility require PoC verification.
@@ -152,6 +173,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-029 and ADR-030 establish the contract-first OpenAPI 3.1, JSON Schema Draft 2020-12, Zod validation, RFC 9457 error, hybrid pagination, realtime YAML and polling conventions.
 
 ### ADR-022 — Authentication and Data Persistence Foundation (`INTERNAL`)
+
 - **Decision:** Use self-hosted Better Auth for authentication (email/password and Google OAuth integrated with i-serve role, invitation and account-status rules) and PostgreSQL with Drizzle ORM for authoritative relational persistence.
 - **Rationale:** Provide integrated session/auth primitives and typed SQL/migrations within the modular monolith without adding a separate managed auth server.
 - **Consequences:** Enforce session validity, account status, role and ownership server-side across all HTTP, action and WebSocket boundaries. Physical database schema (`DATABASE.md`), PostgreSQL/Bun/Drizzle exact versions, Better Auth plugin/OAuth configuration and email delivery transport remain `OPEN`.
@@ -160,6 +182,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-027 and ADR-028 select Bun native SQL (`drizzle-orm/bun-sql`), establish the 41-table physical database baseline in `DATABASE.md`, and define Better Auth managed tables plus the application-owned user profile without duplicating identity sources. Exact versions and PoC compatibility remain `OPEN`.
 
 ### ADR-023 — Durable Background Jobs and Realtime Gateway (`INTERNAL`)
+
 - **Decision:** Use `pg-boss` backed by PostgreSQL for durable asynchronous jobs (post-session assessment, TTS preparation, final Vocab feedback and cleanup) and a dedicated `ws` WebSocket gateway in the same repository for long-lived Conversation audio connections. Exclude Redis from the initial stack unless a concrete need is demonstrated and approved.
 - **Rationale:** Isolate long-lived audio WebSockets from standard Next.js request handling and use PostgreSQL for durable job orchestration without operating a separate message broker.
 - **Consequences:** Queue schemas, worker concurrency, WebSocket handshake details and Bun compatibility gates for `pg-boss` and `ws` require PoC verification.
@@ -168,6 +191,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-028 and ADR-030 add `pg-boss` asynchronous aggregate statistics synchronization and the lightweight YAML WebSocket protocol (`docs/contracts/realtime/conversation.yaml`) plus bounded-backoff REST polling. Exact `pg-boss` and `ws` Bun compatibility gates remain `OPEN` pending PoC.
 
 ### ADR-024 — Single-VPS Infrastructure and Cloudflare R2 (`INTERNAL`)
+
 - **Decision:** Deploy isolated staging and production environments alongside local development using Docker Compose on a single VPS with Cloudflare DNS, and use Cloudflare R2 via AWS SDK for JavaScript v3 for persistent learning assets, reviewed TTS audio and encrypted database backups with restore testing.
 - **Rationale:** Keep deployment and client-owned infrastructure predictable for a single-VPS baseline while storing persistent objects and backups off local VPS disk.
 - **Consequences:** Temporary Student audio storage (`SYS-12`; do not assume R2), VPS sizing/provider, backup schedule/RPO/RTO and full `DEPLOYMENT.md` procedures remain `OPEN`. Reverse proxy and Cloudflare mode are resolved by ADR-032.
@@ -176,6 +200,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-032 selects Caddy (container) as ingress and Cloudflare proxied mode; domain/origin-certificate details and rollout procedure remain `OPEN`.
 
 ### ADR-025 — Coding Standards and Engineering Tooling (`INTERNAL`)
+
 - **Decision:** Standardize on ESLint and Prettier, feature-first module organization, Route Handler → Service → Data Access layering (abstractions only when justified), consistent file/symbol/database naming conventions, strict TypeScript with Zod validation at external boundaries, and standardized REST status/error conventions.
 - **Rationale:** Maintain readability, type safety and consistent patterns across two developers and coding agents.
 - **Consequences:** Exact ESLint/Prettier configurations and package versions remain `OPEN` until initialization.
@@ -184,6 +209,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersession note:** ADR-029 establishes the OpenAPI 3.1, JSON Schema Draft 2020-12, direct typed success, RFC 9457 Problem Details, hybrid pagination and API versioning conventions previously marked `OPEN` here.
 
 ### ADR-026 — Risk-Based Testing and Quality Gates (`INTERNAL`)
+
 - **Decision:** Adopt Playwright for browser E2E testing, risk-based coverage without an arbitrary global percentage target, mocked AI providers for routine automated tests, controlled real-provider tests for PoC/smoke/evaluation, and staged quality gates (PR: lint, typecheck, build, unit/integration; staging/release: relevant E2E, regression and applicable release verification).
 - **Rationale:** Focus verification effort on security, assessment correctness, historical integrity, privacy and core user journeys proportionate to a two-developer team.
 - **Consequences:** Unit/integration testing framework (`SYS-26` / `TS-01`), exact tool versions and measurable performance/browser-matrix targets remain `OPEN`; academic validation remains `BLOCKED` by `O-03`/`O-06`. The CI job definitions are now defined locally in `.github/workflows/quality.yml`, with its three third-party actions pinned to verified commit SHAs, while merge protections, approval configuration and remote green on the exact pull-request head and base remain `OPEN` and unobserved.
@@ -191,6 +217,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / updates:** Partially supersedes the `OPEN` testing and CI statements in ADR-004 and §3.
 
 ### ADR-027 — Physical Database Design, Identifiers, and Bun Native SQL (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project-lead-confirmed database baseline (`INTERNAL`). Exact package versions, runtime compatibility and team/academic ratification remain `OPEN`.
 - **Decision:** Adopt PostgreSQL with Drizzle ORM and Bun native SQL (`drizzle-orm/bun-sql`), UUIDv7 for application-owned entity identifiers (managed library IDs follow library compatibility), slug-first external lookups (auto-generated content slugs editable before first publish and immutable thereafter; opaque user/session slugs without PII), shared activity configuration and shared practice sessions with exact-matching subtype tables, hybrid relational storage with selective JSONB, and one application schema (`app`) alongside a separate `pgboss`-managed schema (41-table physical baseline excluding internal `pg-boss` tables).
 - **Rationale:** Keep relational integrity, type-safe Drizzle queries and Bun-native execution unified in one database while decoupling public slugs and library-managed tables from internal primary keys.
@@ -198,6 +225,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DATABASE.md](DATABASE.md) §2 (`DB-01–23`), §10.2; [ARCHITECTURE.md](ARCHITECTURE.md) §§7, 10; ADR-015, ADR-022.
 
 ### ADR-028 — Immutable Versioning, Data Lifecycle, and Persisted Statistics (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project-lead-confirmed database baseline (`INTERNAL`). Academic rules (O-03, O-06, O-13) and retention policies (O-07) remain `OPEN` / `BLOCKED`.
 - **Decision:** Use immutable published content versions and immutable bundled AI configuration/rubric versions pinned by historical sessions; selective hard delete, account deactivation and protected historical references with no archive feature or global soft delete; Better Auth managed authentication tables paired with an application-owned user profile without duplicating identity sources; six dedicated persisted aggregate statistics tables synchronized asynchronously via `pg-boss` with idempotent recomputation, rebuild and reconciliation; temporary-only Student audio; and Cloudflare R2 for persistent approved learning assets.
 - **Rationale:** Preserve historical research integrity, avoid cross-activity score mixing and keep aggregate reads fast without risking silent regrading or permanent voice retention.
@@ -205,6 +233,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DATABASE.md](DATABASE.md) §2 (`DB-11–23`), §§8–10; [REQUIREMENTS.md](REQUIREMENTS.md) O-07, O-12, O-13; ADR-015, ADR-016, ADR-022, ADR-023.
 
 ### ADR-029 — Contract-First Modular API and Validation Conventions (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project-lead-confirmed API baseline (`INTERNAL`), with proposed detailed wire contracts for joint engineering review.
 - **Decision:** Adopt contract-first modular OpenAPI 3.1 (`docs/api-spec.yaml` and `docs/contracts/paths/*.yaml`) with JSON Schema Draft 2020-12 (`docs/contracts/common/*.schema.json` and `docs/contracts/schemas/**/*.schema.json`) as the single canonical payload contract, Zod runtime validation with automated contract consistency gates (not Zod-first or Ajv as an application runtime validator), `/api/v1/*` application REST routes, library-owned `/api/auth/*`, `/api/health` and `/api/health/ready` infrastructure endpoints, direct typed success responses, RFC 9457 `application/problem+json` errors for application HTTP routes, hybrid pagination (offset for management, monitoring and learning catalog; cursor/keyset for Student practice history), slug-first routing with documented UUIDv7 exceptions, explicit authorization/projections, strong ETag preconditions (`If-Match` / `If-None-Match: *`), and persisted scoped idempotency bounded by physical database support. Treat `docs/contracts/generated/openapi.bundle.yaml` as a derived artifact, never the canonical source.
 - **Rationale:** Keep HTTP/payload contracts single-sourced, machine-verifiable and aligned with the physical database before application scaffolding.
@@ -212,6 +241,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [api-spec.yaml](api-spec.yaml), [contracts/README.md](contracts/README.md) (`API-01–08`), [contracts/TOOLING.md](contracts/TOOLING.md), [TEST_STRATEGY.md](TEST_STRATEGY.md); ADR-021, ADR-025.
 
 ### ADR-030 — Realtime Protocol, Async Polling, and Pre-Scaffolding Deferral (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project-lead-confirmed API and delivery baseline (`INTERNAL`).
 - **Decision:** Define the Conversation WebSocket interface via a lightweight structured YAML protocol (`docs/contracts/realtime/conversation.yaml`) paired with reusable JSON Schemas, and use REST polling with bounded exponential backoff for asynchronous assessment and statistics updates. Incrementally update `ADR-002` so application scaffolding may proceed while `docs/AI_EVALUATION.md` and `docs/DEPLOYMENT.md` remain intentionally deferred.
 - **Rationale:** Unblock application scaffolding once core requirements, architecture, database and API contracts are synchronized, without delaying for calibration/operational documents whose inputs remain pending.
@@ -219,6 +249,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [contracts/README.md](contracts/README.md) (`API-06`), [contracts/realtime/conversation.yaml](contracts/realtime/conversation.yaml), [AI_EVALUATION.md](AI_EVALUATION.md), [DEPLOYMENT.md](DEPLOYMENT.md); ADR-002, ADR-023.
 
 ### ADR-031 — Development Authentication Session Baseline (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project lead approval during application foundation implementation.
 - **Context:** O-09 leaves session policy open; the local foundation needs a concrete policy for real database-backed authentication tests.
 - **Decision:** For development only, retain Better Auth 1.7.30 defaults: sessions expire after seven days and become eligible for refresh after twenty-four hours. Disable cookie session caching; validate sessions and application profile role/status against PostgreSQL on protected requests.
@@ -227,6 +258,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §6, [REQUIREMENTS.md](REQUIREMENTS.md) FR-102–106 / O-09; ADR-022.
 
 ### ADR-032 — VPS Ingress Baseline: Caddy Container behind Cloudflare Proxy (`INTERNAL`)
+
 - **Date / owner:** 2026-12-09; project lead confirmation during VPS configuration.
 - **Context:** SYS-20 and SYS-21 were `OPEN` (ARCHITECTURE §9, ADR-024). The single-VPS host must expose only HTTP/HTTPS via a reverse proxy that supports WebSocket upgrade and safe client-IP handling for Better Auth rate limiting.
 - **Decision:** Use **Caddy** as the ingress reverse proxy, run as a Docker Compose service in `/opt/iserve/proxy` on a shared `iserve-proxy` network, binding only `80/tcp` and `443/tcp`. Use **Cloudflare proxied (orange cloud)** DNS mode for public ingress. UFW allows only SSH (custom port), 80 and 443.
@@ -235,14 +267,16 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) §§6, §9, SYS-20–21, SYS-23; [DEPLOYMENT.md](DEPLOYMENT.md); ADR-024.
 
 ### ADR-033 — Scoped Immersive Visual System and 3D Motion for Public Landing Page (`INTERNAL`)
+
 - **Date / owner:** 2026-12-10; user-authorized redesign of `/`, scoped exclusively to `src/features/landing/`.
-- **Context:** `ADR-011` and `DESIGN.md` establish light-mode-only UI for the application. The public landing page (`/`) needed a cinematic, technology-driven product presentation (*From Knowledge to Conversation*) with a procedural 3D Voice Orb and scroll-driven storytelling without altering authenticated or authentication UI.
+- **Context:** `ADR-011` and `DESIGN.md` establish light-mode-only UI for the application. The public landing page (`/`) needed a cinematic, technology-driven product presentation (_From Knowledge to Conversation_) with a procedural 3D Voice Orb and scroll-driven storytelling without altering authenticated or authentication UI.
 - **Decision:** Authorize a landing-page-only visual system (`/` via `src/features/landing/`) featuring scroll-linked light/dark environmental polarity transitions, pinned `gsap@3.15.1` (`ScrollTrigger`), `three@0.187.0`, and `@react-three/fiber@9.8.2` (`@types/three@0.187.0`) for the procedural GLSL Voice Orb, dynamic client loading (`next/dynamic`, `ssr: false`), a procedural CSS/SVG fallback orb, a user pause/resume motion control, and full `prefers-reduced-motion` support. Keep `globals.css`, `PublicShell`, authentication pages, `/app/*`, and `/admin/*` strictly on the light-only design system.
 - **Rationale / alternatives:** Isolating `three`, `@react-three/fiber`, `gsap`, and landing CSS tokens inside `src/features/landing/` delivers an expressive public entry experience and preserves server-rendered hero copy/CTAs while keeping zero 3D/scroll runtime overhead out of Student and Lecturer routes (enforced by `e2e/bundle-boundary.spec.ts`).
 - **Consequences:** Production build/browser checks must verify bundle isolation (`ScrollTrigger` and `ShaderMaterial` absent from Student/Lecturer chunks), WebGL-disabled/reduced-motion fallbacks, and accessible contrast across both light and dark landing scenes. All illustrative Voice Orb and activity previews remain clearly labeled as non-live prototypes without fabricated academic scores.
 - **References:** [DESIGN.md](DESIGN.md) §§1, 2, 7; [ARCHITECTURE.md](ARCHITECTURE.md) §2; `src/features/landing/`, `e2e/landing.spec.ts`, `e2e/bundle-boundary.spec.ts`; partially refines ADR-011 for `/` only.
 
 ### ADR-034 — Experimental Editorial Visual Identity for the Public Landing Page (`INTERNAL`)
+
 - **Date / owner:** 2026-12-10; project-lead approval of the `i-serve-design` visual direction and authorization of direct landing implementation.
 - **Context:** ADR-011 defines a restrained, zinc-first, single-typeface light UI for the application. The public landing page needed a distinctive creative identity for adult hospitality learners: editorial typography, integrated flat illustration, a dominantly warm light/pastel narrative with short dramatic dark scenes, and a genuinely iconic procedural Voice Orb. The previous landing and the FigCraft pilot were technically complete but visually conventional.
 - **Decision:** Adopt **Playful Immersive Learning — Experimental Editorial** as the approved visual baseline in `docs/DESIGN.md` v2.0. For the landing page only: use warm paper and pastel environments, a shorter night chapter, original flat 2D SVG artwork, an additional self-hosted display typeface (**Fraunces Variable**, SIL OFL 1.1) alongside DM Sans, and a redesigned organic energy orb with custom GLSL, a nucleus, echo rings and particles. Develop landing composition and motion directly in `src/features/landing/` rather than through further design-tool production. Keep Artwork free-licensed or original; no paid assets. Keep authentication, Student and Lecturer surfaces light-only and visually unchanged by this decision.
@@ -252,6 +286,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / superseded by:** Partially supersedes ADR-011's fixed Blue 900, zinc-first neutral preference, fixed 8px base radius, restrained-decoration and single-typeface guidance **for the public landing page only**. Refines ADR-033's visual language without removing its technical scope. All other ADRs remain intact.
 
 ### ADR-035 — Section-Local, Low-Motion Voice Orb Placement (`INTERNAL`)
+
 - **Date / owner:** 2026-12-10; project-lead refinement of the experimental editorial landing.
 - **Context:** ADR-033/034 authorized one persistent, viewport-fixed procedural orb whose position, scale, camera and rotation followed scroll chapters and pointer movement. That traveling behaviour proved visually distracting: the orb detached from content, competed with the header and hero, and demanded attention across the whole page.
 - **Decision:** Replace the persistent stage with exactly two independent, section-local orb placements — Chapter 02 (`enter`) and Chapter 08 (`closing`) — each mounted inside a relatively positioned container that scrolls with its section. Remove cross-section translation, scroll-linked position/scale/camera/rotation, parallax, global pointer tracking and global orb state. Chapter 02 state controls affect only its local orb; Chapter 08 uses an independent idle state. Animation intensity is reduced to slow, low-amplitude organic motion. WebGL initializes per local stage as it approaches the viewport, pauses offscreen or when the tab is hidden, and degrades to the same section-local CSS fallback. The hero and all other chapters contain no orb.
@@ -261,6 +296,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / superseded by:** Narrows ADR-033's single persistent orb stage and ADR-034's per-chapter orb choreography for the public landing page only. All other terms of ADR-033 and ADR-034 remain intact.
 
 ### ADR-036 — Finalized Application Visual Foundation from the Implemented Landing (`INTERNAL`)
+
 - **Date / owner:** 2026-12-11; project lead authorizes finalization of the current local landing, not a new redesign.
 - **Context:** The implemented landing differs from historical colour pins and now serves as the visual reference for future application surfaces. Shared foundations must not duplicate a second landing theme.
 - **Decision:** Finalize **Playful Immersive Learning — Experimental Editorial** application-wide: warm paper and editorial ink, implemented fuchsia `#A800B7`, cobalt `#193CB8`, independent lavender/mint/peach activity families, DM Sans interface type and Fraunces display role. `globals.css` owns shared values and semantic Tailwind integration. Landing chapter modules, composition, font declarations, GSAP choreography and WebGL/fallback presentation remain feature-local. Reuse shared Button variants, navigation, brand and language controls through composition.
@@ -270,6 +306,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / superseded by:** Supersedes ADR-011/034's historical palette pins and landing-only shared-token/display-role restriction; supersedes ADR-033–035's user pause-button requirement. Preserves light-only non-landing surfaces, section-local night environments, ADR-035 placement and ADR-033 heavy dependency isolation. Historical entries remain unchanged.
 
 ### ADR-037 — Two-Layer Visual Contract: Preserved Landing, Native Application Tokens (`INTERNAL`)
+
 - **Date / owner:** 2026-12-11; project lead direction resolving the master product brief against ADR-036.
 - **Context:** ADR-036 promoted the implemented landing palette and display role application-wide. The master product brief instead requires non-landing surfaces to use native Tailwind fuchsia-700, blue-900, zinc-50 and white with DM Sans only, while the existing experimental editorial landing must remain visually unchanged. Applying either contract to both scopes would recolour the landing or leave the application on landing-derived tokens.
 - **Decision:** Narrow ADR-036 to a **landing-only exception** and define a separate application contract.
@@ -283,6 +320,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / superseded by:** Narrowly supersedes ADR-036's promotion of the landing palette and display role to non-landing surfaces. ADR-036 remains historical and is not rewritten. ADR-011's non-landing colour/type intent is restored by this record; ADR-034 and ADR-036 remain historical landing records.
 
 ### ADR-038 — Finalized Application Art Direction from the Implemented Landing (`INTERNAL`)
+
 - **Date / owner:** 2026-12-11; project lead finalizes the current landing visual identity as the application-wide art direction.
 - **Context:** ADR-036 promoted the implemented landing palette and display role application-wide; ADR-037 then narrowed that to a landing-only exception with a second non-landing palette and single-typeface contract. The final creative direction is one identity for every surface, with expression varying by surface rather than tokens. Authentication, Student, Practice and Lecturer have not been redesigned.
 - **Decision:** Finalize **Playful Immersive Learning — Experimental Editorial** as the application art direction, using the implemented landing `/` as the visual reference.
@@ -296,37 +334,25 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DESIGN.md](DESIGN.md) §§0–10, 13, 19–24; [ASSET_REGISTER.md](ASSET_REGISTER.md); [CODING_STANDARDS.md](CODING_STANDARDS.md); `src/app/globals.css`, `src/app/fonts/`, `src/components/`, `src/features/landing/`; ADR-033, ADR-035, ADR-036, ADR-037.
 - **Supersedes / superseded by:** Supersedes ADR-037's landing-only palette/type separation and `.application-surface` token fork; supersedes ADR-036's historical shared-token/display-role restriction. Retains ADR-033 dependency isolation, ADR-035 orb placement, ADR-036's no-pause-button baseline and ADR-037's implementation-status honesty (non-landing compositions not migrated). Historical entries remain unchanged.
 
-### ADR-040 — Dashboard Summary Consistency and Removal of Synthetic Notices (`INTERNAL`)
-- **Date / owner:** 2026-12-11; project lead direction during dashboard UI refinement.
-- **Context:** In the Student and Lecturer dashboards, the metric tiles nested inside the tinted Activity statistics cards inherited the page background and visually merged with the activity panel, while the Overall session summary tiles used the raised card surface. The repeated "Synthetic data / Synthetic learning preview" notices also crowded the dashboard area even though prototype fixtures remain metadata-labelled in code.
-- **Decision:** Render Activity statistics inner tiles on the raised card surface (`bg-card`) so they match the Overall session summary cards. Remove the `DemoNotice` synthetic disclosure from the Student shell and the Lecturer dashboard; keep fixture metadata and code-level synthetic labelling unchanged.
-- **Rationale / alternatives:** A consistent card surface makes the two summary sections read as one system, and removing the repeated notice reduces visual noise. Restyling the activity panel instead of its tiles was rejected because the activity tint is intentional environment identity; keeping the notice on every dashboard page was rejected as repetitive.
-- **Consequences:** The disclosure is no longer visible on dashboard surfaces, so reviewers must rely on fixture metadata and documentation to identify synthetic data; this is an accepted presentation trade-off, not an academic or data change. The Playwright UI refinement contract no longer asserts the synthetic notice and keeps the focused-practice simulation notice assertion. No table, API contract, role or academic rule changes.
-- **References:** `src/features/dashboard/dashboard-shared.tsx`, `src/components/layout/student-shell.tsx`, `src/features/dashboard/lecturer-dashboard.tsx`, `e2e/ui-refinement.spec.ts`; ADR-038, ADR-039.
-- **Supersedes / superseded by:** None.
+### ADR-039 — PostgreSQL-Backed Atomic Single-Use WebSocket Connection Tickets (`INTERNAL`)
 
-## 3. Open Decisions and Synchronization
+- **Date / owner:** 2026-12-11; team decision for cross-process M03 Conversation deployment (`app` <-> `realtime`).
+- **Context:** `POST /api/v1/sessions/{sessionSlug}/conversation/ticket` runs in the Next.js `app` container, while the WebSocket `hello` handshake is validated by the separate `realtime` container (`CON-01`, `SYS-10`). Redis is excluded initially (ADR-023). An `InMemoryTicketStore` cannot be shared across containers.
+- **Decision:** Persist short-lived single-use connection ticket metadata in PostgreSQL table `app.realtime_connection_tickets` (42nd application table, `drizzle/0005_realtime_connection_tickets.sql`), storing only SHA-256 `token_hash` (never raw ticket tokens), bound `session_id`, `session_slug`, `student_id`, `auth_session_id`, `origin`, `expires_at`, `consumed_at`, and `revoked_at`. `PostgresTicketStore.consume` executes an atomic `UPDATE ... WHERE consumed_at IS NULL AND revoked_at IS NULL AND expires_at > $now RETURNING ...`.
+- **Rationale / alternatives:** Reuses PostgreSQL without introducing Redis (ADR-023) and guarantees single-use atomic consumption under concurrent handshake attempts across separate `app` and `realtime` containers.
+- **Consequences:** Adds one operational table (`app.realtime_connection_tickets`) and reviewed migration `0005`. `InMemoryTicketStore` remains exported for isolated unit tests.
+- **References:** [DATABASE.md](DATABASE.md), [ticket-service.ts](../src/features/conversation/ticket-service.ts), [0005_realtime_connection_tickets.sql](../drizzle/0005_realtime_connection_tickets.sql).
 
-Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
+### ADR-040 — Shared-Volume Local Temporary Evidence Store for Single-VPS Runtime (`INTERNAL`)
 
-| Area | Status | Owner / dependency |
-|---|---|---|
-| Official product name and final brand assets | OPEN | Project lead / team; client confirmation where applicable |
-| Exact package/runtime versions, Bun SQL PoC compatibility, i18n library, email delivery and unit/integration test runner | OPEN | Team; PoC and initialization (core stack and driver partially superseded by ADR-021–029) |
-| Exact Gemini models/SDKs, Azure assessment modes/locale, Activity Azure timing and Vocab audio path | OPEN | Team + researcher; PoC and evaluation (core providers superseded by ADR-018–019) |
-| Initial content, scoring rubrics, thresholds, retry rules and feedback language | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12) |
-| Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields | OPEN | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12) |
-| Authentication final composition/implementation, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN | Team + researcher where academic rules apply (O-09, O-13) |
-| VPS sizing/provider, domain + origin-certificate procedure and backup/recovery targets (`DEPLOYMENT.md`) | OPEN | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details) |
+- **Date / owner:** 2026-12-11; team decision resolving `SYS-12` for single-VPS `--profile full` deployment (`realtime` <-> `worker`).
+- **Context:** The dedicated `realtime` WebSocket gateway captures Student-only 16 kHz PCM audio segments and transient conversation timelines, which the separate `pg-boss` `worker` container must read after session completion and purge immediately in a `finally` block (plus orphan sweeping). On a single-VPS Docker Compose topology (ADR-021, ADR-032), an in-memory store cannot bridge `realtime` and `worker`.
+- **Decision:** Implement `LocalFileEvidenceStore` (`TEMPORARY_EVIDENCE_DIR`, mounted via Docker named volume `tmp_evidence` at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` only, excluded from `app` and database backups) as the single-VPS `TemporaryEvidenceStore` implementation. Validate `sessionId` strictly against `[A-Za-z0-9_-]{1,128}`, store bounded PCM chunks and JSON metadata/timeline per session, enforce TTL expiration, and remove the session directory recursively on assessment completion, cancellation, or orphan sweep.
+- **Rationale / alternatives:** Avoids external object-storage latency and credential dependency for transient 15-minute buffers during single-VPS staging/pilot while strictly isolating temporary audio from PostgreSQL backups and logs. Multi-node horizontal scaling remains outside baseline scope and would require switching `TemporaryEvidenceStore` to a private temporary R2 bucket prefix.
+- **Consequences:** `realtime` and `worker` must co-reside on the same Docker host sharing `tmp_evidence`. Database backups and R2 learning-asset buckets never touch this volume.
+- **References:** [ARCHITECTURE.md](ARCHITECTURE.md) (`SYS-12`), [DEPLOYMENT.md](DEPLOYMENT.md), [local-file-evidence-store.ts](../src/infrastructure/evidence/local-file-evidence-store.ts), [compose.yaml](../deploy/staging/compose.yaml).
 
-ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
-
-## 4. Future Decision Entry Template
-
-Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
-
-```markdown
-### ADR-039 — One Unified Component Design System (`INTERNAL`)
+### ADR-041 — One Unified Component Design System (`INTERNAL`)
 - **Date / owner:** 2026-12-11; engineering team implementing the ADR-038 identity as one shared component system.
 - **Context:** ADR-036/ADR-038 promoted the landing palette, Fraunces display role and activity families application-wide, but the component layer still carried two identities: pill `editorial` button variants and pill activity labels on the landing, and 8px rectangular buttons/badges with generic variants on functional surfaces. `docs/DESIGN.md` encoded that split (pill landing controls, 8px functional controls). Cards, headers, badges and form controls each had parallel implementations.
 - **Decision:** Adopt one component design system derived from the implemented landing, with surface expression carried by composition and density, not by alternative component geometry.
@@ -342,7 +368,38 @@ Use the next stable ADR ID; do not reuse or silently rewrite a superseded decisi
 - **References:** [DESIGN.md](DESIGN.md) §§1, 3–4, 7–8, 23–24; [CODING_STANDARDS.md](CODING_STANDARDS.md); `src/app/globals.css`; `src/components/ui/`, `src/components/patterns/`, `src/components/layout/`; `src/features/landing/`, `src/features/dashboard/`; ADR-036, ADR-037, ADR-038.
 - **Supersedes / superseded by:** Supersedes the conflicting restrictions of ADR-037 (8px non-landing controls, 12–16px cards as a separate functional scale) and ADR-038's pending component migration. Both records remain historical and are not rewritten. ADR-038's palette, display role, activity families and CSS ownership remain in force.
 
+### ADR-042 — Dashboard Summary Consistency and Removal of Synthetic Notices (`INTERNAL`)
+- **Date / owner:** 2026-12-11; project lead direction during dashboard UI refinement.
+- **Context:** In the Student and Lecturer dashboards, the metric tiles nested inside the tinted Activity statistics cards inherited the page background and visually merged with the activity panel, while the Overall session summary tiles used the raised card surface. The repeated "Synthetic data / Synthetic learning preview" notices also crowded the dashboard area even though prototype fixtures remain metadata-labelled in code.
+- **Decision:** Render Activity statistics inner tiles on the raised card surface (`bg-card`) so they match the Overall session summary cards. Remove the `DemoNotice` synthetic disclosure from the Student shell and the Lecturer dashboard; keep fixture metadata and code-level synthetic labelling unchanged.
+- **Rationale / alternatives:** A consistent card surface makes the two summary sections read as one system, and removing the repeated notice reduces visual noise. Restyling the activity panel instead of its tiles was rejected because the activity tint is intentional environment identity; keeping the notice on every dashboard page was rejected as repetitive.
+- **Consequences:** The disclosure is no longer visible on dashboard surfaces, so reviewers must rely on fixture metadata and documentation to identify synthetic data; this is an accepted presentation trade-off, not an academic or data change. The Playwright UI refinement contract no longer asserts the synthetic notice and keeps the focused-practice simulation notice assertion. No table, API contract, role or academic rule changes.
+- **References:** `src/features/dashboard/dashboard-shared.tsx`, `src/components/layout/student-shell.tsx`, `src/features/dashboard/lecturer-dashboard.tsx`, `e2e/ui-refinement.spec.ts`; ADR-038, ADR-041.
+- **Supersedes / superseded by:** None.
+
+## 3. Open Decisions and Synchronization
+
+Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
+
+| Area                                                                                                                                                       | Status         | Owner / dependency                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| Official product name and final brand assets                                                                                                               | OPEN           | Project lead / team; client confirmation where applicable                                |
+| Exact package/runtime versions, Bun SQL PoC compatibility, i18n library, email delivery and unit/integration test runner                                   | OPEN           | Team; PoC and initialization (core stack and driver partially superseded by ADR-021–029) |
+| Exact Gemini models/SDKs, Azure assessment modes/locale, Activity Azure timing and Vocab audio path                                                        | OPEN           | Team + researcher; PoC and evaluation (core providers superseded by ADR-018–019)         |
+| Initial content, scoring rubrics, thresholds, retry rules and feedback language                                                                            | OPEN / BLOCKED | Researcher; approved content and calibration evidence (O-01–03, O-05–06, O-12)           |
+| Transcript display/persistence, session limits, temporary audio storage, audio codecs/limits, consent, retention and export fields                         | OPEN           | Researcher + team; research/privacy requirements (O-04, O-07–08, SYS-12)                 |
+| Authentication final composition/implementation, Better Auth generated wire contract, slug implementation verification and embedded statistics definitions | OPEN           | Team + researcher where academic rules apply (O-09, O-13)                                |
+| VPS sizing/provider, domain + origin-certificate procedure and backup/recovery targets (`DEPLOYMENT.md`)                                                   | OPEN           | Team; workload and infrastructure evaluation (O-10–11, SYS-21 details)                   |
+
+ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
+
+## 4. Future Decision Entry Template
+
+Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
+
+```markdown
 ### ADR-NNN — Decision title (`STATUS`)
+
 - **Date / owner:** YYYY-MM-DD; decision authority and approval evidence.
 - **Context:** Problem, constraints and relevant requirement IDs.
 - **Decision:** Selected approach.

@@ -1,16 +1,16 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
+import type { ResultDetail } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
-import {
-  toResultDetail,
-  toSessionSummary,
-  usePrototype,
-} from '@/features/prototype';
+import { ApiProblemError, m03Client } from '@/features/conversation/api-client';
 import {
   EmptyState,
+  ErrorState,
+  LoadingState,
   MetricGrid,
   PageHeader,
   SectionCard,
@@ -24,9 +24,6 @@ import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
-  findOwnResult,
-  findOwnSession,
-  findPublishedUnit,
   interactionStatusBadgeKind,
 } from './student-helpers';
 
@@ -42,23 +39,148 @@ const VOCAB_STATUS_BADGE_KIND: Record<VocabStatus, StatusBadgeKind> = {
   skipped: 'unavailable',
 };
 
-export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
+export function ResultDetailView({
+  sessionSlug,
+  initialDetail,
+}: {
+  sessionSlug: string;
+  initialDetail?: ResultDetail | null;
+}) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state } = usePrototype();
 
-  const session = findOwnSession(
-    state.sessions,
-    state.activeUserSlug,
-    sessionSlug,
+  const [detail, setDetail] = React.useState<ResultDetail | null>(
+    initialDetail ?? null,
   );
-  const result = findOwnResult(
-    state.results,
-    state.activeUserSlug,
-    sessionSlug,
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'not_found' | 'error'
+  >(
+    initialDetail === undefined
+      ? 'loading'
+      : initialDetail === null
+        ? 'not_found'
+        : 'ready',
   );
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
-  if (!session) {
+  React.useEffect(() => {
+    if (initialDetail !== undefined) return;
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+    async function load() {
+      setLoadState('loading');
+      try {
+        const fetched = await m03Client.getResult(sessionSlug);
+        if (cancelled) return;
+        setDetail(fetched);
+        setLoadState('ready');
+
+        const isPending =
+          fetched.session.status.interactionStatus === 'finished' &&
+          (fetched.assessment === null ||
+            fetched.assessment.status === 'pending' ||
+            fetched.assessment.status === 'processing');
+
+        if (isPending) {
+          const schedulePoll = (delayMs: number) => {
+            pollTimer = setTimeout(async () => {
+              if (cancelled) return;
+              try {
+                const { data: status } =
+                  await m03Client.getSessionStatus(sessionSlug);
+                if (cancelled) return;
+                if (
+                  status.assessmentStatus === 'completed' ||
+                  status.assessmentStatus === 'withheld' ||
+                  status.assessmentStatus === 'failed'
+                ) {
+                  const updated = await m03Client.getResult(sessionSlug);
+                  if (!cancelled) setDetail(updated);
+                  return;
+                }
+                if (status.pollAfterMs !== null) {
+                  schedulePoll(status.pollAfterMs);
+                }
+              } catch {
+                schedulePoll(2000);
+              }
+            }, delayMs);
+          };
+          schedulePoll(fetched.session.status.pollAfterMs ?? 1200);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setDetail(null);
+          setLoadState('not_found');
+        } else {
+          setLoadState('error');
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+      if (pollTimer !== null) clearTimeout(pollTimer);
+    };
+  }, [sessionSlug, reloadNonce, initialDetail]);
+
+  if (loadState === 'loading') {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={copy.resultDetail.titleFallback}
+          breadcrumbs={[
+            { label: copy.nav.home, href: localeHref('/app', locale) },
+            {
+              label: copy.nav.history,
+              href: localeHref('/app/history', locale),
+            },
+            { label: sessionSlug },
+          ]}
+          backLink={{
+            label: copy.common.backToHistory,
+            href: localeHref('/app/history', locale),
+          }}
+        />
+        <LoadingState label={copy.learning.loadingLabel} />
+      </div>
+    );
+  }
+
+  if (loadState === 'error') {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={copy.resultDetail.titleFallback}
+          breadcrumbs={[
+            { label: copy.nav.home, href: localeHref('/app', locale) },
+            {
+              label: copy.nav.history,
+              href: localeHref('/app/history', locale),
+            },
+            { label: sessionSlug },
+          ]}
+          backLink={{
+            label: copy.common.backToHistory,
+            href: localeHref('/app/history', locale),
+          }}
+        />
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      </div>
+    );
+  }
+
+  if (loadState === 'not_found' || !detail) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -91,10 +213,8 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
     );
   }
 
-  const detail = result ? toResultDetail(result) : null;
-  const summary = detail ? detail.session : toSessionSummary(session);
-  const assessment = detail?.assessment ?? null;
-  const publishedUnit = findPublishedUnit(state.units, summary.unitSlug);
+  const summary = detail.session;
+  const assessment = detail.assessment;
 
   const assessmentStatus =
     assessment?.status ?? summary.status.assessmentStatus;
@@ -144,15 +264,13 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
           </div>
         }
         actions={
-          publishedUnit ? (
-            <Button asChild variant="outline" size="sm">
-              <Link
-                href={localeHref(`/app/learning/${publishedUnit.slug}`, locale)}
-              >
-                {copy.resultDetail.openUnitAction}
-              </Link>
-            </Button>
-          ) : undefined
+          <Button asChild variant="outline" size="sm">
+            <Link
+              href={localeHref(`/app/learning/${summary.unitSlug}`, locale)}
+            >
+              {copy.resultDetail.openUnitAction}
+            </Link>
+          </Button>
         }
       />
 
@@ -343,7 +461,56 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
         )}
       </SectionCard>
 
-      {detail && detail.activityQuestions.length > 0 ? (
+      {detail.speechMetrics.length > 0 ? (
+        <SectionCard
+          title={locale === 'id' ? 'Bukti analisis ucapan' : 'Speech evidence'}
+        >
+          <ul className="space-y-4">
+            {detail.speechMetrics.map((speech, idx) => (
+              <li
+                key={`${speech.source.kind}-${idx}`}
+                className="rounded-lg border border-border p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                  <Badge variant="outline">{speech.status}</Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {speech.locale}
+                  </span>
+                </div>
+                {speech.metrics ? (
+                  <MetricGrid
+                    columns={4}
+                    items={[
+                      {
+                        label: locale === 'id' ? 'Akurasi' : 'Accuracy',
+                        value: speech.metrics.accuracyScore,
+                        emptyValueLabel: '-',
+                      },
+                      {
+                        label: locale === 'id' ? 'Kelancaran' : 'Fluency',
+                        value: speech.metrics.fluencyScore,
+                        emptyValueLabel: '-',
+                      },
+                      {
+                        label: locale === 'id' ? 'Kelengkapan' : 'Completeness',
+                        value: speech.metrics.completenessScore,
+                        emptyValueLabel: '-',
+                      },
+                      {
+                        label: locale === 'id' ? 'Pelafalan' : 'Pronunciation',
+                        value: speech.metrics.pronunciationScore,
+                        emptyValueLabel: '-',
+                      },
+                    ]}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      ) : null}
+
+      {detail.activityQuestions.length > 0 ? (
         <SectionCard title={copy.resultDetail.questionsTitle}>
           <ol className="divide-y divide-border">
             {detail.activityQuestions.map((slot) => (
@@ -377,7 +544,7 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
         </SectionCard>
       ) : null}
 
-      {detail && detail.vocabItems.length > 0 ? (
+      {detail.vocabItems.length > 0 ? (
         <SectionCard title={copy.resultDetail.vocabTitle}>
           <ol className="divide-y divide-border">
             {detail.vocabItems.map((item) => (
@@ -408,56 +575,54 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
         </SectionCard>
       ) : null}
 
-      {detail ? (
-        <SectionCard title={copy.resultDetail.versionsTitle}>
-          <dl className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.unitVersionLabel}
-                </dt>
-                <dd className="text-sm font-semibold tabular-nums text-foreground">
-                  v{detail.versions.unitVersion}
-                </dd>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.scenarioVersionLabel}
-                </dt>
-                <dd className="text-sm font-semibold tabular-nums text-foreground">
-                  v{detail.versions.scenarioVersion}
-                </dd>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.configVersionLabel}
-                </dt>
-                <dd className="text-sm font-semibold tabular-nums text-foreground">
-                  v{detail.versions.configurationVersion}
-                </dd>
-              </div>
+      <SectionCard title={copy.resultDetail.versionsTitle}>
+        <dl className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium text-muted-foreground">
+                {copy.resultDetail.unitVersionLabel}
+              </dt>
+              <dd className="text-sm font-semibold tabular-nums text-foreground">
+                v{detail.versions.unitVersion}
+              </dd>
             </div>
-            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
-              <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.rubricPinLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-foreground">
-                  {detail.versions.rubricVersionId}
-                </dd>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.aiPinLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-foreground">
-                  {detail.versions.aiConfigurationVersionId}
-                </dd>
-              </div>
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium text-muted-foreground">
+                {copy.resultDetail.scenarioVersionLabel}
+              </dt>
+              <dd className="text-sm font-semibold tabular-nums text-foreground">
+                v{detail.versions.scenarioVersion}
+              </dd>
             </div>
-          </dl>
-        </SectionCard>
-      ) : null}
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium text-muted-foreground">
+                {copy.resultDetail.configVersionLabel}
+              </dt>
+              <dd className="text-sm font-semibold tabular-nums text-foreground">
+                v{detail.versions.configurationVersion}
+              </dd>
+            </div>
+          </div>
+          <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium text-muted-foreground">
+                {copy.resultDetail.rubricPinLabel}
+              </dt>
+              <dd className="break-all font-mono text-[11px] text-foreground">
+                {detail.versions.rubricVersionId}
+              </dd>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <dt className="text-xs font-medium text-muted-foreground">
+                {copy.resultDetail.aiPinLabel}
+              </dt>
+              <dd className="break-all font-mono text-[11px] text-foreground">
+                {detail.versions.aiConfigurationVersionId}
+              </dd>
+            </div>
+          </div>
+        </dl>
+      </SectionCard>
     </div>
   );
 }

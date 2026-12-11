@@ -2,6 +2,7 @@ import type { ZodError } from 'zod';
 import {
   activityTypeSchema,
   slugSchema,
+  userSlugSchema,
   uuidV7Schema,
   type ProblemCode,
 } from '../../contracts/dto';
@@ -178,6 +179,24 @@ export function parseSlugParam(
   label: string,
 ): { ok: true; slug: string } | { ok: false; failure: DomainFailure } {
   const parsed = slugSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        detail: `Malformed ${label} path parameter`,
+      },
+    };
+  }
+  return { ok: true, slug: parsed.data };
+}
+
+export function parseUserSlugParam(
+  raw: string,
+  label = 'userSlug',
+): { ok: true; slug: string } | { ok: false; failure: DomainFailure } {
+  const parsed = userSlugSchema.safeParse(raw);
   if (!parsed.success) {
     return {
       ok: false,

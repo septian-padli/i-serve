@@ -40,8 +40,8 @@ echo "Target APP_IMAGE:   $NEW_IMAGE"
 on_error() {
   local exit_code=$?
   echo "ERROR: Deployment failed (exit code $exit_code)." >&2
-  echo "Recent app container logs:" >&2
-  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" logs --tail=40 app >&2 || true
+  echo "Recent container logs (app, realtime, worker):" >&2
+  docker compose --profile full -f "$COMPOSE_FILE" --env-file "$ENV_FILE" logs --tail=40 app realtime worker >&2 || true
   if [[ -n "${PREV_IMAGE:-}" ]]; then
     echo "Rollback hint: $0 $ENV_DIR $PREV_IMAGE" >&2
   fi
@@ -76,7 +76,7 @@ docker compose up -d --wait db
 echo "Pulling target app image..."
 pull_ok=0
 for attempt in 1 2 3; do
-  if timeout 300 docker compose pull --quiet app; then
+  if timeout 300 docker compose --profile full pull --quiet app realtime worker; then
     pull_ok=1
     break
   fi
@@ -91,8 +91,8 @@ fi
 echo "Running Drizzle database migrations..."
 docker compose run --rm --no-deps app bun scripts/database/migrate.ts
 
-echo "Starting updated app service..."
-docker compose up -d --wait app
+echo "Starting updated full stack (app, realtime, worker)..."
+docker compose --profile full up -d --wait app realtime worker
 
 echo "Verifying container health endpoints..."
 docker compose exec -T app bun -e "
@@ -107,7 +107,26 @@ docker compose exec -T app bun -e "
   }
 "
 
-docker compose ps
+echo "Verifying realtime gateway port 3001..."
+docker compose exec -T realtime bun -e "
+  const socket = await Bun.connect({
+    hostname: '127.0.0.1',
+    port: Number(process.env.REALTIME_PORT ?? 3001),
+    socket: { data() {} },
+  });
+  socket.end();
+  console.log('realtime:3001 -> listening');
+"
+
+echo "Verifying worker container status..."
+worker_id="$(docker compose --profile full ps -q --status running worker)"
+if [[ -z "$worker_id" ]]; then
+  echo "Error: worker service is not running" >&2
+  exit 1
+fi
+echo "worker -> running ($worker_id)"
+
+docker compose --profile full ps
 
 echo "Pruning dangling images older than 168h..."
 docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true

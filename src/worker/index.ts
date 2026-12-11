@@ -5,16 +5,23 @@ import type { DatabaseClient } from '../infrastructure/database/client';
 import type { TemporaryEvidenceStore } from '../infrastructure/evidence/types';
 import { getLogger } from '../infrastructure/observability/logger';
 import { ensureConversationQueues } from '../infrastructure/queue/boss';
+import { processAssessActivityJob } from './handlers/assess-activity';
 import { processAssessConversationJob } from './handlers/assess-conversation';
+import { processAssessVocabJob } from './handlers/assess-vocab';
 import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
 } from './handlers/cleanup-evidence';
+import { processRecomputeStatisticsJob } from './handlers/recompute-statistics';
 import {
+  ASSESS_ACTIVITY_QUEUE,
   ASSESS_CONVERSATION_QUEUE,
+  ASSESS_VOCAB_QUEUE,
   CLEANUP_EVIDENCE_QUEUE,
   RECOMPUTE_STATISTICS_QUEUE,
+  assessActivityJobSchema,
   assessConversationJobSchema,
+  assessVocabJobSchema,
   cleanupEvidenceJobSchema,
   recomputeStatisticsJobSchema,
 } from './queues';
@@ -83,6 +90,58 @@ export function createConversationWorker(
       );
 
       await options.boss.work(
+        ASSESS_ACTIVITY_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = assessActivityJobSchema.safeParse(job.data);
+            if (!parsed.success) {
+              logger.warn(
+                { queue: ASSESS_ACTIVITY_QUEUE },
+                'Skipped malformed activity assessment job payload',
+              );
+              continue;
+            }
+            await processAssessActivityJob(
+              {
+                db: options.db,
+                boss: options.boss,
+                evidenceStore: options.evidenceStore,
+                speechAdapter: options.speechAdapter,
+                evaluatorAdapter: options.evaluatorAdapter,
+                maxEvaluatorRetries: options.maxEvaluatorRetries,
+              },
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
+        ASSESS_VOCAB_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = assessVocabJobSchema.safeParse(job.data);
+            if (!parsed.success) {
+              logger.warn(
+                { queue: ASSESS_VOCAB_QUEUE },
+                'Skipped malformed vocab assessment job payload',
+              );
+              continue;
+            }
+            await processAssessVocabJob(
+              {
+                db: options.db,
+                boss: options.boss,
+              },
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
         CLEANUP_EVIDENCE_QUEUE,
         { pollingIntervalSeconds },
         async (jobs) => {
@@ -105,6 +164,7 @@ export function createConversationWorker(
           for (const job of jobs) {
             const parsed = recomputeStatisticsJobSchema.safeParse(job.data);
             if (!parsed.success) continue;
+            await processRecomputeStatisticsJob(options.db, parsed.data);
             if (options.onStatisticsRecomputed) {
               await options.onStatisticsRecomputed(parsed.data.sessionId);
             }

@@ -1,8 +1,8 @@
 # M03 AI Conversation & Role-Play — Post-Execution Record (Phases 0–3)
 
-> Version: 2.0 | Baseline: 2026-12-10 | Branch: `feature/conversation` | Codename: `i-serve`
-> Scope Covered: **Phase 0 (Contracts)** + **Phase 1 (REST Session/Ticket/Result API)** + **Phase 2 (Dedicated `ws` Realtime Gateway & Evidence Store)** + **Phase 3 (Deterministic CEFR Scoring, Adapters, `pg-boss` Worker & E2E Pipeline)**
-> Status: Phases 0–3 implemented and verified locally on `feature/conversation`; Phase 4 (real `@google/genai` & Azure Speech SDK installation, live provider PoCs, and team ADRs for `SYS-12` / cross-process WS tickets) remains gated on team/researcher approvals.
+> Version: 2.1 | Baseline: 2026-12-11 | Branch: `dev` (P0 wiring) | Codename: `i-serve`
+> Scope Covered: **Phase 0 (Contracts)** + **Phase 1 (REST Session/Ticket/Result API)** + **Phase 2 (Dedicated `ws` Realtime Gateway & Evidence Store)** + **Phase 3 (Deterministic CEFR Scoring, Adapters, `pg-boss` Worker & E2E Pipeline)** + **P0 Cross-Process Runtime, Student Frontend Wiring & `--profile full` Deploy**
+> Status: Phases 0–3 + P0 cross-process runtime (`PostgresTicketStore`, `LocalFileEvidenceStore`), standalone `start:realtime` / `start:worker` entrypoints, Student UI wiring (`/conversation`, `/history`, `/history/[sessionSlug]`), and `--profile full` container deployment implemented and verified locally; Phase 4 (real `@google/genai` & Azure Speech SDK installation, live provider PoCs, and researcher academic/privacy approvals `O-01`..`O-12`) remains gated.
 
 ---
 
@@ -107,6 +107,8 @@ All checks run on Windows 10 Pro using portable native PostgreSQL 18.3 (`127.0.0
 
 ## 4. Remaining Phase 4 Open Gates
 
-1. Team ADRs for shared `TemporaryEvidenceStore` (`SYS-12`) and cross-process WS ticket store (`web` <-> `realtime`).
-2. Approved dependencies (`@google/genai`, Azure Speech SDK / REST endpoint) and non-production sandbox credentials.
-3. Researcher approvals (`O-01`..`O-12`) and controlled synthetic PoCs (`POC-01`..`POC-06`).
+1. Approved dependencies (`@google/genai`, Azure Speech SDK / REST endpoint) and non-production sandbox credentials.
+2. Researcher approvals (`O-01`..`O-12`) and controlled synthetic PoCs (`POC-01`..`POC-06`).
+3. Live staging rollout verification of `--profile full` (`app` + `realtime` + `worker`) over Caddy WSS.
+
+_(Resolved in P0: ADR-039 PostgreSQL `PostgresTicketStore` & ADR-040 `SYS-12` single-VPS shared-volume `LocalFileEvidenceStore`, standalone `start:realtime` / `start:worker` scripts, and Student Conversation/History/Result frontend wiring.)_

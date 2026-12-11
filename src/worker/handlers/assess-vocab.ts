@@ -1,0 +1,410 @@
+import type { PgBoss } from 'pg-boss';
+import {
+  and,
+  asc,
+  eq,
+  isNull,
+  sql,
+  aiUsageRecords,
+  assessmentResults,
+  vocabItemAttempts,
+  vocabReferences,
+  vocabSessionItems,
+  type DatabaseClient,
+} from '../../infrastructure/database/client';
+import { getLogger } from '../../infrastructure/observability/logger';
+import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+
+type AppDb = DatabaseClient['db'];
+
+const TERMINAL_ASSESSMENT_STATUSES = new Set([
+  'completed',
+  'withheld',
+  'failed',
+  'not_applicable',
+]);
+
+export interface VocabFeedbackItemSummary {
+  position: number;
+  referenceText: string;
+  textKind: string;
+  status: string;
+  itemScore: string | null;
+  meetsThreshold: boolean | null;
+  academicAttempts: number;
+}
+
+export interface VocabFeedbackCallResult {
+  feedback: string;
+  actualModel: string | null;
+  providerRequestId: string | null;
+  usageMetrics: Record<string, unknown>;
+}
+
+export interface AssessVocabDependencies {
+  db: AppDb;
+  boss?: PgBoss;
+  feedbackGenerator?: (input: {
+    sessionId: string;
+    finalScore: string | null;
+    items: VocabFeedbackItemSummary[];
+  }) => Promise<VocabFeedbackCallResult>;
+}
+
+export type AssessVocabOutcome =
+  | { outcome: 'already_terminal' | 'not_ready'; status: string | null }
+  | { outcome: 'completed'; resultId: string; finalScore: string }
+  | { outcome: 'withheld'; resultId: string }
+  | { outcome: 'failed'; resultId: string; failureCode: string };
+
+interface ClaimedVocabContext {
+  resultId: string;
+  sessionId: string;
+  processingRevision: number;
+  aiConfigurationVersionId: string;
+}
+
+function formatDecimalScore(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0';
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(2).replace(/\.?0+$/, '');
+}
+
+async function defaultVocabFeedbackGenerator(input: {
+  sessionId: string;
+  finalScore: string | null;
+  items: VocabFeedbackItemSummary[];
+}): Promise<VocabFeedbackCallResult> {
+  const passedCount = input.items.filter((i) => i.status === 'passed').length;
+  const exhaustedCount = input.items.filter(
+    (i) => i.status === 'exhausted',
+  ).length;
+  const weakItems = input.items
+    .filter((i) => i.meetsThreshold === false)
+    .map((i) => `"${i.referenceText}" (${i.itemScore ?? 'unscored'})`);
+
+  const feedback =
+    input.finalScore === null
+      ? 'No scorable vocabulary items were recorded in this session.'
+      : [
+          `Session summary: score ${input.finalScore} across ${input.items.length} items (${passedCount} passed, ${exhaustedCount} exhausted).`,
+          weakItems.length > 0
+            ? `Review pronunciation on: ${weakItems.join(', ')}.`
+            : 'All assessed vocabulary items met the configured minimum score.',
+        ].join(' ');
+
+  return {
+    feedback,
+    actualModel: 'gemini-vocab-feedback-mock-v1',
+    providerRequestId: `mock-vf-${crypto.randomUUID()}`,
+    usageMetrics: { itemCount: input.items.length, mock: true },
+  };
+}
+
+async function claimVocabAssessmentJob(
+  db: AppDb,
+  sessionId: string,
+): Promise<
+  | { kind: 'claimed'; context: ClaimedVocabContext }
+  | {
+      kind: 'skip';
+      outcome: 'already_terminal' | 'not_ready';
+      status: string | null;
+    }
+> {
+  return db.transaction(async (tx) => {
+    const rows = await tx.execute<{
+      session_id: string;
+      activity_type: string;
+      interaction_status: string;
+      ai_configuration_version_id: string;
+      result_id: string;
+      assessment_status: string;
+      assessed_at: Date | null;
+      processing_revision: number | string;
+    }>(sql`
+      SELECT ps.id AS session_id,
+             ps.activity_type,
+             ps.interaction_status,
+             ps.ai_configuration_version_id,
+             ar.id AS result_id,
+             ar.status AS assessment_status,
+             ar.assessed_at,
+             ar.processing_revision
+        FROM app.practice_sessions ps
+        JOIN app.assessment_results ar ON ar.session_id = ps.id
+       WHERE ps.id = ${sessionId}
+       FOR UPDATE
+    `);
+
+    const row = rows[0];
+    if (!row || row.activity_type !== 'vocab_focus') {
+      return { kind: 'skip', outcome: 'not_ready', status: null };
+    }
+    if (
+      row.assessed_at !== null ||
+      TERMINAL_ASSESSMENT_STATUSES.has(row.assessment_status)
+    ) {
+      return {
+        kind: 'skip',
+        outcome: 'already_terminal',
+        status: row.assessment_status,
+      };
+    }
+    if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+
+    const nextRevision = Number(row.processing_revision) + 1;
+    await tx
+      .update(assessmentResults)
+      .set({
+        status: 'processing',
+        feedbackStatus: 'processing',
+        processingRevision: nextRevision,
+      })
+      .where(
+        and(
+          eq(assessmentResults.id, row.result_id),
+          isNull(assessmentResults.assessedAt),
+        ),
+      );
+
+    return {
+      kind: 'claimed',
+      context: {
+        resultId: row.result_id,
+        sessionId: row.session_id,
+        processingRevision: nextRevision,
+        aiConfigurationVersionId: row.ai_configuration_version_id,
+      },
+    };
+  });
+}
+
+export async function processAssessVocabJob(
+  deps: AssessVocabDependencies,
+  payload: { sessionId: string },
+): Promise<AssessVocabOutcome> {
+  const logger = getLogger().child({
+    component: 'assess-vocab-worker',
+    sessionId: payload.sessionId,
+  });
+
+  const claim = await claimVocabAssessmentJob(deps.db, payload.sessionId);
+  if (claim.kind === 'skip') {
+    return { outcome: claim.outcome, status: claim.status };
+  }
+
+  const claimed = claim.context;
+
+  const itemRows = await deps.db
+    .select({
+      itemId: vocabSessionItems.id,
+      position: vocabSessionItems.position,
+      status: vocabSessionItems.status,
+      selectedAttemptId: vocabSessionItems.selectedAttemptId,
+      referenceText: vocabReferences.referenceText,
+      textKind: vocabReferences.textKind,
+    })
+    .from(vocabSessionItems)
+    .innerJoin(
+      vocabReferences,
+      eq(vocabReferences.id, vocabSessionItems.referenceId),
+    )
+    .where(eq(vocabSessionItems.sessionId, claimed.sessionId))
+    .orderBy(asc(vocabSessionItems.position));
+
+  const attemptRows = await deps.db
+    .select({
+      id: vocabItemAttempts.id,
+      itemId: vocabItemAttempts.itemId,
+      academicAttemptNo: vocabItemAttempts.academicAttemptNo,
+      status: vocabItemAttempts.status,
+      itemScore: vocabItemAttempts.itemScore,
+      meetsThreshold: vocabItemAttempts.meetsThreshold,
+    })
+    .from(vocabItemAttempts)
+    .innerJoin(
+      vocabSessionItems,
+      eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+    )
+    .where(eq(vocabSessionItems.sessionId, claimed.sessionId));
+
+  const attemptsById = new Map<string, (typeof attemptRows)[number]>();
+  const academicCounts = new Map<string, number>();
+  for (const row of attemptRows) {
+    attemptsById.set(row.id, row);
+    if (row.academicAttemptNo !== null) {
+      academicCounts.set(row.itemId, (academicCounts.get(row.itemId) ?? 0) + 1);
+    }
+  }
+
+  const summaries: VocabFeedbackItemSummary[] = [];
+  const scorableValues: number[] = [];
+
+  for (const item of itemRows) {
+    const selected = item.selectedAttemptId
+      ? attemptsById.get(item.selectedAttemptId)
+      : undefined;
+    const rawScore =
+      selected && selected.status === 'assessed' && selected.itemScore !== null
+        ? Number(selected.itemScore)
+        : NaN;
+    if (Number.isFinite(rawScore) && rawScore >= 0) {
+      scorableValues.push(rawScore);
+    }
+    summaries.push({
+      position: item.position,
+      referenceText: item.referenceText,
+      textKind: item.textKind,
+      status: item.status,
+      itemScore:
+        selected && selected.status === 'assessed' ? selected.itemScore : null,
+      meetsThreshold:
+        selected && selected.status === 'assessed'
+          ? selected.meetsThreshold
+          : null,
+      academicAttempts: academicCounts.get(item.itemId) ?? 0,
+    });
+  }
+
+  const finalScore =
+    scorableValues.length > 0
+      ? formatDecimalScore(
+          scorableValues.reduce((acc, v) => acc + v, 0) / scorableValues.length,
+        )
+      : null;
+
+  const generateFeedback =
+    deps.feedbackGenerator ?? defaultVocabFeedbackGenerator;
+  const startedAt = new Date();
+  let feedbackText: string | null = null;
+  let feedbackSucceeded = false;
+
+  try {
+    const generated = await generateFeedback({
+      sessionId: claimed.sessionId,
+      finalScore,
+      items: summaries,
+    });
+    const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+    const trimmed = generated.feedback.trim();
+    if (trimmed.length > 0) {
+      feedbackText = trimmed;
+      feedbackSucceeded = true;
+    }
+
+    await deps.db
+      .insert(aiUsageRecords)
+      .values({
+        sessionId: claimed.sessionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+        capability: 'vocab_feedback',
+        provider: 'google',
+        actualModel: generated.actualModel,
+        providerRequestId: generated.providerRequestId,
+        status: feedbackSucceeded ? 'succeeded' : 'failed',
+        startedAt,
+        endedAt,
+        usageMetrics: generated.usageMetrics,
+        failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
+      })
+      .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+  } catch {
+    const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+    await deps.db
+      .insert(aiUsageRecords)
+      .values({
+        sessionId: claimed.sessionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+        capability: 'vocab_feedback',
+        provider: 'google',
+        status: 'failed',
+        startedAt,
+        endedAt,
+        failureCode: 'FEEDBACK_PROVIDER_ERROR',
+      })
+      .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+  }
+
+  const now = new Date();
+  const committed = await deps.db.transaction(async (tx) => {
+    const locked = await tx.execute<{
+      assessed_at: Date | null;
+      processing_revision: number | string;
+    }>(sql`
+      SELECT assessed_at, processing_revision
+        FROM app.assessment_results
+       WHERE id = ${claimed.resultId}
+       FOR UPDATE
+    `);
+    const current = locked[0];
+    if (
+      !current ||
+      current.assessed_at !== null ||
+      Number(current.processing_revision) !== claimed.processingRevision
+    ) {
+      return false;
+    }
+
+    await tx
+      .update(assessmentResults)
+      .set({
+        status: finalScore !== null ? 'completed' : 'withheld',
+        finalScore,
+        weightedMean: null,
+        cefrLevel: null,
+        feedbackStatus: feedbackSucceeded ? 'completed' : 'failed',
+        feedback: feedbackSucceeded ? feedbackText : null,
+        feedbackLanguage: 'en',
+        scoreDetails: {
+          kind: 'vocab_focus',
+          itemCount: summaries.length,
+          scoredItemCount: scorableValues.length,
+          passedCount: summaries.filter((s) => s.status === 'passed').length,
+          exhaustedCount: summaries.filter((s) => s.status === 'exhausted')
+            .length,
+        },
+        assessedAt: now,
+        feedbackAt: now,
+        failureCode: null,
+      })
+      .where(eq(assessmentResults.id, claimed.resultId));
+
+    return true;
+  });
+
+  if (committed) {
+    if (deps.boss) {
+      await enqueueRecomputeStatistics(deps.boss, {
+        sessionId: claimed.sessionId,
+      });
+    }
+    logger.info(
+      {
+        status: finalScore !== null ? 'completed' : 'withheld',
+        finalScore,
+      },
+      'Vocab Focus assessment committed',
+    );
+  }
+
+  if (finalScore === null) {
+    return { outcome: 'withheld', resultId: claimed.resultId };
+  }
+
+  return {
+    outcome: 'completed',
+    resultId: claimed.resultId,
+    finalScore,
+  };
+}

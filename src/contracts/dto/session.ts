@@ -206,6 +206,9 @@ export const historyPageSchema = z.strictObject({
   pagination: cursorMetaSchema,
 });
 
+export type ActivityType = z.infer<typeof activityTypeSchema>;
+export type AssessmentStatus = z.infer<typeof assessmentStatusSchema>;
+export type InteractionStatus = z.infer<typeof interactionStatusSchema>;
 export type SessionCreate = z.infer<typeof sessionCreateSchema>;
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;

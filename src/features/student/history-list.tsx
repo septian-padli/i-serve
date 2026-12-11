@@ -4,20 +4,21 @@ import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
+import type { HistoryPage, SessionSummary } from '@/contracts/dto';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import {
-  toHistoryPage,
-  usePrototype,
-  type PrototypeSession,
-} from '@/features/prototype';
+  m03Client,
+  type HistoryQueryParams,
+} from '@/features/conversation/api-client';
 import {
   DataTable,
   EmptyState,
   ErrorState,
   FilterBar,
+  LoadingState,
   MetricGrid,
   PageHeader,
   Pagination,
@@ -30,72 +31,132 @@ import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
-  getOwnSessions,
   interactionStatusBadgeKind,
-  summarizeSessions,
 } from './student-helpers';
 
-const CURSOR_BATCH_SIZE = 4;
+const PAGE_LIMIT = 10;
 
 interface HistoryRow {
   routeSlug: string;
-  session: PrototypeSession;
-  summary: ReturnType<typeof toHistoryPage>['items'][number];
+  summary: SessionSummary;
 }
 
-function matchesStatusFilter(
-  session: PrototypeSession,
+function buildApiFilters(
+  activityFilter: string,
   statusFilter: string,
-): boolean {
-  switch (statusFilter) {
-    case 'all':
-      return true;
-    case 'completed':
-      return session.assessmentStatus === 'completed';
-    case 'pending':
-      return (
-        session.assessmentStatus === 'pending' ||
-        session.assessmentStatus === 'processing'
-      );
-    case 'withheld':
-      return session.assessmentStatus === 'withheld';
-    case 'failed':
-      return (
-        session.interactionStatus === 'failed' ||
-        session.assessmentStatus === 'failed'
-      );
-    case 'cancelled':
-      return (
-        session.interactionStatus === 'cancelled' ||
-        session.assessmentStatus === 'not_applicable'
-      );
-    default:
-      return true;
+): HistoryQueryParams {
+  const params: HistoryQueryParams = { limit: PAGE_LIMIT };
+  if (
+    activityFilter === 'conversation' ||
+    activityFilter === 'activity' ||
+    activityFilter === 'vocab_focus'
+  ) {
+    params.activityType = activityFilter;
   }
+  switch (statusFilter) {
+    case 'completed':
+      params.assessmentStatus = 'completed';
+      break;
+    case 'pending':
+      params.assessmentStatus = 'pending';
+      break;
+    case 'withheld':
+      params.assessmentStatus = 'withheld';
+      break;
+    case 'failed':
+      params.interactionStatus = 'failed';
+      break;
+    case 'cancelled':
+      params.interactionStatus = 'cancelled';
+      break;
+  }
+  return params;
 }
 
-export function HistoryList() {
+export function HistoryList({
+  initialPage,
+}: {
+  initialPage?: HistoryPage | null;
+}) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const uiCopy = getUiCopy(locale);
-  const { state, actions } = usePrototype();
+
+  const [items, setItems] = React.useState<SessionSummary[]>(
+    initialPage?.items ?? [],
+  );
+  const [nextCursor, setNextCursor] = React.useState<string | null>(
+    initialPage?.pagination.nextCursor ?? null,
+  );
+  const [hasMore, setHasMore] = React.useState<boolean>(
+    initialPage?.pagination.hasMore ?? false,
+  );
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'error'
+  >(initialPage !== undefined ? 'ready' : 'loading');
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const [search, setSearch] = React.useState('');
   const [activityFilter, setActivityFilter] = React.useState('all');
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [unitFilter, setUnitFilter] = React.useState('all');
-  const [visibleLimit, setVisibleLimit] = React.useState(CURSOR_BATCH_SIZE);
 
-  const ownSessions = React.useMemo(
-    () => getOwnSessions(state.sessions, state.activeUserSlug),
-    [state.activeUserSlug, state.sessions],
-  );
+  React.useEffect(() => {
+    if (
+      initialPage !== undefined &&
+      activityFilter === 'all' &&
+      statusFilter === 'all' &&
+      reloadNonce === 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    async function loadFirstPage() {
+      setLoadState('loading');
+      try {
+        const page = await m03Client.listHistory(
+          buildApiFilters(activityFilter, statusFilter),
+        );
+        if (cancelled) return;
+        setItems(page.items);
+        setNextCursor(page.pagination.nextCursor);
+        setHasMore(page.pagination.hasMore);
+        setLoadState('ready');
+      } catch {
+        if (cancelled) return;
+        setLoadState('error');
+      }
+    }
+
+    void loadFirstPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityFilter, statusFilter, reloadNonce, initialPage]);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await m03Client.listHistory({
+        ...buildApiFilters(activityFilter, statusFilter),
+        cursor: nextCursor,
+      });
+      setItems((prev) => [...prev, ...page.items]);
+      setNextCursor(page.pagination.nextCursor);
+      setHasMore(page.pagination.hasMore);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const unitOptions = React.useMemo(() => {
     const seen = new Map<string, string>();
-    for (const session of ownSessions) {
-      if (!seen.has(session.unitSlug)) {
-        seen.set(session.unitSlug, session.unitTitle);
+    for (const item of items) {
+      if (!seen.has(item.unitSlug)) {
+        seen.set(item.unitSlug, item.unitTitle);
       }
     }
     return [
@@ -105,38 +166,56 @@ export function HistoryList() {
         label,
       })),
     ];
-  }, [copy.history.allOption, ownSessions]);
+  }, [copy.history.allOption, items]);
 
-  const filteredSessions = React.useMemo(() => {
+  const filteredItems = React.useMemo(() => {
     const query = search.trim().toLowerCase();
-    return ownSessions.filter((session) => {
-      if (activityFilter !== 'all' && session.activityType !== activityFilter) {
-        return false;
-      }
-      if (unitFilter !== 'all' && session.unitSlug !== unitFilter) {
-        return false;
-      }
-      if (!matchesStatusFilter(session, statusFilter)) {
+    return items.filter((item) => {
+      if (unitFilter !== 'all' && item.unitSlug !== unitFilter) {
         return false;
       }
       if (!query) return true;
       return (
-        session.scenarioTitle.toLowerCase().includes(query) ||
-        session.unitTitle.toLowerCase().includes(query) ||
-        session.slug.toLowerCase().includes(query)
+        item.scenarioTitle.toLowerCase().includes(query) ||
+        item.unitTitle.toLowerCase().includes(query) ||
+        item.status.sessionSlug.toLowerCase().includes(query)
       );
     });
-  }, [activityFilter, ownSessions, search, statusFilter, unitFilter]);
+  }, [items, search, unitFilter]);
 
-  const filteredStats = React.useMemo(
-    () => summarizeSessions(filteredSessions),
-    [filteredSessions],
-  );
+  const filteredStats = React.useMemo(() => {
+    let scored = 0;
+    let pendingOrWithheld = 0;
+    let failedOrCancelled = 0;
 
-  const visibleSessions = React.useMemo(
-    () => filteredSessions.slice(0, visibleLimit),
-    [filteredSessions, visibleLimit],
-  );
+    for (const item of filteredItems) {
+      const { interactionStatus, assessmentStatus } = item.status;
+      if (assessmentStatus === 'completed' && item.finalScore !== null) {
+        scored += 1;
+      } else if (
+        interactionStatus === 'cancelled' ||
+        interactionStatus === 'failed' ||
+        assessmentStatus === 'failed' ||
+        assessmentStatus === 'not_applicable'
+      ) {
+        failedOrCancelled += 1;
+      } else if (
+        assessmentStatus === 'pending' ||
+        assessmentStatus === 'processing' ||
+        assessmentStatus === 'withheld' ||
+        interactionStatus === 'finished'
+      ) {
+        pendingOrWithheld += 1;
+      }
+    }
+
+    return {
+      total: filteredItems.length,
+      scored,
+      pendingOrWithheld,
+      failedOrCancelled,
+    };
+  }, [filteredItems]);
 
   const hasActiveFilters =
     search.trim().length > 0 ||
@@ -144,23 +223,13 @@ export function HistoryList() {
     statusFilter !== 'all' ||
     unitFilter !== 'all';
 
-  const hasMore = visibleSessions.length < filteredSessions.length;
-  const historyPage = React.useMemo(
-    () =>
-      toHistoryPage(visibleSessions, {
-        nextCursor: hasMore ? `cursor-${visibleSessions.length}` : null,
-      }),
-    [hasMore, visibleSessions],
-  );
-
   const rows = React.useMemo<HistoryRow[]>(
     () =>
-      visibleSessions.map((session, index) => ({
-        routeSlug: session.slug,
-        session,
-        summary: historyPage.items[index],
+      filteredItems.map((summary) => ({
+        routeSlug: summary.status.sessionSlug,
+        summary,
       })),
-    [historyPage.items, visibleSessions],
+    [filteredItems],
   );
 
   const resetFilters = () => {
@@ -168,29 +237,7 @@ export function HistoryList() {
     setActivityFilter('all');
     setStatusFilter('all');
     setUnitFilter('all');
-    setVisibleLimit(CURSOR_BATCH_SIZE);
   };
-
-  if (state.activeUserSlug === null) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title={copy.history.title}
-          description={copy.history.description}
-          breadcrumbs={[
-            { label: copy.nav.home, href: localeHref('/app', locale) },
-            { label: copy.nav.history },
-          ]}
-        />
-        <ErrorState
-          title={copy.common.notFoundTitle}
-          description={copy.common.actionErrors.account_required}
-          onRetry={() => actions.reset()}
-          retryLabel={copy.common.backToHome}
-        />
-      </div>
-    );
-  }
 
   const columns: DataTableColumn<HistoryRow>[] = [
     {
@@ -431,10 +478,7 @@ export function HistoryList() {
         locale={locale}
         search={{
           value: search,
-          onChange: (value) => {
-            setSearch(value);
-            setVisibleLimit(CURSOR_BATCH_SIZE);
-          },
+          onChange: setSearch,
           label: copy.history.searchLabel,
           placeholder: copy.history.searchPlaceholder,
         }}
@@ -443,10 +487,7 @@ export function HistoryList() {
             id: 'history-activity',
             label: copy.history.activityFilterLabel,
             value: activityFilter,
-            onChange: (value) => {
-              setActivityFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setActivityFilter,
             options: [
               { value: 'all', label: copy.history.allOption },
               {
@@ -464,10 +505,7 @@ export function HistoryList() {
             id: 'history-status',
             label: copy.history.statusFilterLabel,
             value: statusFilter,
-            onChange: (value) => {
-              setStatusFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setStatusFilter,
             options: [
               { value: 'all', label: copy.history.statusOptions.all },
               {
@@ -487,10 +525,7 @@ export function HistoryList() {
             id: 'history-unit',
             label: copy.history.unitFilterLabel,
             value: unitFilter,
-            onChange: (value) => {
-              setUnitFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setUnitFilter,
             options: unitOptions,
           },
         ]}
@@ -498,7 +533,15 @@ export function HistoryList() {
         hasActiveFilters={hasActiveFilters}
       />
 
-      {ownSessions.length === 0 ? (
+      {loadState === 'loading' ? (
+        <LoadingState label={copy.learning.loadingLabel} />
+      ) : loadState === 'error' ? (
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      ) : items.length === 0 && !hasActiveFilters ? (
         <EmptyState
           title={copy.history.emptyTitle}
           description={copy.history.emptyNoSessionsDescription}
@@ -538,15 +581,13 @@ export function HistoryList() {
             }
           />
 
-          {filteredSessions.length > 0 ? (
+          {filteredItems.length > 0 ? (
             <Pagination
               mode="cursor"
-              hasMore={historyPage.pagination.hasMore}
+              hasMore={hasMore}
               loadedCount={rows.length}
-              totalCount={filteredSessions.length}
-              onLoadMore={() =>
-                setVisibleLimit((prev) => prev + CURSOR_BATCH_SIZE)
-              }
+              loadingMore={loadingMore}
+              onLoadMore={() => void handleLoadMore()}
               locale={locale}
             />
           ) : null}

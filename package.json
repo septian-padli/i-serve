@@ -10,6 +10,8 @@
     "dev": "bun --bun next dev",
     "build": "bun --bun next build",
     "start": "bun --bun next start",
+    "start:realtime": "bun scripts/runtime/start-realtime.ts",
+    "start:worker": "bun scripts/runtime/start-worker.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src scripts tests e2e '*.ts' '*.mjs' package.json tsconfig.json .github",

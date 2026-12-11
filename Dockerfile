@@ -33,8 +33,11 @@ COPY --from=builder --chown=bun:bun /app/package.json /app/bun.lock /app/next.co
 COPY --from=prod-deps --chown=bun:bun /app/node_modules ./node_modules
 COPY --from=builder --chown=bun:bun /app/public ./public
 COPY --from=builder --chown=bun:bun /app/.next ./.next
+COPY --from=builder --chown=bun:bun /app/src ./src
 COPY --from=builder --chown=bun:bun /app/drizzle ./drizzle
 COPY --from=builder --chown=bun:bun /app/scripts/database ./scripts/database
+COPY --from=builder --chown=bun:bun /app/scripts/runtime ./scripts/runtime
+RUN mkdir -p /var/lib/iserve/tmp-evidence && chown -R bun:bun /var/lib/iserve/tmp-evidence
 
 USER bun
 EXPOSE 3000

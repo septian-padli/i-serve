@@ -1,0 +1,281 @@
+import {
+  ACTIVITY_BREAKDOWN_SOURCE_ID,
+  AGGREGATE_SOURCE_ID,
+  LECTURER_RESULT_DETAIL_SOURCE_ID,
+  LECTURER_RESULT_SUMMARY_SOURCE_ID,
+  PILOT_STATISTICS_SOURCE_ID,
+  RESULT_PAGE_SOURCE_ID,
+  SCORE_SERIES_SOURCE_ID,
+  STATISTICS_VIEW_SOURCE_ID,
+  STATUS_COUNTS_SOURCE_ID,
+} from '../../../src/contracts/dto';
+import type { DtoParityCase } from './parity-cases';
+
+const UUID_1 = '019b0000-0000-7000-8000-000000000001';
+const UUID_2 = '019b0000-0000-7000-8000-000000000002';
+const USER_SLUG = 'usr-0123456789abcdefghijkl';
+const SESSION_SLUG = 'ses-0123456789abcdefghijkl';
+
+const sessionSummarySample = {
+  status: {
+    sessionSlug: SESSION_SLUG,
+    activityType: 'conversation',
+    interactionStatus: 'finished',
+    endReason: 'manual_finish',
+    assessmentStatus: 'completed',
+    feedbackStatus: 'completed',
+    stateRevision: '3',
+    startedAt: '2026-12-11T00:00:00Z',
+    endedAt: '2026-12-11T00:05:00Z',
+    createdAt: '2026-12-11T00:00:00Z',
+    updatedAt: '2026-12-11T00:05:10Z',
+    pollAfterMs: null,
+  },
+  unitSlug: 'synthetic-unit',
+  scenarioSlug: 'synthetic-scenario',
+  unitTitle: '[SYNTHETIC] Unit',
+  scenarioTitle: '[SYNTHETIC] Scenario',
+  finalScore: '82.5',
+};
+
+const resultDetailSample = {
+  session: sessionSummarySample,
+  versions: {
+    unitVersion: 1,
+    scenarioVersion: 1,
+    configurationVersion: 1,
+    aiConfigurationVersionId: UUID_1,
+    rubricVersionId: UUID_2,
+  },
+  assessment: null,
+  speechMetrics: [],
+  activityQuestions: [],
+  vocabItems: [],
+  provenance: null,
+};
+
+const statusCountsSample = {
+  interaction: { finished: '2', cancelled: '1' },
+  assessment: { completed: '2', not_applicable: '1' },
+};
+
+const activityBreakdownSample = {
+  activityType: 'conversation',
+  sessionCount: '3',
+  scoredSessionCount: '2',
+};
+
+const scoreSeriesSample = {
+  activityType: 'conversation',
+  comparisonKey: 'rubric:synthetic-v1',
+  scoreScale: { minimum: '0', maximum: '100' },
+  eligibleCount: '2',
+  averageScore: '82.5',
+};
+
+const aggregateSample = {
+  definitionVersion: 'synthetic-v1',
+  calculatedAt: '2026-12-11T00:10:00Z',
+  sourceSessionCount: '3',
+  scoredSessionCount: '2',
+  statusCounts: statusCountsSample,
+  activityBreakdown: [activityBreakdownSample],
+  scoreSeries: [scoreSeriesSample],
+};
+
+export const resultsStatsAuthoredCases: DtoParityCase[] = [
+  {
+    dto: 'lecturerResultSummary',
+    schemaId: LECTURER_RESULT_SUMMARY_SOURCE_ID,
+    data: {
+      studentSlug: USER_SLUG,
+      studentName: 'Budi Santoso',
+      session: sessionSummarySample,
+    },
+    expectedValid: true,
+    note: 'valid lecturer result summary',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerResultSummary',
+    schemaId: LECTURER_RESULT_SUMMARY_SOURCE_ID,
+    data: {
+      studentSlug: 'bad-slug',
+      studentName: 'Budi Santoso',
+      session: sessionSummarySample,
+    },
+    expectedValid: false,
+    note: 'invalid userSlug rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerResultDetail',
+    schemaId: LECTURER_RESULT_DETAIL_SOURCE_ID,
+    data: {
+      studentSlug: USER_SLUG,
+      studentName: 'Budi Santoso',
+      result: resultDetailSample,
+    },
+    expectedValid: true,
+    note: 'valid lecturer result detail',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerResultDetail',
+    schemaId: LECTURER_RESULT_DETAIL_SOURCE_ID,
+    data: {
+      studentSlug: USER_SLUG,
+      studentName: '',
+      result: resultDetailSample,
+    },
+    expectedValid: false,
+    note: 'empty studentName rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'resultPage',
+    schemaId: RESULT_PAGE_SOURCE_ID,
+    data: {
+      items: [
+        {
+          studentSlug: USER_SLUG,
+          studentName: 'Budi Santoso',
+          session: sessionSummarySample,
+        },
+      ],
+      pagination: { page: 1, pageSize: 20, total: '1' },
+    },
+    expectedValid: true,
+    note: 'valid lecturer result page',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'resultPage',
+    schemaId: RESULT_PAGE_SOURCE_ID,
+    data: {
+      items: [],
+      pagination: { page: 0, pageSize: 20, total: '0' },
+    },
+    expectedValid: false,
+    note: 'page < 1 rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'statusCounts',
+    schemaId: STATUS_COUNTS_SOURCE_ID,
+    data: statusCountsSample,
+    expectedValid: true,
+    note: 'valid status counts',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'statusCounts',
+    schemaId: STATUS_COUNTS_SOURCE_ID,
+    data: {
+      interaction: { finished: '-1' },
+      assessment: {},
+    },
+    expectedValid: false,
+    note: 'negative integer string rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'activityBreakdown',
+    schemaId: ACTIVITY_BREAKDOWN_SOURCE_ID,
+    data: activityBreakdownSample,
+    expectedValid: true,
+    note: 'valid activity breakdown',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'activityBreakdown',
+    schemaId: ACTIVITY_BREAKDOWN_SOURCE_ID,
+    data: { ...activityBreakdownSample, activityType: 'unknown' },
+    expectedValid: false,
+    note: 'invalid activityType rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'scoreSeries',
+    schemaId: SCORE_SERIES_SOURCE_ID,
+    data: scoreSeriesSample,
+    expectedValid: true,
+    note: 'valid score series',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'scoreSeries',
+    schemaId: SCORE_SERIES_SOURCE_ID,
+    data: { ...scoreSeriesSample, comparisonKey: '' },
+    expectedValid: false,
+    note: 'empty comparisonKey rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'aggregate',
+    schemaId: AGGREGATE_SOURCE_ID,
+    data: aggregateSample,
+    expectedValid: true,
+    note: 'valid aggregate snapshot',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'aggregate',
+    schemaId: AGGREGATE_SOURCE_ID,
+    data: {
+      ...aggregateSample,
+      activityBreakdown: [
+        activityBreakdownSample,
+        { ...activityBreakdownSample, activityType: 'activity' },
+        { ...activityBreakdownSample, activityType: 'vocab_focus' },
+        activityBreakdownSample,
+      ],
+    },
+    expectedValid: false,
+    note: 'more than 3 activityBreakdown entries rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'statisticsView',
+    schemaId: STATISTICS_VIEW_SOURCE_ID,
+    data: { status: 'ready', aggregate: aggregateSample },
+    expectedValid: true,
+    note: 'valid ready statisticsView',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'statisticsView',
+    schemaId: STATISTICS_VIEW_SOURCE_ID,
+    data: { status: 'ready', aggregate: null },
+    expectedValid: false,
+    note: 'ready statisticsView requires aggregate',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'pilotStatistics',
+    schemaId: PILOT_STATISTICS_SOURCE_ID,
+    data: {
+      status: 'ready',
+      activities: [
+        {
+          activityType: 'conversation',
+          statistics: { status: 'ready', aggregate: aggregateSample },
+        },
+      ],
+    },
+    expectedValid: true,
+    note: 'valid pilot statistics',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'pilotStatistics',
+    schemaId: PILOT_STATISTICS_SOURCE_ID,
+    data: {
+      status: 'bogus',
+      activities: [],
+    },
+    expectedValid: false,
+    note: 'invalid pilot statistics status rejected',
+    origin: 'tests/contracts authored case',
+  },
+];

@@ -1,0 +1,640 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  lt,
+  sql,
+  activityConfigurationVersions,
+  assessmentResults,
+  learningUnitVersions,
+  learningUnits,
+  practiceSessions,
+  scenarioVersions,
+  scenarios,
+  userProfiles,
+  users,
+  type DatabaseClient,
+} from '../../infrastructure/database/client';
+import {
+  activityTypeSchema,
+  assessmentStatusSchema,
+  interactionStatusSchema,
+  lecturerResultDetailSchema,
+  resultPageSchema,
+  slugSchema,
+  userSlugSchema,
+  type LecturerResultDetail,
+  type ResultPage,
+} from '../../contracts/dto';
+import type { DomainFailure } from '../conversation/policy-gate';
+import { getOwnResult } from '../conversation/result-projection';
+import { buildSessionStatus } from '../conversation/session-read';
+
+type AppDb = DatabaseClient['db'];
+
+const SORT_FIELDS = new Set([
+  'createdAt',
+  'updatedAt',
+  'studentName',
+  'activityType',
+]);
+const DIRECTIONS = new Set(['asc', 'desc']);
+const MAX_CSV_ROWS = 5000;
+
+export interface ParsedResultFilters {
+  page: number;
+  pageSize: number;
+  sort: 'createdAt' | 'updatedAt' | 'studentName' | 'activityType';
+  direction: 'asc' | 'desc';
+  unitSlug: string | null;
+  scenarioSlug: string | null;
+  activityType: 'conversation' | 'activity' | 'vocab_focus' | null;
+  from: Date | null;
+  to: Date | null;
+  interactionStatus:
+    | 'created'
+    | 'active'
+    | 'interrupted'
+    | 'finished'
+    | 'failed'
+    | 'cancelled'
+    | null;
+  assessmentStatus:
+    | 'pending'
+    | 'processing'
+    | 'completed'
+    | 'withheld'
+    | 'failed'
+    | 'not_applicable'
+    | null;
+  studentSlug: string | null;
+}
+
+function parseOptionalSlug(
+  raw: string | null,
+  field: string,
+): { ok: true; value: string | null } | { ok: false; failure: DomainFailure } {
+  if (raw === null || raw === '') return { ok: true, value: null };
+  const parsed = slugSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Invalid ${field} query parameter`,
+      },
+    };
+  }
+  return { ok: true, value: parsed.data };
+}
+
+function parseOptionalDateTime(
+  raw: string | null,
+  field: string,
+): { ok: true; value: Date | null } | { ok: false; failure: DomainFailure } {
+  if (raw === null || raw === '') return { ok: true, value: null };
+  const ms = Date.parse(raw);
+  if (Number.isNaN(ms)) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Invalid ISO date-time for ${field}`,
+      },
+    };
+  }
+  return { ok: true, value: new Date(ms) };
+}
+
+export function parseResultFilters(
+  searchParams: URLSearchParams,
+):
+  | { ok: true; filters: ParsedResultFilters }
+  | { ok: false; failure: DomainFailure } {
+  const rawPage = searchParams.get('page');
+  let page = 1;
+  if (rawPage !== null && rawPage !== '') {
+    if (!/^[1-9][0-9]*$/.test(rawPage)) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'page must be a positive integer',
+        },
+      };
+    }
+    page = Number(rawPage);
+  }
+
+  const rawPageSize = searchParams.get('pageSize');
+  let pageSize = 20;
+  if (rawPageSize !== null && rawPageSize !== '') {
+    if (!/^[1-9][0-9]*$/.test(rawPageSize)) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'pageSize must be an integer between 1 and 100',
+        },
+      };
+    }
+    pageSize = Number(rawPageSize);
+    if (pageSize < 1 || pageSize > 100) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'pageSize must be between 1 and 100',
+        },
+      };
+    }
+  }
+
+  const rawSort = searchParams.get('sort') ?? 'createdAt';
+  if (!SORT_FIELDS.has(rawSort)) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Unsupported sort field: ${rawSort}`,
+      },
+    };
+  }
+  const sort = rawSort as ParsedResultFilters['sort'];
+
+  const rawDir = searchParams.get('direction') ?? 'desc';
+  if (!DIRECTIONS.has(rawDir)) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Unsupported sort direction: ${rawDir}`,
+      },
+    };
+  }
+  const direction = rawDir as ParsedResultFilters['direction'];
+
+  const unitParsed = parseOptionalSlug(
+    searchParams.get('unitSlug'),
+    'unitSlug',
+  );
+  if (!unitParsed.ok) return unitParsed;
+  const scenarioParsed = parseOptionalSlug(
+    searchParams.get('scenarioSlug'),
+    'scenarioSlug',
+  );
+  if (!scenarioParsed.ok) return scenarioParsed;
+
+  if (scenarioParsed.value && !unitParsed.value) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'scenarioSlug filter requires unitSlug to disambiguate',
+      },
+    };
+  }
+
+  const rawActivity = searchParams.get('activityType');
+  let activityType: ParsedResultFilters['activityType'] = null;
+  if (rawActivity !== null && rawActivity !== '') {
+    const parsed = activityTypeSchema.safeParse(rawActivity);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'Invalid activityType filter',
+        },
+      };
+    }
+    activityType = parsed.data;
+  }
+
+  const fromParsed = parseOptionalDateTime(searchParams.get('from'), 'from');
+  if (!fromParsed.ok) return fromParsed;
+  const toParsed = parseOptionalDateTime(searchParams.get('to'), 'to');
+  if (!toParsed.ok) return toParsed;
+
+  const rawInteraction = searchParams.get('interactionStatus');
+  let interactionStatus: ParsedResultFilters['interactionStatus'] = null;
+  if (rawInteraction !== null && rawInteraction !== '') {
+    const parsed = interactionStatusSchema.safeParse(rawInteraction);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'Invalid interactionStatus filter',
+        },
+      };
+    }
+    interactionStatus = parsed.data;
+  }
+
+  const rawAssessment = searchParams.get('assessmentStatus');
+  let assessmentStatus: ParsedResultFilters['assessmentStatus'] = null;
+  if (rawAssessment !== null && rawAssessment !== '') {
+    const parsed = assessmentStatusSchema.safeParse(rawAssessment);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'Invalid assessmentStatus filter',
+        },
+      };
+    }
+    assessmentStatus = parsed.data;
+  }
+
+  const rawStudentSlug = searchParams.get('studentSlug');
+  let studentSlug: string | null = null;
+  if (rawStudentSlug !== null && rawStudentSlug !== '') {
+    const parsed = userSlugSchema.safeParse(rawStudentSlug);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail: 'Invalid studentSlug filter',
+        },
+      };
+    }
+    studentSlug = parsed.data;
+  }
+
+  return {
+    ok: true,
+    filters: {
+      page,
+      pageSize,
+      sort,
+      direction,
+      unitSlug: unitParsed.value,
+      scenarioSlug: scenarioParsed.value,
+      activityType,
+      from: fromParsed.value,
+      to: toParsed.value,
+      interactionStatus,
+      assessmentStatus,
+      studentSlug,
+    },
+  };
+}
+
+function buildFilterConditions(filters: ParsedResultFilters) {
+  const conditions = [];
+  if (filters.unitSlug) {
+    conditions.push(eq(learningUnits.slug, filters.unitSlug));
+  }
+  if (filters.scenarioSlug) {
+    conditions.push(eq(scenarios.slug, filters.scenarioSlug));
+  }
+  if (filters.activityType) {
+    conditions.push(eq(practiceSessions.activityType, filters.activityType));
+  }
+  if (filters.from) {
+    conditions.push(gte(practiceSessions.createdAt, filters.from));
+  }
+  if (filters.to) {
+    conditions.push(lt(practiceSessions.createdAt, filters.to));
+  }
+  if (filters.interactionStatus) {
+    conditions.push(
+      eq(practiceSessions.interactionStatus, filters.interactionStatus),
+    );
+  }
+  if (filters.assessmentStatus) {
+    conditions.push(eq(assessmentResults.status, filters.assessmentStatus));
+  }
+  if (filters.studentSlug) {
+    conditions.push(eq(userProfiles.slug, filters.studentSlug));
+  }
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
+export async function listLecturerResults(
+  db: AppDb,
+  searchParams: URLSearchParams,
+): Promise<
+  { ok: true; page: ResultPage } | { ok: false; failure: DomainFailure }
+> {
+  const parsed = parseResultFilters(searchParams);
+  if (!parsed.ok) return parsed;
+  const { filters } = parsed;
+  const whereClause = buildFilterConditions(filters);
+
+  const [countRow] = await db
+    .select({
+      total: sql<number | string>`count(*)`,
+    })
+    .from(practiceSessions)
+    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+    .innerJoin(users, eq(users.id, userProfiles.authUserId))
+    .innerJoin(
+      learningUnitVersions,
+      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+    )
+    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
+    .innerJoin(
+      scenarioVersions,
+      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+    .leftJoin(
+      assessmentResults,
+      eq(assessmentResults.sessionId, practiceSessions.id),
+    )
+    .where(whereClause);
+
+  const totalCount = Number(countRow?.total ?? 0);
+
+  const sortCol = (() => {
+    switch (filters.sort) {
+      case 'updatedAt':
+        return practiceSessions.updatedAt;
+      case 'studentName':
+        return users.name;
+      case 'activityType':
+        return practiceSessions.activityType;
+      case 'createdAt':
+      default:
+        return practiceSessions.createdAt;
+    }
+  })();
+  const dirFn = filters.direction === 'asc' ? asc : desc;
+  const offset = (filters.page - 1) * filters.pageSize;
+
+  const rows = await db
+    .select({
+      studentSlug: userProfiles.slug,
+      studentName: users.name,
+      slug: practiceSessions.slug,
+      activityType: practiceSessions.activityType,
+      interactionStatus: practiceSessions.interactionStatus,
+      endReason: practiceSessions.endReason,
+      stateRevision: practiceSessions.stateRevision,
+      startedAt: practiceSessions.startedAt,
+      endedAt: practiceSessions.endedAt,
+      createdAt: practiceSessions.createdAt,
+      updatedAt: practiceSessions.updatedAt,
+      unitSlug: learningUnits.slug,
+      unitTitle: learningUnitVersions.title,
+      scenarioSlug: scenarios.slug,
+      scenarioTitle: scenarioVersions.title,
+      assessmentStatus: assessmentResults.status,
+      feedbackStatus: assessmentResults.feedbackStatus,
+      finalScore: assessmentResults.finalScore,
+    })
+    .from(practiceSessions)
+    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+    .innerJoin(users, eq(users.id, userProfiles.authUserId))
+    .innerJoin(
+      learningUnitVersions,
+      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+    )
+    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
+    .innerJoin(
+      scenarioVersions,
+      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+    .leftJoin(
+      assessmentResults,
+      eq(assessmentResults.sessionId, practiceSessions.id),
+    )
+    .where(whereClause)
+    .orderBy(dirFn(sortCol), dirFn(practiceSessions.id))
+    .limit(filters.pageSize)
+    .offset(offset);
+
+  const items = rows.map((row) => ({
+    studentSlug: row.studentSlug,
+    studentName: row.studentName,
+    session: {
+      status: buildSessionStatus({
+        slug: row.slug,
+        activityType: row.activityType,
+        interactionStatus: row.interactionStatus,
+        endReason: row.endReason,
+        stateRevision: row.stateRevision,
+        startedAt: row.startedAt,
+        endedAt: row.endedAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        assessmentStatus: row.assessmentStatus ?? null,
+        feedbackStatus: row.feedbackStatus ?? null,
+      }),
+      unitSlug: row.unitSlug,
+      scenarioSlug: row.scenarioSlug,
+      unitTitle: row.unitTitle,
+      scenarioTitle: row.scenarioTitle,
+      finalScore: row.assessmentStatus === 'completed' ? row.finalScore : null,
+    },
+  }));
+
+  const page = resultPageSchema.parse({
+    items,
+    pagination: {
+      page: filters.page,
+      pageSize: filters.pageSize,
+      total: String(totalCount),
+    },
+  });
+
+  return { ok: true, page };
+}
+
+export async function getLecturerResultDetail(
+  db: AppDb,
+  params: { sessionSlug: string },
+): Promise<
+  | { ok: true; detail: LecturerResultDetail }
+  | { ok: false; failure: DomainFailure }
+> {
+  const [owner] = await db
+    .select({
+      studentId: practiceSessions.studentId,
+      studentSlug: userProfiles.slug,
+      studentName: users.name,
+    })
+    .from(practiceSessions)
+    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+    .innerJoin(users, eq(users.id, userProfiles.authUserId))
+    .where(eq(practiceSessions.slug, params.sessionSlug))
+    .limit(1);
+
+  if (!owner) {
+    return {
+      ok: false,
+      failure: {
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        detail: 'Practice session was not found',
+      },
+    };
+  }
+
+  const outcome = await getOwnResult(db, {
+    studentId: owner.studentId,
+    sessionSlug: params.sessionSlug,
+  });
+  if (!outcome.ok) return outcome;
+
+  const detail = lecturerResultDetailSchema.parse({
+    studentSlug: owner.studentSlug,
+    studentName: owner.studentName,
+    result: outcome.result,
+  });
+
+  return { ok: true, detail };
+}
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const escaped = safe.replaceAll('"', '""');
+  return `"${escaped}"`;
+}
+
+export async function exportLecturerResultsCsv(
+  db: AppDb,
+  searchParams: URLSearchParams,
+): Promise<
+  | { ok: true; csv: string; filename: string }
+  | { ok: false; failure: DomainFailure }
+> {
+  if (process.env.ENABLE_SYNTHETIC_CSV_EXPORT !== 'true') {
+    return {
+      ok: false,
+      failure: {
+        status: 503,
+        code: 'EXPORT_POLICY_REQUIRED',
+        detail:
+          'Research CSV export requires O-07 privacy and O-08 dataset column approval before enabling in production',
+      },
+    };
+  }
+
+  const parsed = parseResultFilters(searchParams);
+  if (!parsed.ok) return parsed;
+  const whereClause = buildFilterConditions(parsed.filters);
+
+  const rows = await db
+    .select({
+      sessionSlug: practiceSessions.slug,
+      studentSlug: userProfiles.slug,
+      studentName: users.name,
+      unitSlug: learningUnits.slug,
+      unitVersion: learningUnitVersions.versionNo,
+      scenarioSlug: scenarios.slug,
+      scenarioVersion: scenarioVersions.versionNo,
+      configurationVersion: activityConfigurationVersions.versionNo,
+      activityType: practiceSessions.activityType,
+      interactionStatus: practiceSessions.interactionStatus,
+      endReason: practiceSessions.endReason,
+      assessmentStatus: assessmentResults.status,
+      finalScore: assessmentResults.finalScore,
+      weightedMean: assessmentResults.weightedMean,
+      cefrLevel: assessmentResults.cefrLevel,
+      synthetic: practiceSessions.synthetic,
+      createdAt: practiceSessions.createdAt,
+      assessedAt: assessmentResults.assessedAt,
+    })
+    .from(practiceSessions)
+    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+    .innerJoin(users, eq(users.id, userProfiles.authUserId))
+    .innerJoin(
+      learningUnitVersions,
+      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+    )
+    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
+    .innerJoin(
+      scenarioVersions,
+      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        practiceSessions.activityConfigurationVersionId,
+      ),
+    )
+    .leftJoin(
+      assessmentResults,
+      eq(assessmentResults.sessionId, practiceSessions.id),
+    )
+    .where(whereClause)
+    .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
+    .limit(MAX_CSV_ROWS);
+
+  const header = [
+    'session_slug',
+    'student_slug',
+    'student_name',
+    'unit_slug',
+    'unit_version',
+    'scenario_slug',
+    'scenario_version',
+    'configuration_version',
+    'activity_type',
+    'interaction_status',
+    'end_reason',
+    'assessment_status',
+    'final_score',
+    'weighted_mean',
+    'cefr_level',
+    'synthetic',
+    'created_at',
+    'assessed_at',
+  ]
+    .map(escapeCsvCell)
+    .join(',');
+
+  const lines = rows.map((row) =>
+    [
+      row.sessionSlug,
+      row.studentSlug,
+      row.studentName,
+      row.unitSlug,
+      row.unitVersion,
+      row.scenarioSlug,
+      row.scenarioVersion,
+      row.configurationVersion,
+      row.activityType,
+      row.interactionStatus,
+      row.endReason,
+      row.assessmentStatus,
+      row.assessmentStatus === 'completed' ? row.finalScore : null,
+      row.assessmentStatus === 'completed' ? row.weightedMean : null,
+      row.assessmentStatus === 'completed' ? row.cefrLevel : null,
+      row.synthetic ? 'true' : 'false',
+      row.createdAt.toISOString(),
+      row.assessedAt ? row.assessedAt.toISOString() : null,
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+
+  return {
+    ok: true,
+    csv: [header, ...lines].join('\r\n'),
+    filename: 'i-serve-synthetic-results.csv',
+  };
+}
