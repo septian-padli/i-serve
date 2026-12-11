@@ -12,6 +12,7 @@ export {
 } from '@/components/ui/state-feedback';
 
 export { SectionCard, type SectionCardProps } from './section-card';
+export { SectionHeader, type SectionHeaderProps } from './section-header';
 export {
   StatCard,
   MetricGrid,
