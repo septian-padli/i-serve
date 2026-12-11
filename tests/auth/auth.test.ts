@@ -224,8 +224,15 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await auth.closeAuth();
-  await setupSql.close();
+  try {
+    await auth.closeAuth();
+  } finally {
+    try {
+      await setupSql.close();
+    } finally {
+      process.env.DATABASE_URL = originalDevUrl;
+    }
+  }
 });
 
 describe('auth configuration', () => {
