@@ -72,6 +72,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 ## Documentation and Communication
 
 - Update only affected authoritative specifications and decision records in the same change where practical. Record material decisions in [DECISIONS.md](docs/DECISIONS.md); keep unresolved dependencies and proposals distinct from approvals.
+- For significant feature or chore work, record `implementation-plan.md` and `post-execution.md` under `docs/feature/<name>/` (or `docs/feature/<area>/<name>/`) or `docs/chore/<name>/`, summarizing delivered artifacts, key technical decisions, verification evidence, and remaining open gates.
 - Write repository documentation, code, identifiers and technical artifacts in English. Use Indonesian for discussion, questions and reports.
 - Report concisely: outcome, changed areas, verification results, and material assumptions or blockers. A task is done only when the requested outcome is implemented and relevant available checks are reported.
 

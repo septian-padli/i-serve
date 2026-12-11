@@ -226,7 +226,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBeVisible();
   });
 
-  test('Lecturer drafts survive client navigation and reset on reload and sign-out', async ({
+  test('Lecturer drafts survive client navigation and reload with database persistence', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
@@ -262,27 +262,9 @@ test.describe.serial('navigation, locale and page composition', () => {
 
     await page.reload();
     await expect(
-      page.getByText('Unit not found', { exact: true }),
-    ).toBeVisible();
-    await expect(
       page.getByRole('heading', { level: 1, name: 'Nav Draft Unit' }),
-    ).toHaveCount(0);
-
-    await page.goto('/admin/learning/create');
-    await page
-      .getByRole('textbox', { name: 'Unit title' })
-      .fill('Nav Logout Unit');
-    await page
-      .getByRole('textbox', { name: 'Unit slug' })
-      .fill(`logout-${Date.now().toString(36)}`);
-    await page
-      .locator('[contenteditable="true"]')
-      .first()
-      .fill('Synthetic material typed before sign-out.');
-    await page.getByRole('button', { name: 'Create draft' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Nav Logout Unit' }),
     ).toBeVisible();
+
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/login(\?|$)/);
     await signIn(
@@ -293,8 +275,8 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     await page.goto('/admin/learning');
     await expect(
-      page.getByText('Nav Logout Unit', { exact: true }),
-    ).toHaveCount(0);
+      page.getByRole('row', { name: /Nav Draft Unit/ }),
+    ).toBeVisible();
   });
 
   test('Student practice continuity flows into history and resets on account change', async ({

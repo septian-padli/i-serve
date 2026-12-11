@@ -1,0 +1,812 @@
+import { createHash } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { SQL } from 'bun';
+import {
+  assetAccessSchema,
+  assetSchema,
+  assetUploadSchema,
+  configManagementSchema,
+  questionPageSchema,
+  questionSchema,
+  vocabReferencePageSchema,
+  vocabReferenceSchema,
+} from '../../src/contracts/dto';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { runMigrations } from '../../scripts/database/migrate';
+import { createProfile } from '../database/helpers';
+import { closeAuth, getAuth } from '../../src/infrastructure/auth';
+
+const BASE_URL = 'http://localhost:3000';
+const originalDevUrl = process.env.DATABASE_URL;
+const testUrl = process.env.TEST_DATABASE_URL;
+
+if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
+if (!originalDevUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testUrl, originalDevUrl);
+
+let sql: SQL;
+let unitsRoute: typeof import('../../src/app/api/v1/units/route');
+let unitPublishRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/publish/route');
+let scenariosRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/route');
+let scenarioPublishRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/publish/route');
+let activityTypeRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/route');
+let activityPublishRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/publish/route');
+let activityAvailRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/availability/route');
+let questionsRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/route');
+let questionKeyRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/route');
+let questionGenAudioRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/generate-audio/route');
+let vocabRefsRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/route');
+let vocabGenAudioRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/[referenceKey]/generate-audio/route');
+let assetsUploadRoute: typeof import('../../src/app/api/v1/assets/uploads/route');
+let assetIdRoute: typeof import('../../src/app/api/v1/assets/[assetId]/route');
+let assetCompleteRoute: typeof import('../../src/app/api/v1/assets/[assetId]/complete/route');
+let assetReviewRoute: typeof import('../../src/app/api/v1/assets/[assetId]/review/route');
+let assetAccessRoute: typeof import('../../src/app/api/v1/assets/[assetId]/access/route');
+let assetMockUploadRoute: typeof import('../../src/app/api/v1/assets/[assetId]/mock-upload/route');
+
+let studentCookie = '';
+let lecturerCookie = '';
+const password = 'Correct-Horse-Battery-9';
+
+function cookieHeader(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(';', 1)[0])
+    .filter(Boolean)
+    .join('; ');
+}
+
+async function provisionUserCookie(
+  role: 'student' | 'lecturer',
+  email: string,
+): Promise<string> {
+  const info = await createProfile(sql, role);
+  const { hashPassword } = await import('better-auth/crypto');
+  await sql`
+    UPDATE app.users SET email = ${email} WHERE id = ${info.authUserId}
+  `;
+  await sql`
+    INSERT INTO app.accounts ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
+    VALUES (${`acc_${crypto.randomUUID()}`}, ${info.authUserId}, 'credential', ${info.authUserId}, ${await hashPassword(password)}, now(), now())
+  `;
+  const res = await getAuth().api.signInEmail({
+    body: { email, password },
+    asResponse: true,
+  });
+  expect(res.status).toBe(200);
+  return cookieHeader(res);
+}
+
+beforeAll(async () => {
+  process.env.DATABASE_URL = testUrl;
+  await closeAuth();
+  sql = new SQL(testUrl, { max: 2 });
+  await sql`DROP SCHEMA IF EXISTS app CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+  await runMigrations(testUrl);
+
+  unitsRoute = await import('../../src/app/api/v1/units/route');
+  unitPublishRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/publish/route');
+  scenariosRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/route');
+  scenarioPublishRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/publish/route');
+  activityTypeRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/route');
+  activityPublishRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/publish/route');
+  activityAvailRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/availability/route');
+  questionsRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/route');
+  questionKeyRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/route');
+  questionGenAudioRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/generate-audio/route');
+  vocabRefsRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/route');
+  vocabGenAudioRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/[referenceKey]/generate-audio/route');
+  assetsUploadRoute = await import('../../src/app/api/v1/assets/uploads/route');
+  assetIdRoute = await import('../../src/app/api/v1/assets/[assetId]/route');
+  assetCompleteRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/complete/route');
+  assetReviewRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/review/route');
+  assetAccessRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/access/route');
+  assetMockUploadRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/mock-upload/route');
+
+  const suffix = Date.now().toString(36);
+  studentCookie = await provisionUserCookie(
+    'student',
+    `m02-act-s.${suffix}@example.test`,
+  );
+  lecturerCookie = await provisionUserCookie(
+    'lecturer',
+    `m02-act-l.${suffix}@example.test`,
+  );
+});
+
+afterAll(async () => {
+  await closeAuth();
+  await sql.close();
+  process.env.DATABASE_URL = originalDevUrl;
+});
+
+describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Assets API', () => {
+  test('asset upload, completion, linking, access authorization, and reference delete guard', async () => {
+    const imageBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const sha256 = createHash('sha256').update(imageBytes).digest('hex');
+
+    const reserveRes = await assetsUploadRoute.POST(
+      new Request(`${BASE_URL}/api/v1/assets/uploads`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          kind: 'image',
+          contentType: 'image/png',
+          byteSize: String(imageBytes.byteLength),
+          sha256,
+        }),
+      }),
+    );
+    expect(reserveRes.status).toBe(201);
+    const reserved = assetUploadSchema.parse(await reserveRes.json());
+    const assetId = reserved.asset.assetId;
+
+    // Upload mock bytes
+    const putRes = await assetMockUploadRoute.PUT(
+      new Request(reserved.uploadUrl, {
+        method: 'PUT',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'image/png',
+        },
+        body: imageBytes,
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(putRes.status).toBe(204);
+
+    // Complete upload
+    const completeRes = await assetCompleteRoute.POST(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}/complete`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'idempotency-key': 'complete-upload-key-0001',
+        },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(completeRes.status).toBe(200);
+    const assetEtag = completeRes.headers.get('etag')!;
+    expect(assetSchema.parse(await completeRes.json()).state).toBe('ready');
+
+    // Student cannot access unlinked asset
+    const deniedAccess = await assetAccessRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}/access`, {
+        headers: { cookie: studentCookie },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(deniedAccess.status).toBe(403);
+
+    // Create unit referencing the asset and publish it
+    const createUnitRes = await unitsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: 'menu-talk',
+          title: '[SYNTHETIC] Menu Talk',
+          summary: 'Describing dishes.',
+          objectives: [{ key: 'describe', text: 'Describe daily specials.' }],
+          materials: {
+            type: 'doc',
+            content: [{ type: 'image', attrs: { assetId, alt: 'Menu card' } }],
+          },
+        }),
+      }),
+    );
+    expect(createUnitRes.status).toBe(201);
+    const unitEtag = createUnitRes.headers.get('etag')!;
+
+    // Referenced asset cannot be deleted
+    const deleteBlocked = await assetIdRoute.DELETE(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}`, {
+        method: 'DELETE',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': assetEtag,
+        },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(deleteBlocked.status).toBe(409);
+
+    // Publish unit -> Student can now access the linked material image
+    const pubUnitRes = await unitPublishRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units/menu-talk/publish`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': unitEtag,
+        },
+      }),
+      { params: Promise.resolve({ unitSlug: 'menu-talk' }) },
+    );
+    expect(pubUnitRes.status).toBe(200);
+
+    const allowedAccess = await assetAccessRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}/access`, {
+        headers: { cookie: studentCookie },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(allowedAccess.status).toBe(200);
+    expect(
+      assetAccessSchema.parse(await allowedAccess.json()).contentType,
+    ).toBe('image/png');
+  });
+
+  test('FR-207 activity 5-question reviewed audio gate, mock TTS idempotency, auto-fork, and vocab focus', async () => {
+    // Create & publish scenario under menu-talk
+    const scRes = await scenariosRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units/menu-talk/scenarios`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: 'order-taking',
+          title: '[SYNTHETIC] Order Taking',
+          summary: 'Take guest dinner orders.',
+          objectives: [{ key: 'order', text: 'Confirm allergies.' }],
+          context: {
+            publicContext: { setting: 'Dining room', studentRole: 'Server' },
+            facts: [],
+            notes: null,
+          },
+          materials: null,
+        }),
+      }),
+      { params: Promise.resolve({ unitSlug: 'menu-talk' }) },
+    );
+    expect(scRes.status).toBe(201);
+    const scEtag = scRes.headers.get('etag')!;
+    const pubScRes = await scenarioPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': scEtag,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+        }),
+      },
+    );
+    expect(pubScRes.status).toBe(200);
+
+    // Create activity config with If-None-Match: *
+    const putAct = await activityTypeRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-none-match': '*',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            activityType: 'activity',
+            configuration: {
+              replayLimit: 2,
+              showQuestionText: true,
+              maxAnswerDurationMs: '30000',
+              maxAnswerSubmissions: 2,
+            },
+          }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(putAct.status).toBe(200);
+    let actEtag = putAct.headers.get('etag')!;
+
+    // Cannot enable unpublished activity -> 409
+    const enableBeforePub = await activityAvailRoute.PATCH(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/availability`,
+        {
+          method: 'PATCH',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': actEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ enabled: true }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(enableBeforePub.status).toBe(409);
+
+    // Add 5 eligible questions
+    const questionKeys: string[] = [];
+    for (let i = 1; i <= 5; i += 1) {
+      const qRes = await questionsRoute.POST(
+        new Request(
+          `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions`,
+          {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: lecturerCookie,
+              'if-match': actEtag,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({
+              questionText: `Question ${i}: Would you like a starter?`,
+              referenceAnswer: 'Yes, I would like the soup.',
+              expectedPoints: ['offer starter'],
+              eligible: true,
+              position: i,
+              audioAssetId: null,
+            }),
+          },
+        ),
+        {
+          params: Promise.resolve({
+            unitSlug: 'menu-talk',
+            scenarioSlug: 'order-taking',
+          }),
+        },
+      );
+      expect(qRes.status).toBe(201);
+      actEtag = qRes.headers.get('etag')!;
+      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
+    }
+
+    // Publish fails before TTS audio is generated & reviewed (FR-207)
+    const pubWithoutAudio = await activityPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': actEtag,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(pubWithoutAudio.status).toBe(409);
+
+    // Generate TTS for all 5 questions (and verify idempotency replay on first question)
+    const generatedAssetIds: string[] = [];
+    for (let idx = 0; idx < questionKeys.length; idx += 1) {
+      const qKey = questionKeys[idx]!;
+      const idemKey = `gen-q-audio-key-000${idx + 1}`;
+      const genRes = await questionGenAudioRoute.POST(
+        new Request(
+          `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions/${qKey}/generate-audio`,
+          {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: lecturerCookie,
+              'if-match': actEtag,
+              'idempotency-key': idemKey,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({}),
+          },
+        ),
+        {
+          params: Promise.resolve({
+            unitSlug: 'menu-talk',
+            scenarioSlug: 'order-taking',
+            questionKey: qKey,
+          }),
+        },
+      );
+      expect(genRes.status).toBe(202);
+      actEtag = genRes.headers.get('etag')!;
+      const asset = assetSchema.parse(await genRes.json());
+      generatedAssetIds.push(asset.assetId);
+
+      if (idx === 0) {
+        // Exact replay returns same asset
+        const replayRes = await questionGenAudioRoute.POST(
+          new Request(
+            `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions/${qKey}/generate-audio`,
+            {
+              method: 'POST',
+              headers: {
+                origin: BASE_URL,
+                cookie: lecturerCookie,
+                'if-match': actEtag,
+                'idempotency-key': idemKey,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({}),
+            },
+          ),
+          {
+            params: Promise.resolve({
+              unitSlug: 'menu-talk',
+              scenarioSlug: 'order-taking',
+              questionKey: qKey,
+            }),
+          },
+        );
+        expect(replayRes.status).toBe(202);
+        expect(assetSchema.parse(await replayRes.json()).assetId).toBe(
+          asset.assetId,
+        );
+      }
+    }
+
+    // Student still cannot access question audio via generic /assets/{id}/access
+    const audioStudentDenied = await assetAccessRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${generatedAssetIds[0]}/access`, {
+        headers: { cookie: studentCookie },
+      }),
+      { params: Promise.resolve({ assetId: generatedAssetIds[0]! }) },
+    );
+    expect(audioStudentDenied.status).toBe(403);
+
+    // Review only 4 assets -> publish must still fail!
+    for (let i = 0; i < 4; i += 1) {
+      const aId = generatedAssetIds[i]!;
+      const getAssetRes = await assetIdRoute.GET(
+        new Request(`${BASE_URL}/api/v1/assets/${aId}`, {
+          headers: { cookie: lecturerCookie },
+        }),
+        { params: Promise.resolve({ assetId: aId }) },
+      );
+      const aEtag = getAssetRes.headers.get('etag')!;
+      const revRes = await assetReviewRoute.POST(
+        new Request(`${BASE_URL}/api/v1/assets/${aId}/review`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': aEtag,
+          },
+        }),
+        { params: Promise.resolve({ assetId: aId }) },
+      );
+      expect(revRes.status).toBe(200);
+    }
+
+    const pubFourReviewed = await activityPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': actEtag,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(pubFourReviewed.status).toBe(409);
+
+    // Review 5th audio -> publish succeeds!
+    const fifthId = generatedAssetIds[4]!;
+    const fifthGet = await assetIdRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${fifthId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId: fifthId }) },
+    );
+    const fifthRev = await assetReviewRoute.POST(
+      new Request(`${BASE_URL}/api/v1/assets/${fifthId}/review`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': fifthGet.headers.get('etag')!,
+        },
+      }),
+      { params: Promise.resolve({ assetId: fifthId }) },
+    );
+    expect(fifthRev.status).toBe(200);
+
+    const pubSuccess = await activityPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': actEtag,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(pubSuccess.status).toBe(200);
+    actEtag = pubSuccess.headers.get('etag')!;
+    const pubActDto = configManagementSchema.parse(await pubSuccess.json());
+    expect(pubActDto.published?.aiConfigurationVersionId).toBeTruthy();
+
+    // Auto-fork on editing question after publish preserves all 5 questions in v2 draft
+    const editQ1 = await questionKeyRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions/${questionKeys[0]}`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': actEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            questionText: 'Question 1 updated: May I offer an appetizer?',
+            referenceAnswer: 'Yes, soup please.',
+            expectedPoints: ['offer appetizer'],
+            eligible: true,
+            position: 1,
+            audioAssetId: generatedAssetIds[0]!,
+          }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          questionKey: questionKeys[0]!,
+        }),
+      },
+    );
+    expect(editQ1.status).toBe(200);
+
+    const qListAfterFork = await questionsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+        }),
+      },
+    );
+    expect(qListAfterFork.status).toBe(200);
+    expect(
+      questionPageSchema.parse(await qListAfterFork.json()).items,
+    ).toHaveLength(5);
+
+    // Vocab Focus CRUD + TTS + publish + enable
+    const putVocab = await activityTypeRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-none-match': '*',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            activityType: 'vocab_focus',
+            configuration: {
+              itemCount: 3,
+              minimumScore: '70',
+              maxAcademicAttempts: 3,
+              selectionPolicy: null,
+              progressionPolicy: null,
+              referenceAudioEnabled: true,
+              referenceAudioReplayLimit: 2,
+            },
+          }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'vocab_focus',
+        }),
+      },
+    );
+    expect(putVocab.status).toBe(200);
+    let vocabEtag = putVocab.headers.get('etag')!;
+
+    const createVocab = await vocabRefsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus/references`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            referenceText: 'chef special',
+            textKind: 'phrase',
+            eligible: true,
+            position: 1,
+            audioAssetId: null,
+          }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+        }),
+      },
+    );
+    expect(createVocab.status).toBe(201);
+    vocabEtag = createVocab.headers.get('etag')!;
+    const refKey = vocabReferenceSchema.parse(
+      await createVocab.json(),
+    ).referenceKey;
+
+    const genVocabAudio = await vocabGenAudioRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus/references/${refKey}/generate-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabEtag,
+            'idempotency-key': 'gen-vocab-audio-key-0001',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          referenceKey: refKey,
+        }),
+      },
+    );
+    expect(genVocabAudio.status).toBe(202);
+    vocabEtag = genVocabAudio.headers.get('etag')!;
+
+    const listVocab = await vocabRefsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus/references`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+        }),
+      },
+    );
+    expect(listVocab.status).toBe(200);
+    const parsedVocabList = vocabReferencePageSchema.parse(
+      await listVocab.json(),
+    );
+    expect(parsedVocabList.items).toHaveLength(1);
+    expect(parsedVocabList.items[0]?.audioAssetId).toBeTruthy();
+
+    const pubVocab = await activityPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabEtag,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'vocab_focus',
+        }),
+      },
+    );
+    expect(pubVocab.status).toBe(200);
+    vocabEtag = pubVocab.headers.get('etag')!;
+
+    const enableVocab = await activityAvailRoute.PATCH(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus/availability`,
+        {
+          method: 'PATCH',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ enabled: true }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'vocab_focus',
+        }),
+      },
+    );
+    expect(enableVocab.status).toBe(200);
+  });
+});

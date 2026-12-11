@@ -12,10 +12,12 @@ import {
   ListChecks,
   MessageSquare,
 } from 'lucide-react';
+import type { UnitPublic } from '@/contracts/dto';
 import {
   EmptyState,
   ErrorState,
   FilterBar,
+  LoadingState,
   MetricGrid,
   PageHeader,
   Pagination,
@@ -27,17 +29,19 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { m02Client } from '@/features/learning-content/api-client';
 import { usePrototype, type PrototypeSession } from '@/features/prototype';
 import { getStudentUiCopy } from './student-copy';
-import {
-  getOwnSessions,
-  getPublishedUnitsWithPublicSummary,
-  summarizeSessions,
-} from './student-helpers';
+import { getOwnSessions, summarizeSessions } from './student-helpers';
 
-type PrototypeActivityType = PrototypeSession['activityType'];
+type ActivityType = PrototypeSession['activityType'];
 
 const PAGE_SIZE = 6;
+const ACTIVITY_ORDER: readonly ActivityType[] = [
+  'conversation',
+  'activity',
+  'vocab_focus',
+];
 const ACTIVITY_ICONS = {
   conversation: MessageSquare,
   activity: ListChecks,
@@ -49,19 +53,70 @@ const ACTIVITY_BADGE_VARIANTS = {
   vocab_focus: 'neutral',
 } as const;
 
-export function LearningCatalog() {
+function availableActivitiesForUnit(unit: UnitPublic): ActivityType[] {
+  const set = new Set<ActivityType>();
+  for (const scenario of unit.scenarios) {
+    for (const act of scenario.activities) {
+      if (act.available) {
+        set.add(act.activityType);
+      }
+    }
+  }
+  return ACTIVITY_ORDER.filter((type) => set.has(type));
+}
+
+export function LearningCatalog({
+  initialUnits,
+}: {
+  initialUnits?: UnitPublic[];
+}) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state, actions } = usePrototype();
+  const { state } = usePrototype();
 
   const [search, setSearch] = React.useState('');
   const [activityFilter, setActivityFilter] = React.useState('all');
   const [page, setPage] = React.useState(1);
 
-  const publishedEntries = React.useMemo(
-    () => getPublishedUnitsWithPublicSummary(state.units, state.scenarios),
-    [state.scenarios, state.units],
+  const [units, setUnits] = React.useState<UnitPublic[]>(initialUnits ?? []);
+  const [totalItems, setTotalItems] = React.useState<number>(
+    initialUnits?.length ?? 0,
   );
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>(
+    initialUnits ? 'ready' : 'loading',
+  );
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const list = await m02Client.listPublicUnits({
+          page,
+          pageSize: PAGE_SIZE,
+          sort: 'title',
+          direction: 'asc',
+          search: search.trim() || undefined,
+        });
+        const details = await Promise.all(
+          list.items.map((item) => m02Client.getPublicUnit(item.slug)),
+        );
+        if (cancelled) return;
+        setUnits(details);
+        setTotalItems(Number(list.pagination.total));
+        setStatus('ready');
+      } catch {
+        if (cancelled) return;
+        setStatus('error');
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, search, reloadNonce, units.length]);
 
   const ownSessions = React.useMemo(
     () => getOwnSessions(state.sessions, state.activeUserSlug),
@@ -72,42 +127,20 @@ export function LearningCatalog() {
     [ownSessions],
   );
 
+  const filteredUnits = React.useMemo(() => {
+    if (activityFilter === 'all') return units;
+    return units.filter((unit) =>
+      availableActivitiesForUnit(unit).includes(activityFilter as ActivityType),
+    );
+  }, [activityFilter, units]);
+
   const totalScenariosCount = React.useMemo(
-    () =>
-      publishedEntries.reduce(
-        (sum, entry) => sum + entry.publishedScenarioCount,
-        0,
-      ),
-    [publishedEntries],
+    () => units.reduce((sum, u) => sum + u.scenarios.length, 0),
+    [units],
   );
 
-  const filteredEntries = React.useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return publishedEntries.filter(
-      ({ unit, publicUnit, availableActivities }) => {
-        const matchesActivity =
-          activityFilter === 'all' ||
-          availableActivities.includes(activityFilter as PrototypeActivityType);
-        if (!matchesActivity) return false;
-        if (!query) return true;
-        const objectiveMatches = publicUnit.objectives.some((objective) =>
-          objective.text.toLowerCase().includes(query),
-        );
-        return (
-          unit.title.toLowerCase().includes(query) ||
-          (unit.summary ?? '').toLowerCase().includes(query) ||
-          objectiveMatches
-        );
-      },
-    );
-  }, [activityFilter, publishedEntries, search]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const visibleEntries = React.useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredEntries.slice(start, start + PAGE_SIZE);
-  }, [filteredEntries, safePage]);
 
   const handleSearchChange = (next: string) => {
     setSearch(next);
@@ -124,27 +157,6 @@ export function LearningCatalog() {
     setActivityFilter('all');
     setPage(1);
   };
-
-  if (state.activeUserSlug === null) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title={copy.learning.title}
-          description={copy.learning.description}
-          breadcrumbs={[
-            { label: copy.nav.home, href: localeHref('/app', locale) },
-            { label: copy.nav.learning },
-          ]}
-        />
-        <ErrorState
-          title={copy.learning.errorTitle}
-          description={copy.learning.errorDescription}
-          onRetry={() => actions.reset()}
-          retryLabel={copy.common.backToHome}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -168,7 +180,7 @@ export function LearningCatalog() {
             items={[
               {
                 label: copy.learning.publishedUnitsLabel,
-                value: publishedEntries.length,
+                value: totalItems,
                 tone: 'primary',
                 icon: <BookOpen className="size-4" aria-hidden="true" />,
               },
@@ -233,7 +245,15 @@ export function LearningCatalog() {
           onReset={handleResetFilters}
         />
 
-        {publishedEntries.length === 0 ? (
+        {status === 'loading' ? (
+          <LoadingState label={copy.learning.title} />
+        ) : status === 'error' ? (
+          <ErrorState
+            title={copy.learning.errorTitle}
+            description={copy.learning.errorDescription}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+          />
+        ) : totalItems === 0 && !search.trim() && activityFilter === 'all' ? (
           <EmptyState
             title={copy.learning.emptyTitle}
             description={copy.learning.emptyNoUnitsDescription}
@@ -248,13 +268,13 @@ export function LearningCatalog() {
                     {copy.learning.publishedUnitsLabel}:{' '}
                   </span>
                   <span className="tabular-nums" aria-live="polite">
-                    {filteredEntries.length}
+                    {filteredUnits.length}
                   </span>
                 </Badge>
               }
             />
 
-            {visibleEntries.length === 0 ? (
+            {filteredUnits.length === 0 ? (
               <EmptyState
                 title={copy.learning.emptyTitle}
                 description={copy.learning.emptyFilteredDescription}
@@ -271,15 +291,14 @@ export function LearningCatalog() {
             ) : (
               <div className="space-y-5">
                 <div className="grid gap-5 md:grid-cols-2">
-                  {visibleEntries.map(
-                    ({
-                      unit,
-                      publicUnit,
-                      publishedScenarioCount,
-                      availableActivities,
-                    }) => (
+                  {filteredUnits.map((publicUnit) => {
+                    const availableActivities =
+                      availableActivitiesForUnit(publicUnit);
+                    const publishedScenarioCount = publicUnit.scenarios.length;
+
+                    return (
                       <SectionCard
-                        key={unit.slug}
+                        key={publicUnit.slug}
                         headingLevel="h3"
                         title={publicUnit.title}
                         description={publicUnit.summary ?? undefined}
@@ -387,15 +406,15 @@ export function LearningCatalog() {
                           ) : null}
                         </div>
                       </SectionCard>
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
 
                 <Pagination
                   mode="offset"
                   page={safePage}
                   totalPages={totalPages}
-                  totalItems={filteredEntries.length}
+                  totalItems={totalItems}
                   onPageChange={setPage}
                   locale={locale}
                 />

@@ -4,18 +4,17 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
+import type { Objective, UnitManagement } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { createEmptyLecturerScenarioConfig } from '@/features/prototype/lecturer-config';
 import {
-  usePrototypeActions,
-  useScenarios,
-  useUnit,
-  type PrototypeObjective,
-} from '@/features/prototype';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import {
   ConfirmDialog,
   ErrorState,
+  LoadingState,
   PageHeader,
   SectionCard,
   StatusBadge,
@@ -49,29 +48,68 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const parentUnit = useUnit(unitSlug);
-  const allScenarios = useScenarios();
-  const actions = usePrototypeActions();
+
+  const [parentUnit, setParentUnit] = React.useState<UnitManagement | null>(
+    null,
+  );
+  const [unitStatus, setUnitStatus] = React.useState<
+    'loading' | 'ready' | 'missing' | 'error'
+  >('loading');
 
   const [title, setTitle] = React.useState('');
   const [slug, setSlug] = React.useState('');
   const [slugEdited, setSlugEdited] = React.useState(false);
   const [summary, setSummary] = React.useState('');
   const [context, setContext] = React.useState('');
-  const [objectives, setObjectives] = React.useState<PrototypeObjective[]>([]);
+  const [objectives, setObjectives] = React.useState<Objective[]>([]);
   const [newObjective, setNewObjective] = React.useState('');
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [contextError, setContextError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
   const contextRef = React.useRef<HTMLTextAreaElement>(null);
   const [isDirty, setIsDirty] = React.useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
 
-  if (!parentUnit) {
+  React.useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await m02Client.getUnit(unitSlug);
+        if (cancelled) return;
+        setParentUnit(res.data);
+        setUnitStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setUnitStatus('missing');
+        } else {
+          setUnitStatus('error');
+        }
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [unitSlug]);
+
+  if (unitStatus === 'loading') {
+    return (
+      <div className="space-y-6">
+        <LoadingState label={copy.learning.loadingLabel} />
+      </div>
+    );
+  }
+
+  if (unitStatus === 'missing' || !parentUnit) {
     return (
       <div className="space-y-6">
         <ErrorState
@@ -88,6 +126,11 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
       </div>
     );
   }
+
+  const parentTitle =
+    parentUnit.draft?.content.title ??
+    parentUnit.published?.content.title ??
+    parentUnit.slug;
 
   const handleTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
@@ -121,7 +164,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     router.push(localeHref(`/admin/learning/${parentUnit.slug}`, locale));
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitError(null);
 
@@ -130,9 +173,8 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     const trimmedContext = context.trim();
     const titleMissing = trimmedTitle.length === 0;
     const contextMissing = trimmedContext.length === 0;
-    const slugInvalid = !isValidContentSlug(trimmedSlug);
-    const slugInUse =
-      !slugInvalid && allScenarios.some((item) => item.slug === trimmedSlug);
+    const slugInvalid =
+      trimmedSlug.length > 0 && !isValidContentSlug(trimmedSlug);
 
     if (titleMissing) {
       setTitleError(copy.scenarioCreate.validationTitleRequired);
@@ -142,13 +184,11 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     }
     if (slugInvalid) {
       setSlugError(copy.scenarioCreate.validationSlugInvalid);
-    } else if (slugInUse) {
-      setSlugError(copy.scenarioCreate.validationSlugInUse);
     }
     const firstInvalid = getFirstInvalidField({
       titleMissing,
       slugInvalid,
-      slugInUse,
+      slugInUse: false,
       contextMissing,
     });
     if (firstInvalid === 'title') {
@@ -167,35 +207,46 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     const cleanedObjectives = objectives
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0);
-    const outcome = actions.createScenarioDraft({
-      slug: trimmedSlug,
-      unitSlug: parentUnit.slug,
-      title: trimmedTitle,
-      summary: summary.trim() ? summary.trim() : null,
-      context: trimmedContext,
-      objectives: cleanedObjectives,
-      configuration: createEmptyLecturerScenarioConfig(cleanedObjectives),
-    });
 
-    if (!outcome.ok) {
-      if (outcome.reason === 'slug_in_use') {
+    setSubmitting(true);
+    try {
+      const { data: created } = await m02Client.createScenario(
+        parentUnit.slug,
+        {
+          ...(trimmedSlug ? { slug: trimmedSlug } : {}),
+          title: trimmedTitle,
+          summary: summary.trim() ? summary.trim() : null,
+          objectives: cleanedObjectives,
+          context: {
+            publicContext: {
+              brief: trimmedContext,
+            },
+            facts: [],
+            notes: null,
+          },
+          materials: null,
+        },
+      );
+      router.push(
+        localeHref(
+          `/admin/learning/${parentUnit.slug}/scenarios/${created.slug}`,
+          locale,
+        ),
+      );
+    } catch (err) {
+      if (err instanceof ApiProblemError && err.code === 'SLUG_CONFLICT') {
         setSlugError(copy.scenarioCreate.validationSlugInUse);
-      } else if (outcome.reason === 'invalid_slug') {
-        setSlugError(copy.scenarioCreate.validationSlugInvalid);
+        slugRef.current?.focus();
       } else {
         setSubmitError(
-          `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
+          err instanceof Error
+            ? `${copy.common.errorPrefix}: ${err.message}`
+            : copy.common.errorPrefix,
         );
       }
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    router.push(
-      localeHref(
-        `/admin/learning/${parentUnit.slug}/scenarios/${trimmedSlug}`,
-        locale,
-      ),
-    );
   };
 
   return (
@@ -210,7 +261,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
             href: localeHref('/admin/learning', locale),
           },
           {
-            label: parentUnit.title,
+            label: parentTitle,
             href: localeHref(`/admin/learning/${parentUnit.slug}`, locale),
           },
           { label: copy.scenarioCreate.title },
@@ -249,8 +300,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
               <FormField
                 id="scenario-create-slug"
                 label={copy.scenarioCreate.slugLabel}
-                required
-                requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
                 description={copy.scenarioCreate.slugDescription}
                 error={slugError}
               >
@@ -391,7 +440,11 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
           >
             {copy.common.cancel}
           </Button>
-          <Button type="submit" className="w-full sm:w-auto">
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="w-full sm:w-auto"
+          >
             {copy.common.createDraft}
           </Button>
         </div>
