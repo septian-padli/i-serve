@@ -134,6 +134,7 @@ lecturer:
   navigation:
     - {page: lecturer_dashboard, label: Dashboard, icon: layout-dashboard}
     - {page: lecturer_learning, label: Learning, icon: book-open}
+    - {page: lecturer_banners, label: Banners, icon: images}
     - {page: lecturer_users, label: Users, icon: users}
     - {page: lecturer_results, label: Results, icon: chart-no-axes-combined}
     - {page: lecturer_settings, label: Settings, icon: settings}
@@ -148,6 +149,11 @@ lecturer:
       title: Learning Management
       purpose: Manage units and inspect learning activity per unit.
       sections: [unit_catalog, publication_status, unit_statistics]
+    - id: lecturer_banners
+      path: /admin/banners
+      title: Student Banners
+      purpose: Manage student dashboard 4:1 banner carousel slides (UI builder; persistence pending).
+      sections: [banner_preview, banner_repeater]
     - id: lecturer_users
       path: /admin/users
       title: User Management

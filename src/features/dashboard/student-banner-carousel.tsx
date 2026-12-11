@@ -168,7 +168,8 @@ export function StudentBannerCarousel({
             {slides.map((slide, index) => {
               const toneStyle = BANNER_TONE_CLASSES[slide.tone];
               const actionHref =
-                slide.action && canOpenLearning
+                slide.action &&
+                (slide.action.route !== '/app/learning' || canOpenLearning)
                   ? localeHref(slide.action.route, locale)
                   : undefined;
 
@@ -179,7 +180,7 @@ export function StudentBannerCarousel({
                   aria-roledescription="slide"
                   className="min-w-0 flex-[0_0_100%]"
                 >
-                  <div className="relative grid min-h-[204px] w-full overflow-hidden sm:min-h-[220px] lg:min-h-0 lg:aspect-[4/1]">
+                  <div className="relative grid h-full min-h-[204px] w-full overflow-hidden sm:min-h-[220px] lg:min-h-0 lg:aspect-[4/1]">
                     {slide.image ? (
                       <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}

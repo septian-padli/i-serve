@@ -14,6 +14,7 @@ const INITIAL_STATE = { lecturerScenarioConfigs: LECTURER_CONFIGS };
 const LECTURER_ROUTES = [
   '/admin',
   '/admin/learning',
+  '/admin/banners',
   '/admin/users',
   '/admin/results',
   '/admin/settings',

@@ -306,47 +306,6 @@ export interface StudentUiCopy {
     >;
     openUnitAction: string;
   };
-  settings: {
-    title: string;
-    description: string;
-    noticeTitle: string;
-    noticeBody: string;
-    profileTitle: string;
-    profileDescription: string;
-    nameLabel: string;
-    emailLabel: string;
-    roleLabel: string;
-    statusLabel: string;
-    createdLabel: string;
-    updatedLabel: string;
-    editPreviewTitle: string;
-    editPreviewDescription: string;
-    displayNameField: string;
-    displayNameRequired: string;
-    displayNameTooShort: string;
-    savePreviewAction: string;
-    resetPreviewAction: string;
-    saveUnavailableFeedback: string;
-    previewOnlyTitle: string;
-    languageTitle: string;
-    languageDescription: string;
-    currentLocaleLabel: string;
-    englishOption: string;
-    indonesianOption: string;
-    localePolicyNote: string;
-    securityTitle: string;
-    securityDescription: string;
-    authMethodLabel: string;
-    authMethodValue: string;
-    passwordResetLabel: string;
-    passwordResetUnavailable: string;
-    googleLinkLabel: string;
-    googleLinkUnavailable: string;
-    signOutTitle: string;
-    signOutDescription: string;
-    signOutAction: string;
-    signOutError: string;
-  };
 }
 
 const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
@@ -653,10 +612,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Learning History',
       description:
-        'Review your own practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
+        'Review your practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
       summaryTitle: 'Filtered attempt breakdown',
       summaryDescription:
-        'Independent counts across your sessions. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
+        'Independent counts. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
       searchLabel: 'Search sessions',
       searchPlaceholder: 'Search by scenario, unit, or session slug...',
       activityFilterLabel: 'Activity type',
@@ -748,56 +707,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Skipped',
       },
       openUnitAction: 'Open unit',
-    },
-    settings: {
-      title: 'Account Settings',
-      description:
-        'Inspect your authenticated student profile, switch interface language, and manage your session.',
-      noticeTitle: 'Profile updates',
-      noticeBody:
-        'Your account profile below comes from your live session. Contact your administrator for changes to your email address or password.',
-      profileTitle: 'Authenticated student profile',
-      profileDescription:
-        'Authoritative identity fields loaded from your server session.',
-      nameLabel: 'Full name',
-      emailLabel: 'Email address',
-      roleLabel: 'Account role',
-      statusLabel: 'Account status',
-      createdLabel: 'Created at',
-      updatedLabel: 'Last updated',
-      editPreviewTitle: 'Preview display name',
-      editPreviewDescription:
-        'Validate a display name locally. This preview does not change your live profile.',
-      displayNameField: 'Display name',
-      displayNameRequired: 'Display name is required.',
-      displayNameTooShort: 'Display name must be at least 2 characters.',
-      savePreviewAction: 'Preview changes',
-      resetPreviewAction: 'Reset',
-      saveUnavailableFeedback:
-        'Your display name was not saved. The live profile is unchanged.',
-      previewOnlyTitle: 'Preview only',
-      languageTitle: 'Interface language',
-      languageDescription:
-        'Switch UI chrome between English and Indonesian. Hospitality practice content stays in English.',
-      currentLocaleLabel: 'Current interface language',
-      englishOption: 'English (EN)',
-      indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Your language choice applies to the current session.',
-      securityTitle: 'Security and sign-in methods',
-      securityDescription:
-        'Review available authentication capabilities for your student account.',
-      authMethodLabel: 'Email and password',
-      authMethodValue: 'Active (database-backed Better Auth)',
-      passwordResetLabel: 'Password change / recovery',
-      passwordResetUnavailable:
-        'Contact your administrator to reset your password',
-      googleLinkLabel: 'Google account linking',
-      googleLinkUnavailable: 'Not connected',
-      signOutTitle: 'Active session',
-      signOutDescription:
-        'Signing out ends your current authentication session.',
-      signOutAction: 'Sign out',
-      signOutError: 'Unable to sign out right now. Try again.',
     },
   },
   id: {
@@ -1104,10 +1013,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Riwayat Pembelajaran',
       description:
-        'Tinjau percobaan latihan Anda sendiri pada AI Conversation, AI Activity, dan Vocab Focus.',
+        'Tinjau percobaan latihan Anda pada AI Conversation, AI Activity, dan Vocab Focus.',
       summaryTitle: 'Rincian percobaan sesuai filter',
       summaryDescription:
-        'Jumlah independen per status sesi. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nilai nol.',
+        'Jumlah independen. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nol.',
       searchLabel: 'Cari sesi',
       searchPlaceholder: 'Cari skenario, unit, atau slug sesi...',
       activityFilterLabel: 'Jenis aktivitas',
@@ -1200,56 +1109,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Dilewati',
       },
       openUnitAction: 'Buka unit',
-    },
-    settings: {
-      title: 'Pengaturan Akun',
-      description:
-        'Lihat profil mahasiswa terautentikasi Anda, ganti bahasa antarmuka, dan kelola sesi.',
-      noticeTitle: 'Pembaruan profil',
-      noticeBody:
-        'Profil akun di bawah berasal dari sesi Anda. Hubungi administrator untuk perubahan alamat email atau kata sandi.',
-      profileTitle: 'Profil mahasiswa terautentikasi',
-      profileDescription:
-        'Identitas otoritatif yang dimuat dari sesi server Anda.',
-      nameLabel: 'Nama lengkap',
-      emailLabel: 'Alamat email',
-      roleLabel: 'Peran akun',
-      statusLabel: 'Status akun',
-      createdLabel: 'Dibuat pada',
-      updatedLabel: 'Terakhir diperbarui',
-      editPreviewTitle: 'Pratinjau nama tampilan',
-      editPreviewDescription:
-        'Validasi nama tampilan secara lokal. Pratinjau ini tidak mengubah profil aktif Anda.',
-      displayNameField: 'Nama tampilan',
-      displayNameRequired: 'Nama tampilan wajib diisi.',
-      displayNameTooShort: 'Nama tampilan minimal 2 karakter.',
-      savePreviewAction: 'Pratinjau perubahan',
-      resetPreviewAction: 'Atur ulang',
-      saveUnavailableFeedback:
-        'Nama tampilan tidak disimpan. Profil aktif tidak berubah.',
-      previewOnlyTitle: 'Hanya pratinjau',
-      languageTitle: 'Bahasa antarmuka',
-      languageDescription:
-        'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia. Konten latihan perhotelan tetap berbahasa Inggris.',
-      currentLocaleLabel: 'Bahasa antarmuka aktif',
-      englishOption: 'English (EN)',
-      indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Pilihan bahasa Anda berlaku untuk sesi ini.',
-      securityTitle: 'Keamanan dan metode masuk',
-      securityDescription:
-        'Tinjau kapabilitas autentikasi yang tersedia untuk akun mahasiswa Anda.',
-      authMethodLabel: 'Email dan kata sandi',
-      authMethodValue: 'Aktif (Better Auth berbasis basis data)',
-      passwordResetLabel: 'Ubah / pulihkan kata sandi',
-      passwordResetUnavailable:
-        'Hubungi administrator untuk mengatur ulang kata sandi',
-      googleLinkLabel: 'Tautan akun Google',
-      googleLinkUnavailable: 'Belum terhubung',
-      signOutTitle: 'Sesi aktif',
-      signOutDescription:
-        'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',
-      signOutAction: 'Keluar',
-      signOutError: 'Tidak dapat keluar saat ini. Silakan coba lagi.',
     },
   },
 };

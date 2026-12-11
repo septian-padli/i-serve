@@ -27,11 +27,6 @@ interface Box {
 const STUDENT_NAME = 'QA Refinement Student';
 const ACTIVITY_PATH =
   '/app/learning/telephone-courtesy/reservation-call/activity';
-const DISPLAY_NAME_FIELD = new RegExp(
-  String.raw`^(?:display name|nama tampilan)(?: \((?:required|wajib diisi)\))?$`,
-  'i',
-);
-
 let studentCookies: StoredCookie[] = [];
 let lecturerCookies: StoredCookie[] = [];
 
@@ -111,7 +106,7 @@ test.describe.serial('UI refinement contracts', () => {
     ).toHaveCount(1);
   });
 
-  test('Settings preview accepts a valid display name without saving it in EN and ID', async ({
+  test('Settings stays read-only and switches language in EN and ID without API writes', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -129,49 +124,20 @@ test.describe.serial('UI refinement contracts', () => {
 
     const liveName = page.locator('dl dd').first();
     await expect(liveName).toHaveText(STUDENT_NAME);
-    const displayName = page.getByRole('textbox', {
-      name: DISPLAY_NAME_FIELD,
-    });
-    await expect(displayName).toHaveValue(STUDENT_NAME);
-    await displayName.fill('QA Preview Name');
-    await page
-      .getByRole('button', { name: 'Preview changes', exact: true })
-      .click();
-    await expect(page.getByText('Preview only', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(
-      page.getByText(
-        'Your display name was not saved. The live profile is unchanged.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(liveName).toHaveText(STUDENT_NAME);
-    await expect(displayName).toHaveValue('QA Preview Name');
+      page.getByRole('button', { name: 'Save profile' }),
+    ).toHaveCount(0);
 
     await page
       .getByRole('link', { name: 'Bahasa Indonesia (ID)', exact: true })
       .click();
     await expect(page).toHaveURL(/\/app\/settings\?locale=id$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
-    const localizedName = page.locator('dl dd').first();
-    await expect(localizedName).toHaveText(STUDENT_NAME);
-    const localizedField = page.getByRole('textbox', {
-      name: DISPLAY_NAME_FIELD,
-    });
-    await localizedField.fill('QA Pratinjau');
-    await page
-      .getByRole('button', { name: 'Pratinjau perubahan', exact: true })
-      .click();
+    await expect(page.locator('dl dd').first()).toHaveText(STUDENT_NAME);
     await expect(
-      page.getByText('Hanya pratinjau', { exact: true }),
+      page.getByRole('heading', { name: 'Pengaturan Akun' }),
     ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Nama tampilan tidak disimpan. Profil aktif tidak berubah.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(localizedName).toHaveText(STUDENT_NAME);
-    await expect(localizedField).toHaveValue('QA Pratinjau');
     expect(writes).toEqual([]);
   });
 

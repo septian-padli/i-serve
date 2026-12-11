@@ -2,8 +2,10 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { LockKeyhole, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
@@ -15,7 +17,7 @@ import {
 import {
   ConfirmDialog,
   DataTable,
-  DemoNotice,
+  EmptyState,
   FilterBar,
   PageHeader,
   Pagination,
@@ -25,16 +27,43 @@ import {
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert } from './shared';
 
 const PAGE_SIZE = 5;
+const CELL_DENSITY = 'px-3 xl:px-4';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+}
+
+function UserMonogram({
+  name,
+  size = 'md',
+}: {
+  name: string;
+  size?: 'md' | 'lg';
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full bg-primary-subtle font-semibold text-accent-foreground ring-1 ring-primary/15',
+        size === 'lg' ? 'size-12 text-sm' : 'size-9 text-xs',
+      )}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
 
 export function UserManagement() {
   const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
+  const uiCopy = getUiCopy(locale);
   const users = useUsers();
   const sessions = useSessions();
   const actions = usePrototypeActions();
@@ -83,27 +112,31 @@ export function UserManagement() {
     return students.slice(start, start + PAGE_SIZE);
   }, [safePage, students]);
 
+  const hasActiveFilters = search.trim().length > 0 || statusFilter !== 'all';
+
   const renderStudentCard = (user: PrototypeUser) => {
     const nextStatus = user.status === 'active' ? 'inactive' : 'active';
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 items-center gap-3">
+            <UserMonogram name={user.name} size="lg" />
             <Link
               href={localeHref(`/admin/users/${user.slug}`, locale)}
-              className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 min-w-0 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {user.name}
             </Link>
-            <p className="break-words text-xs text-muted-foreground">
-              {user.slug}
-            </p>
-            <p className="break-words text-sm text-muted-foreground">
-              {user.email}
-            </p>
           </div>
-          <StatusBadge status={user.status} locale={locale} />
+          <StatusBadge
+            status={user.status}
+            locale={locale}
+            className="shrink-0"
+          />
         </div>
+        <p className="mt-2 break-words text-sm text-muted-foreground">
+          {user.email}
+        </p>
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
           <div className="space-y-0.5">
@@ -126,8 +159,8 @@ export function UserManagement() {
           </div>
         </dl>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <Button asChild variant="outline" className="w-full">
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <Button asChild className="w-full sm:flex-1">
             <Link
               href={localeHref(`/admin/users/${user.slug}`, locale)}
               aria-label={`${copy.users.inspectAction}: ${user.name}`}
@@ -137,8 +170,8 @@ export function UserManagement() {
           </Button>
           <Button
             type="button"
-            variant="outline"
-            className="w-full"
+            variant="ghost"
+            className="w-full sm:flex-1"
             aria-label={`${
               nextStatus === 'active'
                 ? copy.users.toggleActiveAction
@@ -148,9 +181,16 @@ export function UserManagement() {
               setPendingToggle({ userSlug: user.slug, nextStatus })
             }
           >
-            {nextStatus === 'active'
-              ? copy.users.toggleActiveAction
-              : copy.users.toggleInactiveAction}
+            {nextStatus === 'active' ? (
+              <UserCheck aria-hidden="true" />
+            ) : (
+              <UserX aria-hidden="true" />
+            )}
+            <span>
+              {nextStatus === 'active'
+                ? copy.users.toggleActiveAction
+                : copy.users.toggleInactiveAction}
+            </span>
           </Button>
         </div>
       </article>
@@ -186,28 +226,30 @@ export function UserManagement() {
       id: 'name',
       header: copy.users.columns.name,
       isRowHeader: true,
+      headerClassName: CELL_DENSITY,
+      cellClassName: CELL_DENSITY,
       cell: (user) => (
-        <div className="space-y-0.5">
-          <Link
-            href={localeHref(`/admin/users/${user.slug}`, locale)}
-            className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
-          >
-            {user.name}
-          </Link>
-          <p className="text-xs text-muted-foreground">{user.slug}</p>
+        <div className="flex items-center gap-3">
+          <UserMonogram name={user.name} />
+          <div className="min-w-0 space-y-0.5">
+            <Link
+              href={localeHref(`/admin/users/${user.slug}`, locale)}
+              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
+            >
+              {user.name}
+            </Link>
+            <p className="break-words text-xs text-muted-foreground">
+              {user.email}
+            </p>
+          </div>
         </div>
-      ),
-    },
-    {
-      id: 'email',
-      header: copy.users.columns.email,
-      cell: (user) => (
-        <span className="text-xs text-muted-foreground">{user.email}</span>
       ),
     },
     {
       id: 'locale',
       header: copy.users.columns.locale,
+      headerClassName: CELL_DENSITY,
+      cellClassName: CELL_DENSITY,
       cell: (user) =>
         user.preferredLocale
           ? user.preferredLocale.toUpperCase()
@@ -216,22 +258,28 @@ export function UserManagement() {
     {
       id: 'status',
       header: copy.users.columns.status,
+      headerClassName: CELL_DENSITY,
+      cellClassName: CELL_DENSITY,
       cell: (user) => <StatusBadge status={user.status} locale={locale} />,
     },
     {
       id: 'sessions',
       header: copy.users.columns.sessions,
       align: 'right',
+      headerClassName: CELL_DENSITY,
+      cellClassName: CELL_DENSITY,
       cell: (user) => sessionCountByUser.get(user.slug) ?? 0,
     },
     {
       id: 'action',
       header: copy.users.columns.action,
       align: 'right',
+      headerClassName: CELL_DENSITY,
+      cellClassName: CELL_DENSITY,
       cell: (user) => {
         const nextStatus = user.status === 'active' ? 'inactive' : 'active';
         return (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button asChild variant="outline" size="sm">
               <Link
                 href={localeHref(`/admin/users/${user.slug}`, locale)}
@@ -242,7 +290,7 @@ export function UserManagement() {
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               aria-label={`${
                 nextStatus === 'active'
@@ -253,9 +301,16 @@ export function UserManagement() {
                 setPendingToggle({ userSlug: user.slug, nextStatus })
               }
             >
-              {nextStatus === 'active'
-                ? copy.users.toggleActiveAction
-                : copy.users.toggleInactiveAction}
+              {nextStatus === 'active' ? (
+                <UserCheck aria-hidden="true" />
+              ) : (
+                <UserX aria-hidden="true" />
+              )}
+              <span>
+                {nextStatus === 'active'
+                  ? copy.users.toggleActiveAction
+                  : copy.users.toggleInactiveAction}
+              </span>
             </Button>
           </div>
         );
@@ -277,118 +332,146 @@ export function UserManagement() {
 
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
-      <FilterBar
-        locale={locale}
-        search={{
-          value: search,
-          onChange: (value) => {
-            setSearch(value);
-            setPage(1);
-          },
-          placeholder: copy.users.searchPlaceholder,
-        }}
-        filters={[
-          {
-            id: 'user-status',
-            label: copy.users.statusFilterLabel,
-            value: statusFilter,
-            options: [
-              { value: 'all', label: copy.users.allStatuses },
-              {
-                value: 'active',
-                label: locale === 'id' ? 'Aktif' : 'Active',
-              },
-              {
-                value: 'inactive',
-                label: locale === 'id' ? 'Nonaktif' : 'Inactive',
-              },
-            ],
-            onChange: (value) => {
-              setStatusFilter(value as 'all' | 'active' | 'inactive');
-              setPage(1);
-            },
-          },
-        ]}
-        hasActiveFilters={search.trim().length > 0 || statusFilter !== 'all'}
-        onReset={resetFilters}
-      />
-
-      <SectionCard
-        title={copy.users.studentsTitle}
-        description={copy.users.studentsDescription}
-      >
-        <div className="space-y-4">
-          <DataTable
-            columns={studentColumns}
-            rows={pagedStudents}
-            getRowKey={(user) => user.slug}
-            caption={copy.users.studentsTitle}
-            mobileLayout="cards"
-            mobileRender={renderStudentCard}
-            locale={locale}
-          />
-          {students.length > 0 ? (
-            <Pagination
-              mode="offset"
-              page={safePage}
-              totalPages={totalPages}
-              totalItems={students.length}
-              onPageChange={setPage}
-              locale={locale}
-            />
-          ) : null}
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        title={copy.users.lecturersTitle}
-        description={copy.users.lecturersDescription}
-      >
-        <div className="space-y-6">
-          <div className="space-y-1 border-b border-border pb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold text-foreground">{profile.name}</p>
-              <Badge variant="secondary">
-                {copy.users.currentAccountBadge}
-              </Badge>
-              <StatusBadge status={profile.status} locale={locale} />
+      <div className="grid items-start gap-6 min-[1440px]:grid-cols-[minmax(0,1fr)_18rem]">
+        <SectionCard
+          title={copy.users.studentsTitle}
+          description={copy.users.studentsDescription}
+          badge={
+            <Badge variant="neutral" size="sm" className="tabular-nums">
+              {copy.users.studentCount(students.length)}
+            </Badge>
+          }
+          className="min-w-0"
+        >
+          <div className="space-y-4">
+            <div className="border-b border-border pb-4">
+              <FilterBar
+                locale={locale}
+                className="rounded-none border-0 bg-transparent p-0"
+                search={{
+                  value: search,
+                  onChange: (value) => {
+                    setSearch(value);
+                    setPage(1);
+                  },
+                  placeholder: copy.users.searchPlaceholder,
+                }}
+                filters={[
+                  {
+                    id: 'user-status',
+                    label: copy.users.statusFilterLabel,
+                    value: statusFilter,
+                    options: [
+                      { value: 'all', label: copy.users.allStatuses },
+                      {
+                        value: 'active',
+                        label: locale === 'id' ? 'Aktif' : 'Active',
+                      },
+                      {
+                        value: 'inactive',
+                        label: locale === 'id' ? 'Nonaktif' : 'Inactive',
+                      },
+                    ],
+                    onChange: (value) => {
+                      setStatusFilter(value as 'all' | 'active' | 'inactive');
+                      setPage(1);
+                    },
+                  },
+                ]}
+                hasActiveFilters={hasActiveFilters}
+                onReset={students.length > 0 ? resetFilters : undefined}
+              />
             </div>
-            <p className="break-words text-sm text-muted-foreground">
-              {profile.email}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {copy.users.realAccountNote}
-            </p>
+
+            <DataTable
+              columns={studentColumns}
+              rows={pagedStudents}
+              getRowKey={(user) => user.slug}
+              caption={copy.users.studentsTitle}
+              mobileLayout="cards"
+              mobileRender={renderStudentCard}
+              locale={locale}
+              emptyState={
+                hasActiveFilters ? (
+                  <EmptyState
+                    title={copy.users.filteredEmptyTitle}
+                    description={copy.users.filteredEmptyDescription}
+                    action={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={resetFilters}
+                      >
+                        {uiCopy.patterns.filterBar.reset}
+                      </Button>
+                    }
+                  />
+                ) : undefined
+              }
+            />
+
+            {totalPages > 1 ? (
+              <Pagination
+                mode="offset"
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={students.length}
+                onPageChange={setPage}
+                locale={locale}
+              />
+            ) : null}
           </div>
+        </SectionCard>
 
-          <DemoNotice
-            variant="unavailable"
-            title={copy.users.inviteUnavailableTitle}
-            description={copy.users.inviteUnavailableBody}
-            locale={locale}
-          />
+        <SectionCard
+          title={copy.users.lecturersTitle}
+          description={copy.users.lecturersDescription}
+          className="min-w-0 min-[1440px]:sticky min-[1440px]:top-20"
+        >
+          <div className="grid gap-5 md:max-[1439px]:grid-cols-2 md:max-[1439px]:gap-8">
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <UserMonogram name={profile.name} size="lg" />
+                <div className="min-w-0 space-y-1.5">
+                  <p className="text-base font-semibold leading-tight text-foreground">
+                    {profile.name}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary" size="sm">
+                      {copy.users.currentAccountBadge}
+                    </Badge>
+                    <StatusBadge status={profile.status} locale={locale} />
+                  </div>
+                  <p className="break-words text-sm text-muted-foreground">
+                    {profile.email}
+                  </p>
+                </div>
+              </div>
 
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <FormField
-              id="lecturer-invite-email"
-              label={copy.users.inviteEmailLabel}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  type="email"
-                  disabled
-                  value=""
-                  placeholder={copy.users.inviteEmailPlaceholder}
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.users.realAccountNote}
+              </p>
+            </div>
+
+            <div className="space-y-3 border-t border-border pt-5 md:max-[1439px]:border-t-0 md:max-[1439px]:border-l md:max-[1439px]:pl-8 md:max-[1439px]:pt-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <LockKeyhole
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
                 />
-              )}
-            </FormField>
-            <Button type="button" variant="outline" disabled>
-              {copy.users.inviteDisabledButton}
-            </Button>
+                <p className="font-semibold text-foreground">
+                  {copy.users.inviteUnavailableTitle}
+                </p>
+                <StatusBadge status="unavailable" locale={locale} />
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {copy.users.inviteUnavailableBody}
+              </p>
+            </div>
           </div>
-        </div>
-      </SectionCard>
+        </SectionCard>
+      </div>
 
       <ConfirmDialog
         open={pendingToggle !== null}

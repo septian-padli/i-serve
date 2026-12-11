@@ -77,6 +77,7 @@ export interface UiDictionary {
     lecturer: {
       dashboard: string;
       learning: string;
+      banners: string;
       users: string;
       results: string;
       settings: string;
@@ -253,6 +254,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       lecturer: {
         dashboard: 'Dashboard',
         learning: 'Learning',
+        banners: 'Banners',
         users: 'Users',
         results: 'Results',
         settings: 'Settings',
@@ -460,6 +462,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       lecturer: {
         dashboard: 'Dasbor',
         learning: 'Pembelajaran',
+        banners: 'Banner',
         users: 'Pengguna',
         results: 'Hasil',
         settings: 'Pengaturan',

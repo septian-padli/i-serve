@@ -8,6 +8,7 @@ export type NavIconKey =
   | 'history'
   | 'settings'
   | 'layout-dashboard'
+  | 'images'
   | 'users'
   | 'chart-no-axes-combined'
   | 'mic'

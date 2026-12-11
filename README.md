@@ -86,7 +86,7 @@ bun run db:seed --dev
 bun run dev
 ```
 
-Open `http://localhost:3000`. Migrations are replay-safe. The seed creates one explicitly synthetic, unpublished content draft and no login account, rubric, provider binding or assessment result. It requires an explicit target and refuses non-loopback development targets.
+Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`telephone-courtesy-and-reservations`, `menu-talk-and-order-taking`) with four scenarios and four playable Conversation configurations, plus draft Vocab Focus pools and AI Activity question banks that wait for approved academic policy and Lecturer TTS audio. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug.
 
 ### Commands
 
@@ -96,7 +96,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed creates one e
 | Production build / local server | `bun run build` / `bun run start` |
 | Lint / strict types | `bun run lint` / `bun run typecheck` |
 | Format changed files | `bunx prettier --write <paths>` |
-| Migrations / synthetic draft | `bun run db:migrate` / `bun run db:seed --dev` |
+| Migrations / development content | `bun run db:migrate` / `bun run db:seed --dev` |
 | Isolated database tests | `bun run db:test` |
 | Contract verify / regression | `bun run contracts:verify` / `bun run contracts:test` |
 | Auth regression | `bun run auth:test` |

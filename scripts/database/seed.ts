@@ -1,11 +1,34 @@
-import { SQL } from 'bun';
+import { eq } from 'drizzle-orm';
+import { resolveOrEnsureSyntheticAiConfig } from '../../src/features/learning-content/synthetic-ai-config';
+import {
+  createDatabaseClient,
+  type DatabaseClient,
+} from '../../src/infrastructure/database/client';
+import {
+  activityConfigurations,
+  activityConfigurationVersions,
+  activityQuestions,
+  conversationConfigurations,
+  learningUnits,
+  learningUnitVersions,
+  scenarios,
+  scenarioVersions,
+  spokenActivityConfigurations,
+  vocabConfigurations,
+  vocabReferences,
+} from '../../src/infrastructure/database/schema';
 import {
   isLoopbackTarget,
   isTestDatabaseName,
   parseDatabaseTarget,
 } from './guard';
-
-const SYNTHETIC_UNIT_SLUG = 'synthetic-foundation-unit';
+import {
+  SEED_UNITS,
+  type SeedConversation,
+  type SeedFact,
+  type SeedScenario,
+  type SeedUnit,
+} from './seed-content';
 
 const USAGE =
   'Usage: bun scripts/database/seed.ts --dev | --test | --confirm\n' +
@@ -13,116 +36,352 @@ const USAGE =
   '  --test     local loopback test-named database\n' +
   '  --confirm  explicit confirmation for any other DATABASE_URL';
 
+type SeedTx = Parameters<Parameters<DatabaseClient['db']['transaction']>[0]>[0];
+
+export interface SeedReport {
+  seededUnits: string[];
+  existingUnits: string[];
+  scenarios: number;
+  publishedActivities: number;
+  draftActivities: number;
+}
+
 /**
- * Seeds one explicitly synthetic, unpublished Unit/Scenario/Conversation draft.
- * No student identity, academic value, approved rubric or real content is
- * created. Idempotent by unit slug: a second run leaves the database unchanged.
+ * Serializes authored facts into the column shape the Lecturer API reads back
+ * (`{ [key]: { description, value } }`) instead of a second, incompatible
+ * encoding. The Student catalog never exposes these values; it only projects
+ * `publicContext`.
  */
-export async function seedSyntheticDraft(
-  sql: SQL,
-): Promise<'seeded' | 'exists'> {
-  return sql.begin(async (tx) => {
-    const existing = await tx`
-      SELECT id FROM app.learning_units WHERE slug = ${SYNTHETIC_UNIT_SLUG}
-    `;
-    if (existing.length > 0) {
-      return 'exists';
+function serializeFacts(facts: readonly SeedFact[]) {
+  return Object.fromEntries(
+    facts.map((fact) => [
+      fact.key,
+      { description: fact.description, value: fact.value },
+    ]),
+  );
+}
+
+async function seedConversation(
+  tx: SeedTx,
+  configurationVersionId: string,
+  conversation: SeedConversation,
+): Promise<void> {
+  await tx.insert(conversationConfigurations).values({
+    configurationVersionId,
+    initiator: conversation.initiator,
+    referenceDialogues: conversation.referenceDialogues,
+    guestProfile: conversation.guestProfile,
+    studentRole: conversation.studentRole,
+    meaning: conversation.meaning,
+    rules: conversation.rules,
+    simulationFacts: serializeFacts(conversation.simulationFacts),
+    simulationEvents: conversation.simulationEvents,
+    adaptivePrompts: conversation.adaptivePrompts,
+    objectiveRules: conversation.objectiveRules,
+    expectedOutcome: conversation.expectedOutcome,
+    // Unresolved limits stay NULL (`O-04`); the runtime never invents them.
+    inactivityLimitMs: null,
+    maxDurationMs: null,
+  });
+}
+
+async function seedScenario(
+  tx: SeedTx,
+  unitId: string,
+  spec: SeedScenario,
+  report: SeedReport,
+): Promise<void> {
+  const sealedAt = new Date();
+
+  const [scenario] = await tx
+    .insert(scenarios)
+    .values({ unitId, slug: spec.slug })
+    .returning({ id: scenarios.id });
+
+  const [scenarioVersion] = await tx
+    .insert(scenarioVersions)
+    .values({
+      scenarioId: scenario.id,
+      versionNo: 1,
+      sealedAt,
+      title: spec.title,
+      summary: spec.summary,
+      objectives: spec.objectives,
+      context: {
+        publicContext: {
+          setting: spec.context.setting,
+          studentRole: spec.context.studentRole,
+          brief: spec.context.brief,
+        },
+        facts: spec.context.facts,
+        notes: spec.context.notes,
+      },
+      materials: spec.materials ?? null,
+    })
+    .returning({ id: scenarioVersions.id });
+
+  await tx
+    .update(scenarios)
+    .set({ publishedVersionId: scenarioVersion.id, slugLockedAt: sealedAt })
+    .where(eq(scenarios.id, scenario.id));
+
+  report.scenarios += 1;
+
+  if (spec.conversation) {
+    await seedActivity(
+      tx,
+      scenario.id,
+      'conversation',
+      report,
+      async (txn) => {
+        const aiConfigurationVersionId = await resolveOrEnsureSyntheticAiConfig(
+          txn,
+          'conversation',
+        );
+        return { aiConfigurationVersionId };
+      },
+      async (txn, configurationVersionId) => {
+        await seedConversation(txn, configurationVersionId, spec.conversation!);
+      },
+    );
+  }
+
+  if (spec.vocabFocus) {
+    await seedActivity(
+      tx,
+      scenario.id,
+      'vocab_focus',
+      report,
+      async (txn) => {
+        const aiConfigurationVersionId = await resolveOrEnsureSyntheticAiConfig(
+          txn,
+          'vocab_focus',
+        );
+        return { aiConfigurationVersionId };
+      },
+      async (txn, configurationVersionId) => {
+        await txn.insert(vocabConfigurations).values({
+          configurationVersionId,
+          // Every academic parameter is still OPEN (`O-01`, `O-02`, `O-05`).
+          itemCount: null,
+          minimumScore: null,
+          maxAcademicAttempts: null,
+          selectionPolicy: null,
+          progressionPolicy: null,
+          referenceAudioEnabled: null,
+          referenceAudioReplayLimit: null,
+        });
+        await txn.insert(vocabReferences).values(
+          spec.vocabFocus!.references.map((reference, index) => ({
+            configurationVersionId,
+            referenceText: reference.referenceText,
+            textKind: reference.textKind,
+            eligible: true,
+            position: index + 1,
+          })),
+        );
+      },
+      {
+        // DATABASE.md §03 blocks Vocab Focus publication while approved
+        // item-count/threshold policies are missing; those values are OPEN.
+        publish: false,
+      },
+    );
+  }
+
+  if (spec.activity) {
+    await seedActivity(
+      tx,
+      scenario.id,
+      'activity',
+      report,
+      async (txn) => {
+        const aiConfigurationVersionId = await resolveOrEnsureSyntheticAiConfig(
+          txn,
+          'activity',
+        );
+        return { aiConfigurationVersionId };
+      },
+      async (txn, configurationVersionId) => {
+        await txn.insert(spokenActivityConfigurations).values({
+          configurationVersionId,
+          // Replay, text visibility, duration and re-record policy stay OPEN.
+          replayLimit: null,
+          showQuestionText: null,
+          maxAnswerDurationMs: null,
+          maxAnswerSubmissions: null,
+        });
+        await txn.insert(activityQuestions).values(
+          spec.activity!.questions.map((question, index) => ({
+            configurationVersionId,
+            questionText: question.questionText,
+            referenceAnswer: question.referenceAnswer,
+            expectedPoints: question.expectedPoints,
+            eligible: true,
+            position: index + 1,
+          })),
+        );
+      },
+      {
+        // AI Activity publication needs five questions with reviewed TTS audio.
+        // Mock TTS bytes do not survive the seeding process, so the question bank
+        // is seeded as an honest draft a Lecturer can finish in the UI.
+        publish: false,
+      },
+    );
+  }
+}
+
+async function seedActivity(
+  tx: SeedTx,
+  scenarioId: string,
+  activityType: 'conversation' | 'activity' | 'vocab_focus',
+  report: SeedReport,
+  resolveAiConfig: (
+    tx: SeedTx,
+  ) => Promise<{ aiConfigurationVersionId: string }>,
+  seedSubtype: (tx: SeedTx, configurationVersionId: string) => Promise<void>,
+  options: { publish?: boolean } = {},
+): Promise<void> {
+  const publish = options.publish ?? true;
+
+  const [configuration] = await tx
+    .insert(activityConfigurations)
+    .values({ scenarioId, activityType })
+    .returning({ id: activityConfigurations.id });
+
+  const { aiConfigurationVersionId } = await resolveAiConfig(tx);
+
+  const [version] = await tx
+    .insert(activityConfigurationVersions)
+    .values({
+      configurationId: configuration.id,
+      versionNo: 1,
+      activityType,
+      aiConfigurationVersionId,
+      trainingParameters: {},
+    })
+    .returning({ id: activityConfigurationVersions.id });
+
+  // Children are written while the version is still mutable, then the version
+  // is sealed (immutability guards) and, when playable, published.
+  await seedSubtype(tx, version.id);
+
+  if (!publish) {
+    report.draftActivities += 1;
+    return;
+  }
+
+  await tx
+    .update(activityConfigurationVersions)
+    .set({ sealedAt: new Date() })
+    .where(eq(activityConfigurationVersions.id, version.id));
+
+  await tx
+    .update(activityConfigurations)
+    .set({ enabled: true, publishedVersionId: version.id })
+    .where(eq(activityConfigurations.id, configuration.id));
+
+  report.publishedActivities += 1;
+}
+
+async function seedUnit(
+  tx: SeedTx,
+  spec: SeedUnit,
+  report: SeedReport,
+): Promise<void> {
+  const sealedAt = new Date();
+
+  const [unit] = await tx
+    .insert(learningUnits)
+    .values({ slug: spec.slug })
+    .returning({ id: learningUnits.id });
+
+  const [unitVersion] = await tx
+    .insert(learningUnitVersions)
+    .values({
+      unitId: unit.id,
+      versionNo: 1,
+      sealedAt,
+      // The `[SYNTHETIC]` marker is required by the development session gate
+      // (`assertConversationCreationAllowed`) until O-03/O-07 are approved.
+      title: `[SYNTHETIC] ${spec.title}`,
+      summary: spec.summary,
+      objectives: spec.objectives,
+      materials: spec.materials,
+    })
+    .returning({ id: learningUnitVersions.id });
+
+  await tx
+    .update(learningUnits)
+    .set({ publishedVersionId: unitVersion.id, slugLockedAt: sealedAt })
+    .where(eq(learningUnits.id, unit.id));
+
+  for (const scenario of spec.scenarios) {
+    await seedScenario(tx, unit.id, scenario, report);
+  }
+}
+
+/**
+ * Seeds production-shaped development content: two published Units with
+ * scenarios and activity configurations that match the real content hierarchy.
+ *
+ * Deliberately excluded:
+ * - real or synthetic Students, credentials and practice sessions (results are
+ *   research data and must never be fabricated by a seed);
+ * - ready TTS audio assets whose bytes would not exist in the running dev
+ *   server;
+ * - approved rubrics or academic thresholds (`O-01`/`O-02` still open).
+ *
+ * Idempotent by Unit slug: an existing Unit is left untouched, so reruns never
+ * duplicate or rewrite content a Lecturer may have edited.
+ */
+export async function seedDevelopmentContent(
+  db: DatabaseClient['db'],
+): Promise<SeedReport> {
+  return db.transaction(async (tx) => {
+    const report: SeedReport = {
+      seededUnits: [],
+      existingUnits: [],
+      scenarios: 0,
+      publishedActivities: 0,
+      draftActivities: 0,
+    };
+
+    for (const spec of SEED_UNITS) {
+      const [existing] = await tx
+        .select({ id: learningUnits.id })
+        .from(learningUnits)
+        .where(eq(learningUnits.slug, spec.slug))
+        .limit(1);
+
+      if (existing) {
+        report.existingUnits.push(spec.slug);
+        continue;
+      }
+
+      await seedUnit(tx, spec, report);
+      report.seededUnits.push(spec.slug);
     }
 
-    const [unit] = await tx`
-      INSERT INTO app.learning_units (slug)
-      VALUES (${SYNTHETIC_UNIT_SLUG})
-      RETURNING id
-    `;
-    await tx`
-      INSERT INTO app.learning_unit_versions
-        (unit_id, version_no, title, summary, objectives, materials)
-      VALUES (
-        ${unit.id}, 1,
-        '[SYNTHETIC] Foundation Unit',
-        'Unpublished synthetic fixture for development and database tests.',
-        ${[{ key: 'synthetic-objective', text: 'Synthetic objective only.' }]}::jsonb,
-        ${{ schemaVersion: 1, type: 'doc', content: [] }}::jsonb
-      )
-    `;
-
-    const [scenario] = await tx`
-      INSERT INTO app.scenarios (unit_id, slug)
-      VALUES (${unit.id}, 'synthetic-demo-scenario')
-      RETURNING id
-    `;
-    await tx`
-      INSERT INTO app.scenario_versions
-        (scenario_id, version_no, title, summary, objectives, context)
-      VALUES (
-        ${scenario.id}, 1,
-        '[SYNTHETIC] Demo Scenario',
-        'Unpublished synthetic scenario context.',
-        ${[{ key: 'synthetic-scenario-objective', text: 'Synthetic objective only.' }]}::jsonb,
-        ${{
-          schemaVersion: 1,
-          roles: { student: 'waiter', guest: 'synthetic guest' },
-          facts: { restaurant: '[SYNTHETIC] Example Restaurant' },
-        }}::jsonb
-      )
-    `;
-
-    const [rubric] = await tx`
-      INSERT INTO app.rubric_versions
-        (activity_type, rubric_key, version_no, label, source_reference)
-      VALUES (
-        'conversation', 'synthetic-conversation-rubric', 1,
-        '[SYNTHETIC] Conversation rubric fixture',
-        'synthetic-foundation-seed'
-      )
-      RETURNING id
-    `;
-    const configDigest = new Bun.CryptoHasher('sha256')
-      .update('synthetic-conversation-bundle-v1')
-      .digest('hex');
-    const [aiConfiguration] = await tx`
-      INSERT INTO app.ai_configuration_versions
-        (activity_type, configuration_key, version_no, rubric_version_id, capabilities, config_digest)
-      VALUES (
-        'conversation', 'synthetic-conversation-bundle', 1, ${rubric.id},
-        ${{ schemaVersion: 1, note: 'Synthetic fixture; no provider binding.' }}::jsonb,
-        ${configDigest}
-      )
-      RETURNING id
-    `;
-
-    const [configuration] = await tx`
-      INSERT INTO app.activity_configurations (scenario_id, activity_type)
-      VALUES (${scenario.id}, 'conversation')
-      RETURNING id
-    `;
-    const [version] = await tx`
-      INSERT INTO app.activity_configuration_versions
-        (configuration_id, version_no, activity_type, ai_configuration_version_id)
-      VALUES (${configuration.id}, 1, 'conversation', ${aiConfiguration.id})
-      RETURNING id
-    `;
-    await tx`
-      INSERT INTO app.conversation_configurations
-        (configuration_version_id, initiator, guest_profile, student_role, meaning,
-         reference_dialogues, rules, simulation_facts, simulation_events,
-         adaptive_prompts, objective_rules)
-      VALUES (
-        ${version.id}, 'ai',
-        ${{ name: '[SYNTHETIC] Guest', preferences: [], note: 'Not a real person.' }}::jsonb,
-        'waiter',
-        'Synthetic communicative mission.',
-        ${[{ speaker: 'guest', text: 'Synthetic reference utterance.' }]}::jsonb,
-        ${[{ key: 'synthetic-rule', text: 'Synthetic rule.' }]}::jsonb,
-        ${{ schemaVersion: 1, restaurant: '[SYNTHETIC] Example Restaurant' }}::jsonb,
-        ${[]}::jsonb,
-        ${[]}::jsonb,
-        ${[{ key: 'synthetic-scenario-objective', evidence: 'synthetic' }]}::jsonb
-      )
-    `;
-
-    return 'seeded';
+    return report;
   });
+}
+
+/** Compact CLI summary that never claims more than the transaction returned. */
+export function formatSeedReport(report: SeedReport): string {
+  const lines = [
+    report.seededUnits.length > 0
+      ? `Seeded ${report.seededUnits.length} unit(s): ${report.seededUnits.join(', ')}.`
+      : 'No new units needed seeding.',
+    `Content: ${report.scenarios} scenario(s), ${report.publishedActivities} published activity configuration(s), ${report.draftActivities} draft activity configuration(s).`,
+  ];
+  if (report.existingUnits.length > 0) {
+    lines.push(
+      `Already present (left untouched): ${report.existingUnits.join(', ')}.`,
+    );
+  }
+  return lines.join('\n');
 }
 
 if (import.meta.main) {
@@ -176,15 +435,11 @@ if (import.meta.main) {
     );
   }
 
-  const sql = new SQL(databaseUrl, { max: 1 });
+  const client = createDatabaseClient(databaseUrl);
   try {
-    const result = await seedSyntheticDraft(sql);
-    console.log(
-      result === 'seeded'
-        ? 'Synthetic draft seeded.'
-        : 'Synthetic draft already present.',
-    );
+    const report = await seedDevelopmentContent(client.db);
+    console.log(formatSeedReport(report));
   } finally {
-    await sql.close();
+    await client.close();
   }
 }

@@ -17,6 +17,8 @@ import type { LocaleSwitchProps, UiLocale } from '@/lib/ui/types';
 export interface LanguageSwitcherProps extends LocaleSwitchProps {
   className?: string;
   variant?: 'segmented' | 'dropdown';
+  /** `full` spells out language names for settings surfaces; `short` shows EN/ID chrome. */
+  labelStyle?: 'short' | 'full';
 }
 
 export function LanguageSwitcher({
@@ -25,6 +27,7 @@ export function LanguageSwitcher({
   localeHrefBuilder,
   className,
   variant = 'segmented',
+  labelStyle = 'short',
 }: LanguageSwitcherProps) {
   const copy = getUiCopy(locale);
 
@@ -75,9 +78,16 @@ export function LanguageSwitcher({
     >
       {UI_LOCALES.map((itemLocale) => {
         const isActive = locale === itemLocale;
+        const itemLabel =
+          labelStyle === 'full'
+            ? labels[itemLocale].full
+            : labels[itemLocale].short;
         const itemClass = cn(
-          'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-9 sm:min-w-9',
+          'inline-flex min-h-11 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-150',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+          labelStyle === 'full'
+            ? 'flex-1 px-3.5 sm:min-h-9'
+            : 'min-w-11 px-2.5 sm:min-h-9 sm:min-w-9',
           isActive
             ? 'bg-card text-foreground shadow-2xs ring-1 ring-border/70'
             : 'text-muted-foreground hover:text-foreground',
@@ -89,10 +99,12 @@ export function LanguageSwitcher({
               key={itemLocale}
               href={localeHrefBuilder(itemLocale)}
               aria-current={isActive ? 'true' : undefined}
-              aria-label={labels[itemLocale].full}
+              aria-label={
+                labelStyle === 'short' ? labels[itemLocale].full : undefined
+              }
               className={itemClass}
             >
-              {labels[itemLocale].short}
+              {itemLabel}
             </Link>
           );
         }
@@ -103,14 +115,16 @@ export function LanguageSwitcher({
             type="button"
             disabled={!onLocaleChange}
             aria-pressed={isActive}
-            aria-label={labels[itemLocale].full}
+            aria-label={
+              labelStyle === 'short' ? labels[itemLocale].full : undefined
+            }
             onClick={() => onLocaleChange?.(itemLocale)}
             className={cn(
               itemClass,
               onLocaleChange ? 'cursor-pointer' : 'cursor-default',
             )}
           >
-            {labels[itemLocale].short}
+            {itemLabel}
           </button>
         );
       })}
