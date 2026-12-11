@@ -228,6 +228,7 @@ Reuse and customise local shadcn/ui primitives. Their behaviour and accessibilit
 | Navigation | Active indicator plus label, keyboard focus, current-page semantics. |
 | Tabs / segmented control | Peer sections only; never hide essential status. Full keyboard support and panel semantics. |
 | Status badge | Text first, colour supplemental. |
+| Section header | One anatomy on pages and cards: optional eyebrow, title with adjacent badge or count chip, description in the same column below, and at most one secondary action plus one icon control beside it. Standalone sections separate with a hairline; card headers do not. |
 | Dialog / sheet | Clear title, descriptive action, cancel/close, focus management, escape behaviour. |
 | Rich-text editor / reader | Tiptap-compatible, accessible toolbar labels and pressed states. |
 | Voice control | Landing: section-local orb or 2D voice visual. Practice: explicit microphone/playback/finish controls, localised state text, visible simulation/no-recording label, no accidental recording, 2D waveform only. |
@@ -356,7 +357,7 @@ Create an inviting home with clear welcome and a primary pathway into learning. 
 
 Proposed composition: welcome/header → continue-learning focal area → personal summary and activity breakdown → recent sessions. Quick access must resolve to an eligible unit/scenario; otherwise guide to Learning rather than adding global practice routes. Do not imply a required sequence or invent streaks, badges, levels, progress percentages, time targets or combined scores. Label synthetic data and design meaningful empty states.
 
-**Current implementation:** existing composition; migration pending.
+**Current implementation:** existing composition; migration pending. The Student header keeps one outlined profile control; its menu holds identity, the language switch and sign-out.
 
 ### 12.2 Learning catalog and unit detail
 

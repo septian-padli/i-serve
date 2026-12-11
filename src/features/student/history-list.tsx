@@ -19,6 +19,7 @@ import {
   MetricGrid,
   PageHeader,
   Pagination,
+  SectionHeader,
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
@@ -390,17 +391,11 @@ export function HistoryList() {
       />
 
       <section aria-labelledby="history-breakdown-title" className="space-y-3">
-        <div className="space-y-1.5">
-          <h2
-            id="history-breakdown-title"
-            className="text-lg font-semibold tracking-tight text-foreground sm:text-xl"
-          >
-            {copy.history.summaryTitle}
-          </h2>
-          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            {copy.history.summaryDescription}
-          </p>
-        </div>
+        <SectionHeader
+          id="history-breakdown-title"
+          title={copy.history.summaryTitle}
+          description={copy.history.summaryDescription}
+        />
         <MetricGrid
           columns={4}
           ariaLabel={copy.history.summaryTitle}

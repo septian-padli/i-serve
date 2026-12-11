@@ -17,6 +17,7 @@ import {
   EmptyState,
   MetricGrid,
   SectionCard,
+  SectionHeader,
   StatusBadge,
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
@@ -247,45 +248,53 @@ export function StudentDashboard({
     <div className={cn('space-y-8', className)}>
       <header className="border-b border-border pb-6 sm:pb-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 space-y-3.5">
+          <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="max-w-3xl break-words text-balance text-4xl font-bold leading-[1.08] tracking-tight text-foreground sm:text-[2.75rem]">
+              <h1 className="max-w-3xl break-words text-balance text-3xl font-bold leading-[1.1] tracking-tight text-foreground sm:text-4xl">
                 {welcomeTitle}
               </h1>
               {resolvedIdentity ? (
-                <Badge variant="default">
+                <Badge variant="outline">
                   {uiCopy.roles[resolvedIdentity.role]}
                 </Badge>
               ) : null}
             </div>
-            <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
+            <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
               {copy.student.welcomeSubtitle}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-start lg:shrink-0 lg:justify-end">
             {canOpenLearning ? (
-              <Button asChild size="lg">
+              <Button asChild className="w-full sm:w-auto">
                 <Link href={localeHref('/app/learning', locale)}>
                   <BookOpen className="size-4" aria-hidden="true" />
                   <span>{copy.student.browseLearningAction}</span>
                 </Link>
               </Button>
             ) : null}
-            {canOpenHistory ? (
-              <Button asChild variant="ghost" size="sm">
-                <Link href={localeHref('/app/history', locale)}>
-                  <History className="size-4" aria-hidden="true" />
-                  <span>{copy.student.viewHistoryAction}</span>
-                </Link>
-              </Button>
-            ) : null}
-            {canOpenSettings ? (
-              <Button asChild variant="ghost" size="sm">
-                <Link href={localeHref('/app/settings', locale)}>
-                  <Settings className="size-4" aria-hidden="true" />
-                  <span>{copy.student.openSettingsAction}</span>
-                </Link>
-              </Button>
+            {canOpenHistory || canOpenSettings ? (
+              <div className="flex items-center gap-2">
+                {canOpenHistory ? (
+                  <Button asChild variant="outline">
+                    <Link href={localeHref('/app/history', locale)}>
+                      <History className="size-4" aria-hidden="true" />
+                      <span>{copy.student.viewHistoryAction}</span>
+                    </Link>
+                  </Button>
+                ) : null}
+                {canOpenSettings ? (
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon"
+                    aria-label={copy.student.openSettingsAction}
+                  >
+                    <Link href={localeHref('/app/settings', locale)}>
+                      <Settings className="size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
@@ -335,18 +344,17 @@ export function StudentDashboard({
                             </p>
                           ) : null}
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                              <span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="neutral">
                                 {copy.student.publishedScenariosCount(
                                   publicUnit.scenarios.length,
                                 )}
-                              </span>
-                              <span aria-hidden="true">/</span>
-                              <span>
+                              </Badge>
+                              <Badge variant="neutral">
                                 {copy.student.objectivesCount(
                                   publicUnit.objectives.length,
                                 )}
-                              </span>
+                              </Badge>
                             </div>
                             {enabledActivities.length > 0 ? (
                               <div className="flex flex-wrap gap-1.5">
@@ -393,18 +401,13 @@ export function StudentDashboard({
             </div>
           </SectionCard>
 
-          <section aria-labelledby={overallHeadingId} className="space-y-3">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-              <h2
-                id={overallHeadingId}
-                className="text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl"
-              >
-                {copy.student.overallTitle}
-              </h2>
-              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-right">
-                {copy.student.overallDescription}
-              </p>
-            </div>
+          <section aria-labelledby={overallHeadingId} className="space-y-4">
+            <SectionHeader
+              id={overallHeadingId}
+              title={copy.student.overallTitle}
+              description={copy.student.overallDescription}
+              divider
+            />
             <MetricGrid
               items={liveOverallMetrics}
               columns={6}
@@ -414,19 +417,13 @@ export function StudentDashboard({
               {copy.common.noCombinedScoreNote}
             </p>
           </section>
-
-          <section aria-labelledby={activityHeadingId} className="space-y-3">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-              <h2
-                id={activityHeadingId}
-                className="text-lg font-semibold leading-tight tracking-tight text-foreground sm:text-xl"
-              >
-                {copy.student.activityStatsTitle}
-              </h2>
-              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-right">
-                {copy.student.activityStatsDescription}
-              </p>
-            </div>
+          <section aria-labelledby={activityHeadingId} className="space-y-4">
+            <SectionHeader
+              id={activityHeadingId}
+              title={copy.student.activityStatsTitle}
+              description={copy.student.activityStatsDescription}
+              divider
+            />
             <ActivityStatsGrid locale={locale} items={liveActivitySummaries} />
           </section>
 

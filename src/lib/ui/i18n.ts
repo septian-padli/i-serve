@@ -50,6 +50,7 @@ export interface UiDictionary {
     skipToContent: string;
     openMenu: string;
     closeMenu: string;
+    close: string;
     collapseSidebar: string;
     expandSidebar: string;
     signIn: string;
@@ -225,6 +226,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       skipToContent: 'Skip to main content',
       openMenu: 'Menu',
       closeMenu: 'Close menu',
+      close: 'Close',
       collapseSidebar: 'Collapse sidebar',
       expandSidebar: 'Expand sidebar',
       signIn: 'Sign in',
@@ -431,6 +433,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       skipToContent: 'Lewati ke konten utama',
       openMenu: 'Menu',
       closeMenu: 'Tutup menu',
+      close: 'Tutup',
       collapseSidebar: 'Ciutkan bilah samping',
       expandSidebar: 'Bentangkan bilah samping',
       signIn: 'Masuk',

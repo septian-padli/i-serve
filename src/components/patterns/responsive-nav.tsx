@@ -96,12 +96,12 @@ export function ResponsiveNav({
       <nav
         aria-label={ariaLabel ?? copy.landmarks.mobileNav}
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden',
+          'fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden',
           className,
         )}
       >
         <ul
-          className="mx-auto grid max-w-lg"
+          className="mx-auto grid max-w-md gap-1 rounded-full border border-line bg-card/95 p-1.5 shadow-[0_18px_40px_-26px_rgba(33,23,48,0.5)] backdrop-blur-md backdrop-saturate-150"
           style={{
             gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
           }}
@@ -113,7 +113,7 @@ export function ResponsiveNav({
                 <li key={item.id} className="min-w-0">
                   <span
                     aria-disabled="true"
-                    className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
+                    className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
                   >
                     <NavIcon name={item.icon} className="size-5 shrink-0" />
                     <span className="max-w-full truncate">{item.label}</span>
@@ -129,14 +129,20 @@ export function ResponsiveNav({
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 py-1.5 text-[11px] transition-colors duration-150',
-                    'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+                    'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] transition-colors duration-150',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     active
-                      ? 'border-primary bg-primary-subtle font-semibold text-accent-foreground'
-                      : 'border-transparent font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
+                      ? 'bg-primary-subtle font-semibold text-accent-foreground'
+                      : 'font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >
-                  <NavIcon name={item.icon} className="size-5 shrink-0" />
+                  <NavIcon
+                    name={item.icon}
+                    className={cn(
+                      'size-5 shrink-0',
+                      active ? 'text-primary' : 'text-muted-foreground',
+                    )}
+                  />
                   <span className="max-w-full truncate">{item.label}</span>
                 </Link>
               </li>

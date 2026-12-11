@@ -12,6 +12,7 @@ import {
   DataTable,
   DemoNotice,
   SectionCard,
+  SectionHeader,
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
@@ -70,25 +71,13 @@ function MonitoringSection({
 }) {
   const headingId = React.useId();
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h2
-            id={headingId}
-            className="text-balance text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl"
-          >
-            {title}
-          </h2>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        </div>
-        {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {actions}
-          </div>
-        ) : null}
-      </div>
+    <section aria-labelledby={headingId} className="space-y-4">
+      <SectionHeader
+        id={headingId}
+        title={title}
+        description={description}
+        actions={actions}
+      />
       {children}
     </section>
   );

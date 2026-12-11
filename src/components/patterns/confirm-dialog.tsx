@@ -36,7 +36,8 @@ export function ConfirmDialog({
   locale = 'en',
   children,
 }: ConfirmDialogProps) {
-  const copy = getUiCopy(locale).patterns.confirmDialog;
+  const uiCopy = getUiCopy(locale);
+  const copy = uiCopy.patterns.confirmDialog;
   const resolvedCancel = cancelLabel ?? copy.cancel;
   const resolvedConfirm = confirmLabel ?? copy.confirm;
   const cancelRef = React.useRef<HTMLButtonElement>(null);
@@ -53,7 +54,7 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      closeLabel={resolvedCancel}
+      closeLabel={uiCopy.actions.close}
       closeOnBackdropClick={!loading}
       closeOnEscape={!loading}
       footer={

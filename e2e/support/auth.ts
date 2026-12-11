@@ -74,7 +74,11 @@ export async function signIn(
   await submitAuth(page, /^sign in$|^masuk$/i, '/api/auth/sign-in/email');
 }
 
+export const ACCOUNT_MENU_BUTTON =
+  /(account and language controls|kontrol akun dan bahasa)/i;
+
 export async function signOut(page: Page): Promise<void> {
+  await page.getByRole('button', { name: ACCOUNT_MENU_BUTTON }).click();
   await page.getByRole('button', { name: /^sign out$|^keluar$/i }).click();
   await expect(page).toHaveURL(/\/login(\?|$)/);
 }

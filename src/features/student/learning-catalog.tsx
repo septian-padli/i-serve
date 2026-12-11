@@ -20,6 +20,7 @@ import {
   PageHeader,
   Pagination,
   SectionCard,
+  SectionHeader,
   StatusBadge,
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
@@ -239,19 +240,19 @@ export function LearningCatalog() {
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-                {copy.learning.publishedUnitsLabel}
-              </h2>
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                <span className="sr-only">
-                  {copy.learning.publishedUnitsLabel}:{' '}
-                </span>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {filteredEntries.length}
-                </span>
-              </p>
-            </div>
+            <SectionHeader
+              title={copy.learning.publishedUnitsLabel}
+              badge={
+                <Badge variant="neutral">
+                  <span className="sr-only">
+                    {copy.learning.publishedUnitsLabel}:{' '}
+                  </span>
+                  <span className="tabular-nums" aria-live="polite">
+                    {filteredEntries.length}
+                  </span>
+                </Badge>
+              }
+            />
 
             {visibleEntries.length === 0 ? (
               <EmptyState
