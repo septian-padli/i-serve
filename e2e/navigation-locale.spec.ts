@@ -190,6 +190,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     expect(links.map((link) => link.name)).toEqual([
       'Dashboard',
       'Learning',
+      'Banners',
       'Users',
       'Results',
       'Settings',
@@ -197,6 +198,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     expect(links.map((link) => link.href)).toEqual([
       '/admin',
       '/admin/learning',
+      '/admin/banners',
       '/admin/users',
       '/admin/results',
       '/admin/settings',

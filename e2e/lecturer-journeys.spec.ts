@@ -318,8 +318,8 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Send invitation' }),
-    ).toHaveCount(0);
+      page.getByRole('button', { name: 'Invite unavailable' }),
+    ).toBeDisabled();
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
@@ -336,9 +336,8 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
 
     await page.goto('/admin/settings');
     await expect(
-      page.getByRole('heading', { name: 'Security and sign-in methods' }),
+      page.getByText('Profile and password', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Save profile' }),
     ).toBeEnabled();

@@ -25,7 +25,10 @@ interface Box {
 }
 
 const STUDENT_NAME = 'QA Refinement Student';
-const DISPLAY_NAME_FIELD = 'Display name';
+const DISPLAY_NAME_FIELD = new RegExp(
+  String.raw`^(?:display name|nama tampilan)(?: \((?:required|wajib diisi)\))?$`,
+  'i',
+);
 const ACTIVITY_PATH =
   '/app/learning/telephone-courtesy/reservation-call/activity';
 let studentCookies: StoredCookie[] = [];
