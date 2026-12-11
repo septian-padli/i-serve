@@ -132,7 +132,8 @@ Coordinate shared contracts, dependencies and architecture before merging. Codin
 | [DATABASE.md](docs/DATABASE.md) | Physical data model, persistence and lifecycle. |
 | [api-spec.yaml](docs/api-spec.yaml) / [contracts/](docs/contracts/README.md) | OpenAPI entry point, canonical schemas, fixtures and realtime protocol. |
 | [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) / [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Implementation conventions and verification gates. |
-| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Academic AI validation and deployment procedures (deferred). |
+| [academic/](docs/academic/README.md) | Researcher rubric, Unit 2 & Unit 5 specifications, and reconciled speech-metrics research. |
+| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Baseline AI evaluation/calibration protocol and deployment procedures. |
 | [DECISIONS.md](docs/DECISIONS.md) | Decision history, rationale and supersession. |
 
 ## 8. Security and Research Data

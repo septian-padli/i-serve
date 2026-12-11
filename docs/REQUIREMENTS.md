@@ -168,12 +168,12 @@ Initial release covers all six software modules and the two agreed units/scenari
 
 | ID | Status | Owner | Decision / affected requirements |
 |---|---|---|---|
-| O-01 | OPEN | Researcher | Select two initial units/scenarios and approve content packages, contextual reference facts and rules (FR-201–209, FR-302). |
-| O-02 | OPEN | Researcher | Provide valid question bank/answer points and Vocab text pool (FR-203–204, FR-401, FR-501). |
-| O-03 | BLOCKED | Researcher + team | Final assessment validation pending approved rubrics, scoring aspects, weights, score scales, thresholds, formulas and calibration examples (FR-306, FR-404, FR-503–505). |
-| O-04 | OPEN | Team + researcher | Transcript UI, transcript persistence, exact inactivity/max duration limits, objective validation details and incomplete-session assessment (FR-301–307); full-duplex voice, barge-in, scenario-configurable initiator and backend WebSocket proxy are confirmed (`INTERNAL`). |
+| O-01 | OPEN | Researcher | Unit 2 & Unit 5 selected as the two initial pilot units (`ADR-041`) with Conversation and Vocab packages supplied; M04 simulated guest-situation question banks, Unit 2 Indonesian vocab glosses, and Unit 5 standalone prompt/facts remain pending (FR-201–209, FR-302). |
+| O-02 | OPEN | Researcher | Vocab text pools for Unit 2 & Unit 5 supplied; M04 simulated guest-situation question banks and reference answer points remain pending (FR-203–204, FR-401, FR-501). |
+| O-03 | BLOCKED | Researcher + team | Cross-activity rubric allocation confirmed (`ADR-041`: 6-dimension iSERVE CEFR for M03 & M04 Option 2; length-adaptive pronunciation for M05 Option 1); validation of weights/cut scores, Vocab numeric formulas, and human-rated calibration samples remain pending (FR-306, FR-404, FR-503–505). |
+| O-04 | OPEN | Team + researcher | Transcript UI, transcript persistence, inactivity/max-duration alignment (`5–8`/`8–10` min in Unit 2 & 5 vs operational cap), objective validation details and incomplete-session assessment (FR-301–307); full-duplex voice, barge-in, scenario-configurable initiator and backend WebSocket proxy are confirmed (`INTERNAL`). |
 | O-05 | OPEN | Researcher | Activity question replay, answer re-recording, answer limits and incomplete-attempt policy (FR-402–404). |
-| O-06 | OPEN | Researcher | Vocab item count, threshold, retry limits, exhaustion action and aggregation (FR-503–506); scoring validation blocked by O-03. |
+| O-06 | OPEN | Researcher | Vocab Option 1 length-adaptive model confirmed (`ADR-041`); 2-word phrase rule, item count, numeric threshold, retry limits, exhaustion action and aggregation remain pending (`BLOCKED` on numeric scoring validation by O-03) (FR-503–506). |
 | O-07 | OPEN | Researcher + team | Transcript persistence, consent, exact retention/deletion and external recording evidence; provider data handling (BR-006, NFR-005, §8). |
 | O-08 | OPEN | Researcher | CSV columns, format, export granularity and required assessment evidence (FR-603, FR-607). |
 | O-09 | OPEN | Team | Email verification/account linking, invitation lifecycle, status transitions and locale persistence (FR-102–107). |

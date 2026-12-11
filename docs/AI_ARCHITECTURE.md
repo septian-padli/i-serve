@@ -9,7 +9,7 @@ Define the logical AI architecture for the three independent speaking-practice a
 
 - [Project Context](../PROJECT_CONTEXT.md): scope, authority, privacy and delivery constraints; [Requirements](REQUIREMENTS.md): FR-201–209, FR-301–307, FR-401–405, FR-501–506, FR-601–609, BR-001–006 and NFR-003–007.
 - [Design](DESIGN.md) and [Sitemap](sitemap.yaml): focused practice screens, activity-specific results and existing navigation; [Decisions](DECISIONS.md): rationale and decision history.
-- Academic reference: *iSERVE | CEFR-informed Speaking Assessment Rubric* (`iSERVE_CEFR_Rubric_with_Scoring_Example.docx`), supplied by the researcher. The document describes locally proposed weights and bands that require validation. The team's screenshot analysis identifies the Activity and Vocab rubric gaps; the separate analysis document could not be accessed. Keep private academic originals outside the repository.
+- Academic reference: *iSERVE | CEFR-informed Speaking Assessment Rubric* (`iSERVE_CEFR_Rubric_with_Scoring_Example.docx`), Unit 2 (*Taking Order*) and Unit 5 (*Handling Complaint*) packages, and the 2026-12-08 researcher confirmation (`ADR-041`), distilled in [docs/academic/](academic/README.md). Locally proposed CEFR weights and cut scores still require validation; [ai-metrics-research.md](academic/ai-metrics-research.md) is retained as a non-authoritative engineering research reference only. Keep private academic originals outside the repository.
 - `INTERNAL` means confirmed by the project lead, subject to applicable joint/team and academic approval. `PROPOSED` means not accepted yet; `OPEN` means undecided; `BLOCKED` means dependent work cannot be finalized. Requirements retain authority over scope. Use synthetic fixtures until real participant processing is authorized.
 - Support published content in the existing Unit → Scenario → optional activity hierarchy. No new student-facing AI features, complex rubric builder, general chatbot, permanent student recording archive or combined academic score are introduced.
 
@@ -121,7 +121,7 @@ All six dimensions are applicable in principle, not guaranteed to be observable 
 | ACT-10 | OPEN | Azure assessment mode, evaluated alongside Conversation PoC. |
 | ACT-11 | INTERNAL | Gemini evaluator uses transcript, Azure metrics, questions, answer references and rubric; audio only when needed and permitted. |
 | ACT-12 | INTERNAL | Evaluate all five answers as one session; retain evidence association per answer. |
-| ACT-13 | OPEN | Independent five-dimension rubric recommended for researcher review; not an approved scoring formula. |
+| ACT-13 | CONTRACTUAL (framework) + BLOCKED (calibration) | Full 6-dimension iSERVE CEFR rubric (`15/20/15/15/15/20`, researcher Option 2, 2026-12-08, `ADR-041`), requiring bank questions to be simulated guest situations; M04 question banks and calibration remain pending (`O-02`, `O-03`). |
 | ACT-14 | INTERNAL | Asynchronous post-session assessment. |
 | ACT-15 | INTERNAL + OPEN | Temporarily retain submitted answers within a valid session; resume only under approved academic and retention policy. |
 | ACT-16 | INTERNAL | Share Conversation model configuration and prompt/versioning principles. |
@@ -149,7 +149,7 @@ flowchart TD
 - Collect Student audio separately per question. Validate submissions before advancing progress; retain authorized evidence only for necessary processing. Do not determine replay, text visibility, re-recording, recording controls or answer limits until the relevant policy is established.
 - Azure supplies speech metrics and recognized-text evidence where supported. Exact transcription approach, processing timing, segmentation and assessment mode are OPEN. Do not use reference answer points as mandatory verbatim pronunciation text. Allow semantically equivalent responses under the approved rubric.
 - Final assessment occurs only after five valid answers. Provide the LLM all question versions, reference points, attributed answer evidence, speech metrics and the approved Activity rubric. Assess the session as a whole, not five separately graded answers averaged without authorization. Preserve answer-level evidence linkage. Final academic assessment requires all five valid answers. Incomplete or failed sessions must not produce a successful scored result under the current approved baseline. Any future exception requires explicit researcher approval and an approved requirement change before implementation.
-- `PROPOSED`: if the researcher approves a five-dimension rubric, use the first five supplied dimensions with an approved weighting scheme. Equal 20% and proportional normalization of the original weights are alternative proposals, not defaults. One-way answers do not necessarily demonstrate genuine interactional competence; scenario-based questions alone do not guarantee six-dimensional evidence. Retain independent scoring; do not combine Activity and Conversation to fill missing dimensions. Final rubric/NE handling for any revised rubric is an academic dependency.
+- `CONTRACTUAL` (2026-12-08 researcher confirmation, Option 2; `ADR-041`): AI Activity uses the **full 6-dimension iSERVE CEFR rubric** (`15% / 20% / 15% / 15% / 15% / 20%`), contingent on authoring Activity bank questions as **simulated guest situations** so `Interactional and Pragmatic Competence` (20%) has observable evidence. Retain independent Activity scoring; do not combine Activity and Conversation results. Unit 2 & Unit 5 M04 question banks (`O-02`), final weight/cut-score validation, and human calibration (`O-03`) remain pending.
 
 ## 5. Vocab Focus (FR-501–506, FR-204/205)
 
@@ -169,7 +169,7 @@ flowchart TD
 | VOC-10 | INTERNAL | Assess immediately after each item is submitted. |
 | VOC-11 | INTERNAL | Item feedback uses Azure metrics and deterministic rule-based interpretation. |
 | VOC-12 | INTERNAL | Gemini LLM summarizes final session evidence without changing scores. |
-| VOC-13 | OPEN | Recommend dedicated pronunciation rubric for single words versus phrases/sentences; researcher approval required. |
+| VOC-13 | CONTRACTUAL (framework) + BLOCKED (numeric rules) | Dedicated length-adaptive pronunciation rubric outside CEFR (researcher Option 1, 2026-12-08, `ADR-041`): single words assess accuracy & completeness; phrases/sentences (`>= 3 words`) add reading fluency & prosody. Exact 2-word rule & numeric formula remain pending (`O-06`). |
 | VOC-14 | INTERNAL | Retain relevant Azure metrics; backend computes academic score using approved formula. |
 | VOC-15 | INTERNAL + OPEN | Configurable selection from reference-text pool; final strategy belongs to researcher. |
 | VOC-16 | INTERNAL + OPEN | Configurable item count, minimum threshold and retry limits; values belong to researcher. |
@@ -198,7 +198,7 @@ flowchart TD
 
 - Use Student reading audio and the selected reference version; scripted assessment is a logical PoC candidate because the target text is known [M1]. Actual mode, locale and supported metrics must be validated, including short utterance behavior. Never choose `en-US` or any other locale on behalf of the researcher.
 - Candidate evidence: accuracy, completeness (where reference comparison is valid), fluency and prosody where supported, recognized text and word/phoneme errors. Microsoft's available fields depend on assessment mode and language; prosody is currently documented for `en-US` [M1]. Missing metrics are unavailable, not zero.
-- `PROPOSED` dedicated rubric: accuracy/completeness for single words; consider fluency/prosody for phrases or sentences only where evidence and approved descriptors justify them. Do not assume a three-word minimum or native Azure overall score is an academic rule. Reading does not directly measure spontaneous grammar, vocabulary range or interaction. Do not issue a six-dimensional CEFR estimate from this exercise.
+- `CONTRACTUAL` + `OPEN` (`ADR-041` Option 1): Vocab Focus uses a dedicated length-adaptive pronunciation rubric outside the 6-dimension CEFR rubric — accuracy and completeness for single words, adding reading fluency and prosody/intonation for phrases/sentences (`>= 3 words`) where locale and evidence justify them. Do not issue a six-dimensional CEFR estimate from this exercise, and do not assume a native Azure overall score or unconfirmed 2-word phrase rule is final. Exact 2-word phrase handling, numeric weights, threshold, retry cap, and aggregation belong to `O-06`. Reading does not directly measure spontaneous grammar, vocabulary range or interaction.
 - Lecturer manages permitted training parameters and reference pool; scoring rules remain system-configured. Define selection, threshold, count, retry limit, exhaustion action, eligible attempt and session aggregation in approved versioned configuration. No hardcoded values, best/latest-attempt rule, or implicit pass on exhausted retries.
 - When approved, reuse the Activity TTS preparation/review pattern for example pronunciations. Do not assume the audio is available during assessment or when it can be played. Rule-based feedback must derive from actual metrics. Final LLM feedback summarizes all eligible item outcomes and cannot alter score, retry disposition or invent phoneme errors.
 - Purge each item's audio once no further authorized processing needs it; retain valid result evidence and version binding. A sub-attempt is not a separate full Vocab session. Distinguish technical processing retries from student practice retries.
@@ -214,7 +214,7 @@ flowchart TD
 - Source example: ratings `(4, 3, 4, 3, 4, 4)` yield `S = 60.833333...`, `M = 3.65`, estimate B2. Compute with unrounded values; round only displayed results (display precision to be confirmed).
 - Source bands: A1 `[1, 1.5)`, A2 `[1.5, 2.5)`, B1 `[2.5, 3.5)`, B2 `[3.5, 4.5)`, C1 `[4.5, 5.5)`, C2 `[5.5, 6]`. Classification is task-specific and not an official CEFR certificate. C1/C2 need sufficiently demanding tasks.
 - If any required dimension is NE, withhold overall score/CEFR; store valid status, permitted partial evidence and feedback, not an imputed rating. A technical error is not NE or a low score. Source weights, bands and interpretation require researcher validation before production scoring.
-- Activity and Vocab must not inherit these weights/bands automatically. Final Activity dimensions/weights and Vocab metric applicability/formulas/thresholds are BLOCKED pending academic approval.
+- Under `ADR-041` (2026-12-08), Activity adopts the same 6-dimension iSERVE rubric formula (`Option 2`, requiring simulated guest-situation questions), while Vocab Focus uses a separate non-CEFR length-adaptive pronunciation rubric (`Option 1`). Final human calibration (`O-03`) and Vocab numeric formulas/thresholds/2-word rules (`O-06`) remain `BLOCKED` pending academic sign-off.
 
 ### 6.2 Validation and Integrity (`PROPOSED` implementation controls)
 
@@ -279,11 +279,11 @@ stateDiagram-v2
 
 | Area | Status / owner | Dependency and affected requirements |
 |---|---|---|
-| Scenario/question/reference packages | OPEN / Researcher | Approved facts, objectives, initial units, valid questions and reference texts (O-01/02). |
-| Conversation rubric/calibration | BLOCKED / Researcher + team | Validate local weights/bands, evidence sufficiency and task difficulty; human-rated samples (O-03). |
-| Activity rubric | BLOCKED / Researcher | Choose independent applicable dimensions, weights and NE policy (ACT-13, O-03/05). |
-| Vocab rubric/progression | BLOCKED / Researcher | Metric applicability, locale, formula, threshold, item count, selection, retries, exhaustion and aggregation (VOC-04/13/15–17, O-03/06). |
-| Learning presentation and recovery policy | OPEN / Researcher + team | Transcript display, objective/end rules, limits, question replay/text/re-recording, Vocab reference audio and resume eligibility (O-04–06). |
+| Scenario/question/reference packages | OPEN / Researcher | Unit 2 & Unit 5 selected (`ADR-041`) with Conversation & Vocab data supplied; M04 simulated guest-situation question banks, Unit 2 Indonesian vocab glosses, and Unit 5 standalone prompt/facts remain pending (`O-01/02`). |
+| Conversation rubric/calibration | BLOCKED / Researcher + team | Full 6-dimension CEFR matrix recorded ([cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)); weight/cut-score validation and human-rated calibration samples remain pending (`O-03`). |
+| Activity rubric | BLOCKED / Researcher | Option 2 confirmed (`ADR-041`: 6-dimension iSERVE rubric with simulated guest-situation questions); question banks and calibration remain pending (`ACT-13`, `O-02/03/05`). |
+| Vocab rubric/progression | BLOCKED / Researcher | Option 1 confirmed (`ADR-041`: length-adaptive non-CEFR pronunciation rubric); 2-word phrase rule, locale, numeric formula, threshold, item count, retries, exhaustion and aggregation remain pending (`VOC-04/13/15–17`, `O-03/06`). |
+| Learning presentation and recovery policy | OPEN / Researcher + team | Transcript display, objective/end rules, Conversation max-duration alignment (`5–8`/`8–10` min vs operational cap), question replay/text/re-recording, Vocab reference audio and resume eligibility (`O-04–06`). |
 | Speech processing | OPEN / Team + researcher | Azure modes for all features, locale, Activity processing timing, recording modes, Vocab audio connection, evidence segmentation and STT validation. |
 | Model/provider configuration | OPEN / Team | Model candidates, Google API platform, region, SDKs, TTS voice/pace and pinned versions; quality/cost/privacy PoC (O-11/12). |
 | Privacy, evidence/export and consent | OPEN / Researcher + team | Transcript persistence, exact retention, consent, provider terms, feedback language, CSV granularity and approved evidence fields (O-07/08/12). |
