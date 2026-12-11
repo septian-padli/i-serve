@@ -2,32 +2,28 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import {
-  AlertCircle,
-  ArrowRight,
-  AudioLines,
-  CheckCircle2,
-  Clock,
-  History,
-  ListChecks,
-  Lock,
-  MessageSquare,
-} from 'lucide-react';
+import { ArrowRight, History, Layers } from 'lucide-react';
 import type { UnitPublic } from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
 import {
   EmptyState,
   ErrorState,
   LoadingState,
-  MetricGrid,
   PageHeader,
   RichTextContent,
-  SectionCard,
-  StatusBadge,
-  type RichTextDocument,
+  SectionHeader,
 } from '@/components/patterns';
+import { ACTIVITY_ICON } from '@/components/patterns/activity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  type CardProps,
+} from '@/components/ui/card';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
@@ -49,16 +45,21 @@ const ACTIVITY_ORDER: readonly ActivityType[] = [
   'activity',
   'vocab_focus',
 ];
-const ACTIVITY_ICONS = {
-  conversation: MessageSquare,
-  activity: ListChecks,
-  vocab_focus: AudioLines,
-} as const;
-const ACTIVITY_TINTS = {
-  conversation: 'bg-primary-subtle text-accent-foreground',
-  activity: 'bg-secondary-subtle text-secondary',
-  vocab_focus: 'bg-muted text-foreground',
-} as const;
+
+const ACTIVITY_CARD_TONE: Record<
+  ActivityType,
+  NonNullable<CardProps['tone']>
+> = {
+  conversation: 'conversation',
+  activity: 'ai-activity',
+  vocab_focus: 'vocab-focus',
+};
+
+const ACTIVITY_ICON_INK: Record<ActivityType, string> = {
+  conversation: 'text-[var(--activity-conversation-ink)]',
+  activity: 'text-[var(--activity-ai-ink)]',
+  vocab_focus: 'text-[var(--activity-vocab-ink)]',
+};
 
 export function UnitDetailView({
   unitSlug,
@@ -70,6 +71,7 @@ export function UnitDetailView({
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const { state } = usePrototype();
+  const scenariosHeadingId = React.useId();
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
     initialUnit ?? null,
@@ -196,21 +198,60 @@ export function UnitDetailView({
           label: copy.common.backToLearning,
           href: localeHref('/app/learning', locale),
         }}
-        status={<StatusBadge status="published" locale={locale} />}
-        actions={
-          <Badge variant="outline">
-            {copy.learning.unitVersionPrefix} {publicUnit.version}
-          </Badge>
-        }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <div className="space-y-6">
-          <SectionCard title={copy.unitDetail.objectivesTitle}>
+      <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-card/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <Layers
+              className="size-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span>
+              {copy.learning.unitScenariosCount(publicUnit.scenarios.length)}
+            </span>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1.5">
+            <History className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {copy.learning.attemptsSummary(unitStats.total, unitStats.scored)}
+            </span>
+          </span>
+          {unitStats.total > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <Link
+                href={localeHref('/app/history', locale)}
+                className="font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {copy.unitDetail.viewHistoryAction}
+              </Link>
+            </>
+          ) : null}
+        </div>
+        <p className="leading-relaxed">{copy.common.noCombinedScore}</p>
+      </div>
+
+      <Card
+        role="region"
+        aria-label={copy.unitDetail.guideTitle}
+        className="overflow-hidden"
+      >
+        <CardContent className="grid gap-6 pt-5 sm:pt-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-8">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                {copy.unitDetail.objectivesTitle}
+              </h2>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {copy.learning.objectivesCount(publicUnit.objectives.length)}
+              </span>
+            </div>
             {publicUnit.objectives.length > 0 ? (
-              <ul className="space-y-2.5 text-sm leading-relaxed text-foreground sm:text-base">
+              <ul className="space-y-2 text-sm leading-relaxed text-foreground">
                 {publicUnit.objectives.map((objective) => (
-                  <li key={objective.key} className="flex gap-3">
+                  <li key={objective.key} className="flex gap-2.5">
                     <span
                       aria-hidden="true"
                       className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-primary"
@@ -224,70 +265,46 @@ export function UnitDetailView({
                 {copy.unitDetail.noObjectives}
               </p>
             )}
-          </SectionCard>
+          </div>
 
-          <SectionCard
-            title={copy.unitDetail.materialsTitle}
-            description={copy.unitDetail.materialsDescription}
-          >
-            <RichTextContent
-              document={publicUnit.materials as RichTextDocument}
-              resolveAssetUrl={(assetId) =>
-                `/api/v1/assets/${assetId}/mock-content`
-              }
-              baseHeadingLevel={3}
-              locale={locale}
-            />
-          </SectionCard>
-        </div>
-
-        <aside className="space-y-6 lg:sticky lg:top-24">
-          <SectionCard
-            title={copy.unitDetail.statsTitle}
-            description={copy.unitDetail.statsDescription}
-          >
-            <div className="space-y-4">
-              <MetricGrid
-                columns={2}
-                ariaLabel={copy.unitDetail.statsTitle}
-                items={[
-                  {
-                    label: copy.unitDetail.attemptsInUnit,
-                    value: unitStats.total,
-                    tone: 'primary',
-                    icon: <History className="size-4" aria-hidden="true" />,
-                  },
-                  {
-                    label: copy.unitDetail.scoredInUnit,
-                    value: unitStats.scored,
-                    icon: (
-                      <CheckCircle2 className="size-4" aria-hidden="true" />
-                    ),
-                  },
-                  {
-                    label: copy.unitDetail.pendingOrWithheld,
-                    value: unitStats.pendingOrWithheld,
-                    icon: <Clock className="size-4" aria-hidden="true" />,
-                  },
-                  {
-                    label: copy.unitDetail.failedOrCancelled,
-                    value: unitStats.failedOrCancelled,
-                    icon: <AlertCircle className="size-4" aria-hidden="true" />,
-                  },
-                ]}
-              />
-              <p className="border-l-2 border-secondary/60 pl-3 text-xs leading-relaxed text-muted-foreground">
-                {copy.common.noCombinedScore}
+          <div className="space-y-3 border-t border-border/80 pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                {copy.unitDetail.materialsTitle}
+              </h2>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.unitDetail.materialsDescription}
               </p>
             </div>
-          </SectionCard>
-        </aside>
-      </div>
+            <div className="max-w-prose">
+              <RichTextContent
+                document={publicUnit.materials}
+                resolveAssetUrl={(assetId) =>
+                  `/api/v1/assets/${assetId}/mock-content`
+                }
+                baseHeadingLevel={3}
+                locale={locale}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <SectionCard
-        title={copy.unitDetail.scenariosTitle}
-        description={copy.unitDetail.scenariosDescription}
-      >
+      <section aria-labelledby={scenariosHeadingId} className="space-y-4">
+        <SectionHeader
+          id={scenariosHeadingId}
+          title={copy.unitDetail.scenariosTitle}
+          description={copy.unitDetail.scenariosDescription}
+          divider
+          badge={
+            <Badge variant="neutral">
+              <span className="tabular-nums">
+                {publicUnit.scenarios.length}
+              </span>
+            </Badge>
+          }
+        />
+
         {publicUnit.scenarios.length === 0 ? (
           <EmptyState
             title={copy.unitDetail.noScenariosTitle}
@@ -301,121 +318,123 @@ export function UnitDetailView({
             }
           />
         ) : (
-          <div className="divide-y divide-border">
-            {publicUnit.scenarios.map((scenario) => (
-              <article
-                key={scenario.slug}
-                className="space-y-4 py-6 first:pt-0 last:pb-0"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xl font-semibold leading-snug tracking-tight text-foreground">
+          <div className="space-y-5">
+            {publicUnit.scenarios.map((scenario) => {
+              const availableActivities = ACTIVITY_ORDER.filter(
+                (activityType) =>
+                  Boolean(
+                    scenario.activities.find(
+                      (activity) => activity.activityType === activityType,
+                    )?.available,
+                  ),
+              );
+
+              const gridColumnsClass =
+                availableActivities.length === 1
+                  ? 'max-w-md grid-cols-1'
+                  : availableActivities.length === 2
+                    ? 'grid-cols-1 md:grid-cols-2'
+                    : 'grid-cols-1 md:grid-cols-3';
+
+              return (
+                <Card key={scenario.slug} className="overflow-hidden">
+                  <CardHeader className="pb-4">
+                    <CardTitle className="text-xl leading-snug tracking-tight">
                       {scenario.title}
-                    </h3>
-                    <StatusBadge status="published" locale={locale} />
-                  </div>
-                  {scenario.summary ? (
-                    <p className="max-w-prose text-sm leading-relaxed text-muted-foreground sm:text-base">
-                      {scenario.summary}
-                    </p>
-                  ) : null}
-                </div>
+                    </CardTitle>
+                    {scenario.summary ? (
+                      <CardDescription className="max-w-prose text-sm sm:text-base">
+                        {scenario.summary}
+                      </CardDescription>
+                    ) : null}
+                  </CardHeader>
 
-                <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-foreground">
-                    {copy.unitDetail.practiceHeading}
-                  </h4>
-                  <div className="grid gap-3 md:grid-cols-3">
-                    {ACTIVITY_ORDER.map((activityType) => {
-                      const availability = scenario.activities.find(
-                        (a) => a.activityType === activityType,
-                      );
-                      const isAvailable = Boolean(availability?.available);
-                      const href = localeHref(
-                        activityHref(
-                          publicUnit.slug,
-                          scenario.slug,
-                          activityType,
-                        ),
-                        locale,
-                      );
-                      const Icon = ACTIVITY_ICONS[activityType];
+                  <CardContent className="space-y-5">
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                        {copy.unitDetail.practiceHeading}
+                      </h4>
 
-                      return (
-                        <div
-                          key={activityType}
-                          className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/40 p-4"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-start gap-3">
-                              <span
-                                aria-hidden="true"
-                                className={cn(
-                                  'flex size-9 shrink-0 items-center justify-center rounded-lg',
-                                  ACTIVITY_TINTS[activityType],
-                                )}
+                      {availableActivities.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+                          {copy.unitDetail.noAvailableModes}
+                        </p>
+                      ) : (
+                        <div className={cn('grid gap-3.5', gridColumnsClass)}>
+                          {availableActivities.map((activityType) => {
+                            const href = localeHref(
+                              activityHref(
+                                publicUnit.slug,
+                                scenario.slug,
+                                activityType,
+                              ),
+                              locale,
+                            );
+                            const Icon = ACTIVITY_ICON[activityType];
+
+                            return (
+                              <Card
+                                key={activityType}
+                                variant="subtle"
+                                tone={ACTIVITY_CARD_TONE[activityType]}
+                                className="group flex min-w-0 flex-col justify-between gap-4 p-4 transition-[box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)] sm:p-5"
                               >
-                                <Icon className="size-4" />
-                              </span>
-                              <div className="min-w-0 flex-1 space-y-2">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <h5 className="text-sm font-semibold text-foreground">
-                                    {copy.common.activityNames[activityType]}
-                                  </h5>
-                                  <StatusBadge
-                                    status={
-                                      isAvailable ? 'ready' : 'unavailable'
-                                    }
-                                    locale={locale}
-                                  />
+                                <div className="flex items-start gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      'flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card/90',
+                                      ACTIVITY_ICON_INK[activityType],
+                                    )}
+                                  >
+                                    <Icon className="size-4" />
+                                  </span>
+                                  <div className="min-w-0 space-y-1">
+                                    <h5 className="text-base font-semibold leading-snug text-foreground">
+                                      {copy.common.activityNames[activityType]}
+                                    </h5>
+                                    <p className="text-xs leading-relaxed text-muted-foreground">
+                                      {
+                                        copy.unitDetail.activityHints[
+                                          activityType
+                                        ]
+                                      }
+                                    </p>
+                                  </div>
                                 </div>
-                                {!isAvailable ? (
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
-                                    {copy.unitDetail.unavailableDefault}
-                                  </p>
-                                ) : null}
-                              </div>
-                            </div>
-                          </div>
 
-                          {isAvailable ? (
-                            <Button
-                              asChild
-                              size="sm"
-                              className="mt-auto w-full"
-                            >
-                              <Link href={href}>
-                                <span>
-                                  {copy.unitDetail.startActivity[activityType]}
-                                </span>
-                                <ArrowRight
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
-                              </Link>
-                            </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled
-                              className="mt-auto w-full"
-                            >
-                              <Lock className="size-4" aria-hidden="true" />
-                              <span>{copy.common.unavailableActivity}</span>
-                            </Button>
-                          )}
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  className="mt-auto w-full justify-between"
+                                >
+                                  <Link href={href}>
+                                    <span>
+                                      {
+                                        copy.unitDetail.startActivity[
+                                          activityType
+                                        ]
+                                      }
+                                    </span>
+                                    <ArrowRight
+                                      className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                                      aria-hidden="true"
+                                    />
+                                  </Link>
+                                </Button>
+                              </Card>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </article>
-            ))}
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
-      </SectionCard>
+      </section>
     </div>
   );
 }

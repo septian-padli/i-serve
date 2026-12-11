@@ -61,11 +61,17 @@ export interface StudentUiCopy {
     scoredAttemptsLabel: string;
     searchLabel: string;
     searchPlaceholder: string;
+    clearSearchLabel: string;
+    resetFiltersLabel: string;
     activityFilterLabel: string;
     allActivitiesOption: string;
+    unitsHeading: string;
     unitVersionPrefix: string;
     objectivesCount: (count: number) => string;
+    moreObjectivesCount: (count: number) => string;
     scenariosCount: (count: number) => string;
+    unitScenariosCount: (count: number) => string;
+    attemptsSummary: (total: number, scored: number) => string;
     noPublishedScenarios: string;
     emptyTitle: string;
     emptyFilteredDescription: string;
@@ -78,6 +84,7 @@ export interface StudentUiCopy {
     notFoundTitle: string;
     notFoundDescription: string;
     overviewTitle: string;
+    guideTitle: string;
     objectivesTitle: string;
     noObjectives: string;
     materialsTitle: string;
@@ -88,11 +95,15 @@ export interface StudentUiCopy {
     scoredInUnit: string;
     pendingOrWithheld: string;
     failedOrCancelled: string;
+    viewHistoryAction: string;
     scenariosTitle: string;
     scenariosDescription: string;
+    scenarioBriefLabel: string;
     noScenariosTitle: string;
     noScenariosDescription: string;
+    noAvailableModes: string;
     practiceHeading: string;
+    activityHints: Record<PrototypeActivityType, string>;
     startActivity: Record<PrototypeActivityType, string>;
     unavailableDefault: string;
   };
@@ -427,13 +438,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredAttemptsLabel: 'Scored attempts',
       searchLabel: 'Search units',
       searchPlaceholder: 'Search by unit title, summary, or objective...',
+      clearSearchLabel: 'Clear search',
+      resetFiltersLabel: 'Reset filters',
       activityFilterLabel: 'Available activity',
       allActivitiesOption: 'All activities',
+      unitsHeading: 'Available units',
       unitVersionPrefix: 'Version',
       objectivesCount: (count) =>
         `${count} ${count === 1 ? 'objective' : 'objectives'}`,
+      moreObjectivesCount: (count) => `+${count} more`,
       scenariosCount: (count) =>
         `${count} published ${count === 1 ? 'scenario' : 'scenarios'}`,
+      unitScenariosCount: (count) =>
+        `${count} ${count === 1 ? 'scenario' : 'scenarios'}`,
+      attemptsSummary: (total, scored) => {
+        if (total === 0) return 'Not practiced yet';
+        const attemptsText = `${total} ${total === 1 ? 'attempt' : 'attempts'}`;
+        return scored > 0 ? `${attemptsText} (${scored} scored)` : attemptsText;
+      },
       noPublishedScenarios: 'No published scenarios yet',
       emptyTitle: 'No matching learning units',
       emptyFilteredDescription:
@@ -450,6 +472,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'This learning unit does not exist or is not published for student access.',
       overviewTitle: 'Unit overview',
+      guideTitle: 'Unit briefing & study notes',
       objectivesTitle: 'Learning objectives',
       noObjectives: 'No learning objectives have been listed for this unit.',
       materialsTitle: 'Study materials',
@@ -462,13 +485,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredInUnit: 'Scored attempts',
       pendingOrWithheld: 'Pending / withheld',
       failedOrCancelled: 'Failed / cancelled',
+      viewHistoryAction: 'View attempt history',
       scenariosTitle: 'Scenarios and practice activities',
       scenariosDescription:
-        'Choose an available practice mode inside a published scenario. Disabled or unconfigured modes stay locked.',
+        'Choose a scenario below and open any available practice mode in any order.',
+      scenarioBriefLabel: 'Scenario brief',
       noScenariosTitle: 'No published scenarios in this unit yet',
       noScenariosDescription:
         'Published scenarios will appear here once your lecturer enables and publishes them.',
+      noAvailableModes:
+        'No practice modes are currently available in this scenario.',
       practiceHeading: 'Practice modes',
+      activityHints: {
+        conversation: 'Practice a guided roleplay dialogue with the AI guest.',
+        activity: 'Complete 5 structured hospitality response questions.',
+        vocab_focus: 'Practice key hospitality phrases and pronunciation.',
+      },
       startActivity: {
         conversation: 'Open AI Conversation',
         activity: 'Open AI Activity',
@@ -857,11 +889,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       searchLabel: 'Cari unit',
       searchPlaceholder:
         'Cari berdasarkan judul unit, ringkasan, atau tujuan...',
+      clearSearchLabel: 'Hapus pencarian',
+      resetFiltersLabel: 'Atur ulang filter',
       activityFilterLabel: 'Aktivitas tersedia',
       allActivitiesOption: 'Semua aktivitas',
+      unitsHeading: 'Unit tersedia',
       unitVersionPrefix: 'Versi',
       objectivesCount: (count) => `${count} tujuan`,
+      moreObjectivesCount: (count) => `+${count} lainnya`,
       scenariosCount: (count) => `${count} skenario terbit`,
+      unitScenariosCount: (count) => `${count} skenario`,
+      attemptsSummary: (total, scored) => {
+        if (total === 0) return 'Belum dicoba';
+        return scored > 0
+          ? `${total} percobaan (${scored} berskor)`
+          : `${total} percobaan`;
+      },
       noPublishedScenarios: 'Belum ada skenario terbit',
       emptyTitle: 'Tidak ada unit yang cocok',
       emptyFilteredDescription:
@@ -878,6 +921,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'Unit pembelajaran ini tidak ada atau belum diterbitkan untuk mahasiswa.',
       overviewTitle: 'Ringkasan unit',
+      guideTitle: 'Panduan unit & materi belajar',
       objectivesTitle: 'Tujuan pembelajaran',
       noObjectives:
         'Belum ada tujuan pembelajaran yang dicantumkan untuk unit ini.',
@@ -891,13 +935,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredInUnit: 'Percobaan berskor',
       pendingOrWithheld: 'Menunggu / ditahan',
       failedOrCancelled: 'Gagal / dibatalkan',
+      viewHistoryAction: 'Lihat riwayat latihan',
       scenariosTitle: 'Skenario dan mode latihan',
       scenariosDescription:
-        'Pilih mode latihan yang tersedia dalam skenario terbit. Mode yang nonaktif atau belum dikonfigurasi tidak dapat dimulai.',
+        'Pilih skenario di bawah ini dan buka mode latihan yang tersedia secara bebas.',
+      scenarioBriefLabel: 'Situasi skenario',
       noScenariosTitle: 'Belum ada skenario terbit di unit ini',
       noScenariosDescription:
         'Skenario terbit akan tampil di sini setelah dosen mengaktifkan dan menerbitkannya.',
+      noAvailableModes:
+        'Belum ada mode latihan yang tersedia pada skenario ini.',
       practiceHeading: 'Mode latihan',
+      activityHints: {
+        conversation: 'Latihan dialog roleplay bersama tamu AI.',
+        activity: 'Kerjakan 5 pertanyaan respons perhotelan terstruktur.',
+        vocab_focus: 'Latih kosakata kunci dan pelafalan perhotelan.',
+      },
       startActivity: {
         conversation: 'Buka AI Conversation',
         activity: 'Buka AI Activity',

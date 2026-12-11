@@ -4,6 +4,9 @@ import * as React from 'react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { ChipButton } from '@/components/ui/chip';
+import { Heading } from '@/components/ui/typography';
+import { cn } from '@/lib/ui/cn';
 import type { OrbVoiceState } from '../orb-director';
 
 export type LandingVoiceState = Exclude<OrbVoiceState, 'transition'>;
@@ -42,16 +45,16 @@ export function StateChipGroup({
   return (
     <div role="group" aria-label={label} className="landing-state-control">
       {options.map((option) => (
-        <button
+        <ChipButton
           key={option.id}
-          type="button"
           aria-pressed={option.id === active}
+          data-state={option.id}
           onClick={() => onSelect(option.id)}
           className="landing-state-chip"
         >
           <span aria-hidden="true" className="landing-state-chip__dot" />
           {option.label}
-        </button>
+        </ChipButton>
       ))}
     </div>
   );
@@ -120,8 +123,8 @@ export function MagneticLink({
     >
       <Button
         asChild
-        variant={variant === 'primary' ? 'editorial' : 'editorialOutline'}
-        size="editorial"
+        variant={variant === 'primary' ? 'default' : 'outline'}
+        size="lg"
         className={className}
       >
         <Link href={href}>
@@ -144,8 +147,45 @@ export function SectionHeading({
   id: string;
 }) {
   return (
-    <h2 id={id} className="landing-h2">
+    <Heading role="display" as="h2" id={id} className="landing-h2">
       {titleLead} <em>{titleAccent}</em>
-    </h2>
+    </Heading>
+  );
+}
+
+const PREVIEW_TONE_CLASSES = {
+  conversation:
+    'border-[color-mix(in_srgb,var(--activity-lavender-ink)_28%,transparent)]',
+  activity:
+    'border-[color-mix(in_srgb,var(--activity-mint-ink)_35%,transparent)]',
+  'vocab-focus':
+    'border-[color-mix(in_srgb,var(--activity-peach-ink)_30%,transparent)]',
+} as const;
+
+export type PreviewTone = keyof typeof PREVIEW_TONE_CLASSES;
+
+/**
+ * Section-local preview tag. The activity family tints the border only; the
+ * label keeps its quiet uppercase editorial voice.
+ */
+export function PreviewTag({
+  tone,
+  className,
+  children,
+}: {
+  tone: PreviewTone;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-[0.65rem] font-semibold tracking-[0.14em] uppercase',
+        PREVIEW_TONE_CLASSES[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }

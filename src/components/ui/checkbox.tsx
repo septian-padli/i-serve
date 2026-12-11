@@ -28,7 +28,7 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           id={inputId}
           type="checkbox"
           className={cn(
-            'mt-0.5 size-5 shrink-0 cursor-pointer rounded-sm border border-input accent-primary',
+            'mt-0.5 size-5 shrink-0 cursor-pointer rounded-[0.35rem] border border-input accent-[var(--primary)]',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             'disabled:cursor-not-allowed',
           )}

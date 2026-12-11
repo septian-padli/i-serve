@@ -100,17 +100,8 @@ function scrollDialogBodyToEnd(element: Element): void {
 }
 
 test.describe.serial('UI refinement contracts', () => {
-  test('Student shell and focused practice disclose synthetic data and simulation', async ({
-    page,
-  }) => {
+  test('Focused practice discloses simulation', async ({ page }) => {
     await ensureStudent(page);
-    await page.goto('/app');
-    const syntheticNotice = page
-      .getByRole('status')
-      .filter({ hasText: 'Synthetic learning preview' });
-    await expect(syntheticNotice).toBeVisible();
-    await expect(syntheticNotice).toContainText('Synthetic data');
-
     await page.goto(ACTIVITY_PATH);
     await expect(
       page.getByText('Simulation: no audio recorded', { exact: true }),

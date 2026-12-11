@@ -74,7 +74,7 @@ export function DemoNotice({
       <div
         role="status"
         className={cn(
-          'flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground',
+          'flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-card px-3 py-2 text-xs text-foreground',
           className,
         )}
       >

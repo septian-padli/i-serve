@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import { Plus } from 'lucide-react';
 import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
@@ -193,7 +195,7 @@ export function UnitManagement() {
     const scenarioCount = scenarioCounts[unit.slug] ?? 0;
     const sessionCount = sessionCountByUnit.get(unit.slug) ?? 0;
     return (
-      <article className="rounded-xl border border-border bg-card p-4">
+      <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <Link

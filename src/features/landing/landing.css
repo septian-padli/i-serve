@@ -74,7 +74,21 @@
   position: relative;
   background-color: var(--night);
   color: var(--night-ink);
+  /* Shared outline controls read this token, so pills stay visible on night. */
+  --control-border: color-mix(in srgb, var(--night-ink) 45%, transparent);
   z-index: 1;
+}
+
+.landing-night .landing-state-chip {
+  border-color: var(--night-line);
+  background: color-mix(in srgb, var(--night-raised) 72%, transparent);
+  color: var(--night-muted);
+}
+
+.landing-night .landing-state-chip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--brand-fuchsia) 52%, transparent);
+  background: color-mix(in srgb, var(--brand-fuchsia) 18%, transparent);
+  color: #f0abfc;
 }
 
 .landing-night ::selection {
@@ -178,7 +192,6 @@
   --muted: rgba(248, 242, 232, 0.12);
   --border: var(--night-line);
   --input: rgba(248, 242, 232, 0.45);
-  --editorial-button-border: var(--input);
   /* Fuchsia on night paper is 2.97:1; the nav's active underline and label
      need the light tint to stay legible on the dark header. */
   --primary: #f0abfc;
@@ -244,12 +257,6 @@
   border-top: 1px solid var(--line);
   background: var(--paper-white);
   box-shadow: var(--shadow-float);
-}
-
-/* ---------- Buttons ---------- */
-
-.landing-night {
-  --editorial-button-border: var(--night-line);
 }
 
 /* The magnetic wrapper moves an inner span only; the link keeps its hit area. */
@@ -362,6 +369,10 @@
   line-height: 1.4;
 }
 
+.landing-hero__ticket > span {
+  display: block;
+}
+
 .landing-hero__ticket::before {
   content: '';
   position: absolute;
@@ -454,23 +465,6 @@
   margin-top: clamp(2.5rem, 5vw, 4.5rem);
 }
 
-.landing-enter .landing-state-chip {
-  border-color: var(--night-line);
-  color: var(--night-muted);
-}
-
-.landing-enter .landing-state-chip[aria-pressed='true'] {
-  background: #f0abfc;
-  border-color: #f0abfc;
-  color: #1b1126;
-}
-
-.landing-enter
-  .landing-state-chip[aria-pressed='true']
-  .landing-state-chip__dot {
-  background: #1b1126;
-}
-
 .landing-orb-state {
   display: inline-flex;
   align-items: center;
@@ -518,6 +512,57 @@
 
 .landing-conversation .landing-lead {
   color: color-mix(in srgb, var(--activity-lavender-ink) 88%, transparent);
+}
+
+/* Voice-state pills carry their own activity family: lavender for Ready,
+   mint for Listening, peach for Processing, fuchsia for Speaking. Each chip
+   sets a surface, a hover tint, an ink and an on-ink label colour. */
+.landing-conversation .landing-state-chip {
+  border-color: color-mix(in srgb, var(--voice-ink) 32%, transparent);
+  background: var(--voice-surface);
+  color: var(--voice-ink);
+}
+
+.landing-conversation .landing-state-chip:hover {
+  background: var(--voice-tint);
+}
+
+.landing-conversation .landing-state-chip[aria-pressed='true'] {
+  border-color: var(--voice-ink);
+  background: var(--voice-ink);
+  color: var(--voice-on-ink);
+}
+
+.landing-conversation .landing-state-chip[data-state='idle'] {
+  --voice-surface: var(--activity-lavender-soft);
+  --voice-tint: var(--activity-lavender);
+  --voice-ink: var(--activity-lavender-ink);
+  --voice-on-ink: var(--activity-lavender-soft);
+}
+
+.landing-conversation .landing-state-chip[data-state='listening'] {
+  --voice-surface: var(--activity-mint-soft);
+  --voice-tint: var(--activity-mint);
+  --voice-ink: var(--activity-mint-ink);
+  --voice-on-ink: var(--activity-mint-soft);
+}
+
+.landing-conversation .landing-state-chip[data-state='processing'] {
+  --voice-surface: var(--activity-peach-soft);
+  --voice-tint: var(--activity-peach);
+  --voice-ink: var(--activity-peach-ink);
+  --voice-on-ink: var(--activity-peach-soft);
+}
+
+.landing-conversation .landing-state-chip[data-state='speaking'] {
+  --voice-surface: var(--brand-fuchsia-wash);
+  --voice-tint: color-mix(
+    in srgb,
+    var(--brand-fuchsia) 22%,
+    var(--brand-fuchsia-wash)
+  );
+  --voice-ink: var(--brand-fuchsia-deep);
+  --voice-on-ink: var(--brand-fuchsia-wash);
 }
 
 .landing-night .landing-lead {
@@ -578,48 +623,18 @@
   color: var(--brand-fuchsia-deep);
 }
 
-.landing-state-control {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.landing-state-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  padding: 0.45rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid
-    color-mix(in srgb, var(--activity-lavender-ink) 26%, transparent);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--activity-lavender-ink) 80%, transparent);
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    border-color 180ms ease;
-}
-
-.landing-state-chip[aria-pressed='true'] {
-  background: var(--activity-lavender-ink);
-  border-color: var(--activity-lavender-ink);
-  color: #fff;
-}
-
-.landing-state-chip__dot {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.5;
-}
-
-.landing-state-chip[aria-pressed='true'] .landing-state-chip__dot {
+.landing-night
+  .landing-state-chip[aria-pressed='true']
+  .landing-state-chip__dot {
   opacity: 1;
   background: #f0abfc;
   box-shadow: 0 0 10px 1px rgba(240, 171, 252, 0.8);
+}
+
+.landing-enter
+  .landing-state-chip[aria-pressed='true']
+  .landing-state-chip__dot {
+  background: #1b1126;
 }
 
 .landing-objectives {
@@ -711,18 +726,26 @@
   opacity: 0.55;
 }
 
-.landing-wave[data-active='speaking'] span {
-  background: var(--brand-fuchsia);
-  opacity: 0.95;
+/* The waveform follows the same four families as the pills, so the colour
+   always names the state: lavender, mint, peach, fuchsia. */
+.landing-wave[data-active='idle'] span {
+  background: var(--activity-lavender-ink);
+  opacity: 0.5;
 }
 
 .landing-wave[data-active='listening'] span {
-  background: var(--brand-cobalt);
-  opacity: 0.85;
+  background: var(--activity-mint-ink);
+  opacity: 0.8;
 }
 
 .landing-wave[data-active='processing'] span {
-  background: color-mix(in srgb, var(--activity-lavender-ink) 70%, transparent);
+  background: var(--activity-peach-ink);
+  opacity: 0.8;
+}
+
+.landing-wave[data-active='speaking'] span {
+  background: var(--brand-fuchsia-deep);
+  opacity: 0.95;
 }
 
 /* ---------- Activity ---------- */
@@ -1098,9 +1121,46 @@
 }
 
 .landing-footer {
+  position: relative;
+  overflow: hidden;
   background: var(--night);
   color: var(--night-muted);
-  border-top: 1px solid var(--night-line);
+}
+
+.landing-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #a855f7 22%,
+    #f0abfc 50%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.landing-footer::after {
+  content: '';
+  position: absolute;
+  top: -14rem;
+  right: -10rem;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(168, 85, 247, 0.14),
+    transparent 65%
+  );
+  pointer-events: none;
+}
+
+.landing-footer > * {
+  position: relative;
+  z-index: 1;
 }
 
 .landing-footer__main {
@@ -1117,10 +1177,28 @@
 }
 
 .landing-footer__wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--night-ink);
+}
+
+.landing-footer__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, #a855f7, #f0abfc);
+  color: var(--night);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 4px 14px rgba(168, 85, 247, 0.35);
 }
 
 .landing-footer__tagline {
@@ -1136,8 +1214,28 @@
 }
 
 .landing-footer__links .landing-nav-link {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--night-ink);
+  text-underline-offset: 4px;
+  transition: color 160ms ease;
+}
+
+.landing-footer__links .landing-nav-link::after {
+  content: '↗';
+  margin-left: 0.3rem;
+  font-size: 0.75em;
+  color: #f0abfc;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.landing-footer__links .landing-nav-link:hover {
+  text-decoration: underline;
+}
+
+.landing-footer__links .landing-nav-link:hover::after,
+.landing-footer__links .landing-nav-link:focus-visible::after {
+  opacity: 1;
 }
 
 .landing-footer__legal {
@@ -1149,6 +1247,26 @@
   padding-block: 1.4rem;
   border-top: 1px solid var(--night-line);
   font-size: 0.72rem;
+}
+
+.landing-footer__top {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--night-ink);
+  text-underline-offset: 4px;
+  transition: color 160ms ease;
+}
+
+.landing-footer__top::before {
+  content: '↑';
+  font-size: 0.9em;
+  color: #f0abfc;
+}
+
+.landing-footer__top:hover {
+  color: #f0abfc;
+  text-decoration: underline;
 }
 
 /* ---------- Responsive composition ---------- */

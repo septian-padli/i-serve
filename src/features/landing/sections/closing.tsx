@@ -50,8 +50,8 @@ export function ClosingSection({
               </MagneticLink>
               <Button
                 asChild
-                variant="editorialOutline"
-                size="editorial"
+                variant="outline"
+                size="lg"
                 className="text-[var(--night-ink)]"
               >
                 <Link href={loginHref}>{copy.closing.secondaryCta}</Link>

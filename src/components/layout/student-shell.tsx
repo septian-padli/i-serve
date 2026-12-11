@@ -6,8 +6,8 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { buildStudentNavItems } from '@/lib/ui/navigation';
 import type { NavItemConfig, UiIdentity, UiLocale } from '@/lib/ui/types';
-import { DemoNotice } from '@/components/patterns/demo-notice';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
+import { Container } from './container';
 import { AccountMenu } from './account-menu';
 import { BrandMark } from './brand-mark';
 import { SkipLink } from './skip-link';
@@ -73,7 +73,8 @@ export function StudentShell({
     >
       <SkipLink label={copy.actions.skipToContent} />
 
-      <header className="sticky top-0 z-30 border-b border-line bg-background/88 shadow-[0_18px_44px_-42px_rgba(33,23,48,0.6)] backdrop-blur-md backdrop-saturate-150">
+      <header className="sticky top-0 z-30 border-b border-line bg-background/88 shadow-[var(--shadow-header)] backdrop-blur-md backdrop-saturate-150">
+        {/* e2e bundle-boundary marker: keep this exact class string on the wrapper */}
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-4 md:gap-8">
             <BrandMark href="/app" codename={copy.brand.codename} />
@@ -109,19 +110,20 @@ export function StudentShell({
         </div>
       </header>
 
-      <main
+      <Container
+        as="main"
         id="main-content"
+        size="wide"
         tabIndex={-1}
         className={cn(
-          'mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 outline-none sm:px-6 sm:py-10 lg:px-8 lg:py-12',
+          'flex-1 space-y-8 py-8 outline-none sm:py-10 lg:py-12',
           !focused && resolvedNavItems.length > 0 ? 'pb-28 md:pb-12' : '',
         )}
       >
         {pageTitle ? <p className="sr-only">{pageTitle}</p> : null}
         {banner}
-        <DemoNotice variant="synthetic" locale={locale} compact />
         {children}
-      </main>
+      </Container>
 
       {!focused ? (
         <ResponsiveNav

@@ -69,7 +69,7 @@ export function AccountMenu({
           aria-label={copy.landmarks.accountControls}
           align="end"
           sideOffset={8}
-          className="z-50 w-[18.5rem] overflow-hidden rounded-2xl border border-line bg-card p-0 text-card-foreground shadow-editorial-soft outline-none"
+          className="z-50 w-[18.5rem] overflow-hidden rounded-lg border border-line bg-card p-0 text-card-foreground shadow-[var(--shadow-raised)] outline-none"
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('a')) {
               setOpen(false);
@@ -114,7 +114,7 @@ export function AccountMenu({
                 variant="ghost"
                 loading={signOutLoading}
                 onClick={onSignOut}
-                className="w-full justify-start gap-2.5 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <LogOut aria-hidden="true" />
                 <span>{copy.actions.signOut}</span>

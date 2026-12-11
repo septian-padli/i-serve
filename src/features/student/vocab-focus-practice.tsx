@@ -1,5 +1,8 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -664,9 +667,13 @@ export function VocabFocusPractice({
         </div>
       }
     >
-      <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <Heading
+        as="h1"
+        role="page"
+        className="text-balance text-2xl font-bold tracking-tight sm:text-3xl"
+      >
         {publicScenario.title}
-      </h1>
+      </Heading>
 
       {actionError ? (
         <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
@@ -779,7 +786,7 @@ export function VocabFocusPractice({
           }
         >
           <div className="space-y-5">
-            <div className="rounded-lg border border-border bg-muted/40 p-5">
+            <div className={cn(cardVariants({ variant: 'subtle' }), 'p-5')}>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {copy.vocab.referenceLabel}
               </p>

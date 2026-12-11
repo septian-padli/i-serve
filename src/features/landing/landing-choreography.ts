@@ -21,60 +21,91 @@ export interface LandingChoreography {
   destroy: () => void;
 }
 
+/** Extra pixel so a section scrolled exactly to the reading line counts as current. */
+const CHAPTER_LINE_OFFSET = 1;
+
+interface ChapterObserver {
+  sync: () => void;
+  destroy: () => void;
+}
+
 /**
- * Static chapter/polarity observation used for reduced motion and for the
- * user-pause state. No scroll-linked tween exists in this mode, so pausing can
- * never leave decorative motion running.
+ * Resolves the scene sitting directly under the sticky header. Scene tops are
+ * measured instead of intersecting, so both the active chapter and the header
+ * polarity change exactly when a section slides under the navbar and release
+ * exactly when it leaves. The anchor scroll padding is part of the line so an
+ * in-page jump lands on the section it linked to.
  */
-function createStaticObservation({
-  root,
-  setPolarity,
-  onActiveChapter,
-}: Pick<
-  LandingChoreographyOptions,
-  'root' | 'setPolarity' | 'onActiveChapter'
->): LandingChoreography {
-  if (typeof IntersectionObserver === 'undefined') {
-    return { refresh: () => {}, destroy: () => {} };
+function resolveActiveScene(
+  root: HTMLElement,
+  anchorLine: number,
+): HTMLElement | null {
+  const header = root.querySelector<HTMLElement>('.landing-header');
+  const line =
+    Math.max(header?.getBoundingClientRect().bottom ?? 0, anchorLine) +
+    CHAPTER_LINE_OFFSET;
+
+  let current: HTMLElement | null = null;
+  for (const scene of root.querySelectorAll<HTMLElement>('[data-scene]')) {
+    if (scene.getBoundingClientRect().top > line) continue;
+    current = scene;
   }
+  return current;
+}
 
-  const darkSections = Array.from(
-    root.querySelectorAll<HTMLElement>('[data-polarity="dark"]'),
-  );
-  const scenes = root.querySelectorAll<HTMLElement>('[data-scene]');
+/**
+ * Single-source chapter and header polarity tracking shared by every motion
+ * mode. Scroll work is coalesced into one frame and only the scene under the
+ * navbar decides the active link and the light/night header, so neither lags
+ * behind or runs ahead of the section it describes.
+ */
+function createChapterObserver(
+  root: HTMLElement,
+  {
+    setPolarity,
+    onActiveChapter,
+  }: Pick<LandingChoreographyOptions, 'setPolarity' | 'onActiveChapter'>,
+): ChapterObserver {
+  let lastScene: HTMLElement | null = null;
+  let frame = 0;
 
-  const visibleDark = new Set<Element>();
-  const polarityObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) visibleDark.add(entry.target);
-        else visibleDark.delete(entry.target);
-      }
-      setPolarity(visibleDark.size > 0 ? 'dark' : 'light');
-    },
-    { threshold: 0.25 },
+  // Match `html { scroll-padding-top }` so anchor jumps mark the target section.
+  const scrollPadding = Number.parseFloat(
+    window.getComputedStyle(document.documentElement).scrollPaddingTop,
   );
-  for (const section of darkSections) polarityObserver.observe(section);
+  const anchorLine = Number.isFinite(scrollPadding) ? scrollPadding : 0;
 
-  const sceneObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const key = (entry.target as HTMLElement).dataset.scene ?? '';
-        if (!key) continue;
-        root.dataset.activeChapter = key;
-        onActiveChapter?.(key);
-      }
-    },
-    { threshold: 0.3 },
-  );
-  for (const section of scenes) sceneObserver.observe(section);
+  const sync = () => {
+    const scene = resolveActiveScene(root, anchorLine);
+    if (!scene || scene === lastScene) return;
+    lastScene = scene;
+
+    const chapter = scene.dataset.scene;
+    if (chapter) {
+      root.dataset.activeChapter = chapter;
+      onActiveChapter?.(chapter);
+    }
+    setPolarity(scene.dataset.polarity === 'dark' ? 'dark' : 'light');
+  };
+
+  const schedule = () => {
+    if (frame) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      sync();
+    });
+  };
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  sync();
 
   return {
-    refresh: () => {},
+    sync,
     destroy: () => {
-      polarityObserver.disconnect();
-      sceneObserver.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
     },
   };
 }
@@ -91,65 +122,21 @@ export function createLandingChoreography(
     onActiveChapter,
   } = options;
 
+  const chapter = createChapterObserver(root, {
+    setPolarity,
+    onActiveChapter,
+  });
+
+  // Reduced motion and the user-pause state install only the static observer:
+  // no scroll-linked tween can be left running.
   if (reducedMotion || paused) {
-    return createStaticObservation({ root, setPolarity, onActiveChapter });
+    return { refresh: chapter.sync, destroy: chapter.destroy };
   }
 
   let destroyed = false;
   const mm = gsap.matchMedia();
-  const darkSections = Array.from(
-    root.querySelectorAll<HTMLElement>('[data-polarity="dark"]'),
-  );
-  let lastDark: boolean | null = null;
-
-  const syncEnvironment = () => {
-    const viewport = window.innerHeight;
-    const dark = darkSections.some((section) => {
-      const rect = section.getBoundingClientRect();
-      return rect.top < viewport * 0.62 && rect.bottom > viewport * 0.42;
-    });
-    if (dark === lastDark) return;
-    lastDark = dark;
-    setPolarity(dark ? 'dark' : 'light');
-  };
 
   const ctx = gsap.context(() => {
-    // Chapter tracking and the light/night environment. Polarity is read from
-    // geometry so instant jumps, reverse scrolling and refresh can never leave
-    // the header out of sync.
-    ScrollTrigger.create({
-      trigger: root,
-      start: 'top top',
-      end: 'bottom bottom',
-      onUpdate: syncEnvironment,
-      onRefresh: syncEnvironment,
-    });
-    syncEnvironment();
-
-    const scenes = root.querySelectorAll<HTMLElement>('[data-scene]');
-    for (const section of scenes) {
-      const key = section.dataset.scene ?? '';
-      if (!key) continue;
-
-      ScrollTrigger.create({
-        trigger: section,
-        start: 'top 62%',
-        end: 'bottom 42%',
-        onToggle: (self) => {
-          if (self.isActive) {
-            root.dataset.activeChapter = key;
-            onActiveChapter?.(key);
-          }
-        },
-        onRefresh: (self) => {
-          if (self.isActive) {
-            root.dataset.activeChapter = key;
-            onActiveChapter?.(key);
-          }
-        },
-      });
-    }
-
     // ---- Hero entrance (essential copy is already server-rendered) ----
     if (playIntro) {
       const intro = gsap.timeline({
@@ -224,10 +211,12 @@ export function createLandingChoreography(
   return {
     refresh() {
       ScrollTrigger.refresh();
+      chapter.sync();
     },
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      chapter.destroy();
       mm.revert();
       ctx.revert();
     },

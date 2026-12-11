@@ -1,7 +1,7 @@
 # iSERVE CEFR-Informed Speaking Assessment Rubric
 
 > Version: 1.0 | Baseline: 2026-12-11 | Source: `iSERVE_CEFR_Rubric_with_Scoring_Example.docx` & Researcher Confirmation (2026-12-08)
-> Status: Rubric structure and descriptor matrix transcribed from researcher-supplied document; cross-activity mapping `CONTRACTUAL` (`ADR-041`); final weight/cut-score validation and calibration `BLOCKED` (`O-03`, `O-06`).
+> Status: Rubric structure and descriptor matrix transcribed from researcher-supplied document; cross-activity mapping `CONTRACTUAL` (`ADR-043`); final weight/cut-score validation and calibration `BLOCKED` (`O-03`, `O-06`).
 
 ---
 

@@ -74,7 +74,7 @@ export function HeroSection({
                 {copy.hero.primaryCta}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </MagneticLink>
-              <Button asChild variant="editorialOutline" size="editorial">
+              <Button asChild variant="outline" size="lg">
                 <Link href={loginHref}>{copy.hero.secondaryCta}</Link>
               </Button>
             </div>

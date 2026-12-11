@@ -1,5 +1,8 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -814,9 +817,13 @@ export function ConversationPractice({
         </Alert>
       ) : null}
 
-      <h1 className="max-w-[24ch] text-balance text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
+      <Heading
+        as="h1"
+        role="page"
+        className="max-w-[24ch] text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
+      >
         {publicScenario.title}
-      </h1>
+      </Heading>
 
       <SectionCard
         title={copy.conversation.title}
@@ -851,6 +858,34 @@ export function ConversationPractice({
                   : copy.conversation.initiatorStudent}
               </span>
             </p>
+          ) : phase === 'ready' ? (
+            <fieldset
+              className={cn(cardVariants({ variant: 'subtle' }), 'p-4')}
+            >
+              <legend className="px-1 text-sm font-medium text-foreground">
+                {copy.conversation.initiatorLabel}
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={initiator === 'student' ? 'default' : 'outline'}
+                  aria-pressed={initiator === 'student'}
+                  onClick={() => setInitiator('student')}
+                >
+                  {copy.conversation.initiatorStudent}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={initiator === 'ai' ? 'default' : 'outline'}
+                  aria-pressed={initiator === 'ai'}
+                  onClick={() => setInitiator('ai')}
+                >
+                  {copy.conversation.initiatorGuest}
+                </Button>
+              </div>
+            </fieldset>
           ) : null}
 
           <MetricGrid

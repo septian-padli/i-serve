@@ -1,6 +1,6 @@
 # Asset Register — i-serve Application
 
-> Version: 1.2 | Date: 2026-12-11 | Status: verified local inventory; illustration provenance unresolved
+> Version: 1.3 | Date: 2026-12-11 | Status: verified local inventory; illustration provenance unresolved
 > Policy: free-licensed or original assets only; no paid assets or external runtime asset requests. Presence in this repository does not prove rights.
 
 ## 1. Rendered landing artwork
@@ -13,8 +13,10 @@
 | ASE-04 | Table illustration | `public/assets/images/table-illustration.webp` | Journey | Creator, source, licence and redistribution rights OPEN |
 | ASE-05 | Microphone illustration | `public/assets/images/mic-illustration.webp` | Journey | Creator, source, licence and redistribution rights OPEN |
 | ASE-06 | Procedural Voice Orb and CSS fallback | `src/features/landing/voice-orb-shaders.ts`, `voice-orb-canvas.tsx`, `section-orb.tsx`, `orb-director.ts`, `orb.css` | Enter and Closing only | Repository procedural source; no external 3D model. Repository presence alone is not an independent ownership review. |
+| ASE-07 | Laptop conversation illustration | `public/assets/images/auth-illustration.webp` | Authentication context panel (`AuthShell`) | Supplied for the authentication panel; creator, source, licence and redistribution rights OPEN. |
+| ASE-08 | Registration desk illustration | `public/assets/images/registration-illustration.webp` | Registration context panel (`AuthShell`, `mode === 'register'`) | Supplied for the registration panel (720×540); creator, source, licence and redistribution rights OPEN. |
 
-The five WebP files are served from `/assets/images/`. Chapter components live in `src/features/landing/sections/`. Artwork is decorative (`alt=""` or `aria-hidden`); adjacent copy and headings convey meaning. Preserve the current illustrations, but obtain source and licence evidence before public redistribution or handover. Unknown WebP provenance remains unresolved; do not describe these files as project-owned.
+The five landing WebP files and the two authentication WebP files are served from `/assets/images/`. Chapter components live in `src/features/landing/sections/`; the authentication panel is composed by `src/features/auth-ui/auth-shell.tsx`. Artwork is decorative (`alt=""` or `aria-hidden`); adjacent copy and headings convey meaning. The authentication assets keep their 713×534 (`auth-illustration.webp`) and 720×540 (`registration-illustration.webp`) proportions and transparent backgrounds as optimized WebPs for delivery; visual dimensions and alpha were preserved. Preserve the current illustrations, but obtain source and licence evidence before public redistribution or handover. Unknown WebP provenance remains unresolved; do not describe these files as project-owned.
 
 `src/features/landing/illustrations.tsx` contains legacy inline SVG scenes and ornaments. Current landing components do not import it. Historical claims that all rendered artwork is original SVG with no raster assets are superseded by this inventory. Its ownership assertions are not independently established here.
 

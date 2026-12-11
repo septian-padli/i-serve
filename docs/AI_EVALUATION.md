@@ -1,7 +1,7 @@
 # AI Evaluation & Calibration Protocol
 
 > Version: 1.0 | Baseline: 2026-12-11 | Codename: `i-serve` | Product name: TBD
-> Status: `INTERNAL` evaluation and PoC protocol aligned with `ADR-020`, `ADR-041`, and [AI Architecture](AI_ARCHITECTURE.md). All live-provider PoCs remain `NOT RUN`; final academic calibration and numeric Vocab thresholds remain `BLOCKED` (`O-03`, `O-06`).
+> Status: `INTERNAL` evaluation and PoC protocol aligned with `ADR-020`, `ADR-043`, and [AI Architecture](AI_ARCHITECTURE.md). All live-provider PoCs remain `NOT RUN`; final academic calibration and numeric Vocab thresholds remain `BLOCKED` (`O-03`, `O-06`).
 
 ---
 
@@ -9,7 +9,7 @@
 
 This document defines the evaluation, benchmarking, PoC verification, and human-AI calibration protocols for the three speaking-practice modules supporting _Beyond the Menu_: **M03 AI Conversation & Role-Play**, **M04 AI Activity & Spoken Response Assessment**, and **M05 Vocab Focus & Pronunciation Practice**.
 
-- **Academic authority:** [Requirements](REQUIREMENTS.md) (`FR-306`, `FR-404`, `FR-502–505`, `BR-002–006`, `NFR-007`), the researcher-supplied rubric ([cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)), and the 2026-12-08 researcher confirmation (`ADR-041` in [DECISIONS.md](DECISIONS.md)).
+- **Academic authority:** [Requirements](REQUIREMENTS.md) (`FR-306`, `FR-404`, `FR-502–505`, `BR-002–006`, `NFR-007`), the researcher-supplied rubric ([cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)), and the 2026-12-08 researcher confirmation (`ADR-043` in [DECISIONS.md](DECISIONS.md)).
 - **Technical authority:** [AI Architecture](AI_ARCHITECTURE.md) (`CON-01–15`, `ACT-01–16`, `VOC-01–20`, `POC-01–06`) and [Test Strategy](TEST_STRATEGY.md).
 - **Non-authoritative analytical reference:** [ai-metrics-research.md](academic/ai-metrics-research.md) provides speech-metric taxonomy and diagnostic aggregates for evaluation design; it does **not** override the 6-dimension iSERVE CEFR rubric, `ADR-018`/`ADR-019`, or `ADR-040`.
 - **Boundary:** Researchers own linguistic validity, academic rules, and final UAT acceptance. Developers own deterministic scoring execution, schema validation, error handling, privacy compliance, and technical verification. Do not fabricate calibration results or report unexecuted PoCs as passed.
@@ -18,7 +18,7 @@ This document defines the evaluation, benchmarking, PoC verification, and human-
 
 ## 2. Authoritative Cross-Activity Assessment Model
 
-Confirmed by the researcher on **2026-12-08** (`ADR-041`; see [cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)):
+Confirmed by the researcher on **2026-12-08** (`ADR-043`; see [cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)):
 
 | Module                           | Rubric & Scoring Model                                                                                                                                                                                                                                                                    | Authoring / Evidence Requirement                                                                                                                                      | Remaining Open / Blocked Gates                                                                                                                                                      |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

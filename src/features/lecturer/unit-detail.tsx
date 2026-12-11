@@ -36,9 +36,11 @@ import {
 import { RichTextEditor } from '@/components/patterns/rich-text-editor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/ui/cn';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert, ReadinessPanel } from './shared';
 
@@ -241,7 +243,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     const { scenario } = row;
     const content = scenarioDisplayContent(scenario);
     return (
-      <article className="rounded-xl border border-border bg-card p-4">
+      <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <Link

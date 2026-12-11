@@ -8,6 +8,7 @@ import { BrandMark } from '@/components/layout/brand-mark';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import type { UiDictionary } from '@/lib/ui/i18n';
 import type { NavItemConfig, UiLocale } from '@/lib/ui/types';
 import type { LandingCopy } from '../landing-copy';
@@ -72,27 +73,16 @@ export function LandingHeader({
               variant="dropdown"
               locale={locale}
               onLocaleChange={onLocaleChange}
-              className="w-auto gap-1.5 rounded-full border-transparent bg-transparent px-2.5 text-[0.82rem] font-semibold text-foreground shadow-none hover:bg-muted"
             />
           </div>
           <span className="hidden md:block">
-            <Button asChild variant="editorialOutline" size="editorial">
-              <Link
-                href={loginHref}
-                className="min-h-9 whitespace-nowrap px-4 text-[0.82rem]"
-              >
-                {uiCopy.actions.signIn}
-              </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={loginHref}>{uiCopy.actions.signIn}</Link>
             </Button>
           </span>
           <span className="hidden sm:block">
-            <Button asChild variant="editorial" size="editorial">
-              <Link
-                href={registerHref}
-                className="min-h-9 whitespace-nowrap px-4 text-[0.82rem]"
-              >
-                {uiCopy.actions.register}
-              </Link>
+            <Button asChild variant="default" size="sm">
+              <Link href={registerHref}>{uiCopy.actions.register}</Link>
             </Button>
           </span>
 
@@ -103,7 +93,7 @@ export function LandingHeader({
           >
             <summary
               aria-label={copy.nav.menuLabel}
-              className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--line)] marker:hidden hover:border-[var(--line-strong)] [&::-webkit-details-marker]:hidden"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full marker:hidden [&::-webkit-details-marker]:hidden"
             >
               <Menu aria-hidden="true" className="size-4" />
             </summary>
@@ -112,14 +102,13 @@ export function LandingHeader({
                 <span className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
                   {copy.nav.menuTitle}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  variant="outline"
+                  size="sm"
+                  label={copy.nav.menuCloseLabel}
+                  icon={<X aria-hidden="true" className="size-4" />}
                   onClick={onCloseMenu}
-                  className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--line)]"
-                  aria-label={copy.nav.menuCloseLabel}
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
+                />
               </div>
               <ResponsiveNav
                 variant="drawer"
@@ -145,7 +134,7 @@ export function LandingHeader({
               >
                 {uiCopy.actions.signIn}
               </Link>
-              <Button asChild variant="editorial" size="editorial">
+              <Button asChild variant="default" size="sm">
                 <Link
                   href={registerHref}
                   onClick={onCloseMenu}

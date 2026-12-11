@@ -30,7 +30,7 @@ Precedence follows [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) §4 and [DECIS
 
 ## 3. Researcher Confirmation Summary (2026-12-08)
 
-On **2026-12-08**, the researcher confirmed the cross-activity assessment framework recorded in `ADR-041` ([DECISIONS.md](../DECISIONS.md)):
+On **2026-12-08**, the researcher confirmed the cross-activity assessment framework recorded in `ADR-043` ([DECISIONS.md](../DECISIONS.md)):
 
 - **M03 AI Conversation & Role-Play:** Applies the **full 6-dimension iSERVE CEFR rubric** (`15% / 20% / 15% / 15% / 15% / 20%`). The `NE` withholding rule applies whenever required evidence is insufficient.
 - **M04 AI Activity & Spoken Response Assessment (Option 2):** Applies the **full 6-dimension iSERVE CEFR rubric** (`15% / 20% / 15% / 15% / 15% / 20%`). Bank questions must be authored as **simulated guest situations** (e.g., responding to a guest inquiry, dietary request, or complaint) so `Interactional and Pragmatic Competence` (20%) has observable evidence despite the one-way five-question flow.

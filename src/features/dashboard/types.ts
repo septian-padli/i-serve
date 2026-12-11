@@ -53,6 +53,36 @@ export interface SyntheticStudentActivitySummary {
   statistics: StatisticsView;
 }
 
+export type StudentBannerTone =
+  'fuchsia' | 'conversation' | 'ai-activity' | 'vocab-focus';
+
+export interface BannerImageMetadata {
+  /** Public path of the banner artwork. */
+  readonly src: string;
+  /** Accessible alternative text, or an empty string for decorative art. */
+  readonly alt: string;
+  /** Intrinsic width in pixels, used to reserve layout space. */
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface BannerAction {
+  readonly label: string;
+  readonly route: '/app/learning';
+}
+
+export interface StudentBannerSlide {
+  readonly id: string;
+  readonly tone: StudentBannerTone;
+  readonly badgeLabel: string;
+  readonly title: string;
+  readonly description: string;
+  /** Optional call to action rendered as a button on the banner. */
+  readonly action?: BannerAction;
+  /** Optional artwork; slides without it fall back to the editorial surface. */
+  readonly image?: BannerImageMetadata;
+}
+
 export interface StudentDashboardData {
   fixtureMeta: SyntheticFixtureMeta;
   overallStatistics: StatisticsView;

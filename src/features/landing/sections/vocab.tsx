@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Mic } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import { SectionHeading, VOCAB_CURVES } from './shared';
+import { PreviewTag, SectionHeading, VOCAB_CURVES } from './shared';
 
 export function VocabSection({ copy }: { copy: LandingCopy }) {
   const tiers = copy.vocab.tiers;
@@ -29,9 +29,9 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               titleAccent={copy.vocab.titleAccent}
             />
             <p className="landing-lead">{copy.vocab.description}</p>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-peach-ink)_30%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em]">
+            <PreviewTag tone="vocab-focus">
               {copy.vocab.previewTag}
-            </span>
+            </PreviewTag>
           </div>
 
           <div className="flex flex-col gap-6">

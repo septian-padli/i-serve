@@ -143,6 +143,7 @@ export interface LandingCopy {
     privacyBody: string;
     footerNote: string;
     footerRights: string;
+    footerBackToTop: string;
     footerLinks: { href: string; label: string }[];
   };
 }
@@ -428,6 +429,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         { href: '#scene-roles', label: 'Who it’s for' },
       ],
       footerRights: 'English for hospitality · Speaking practice',
+      footerBackToTop: 'Back to top',
     },
   },
   id: {
@@ -711,6 +713,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         { href: '#scene-roles', label: 'Untuk siapa' },
       ],
       footerRights: 'Bahasa Inggris perhotelan · Latihan berbicara',
+      footerBackToTop: 'Kembali ke atas',
     },
   },
 };

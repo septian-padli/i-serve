@@ -1,5 +1,6 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +15,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -55,7 +55,6 @@ export function RegisterForm({
   pending = false,
   serverError = null,
   loginHref = '/login',
-  inviteHref,
   capabilities,
   onGoogleSignIn,
   headingLevel = 'h1',
@@ -155,7 +154,9 @@ export function RegisterForm({
     >
       <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className={HEADING_CLASS_NAME}>{copy.register.title}</h1>
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>
+            {copy.register.title}
+          </Heading>
         ) : (
           <CardTitle className={HEADING_CLASS_NAME}>
             {copy.register.title}
@@ -166,7 +167,12 @@ export function RegisterForm({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
+      <CardContent
+        className={cn(
+          'space-y-4 px-5 pt-0 sm:px-7',
+          loginHref ? 'pb-3 sm:pb-5' : 'pb-5 sm:pb-7',
+        )}
+      >
         <div className="flex items-start gap-2.5">
           <Info
             className="mt-0.5 size-4 shrink-0 text-secondary"
@@ -193,7 +199,7 @@ export function RegisterForm({
           noValidate
           onSubmit={handleSubmit(handleValidSubmit)}
           aria-busy={isBusy || undefined}
-          className="space-y-5"
+          className="space-y-4"
         >
           <FormField
             id={nameId}
@@ -302,24 +308,23 @@ export function RegisterForm({
           mode="register"
           capabilities={capabilities}
           onGoogleSignIn={onGoogleSignIn}
-          inviteHref={inviteHref}
           disabled={isBusy}
         />
-      </CardContent>
 
-      {loginHref ? (
-        <CardFooter className="justify-between gap-x-4 gap-y-1 border-t-0 px-5 pb-5 pt-0 text-sm sm:px-7 sm:pb-7">
-          <span className="text-muted-foreground">
-            {copy.register.hasAccountPrompt}
-          </span>
-          <Link
-            href={loginHref}
-            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {copy.register.loginLinkLabel}
-          </Link>
-        </CardFooter>
-      ) : null}
+        {loginHref ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 text-sm">
+            <span className="text-muted-foreground">
+              {copy.register.hasAccountPrompt}
+            </span>
+            <Link
+              href={loginHref}
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.register.loginLinkLabel}
+            </Link>
+          </div>
+        ) : null}
+      </CardContent>
     </Card>
   );
 }

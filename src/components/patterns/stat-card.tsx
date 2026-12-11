@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/ui/cn';
+import { Card } from '@/components/ui/card';
 
 export interface StatCardProps {
   label: string;
@@ -8,7 +9,14 @@ export interface StatCardProps {
   helperText?: string;
   badge?: React.ReactNode;
   icon?: React.ReactNode;
-  tone?: 'default' | 'primary' | 'secondary' | 'muted';
+  tone?:
+    | 'default'
+    | 'primary'
+    | 'secondary'
+    | 'muted'
+    | 'conversation'
+    | 'ai-activity'
+    | 'vocab-focus';
   className?: string;
 }
 
@@ -17,6 +25,12 @@ const TONE_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
   primary: 'border-primary/25 bg-primary-subtle',
   secondary: 'border-secondary/25 bg-secondary-subtle',
   muted: 'border-border bg-muted/60',
+  conversation:
+    'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)]',
+  'ai-activity':
+    'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)]',
+  'vocab-focus':
+    'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)]',
 };
 
 /**
@@ -40,9 +54,10 @@ export function StatCard({
   const isMissing = value === null || value === undefined || value === '';
 
   return (
-    <div
+    <Card
+      variant="subtle"
       className={cn(
-        'flex min-w-0 flex-col gap-1.5 rounded-xl border p-3.5 sm:p-4',
+        'flex min-w-0 flex-col gap-1.5 p-3.5 sm:p-4',
         TONE_CLASSES[tone],
         className,
       )}
@@ -75,7 +90,47 @@ export function StatCard({
           {helperText}
         </p>
       ) : null}
-    </div>
+    </Card>
+  );
+}
+
+export interface MetricTileProps {
+  label: string;
+  value: string | number | null | undefined;
+  helperText?: string;
+  className?: string;
+}
+
+/**
+ * Standalone metric tile without `dl` semantics: the caller owns `dt`/`dd`
+ * context; the visible label and value are read in order.
+ */
+export function MetricTile({
+  label,
+  value,
+  helperText,
+  className,
+}: MetricTileProps) {
+  const displayValue =
+    value === null || value === undefined || value === '' ? '-' : String(value);
+
+  return (
+    <Card
+      variant="subtle"
+      className={cn('flex min-w-0 flex-col gap-1.5 p-3.5 sm:p-4', className)}
+    >
+      <span className="min-w-0 text-xs font-medium leading-snug text-muted-foreground">
+        {label}
+      </span>
+      <span className="min-w-0 break-words text-xl font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">
+        {displayValue}
+      </span>
+      {helperText ? (
+        <span className="text-xs leading-relaxed text-muted-foreground">
+          {helperText}
+        </span>
+      ) : null}
+    </Card>
   );
 }
 

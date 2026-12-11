@@ -86,8 +86,8 @@ export function RolesSection({
             cta={
               <Button
                 asChild
-                variant="editorialOutline"
-                size="editorial"
+                variant="outline"
+                size="lg"
                 className="w-full sm:w-auto"
               >
                 <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>

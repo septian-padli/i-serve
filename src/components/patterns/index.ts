@@ -15,10 +15,18 @@ export { SectionCard, type SectionCardProps } from './section-card';
 export { SectionHeader, type SectionHeaderProps } from './section-header';
 export {
   StatCard,
+  MetricTile,
   MetricGrid,
   type StatCardProps,
+  type MetricTileProps,
   type MetricGridProps,
 } from './stat-card';
+export {
+  ActivityBadge,
+  ACTIVITY_BADGE_VARIANT,
+  type ActivityBadgeProps,
+  type LearningActivityType,
+} from './activity-badge';
 export {
   DataTable,
   type DataTableProps,

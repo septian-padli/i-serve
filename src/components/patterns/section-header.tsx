@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/ui/cn';
+import { Heading, Text } from '@/components/ui/typography';
 
 export interface SectionHeaderProps {
   id?: string;
@@ -13,10 +14,6 @@ export interface SectionHeaderProps {
   className?: string;
 }
 
-const TITLE_CLASSES: Record<'h2' | 'h3', string> = {
-  h2: 'text-balance text-2xl font-semibold leading-tight tracking-tight text-foreground',
-  h3: 'text-balance text-lg font-semibold leading-snug tracking-tight text-foreground',
-};
 
 /**
  * Single heading anatomy for page sections and cards: optional eyebrow, title
@@ -33,7 +30,6 @@ export function SectionHeader({
   divider = false,
   className,
 }: SectionHeaderProps) {
-  const HeadingTag = headingLevel;
 
   return (
     <div
@@ -45,24 +41,29 @@ export function SectionHeader({
     >
       <div className="min-w-0 space-y-1.5">
         {eyebrow ? (
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          <Text role="label" as="p">
             {eyebrow}
-          </p>
+          </Text>
         ) : null}
         {title || badge ? (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {title ? (
-              <HeadingTag id={id} className={TITLE_CLASSES[headingLevel]}>
+              <Heading
+                id={id}
+                as={headingLevel}
+                role={headingLevel === 'h2' ? 'section' : 'subsection'}
+                className="text-balance"
+              >
                 {title}
-              </HeadingTag>
+              </Heading>
             ) : null}
             {badge}
           </div>
         ) : null}
         {description ? (
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          <Text role="supporting" className="max-w-prose">
             {description}
-          </p>
+          </Text>
         ) : null}
       </div>
       {actions ? (

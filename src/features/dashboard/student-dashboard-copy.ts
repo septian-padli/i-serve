@@ -3,6 +3,7 @@ import {
   getDashboardCommonCopy,
   type DashboardCommonCopy,
 } from './dashboard-copy';
+import type { BannerImageMetadata, StudentBannerSlide } from './types';
 
 export interface StudentDashboardCopy {
   common: DashboardCommonCopy;
@@ -11,7 +12,6 @@ export interface StudentDashboardCopy {
     welcomePrefix: string;
     welcomeSubtitle: string;
     browseLearningAction: string;
-    openSettingsAction: string;
     overallTitle: string;
     overallDescription: string;
     activityStatsTitle: string;
@@ -28,6 +28,13 @@ export interface StudentDashboardCopy {
     recentDescription: string;
     viewHistoryAction: string;
     viewDetailAction: string;
+    scoreLabel: string;
+    bannerRegionLabel: string;
+    bannerPrevAction: string;
+    bannerNextAction: string;
+    bannerSlideLabel: (index: number, total: number) => string;
+    bannerPlaceholderImageLabel: string;
+    bannerSlides: readonly StudentBannerSlide[];
     emptyRecentTitle: string;
     emptyRecentDescription: string;
     emptyTitle: string;
@@ -38,6 +45,28 @@ export interface StudentDashboardCopy {
   };
 }
 
+/**
+ * Banner artwork is locale-independent, so its path and intrinsic size live
+ * here once and each locale only supplies its own alternative text.
+ */
+const BANNER_MEDIA = {
+  catalog: {
+    src: '/assets/images/banner/banner-01.webp',
+    width: 1360,
+    height: 765,
+  },
+  conversation: {
+    src: '/assets/images/banner/banner-02.webp',
+    width: 1360,
+    height: 765,
+  },
+  vocab: {
+    src: '/assets/images/banner/banner-03.webp',
+    width: 1360,
+    height: 765,
+  },
+} as const satisfies Record<string, Omit<BannerImageMetadata, 'alt'>>;
+
 const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
   en: {
     pageTitle: 'Student Home',
@@ -45,7 +74,6 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     welcomeSubtitle:
       'Beyond the Menu speaking practice workspace. Choose any published unit freely and track each activity separately.',
     browseLearningAction: 'Open learning catalog',
-    openSettingsAction: 'Account settings',
     overallTitle: 'Overall session summary',
     overallDescription:
       'Counts across your practice attempts. Non-scored outcomes stay separate from numeric zero.',
@@ -68,6 +96,42 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
       'Latest attempts with independent interaction, assessment, and score states.',
     viewHistoryAction: 'View full history',
     viewDetailAction: 'View result',
+    scoreLabel: 'Score',
+    bannerRegionLabel: 'Featured learning banners',
+    bannerPrevAction: 'Previous banner',
+    bannerNextAction: 'Next banner',
+    bannerSlideLabel: (index, total) => `Go to banner ${index} of ${total}`,
+    bannerPlaceholderImageLabel: '4:1 image slot (1200 × 300 px)',
+    bannerSlides: [
+      {
+        id: 'banner-catalog',
+        tone: 'conversation',
+        badgeLabel: 'Featured',
+        title: 'Practice speaking Beyond the Menu',
+        description:
+          'Open any published unit and move through conversation, AI activity, and vocab focus at your own pace.',
+        action: { label: 'Open learning catalog', route: '/app/learning' },
+        image: { ...BANNER_MEDIA.catalog, alt: '' },
+      },
+      {
+        id: 'banner-conversation',
+        tone: 'ai-activity',
+        badgeLabel: 'AI practice',
+        title: 'Conversation and five-question activities',
+        description:
+          'Every activity is assessed on its own, so you can see exactly where your speaking improves.',
+        image: { ...BANNER_MEDIA.conversation, alt: '' },
+      },
+      {
+        id: 'banner-vocab',
+        tone: 'vocab-focus',
+        badgeLabel: 'Vocabulary',
+        title: 'Vocab focus with reference pronunciation',
+        description:
+          'Listen to the reference text, repeat it, and retry until your pronunciation matches.',
+        image: { ...BANNER_MEDIA.vocab, alt: '' },
+      },
+    ],
     emptyRecentTitle: 'No attempts recorded yet',
     emptyRecentDescription:
       'Open a published unit to run a conversation, five-question activity, or vocab focus session.',
@@ -85,7 +149,6 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     welcomeSubtitle:
       'Ruang latihan berbicara Beyond the Menu. Pilih unit terbit secara bebas dan pantau hasil tiap aktivitas secara terpisah.',
     browseLearningAction: 'Buka katalog pembelajaran',
-    openSettingsAction: 'Pengaturan akun',
     overallTitle: 'Ringkasan sesi keseluruhan',
     overallDescription:
       'Jumlah seluruh percobaan latihan Anda. Status tanpa skor tetap dipisahkan dari nilai nol.',
@@ -106,6 +169,45 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
       'Percobaan terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
     viewHistoryAction: 'Lihat seluruh riwayat',
     viewDetailAction: 'Lihat hasil',
+    scoreLabel: 'Skor',
+    bannerRegionLabel: 'Banner sorotan pembelajaran',
+    bannerPrevAction: 'Banner sebelumnya',
+    bannerNextAction: 'Banner berikutnya',
+    bannerSlideLabel: (index, total) => `Buka banner ${index} dari ${total}`,
+    bannerPlaceholderImageLabel: 'Slot gambar 4:1 (1200 × 300 px)',
+    bannerSlides: [
+      {
+        id: 'banner-catalog',
+        tone: 'conversation',
+        badgeLabel: 'Sorotan',
+        title: 'Latihan berbicara Beyond the Menu',
+        description:
+          'Buka unit terbit mana pun dan jalani percakapan, aktivitas AI, serta vocab focus sesuai ritme Anda.',
+        action: {
+          label: 'Buka katalog pembelajaran',
+          route: '/app/learning',
+        },
+        image: { ...BANNER_MEDIA.catalog, alt: '' },
+      },
+      {
+        id: 'banner-conversation',
+        tone: 'ai-activity',
+        badgeLabel: 'Latihan AI',
+        title: 'Percakapan dan aktivitas lima soal',
+        description:
+          'Setiap aktivitas dinilai secara terpisah, sehingga Anda tahu persis bagian bicara yang meningkat.',
+        image: { ...BANNER_MEDIA.conversation, alt: '' },
+      },
+      {
+        id: 'banner-vocab',
+        tone: 'vocab-focus',
+        badgeLabel: 'Kosakata',
+        title: 'Vocab focus dengan pelafalan acuan',
+        description:
+          'Dengarkan teks acuan, ulangi, dan coba lagi sampai pelafalan Anda sesuai.',
+        image: { ...BANNER_MEDIA.vocab, alt: '' },
+      },
+    ],
     emptyRecentTitle: 'Belum ada percobaan tercatat',
     emptyRecentDescription:
       'Buka unit terbit untuk menjalankan percakapan, aktivitas lima soal, atau latihan kosakata.',

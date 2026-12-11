@@ -1,4 +1,8 @@
-export { AuthShell, type AuthShellProps } from './auth-shell';
+export {
+  AuthShell,
+  type AuthIllustrationVariant,
+  type AuthShellProps,
+} from './auth-shell';
 export {
   AuthUnavailablePanel,
   type AuthUnavailablePanelProps,

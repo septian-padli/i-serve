@@ -11,6 +11,7 @@ export interface AuthCopy {
     unexpectedError: string;
     googleAction: string;
     googleUnavailableNote: string;
+    orDivider: string;
     passwordResetAction: string;
     passwordResetUnavailableNote: string;
     lecturerInviteLabel: string;
@@ -118,13 +119,14 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Unable to complete this request right now. Please check your details and try again.',
       googleAction: 'Continue with Google',
       googleUnavailableNote:
-        'Google sign-in is disabled until OAuth credentials and account-linking rules are configured.',
-      passwordResetAction: 'Forgot password',
+        'Unavailable — Google sign-in is not enabled yet. Use your email and password.',
+      orDivider: 'or',
+      passwordResetAction: 'Forgot password?',
       passwordResetUnavailableNote:
-        'Password recovery is unavailable because email delivery is not configured in this foundation build. No reset email can be sent.',
+        'Online reset is unavailable—contact an administrator if needed.',
       lecturerInviteLabel: 'Lecturer invitation',
       lecturerInviteUnavailableNote:
-        'Lecturer invitation acceptance is unavailable here. Initial Lecturer accounts are provisioned internally.',
+        'Lecturer accounts are created internally.',
       unavailableSectionTitle: 'Unavailable sign-in and recovery options',
       otherOptionsTitle: 'Other access options',
     },
@@ -251,18 +253,19 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       passwordLabel: 'Kata sandi',
       showPassword: 'Tampilkan kata sandi',
       hidePassword: 'Sembunyikan kata sandi',
-      unavailableBadge: 'Tidak tersedia',
+      unavailableBadge: 'Belum tersedia',
       unexpectedError:
         'Permintaan belum dapat diproses saat ini. Periksa kembali isian Anda lalu coba lagi.',
       googleAction: 'Lanjutkan dengan Google',
       googleUnavailableNote:
-        'Masuk dengan Google dinonaktifkan hingga kredensial OAuth dan aturan penautan akun dikonfigurasi.',
-      passwordResetAction: 'Lupa kata sandi',
+        'Belum tersedia — masuk dengan Google belum diaktifkan. Gunakan email dan kata sandi Anda.',
+      orDivider: 'atau',
+      passwordResetAction: 'Lupa kata sandi?',
       passwordResetUnavailableNote:
-        'Pemulihan kata sandi belum tersedia karena pengiriman email belum dikonfigurasi pada fondasi ini. Tidak ada email reset yang dikirim.',
+        'Reset daring belum tersedia—hubungi administrator bila perlu.',
       lecturerInviteLabel: 'Undangan dosen',
       lecturerInviteUnavailableNote:
-        'Penerimaan undangan Dosen belum tersedia di halaman ini. Akun Dosen awal dibuat melalui proses internal.',
+        'Akun Dosen dibuat melalui proses internal.',
       unavailableSectionTitle: 'Opsi masuk dan pemulihan yang belum tersedia',
       otherOptionsTitle: 'Opsi akses lainnya',
     },

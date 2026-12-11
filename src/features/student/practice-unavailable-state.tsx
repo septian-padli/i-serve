@@ -1,5 +1,6 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { localeHref } from '@/features/application/locale';
@@ -41,9 +42,9 @@ export function PracticeUnavailableState({
       onExit={() => router.push(backHref)}
       exitLabel={backLabel}
     >
-      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <Heading as="h1" role="page" className="text-2xl font-bold tracking-tight sm:text-3xl">
         {title}
-      </h1>
+      </Heading>
       <EmptyState
         title={copy.practice.unavailableTitle}
         description={reason}

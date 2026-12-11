@@ -1,7 +1,7 @@
 # Unit 5 — Handling Complaint
 
 > Version: 1.0 | Baseline: 2026-12-11 | Source: `iSERVE_UNIT 5 HANDLING COMPLAINT.docx`
-> Pilot Status: Selected as initial pilot unit (`O-01`, `ADR-041`). Conversation dialogues, complaint reports, 35 bilingual vocab items, and 18 functional expressions supplied; standalone Virtual Guest system prompt, adaptive prompts, structured Simulation Knowledge Base, and M04 AI Activity question bank remain `OPEN`.
+> Pilot Status: Selected as initial pilot unit (`O-01`, `ADR-043`). Conversation dialogues, complaint reports, 35 bilingual vocab items, and 18 functional expressions supplied; standalone Virtual Guest system prompt, adaptive prompts, structured Simulation Knowledge Base, and M04 AI Activity question bank remain `OPEN`.
 
 ---
 
@@ -10,7 +10,7 @@
 | Activity                | Source Readiness                                          | Authoring / Integration Notes                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **M03 AI Conversation** | **Dialogues & reports ready; prompt/events to formalize** | Two complete scenarios (B1–B2 & B2), L–E–A–R–N framework, reference dialogues, and complaint reports. Initiator: **Virtual Guest** in both reference dialogues (`CON-03`). Standalone system prompt, adaptive guest prompts, structured `simulation_facts` table, and explicit `simulation_event` triggers (including _time transitions_) must be finalized during M02 authoring. |
-| **M04 AI Activity**     | **`OPEN / PENDING`**                                      | No simulated guest-situation question bank or reference answer points in source document (minimum 5 eligible items required per published scenario per `FR-207` and `ADR-041` Option 2).                                                                                                                                                                                          |
+| **M04 AI Activity**     | **`OPEN / PENDING`**                                      | No simulated guest-situation question bank or reference answer points in source document (minimum 5 eligible items required per published scenario per `FR-207` and `ADR-043` Option 2).                                                                                                                                                                                          |
 | **M05 Vocab Focus**     | **Ready for authoring (parameters `OPEN`)**               | 35 bilingual vocabulary items (EN + Indonesian meaning) and 18 multi-word functional target expressions supplied. Numerical threshold, retry, and 2-word phrase rules remain `OPEN` (`O-06`).                                                                                                                                                                                     |
 
 ---
@@ -349,7 +349,7 @@ Elizabeth initially rejects replacement dishes, asks for compensation and reques
 
 ## 8. Content Gaps and M02 Authoring Notes
 
-- **Missing M04 AI Activity Question Bank:** Author at least 5 eligible simulated guest-situation questions + reference answer points per scenario before publishing Activity (`FR-207`, `ADR-041`).
+- **Missing M04 AI Activity Question Bank:** Author at least 5 eligible simulated guest-situation questions + reference answer points per scenario before publishing Activity (`FR-207`, `ADR-043`).
 - **Virtual Guest System Prompt & Adaptive Prompts:** Unlike Unit 2, the Unit 5 source DOCX omits a standalone developer implementation guide (system prompt, adaptive guest prompts, and structured Simulation Knowledge Base table). Author these per scenario referencing the L–E–A–R–N framework, shared Unit 2 menu facts, and complaint-specific facts (kitchen prep times, supervisor compensation rules, walnut/almond allergen constraints).
 - **Explicit Simulation Events & Time Transitions:** Both Unit 5 dialogues contain inline simulation steps (`Simulated kitchen consultation`, `Supervisor authorizes...`, and `Time transition: replacement meal delivered` / `Complimentary anniversary fruit platter served`). Model these explicitly as `simulation_event` definitions in `conversation_configurations` so the Virtual Guest neither invents kitchen/supervisor outcomes nor freezes awaiting time passage.
 - **Duration alignment:** Suggested durations (5–8 min and 8–10 min) must be reconciled with `CON-06` / `O-04` max-duration runtime defaults.

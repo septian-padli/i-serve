@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Mic } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import { SectionHeading } from './shared';
+import { PreviewTag, SectionHeading } from './shared';
 
 export function ActivitySection({ copy }: { copy: LandingCopy }) {
   const { questions } = copy.activity;
@@ -125,10 +125,10 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
                 </p>
               </div>
               <div className="landing-activity__session">
-                <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-mint-ink)_35%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em]">
+                <PreviewTag tone="activity">
                   <Mic aria-hidden="true" className="size-3.5" />
                   {copy.activity.previewTag}
-                </span>
+                </PreviewTag>
                 <div className="landing-activity__dots" aria-hidden="true">
                   {questions.map((item, index) => (
                     <span key={item.stage} data-on={index <= activeIndex} />

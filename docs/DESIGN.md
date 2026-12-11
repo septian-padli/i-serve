@@ -1,6 +1,6 @@
 # Design System & User Experience
 
-> **Version:** 3.0 (finalized application art direction) | **Status:** project-lead-approved visual identity; landing implemented; other surface compositions unmigrated
+> **Version:** 3.1 (unified component system) | **Status:** project-lead-approved visual identity; unified shared component system implemented; landing, Student Dashboard and Authentication migrated; other surface compositions unmigrated
 > **Date:** 2026-12-11 (WIB) | **Codename:** i-serve | **Product name:** `OPEN`
 > **Languages:** English and Indonesian | **Appearance:** light-only application with scoped night environments on the landing
 > **Provenance:** adopted from the `i-serve-design` workspace `docs/DESIGN.md` v2.0 (snapshot `b6158514e881372c2d182e3fbc735d075ea2b704`), itself derived from this repository at `cac318f21cf0f7d77b20ece5fec5bb2364a251ff99931b60e795e8aded102f4f`.
@@ -24,9 +24,9 @@ This document is the application repository's design baseline. It supersedes the
 **Implementation status (2026-12-11).** One visual identity is approved for the whole application; implementation differs by surface.
 
 - **Landing `/`:** the current rendered composition is the authoritative, implemented reference for the identity ([ADR-036](DECISIONS.md), [ADR-038](DECISIONS.md)). Its palette, Fraunces display role, illustrations, section-local orbs and motion are preserved.
-- **Authentication, Student, Practice and Lecturer:** they inherit the same token foundation and Fraunces display role, but their compositions have **not** been redesigned or migrated. A token or globals change is not evidence of migration, and this document does not claim it.
-
-Where this design contract and current non-landing code differ, this document describes the approved direction and implementation remains **PENDING** until route-level visual, accessibility and regression evidence exists.
+- **Student Dashboard `/app`:** migrated to the shared component system in this change: `PageHeader`, `Card`/`SectionCard`, `MetricTile`, `ActivityBadge`, pill buttons and shared typography. Remaining page-specific refinement may adjust visuals through the shared primitives without creating separate component identities.
+- **Authentication:** migrated to the shared component system in this change: `AuthShell` now composes an editorial two-column layout with a Fraunces context panel, a 2D illustration and the shared form cards. All authentication routes share that shell; remaining form-level refinement stays inside the shared primitives.
+- **Practice surfaces and Lecturer:** they inherit the same token foundation, shared primitives and Fraunces display role, but their compositions have **not** been redesigned or migrated. A token, globals or primitive change is not evidence of migration, and this document does not claim it.
 
 **Scope of this version.** Finalize the implemented landing as the application-wide art direction, consolidate one shared token and component foundation, and define expression levels for future migration. No new route, role, academic rule, assessment behaviour, microphone integration or AI capability is authorized. The 26 route types and two-role model remain unchanged.
 
@@ -55,12 +55,11 @@ All surfaces share the identity in §2–§4. Expression dials describe intensit
 | Surface | Art direction | Expression | Current implementation |
 |---|---|---|---|
 | Landing `/` | Expressive, immersive, cinematic editorial | ENERGY 3 / RHYTHM 3 / MOTION 3 (scoped) | Implemented; authoritative reference |
-| Authentication | Warm, minimal editorial | ENERGY 1 / RHYTHM 1 / MOTION 1 | Existing composition; migration pending |
-| Student | Playful, immersive, approachable | ENERGY 2 / RHYTHM 2 / MOTION 1 | Existing composition; migration pending |
-| Learning practice | Focused, expressive, interactive | ENERGY 2 / RHYTHM 1 / MOTION 1 | Existing composition; migration pending |
+| Authentication | Warm, minimal editorial | ENERGY 1 / RHYTHM 1 / MOTION 1 | AuthShell editorial split-screen implemented; forms on shared primitives |
+| Student | Playful, immersive, approachable | ENERGY 2 / RHYTHM 2 / MOTION 1 | Dashboard `/app` implemented on shared primitives; other Student pages pending |
 | Lecturer | Restrained, soft professional, data-oriented | ENERGY 1 / RHYTHM 1 / MOTION 1 | Existing composition; migration pending |
 
-These dials describe restraint, not absence: hierarchy comes from type scale, spacing, alignment and contrast before decoration. Meaning is carried by labels, icons and state, never by motion or colour alone. Only the landing implements the finalized direction in this version; the other rows are approved direction, not evidence.
+These dials describe restraint, not absence: hierarchy comes from type scale, spacing, alignment and contrast before decoration. Meaning is carried by labels, icons and state, never by motion or colour alone. The landing and the Authentication shell implement the finalized direction in this version; the other rows are approved direction, not evidence.
 
 ## 2. Brand identity
 
@@ -71,7 +70,7 @@ One identity, applied at different intensity. The token values are identical eve
 - Lavender, mint and peach identify learning activities on every surface. They never communicate assessment or operational status.
 - Light mode only, with night environments scoped to landing sections. No additional theme switcher.
 
-**Approved but unmigrated.** Authentication should become warm minimal editorial, Student playful and approachable, practice focused and interactive, Lecturer restrained and data-oriented. Their current compositions predate this direction; do not claim they have migrated.
+**Approved but unmigrated.** The remaining Student pages should become playful and approachable, practice focused and interactive, and Lecturer restrained and data-oriented. Those compositions predate this direction and inherit the shared primitives only; do not claim they have been redesigned. The Student Dashboard `/app` and the Authentication shell (§11) are the migrated exceptions.
 
 Shared:
 - Retain the temporary i-serve mark/wordmark. The official product name, logo and brand assets remain `OPEN`.
@@ -84,7 +83,7 @@ There is one token foundation. The **raw editorial palette** is the source of th
 
 ### 3.1 Editorial palette (authoritative, implemented)
 
-Raw primitives live in `src/app/globals.css`; `landing.css` consumes them and may alias feature-local translucent values. Preserve the rendered landing and do not require edits to its visual implementation.
+Raw primitives and component tokens live in `src/app/globals.css`; `landing.css` consumes them and may alias feature-local translucent values. Preserve the rendered landing composition: shared-primitive adoption must not degrade its accepted appearance or motion.
 
 | Raw token | Value | Use |
 |---|---|---|
@@ -134,7 +133,7 @@ The semantic layer maps the palette primitives, so a component written with `bg-
 
 `destructive`, `success`, `warning` and `info` remain independent semantic families seeded from native Tailwind red-600, green-700, amber-800 and blue-700. Status is never brand decoration.
 
-**Current state:** the single foundation is implemented in `src/app/globals.css`. `.application-surface` on AuthShell, StudentShell, LecturerShell, PracticeFrame, error/not-found roots and portal overlays marks an application root for typography and interaction conventions only; it no longer declares colour tokens. Rendered route verification of the non-landing compositions remains pending and does not establish migration.
+**Current state:** the single foundation is implemented in `src/app/globals.css`. `.application-surface` on AuthShell, StudentShell, LecturerShell, PracticeFrame, error/not-found roots and portal overlays marks an application root for typography and interaction conventions only; it no longer declares colour tokens. Rendered verification in this change covered the landing and the Student Dashboard (desktop, tablet, mobile, EN/ID), plus the authentication shell on desktop, tablet and mobile in English; the remaining routes were smoke-checked for compatibility only, which does not establish their composition migration.
 
 ### 3.3 Activity colours
 
@@ -160,7 +159,7 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 
 ## 4. Typography
 
-`font-display` resolves to Fraunces Variable for editorial headings on any surface; `font-sans` resolves to DM Sans Variable for body and UI. Fraunces is self-hosted and declared once in `src/app/globals.css`, so it is requested only where the display role is actually used. Decorative display type is optional: Lecturer and data-dense surfaces should keep it restrained and rely on DM Sans hierarchy.
+`font-display` resolves to Fraunces Variable for editorial headings on any surface; `font-sans` resolves to DM Sans Variable for body and UI. Fraunces is self-hosted and declared once in `src/app/globals.css`, so it is requested only where the display role is actually used. Fraunces is used intentionally for the page title, section heading and landing display roles on every surface; DM Sans carries interface controls, forms, tables, body and dense information.
 
 | Role | Typeface | Scale / line height / weight |
 |---|---|---|
@@ -168,15 +167,17 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 | Landing chapter heading | Fraunces | `clamp(2.5rem, 5.4vw, 5rem)`, ~0.94, 600–700 |
 | Landing quote / activity prompt | Fraunces | 1.5–2.9rem, ~1.15 |
 | Landing body / UI | DM Sans | 1.05–1.35rem lead; 0.8rem notes |
-| Application display / auth hero (optional) | Fraunces, restrained | 40px, 1.1, 600–700 |
-| Page title | DM Sans or restrained Fraunces | 32–40px, 1.15, 700 |
-| Section heading | DM Sans | 24–32px, 1.25, 600–700 |
-| Card / subsection title | DM Sans | 18–20px, 1.3, 600 |
-| Body and learning content | DM Sans | 16–18px, 1.6, 400–500; never below 16px for assessed material |
-| Label, button, navigation | DM Sans | 14–16px, 1.4, 500–600 |
-| Caption, helper, metadata | DM Sans | 12–14px, 1.4, 500 |
+| Page title (`Heading role="page"`) | Fraunces | `clamp(1.75rem, 2.6vw, 2.25rem)`, 1.08, 600–700 |
+| Section heading (`heading` role `section`) | Fraunces | 1.5rem, 1.25, 600–700 |
+| Auth / practice page title | Fraunces | 24–28px, 1.15, 600–700 |
+| Card title / subsection (`subsection`) | DM Sans | 16–18px, 1.3, 600 |
+| Body and learning content (`body`) | DM Sans | 14–16px, 1.6, 400–500; never below 16px for assessed material |
+| Supporting text (`supporting`) | DM Sans | 14–16px, 1.6, 400 |
+| Label, button, navigation | DM Sans | 13–16px, 1.4, 500–600 |
+| Caption, helper, metadata (`caption`/`label`) | DM Sans | 12–13px, 1.4, 500 |
+| Metric value (`metric`) | DM Sans, tabular numerals | 20–24px, 1.0–1.1, 600–700 |
 
-- Use fluid/clamped display type on the landing and other expressive surfaces; management surfaces use a fixed, predictable scale.
+- Use the shared `Heading`/`Text` roles from `src/components/ui/typography.tsx`; do not re-declare heading font, size or tracking per page. Management surfaces keep the same roles at fixed, predictable sizes.
 - Keep readable line length (~65–75 characters) for long-form learning content.
 - Use tabular numerals for comparable metrics and keep units attached to values.
 - Decorative strokes may emphasise one headline phrase on expressive surfaces but must not resemble links; management surfaces do not use them.
@@ -201,7 +202,7 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 
 ### 5.2 Implemented artwork and licensing
 
-The current landing renders five local WebP illustrations from `public/assets/images/`: hero service scene, menu conversation, book, table and microphone. `src/features/landing/illustrations.tsx` contains legacy inline SVG artwork but is not imported by the current landing. Do not describe those SVGs as the rendered illustrations.
+The current landing renders five local WebP illustrations from `public/assets/images/`: hero service scene, menu conversation, book, table and microphone. The authentication shell renders one further local WebP, the laptop conversation scene, in its context panel. `src/features/landing/illustrations.tsx` contains legacy inline SVG artwork but is not imported by the current landing. Do not describe those SVGs as the rendered illustrations.
 
 [ASSET_REGISTER.md](ASSET_REGISTER.md) records actual placement and evidence. The WebP creator, original source, licence and redistribution rights remain **OPEN**; local presence does not prove ownership. Preserve the current artwork, but resolve provenance before public redistribution or handover. Procedural orb source and font licences are recorded separately.
 
@@ -217,19 +218,55 @@ Use Lucide React for functional controls with consistent stroke and optical size
 
 Reuse and customise local shadcn/ui primitives. Their behaviour and accessibility are the starting point, not their default appearance. Create variants only for reusable needs; do not introduce a dashboard template or new general-purpose UI kit.
 
+### 7.1 One unified component system
+
+The application has ONE shared component system (ADR-041). Every surface composes the same primitives; the landing is expressive and functional surfaces are restrained, but neither declares a second visual system. There is no pill landing identity versus 8px functional identity; that historical split (ADR-037/ADR-038 restrictions) is superseded. Reuse and customise the shadcn/ui-based primitives in `src/components/`; their behaviour and accessibility are the starting point, not their default appearance.
+
+### 7.2 Default control geometry
+
+| Control | Default geometry |
+|---|---|
+| Button, IconButton, Badge, Chip, ChipButton | Pill (`rounded-full`); `shape="soft"` (12px) is a deliberate alternative, not the default |
+| Input, textarea, select trigger | 12px radius (`--radius-input` = `0.75rem`); select panels use `rounded-lg` (16px) and `--shadow-raised` |
+| Card | 16px radius (`--radius-card` = 1rem) with `--shadow-surface` by default |
+| Feature panels, sheets, Dialog | 24px radius (`--radius-panel` = 1.5rem) with editorial surface shadows |
+
+`shape` and `size` are independent axes on every control primitive: pill is the default shape at any size, and a soft-rounded control at any size remains a valid deliberate choice. Pills are never required on cards, inputs, textareas or tables; those keep their functional geometry. Navigation items stay rule-based, not pills: horizontal headers use a 2px bottom rule (transparent until `aria-current`), the Lecturer sidebar and mobile drawer use a 2px left rule, and the mobile bottom bar keeps its compact pill indicator. The former landing-only `editorial` button variants are removed; the landing composes the shared `default`, `outline`, `subtle` and `ghost` variants with size `lg` or `sm`.
+
+### 7.3 Component responsibilities
+
+| Layer | Owns | Rule |
+|---|---|---|
+| `src/components/ui/` | Primitives: Button, IconButton, Badge, Chip, Card, Input, Textarea, Select, Checkbox, Switch, Dialog, Sheet, Alert, StateFeedback, Typography | No feature-specific branches; variants and tones are the only surface-specific axis |
+| `src/components/patterns/` | Compositions: ActivityBadge, StatusBadge, SectionCard, StatCard + MetricTile, ResponsiveNav, Tabs, Pagination, DataTable, FilterBar, ConfirmDialog, DemoNotice, PracticeFrame | Compose primitives; never re-implement one |
+| `src/components/layout/` | Structure: Container, PageHeader, BrandMark, LanguageSwitcher, AccountMenu, shells, SkipLink | Structure and navigation only; no control styling duplicates |
+| `src/features/<domain>/` | Domain compositions of the shared primitives | May adjust composition, copy and density; may not fork a parallel Button, Badge or Card implementation |
+
+### 7.4 Reuse, DRY and when NOT to abstract
+
+- Use the canonical primitive for every control need. Never create a second button, badge, chip, card or icon button with a bespoke palette or geometry.
+- Never hardcode a palette value, radius or shadow where a token exists: use `--brand-*`, `--activity-*`, `--paper`, `--ink`, `--radius-*` and `--shadow-*` from `src/app/globals.css`.
+- Promote a pattern into `components/patterns/` only when at least two surfaces genuinely share it. A single-surface composition stays in its feature directory. Do not add a component for a one-off variant of an existing primitive; add a variant or tone instead.
+- Activity identity has one mapping (`components/patterns/activity-badge.tsx`); status has one mapping (`status-badge.tsx` through `Badge` semantic variants). Do not add competing mappings.
+
+### 7.5 Component specifications
+
 | Component | Visual and interaction specification |
 |---|---|
-| Button | Landing: filled fuchsia primary with pill CTAs via the shared `editorial` variants. Other surfaces: the same shared variants at lower decoration density; blue or outline secondary; ghost tertiary. Support hover, focus, pressed, pending, disabled and destructive. |
+| Button | Shared variants: `default` (fuchsia primary), `secondary` (cobalt), `outline`, `subtle`, `ghost`, `destructive`, `link`; sizes `sm`/`default`/`lg`/`icon`; pill by default. Support hover, focus, pressed, pending, disabled and destructive states. |
+| Badge / Chip / ActivityBadge | Pill badges; semantic status variants (`success`, `warning`, `info`, `destructive`) on status tokens; activity variants (`conversation`, `ai-activity`, `vocab-focus`) on activity alias tokens. `ChipButton` requires `aria-pressed`. |
+| Card / SectionCard / MetricTile | 16px cards; `variant` controls surface/subtle/raised/feature/plain, `tone` applies activity tints. `MetricTile` is a non-`dl` metric tile; `MetricGrid` keeps `dl` semantics. |
+| Typography | Roles from `ui/typography.tsx`: Fraunces `display`/`page`/`section`; DM Sans `subsection`/`card`/`body`/`supporting`/`label`/`caption`/`metric`. |
 | Input / textarea / select | Persistent label, visible boundary at `input`, helper text, required indicator, errors and accessible description. Never rely on placeholder labels. |
 | Unit card | Title, meaningful summary, eligibility state and explicit action. No invented completion gate or score. |
 | Activity card | Activity family tint plus icon, title, concise purpose and available state. Preserve hit targets and reading order. |
 | Metric card | Short label, value with unit or unavailable state, period/context. No fake trends or decorative counters. |
 | Table / list | Clear headers, readable rows, labelled actions, filters, sort where supported, pagination and empty state. |
-| Navigation | Active indicator plus label, keyboard focus, current-page semantics. |
-| Tabs / segmented control | Peer sections only; never hide essential status. Full keyboard support and panel semantics. |
-| Status badge | Text first, colour supplemental. |
+| Navigation | `ResponsiveNav` with `navItemClasses`: rule underline (horizontal) or left rule (sidebar/drawer) as active indicator, never a filled pill; label, keyboard focus and current-page semantics required. |
+| Tabs / segmented control | Pill tab group; peer sections only; never hide essential status. Full keyboard support and panel semantics. |
+| Status badge | Text first, colour supplemental; rendered through `Badge` semantic variants. |
 | Section header | One anatomy on pages and cards: optional eyebrow, title with adjacent badge or count chip, description in the same column below, and at most one secondary action plus one icon control beside it. Standalone sections separate with a hairline; card headers do not. |
-| Dialog / sheet | Clear title, descriptive action, cancel/close, focus management, escape behaviour. |
+| Dialog / sheet | 24px sheet panels, 16px dialog panels, clear title, descriptive action, cancel/close, focus management, escape behaviour. |
 | Rich-text editor / reader | Tiptap-compatible, accessible toolbar labels and pressed states. |
 | Voice control | Landing: section-local orb or 2D voice visual. Practice: explicit microphone/playback/finish controls, localised state text, visible simulation/no-recording label, no accidental recording, 2D waveform only. |
 | Feedback / alert / toast | Clear status, reason and recovery; persistent for important outcomes. |
@@ -237,18 +274,22 @@ Reuse and customise local shadcn/ui primitives. Their behaviour and accessibilit
 
 Include default, hover, focus-visible, selected, pressed, disabled, loading, error and success states where meaningful. Do not create a separate primitive per screen.
 
+### 7.6 Surface composition, not separate identities
+
+The landing composes the same primitives at ENERGY 3 with editorial bands, oversized Fraunces and motion; the Student Dashboard composes them with `PageHeader`, `SectionCard`, `MetricTile` and restrained spacing. A functional surface may be visually quieter, but its buttons, badges, cards and inputs remain the shared primitives. Surface differences come from composition, density, spacing and motion scope, never from alternative control geometry or a second palette.
+
 ## 8. Layout, spacing, shape and elevation
 
-**Expressive surfaces (landing):** soft rounded geometry, organic feature surfaces, pill buttons, soft ambient shadows and editorial bands. **Functional surfaces (auth, Student, practice, Lecturer):** regular geometry, 4px rhythm, restrained elevation and predictable alignment. Functional surfaces share the identity without re-skinning landing chapters.
+**One geometry system, expressed with surface-appropriate intensity.** Pill controls, 12px inputs, 16px cards and 24px feature panels are the shared defaults everywhere (ADR-041); the landing adds editorial bands, ambient shadows and night environments on top. Functional surfaces apply the same geometry at lower decorative density. There is no separate 8px functional control radius.
 
 | Token group | Shared contract | Landing expression |
 |---|---|---|
 | Spacing | 4px base rhythm; use 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96px | Same scale plus editorial bleed |
-| Radius | 8px controls and inputs; 12–16px cards; 24px feature panels | 16px cards, 24–32px feature panels, 32–72px bands, full pill controls |
-| Desktop content | 72–80rem (1152–1280px) maximum; auth forms 28–32rem | Up to 1664px for editorial composition |
-| Mobile gutters | 16–20px, respecting safe areas | Same minimum, composed per chapter |
+| Radius | Pill controls (`--radius-control-pill`), 12px inputs (`--radius-input`), 16px cards (`--radius-card`), 24px feature panels (`--radius-panel`); 8px (`--radius-sm`) only for dense functional details such as small tiles | Same controls, plus 32–72px editorial bands (`--radius-band`) |
+| Desktop content | 72–80rem (1152–1280px) via `--container-content`/`--container-wide`; auth forms 28–32rem | Up to 1664px for editorial composition |
+| Mobile gutters | `--gutter-inline` (16–20px minimum), respecting safe areas | Same minimum, composed per chapter |
 | Grid | 12-column desktop / 8 tablet / 4 mobile as a compositional guide; not mandatory CSS grids | Chapter-specific composition |
-| Elevation | Border plus one subtle card shadow at most; overlays carry stronger elevation | Soft ambient, float and night elevation as implemented, e.g. `0 22px 60px -30px rgba(33,23,48,0.35)` |
+| Elevation | `--shadow-surface` for default cards, `--shadow-raised` for overlays and raised panels; at most one subtle card shadow per surface, overlays may carry stronger elevation | Editorial `--editorial-shadow-soft|float` plus night elevation, e.g. `0 22px 60px -30px rgba(33,23,48,0.35)` |
 | Line length | 65–75 characters for learning content | Editorial quotation widths may exceed this |
 
 Values are implementation baselines, not pixel-perfect obligations. Preserve alignment, whitespace and hierarchy. Organic silhouettes belong to landing decoration, not application input boundaries or table cells. Avoid excessive glassmorphism, thick borders, noisy gradients and pervasive shadows. Use content-driven breakpoints and QA at 320/360/390/430/768/1024/1280/1440/1920px. Do not hide critical operations on mobile. Application cards do not nest more than one level deep.
@@ -333,7 +374,7 @@ Mobile is composed independently: headline first, art second, each orb inside it
 
 ## 11. Authentication experience
 
-**APPROVED (target; migration pending): Warm minimal editorial.** Desktop split-screen with a coherent 2D illustration panel and focused form panel; mobile single-column with optional compact art. Use the shared warm paper/ink foundation, fuchsia primary and cobalt secondary, with restrained Fraunces or DM Sans hierarchy. The form panel is 28–32rem wide with 8px controls, 16px card radius and generous whitespace. No WebGL, orb or landing scroll runtime on these routes. One primary action per view; secondary paths such as registration and recovery stay visible but quiet.
+**APPROVED (implemented): Warm minimal editorial.** Desktop uses a split-screen: a focused form column of 30rem beside a coherent 2D illustration panel. Mobile is single-column and puts the form first, with compact art and supporting information below. The shell uses the shared warm paper/ink foundation, fuchsia primary and cobalt secondary, Fraunces for the panel title, DM Sans for body and controls, and the shared 12px input and 16px card geometry. The illustration keeps its original proportions and transparent background and is served as an optimized local WebP. No WebGL, orb or landing scroll runtime is used on these routes. One primary action per view; secondary paths such as registration and recovery stay visible but quiet. `AuthShell` in `src/features/auth-ui/auth-shell.tsx` is the single composition shared by every authentication route.
 
 | Page | Required states |
 |---|---|
@@ -345,7 +386,7 @@ Mobile is composed independently: headline first, art second, each orb inside it
 
 Preserve actual Better Auth behaviour, server-side role/status checks, first-Lecturer provisioning, session security and post-login routing. Do not simulate successful OAuth, email delivery or invitation acceptance. Account linking, invitation lifecycle, status transitions and locale persistence remain governed by O-09. Use generic errors that do not reveal account existence.
 
-**Current implementation:** existing composition on the shared foundation. Warm minimal editorial migration is **PENDING**; colour inheritance alone does not satisfy this contract.
+**Current implementation:** the shared `AuthShell` editorial composition is implemented across the authentication routes (login, register, forgot password, reset password and Lecturer invitation). The right panel integrates the supplied 2D illustration with the existing access information; the left column keeps the authentication form first in source order. Warm minimal editorial migration is **DONE** at shell level; any further form-level refinement continues through the shared primitives.
 
 ## 12. Student experience
 
@@ -357,7 +398,7 @@ Create an inviting home with clear welcome and a primary pathway into learning. 
 
 Proposed composition: welcome/header → continue-learning focal area → personal summary and activity breakdown → recent sessions. Quick access must resolve to an eligible unit/scenario; otherwise guide to Learning rather than adding global practice routes. Do not imply a required sequence or invent streaks, badges, levels, progress percentages, time targets or combined scores. Label synthetic data and design meaningful empty states.
 
-**Current implementation:** existing composition; migration pending. The Student header keeps one outlined profile control; its menu holds identity, the language switch and sign-out.
+**Current implementation:** migrated to the shared component system in this change using `PageHeader`, `SectionCard`, `MetricTile`, `ActivityBadge` and pill buttons. The Student header keeps one outlined profile control; its menu holds identity, the language switch and sign-out. Remaining page-specific refinement may adjust visuals through the shared primitives.
 
 ### 12.2 Learning catalog and unit detail
 
@@ -459,7 +500,7 @@ Non-landing MOTION 1 rules:
 | `motion-ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | Shared |
 | `motion-scroll` | Progress-driven timeline; storyboard-specific | Landing only |
 
-Landing implementation: one GSAP context with chapter tracking, geometry-derived light/night polarity, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. The orb has no scroll choreography; it moves only with its parent section. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
+Landing implementation: one GSAP context with chapter tracking and header light/night polarity derived from the scene under the sticky navbar, line-mask hero entrance, illustration parallax on ≥1024px, scrubbed pass typography and magnetic CTAs for fine pointers. The orb has no scroll choreography; it moves only with its parent section. No wheel hijacking, no pinning and no scroll traps. Native vertical scrolling stays intact.
 
 Orb rendering and fallback loops pause offscreen or when the tab is hidden, then resume on return. The approved baseline has no user pause button. Reduced motion disables parallax, magnetic movement and continuous loops while preserving every chapter and control.
 
@@ -535,12 +576,12 @@ The exact browser/device matrix and operational performance targets remain `OPEN
 |---|---|
 | Shared foundation | `src/app/globals.css` owns the authoritative editorial palette, the semantic layer, shared display-font declarations and Tailwind integration. Shared primitives live in `src/components/`; `.application-surface` is a behavioural marker only and declares no colour tokens. |
 | Landing | `src/features/landing/sections/` for chapter modules, including the extracted header; `landing.css` for composition, night environments and responsive editorial work; `orb.css` for orb presentation; shaders and choreography remain feature-local. |
-| Public/auth | Existing public/auth shell; warm minimal editorial migration pending. |
+| Public/auth | `src/features/auth-ui/auth-shell.tsx` owns the shared warm minimal editorial composition; authentication forms stay in `auth-ui/` and compose the shared primitives. |
 | Navigation | `src/components/layout/`; preserve route access and account state. Shared shells inherit the same tokens. |
 | Student/Lecturer | Existing role feature directories; playful, focused and soft-professional compositions remain pending. |
 | Verification | Landing, route matrix, auth, navigation, feature and bundle-boundary checks; static token inspection plus rendered EN/ID and reduced-motion evidence. |
 
-The editorial custom properties (`--paper`, `--ink`, `--brand-fuchsia` and family) and the semantic aliases derived from them are the single source of truth. `.application-surface` and `body:has(.application-surface)` mark application roots for typography and interaction conventions; they do not re-map colour. Source wiring is implemented; rendered migration of the non-landing compositions is not.
+The editorial custom properties (`--paper`, `--ink`, `--brand-fuchsia` and family) and the semantic aliases derived from them are the single source of truth. `.application-surface` and `body:has(.application-surface)` mark application roots for typography and interaction conventions; they do not re-map colour. Source wiring is implemented; rendered migration of the non-landing compositions is incomplete, with authentication migrated in this change.
 
 Preserve Better Auth, server-side authorization, database/migrations, canonical REST/WS contracts, generated API types, domain boundaries and typed fixtures. A mockup displaying sample text does not authorize conflicting DTOs or schema, provider, authentication, scoring, routing or deployment changes. Measure performance when relevant, isolate heavy bundles, and report actual rendering and cleanup evidence.
 
@@ -561,9 +602,9 @@ Preserve Better Auth, server-side authorization, database/migrations, canonical 
 | V-11 | Product integrity: two roles, unchanged 26 routes, independent assessments, honest previews, no unapproved metrics. | Requirements mapping and copy review. |
 | V-12 | Handoff: token mapping, components, provenance, motion, revision and known gaps. | This document and repository evidence. |
 | V-13 | Project lead finalizes the current landing as the **application-wide** visual identity and art direction. | Recorded in ADR-036/ADR-038; not a claim of academic, accessibility or release certification. |
-| V-14 | Shared identity: one editorial token foundation, Fraunces display role, DM Sans body, fuchsia primary, cobalt secondary, activity families, shared components, 4px rhythm and state-only motion outside expressive surfaces. | Static token inspection and rendered non-landing views; composition migration pending. |
+| V-14 | Shared identity: one editorial token foundation, Fraunces display role, DM Sans body, fuchsia primary, cobalt secondary, activity families, shared components, 4px rhythm and state-only motion outside expressive surfaces. | Static token inspection plus rendered landing and Student Dashboard views; remaining compositions not redesigned. |
 | V-15 | Focused practice renders a visible simulation/no-recording notice in EN/ID without changing controls or state flow. | Route render and copy review; implementation pending. |
-| V-16 | Single foundation: palette and semantic roles are declared once in `globals.css`; `.application-surface` declares no colour tokens; landing composition stays feature-local. | Static token inspection; source implemented, rendered verification pending. |
+| V-16 | Single foundation: palette and semantic roles are declared once in `globals.css`; `.application-surface` declares no colour tokens; landing composition stays feature-local. | Static token inspection; landing and Student Dashboard rendered verification performed. |
 
 Design review success is not implementation success. Verify real route/auth behaviour, responsive rendering, keyboard/AT behaviour, live animation/fallback, bundle dependencies, mock reset and regression separately. Academic and deployment gates remain separate.
 
@@ -573,25 +614,25 @@ Design review success is not implementation success. Verify real route/auth beha
 
 | Area | Decision |
 |---|---|
-| Creative identity | APPROVED: Playful Immersive Learning — Experimental Editorial application-wide, implemented on the landing. |
+| Creative identity | APPROVED: Playful Immersive Learning — Experimental Editorial application-wide, implemented on the landing and authentication shell. |
 | Brand | APPROVED: one foundation using `#A800B7` fuchsia, `#193CB8` cobalt, warm paper and editorial ink. Temporary logo. |
 | Display type | APPROVED: Fraunces is the shared display role, self-hosted from `src/app/fonts/`; DM Sans remains the interface/body typeface. |
 | Visual language | APPROVED: warm paper, pastel activity fields, flat 2D artwork and scoped landing night scenes; expression intensity varies by surface. |
 | Activity differentiation | APPROVED: lavender/mint/peach activity families with icon and label on every surface. |
-| Components | APPROVED: shared shadcn/ui primitives with `editorial` variants for expressive surfaces; 8px controls for functional surfaces, pill CTAs on the landing. |
+| Components | APPROVED: one unified component system (ADR-041): shared pill controls, 12px inputs, 16px cards, 24px feature panels; shape and size independent; activity colours never encode status. Implemented in `src/components/`; landing, Student Dashboard and Authentication migrated. |
 | Navigation | INHERITED: Student top nav / mobile bottom nav; Lecturer sidebar and drawer. |
-| Authentication | INHERITED functionality and security; warm minimal editorial split-screen target; light only. |
+| Authentication | INHERITED functionality and security; warm minimal editorial split-screen implemented through `AuthShell`; light only. |
 | Motion and orb | APPROVED/INHERITED: landing 3D orb and GSAP storytelling; application MOTION 1 state-only; 2D practice visuals; ADR-033 isolation retained. |
 | Assets | Preserve implemented WebP art; provenance/redistribution rights OPEN. Procedural orb and self-hosted fonts recorded separately. |
-| Implementation | APPROVED: direct code development for the landing; no extra design-tool production required. Non-landing migration pending. |
+| Implementation | APPROVED: direct code development for the landing; no extra design-tool production required. Authentication migrated; remaining non-landing surfaces pending. |
 | Product | INHERITED: 26 route types, two roles, EN/ID UI, English exercises, independent assessments, privacy, WCAG 2.2 AA target. |
 
 ### 23.2 Proposed and open items
 
 | Status | Item | Owner / resolution |
 |---|---|---|
-| IMPLEMENTED (source) | Single editorial foundation in `globals.css`; `.application-surface` marker for typography/interaction only; Fraunces declared once for all routes. | Rendered route verification pending. |
-| PROPOSED | Warm minimal editorial auth, playful Student, focused practice and soft-professional Lecturer compositions, illustration placement and practice simulation notice. | Designer/engineering; not migrated. |
+| IMPLEMENTED | Single editorial foundation and unified component primitives in `src/components/`; `.application-surface` marker for typography/interaction only; Fraunces declared once for all routes; landing, Student Dashboard and Authentication migrated. | Rendered verification performed for landing, Student Dashboard and Authentication; other compositions pending. |
+| PROPOSED | Playful Student, focused practice and soft-professional Lecturer compositions, illustration placement and practice simulation notice. | Designer/engineering; not migrated. |
 | OPEN | Final product name, logo and brand assets. | Project lead/team and client where applicable. |
 | OPEN | Exact illustration packs and rights if external assets are adopted later. | Team; verify before use. |
 | OPEN | Charting/component compatibility, localization implementation and supported browser/device matrix. | Engineering team (O-09/O-10). |
@@ -607,16 +648,16 @@ This table preserves design-relevant dependencies; it does not reopen decisions 
 
 ADR-036 finalized the current landing as the authoritative reference; ADR-037 briefly narrowed it to a landing-only exception. **ADR-038 finalizes the landing identity as the application-wide art direction:** one editorial token foundation, Fraunces as the shared display role and DM Sans as the interface/body face, with expression intensity varying by surface. The landing remains implemented and preserved. ADR-033's dependency isolation, ADR-035's section-local placement and the recorded no-pause-button baseline remain; reduced motion, automatic offscreen/hidden-tab pause and WebGL fallback remain required.
 
-Authentication, Student, Practice and Lecturer inherit the foundation without composition redesign. Their visual migration, rendered verification and any practice simulation-notice work remain pending. No new academic or functional requirement is created by this visual contract.
+ADR-041 supersedes the pill-landing versus 8px-functional split: pill controls, 12px inputs, 16px cards and 24px feature panels are the defaults on every surface, and activity identity is lavender/mint/peach everywhere. The Student Dashboard `/app` and the Authentication shell are migrated to the shared primitives and rendered-verified. Practice surfaces and Lecturer inherit the shared primitives mechanically; their compositions are not redesigned and no route-level verification beyond smoke checks is claimed. No new academic or functional requirement is created by this visual contract.
 
 ## 24. Current implementation vs intended appearance
 
 | Surface | Current | Intended (approved direction) |
 |---|---|---|
 | Landing `/` | Finalized experimental editorial reference | Preserve current palette, composition, copy, interactions, Fraunces and motion |
-| Authentication | Existing auth composition with shared foundation | Warm minimal editorial on the shared tokens; migration pending |
-| Student | Existing composition with shared foundation | Playful Immersive Learning on the shared tokens; migration pending |
-| Lecturer | Existing composition with shared foundation | Soft Professional, data-oriented; migration pending |
-| Practice | Existing composition and 2D voice visuals | Focused simulated voice, state-only motion, visible simulation notice; migration pending |
+| Authentication | AuthShell editorial split-screen implemented and rendered-verified on desktop and mobile; forms on shared primitives | Preserve warm minimal editorial composition; further form-level refinement only |
+| Student | Dashboard `/app` migrated to shared primitives (verified); other Student pages inherit the primitives with existing composition | Playful Immersive Learning on the shared tokens; remaining page refinement pending |
+| Lecturer | Existing composition on the shared primitives (pill actions, shared tables/cards/headers) | Soft Professional, data-oriented; composition migration pending |
+| Practice | Existing composition and 2D voice visuals on shared primitives | Focused simulated voice, state-only motion, visible simulation notice; migration pending |
 
-Landing and application surfaces share one foundation: `:root` declares the editorial palette and semantic roles, and `.application-surface` only marks an application root for typography and interaction conventions. Composition migration and rendered verification of the non-landing surfaces are **not** complete. Do not claim the other surfaces have migrated.
+Landing and application surfaces share one foundation and one component system: `:root` declares the editorial palette, semantic roles and component tokens, `.application-surface` only marks an application root for typography and interaction conventions, and shared primitives live in `src/components/`. The landing, the Student Dashboard and the Authentication shell are the migrated, rendered-verified reference implementations. Composition migration and route-level visual verification of practice, the remaining Student pages and Lecturer are **not** complete. Do not claim those surfaces have been redesigned.

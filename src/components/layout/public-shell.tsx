@@ -4,6 +4,7 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
+import { Container } from './container';
 import { BrandMark } from './brand-mark';
 import { LanguageSwitcher } from './language-switcher';
 import { SkipLink } from './skip-link';
@@ -44,8 +45,8 @@ export function PublicShell({
       )}
     >
       <SkipLink label={copy.actions.skipToContent} />
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-line bg-background/88 shadow-[var(--shadow-header)] backdrop-blur-md backdrop-saturate-150">
+        <Container className="flex flex-wrap items-center justify-between gap-3 py-2.5">
           <BrandMark
             href="/"
             codename={copy.brand.codename}
@@ -75,25 +76,26 @@ export function PublicShell({
               </>
             )}
           </nav>
-        </div>
+        </Container>
       </header>
 
-      <main
+      <Container
+        as="main"
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 outline-none sm:px-6 sm:py-12"
+        className="flex-1 space-y-6 py-8 outline-none sm:py-12"
       >
         {banner}
         {children}
-      </main>
+      </Container>
 
       <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <Container className="flex flex-col gap-2 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="font-medium text-foreground">
             {copy.brand.codename} ({copy.brand.moduleName})
           </p>
           <p>{footerNote ?? copy.brand.academicNote}</p>
-        </div>
+        </Container>
       </footer>
     </div>
   );

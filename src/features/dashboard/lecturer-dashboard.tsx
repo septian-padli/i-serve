@@ -1,5 +1,6 @@
 'use client';
 
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
 import { ChartNoAxesCombined, Plus, Settings } from 'lucide-react';
@@ -10,7 +11,6 @@ import { localeHref } from '@/features/application/locale';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   DataTable,
-  DemoNotice,
   SectionCard,
   SectionHeader,
   StatusBadge,
@@ -375,10 +375,6 @@ export function LecturerDashboard({
         />
       ) : (
         <>
-          {resolvedData.fixtureMeta.isSynthetic ? (
-            <DemoNotice variant="synthetic" locale={locale} />
-          ) : null}
-
           <SectionCard
             title={copy.lecturer.overallTitle}
             description={copy.lecturer.overallDescription}
@@ -534,7 +530,12 @@ export function LecturerDashboard({
               ) : null
             }
           >
-            <ul className="divide-y divide-border rounded-xl border border-border bg-card px-4 sm:px-6">
+            <ul
+              className={cn(
+                cardVariants(),
+                'divide-y divide-border px-4 sm:px-6',
+              )}
+            >
               {resolvedData.recentActivities.map((entry) => (
                 <li
                   key={entry.session.status.sessionSlug}

@@ -40,7 +40,14 @@ export function LanguageSwitcher({
         onValueChange={onLocaleChange}
         disabled={!onLocaleChange}
       >
-        <SelectTrigger aria-label={copy.locale.label} className={className}>
+        <SelectTrigger
+          size="sm"
+          aria-label={copy.locale.label}
+          className={cn(
+            'w-auto gap-1.5 rounded-md border-transparent bg-transparent px-2.5 text-[0.82rem] font-semibold text-foreground shadow-none hover:bg-transparent sm:text-[0.82rem]',
+            className,
+          )}
+        >
           <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
           <SelectValue>{locale.toUpperCase()}</SelectValue>
         </SelectTrigger>
@@ -62,14 +69,14 @@ export function LanguageSwitcher({
       role="group"
       aria-label={copy.locale.label}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md bg-muted p-0.5',
+        'inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5',
         className,
       )}
     >
       {UI_LOCALES.map((itemLocale) => {
         const isActive = locale === itemLocale;
         const itemClass = cn(
-          'inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-9 sm:min-w-9',
+          'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors duration-150 sm:min-h-9 sm:min-w-9',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
           isActive
             ? 'bg-card text-foreground shadow-2xs ring-1 ring-border/70'

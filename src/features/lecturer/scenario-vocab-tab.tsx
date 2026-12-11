@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Check, Plus, Save, Trash2, Volume2 } from 'lucide-react';
 import type {
@@ -393,7 +395,12 @@ export function ScenarioVocabTab({
             description={copy.scenarioDetail.vocab.poolEmptyDescription}
           />
         ) : (
-          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          <div
+            className={cn(
+              cardVariants(),
+              'divide-y divide-border overflow-hidden',
+            )}
+          >
             {items.map((item) => {
               const asset = item.audioAssetId
                 ? assetMap[item.audioAssetId]
