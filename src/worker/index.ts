@@ -5,15 +5,18 @@ import type { DatabaseClient } from '../infrastructure/database/client';
 import type { TemporaryEvidenceStore } from '../infrastructure/evidence/types';
 import { getLogger } from '../infrastructure/observability/logger';
 import { ensureConversationQueues } from '../infrastructure/queue/boss';
+import { processAssessActivityJob } from './handlers/assess-activity';
 import { processAssessConversationJob } from './handlers/assess-conversation';
 import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
 } from './handlers/cleanup-evidence';
 import {
+  ASSESS_ACTIVITY_QUEUE,
   ASSESS_CONVERSATION_QUEUE,
   CLEANUP_EVIDENCE_QUEUE,
   RECOMPUTE_STATISTICS_QUEUE,
+  assessActivityJobSchema,
   assessConversationJobSchema,
   cleanupEvidenceJobSchema,
   recomputeStatisticsJobSchema,
@@ -68,6 +71,34 @@ export function createConversationWorker(
               continue;
             }
             await processAssessConversationJob(
+              {
+                db: options.db,
+                boss: options.boss,
+                evidenceStore: options.evidenceStore,
+                speechAdapter: options.speechAdapter,
+                evaluatorAdapter: options.evaluatorAdapter,
+                maxEvaluatorRetries: options.maxEvaluatorRetries,
+              },
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
+        ASSESS_ACTIVITY_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = assessActivityJobSchema.safeParse(job.data);
+            if (!parsed.success) {
+              logger.warn(
+                { queue: ASSESS_ACTIVITY_QUEUE },
+                'Skipped malformed activity assessment job payload',
+              );
+              continue;
+            }
+            await processAssessActivityJob(
               {
                 db: options.db,
                 boss: options.boss,

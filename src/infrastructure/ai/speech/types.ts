@@ -3,6 +3,7 @@ import type { NormalizedSpeechEvidence } from '../../../contracts/dto';
 export interface SpeechSegmentInput {
   sessionId: string;
   aiConfigurationVersionId: string;
+  source?: NormalizedSpeechEvidence['source'];
   segmentNo: number;
   startMs: number;
   endMs: number;

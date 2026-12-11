@@ -1,4 +1,19 @@
 export {
+  ACTIVITY_PROGRESS_SOURCE_ID,
+  ACTIVITY_SESSION_SOURCE_ID,
+  AUDIO_ACCESS_SOURCE_ID,
+  QUESTION_SLOT_SOURCE_ID,
+  activityProgressSchema,
+  activitySessionSchema,
+  audioAccessSchema,
+  questionSlotSchema,
+  type ActivityProgress,
+  type ActivitySession,
+  type AudioAccess,
+  type QuestionSlot,
+} from './activity';
+export {
+  ANSWER_SUBMISSION_SOURCE_ID,
   ASSESSMENT_SOURCE_ID,
   CRITERION_JUDGMENT_SOURCE_ID,
   DIMENSION_RESULT_SOURCE_ID,
@@ -27,6 +42,8 @@ export {
   speechEvidenceViewSchema,
   speechMetricsSchema,
   wordMetricSchema,
+  answerSubmissionSchema,
+  type AnswerSubmission,
   type Assessment,
   type CriterionJudgment,
   type DimensionResult,

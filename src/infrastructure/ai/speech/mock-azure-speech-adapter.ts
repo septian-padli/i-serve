@@ -59,15 +59,17 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       throw new Error('SPEECH_PROVIDER_UNAVAILABLE');
     }
 
+    const source = input.source ?? {
+      kind: 'conversation' as const,
+      conversationSessionId: input.sessionId,
+    };
+
     if (mode === 'technical_failed') {
       return {
         evidence: {
           sessionId: input.sessionId,
           aiConfigurationVersionId: input.aiConfigurationVersionId,
-          source: {
-            kind: 'conversation',
-            conversationSessionId: input.sessionId,
-          },
+          source,
           segmentNo: input.segmentNo,
           status: 'technical_failed',
           provider: 'azure',
@@ -89,10 +91,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
         evidence: {
           sessionId: input.sessionId,
           aiConfigurationVersionId: input.aiConfigurationVersionId,
-          source: {
-            kind: 'conversation',
-            conversationSessionId: input.sessionId,
-          },
+          source,
           segmentNo: input.segmentNo,
           status: 'insufficient',
           provider: 'azure',
@@ -120,10 +119,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       evidence: {
         sessionId: input.sessionId,
         aiConfigurationVersionId: input.aiConfigurationVersionId,
-        source: {
-          kind: 'conversation',
-          conversationSessionId: input.sessionId,
-        },
+        source,
         segmentNo: input.segmentNo,
         status: 'valid',
         provider: 'azure',

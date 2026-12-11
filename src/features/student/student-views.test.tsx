@@ -267,6 +267,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <ActivityPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );

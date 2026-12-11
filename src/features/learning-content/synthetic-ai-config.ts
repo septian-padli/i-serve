@@ -2,12 +2,38 @@ import { createHash } from 'node:crypto';
 import { and, desc, eq, isNotNull } from '../../infrastructure/database/client';
 import {
   aiConfigurationVersions,
+  rubricCriteria,
   rubricVersions,
 } from '../../infrastructure/database/schema';
 import type { DatabaseClient } from '../../infrastructure/database/client';
 
-type DbExecutor = Pick<DatabaseClient['db'], 'select' | 'insert'>;
+type DbExecutor = Pick<DatabaseClient['db'], 'select' | 'insert' | 'update'>;
 export type ActivityType = 'conversation' | 'activity' | 'vocab_focus';
+
+const DEFAULT_SYNTHETIC_CRITERIA = [
+  {
+    key: 'coherence',
+    label: 'Overall Oral Production and Coherence',
+    weight: '15',
+  },
+  { key: 'fluency', label: 'Fluency and Spontaneity', weight: '20' },
+  {
+    key: 'pronunciation',
+    label: 'Pronunciation and Intelligibility',
+    weight: '15',
+  },
+  { key: 'grammar', label: 'Grammatical Range and Accuracy', weight: '15' },
+  {
+    key: 'vocabulary',
+    label: 'Vocabulary Range and Appropriateness',
+    weight: '15',
+  },
+  {
+    key: 'interaction',
+    label: 'Interactional and Pragmatic Competence',
+    weight: '20',
+  },
+] as const;
 
 const SYNTHETIC_RUBRIC_KEYS: Record<ActivityType, string> = {
   conversation: 'synthetic-default-conversation-rubric',
@@ -93,12 +119,15 @@ export async function resolveOrEnsureSyntheticAiConfig(
         label: `[SYNTHETIC] Default ${activityType} rubric fixture`,
         sourceReference: 'synthetic-default-m02',
         schemaVersion: 1,
-        sealedAt: now,
+        sealedAt: null,
       })
       .onConflictDoNothing();
 
     const [resolvedRubric] = await tx
-      .select({ id: rubricVersions.id })
+      .select({
+        id: rubricVersions.id,
+        sealedAt: rubricVersions.sealedAt,
+      })
       .from(rubricVersions)
       .where(
         and(
@@ -110,6 +139,31 @@ export async function resolveOrEnsureSyntheticAiConfig(
       .limit(1);
     if (!resolvedRubric) {
       throw new Error(`Failed to resolve synthetic rubric for ${activityType}`);
+    }
+    if (!resolvedRubric.sealedAt) {
+      await tx
+        .insert(rubricCriteria)
+        .values(
+          DEFAULT_SYNTHETIC_CRITERIA.map((criterion, idx) => ({
+            id: Bun.randomUUIDv7(),
+            rubricVersionId: resolvedRubric.id,
+            criterionKey: criterion.key,
+            label: criterion.label,
+            position: idx + 1,
+            required: true,
+            ratingMin: '1',
+            ratingMax: '6',
+            ratingStep: '1',
+            weight: criterion.weight,
+            schemaVersion: 1,
+          })),
+        )
+        .onConflictDoNothing();
+
+      await tx
+        .update(rubricVersions)
+        .set({ sealedAt: now })
+        .where(eq(rubricVersions.id, resolvedRubric.id));
     }
     rubricId = resolvedRubric.id;
   }

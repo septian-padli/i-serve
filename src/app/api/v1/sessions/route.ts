@@ -1,3 +1,4 @@
+import { createActivitySession } from '@/features/activity/activity-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -23,11 +24,27 @@ export async function POST(request: Request): Promise<Response> {
   const bodyResult = await readJsonObjectBody(request);
   if (!bodyResult.ok) return bodyResult.response;
 
-  const outcome = await createConversationSession(getAuthDb(), {
-    studentId: authResult.identity.profileId,
-    creationKey: request.headers.get('idempotency-key'),
-    rawBody: bodyResult.body,
-  });
+  const rawBody = bodyResult.body;
+  const activityType =
+    rawBody &&
+    typeof rawBody === 'object' &&
+    'activityType' in rawBody &&
+    typeof (rawBody as { activityType?: unknown }).activityType === 'string'
+      ? (rawBody as { activityType: string }).activityType
+      : null;
+
+  const outcome =
+    activityType === 'activity'
+      ? await createActivitySession(getAuthDb(), {
+          studentId: authResult.identity.profileId,
+          creationKey: request.headers.get('idempotency-key'),
+          rawBody,
+        })
+      : await createConversationSession(getAuthDb(), {
+          studentId: authResult.identity.profileId,
+          creationKey: request.headers.get('idempotency-key'),
+          rawBody,
+        });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

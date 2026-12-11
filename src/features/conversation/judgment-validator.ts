@@ -166,6 +166,7 @@ export function validateSpeechEvidence(
     sessionId: string;
     aiConfigurationVersionId: string;
     segmentNo: number;
+    source?: NormalizedSpeechEvidence['source'];
   },
 ): SpeechEvidenceValidationResult {
   const parsed = normalizedSpeechEvidenceSchema.safeParse(raw);
@@ -188,11 +189,32 @@ export function validateSpeechEvidence(
   if (evidence.aiConfigurationVersionId !== expected.aiConfigurationVersionId) {
     reasons.push('aiConfigurationVersionId mismatch on speech evidence');
   }
-  if (
-    evidence.source.kind !== 'conversation' ||
-    evidence.source.conversationSessionId !== expected.sessionId
-  ) {
-    reasons.push('source must match conversation sessionId');
+  const expectedSource = expected.source ?? {
+    kind: 'conversation' as const,
+    conversationSessionId: expected.sessionId,
+  };
+  if (expectedSource.kind === 'conversation') {
+    if (
+      evidence.source.kind !== 'conversation' ||
+      evidence.source.conversationSessionId !==
+        expectedSource.conversationSessionId
+    ) {
+      reasons.push('source must match conversation sessionId');
+    }
+  } else if (expectedSource.kind === 'activity_answer') {
+    if (
+      evidence.source.kind !== 'activity_answer' ||
+      evidence.source.activityAnswerId !== expectedSource.activityAnswerId
+    ) {
+      reasons.push('source must match activityAnswerId');
+    }
+  } else if (expectedSource.kind === 'vocab_attempt') {
+    if (
+      evidence.source.kind !== 'vocab_attempt' ||
+      evidence.source.vocabAttemptId !== expectedSource.vocabAttemptId
+    ) {
+      reasons.push('source must match vocabAttemptId');
+    }
   }
   if (evidence.segmentNo !== expected.segmentNo) {
     reasons.push('segmentNo mismatch on speech evidence');

@@ -27,12 +27,16 @@ import {
   activityAvailabilitySchema,
   activityConfigSchema,
   activityConfigWriteSchema,
+  activityProgressSchema,
+  activitySessionSchema,
+  answerSubmissionSchema,
   assessmentSchema,
   assetAccessSchema,
   assetPageSchema,
   assetSchema,
   assetUploadRequestSchema,
   assetUploadSchema,
+  audioAccessSchema,
   availabilityPatchSchema,
   clientEventSchema,
   configListSchema,
@@ -59,6 +63,7 @@ import {
   publicUnitPageSchema,
   questionPageSchema,
   questionSchema,
+  questionSlotSchema,
   questionWriteSchema,
   readinessSchema,
   resultDetailSchema,
@@ -96,6 +101,7 @@ import {
 } from '../../../src/contracts/dto';
 import type { DtoName } from '../../../src/contracts/dto';
 import type { ZodType } from 'zod';
+import { activityAuthoredCases } from './activity-parity-cases';
 import { learningAuthoredCases } from './learning-parity-cases';
 import { loadFixtures } from './validation';
 
@@ -115,6 +121,11 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   sessionCreate: sessionCreateSchema,
   sessionStatus: sessionStatusSchema,
   conversationSession: conversationSessionSchema,
+  questionSlot: questionSlotSchema,
+  activityProgress: activityProgressSchema,
+  activitySession: activitySessionSchema,
+  audioAccess: audioAccessSchema,
+  answerSubmission: answerSubmissionSchema,
   sessionFinish: sessionFinishSchema,
   historyPage: historyPageSchema,
   connectionTicket: connectionTicketSchema,
@@ -955,5 +966,10 @@ export function loadDtoParityCases(): DtoParityCase[] {
       } satisfies DtoParityCase,
     ];
   });
-  return [...authoredCases, ...learningAuthoredCases, ...canonical];
+  return [
+    ...authoredCases,
+    ...learningAuthoredCases,
+    ...activityAuthoredCases,
+    ...canonical,
+  ];
 }

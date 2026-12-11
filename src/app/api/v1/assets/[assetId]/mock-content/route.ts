@@ -21,10 +21,16 @@ export async function GET(
   const idParsed = parseUuidParam(assetId, 'assetId');
   if (!idParsed.ok) return domainFailureResponse(request, idParsed.failure);
 
+  const url = new URL(request.url);
   const outcome = await loadMockAssetContent(
     getAuthDb(),
     idParsed.id,
     authResult.identity.profile.role,
+    {
+      studentId: authResult.identity.profileId,
+      expires: url.searchParams.get('expires'),
+      sig: url.searchParams.get('sig'),
+    },
   );
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
 
