@@ -11,19 +11,19 @@ This document records the **actual, verified** deployment baseline and the remai
 
 ## 2. Current VPS Baseline (verified 2026-12-09)
 
-| Item | Value |
-|---|---|
-| Hostname | `iserve` (Ubuntu 26.04.1 LTS, kernel `7.0.0-48-generic` x86_64) |
-| Public IP | `103.178.175.120` (operator-known; DNS/domain not yet bound) |
-| SSH | port `8888`, key-only (`PasswordAuthentication no`), `PermitRootLogin no`, `AllowUsers dev` |
-| Admin user | `dev` (sudo, docker group) |
-| Firewall (UFW) | default deny incoming / allow outgoing; allow `8888/tcp`, `80/tcp`, `443/tcp` |
+| Item                   | Value                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Hostname               | `iserve` (Ubuntu 26.04.1 LTS, kernel `7.0.0-48-generic` x86_64)                                |
+| Public IP              | `103.178.175.120` (operator-known; DNS/domain not yet bound)                                   |
+| SSH                    | port `8888`, key-only (`PasswordAuthentication no`), `PermitRootLogin no`, `AllowUsers dev`    |
+| Admin user             | `dev` (sudo, docker group)                                                                     |
+| Firewall (UFW)         | default deny incoming / allow outgoing; allow `8888/tcp`, `80/tcp`, `443/tcp`                  |
 | Brute-force protection | fail2ban `sshd` jail, backend systemd, port `8888`, `maxretry 5`, `findtime 10m`, `bantime 1h` |
-| Auto updates | `apt` periodic update enabled; `Unattended-Upgrade "1"` (security) |
-| Swap | 2 GiB `/swapfile`, `vm.swappiness=10` |
-| Docker | Docker Engine 29.10.1, Compose v5.8.1 (`docker-ce` official repo) |
-| Docker daemon | `json-file` log driver, `max-size=20m`, `max-file=5`, `live-restore=true` |
-| App layout | `/opt/iserve/{proxy,staging,production}` (owner `dev`) |
+| Auto updates           | `apt` periodic update enabled; `Unattended-Upgrade "1"` (security)                             |
+| Swap                   | 2 GiB `/swapfile`, `vm.swappiness=10`                                                          |
+| Docker                 | Docker Engine 29.10.1, Compose v5.8.1 (`docker-ce` official repo)                              |
+| Docker daemon          | `json-file` log driver, `max-size=20m`, `max-file=5`, `live-restore=true`                      |
+| App layout             | `/opt/iserve/{proxy,staging,production}` (owner `dev`)                                         |
 
 ## 3. Ingress (SYS-20 / SYS-21, ADR-032)
 
@@ -50,7 +50,8 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 
 - DB port must never be published publicly; bind `127.0.0.1` only for operator debugging or keep internal-only.
 - Keep provider keys server-side; separate least-privilege R2 credentials by use.
-- `APP_IMAGE` / build source, env files, DB topology (shared container vs separate), domains, and rollout policy remain OPEN.
+- `APP_IMAGE` / build source and Compose definitions are now repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `app` and `db` by default while `realtime` and `worker` remain gated under `profiles: ["full"]` until `start:realtime` / `start:worker` land.
+- Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
 
 ## 5. Operations (baseline)
 
@@ -59,17 +60,23 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Health checks: `curl -sS -i http://127.0.0.1/` (local origin), `curl -sS -I http://103.178.175.120/` (public edge path; currently HTTP placeholder).
 - OS updates: unattended security upgrades enabled; kernel upgrades require controlled reboot.
 
-## 6. Backup / Restore / Incident (OPEN)
+## 6. CI/CD & Container Release
+
+- **Workflows:** [quality.yml](../.github/workflows/quality.yml) runs format, lint, typecheck, contract verification, database/contract/auth/integration tests, production build, and Playwright E2E; [deploy.yml](../.github/workflows/deploy.yml) invokes `quality.yml` as a gate, builds the `linux/amd64` Bun container image via [Dockerfile](../Dockerfile), pushes to GHCR (`ghcr.io/septian-padli/i-serve`), and deploys over SSH using [deploy.sh](../deploy/scripts/deploy.sh).
+- **Environment mapping:** `staging` branch -> `/opt/iserve/staging` (`https://dev.i-serve.web.id`); `main` branch -> `/opt/iserve/production` (`https://i-serve.web.id`), using GitHub Repository Secrets (`VPS_*`) with optional GitHub Environments if enabled later.
+- **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, and verify `/api/health` and `/api/health/ready` internally and over HTTPS.
+- **Details & activation checklist:** See [implementation-plan.md](chore/ci-cd/implementation-plan.md) and [post-execution.md](chore/ci-cd/post-execution.md).
+
+## 7. Backup / Restore / Incident (OPEN)
 
 - Encrypted DB backups to R2 + restore testing are required (SYS-24/ADR-024) but **not configured yet**.
 - Define before staging/production: backup schedule, retention, RPO/RTO, restore drill, migration/rollback, secret rotation, incident contacts, and log/metric access.
 - Temporary student audio must never enter backups (ARCHITECTURE §9 / privacy rules).
 
-## 7. Open Decisions
+## 8. Open Decisions
 
-- Domain names for staging/production.
-- Cloudflare Origin Certificate + Full (Strict) + client-IP trust implementation details.
 - VPS sizing/provider confirmation and resource budgets (O-10/O-11).
-- DB container topology, credentials/secrets management, backup execution.
-- CI/CD deploy workflow, image registry/build path, rollout/rollback.
+- Secret population in VPS `/opt/iserve/{staging,production}/.env` and GitHub Environment/Secret setup (`VPS_*`).
+- DB backup execution to R2 and restore testing (SYS-24).
+- Enabling `realtime` and `worker` services (`--profile full`) after `feature/conversation` merges.
 - Observability, rate-limit/WAF tuning, and SLO targets.
