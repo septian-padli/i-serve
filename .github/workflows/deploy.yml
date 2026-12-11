@@ -1,0 +1,355 @@
+name: Deploy
+
+on:
+  push:
+    branches: ['staging', 'main']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment to build and deploy'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml
+
+  build-and-push:
+    needs: [quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      environment: ${{ steps.meta.outputs.environment }}
+      image_digest: ${{ steps.meta.outputs.image_digest }}
+      image_ref: ${{ steps.meta.outputs.image_ref }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Resolve target environment and image tags
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TARGET_ENV="${{ inputs.environment }}"
+          elif [[ "${{ github.ref_name }}" == "main" ]]; then
+            TARGET_ENV="production"
+          elif [[ "${{ github.ref_name }}" == "staging" ]]; then
+            TARGET_ENV="staging"
+          else
+            echo "Unsupported ref for deploy: ${{ github.ref_name }}" >&2
+            exit 1
+          fi
+
+          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY,,}"
+          SHORT_SHA="${GITHUB_SHA::12}"
+          PRIMARY_REF="${IMAGE_NAME}:${TARGET_ENV}-${SHORT_SHA}"
+
+          {
+            echo "environment=${TARGET_ENV}"
+            echo "image_name=${IMAGE_NAME}"
+            echo "image_ref=${PRIMARY_REF}"
+            echo "tags<<EOF"
+            echo "${IMAGE_NAME}:${TARGET_ENV}"
+            echo "${PRIMARY_REF}"
+            if [[ "${TARGET_ENV}" == "production" ]]; then
+              echo "${IMAGE_NAME}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push container image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.prep.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Export immutable image metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIGEST="${{ steps.push.outputs.digest }}"
+          IMAGE_NAME="${{ steps.prep.outputs.image_name }}"
+          {
+            echo "environment=${{ steps.prep.outputs.environment }}"
+            echo "image_digest=${IMAGE_NAME}@${DIGEST}"
+            echo "image_ref=${{ steps.prep.outputs.image_ref }}"
+          } >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    needs: [build-and-push]
+    if: needs.build-and-push.outputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    # Repository Secrets are used directly; add `environment: staging` if GitHub Environments are enabled later.
+    env:
+      DEPLOY_DIR: /opt/iserve/staging
+      COMPOSE_SRC: deploy/staging/compose.yaml
+      HEALTH_BASE_URL: https://dev.i-serve.web.id
+      IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Prepare SSH credentials
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for var in VPS_HOST VPS_PORT VPS_USER VPS_SSH_PRIVATE_KEY VPS_SSH_KNOWN_HOSTS; do
+            if [[ -z "${!var:-}" ]]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync Compose and deploy script to VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$COMPOSE_SRC" \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/compose.yaml"
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            deploy/scripts/deploy.sh \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+
+      - name: Pull image, migrate database, and restart app on VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_READ_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GHCR_READ_TOKEN" | ssh \
+            -p "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "${VPS_USER}@${VPS_HOST}" \
+            "GHCR_USER='${GHCR_USERNAME}' DEPLOY_DIR='${DEPLOY_DIR}' IMAGE_DIGEST='${IMAGE_DIGEST}' bash -c '
+              set -euo pipefail
+              trap \"docker logout ghcr.io >/dev/null 2>&1 || true\" EXIT
+              IFS= read -r GHCR_TOKEN
+              printf \"%s\\n\" \"\$GHCR_TOKEN\" | docker login ghcr.io -u \"\$GHCR_USER\" --password-stdin
+              unset GHCR_TOKEN
+              chmod +x \"\${DEPLOY_DIR}/deploy.sh\"
+              \"\${DEPLOY_DIR}/deploy.sh\" \"\$DEPLOY_DIR\" \"\$IMAGE_DIGEST\" </dev/null
+            '"
+
+      - name: Verify public health endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in /api/health /api/health/ready; do
+            ok=0
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsS --max-time 10 "${HEALTH_BASE_URL}${path}"; then
+                echo ""
+                ok=1
+                break
+              fi
+              echo "Attempt ${attempt}/6 for ${HEALTH_BASE_URL}${path} failed; retrying in 5s..."
+              sleep 5
+            done
+            if [[ "$ok" -ne 1 ]]; then
+              echo "Public health check failed for ${HEALTH_BASE_URL}${path}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Clean up SSH key
+        if: always()
+        shell: bash
+        run: rm -f ~/.ssh/id_deploy ~/.ssh/known_hosts
+
+  deploy-production:
+    needs: [build-and-push]
+    if: needs.build-and-push.outputs.environment == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    # Repository Secrets are used directly; add `environment: production` if GitHub Environments are enabled later.
+    env:
+      DEPLOY_DIR: /opt/iserve/production
+      COMPOSE_SRC: deploy/production/compose.yaml
+      HEALTH_BASE_URL: https://i-serve.web.id
+      IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Prepare SSH credentials
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for var in VPS_HOST VPS_PORT VPS_USER VPS_SSH_PRIVATE_KEY VPS_SSH_KNOWN_HOSTS; do
+            if [[ -z "${!var:-}" ]]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync Compose and deploy script to VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$COMPOSE_SRC" \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/compose.yaml"
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            deploy/scripts/deploy.sh \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+
+      - name: Pull image, migrate database, and restart app on VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_READ_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GHCR_READ_TOKEN" | ssh \
+            -p "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "${VPS_USER}@${VPS_HOST}" \
+            "GHCR_USER='${GHCR_USERNAME}' DEPLOY_DIR='${DEPLOY_DIR}' IMAGE_DIGEST='${IMAGE_DIGEST}' bash -c '
+              set -euo pipefail
+              trap \"docker logout ghcr.io >/dev/null 2>&1 || true\" EXIT
+              IFS= read -r GHCR_TOKEN
+              printf \"%s\\n\" \"\$GHCR_TOKEN\" | docker login ghcr.io -u \"\$GHCR_USER\" --password-stdin
+              unset GHCR_TOKEN
+              chmod +x \"\${DEPLOY_DIR}/deploy.sh\"
+              \"\${DEPLOY_DIR}/deploy.sh\" \"\$DEPLOY_DIR\" \"\$IMAGE_DIGEST\" </dev/null
+            '"
+
+      - name: Verify public health endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in /api/health /api/health/ready; do
+            ok=0
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsS --max-time 10 "${HEALTH_BASE_URL}${path}"; then
+                echo ""
+                ok=1
+                break
+              fi
+              echo "Attempt ${attempt}/6 for ${HEALTH_BASE_URL}${path} failed; retrying in 5s..."
+              sleep 5
+            done
+            if [[ "$ok" -ne 1 ]]; then
+              echo "Public health check failed for ${HEALTH_BASE_URL}${path}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Clean up SSH key
+        if: always()
+        shell: bash
+        run: rm -f ~/.ssh/id_deploy ~/.ssh/known_hosts
