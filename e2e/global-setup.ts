@@ -1,5 +1,6 @@
 import { runMigrations } from '../scripts/database/migrate';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
+import { seedE2eLearningFixtures } from './support/seed-learning';
 import {
   LECTURER_EMAIL,
   LECTURER_NAME,
@@ -52,6 +53,7 @@ function bootstrapLecturer(databaseUrl: string): void {
 export default async function globalSetup(): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   await runMigrations(databaseUrl);
+  await seedE2eLearningFixtures(databaseUrl);
   bootstrapLecturer(databaseUrl);
   const reset = await setProfileStatus(LECTURER_EMAIL, 'active');
   if (reset !== 1) {

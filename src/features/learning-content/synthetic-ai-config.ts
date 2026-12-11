@@ -1,0 +1,160 @@
+import { createHash } from 'node:crypto';
+import { and, desc, eq, isNotNull } from '../../infrastructure/database/client';
+import {
+  aiConfigurationVersions,
+  rubricVersions,
+} from '../../infrastructure/database/schema';
+import type { DatabaseClient } from '../../infrastructure/database/client';
+
+type DbExecutor = Pick<DatabaseClient['db'], 'select' | 'insert'>;
+export type ActivityType = 'conversation' | 'activity' | 'vocab_focus';
+
+const SYNTHETIC_RUBRIC_KEYS: Record<ActivityType, string> = {
+  conversation: 'synthetic-default-conversation-rubric',
+  activity: 'synthetic-default-activity-rubric',
+  vocab_focus: 'synthetic-default-vocab-focus-rubric',
+};
+
+const SYNTHETIC_AI_KEYS: Record<ActivityType, string> = {
+  conversation: 'synthetic-default-conversation-bundle',
+  activity: 'synthetic-default-activity-bundle',
+  vocab_focus: 'synthetic-default-vocab-focus-bundle',
+};
+
+/**
+ * Resolves the latest sealed `ai_configuration_version` for `activityType`,
+ * or idempotently seeds a labeled synthetic sealed bundle (+ sealed synthetic
+ * rubric version) for dev/staging before `O-11` provider pins are ratified.
+ */
+export async function resolveOrEnsureSyntheticAiConfig(
+  tx: DbExecutor,
+  activityType: ActivityType,
+): Promise<string> {
+  const syntheticKey = SYNTHETIC_AI_KEYS[activityType];
+
+  const [existingKey] = await tx
+    .select({ id: aiConfigurationVersions.id })
+    .from(aiConfigurationVersions)
+    .where(
+      and(
+        eq(aiConfigurationVersions.activityType, activityType),
+        eq(aiConfigurationVersions.configurationKey, syntheticKey),
+        isNotNull(aiConfigurationVersions.sealedAt),
+      ),
+    )
+    .orderBy(desc(aiConfigurationVersions.versionNo))
+    .limit(1);
+
+  if (existingKey) {
+    return existingKey.id;
+  }
+
+  const [anySealed] = await tx
+    .select({ id: aiConfigurationVersions.id })
+    .from(aiConfigurationVersions)
+    .where(
+      and(
+        eq(aiConfigurationVersions.activityType, activityType),
+        isNotNull(aiConfigurationVersions.sealedAt),
+      ),
+    )
+    .orderBy(desc(aiConfigurationVersions.versionNo))
+    .limit(1);
+
+  if (anySealed) {
+    return anySealed.id;
+  }
+
+  const now = new Date();
+  const rubricKey = SYNTHETIC_RUBRIC_KEYS[activityType];
+  const [existingRubric] = await tx
+    .select({ id: rubricVersions.id })
+    .from(rubricVersions)
+    .where(
+      and(
+        eq(rubricVersions.activityType, activityType),
+        eq(rubricVersions.rubricKey, rubricKey),
+        isNotNull(rubricVersions.sealedAt),
+      ),
+    )
+    .orderBy(desc(rubricVersions.versionNo))
+    .limit(1);
+
+  let rubricId = existingRubric?.id;
+  if (!rubricId) {
+    const newRubricId = Bun.randomUUIDv7();
+    await tx
+      .insert(rubricVersions)
+      .values({
+        id: newRubricId,
+        activityType,
+        rubricKey,
+        versionNo: 1,
+        label: `[SYNTHETIC] Default ${activityType} rubric fixture`,
+        sourceReference: 'synthetic-default-m02',
+        schemaVersion: 1,
+        sealedAt: now,
+      })
+      .onConflictDoNothing();
+
+    const [resolvedRubric] = await tx
+      .select({ id: rubricVersions.id })
+      .from(rubricVersions)
+      .where(
+        and(
+          eq(rubricVersions.activityType, activityType),
+          eq(rubricVersions.rubricKey, rubricKey),
+          eq(rubricVersions.versionNo, 1),
+        ),
+      )
+      .limit(1);
+    if (!resolvedRubric) {
+      throw new Error(`Failed to resolve synthetic rubric for ${activityType}`);
+    }
+    rubricId = resolvedRubric.id;
+  }
+
+  const capabilities = {
+    schemaVersion: 1,
+    synthetic: true,
+    note: 'Synthetic default bundle before O-11 provider ratification.',
+  };
+  const configDigest = createHash('sha256')
+    .update(`synthetic:${activityType}:v1:${rubricId}`)
+    .digest('hex');
+
+  await tx
+    .insert(aiConfigurationVersions)
+    .values({
+      id: Bun.randomUUIDv7(),
+      activityType,
+      configurationKey: syntheticKey,
+      versionNo: 1,
+      rubricVersionId: rubricId,
+      capabilities,
+      configDigest,
+      schemaVersion: 1,
+      sourceRevision: 'synthetic-m02-default',
+      sealedAt: now,
+    })
+    .onConflictDoNothing();
+
+  const [created] = await tx
+    .select({ id: aiConfigurationVersions.id })
+    .from(aiConfigurationVersions)
+    .where(
+      and(
+        eq(aiConfigurationVersions.activityType, activityType),
+        eq(aiConfigurationVersions.configurationKey, syntheticKey),
+        eq(aiConfigurationVersions.versionNo, 1),
+      ),
+    )
+    .limit(1);
+
+  if (!created) {
+    throw new Error(
+      `Failed to resolve synthetic AI configuration for ${activityType}`,
+    );
+  }
+  return created.id;
+}
