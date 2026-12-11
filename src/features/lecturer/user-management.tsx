@@ -4,19 +4,21 @@ import * as React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
+import type { Profile } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
-  usePrototypeActions,
-  useSessions,
-  useUsers,
-  type PrototypeUser,
-} from '@/features/prototype';
+  ApiProblemError,
+  identityClient,
+} from '@/features/identity/api-client';
 import {
   ConfirmDialog,
   DataTable,
   DemoNotice,
+  EmptyState,
+  ErrorState,
   FilterBar,
+  LoadingState,
   PageHeader,
   Pagination,
   SectionCard,
@@ -30,61 +32,77 @@ import { Input } from '@/components/ui/input';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert } from './shared';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 export function UserManagement() {
   const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const users = useUsers();
-  const sessions = useSessions();
-  const actions = usePrototypeActions();
 
   const [search, setSearch] = React.useState('');
+  const [roleFilter, setRoleFilter] = React.useState<
+    'all' | 'student' | 'lecturer'
+  >('all');
   const [statusFilter, setStatusFilter] = React.useState<
     'all' | 'active' | 'inactive'
   >('all');
   const [page, setPage] = React.useState(1);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
+  const [loadedKey, setLoadedKey] = React.useState('');
+  const [users, setUsers] = React.useState<Profile[]>([]);
+  const [totalItems, setTotalItems] = React.useState(0);
+
+  const queryKey = `${page}:${roleFilter}:${statusFilter}:${search}:${reloadNonce}`;
+  const effectiveViewState: 'loading' | 'ready' | 'error' =
+    loadedKey !== queryKey ? 'loading' : viewState;
+
   const [pendingToggle, setPendingToggle] = React.useState<{
     userSlug: string;
     nextStatus: 'active' | 'inactive';
   } | null>(null);
+  const [togglePending, setTogglePending] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
-  const sessionCountByUser = React.useMemo(() => {
-    const map = new Map<string, number>();
-    for (const session of sessions) {
-      map.set(session.ownerSlug, (map.get(session.ownerSlug) ?? 0) + 1);
-    }
-    return map;
-  }, [sessions]);
+  React.useEffect(() => {
+    let cancelled = false;
 
-  const students = React.useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return users
-      .filter((user) => user.role === 'student')
-      .filter((user) => {
-        if (statusFilter !== 'all' && user.status !== statusFilter) {
-          return false;
+    async function load() {
+      try {
+        const res = await identityClient.listUsers({
+          page,
+          pageSize: PAGE_SIZE,
+          sort: 'createdAt',
+          direction: 'desc',
+          role: roleFilter === 'all' ? undefined : roleFilter,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: search.trim() || undefined,
+        });
+        if (cancelled) return;
+        setUsers(res.items);
+        setTotalItems(Number(res.pagination.total) || 0);
+        setViewState('ready');
+        setLoadedKey(queryKey);
+      } catch {
+        if (!cancelled) {
+          setViewState('error');
+          setLoadedKey(queryKey);
         }
-        if (!query) return true;
-        return (
-          user.name.toLowerCase().includes(query) ||
-          user.email.toLowerCase().includes(query) ||
-          user.slug.toLowerCase().includes(query)
-        );
-      });
-  }, [search, statusFilter, users]);
+      }
+    }
 
-  const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedStudents = React.useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return students.slice(start, start + PAGE_SIZE);
-  }, [safePage, students]);
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, roleFilter, statusFilter, search, reloadNonce, queryKey]);
 
-  const renderStudentCard = (user: PrototypeUser) => {
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+
+  const renderUserCard = (user: Profile) => {
     const nextStatus = user.status === 'active' ? 'inactive' : 'active';
+    const isStudent = user.role === 'student';
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
@@ -108,20 +126,22 @@ export function UserManagement() {
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
           <div className="space-y-0.5">
             <dt className="text-xs font-medium text-muted-foreground">
+              {copy.users.columns.role}
+            </dt>
+            <dd className="text-sm text-foreground">
+              <Badge variant={isStudent ? 'outline' : 'secondary'}>
+                {isStudent ? copy.users.roleStudent : copy.users.roleLecturer}
+              </Badge>
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted-foreground">
               {copy.users.columns.locale}
             </dt>
             <dd className="text-sm text-foreground">
               {user.preferredLocale
                 ? user.preferredLocale.toUpperCase()
                 : copy.common.notSet}
-            </dd>
-          </div>
-          <div className="space-y-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.users.columns.sessions}
-            </dt>
-            <dd className="text-sm font-semibold tabular-nums text-foreground">
-              {sessionCountByUser.get(user.slug) ?? 0}
             </dd>
           </div>
         </dl>
@@ -135,23 +155,30 @@ export function UserManagement() {
               {copy.users.inspectAction}
             </Link>
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            aria-label={`${
-              nextStatus === 'active'
+          {isStudent ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={togglePending}
+              aria-label={`${
+                nextStatus === 'active'
+                  ? copy.users.toggleActiveAction
+                  : copy.users.toggleInactiveAction
+              }: ${user.name}`}
+              onClick={() =>
+                setPendingToggle({ userSlug: user.slug, nextStatus })
+              }
+            >
+              {nextStatus === 'active'
                 ? copy.users.toggleActiveAction
-                : copy.users.toggleInactiveAction
-            }: ${user.name}`}
-            onClick={() =>
-              setPendingToggle({ userSlug: user.slug, nextStatus })
-            }
-          >
-            {nextStatus === 'active'
-              ? copy.users.toggleActiveAction
-              : copy.users.toggleInactiveAction}
-          </Button>
+                : copy.users.toggleInactiveAction}
+            </Button>
+          ) : (
+            <div className="flex items-center justify-center rounded-full border border-border px-3 py-2 text-xs text-muted-foreground">
+              {copy.users.lecturerReadOnlyTag}
+            </div>
+          )}
         </div>
       </article>
     );
@@ -159,29 +186,44 @@ export function UserManagement() {
 
   const resetFilters = () => {
     setSearch('');
+    setRoleFilter('all');
     setStatusFilter('all');
     setPage(1);
   };
 
-  const handleConfirmToggle = () => {
-    if (!pendingToggle) return;
+  const handleConfirmToggle = async () => {
+    if (!pendingToggle || togglePending) return;
+    const target = pendingToggle;
     setFeedback(null);
     setActionError(null);
-    const outcome = actions.updateUserStatus(
-      pendingToggle.userSlug,
-      pendingToggle.nextStatus,
-    );
-    setPendingToggle(null);
-    if (!outcome.ok) {
-      setActionError(
-        `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
+    setTogglePending(true);
+
+    try {
+      const current = await identityClient.getUser(target.userSlug);
+      if (!current.etag) {
+        throw new Error('Missing user ETag');
+      }
+      await identityClient.setUserStatus(
+        target.userSlug,
+        target.nextStatus,
+        current.etag,
       );
-      return;
+      setPendingToggle(null);
+      setFeedback(copy.common.statusUpdatedFeedback);
+      setReloadNonce((n) => n + 1);
+    } catch (error) {
+      setPendingToggle(null);
+      setActionError(
+        `${copy.common.errorPrefix}: ${
+          error instanceof ApiProblemError ? error.message : 'error'
+        }`,
+      );
+    } finally {
+      setTogglePending(false);
     }
-    setFeedback(copy.common.statusUpdatedFeedback);
   };
 
-  const studentColumns: DataTableColumn<PrototypeUser>[] = [
+  const userColumns: DataTableColumn<Profile>[] = [
     {
       id: 'name',
       header: copy.users.columns.name,
@@ -206,6 +248,17 @@ export function UserManagement() {
       ),
     },
     {
+      id: 'role',
+      header: copy.users.columns.role,
+      cell: (user) => (
+        <Badge variant={user.role === 'student' ? 'outline' : 'secondary'}>
+          {user.role === 'student'
+            ? copy.users.roleStudent
+            : copy.users.roleLecturer}
+        </Badge>
+      ),
+    },
+    {
       id: 'locale',
       header: copy.users.columns.locale,
       cell: (user) =>
@@ -219,17 +272,12 @@ export function UserManagement() {
       cell: (user) => <StatusBadge status={user.status} locale={locale} />,
     },
     {
-      id: 'sessions',
-      header: copy.users.columns.sessions,
-      align: 'right',
-      cell: (user) => sessionCountByUser.get(user.slug) ?? 0,
-    },
-    {
       id: 'action',
       header: copy.users.columns.action,
       align: 'right',
       cell: (user) => {
         const nextStatus = user.status === 'active' ? 'inactive' : 'active';
+        const isStudent = user.role === 'student';
         return (
           <div className="flex flex-wrap justify-end gap-2">
             <Button asChild variant="outline" size="sm">
@@ -240,23 +288,26 @@ export function UserManagement() {
                 {copy.users.inspectAction}
               </Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label={`${
-                nextStatus === 'active'
+            {isStudent ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={togglePending}
+                aria-label={`${
+                  nextStatus === 'active'
+                    ? copy.users.toggleActiveAction
+                    : copy.users.toggleInactiveAction
+                }: ${user.name}`}
+                onClick={() =>
+                  setPendingToggle({ userSlug: user.slug, nextStatus })
+                }
+              >
+                {nextStatus === 'active'
                   ? copy.users.toggleActiveAction
-                  : copy.users.toggleInactiveAction
-              }: ${user.name}`}
-              onClick={() =>
-                setPendingToggle({ userSlug: user.slug, nextStatus })
-              }
-            >
-              {nextStatus === 'active'
-                ? copy.users.toggleActiveAction
-                : copy.users.toggleInactiveAction}
-            </Button>
+                  : copy.users.toggleInactiveAction}
+              </Button>
+            ) : null}
           </div>
         );
       },
@@ -289,6 +340,20 @@ export function UserManagement() {
         }}
         filters={[
           {
+            id: 'user-role',
+            label: copy.users.roleFilterLabel,
+            value: roleFilter,
+            options: [
+              { value: 'all', label: copy.users.allRoles },
+              { value: 'student', label: copy.users.roleStudent },
+              { value: 'lecturer', label: copy.users.roleLecturer },
+            ],
+            onChange: (value) => {
+              setRoleFilter(value as 'all' | 'student' | 'lecturer');
+              setPage(1);
+            },
+          },
+          {
             id: 'user-status',
             label: copy.users.statusFilterLabel,
             value: statusFilter,
@@ -309,7 +374,11 @@ export function UserManagement() {
             },
           },
         ]}
-        hasActiveFilters={search.trim().length > 0 || statusFilter !== 'all'}
+        hasActiveFilters={
+          search.trim().length > 0 ||
+          roleFilter !== 'all' ||
+          statusFilter !== 'all'
+        }
         onReset={resetFilters}
       />
 
@@ -317,27 +386,43 @@ export function UserManagement() {
         title={copy.users.studentsTitle}
         description={copy.users.studentsDescription}
       >
-        <div className="space-y-4">
-          <DataTable
-            columns={studentColumns}
-            rows={pagedStudents}
-            getRowKey={(user) => user.slug}
-            caption={copy.users.studentsTitle}
-            mobileLayout="cards"
-            mobileRender={renderStudentCard}
-            locale={locale}
+        {effectiveViewState === 'loading' ? (
+          <LoadingState label={copy.users.loadingLabel} />
+        ) : effectiveViewState === 'error' ? (
+          <ErrorState
+            title={copy.users.errorTitle}
+            description={copy.users.errorDescription}
+            onRetry={() => setReloadNonce((n) => n + 1)}
           />
-          {students.length > 0 ? (
-            <Pagination
-              mode="offset"
-              page={safePage}
-              totalPages={totalPages}
-              totalItems={students.length}
-              onPageChange={setPage}
+        ) : (
+          <div className="space-y-4">
+            <DataTable
+              columns={userColumns}
+              rows={users}
+              getRowKey={(user) => user.slug}
+              caption={copy.users.studentsTitle}
+              mobileLayout="cards"
+              mobileRender={renderUserCard}
               locale={locale}
+              emptyState={
+                <EmptyState
+                  title={copy.users.emptyTitle}
+                  description={copy.users.emptyDescription}
+                />
+              }
             />
-          ) : null}
-        </div>
+            {totalItems > 0 ? (
+              <Pagination
+                mode="offset"
+                page={page}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                locale={locale}
+              />
+            ) : null}
+          </div>
+        )}
       </SectionCard>
 
       <SectionCard
@@ -393,7 +478,7 @@ export function UserManagement() {
       <ConfirmDialog
         open={pendingToggle !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingToggle(null);
+          if (!open && !togglePending) setPendingToggle(null);
         }}
         title={copy.users.confirmToggleTitle}
         description={
@@ -405,7 +490,7 @@ export function UserManagement() {
           pendingToggle?.nextStatus === 'inactive' ? 'destructive' : 'default'
         }
         locale={locale}
-        onConfirm={handleConfirmToggle}
+        onConfirm={() => void handleConfirmToggle()}
       />
     </div>
   );

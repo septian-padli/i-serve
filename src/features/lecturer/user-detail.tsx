@@ -4,25 +4,28 @@ import * as React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
+import type {
+  LecturerResultSummary,
+  Profile,
+  StatisticsView,
+} from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
   ActivityTypeBadge,
-  SessionOutcomeDisplay,
   formatUtcTimestamp,
 } from '@/features/dashboard/dashboard-shared';
 import {
-  toSessionSummary,
-  usePrototypeActions,
-  useSessions,
-  useUsers,
-  type PrototypeSession,
-} from '@/features/prototype';
+  ApiProblemError,
+  identityClient,
+} from '@/features/identity/api-client';
+import { m06Client } from '@/features/results/api-client';
 import {
   ConfirmDialog,
   DataTable,
   EmptyState,
   ErrorState,
+  LoadingState,
   MetricGrid,
   PageHeader,
   SectionCard,
@@ -30,6 +33,7 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
@@ -38,16 +42,87 @@ import { ActionFeedbackAlert } from './shared';
 export function UserDetail({ userSlug }: { userSlug: string }) {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const users = useUsers();
-  const sessions = useSessions();
-  const actions = usePrototypeActions();
 
-  const user = users.find((item) => item.slug === userSlug);
+  const etagRef = React.useRef<string | null>(null);
+  const [viewState, setViewState] = React.useState<
+    'ready' | 'not_found' | 'error'
+  >('ready');
+  const [loadedKey, setLoadedKey] = React.useState('');
+  const [user, setUser] = React.useState<Profile | null>(null);
+  const [stats, setStats] = React.useState<StatisticsView | null>(null);
+  const [sessions, setSessions] = React.useState<LecturerResultSummary[]>([]);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  const detailKey = `${userSlug}:${reloadNonce}`;
+  const effectiveViewState: 'loading' | 'ready' | 'not_found' | 'error' =
+    loadedKey !== detailKey ? 'loading' : viewState;
+
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [togglePending, setTogglePending] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
-  if (!user) {
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await identityClient.getUser(userSlug);
+        if (cancelled) return;
+        etagRef.current = res.etag;
+        setUser(res.data);
+
+        if (res.data.role === 'student') {
+          const [statsRes, resultsRes] = await Promise.all([
+            identityClient.getUserStatistics(userSlug).catch(() => null),
+            m06Client
+              .listResults({
+                studentSlug: userSlug,
+                page: 1,
+                pageSize: 20,
+                sort: 'createdAt',
+                direction: 'desc',
+              })
+              .catch(() => null),
+          ]);
+          if (cancelled) return;
+          setStats(statsRes);
+          setSessions(resultsRes?.items ?? []);
+        } else {
+          setStats(null);
+          setSessions([]);
+        }
+        setViewState('ready');
+        setLoadedKey(detailKey);
+      } catch (error) {
+        if (cancelled) return;
+        if (
+          error instanceof ApiProblemError &&
+          (error.status === 404 || error.status === 400)
+        ) {
+          setViewState('not_found');
+        } else {
+          setViewState('error');
+        }
+        setLoadedKey(detailKey);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [userSlug, reloadNonce, detailKey]);
+
+  if (effectiveViewState === 'loading') {
+    return (
+      <div className="space-y-6">
+        <LoadingState label={copy.userDetail.loadingLabel} />
+      </div>
+    );
+  }
+
+  if (effectiveViewState === 'not_found' || !user) {
     return (
       <div className="space-y-6">
         <ErrorState
@@ -65,51 +140,68 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     );
   }
 
-  const userSessions = sessions.filter(
-    (session) => session.ownerSlug === user.slug,
-  );
+  if (effectiveViewState === 'error') {
+    return (
+      <div className="space-y-6">
+        <ErrorState
+          title={copy.userDetail.errorTitle}
+          description={copy.userDetail.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      </div>
+    );
+  }
+
   const nextStatus = user.status === 'active' ? 'inactive' : 'active';
+  const aggregate = stats?.status === 'ready' ? stats.aggregate : null;
+  const totalSessions = Number(aggregate?.sourceSessionCount ?? 0);
+  const scoredSessions = Number(aggregate?.scoredSessionCount ?? 0);
+  const countForActivity = (
+    activity: 'conversation' | 'activity' | 'vocab_focus',
+  ) =>
+    Number(
+      aggregate?.activityBreakdown.find((b) => b.activityType === activity)
+        ?.sessionCount ?? 0,
+    );
 
   const studentStats: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
-      value: userSessions.length,
+      value: totalSessions,
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: userSessions.filter((s) => s.finalScore !== null).length,
+      value: scoredSessions,
     },
     {
       label: 'AI Conversation',
-      value: userSessions.filter((s) => s.activityType === 'conversation')
-        .length,
+      value: countForActivity('conversation'),
       tone: 'primary',
     },
     {
       label: 'AI Activity',
-      value: userSessions.filter((s) => s.activityType === 'activity').length,
+      value: countForActivity('activity'),
       tone: 'secondary',
     },
     {
       label: 'Vocab Focus',
-      value: userSessions.filter((s) => s.activityType === 'vocab_focus')
-        .length,
+      value: countForActivity('vocab_focus'),
       tone: 'muted',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
-      value: userSessions.filter((s) => s.finalScore === null).length,
+      value: Math.max(0, totalSessions - scoredSessions),
     },
   ];
 
-  const historyColumns: DataTableColumn<PrototypeSession>[] = [
+  const historyColumns: DataTableColumn<LecturerResultSummary>[] = [
     {
       id: 'activity',
       header: copy.results.columns.activity,
-      cell: (session) => (
+      cell: (row) => (
         <ActivityTypeBadge
           locale={locale}
-          activityType={session.activityType}
+          activityType={row.session.status.activityType}
         />
       ),
     },
@@ -117,29 +209,64 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       id: 'unitScenario',
       header: copy.results.columns.unitScenario,
       isRowHeader: true,
-      cell: (session) => (
+      cell: (row) => (
         <div className="space-y-0.5">
-          <p className="font-medium text-foreground">{session.scenarioTitle}</p>
-          <p className="text-xs text-muted-foreground">{session.unitTitle}</p>
+          <p className="font-medium text-foreground">
+            {row.session.scenarioTitle}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {row.session.unitTitle}
+          </p>
         </div>
       ),
     },
     {
       id: 'status',
       header: copy.results.columns.status,
-      cell: (session) => (
-        <SessionOutcomeDisplay
-          locale={locale}
-          summary={toSessionSummary(session)}
-        />
-      ),
+      cell: (row) => {
+        const s = row.session.status;
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            <StatusBadge
+              status={
+                s.interactionStatus === 'created'
+                  ? 'pending'
+                  : s.interactionStatus
+              }
+              label={
+                s.interactionStatus === 'created'
+                  ? locale === 'id'
+                    ? 'Dibuat'
+                    : 'Created'
+                  : undefined
+              }
+              locale={locale}
+            />
+            {s.assessmentStatus ? (
+              <StatusBadge
+                status={
+                  s.assessmentStatus === 'not_applicable'
+                    ? 'unavailable'
+                    : s.assessmentStatus
+                }
+                label={
+                  s.assessmentStatus === 'not_applicable'
+                    ? copy.common.noScoreRecorded
+                    : undefined
+                }
+                locale={locale}
+              />
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
-      cell: (session) => (
+      cell: (row) => (
         <span className="text-xs text-muted-foreground">
-          {formatUtcTimestamp(session.createdAt, locale)}
+          {formatUtcTimestamp(row.session.status.createdAt, locale)}
         </span>
       ),
     },
@@ -147,11 +274,14 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
-      cell: (session) => (
+      cell: (row) => (
         <Button asChild variant="outline" size="sm">
           <Link
-            href={localeHref(`/admin/results/${session.slug}`, locale)}
-            aria-label={`${copy.userDetail.inspectResultAction}: ${session.scenarioTitle}`}
+            href={localeHref(
+              `/admin/results/${row.session.status.sessionSlug}`,
+              locale,
+            )}
+            aria-label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
           >
             {copy.userDetail.inspectResultAction}
           </Link>
@@ -160,54 +290,95 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     },
   ];
 
-  const renderHistoryCard = (session: PrototypeSession) => (
-    <article className={cn(cardVariants(), 'p-4')}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <ActivityTypeBadge
-          locale={locale}
-          activityType={session.activityType}
-        />
-        <SessionOutcomeDisplay
-          locale={locale}
-          summary={toSessionSummary(session)}
-        />
-      </div>
+  const renderHistoryCard = (row: LecturerResultSummary) => {
+    const s = row.session.status;
+    return (
+      <article className={cn(cardVariants(), 'p-4')}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <ActivityTypeBadge
+            locale={locale}
+            activityType={row.session.status.activityType}
+          />
+          <StatusBadge
+            status={
+              s.interactionStatus === 'created'
+                ? 'pending'
+                : s.interactionStatus
+            }
+            locale={locale}
+          />
+        </div>
 
-      <div className="mt-3 min-w-0 space-y-1">
-        <p className="break-words font-semibold text-foreground">
-          {session.scenarioTitle}
-        </p>
-        <p className="break-words text-xs text-muted-foreground">
-          {session.unitTitle}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {formatUtcTimestamp(session.createdAt, locale)}
-        </p>
-      </div>
+        <div className="mt-3 min-w-0 space-y-1">
+          <p className="break-words font-semibold text-foreground">
+            {row.session.scenarioTitle}
+          </p>
+          <p className="break-words text-xs text-muted-foreground">
+            {row.session.unitTitle}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {formatUtcTimestamp(s.createdAt, locale)}
+          </p>
+        </div>
 
-      <Button asChild variant="outline" className="mt-4 w-full">
-        <Link
-          href={localeHref(`/admin/results/${session.slug}`, locale)}
-          aria-label={`${copy.userDetail.inspectResultAction}: ${session.scenarioTitle}`}
-        >
-          {copy.userDetail.inspectResultAction}
-        </Link>
-      </Button>
-    </article>
-  );
+        <Button asChild variant="outline" className="mt-4 w-full">
+          <Link
+            href={localeHref(
+              `/admin/results/${row.session.status.sessionSlug}`,
+              locale,
+            )}
+            aria-label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
+          >
+            {copy.userDetail.inspectResultAction}
+          </Link>
+        </Button>
+      </article>
+    );
+  };
 
-  const handleConfirmToggle = () => {
+  const handleConfirmToggle = async () => {
+    if (togglePending) return;
     setFeedback(null);
     setActionError(null);
-    const outcome = actions.updateUserStatus(user.slug, nextStatus);
-    setConfirmOpen(false);
-    if (!outcome.ok) {
-      setActionError(
-        `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
+    setTogglePending(true);
+
+    try {
+      let etag = etagRef.current;
+      if (!etag) {
+        const latest = await identityClient.getUser(user.slug);
+        etag = latest.etag;
+      }
+      if (!etag) {
+        throw new Error('Missing user ETag');
+      }
+      const updated = await identityClient.setUserStatus(
+        user.slug,
+        nextStatus,
+        etag,
       );
-      return;
+      etagRef.current = updated.etag;
+      setUser(updated.data);
+      setConfirmOpen(false);
+      setFeedback(copy.common.statusUpdatedFeedback);
+    } catch (error) {
+      setConfirmOpen(false);
+      if (error instanceof ApiProblemError && error.status === 412) {
+        const refreshed = await identityClient
+          .getUser(user.slug)
+          .catch(() => null);
+        if (refreshed) {
+          etagRef.current = refreshed.etag;
+          setUser(refreshed.data);
+        }
+      }
+      setActionError(
+        `${copy.common.errorPrefix}: ${
+          error instanceof ApiProblemError ? error.message : 'error'
+        }`,
+      );
+    } finally {
+      setTogglePending(false);
     }
-    setFeedback(copy.common.statusUpdatedFeedback);
   };
 
   return (
@@ -296,18 +467,25 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         </SectionCard>
 
         <SectionCard
-          title={copy.userDetail.statusPreviewTitle}
-          description={copy.userDetail.statusPreviewDescription}
+          title={copy.userDetail.statusActionTitle}
+          description={copy.userDetail.statusStudentDescription}
         >
-          <Button
-            type="button"
-            variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
-            onClick={() => setConfirmOpen(true)}
-          >
-            {nextStatus === 'active'
-              ? copy.users.toggleActiveAction
-              : copy.users.toggleInactiveAction}
-          </Button>
+          {user.role === 'student' ? (
+            <Button
+              type="button"
+              variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
+              disabled={togglePending}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {nextStatus === 'active'
+                ? copy.users.toggleActiveAction
+                : copy.users.toggleInactiveAction}
+            </Button>
+          ) : (
+            <Alert variant="info">
+              {copy.userDetail.statusLecturerBlockedNote}
+            </Alert>
+          )}
         </SectionCard>
       </div>
 
@@ -330,8 +508,8 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           >
             <DataTable
               columns={historyColumns}
-              rows={userSessions}
-              getRowKey={(session) => session.slug}
+              rows={sessions}
+              getRowKey={(row) => row.session.status.sessionSlug}
               caption={copy.userDetail.historyTitle}
               mobileLayout="cards"
               mobileRender={renderHistoryCard}
@@ -349,7 +527,9 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
       <ConfirmDialog
         open={confirmOpen}
-        onOpenChange={setConfirmOpen}
+        onOpenChange={(open) => {
+          if (!togglePending) setConfirmOpen(open);
+        }}
         title={copy.users.confirmToggleTitle}
         description={
           nextStatus === 'active'
@@ -358,7 +538,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         }
         variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
         locale={locale}
-        onConfirm={handleConfirmToggle}
+        onConfirm={() => void handleConfirmToggle()}
       />
     </div>
   );

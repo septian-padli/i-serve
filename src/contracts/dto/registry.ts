@@ -79,6 +79,11 @@ import {
 } from './learning';
 import { PROBLEM_SOURCE_ID } from './problem';
 import {
+  ACCOUNT_STATUS_PATCH_SOURCE_ID,
+  PROFILE_PATCH_SOURCE_ID,
+  USER_PAGE_SOURCE_ID,
+} from './profile';
+import {
   CLIENT_EVENT_SOURCE_ID,
   CONNECTION_TICKET_SOURCE_ID,
   SERVER_EVENT_SOURCE_ID,
@@ -111,6 +116,9 @@ import {
 /** Runtime DTOs implemented so far, each tied to its canonical JSON Schema URN. */
 export const dtoSourceIds = {
   currentUser: CURRENT_USER_SOURCE_ID,
+  profilePatch: PROFILE_PATCH_SOURCE_ID,
+  accountStatusPatch: ACCOUNT_STATUS_PATCH_SOURCE_ID,
+  userPage: USER_PAGE_SOURCE_ID,
   health: HEALTH_SOURCE_ID,
   problem: PROBLEM_SOURCE_ID,
   sessionCreate: SESSION_CREATE_SOURCE_ID,
