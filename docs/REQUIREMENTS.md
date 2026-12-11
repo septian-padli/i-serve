@@ -143,6 +143,7 @@ Item count, assessment aspects, minimum score, retry limit, exhaustion behavior 
 | NFR-005 C | Minimize audio processing/storage lifetime; no permanent audio retention; verify temporary storage, logging and backups. |
 | NFR-006 P | Establish measurable latency, concurrency, accessibility, backup/restore and reliability targets after PoC/design; record evidence in test strategy. |
 | NFR-007 I+P | Maintain assessment traceability (I); define consistency/quality metrics and human-reviewed benchmarks with researcher (P). |
+| NFR-008 I | Public landing page meets Lighthouse mobile thresholds on a production build: Performance, Accessibility, Best Practices and SEO each > 90, with > 95 as the target. Verify with Lighthouse against `next start` and record the report, version and date as evidence. |
 
 ## 6. User Journeys
 

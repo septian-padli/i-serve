@@ -2,6 +2,15 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import {
+  BarChart3,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import type {
@@ -20,6 +29,7 @@ import {
   identityClient,
 } from '@/features/identity/api-client';
 import { m06Client } from '@/features/results/api-client';
+import { ACTIVITY_ICON } from '@/components/patterns/activity-badge';
 import {
   ConfirmDialog,
   DataTable,
@@ -36,6 +46,7 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert } from './shared';
 
@@ -59,8 +70,15 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
+  const [copiedSlug, setCopiedSlug] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!copiedSlug) return;
+    const timer = window.setTimeout(() => setCopiedSlug(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedSlug]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -152,6 +170,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     );
   }
 
+  const isStudent = user.role === 'student';
   const nextStatus = user.status === 'active' ? 'inactive' : 'active';
   const aggregate = stats?.status === 'ready' ? stats.aggregate : null;
   const totalSessions = Number(aggregate?.sourceSessionCount ?? 0);
@@ -164,35 +183,61 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         ?.sessionCount ?? 0,
     );
 
-  const studentStats: StatCardProps[] = [
+  const ConversationIcon = ACTIVITY_ICON.conversation;
+  const ActivityIcon = ACTIVITY_ICON.activity;
+  const VocabIcon = ACTIVITY_ICON.vocab_focus;
+
+  const summaryStats: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
       value: totalSessions,
+      icon: <BarChart3 className="size-4" />,
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
       value: scoredSessions,
-    },
-    {
-      label: 'AI Conversation',
-      value: countForActivity('conversation'),
       tone: 'primary',
-    },
-    {
-      label: 'AI Activity',
-      value: countForActivity('activity'),
-      tone: 'secondary',
-    },
-    {
-      label: 'Vocab Focus',
-      value: countForActivity('vocab_focus'),
-      tone: 'muted',
+      icon: <CheckCircle2 className="size-4 text-primary" />,
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
       value: Math.max(0, totalSessions - scoredSessions),
+      tone: 'muted',
+      icon: <Clock className="size-4" />,
     },
   ];
+
+  const activityStats: StatCardProps[] = [
+    {
+      label: 'AI Conversation',
+      value: countForActivity('conversation'),
+      tone: 'conversation',
+      icon: (
+        <ConversationIcon className="size-4 text-[var(--activity-conversation-ink)]" />
+      ),
+    },
+    {
+      label: 'AI Activity',
+      value: countForActivity('activity'),
+      tone: 'ai-activity',
+      icon: <ActivityIcon className="size-4 text-[var(--activity-ai-ink)]" />,
+    },
+    {
+      label: 'Vocab Focus',
+      value: countForActivity('vocab_focus'),
+      tone: 'vocab-focus',
+      icon: <VocabIcon className="size-4 text-[var(--activity-vocab-ink)]" />,
+    },
+  ];
+
+  const handleCopySlug = async () => {
+    try {
+      await navigator.clipboard?.writeText(user.slug);
+      setCopiedSlug(true);
+    } catch {
+      // Clipboard may be unavailable in restricted browser contexts.
+    }
+  };
 
   const historyColumns: DataTableColumn<LecturerResultSummary>[] = [
     {
@@ -399,59 +444,102 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           { label: user.name },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status={user.status} locale={locale} />}
+        actions={
+          isStudent ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={nextStatus === 'active' ? 'subtle' : 'outline'}
+              className={cn(
+                nextStatus === 'inactive' &&
+                  'border-destructive/30 text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground',
+              )}
+              disabled={togglePending}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {nextStatus === 'active' ? (
+                <UserCheck aria-hidden="true" />
+              ) : (
+                <UserX aria-hidden="true" />
+              )}
+              <span>
+                {nextStatus === 'active'
+                  ? copy.users.toggleActiveAction
+                  : copy.users.toggleInactiveAction}
+              </span>
+            </Button>
+          ) : (
+            <Badge variant="neutral">{copy.users.lecturerReadOnlyTag}</Badge>
+          )
+        }
       />
 
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <SectionCard title={copy.userDetail.profileTitle}>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
+      <SectionCard
+        title={copy.userDetail.profileTitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={isStudent ? 'outline' : 'secondary'}>
+              {isStudent ? copy.users.roleStudent : copy.users.roleLecturer}
+            </Badge>
+            <StatusBadge status={user.status} locale={locale} />
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0">
               <dt className="text-xs font-medium text-muted-foreground">
-                {copy.userDetail.roleLabel}
+                {copy.userDetail.slugLabel}
               </dt>
-              <dd className="mt-1">
-                <Badge variant="secondary">
-                  {user.role === 'student'
-                    ? locale === 'id'
-                      ? 'Mahasiswa'
-                      : 'Student'
-                    : locale === 'id'
-                      ? 'Dosen'
-                      : 'Lecturer'}
-                </Badge>
+              <dd className="mt-1 flex items-center gap-1">
+                <code
+                  className="min-w-0 truncate font-mono text-xs text-foreground"
+                  title={user.slug}
+                >
+                  {user.slug}
+                </code>
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  label={
+                    copiedSlug
+                      ? copy.userDetail.copiedSlugFeedback
+                      : copy.userDetail.copySlugAction
+                  }
+                  icon={
+                    copiedSlug ? (
+                      <Check className="text-success" aria-hidden="true" />
+                    ) : (
+                      <Copy aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => void handleCopySlug()}
+                />
               </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.userDetail.statusLabel}
-              </dt>
-              <dd className="mt-1">
-                <StatusBadge status={user.status} locale={locale} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.userDetail.emailLabel}
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">{user.email}</dd>
             </div>
             <div>
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.userDetail.localeLabel}
               </dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {user.preferredLocale
-                  ? user.preferredLocale.toUpperCase()
-                  : copy.common.notSet}
+              <dd className="mt-1.5 text-sm text-foreground">
+                {user.preferredLocale ? (
+                  <Badge variant="outline" size="sm">
+                    {user.preferredLocale.toUpperCase()}
+                  </Badge>
+                ) : (
+                  <span className="text-sm text-muted-foreground">
+                    {copy.common.notSet}
+                  </span>
+                )}
               </dd>
             </div>
             <div>
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.userDetail.createdLabel}
               </dt>
-              <dd className="mt-1 text-xs text-muted-foreground">
+              <dd className="mt-1.5 text-sm text-foreground">
                 {formatUtcTimestamp(user.createdAt, locale)}
               </dd>
             </div>
@@ -459,52 +547,59 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               <dt className="text-xs font-medium text-muted-foreground">
                 {copy.userDetail.updatedLabel}
               </dt>
-              <dd className="mt-1 text-xs text-muted-foreground">
+              <dd className="mt-1.5 text-sm text-foreground">
                 {formatUtcTimestamp(user.updatedAt, locale)}
               </dd>
             </div>
           </dl>
-        </SectionCard>
 
-        <SectionCard
-          title={copy.userDetail.statusActionTitle}
-          description={copy.userDetail.statusStudentDescription}
-        >
-          {user.role === 'student' ? (
-            <Button
-              type="button"
-              variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
-              disabled={togglePending}
-              onClick={() => setConfirmOpen(true)}
-            >
-              {nextStatus === 'active'
-                ? copy.users.toggleActiveAction
-                : copy.users.toggleInactiveAction}
-            </Button>
-          ) : (
+          {!isStudent ? (
             <Alert variant="info">
               {copy.userDetail.statusLecturerBlockedNote}
             </Alert>
-          )}
-        </SectionCard>
-      </div>
+          ) : null}
+        </div>
+      </SectionCard>
 
-      {user.role === 'student' ? (
+      {isStudent ? (
         <>
           <SectionCard
             title={copy.userDetail.statsTitle}
             description={copy.userDetail.statsDescription}
           >
-            <MetricGrid
-              items={studentStats}
-              columns={6}
-              ariaLabel={copy.userDetail.statsTitle}
-            />
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {copy.userDetail.statsSummaryLabel}
+                </p>
+                <MetricGrid
+                  items={summaryStats}
+                  columns={3}
+                  ariaLabel={copy.userDetail.statsSummaryLabel}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {copy.userDetail.statsActivityLabel}
+                </p>
+                <MetricGrid
+                  items={activityStats}
+                  columns={3}
+                  ariaLabel={copy.userDetail.statsActivityLabel}
+                />
+              </div>
+            </div>
           </SectionCard>
 
           <SectionCard
             title={copy.userDetail.historyTitle}
             description={copy.userDetail.historyDescription}
+            badge={
+              sessions.length > 0 ? (
+                <Badge variant="neutral">{sessions.length}</Badge>
+              ) : undefined
+            }
           >
             <DataTable
               columns={historyColumns}
@@ -518,6 +613,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
                 <EmptyState
                   title={copy.userDetail.historyEmptyTitle}
                   description={copy.userDetail.historyEmptyDescription}
+                  className="items-center border-dashed bg-background/50 py-10 text-center shadow-none"
                 />
               }
             />

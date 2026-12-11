@@ -196,8 +196,13 @@ export function BannerImageField({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
-        <Label htmlFor={`${id}-dropzone-input`}>{copy.label}</Label>
+      <div className="space-y-0.5">
+        <Label
+          htmlFor={`${id}-dropzone-input`}
+          className="text-base font-semibold leading-snug"
+        >
+          {copy.label}
+        </Label>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {copy.helperText}
         </p>

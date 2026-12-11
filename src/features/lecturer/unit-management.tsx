@@ -23,10 +23,11 @@ import {
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 function unitDisplayContent(unit: UnitManagementDto) {
   return (
@@ -40,25 +41,64 @@ function unitDisplayContent(unit: UnitManagementDto) {
   );
 }
 
+function hasUnpublishedDraft(unit: UnitManagementDto): boolean {
+  return unit.status === 'published' && unit.draft !== null;
+}
+
+function renderMetricCount(count: number) {
+  return (
+    <span
+      className={
+        count > 0 ? 'font-medium text-foreground' : 'text-muted-foreground'
+      }
+    >
+      {count}
+    </span>
+  );
+}
+
 export function UnitManagement() {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
   const sessions = useSessions();
 
   const [search, setSearch] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<
     'all' | 'draft' | 'published'
   >('all');
   const [page, setPage] = React.useState(1);
-  const [viewState, setViewState] = React.useState<
-    'ready' | 'loading' | 'error'
-  >('loading');
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
+  const [loadedKey, setLoadedKey] = React.useState('');
   const [units, setUnits] = React.useState<UnitManagementDto[]>([]);
   const [totalItems, setTotalItems] = React.useState(0);
   const [scenarioCounts, setScenarioCounts] = React.useState<
     Record<string, number>
   >({});
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    if (!value.trim()) {
+      setDebouncedSearch('');
+      setPage(1);
+    }
+  };
+
+  React.useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const queryKey = `${page}:${statusFilter}:${debouncedSearch}:${reloadNonce}`;
+  const effectiveViewState: 'loading' | 'ready' | 'error' =
+    loadedKey !== queryKey ? 'loading' : viewState;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -71,7 +111,7 @@ export function UnitManagement() {
           sort: 'updatedAt',
           direction: 'desc',
           status: statusFilter === 'all' ? undefined : statusFilter,
-          search: search.trim() || undefined,
+          search: debouncedSearch || undefined,
         });
         const counts = await Promise.all(
           res.items.map(async (u) => {
@@ -91,9 +131,11 @@ export function UnitManagement() {
         setTotalItems(Number(res.pagination.total));
         setScenarioCounts(Object.fromEntries(counts));
         setViewState('ready');
+        setLoadedKey(queryKey);
       } catch {
         if (cancelled) return;
         setViewState('error');
+        setLoadedKey(queryKey);
       }
     }
 
@@ -101,7 +143,7 @@ export function UnitManagement() {
     return () => {
       cancelled = true;
     };
-  }, [page, search, statusFilter, reloadNonce]);
+  }, [page, statusFilter, debouncedSearch, reloadNonce, queryKey]);
 
   const sessionCountByUnit = React.useMemo(() => {
     const map = new Map<string, number>();
@@ -116,9 +158,27 @@ export function UnitManagement() {
 
   const resetFilters = () => {
     setSearch('');
+    setDebouncedSearch('');
     setStatusFilter('all');
     setPage(1);
   };
+
+  const renderUnitStatus = React.useCallback(
+    (unit: UnitManagementDto) => {
+      if (!hasUnpublishedDraft(unit)) {
+        return <StatusBadge status={unit.status} locale={locale} />;
+      }
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={unit.status} locale={locale} />
+          <Badge variant="warning" size="sm">
+            {copy.learning.draftChangesBadge}
+          </Badge>
+        </div>
+      );
+    },
+    [copy.learning.draftChangesBadge, locale],
+  );
 
   const columns = React.useMemo<DataTableColumn<UnitManagementDto>[]>(
     () => [
@@ -129,16 +189,26 @@ export function UnitManagement() {
         cell: (unit) => {
           const content = unitDisplayContent(unit);
           return (
-            <div className="space-y-1">
-              <Link
-                href={localeHref(`/admin/learning/${unit.slug}`, locale)}
-                className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
-              >
-                {content.title}
-              </Link>
-              <p className="text-xs text-muted-foreground">{unit.slug}</p>
+            <div className="min-w-0">
+              <div className="space-y-0.5">
+                <Link
+                  href={localeHref(`/admin/learning/${unit.slug}`, locale)}
+                  className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
+                >
+                  {content.title}
+                </Link>
+                <p
+                  className="max-w-[32ch] truncate font-mono text-[11px] text-muted-foreground/80"
+                  title={unit.slug}
+                >
+                  {unit.slug}
+                </p>
+              </div>
               {content.summary ? (
-                <p className="line-clamp-2 max-w-md text-xs leading-relaxed text-muted-foreground">
+                <p
+                  className="mt-1 line-clamp-1 max-w-sm text-xs text-muted-foreground"
+                  title={content.summary}
+                >
                   {content.summary}
                 </p>
               ) : null}
@@ -149,25 +219,28 @@ export function UnitManagement() {
       {
         id: 'status',
         header: copy.learning.columns.status,
-        cell: (unit) => <StatusBadge status={unit.status} locale={locale} />,
+        cell: (unit) => renderUnitStatus(unit),
       },
       {
         id: 'scenarios',
         header: copy.learning.columns.scenarios,
         align: 'right',
-        cell: (unit) => scenarioCounts[unit.slug] ?? 0,
+        cell: (unit) => renderMetricCount(scenarioCounts[unit.slug] ?? 0),
       },
       {
         id: 'sessions',
         header: copy.learning.columns.sessions,
         align: 'right',
-        cell: (unit) => sessionCountByUnit.get(unit.slug) ?? 0,
+        cell: (unit) =>
+          renderMetricCount(sessionCountByUnit.get(unit.slug) ?? 0),
       },
       {
         id: 'updatedAt',
         header: copy.learning.columns.updatedAt,
+        headerClassName: 'whitespace-nowrap',
+        cellClassName: 'whitespace-nowrap',
         cell: (unit) => (
-          <span className="text-xs text-muted-foreground">
+          <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
             {formatUtcTimestamp(unit.updatedAt, locale)}
           </span>
         ),
@@ -185,7 +258,13 @@ export function UnitManagement() {
         ),
       },
     ],
-    [copy.learning, locale, scenarioCounts, sessionCountByUnit],
+    [
+      copy.learning,
+      locale,
+      renderUnitStatus,
+      scenarioCounts,
+      sessionCountByUnit,
+    ],
   );
 
   const hasActiveFilters = search.trim().length > 0 || statusFilter !== 'all';
@@ -197,26 +276,27 @@ export function UnitManagement() {
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-0.5">
             <Link
               href={localeHref(`/admin/learning/${unit.slug}`, locale)}
               className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {content.title}
             </Link>
-            <p className="break-words text-xs text-muted-foreground">
+            <p
+              className="break-words font-mono text-[11px] text-muted-foreground/80"
+              title={unit.slug}
+            >
               {unit.slug}
             </p>
           </div>
-          <StatusBadge
-            status={unit.status}
-            locale={locale}
-            className="shrink-0"
-          />
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {renderUnitStatus(unit)}
+          </div>
         </div>
 
         {content.summary ? (
-          <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
             {content.summary}
           </p>
         ) : null}
@@ -226,7 +306,12 @@ export function UnitManagement() {
             <dt className="text-xs font-medium text-muted-foreground">
               {copy.learning.columns.scenarios}
             </dt>
-            <dd className="text-sm font-semibold tabular-nums text-foreground">
+            <dd
+              className={cn(
+                'text-sm font-semibold tabular-nums',
+                scenarioCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
               {scenarioCount}
             </dd>
           </div>
@@ -234,7 +319,12 @@ export function UnitManagement() {
             <dt className="text-xs font-medium text-muted-foreground">
               {copy.learning.columns.sessions}
             </dt>
-            <dd className="text-sm font-semibold tabular-nums text-foreground">
+            <dd
+              className={cn(
+                'text-sm font-semibold tabular-nums',
+                sessionCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
               {sessionCount}
             </dd>
           </div>
@@ -242,7 +332,7 @@ export function UnitManagement() {
             <dt className="text-xs font-medium text-muted-foreground">
               {copy.learning.columns.updatedAt}
             </dt>
-            <dd className="text-sm text-muted-foreground">
+            <dd className="text-sm tabular-nums text-muted-foreground">
               {formatUtcTimestamp(unit.updatedAt, locale)}
             </dd>
           </div>
@@ -268,7 +358,7 @@ export function UnitManagement() {
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <Button asChild>
+          <Button asChild size="sm">
             <Link href={localeHref('/admin/learning/create', locale)}>
               <Plus className="size-4" aria-hidden="true" />
               <span>{copy.learning.createUnitCta}</span>
@@ -277,47 +367,55 @@ export function UnitManagement() {
         }
       />
 
-      <FilterBar
-        locale={locale}
-        search={{
-          value: search,
-          onChange: (value) => {
-            setSearch(value);
-            setPage(1);
-          },
-          placeholder: copy.learning.searchPlaceholder,
-        }}
-        filters={[
-          {
-            id: 'unit-status',
-            label: copy.learning.statusFilterLabel,
-            value: statusFilter,
-            options: [
-              { value: 'all', label: copy.learning.allStatuses },
-              {
-                value: 'published',
-                label: locale === 'id' ? 'Terbit' : 'Published',
-              },
-              { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
-            ],
-            onChange: (value) => {
-              setStatusFilter(value as 'all' | 'draft' | 'published');
-              setPage(1);
-            },
-          },
-        ]}
-        hasActiveFilters={hasActiveFilters}
-        onReset={resetFilters}
-      />
-
-      <SectionCard title={copy.learning.tableCaption}>
+      <SectionCard
+        title={copy.learning.tableCaption}
+        description={copy.learning.tableDescription}
+        badge={
+          effectiveViewState === 'ready' ? (
+            <Badge variant="neutral">
+              {copy.learning.unitCountLabel(totalItems)}
+            </Badge>
+          ) : undefined
+        }
+      >
         <div className="space-y-4">
+          <FilterBar
+            locale={locale}
+            className="border-border/70 bg-background/60 p-3.5"
+            search={{
+              value: search,
+              onChange: handleSearchChange,
+              placeholder: copy.learning.searchPlaceholder,
+            }}
+            filters={[
+              {
+                id: 'unit-status',
+                label: copy.learning.statusFilterLabel,
+                value: statusFilter,
+                options: [
+                  { value: 'all', label: copy.learning.allStatuses },
+                  {
+                    value: 'published',
+                    label: locale === 'id' ? 'Terbit' : 'Published',
+                  },
+                  { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
+                ],
+                onChange: (value) => {
+                  setStatusFilter(value as 'all' | 'draft' | 'published');
+                  setPage(1);
+                },
+              },
+            ]}
+            hasActiveFilters={hasActiveFilters}
+            onReset={resetFilters}
+          />
+
           <DataTable
             columns={columns}
             rows={units}
             getRowKey={(unit) => unit.slug}
             caption={copy.learning.tableCaption}
-            state={viewState}
+            state={effectiveViewState}
             mobileLayout="cards"
             mobileRender={renderUnitCard}
             locale={locale}
@@ -326,10 +424,7 @@ export function UnitManagement() {
               <ErrorState
                 title={copy.learning.errorTitle}
                 description={copy.learning.errorDescription}
-                onRetry={() => {
-                  setViewState('loading');
-                  setReloadNonce((n) => n + 1);
-                }}
+                onRetry={() => setReloadNonce((n) => n + 1)}
                 retryLabel={locale === 'id' ? 'Coba lagi' : 'Try again'}
               />
             }
@@ -366,7 +461,9 @@ export function UnitManagement() {
             }
           />
 
-          {viewState === 'ready' && totalItems > 0 ? (
+          {effectiveViewState === 'ready' &&
+          totalItems > 0 &&
+          totalPages > 1 ? (
             <Pagination
               mode="offset"
               page={safePage}

@@ -6,10 +6,11 @@ import {
   type PixelCrop,
 } from 'react-image-crop';
 import { getStudentDashboardCopy } from '@/features/dashboard/student-dashboard-copy';
-import type {
-  BannerImageDraft,
-  StudentBannerDraft,
-  StudentBannerSlide,
+import {
+  normalizeBannerCustomHref,
+  type BannerImageDraft,
+  type StudentBannerDraft,
+  type StudentBannerSlide,
 } from '@/features/dashboard/types';
 import type { UiLocale } from '@/lib/ui/types';
 
@@ -40,23 +41,34 @@ export function createInitialBannerDrafts(): StudentBannerDraft[] {
         }
       : undefined;
 
+    const initialRoute =
+      enSlide.action?.kind === 'route' ? enSlide.action.route : '/app/learning';
+    const initialCustomHref =
+      enSlide.action?.kind === 'custom' ? enSlide.action.href : '';
+
     return {
       id: enSlide.id || `banner-${index + 1}`,
       isActive: true,
       tone: enSlide.tone,
       actionEnabled: Boolean(enSlide.action),
-      actionRoute: enSlide.action?.route ?? '/app/learning',
+      actionKind: enSlide.action?.kind ?? 'route',
+      actionRoute: initialRoute,
+      actionCustomHref: initialCustomHref,
+      actionOpenInNewTab:
+        enSlide.action?.kind === 'custom'
+          ? Boolean(enSlide.action.openInNewTab)
+          : true,
       image: imageDraft,
       locales: {
         en: {
-          badgeLabel: enSlide.badgeLabel,
+          badgeLabel: enSlide.badgeLabel ?? '',
           title: enSlide.title,
           description: enSlide.description,
           actionLabel: enSlide.action?.label ?? 'Open learning catalog',
           imageAlt: enSlide.image?.alt ?? '',
         },
         id: {
-          badgeLabel: idSlide.badgeLabel,
+          badgeLabel: idSlide.badgeLabel ?? '',
           title: idSlide.title,
           description: idSlide.description,
           actionLabel: idSlide.action?.label ?? 'Buka katalog pembelajaran',
@@ -79,13 +91,16 @@ export function createEmptyBannerDraft(
     isActive: true,
     tone: 'fuchsia',
     actionEnabled: true,
+    actionKind: 'route',
     actionRoute: '/app/learning',
+    actionCustomHref: '',
+    actionOpenInNewTab: true,
     locales: {
       en: {
         badgeLabel: 'Featured',
         title: `New banner #${orderNumber}`,
         description:
-          'Add a short English summary to guide students toward this learning highlight.',
+          'Add a short summary to guide students to this learning highlight.',
         actionLabel: 'Open learning catalog',
         imageAlt: '',
       },
@@ -93,7 +108,7 @@ export function createEmptyBannerDraft(
         badgeLabel: 'Sorotan',
         title: `Banner baru #${orderNumber}`,
         description:
-          'Tambahkan ringkasan singkat berbahasa Indonesia untuk menuntun mahasiswa.',
+          'Tambahkan ringkasan singkat untuk mengarahkan mahasiswa ke materi ini.',
         actionLabel: 'Buka katalog pembelajaran',
         imageAlt: '',
       },
@@ -131,8 +146,13 @@ export function toStudentBannerSlide(
 ): StudentBannerSlide {
   const localized = draft.locales[locale];
   const fallback = draft.locales[locale === 'en' ? 'id' : 'en'];
+  const hasLocalizedCopy = Boolean(
+    localized.title.trim() || localized.description.trim(),
+  );
 
-  const badgeLabel = localized.badgeLabel.trim() || fallback.badgeLabel.trim();
+  const badgeLabel = hasLocalizedCopy
+    ? localized.badgeLabel.trim()
+    : localized.badgeLabel.trim() || fallback.badgeLabel.trim();
   const title = localized.title.trim() || fallback.title.trim();
   const description =
     localized.description.trim() || fallback.description.trim();
@@ -140,20 +160,37 @@ export function toStudentBannerSlide(
     localized.actionLabel.trim() || fallback.actionLabel.trim();
   const imageAlt = localized.imageAlt.trim() || fallback.imageAlt.trim();
 
+  const resolvedAction = (() => {
+    if (!draft.actionEnabled || !actionLabel) {
+      return undefined;
+    }
+    if (draft.actionKind === 'custom') {
+      const safeHref = normalizeBannerCustomHref(draft.actionCustomHref);
+      if (!safeHref) {
+        return undefined;
+      }
+      return {
+        kind: 'custom' as const,
+        label: actionLabel,
+        href: safeHref,
+        openInNewTab: draft.actionOpenInNewTab,
+      };
+    }
+    return {
+      kind: 'route' as const,
+      label: actionLabel,
+      route: draft.actionRoute,
+    };
+  })();
+
   return {
     id: draft.id,
     tone: draft.tone,
-    badgeLabel: badgeLabel || (locale === 'id' ? 'Sorotan' : 'Featured'),
+    badgeLabel: badgeLabel || undefined,
     title:
       title || (locale === 'id' ? 'Banner tanpa judul' : 'Untitled banner'),
     description,
-    action:
-      draft.actionEnabled && actionLabel
-        ? {
-            label: actionLabel,
-            route: draft.actionRoute,
-          }
-        : undefined,
+    action: resolvedAction,
     image: draft.image
       ? {
           src: draft.image.src,

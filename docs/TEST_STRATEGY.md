@@ -172,7 +172,7 @@ Each gate has a distinct owner and scope. Evidence from an earlier gate does not
 - Do not release with unresolved critical security, data-integrity or assessment-correctness issues. Record lower-risk deferrals with impact and explicit approval.
 - Deployment rollback and restore procedures belong to DEPLOYMENT.md. No arbitrary coverage target, SLA, response-time or defect-count threshold is established here.
 
-Landing-specific evidence: `e2e/bundle-boundary.spec.ts` keeps landing motion/shader markers out of Student and Lecturer chunks and verifies the shared display font is requested only where the display role is used. `e2e/landing.spec.ts` covers EN/ID copy, keyboard previews, motion pause, reverse-scroll environment restoration, reduced-motion/WebGL fallback and reflow. Visual acceptance and performance remain human-reviewed evidence, not automated pass criteria.
+Landing-specific evidence: `e2e/bundle-boundary.spec.ts` keeps landing motion/shader markers out of Student and Lecturer chunks and verifies the shared display font is requested only where the display role is used. `e2e/landing.spec.ts` covers EN/ID copy, keyboard previews, motion pause, reverse-scroll environment restoration, reduced-motion/WebGL fallback and reflow. Visual acceptance remains human-reviewed evidence. Landing performance is a pass criterion per NFR-008: Lighthouse mobile (production build) reports Performance, Accessibility, Best Practices and SEO each > 90, with > 95 as the target; attach the report, version and date to verification evidence.
 
 ## 10. PoC, Compatibility and Academic Gates
 

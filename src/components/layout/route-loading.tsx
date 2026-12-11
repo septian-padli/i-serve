@@ -8,7 +8,7 @@ import { resolveLocale } from '@/features/application/locale';
 import { DEFAULT_UI_LOCALE, getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 
-export default function Loading() {
+export default function RouteLoading() {
   return (
     <Suspense fallback={<LoadingContent locale={DEFAULT_UI_LOCALE} />}>
       <LoadingWithLocale />

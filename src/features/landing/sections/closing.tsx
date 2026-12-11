@@ -37,7 +37,7 @@ export function ClosingSection({
     >
       <div className="landing-wrap relative z-10">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
-          <div>
+          <div data-reveal>
             <h2
               id="scene-closing-title"
               className="landing-display landing-closing__title mt-5"
@@ -83,9 +83,17 @@ export function ClosingSection({
           </div>
         </div>
 
-        <div className="landing-closing__facts">
+        <div
+          className="landing-closing__facts"
+          data-reveal-group
+          data-reveal-stagger="0.12"
+        >
           {facts.map((fact) => (
-            <div key={fact.title} className="landing-closing__fact">
+            <div
+              key={fact.title}
+              className="landing-closing__fact"
+              data-reveal-item
+            >
               <h3>{fact.title}</h3>
               <p>{fact.body}</p>
             </div>

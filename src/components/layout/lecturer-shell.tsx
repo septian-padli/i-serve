@@ -95,7 +95,6 @@ export function LecturerShell({
           <BrandMark
             href="/admin"
             codename={copy.brand.codename}
-            subtitle={copy.roles.lecturer}
             compact={collapsed}
           />
           {!collapsed ? (
@@ -146,18 +145,15 @@ export function LecturerShell({
         {identity || onSignOut ? (
           <div className="border-t border-border p-3">
             {!collapsed && identity ? (
-              <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {identity.displayName}
+              <div className="mb-2.5 min-w-0 px-1">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {identity.displayName}
+                </p>
+                {identity.email ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {identity.email}
                   </p>
-                  {identity.email ? (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {identity.email}
-                    </p>
-                  ) : null}
-                </div>
-                <Badge variant="secondary">{copy.roles[identity.role]}</Badge>
+                ) : null}
               </div>
             ) : null}
             {onSignOut ? (
@@ -200,18 +196,15 @@ export function LecturerShell({
         {identity || onSignOut ? (
           <div className="mt-6 border-t border-border pt-4">
             {identity ? (
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {identity.displayName}
+              <div className="mb-3 min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {identity.displayName}
+                </p>
+                {identity.email ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {identity.email}
                   </p>
-                  {identity.email ? (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {identity.email}
-                    </p>
-                  ) : null}
-                </div>
-                <Badge variant="secondary">{copy.roles[identity.role]}</Badge>
+                ) : null}
               </div>
             ) : null}
             {onSignOut ? (
