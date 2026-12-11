@@ -73,7 +73,9 @@ export function ForgotPasswordForm({
     >
       <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>{copy.forgot.title}</Heading>
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>
+            {copy.forgot.title}
+          </Heading>
         ) : (
           <CardTitle className={HEADING_CLASS_NAME}>
             {copy.forgot.title}

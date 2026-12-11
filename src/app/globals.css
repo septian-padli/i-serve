@@ -142,11 +142,7 @@
     var(--brand-fuchsia) 24%,
     transparent
   );
-  --brand-cobalt-line: color-mix(
-    in srgb,
-    var(--brand-cobalt) 24%,
-    transparent
-  );
+  --brand-cobalt-line: color-mix(in srgb, var(--brand-cobalt) 24%, transparent);
 
   color-scheme: light;
 

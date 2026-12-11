@@ -177,7 +177,10 @@ test.describe.serial('review remediation regressions', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsLecturer(page);
-    await page.goto('/admin/users/usr-demo-student');
+    const meRes = await page.request.get('/api/v1/me');
+    expect(meRes.ok()).toBe(true);
+    const me = (await meRes.json()) as { slug: string };
+    await page.goto(`/admin/users/${me.slug}`);
     await minimumTargetBox(
       page
         .getByRole('navigation', { name: 'Lecturer routes' })
@@ -217,10 +220,11 @@ test.describe.serial('review remediation regressions', () => {
       'Unit row action link',
     );
     await page.goto('/admin/users');
-    await minimumTargetBox(
-      page.getByRole('link', { name: 'Alya Putri', exact: true }).first(),
-      'User row link',
-    );
+    const firstUserLink = page
+      .locator('main table tbody tr td a, main article a')
+      .first();
+    await expect(firstUserLink).toBeVisible();
+    await minimumTargetBox(firstUserLink, 'User row link');
     await page.goto('/admin/results');
     await minimumTargetBox(
       page.getByRole('link', { name: 'Alya Putri', exact: true }).first(),

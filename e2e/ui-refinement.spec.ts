@@ -111,21 +111,11 @@ test.describe.serial('UI refinement contracts', () => {
     ).toHaveCount(1);
   });
 
-  test('Settings preview accepts a valid display name without saving it in EN and ID', async ({
+  test('Settings persists display name and language preference in EN and ID', async ({
     page,
   }) => {
     await ensureStudent(page);
     await page.goto('/app/settings');
-    const writes: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'GET') {
-        return;
-      }
-      const { pathname } = new URL(request.url());
-      if (pathname.startsWith('/api/')) {
-        writes.push(`${request.method()} ${pathname}`);
-      }
-    });
 
     const liveName = page.locator('dl dd').first();
     await expect(liveName).toHaveText(STUDENT_NAME);
@@ -133,46 +123,38 @@ test.describe.serial('UI refinement contracts', () => {
       name: DISPLAY_NAME_FIELD,
     });
     await expect(displayName).toHaveValue(STUDENT_NAME);
-    await displayName.fill('QA Preview Name');
-    await page
-      .getByRole('button', { name: 'Preview changes', exact: true })
-      .click();
-    await expect(page.getByText('Preview only', { exact: true })).toBeVisible();
+    await displayName.fill('QA Updated Name');
+    await page.getByRole('button', { name: 'Save name', exact: true }).click();
     await expect(
-      page.getByText(
-        'Your display name was not saved. The live profile is unchanged.',
-        { exact: true },
-      ),
+      page.getByText('Display name updated.', { exact: true }),
     ).toBeVisible();
-    await expect(liveName).toHaveText(STUDENT_NAME);
-    await expect(displayName).toHaveValue('QA Preview Name');
+    await expect(liveName).toHaveText('QA Updated Name');
+    await expect(displayName).toHaveValue('QA Updated Name');
 
     await page
-      .getByRole('link', { name: 'Bahasa Indonesia (ID)', exact: true })
+      .getByRole('button', { name: 'Bahasa Indonesia (ID)', exact: true })
       .click();
     await expect(page).toHaveURL(/\/app\/settings\?locale=id$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     const localizedName = page.locator('dl dd').first();
-    await expect(localizedName).toHaveText(STUDENT_NAME);
+    await expect(localizedName).toHaveText('QA Updated Name');
     const localizedField = page.getByRole('textbox', {
       name: DISPLAY_NAME_FIELD,
     });
-    await localizedField.fill('QA Pratinjau');
+    await localizedField.fill(STUDENT_NAME);
     await page
-      .getByRole('button', { name: 'Pratinjau perubahan', exact: true })
+      .getByRole('button', { name: 'Simpan nama', exact: true })
       .click();
     await expect(
-      page.getByText('Hanya pratinjau', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Nama tampilan tidak disimpan. Profil aktif tidak berubah.',
-        { exact: true },
-      ),
+      page.getByText('Nama tampilan diperbarui.', { exact: true }),
     ).toBeVisible();
     await expect(localizedName).toHaveText(STUDENT_NAME);
-    await expect(localizedField).toHaveValue('QA Pratinjau');
-    expect(writes).toEqual([]);
+
+    await page
+      .getByRole('button', { name: 'English (EN)', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/app\/settings\?locale=en$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
   test('Practice finish and exit dialogs focus Cancel and Enter does not finish', async ({

@@ -42,7 +42,11 @@ export function PracticeUnavailableState({
       onExit={() => router.push(backHref)}
       exitLabel={backLabel}
     >
-      <Heading as="h1" role="page" className="text-2xl font-bold tracking-tight sm:text-3xl">
+      <Heading
+        as="h1"
+        role="page"
+        className="text-2xl font-bold tracking-tight sm:text-3xl"
+      >
         {title}
       </Heading>
       <EmptyState

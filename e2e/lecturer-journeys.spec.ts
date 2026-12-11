@@ -326,10 +326,10 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Save profile' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     await expect(
       page.getByRole('button', { name: 'Update password' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
   });
 
   test('invalid Lecturer slugs render honest not-found states', async ({
