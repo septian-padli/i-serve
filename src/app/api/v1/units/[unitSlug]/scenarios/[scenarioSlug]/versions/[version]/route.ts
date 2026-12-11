@@ -14,7 +14,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(
   request: Request,
   context: {
-    params: Promise<{ unitSlug: string; scenarioSlug: string; version: string }>;
+    params: Promise<{
+      unitSlug: string;
+      scenarioSlug: string;
+      version: string;
+    }>;
   },
 ): Promise<Response> {
   const authResult = await requireLecturerIdentity(request);
