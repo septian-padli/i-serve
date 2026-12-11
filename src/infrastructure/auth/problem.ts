@@ -5,7 +5,7 @@ import {
 } from '../../contracts/dto';
 
 export type ProblemStatus =
-  400 | 401 | 403 | 404 | 405 | 409 | 412 | 422 | 428 | 429 | 500 | 503;
+  400 | 401 | 403 | 404 | 405 | 409 | 412 | 413 | 422 | 428 | 429 | 500 | 503;
 
 const TITLES: Record<ProblemStatus, string> = {
   400: 'Bad Request',
@@ -15,6 +15,7 @@ const TITLES: Record<ProblemStatus, string> = {
   405: 'Method Not Allowed',
   409: 'Conflict',
   412: 'Precondition Failed',
+  413: 'Content Too Large',
   422: 'Unprocessable Content',
   428: 'Precondition Required',
   429: 'Too Many Requests',
