@@ -42,10 +42,12 @@ export function RolesSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
 }) {
   return (
     <section
@@ -73,10 +75,17 @@ export function RolesSection({
             variant="student"
             role={copy.roles.student}
             cta={
-              <MagneticLink href={registerHref} className="w-full sm:w-auto">
-                {copy.roles.student.ctaLabel}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
+              dashboardHref ? (
+                <MagneticLink href={dashboardHref} className="w-full sm:w-auto">
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <MagneticLink href={registerHref} className="w-full sm:w-auto">
+                  {copy.roles.student.ctaLabel}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              )
             }
           />
 
@@ -84,14 +93,25 @@ export function RolesSection({
             variant="lecturer"
             role={copy.roles.lecturer}
             cta={
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto"
-              >
-                <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>
-              </Button>
+              dashboardHref ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                >
+                  <Link href={dashboardHref}>{copy.nav.dashboardCta}</Link>
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                >
+                  <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>
+                </Button>
+              )
             }
           />
         </div>

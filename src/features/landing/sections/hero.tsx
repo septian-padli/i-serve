@@ -10,10 +10,12 @@ export function HeroSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
 }) {
   return (
     <section
@@ -70,13 +72,22 @@ export function HeroSection({
             </p>
 
             <div className="landing-hero__actions" data-hero-reveal>
-              <MagneticLink href={registerHref}>
-                {copy.hero.primaryCta}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
-              <Button asChild variant="outline" size="lg">
-                <Link href={loginHref}>{copy.hero.secondaryCta}</Link>
-              </Button>
+              {dashboardHref ? (
+                <MagneticLink href={dashboardHref}>
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <>
+                  <MagneticLink href={registerHref}>
+                    {copy.hero.primaryCta}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </MagneticLink>
+                  <Button asChild variant="outline" size="lg">
+                    <Link href={loginHref}>{copy.hero.secondaryCta}</Link>
+                  </Button>
+                </>
+              )}
             </div>
 
             <div className="landing-hero__notes" data-hero-reveal>

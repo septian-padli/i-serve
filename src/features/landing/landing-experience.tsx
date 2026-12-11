@@ -32,6 +32,7 @@ export interface LandingExperienceProps {
   registerHref: string;
   enHref: string;
   idHref: string;
+  dashboardHref?: string | null;
   className?: string;
 }
 
@@ -57,6 +58,7 @@ export function LandingExperience({
   registerHref,
   enHref,
   idHref,
+  dashboardHref = null,
   className,
 }: LandingExperienceProps) {
   const copy = getLandingCopy(locale);
@@ -205,6 +207,7 @@ export function LandingExperience({
         scenePathname={scenePathname}
         loginHref={loginHref}
         registerHref={registerHref}
+        dashboardHref={dashboardHref}
         idHref={idHref}
         enHref={enHref}
         onLocaleChange={(next) => router.push(next === 'id' ? idHref : enHref)}
@@ -218,6 +221,7 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
         />
         <EnterSection
           copy={copy}
@@ -238,11 +242,13 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
         />
         <ClosingSection
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
           isPaused={false}
           reducedMotion={reducedMotion}
         />

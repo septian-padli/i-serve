@@ -11,12 +11,14 @@ export function ClosingSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
   isPaused,
   reducedMotion,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
   isPaused: boolean;
   reducedMotion: boolean;
 }) {
@@ -44,18 +46,27 @@ export function ClosingSection({
             </h2>
             <p className="landing-lead mt-6">{copy.closing.lead}</p>
             <div className="landing-closing__actions">
-              <MagneticLink href={registerHref}>
-                {copy.closing.primaryCta}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="text-[var(--night-ink)]"
-              >
-                <Link href={loginHref}>{copy.closing.secondaryCta}</Link>
-              </Button>
+              {dashboardHref ? (
+                <MagneticLink href={dashboardHref}>
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <>
+                  <MagneticLink href={registerHref}>
+                    {copy.closing.primaryCta}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </MagneticLink>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                    className="text-[var(--night-ink)]"
+                  >
+                    <Link href={loginHref}>{copy.closing.secondaryCta}</Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 

@@ -21,6 +21,7 @@ export interface LandingHeaderProps {
   scenePathname: string;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
   idHref: string;
   enHref: string;
   onLocaleChange: (nextLocale: UiLocale) => void;
@@ -37,6 +38,7 @@ export function LandingHeader({
   scenePathname,
   loginHref,
   registerHref,
+  dashboardHref = null,
   idHref,
   enHref,
   onLocaleChange,
@@ -75,16 +77,26 @@ export function LandingHeader({
               onLocaleChange={onLocaleChange}
             />
           </div>
-          <span className="hidden md:block">
-            <Button asChild variant="outline" size="sm">
-              <Link href={loginHref}>{uiCopy.actions.signIn}</Link>
-            </Button>
-          </span>
-          <span className="hidden sm:block">
-            <Button asChild variant="default" size="sm">
-              <Link href={registerHref}>{uiCopy.actions.register}</Link>
-            </Button>
-          </span>
+          {dashboardHref ? (
+            <span>
+              <Button asChild variant="default" size="sm">
+                <Link href={dashboardHref}>{copy.nav.dashboardCta}</Link>
+              </Button>
+            </span>
+          ) : (
+            <>
+              <span className="hidden md:block">
+                <Button asChild variant="outline" size="sm">
+                  <Link href={loginHref}>{uiCopy.actions.signIn}</Link>
+                </Button>
+              </span>
+              <span className="hidden sm:block">
+                <Button asChild variant="default" size="sm">
+                  <Link href={registerHref}>{uiCopy.actions.register}</Link>
+                </Button>
+              </span>
+            </>
+          )}
 
           <details
             ref={menuRef}
@@ -127,22 +139,36 @@ export function LandingHeader({
                   }
                 />
               </div>
-              <Link
-                href={loginHref}
-                onClick={onCloseMenu}
-                className="landing-nav-link text-[var(--ink)]"
-              >
-                {uiCopy.actions.signIn}
-              </Link>
-              <Button asChild variant="default" size="sm">
-                <Link
-                  href={registerHref}
-                  onClick={onCloseMenu}
-                  className="mt-2"
-                >
-                  {uiCopy.actions.register}
-                </Link>
-              </Button>
+              {dashboardHref ? (
+                <Button asChild variant="default" size="sm">
+                  <Link
+                    href={dashboardHref}
+                    onClick={onCloseMenu}
+                    className="mt-2"
+                  >
+                    {copy.nav.dashboardCta}
+                  </Link>
+                </Button>
+              ) : (
+                <>
+                  <Link
+                    href={loginHref}
+                    onClick={onCloseMenu}
+                    className="landing-nav-link text-[var(--ink)]"
+                  >
+                    {uiCopy.actions.signIn}
+                  </Link>
+                  <Button asChild variant="default" size="sm">
+                    <Link
+                      href={registerHref}
+                      onClick={onCloseMenu}
+                      className="mt-2"
+                    >
+                      {uiCopy.actions.register}
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           </details>
         </nav>
