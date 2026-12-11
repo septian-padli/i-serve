@@ -23,6 +23,7 @@ export interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[];
   rows: readonly T[];
   getRowKey: (row: T, index: number) => string;
+  getRowClassName?: (row: T, index: number) => string | undefined;
   caption: string;
   showCaption?: boolean;
   state?: 'ready' | 'loading' | 'empty' | 'error';
@@ -50,6 +51,7 @@ export function DataTable<T>({
   columns,
   rows,
   getRowKey,
+  getRowClassName,
   caption,
   showCaption = false,
   state = 'ready',
@@ -182,7 +184,10 @@ export function DataTable<T>({
             {rows.map((row, index) => (
               <tr
                 key={getRowKey(row, index)}
-                className="transition-colors hover:bg-muted/30 focus-within:bg-muted/30"
+                className={cn(
+                  'transition-colors hover:bg-muted/30 focus-within:bg-muted/30',
+                  getRowClassName?.(row, index),
+                )}
               >
                 {columns.map((column) => {
                   const CellTag = column.isRowHeader ? 'th' : 'td';

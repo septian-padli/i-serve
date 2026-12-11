@@ -24,6 +24,7 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
   '/admin/learning',
   '/admin/learning/create',
+  '/admin/banners',
   '/admin/users',
   '/admin/results',
   '/admin/settings',

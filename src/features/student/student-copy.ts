@@ -669,10 +669,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Learning History',
       description:
-        'Review your own practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
+        'Review your practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
       summaryTitle: 'Filtered attempt breakdown',
       summaryDescription:
-        'Independent counts across your sessions. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
+        'Independent counts. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
       searchLabel: 'Search sessions',
       searchPlaceholder: 'Search by scenario, unit, or session slug...',
       activityFilterLabel: 'Activity type',
@@ -1139,10 +1139,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Riwayat Pembelajaran',
       description:
-        'Tinjau percobaan latihan Anda sendiri pada AI Conversation, AI Activity, dan Vocab Focus.',
+        'Tinjau percobaan latihan Anda pada AI Conversation, AI Activity, dan Vocab Focus.',
       summaryTitle: 'Rincian percobaan sesuai filter',
       summaryDescription:
-        'Jumlah independen per status sesi. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nilai nol.',
+        'Jumlah independen. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nol.',
       searchLabel: 'Cari sesi',
       searchPlaceholder: 'Cari skenario, unit, atau slug sesi...',
       activityFilterLabel: 'Jenis aktivitas',

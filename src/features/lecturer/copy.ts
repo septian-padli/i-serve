@@ -82,6 +82,12 @@ export interface LecturerCopy {
   unitCreate: {
     title: string;
     description: string;
+    newUnitBadge: string;
+    guidanceTitle: string;
+    guidanceBody: string;
+    requiredTitle: string;
+    requiredItem: string;
+    optionalNote: string;
     unitInfoTitle: string;
     titleLabel: string;
     titlePlaceholder: string;
@@ -92,6 +98,8 @@ export interface LecturerCopy {
     summaryPlaceholder: string;
     objectivesTitle: string;
     objectivesDescription: string;
+    objectivesCount: (count: number) => string;
+    objectivesEmpty: string;
     objectivePlaceholder: string;
     addObjective: string;
     materialsTitle: string;
@@ -100,6 +108,7 @@ export interface LecturerCopy {
     validationTitleRequired: string;
     validationSlugInvalid: string;
     validationSlugInUse: string;
+    unsavedChanges: string;
   };
   unitDetail: {
     notFoundTitle: string;
@@ -558,6 +567,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Create Unit',
       description:
         'Author a new draft unit with objectives and rich-text study materials.',
+      newUnitBadge: 'New unit',
+      guidanceTitle: 'What happens next',
+      guidanceBody:
+        'The unit is saved as a draft. Continue on the unit page to add scenarios and publish when it is ready.',
+      requiredTitle: 'Required to save',
+      requiredItem: 'Unit title',
+      optionalNote: 'Slug, summary, objectives and materials are optional.',
       unitInfoTitle: 'Unit details',
       titleLabel: 'Unit title',
       titlePlaceholder: 'e.g. Handling Guest Complaints',
@@ -571,16 +587,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       objectivesTitle: 'Learning objectives',
       objectivesDescription:
         'Add clear hospitality speaking objectives for this unit.',
+      objectivesCount: (count) => `${count} objective${count === 1 ? '' : 's'}`,
+      objectivesEmpty:
+        'No objectives yet. Objectives are optional but help students see the unit focus.',
       objectivePlaceholder: 'Enter an objective statement...',
       addObjective: 'Add objective',
       materialsTitle: 'Learning materials',
       materialsDescription:
-        'Compose rich-text study materials. Output uses canonical JSON and safe HTTPS links only.',
+        'Write or paste the unit study material. Use the toolbar to format headings, lists, tables and links.',
       materialLabel: 'Unit study material',
       validationTitleRequired: 'Unit title is required.',
       validationSlugInvalid:
         'Slug must use lowercase letters, numbers, and single hyphens (and cannot be "create").',
       validationSlugInUse: 'Another unit already uses this slug.',
+      unsavedChanges: 'Unsaved changes',
     },
     unitDetail: {
       notFoundTitle: 'Unit not found',
@@ -834,9 +854,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       inviteUnavailableTitle: 'Lecturer invitations',
       inviteUnavailableBody:
         'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
-      inviteEmailLabel: 'Colleague email address',
-      inviteEmailPlaceholder: 'lecturer@institution.example',
-      inviteDisabledButton: 'Send invitation',
+      inviteEmailLabel: 'Lecturer email address',
+      inviteEmailPlaceholder: 'name@example.com',
+      inviteDisabledButton: 'Invite unavailable',
     },
     userDetail: {
       notFoundTitle: 'User not found',
@@ -1094,6 +1114,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Buat Unit',
       description:
         'Susun draf unit baru lengkap dengan tujuan pembelajaran dan materi rich text.',
+      newUnitBadge: 'Unit baru',
+      guidanceTitle: 'Yang terjadi setelah ini',
+      guidanceBody:
+        'Unit disimpan sebagai draf. Lanjutkan di halaman unit untuk menambah skenario dan menerbitkan saat sudah siap.',
+      requiredTitle: 'Wajib diisi',
+      requiredItem: 'Judul unit',
+      optionalNote: 'Slug, ringkasan, tujuan, dan materi bersifat opsional.',
       unitInfoTitle: 'Informasi unit',
       titleLabel: 'Judul unit',
       titlePlaceholder: 'mis. Menangani Keluhan Tamu',
@@ -1107,16 +1134,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       objectivesTitle: 'Tujuan pembelajaran',
       objectivesDescription:
         'Tambahkan tujuan berbicara bahasa Inggris perhotelan untuk unit ini.',
+      objectivesCount: (count) => `${count} tujuan`,
+      objectivesEmpty:
+        'Belum ada tujuan. Tujuan opsional, tetapi membantu mahasiswa memahami fokus unit.',
       objectivePlaceholder: 'Masukkan pernyataan tujuan...',
       addObjective: 'Tambah tujuan',
       materialsTitle: 'Materi pembelajaran',
       materialsDescription:
-        'Susun materi rich text. Keluaran menggunakan JSON kanonis dan hanya mengizinkan tautan HTTPS aman.',
+        'Tulis atau tempel materi belajar unit. Gunakan toolbar untuk memformat judul, daftar, tabel, dan tautan.',
       materialLabel: 'Materi belajar unit',
       validationTitleRequired: 'Judul unit wajib diisi.',
       validationSlugInvalid:
         'Slug harus memakai huruf kecil, angka, dan tanda hubung tunggal (dan tidak boleh "create").',
       validationSlugInUse: 'Slug ini sudah digunakan oleh unit lain.',
+      unsavedChanges: 'Perubahan belum disimpan',
     },
     unitDetail: {
       notFoundTitle: 'Unit tidak ditemukan',
@@ -1372,9 +1403,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       inviteUnavailableTitle: 'Undangan dosen',
       inviteUnavailableBody:
         'Email undangan belum tersedia. Tidak ada undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
-      inviteEmailLabel: 'Alamat email rekan dosen',
-      inviteEmailPlaceholder: 'dosen@institusi.example',
-      inviteDisabledButton: 'Kirim undangan',
+      inviteEmailLabel: 'Alamat email dosen',
+      inviteEmailPlaceholder: 'nama@example.com',
+      inviteDisabledButton: 'Undangan belum tersedia',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',

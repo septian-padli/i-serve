@@ -58,6 +58,11 @@ export interface RichTextEditorProps {
   locale?: UiLocale;
   resolveAssetUrl?: (assetId: string) => string | null;
   className?: string;
+  /**
+   * Outer chrome of the editor frame. `card` renders the standalone bordered
+   * container; `inline` drops the card chrome for editors nested inside a card.
+   */
+  surface?: 'card' | 'inline';
 }
 
 const TRANSPARENT_IMAGE =
@@ -275,16 +280,22 @@ function EditorToolbar({
   editor,
   disabled,
   locale,
+  flattened,
   onLink,
   onImage,
 }: {
   editor: Editor;
   disabled: boolean;
   locale: UiLocale;
+  flattened: boolean;
   onLink: () => void;
   onImage: () => void;
 }) {
   const copy = getUiCopy(locale).patterns.richText;
+  const toolbarGroupClass = cn(
+    'flex flex-wrap items-center gap-1 rounded-md p-1',
+    flattened ? 'bg-muted/40' : 'border border-border bg-muted/40',
+  );
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) =>
@@ -315,7 +326,7 @@ function EditorToolbar({
         role="toolbar"
         aria-label={copy.marksLabel}
         aria-orientation="horizontal"
-        className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+        className={toolbarGroupClass}
       >
         <ToolbarButton
           label={copy.marks.bold}
@@ -378,7 +389,7 @@ function EditorToolbar({
         role="toolbar"
         aria-label={copy.blockTypes.heading}
         aria-orientation="horizontal"
-        className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+        className={toolbarGroupClass}
       >
         <ToolbarButton
           label={copy.blockTypes.paragraph}
@@ -467,7 +478,7 @@ function EditorToolbar({
           role="toolbar"
           aria-label={copy.blockTypes.table}
           aria-orientation="horizontal"
-          className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+          className={toolbarGroupClass}
         >
           <ToolbarButton
             label={copy.tableActions.addRow}
@@ -530,7 +541,9 @@ export function RichTextEditor({
   locale = 'en',
   resolveAssetUrl,
   className,
+  surface = 'card',
 }: RichTextEditorProps) {
+  const flattened = surface === 'inline';
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
   const labelId = `${fieldId}-label`;
@@ -716,8 +729,13 @@ export function RichTextEditor({
       <>
         <div
           className={cn(
-            'space-y-3 rounded-lg border bg-card p-3 sm:p-4',
-            error ? 'border-destructive' : 'border-input',
+            'space-y-3',
+            flattened ? undefined : 'rounded-lg border bg-card p-3 sm:p-4',
+            flattened
+              ? undefined
+              : error
+                ? 'border-destructive'
+                : 'border-input',
           )}
         >
           <div
@@ -751,6 +769,7 @@ export function RichTextEditor({
                   editor={editor}
                   disabled={disabled}
                   locale={locale}
+                  flattened={flattened}
                   onLink={openLinkDialog}
                   onImage={openImageDialog}
                 />
