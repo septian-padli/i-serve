@@ -357,7 +357,7 @@ Create an inviting home with clear welcome and a primary pathway into learning. 
 
 Proposed composition: welcome/header → continue-learning focal area → personal summary and activity breakdown → recent sessions. Quick access must resolve to an eligible unit/scenario; otherwise guide to Learning rather than adding global practice routes. Do not imply a required sequence or invent streaks, badges, levels, progress percentages, time targets or combined scores. Label synthetic data and design meaningful empty states.
 
-**Current implementation:** existing composition; migration pending.
+**Current implementation:** existing composition; migration pending. The Student header keeps one outlined profile control; its menu holds identity, the language switch and sign-out.
 
 ### 12.2 Learning catalog and unit detail
 

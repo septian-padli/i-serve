@@ -86,6 +86,9 @@ test.describe.serial('navigation, locale and page composition', () => {
     await page.context().addCookies(requireStudentCookies());
     await page.goto('/app/history?locale=en&view=compact');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page
+      .getByRole('button', { name: /account and language controls/i })
+      .click();
     const toIndonesian = localeSwitchHref(page, 'id');
     await expect(toIndonesian).toHaveAttribute(
       'href',
@@ -97,6 +100,9 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Riwayat Pembelajaran' }),
     ).toBeVisible();
+    await page
+      .getByRole('button', { name: /kontrol akun dan bahasa/i })
+      .click();
     await expect(localeSwitchHref(page, 'en')).toHaveAttribute(
       'href',
       '/app/history?locale=en&view=compact',
