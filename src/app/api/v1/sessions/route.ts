@@ -1,4 +1,5 @@
 import { createActivitySession } from '@/features/activity/activity-lifecycle';
+import { createVocabSession } from '@/features/vocab-focus/vocab-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -40,11 +41,17 @@ export async function POST(request: Request): Promise<Response> {
           creationKey: request.headers.get('idempotency-key'),
           rawBody,
         })
-      : await createConversationSession(getAuthDb(), {
-          studentId: authResult.identity.profileId,
-          creationKey: request.headers.get('idempotency-key'),
-          rawBody,
-        });
+      : activityType === 'vocab_focus'
+        ? await createVocabSession(getAuthDb(), {
+            studentId: authResult.identity.profileId,
+            creationKey: request.headers.get('idempotency-key'),
+            rawBody,
+          })
+        : await createConversationSession(getAuthDb(), {
+            studentId: authResult.identity.profileId,
+            creationKey: request.headers.get('idempotency-key'),
+            rawBody,
+          });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

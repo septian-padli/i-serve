@@ -93,16 +93,21 @@ import {
   unitPublicSummarySchema,
   unitVersionPageSchema,
   unitVersionSchema,
+  vocabAttemptSchema,
   vocabConfigSchema,
   vocabConfigWriteSchema,
+  vocabProgressSchema,
   vocabReferencePageSchema,
   vocabReferenceSchema,
   vocabReferenceWriteSchema,
+  vocabSessionSchema,
+  vocabSlotSchema,
 } from '../../../src/contracts/dto';
 import type { DtoName } from '../../../src/contracts/dto';
 import type { ZodType } from 'zod';
 import { activityAuthoredCases } from './activity-parity-cases';
 import { learningAuthoredCases } from './learning-parity-cases';
+import { vocabAuthoredCases } from './vocab-parity-cases';
 import { loadFixtures } from './validation';
 
 export interface DtoParityCase {
@@ -124,6 +129,10 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   questionSlot: questionSlotSchema,
   activityProgress: activityProgressSchema,
   activitySession: activitySessionSchema,
+  vocabSlot: vocabSlotSchema,
+  vocabProgress: vocabProgressSchema,
+  vocabSession: vocabSessionSchema,
+  vocabAttempt: vocabAttemptSchema,
   audioAccess: audioAccessSchema,
   answerSubmission: answerSubmissionSchema,
   sessionFinish: sessionFinishSchema,
@@ -970,6 +979,7 @@ export function loadDtoParityCases(): DtoParityCase[] {
     ...authoredCases,
     ...learningAuthoredCases,
     ...activityAuthoredCases,
+    ...vocabAuthoredCases,
     ...canonical,
   ];
 }

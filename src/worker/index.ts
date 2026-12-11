@@ -7,6 +7,7 @@ import { getLogger } from '../infrastructure/observability/logger';
 import { ensureConversationQueues } from '../infrastructure/queue/boss';
 import { processAssessActivityJob } from './handlers/assess-activity';
 import { processAssessConversationJob } from './handlers/assess-conversation';
+import { processAssessVocabJob } from './handlers/assess-vocab';
 import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
@@ -14,10 +15,12 @@ import {
 import {
   ASSESS_ACTIVITY_QUEUE,
   ASSESS_CONVERSATION_QUEUE,
+  ASSESS_VOCAB_QUEUE,
   CLEANUP_EVIDENCE_QUEUE,
   RECOMPUTE_STATISTICS_QUEUE,
   assessActivityJobSchema,
   assessConversationJobSchema,
+  assessVocabJobSchema,
   cleanupEvidenceJobSchema,
   recomputeStatisticsJobSchema,
 } from './queues';
@@ -106,6 +109,30 @@ export function createConversationWorker(
                 speechAdapter: options.speechAdapter,
                 evaluatorAdapter: options.evaluatorAdapter,
                 maxEvaluatorRetries: options.maxEvaluatorRetries,
+              },
+              parsed.data,
+            );
+          }
+        },
+      );
+
+      await options.boss.work(
+        ASSESS_VOCAB_QUEUE,
+        { pollingIntervalSeconds },
+        async (jobs) => {
+          for (const job of jobs) {
+            const parsed = assessVocabJobSchema.safeParse(job.data);
+            if (!parsed.success) {
+              logger.warn(
+                { queue: ASSESS_VOCAB_QUEUE },
+                'Skipped malformed vocab assessment job payload',
+              );
+              continue;
+            }
+            await processAssessVocabJob(
+              {
+                db: options.db,
+                boss: options.boss,
               },
               parsed.data,
             );

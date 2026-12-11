@@ -11,6 +11,8 @@ export interface SpeechSegmentInput {
   channels: number;
   pcmBytes: Uint8Array;
   locale?: string;
+  referenceText?: string;
+  assessmentMode?: 'unscripted' | 'scripted';
 }
 
 export interface SpeechAssessmentCallResult {

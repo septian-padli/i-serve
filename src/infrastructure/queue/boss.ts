@@ -4,6 +4,7 @@ import { getAuthSql } from '../auth/database';
 
 export const ASSESS_CONVERSATION_QUEUE = 'assess-conversation';
 export const ASSESS_ACTIVITY_QUEUE = 'assess-activity';
+export const ASSESS_VOCAB_QUEUE = 'assess-vocab';
 export const CLEANUP_EVIDENCE_QUEUE = 'cleanup-evidence';
 export const RECOMPUTE_STATISTICS_QUEUE = 'recompute-statistics';
 
@@ -33,6 +34,7 @@ export function createQueueBoss(
 export async function ensureConversationQueues(boss: PgBoss): Promise<void> {
   await boss.createQueue(ASSESS_CONVERSATION_QUEUE, { policy: 'short' });
   await boss.createQueue(ASSESS_ACTIVITY_QUEUE, { policy: 'short' });
+  await boss.createQueue(ASSESS_VOCAB_QUEUE, { policy: 'short' });
   await boss.createQueue(CLEANUP_EVIDENCE_QUEUE, { policy: 'short' });
   await boss.createQueue(RECOMPUTE_STATISTICS_QUEUE, { policy: 'short' });
 }
@@ -51,6 +53,15 @@ export async function enqueueAssessActivity(
   payload: { sessionId: string },
 ): Promise<string | null> {
   return boss.send(ASSESS_ACTIVITY_QUEUE, payload, {
+    singletonKey: payload.sessionId,
+  });
+}
+
+export async function enqueueAssessVocab(
+  boss: PgBoss,
+  payload: { sessionId: string },
+): Promise<string | null> {
+  return boss.send(ASSESS_VOCAB_QUEUE, payload, {
     singletonKey: payload.sessionId,
   });
 }
@@ -111,6 +122,17 @@ export function getOptionalActivityAssessmentDispatcher():
   return async (sessionId: string) => {
     const boss = await getStartedDispatchBoss();
     await enqueueAssessActivity(boss, { sessionId });
+  };
+}
+
+export function getOptionalVocabAssessmentDispatcher():
+  ((sessionId: string) => Promise<void>) | undefined {
+  if (process.env.ENABLE_QUEUE_DISPATCH !== 'true') {
+    return undefined;
+  }
+  return async (sessionId: string) => {
+    const boss = await getStartedDispatchBoss();
+    await enqueueAssessVocab(boss, { sessionId });
   };
 }
 

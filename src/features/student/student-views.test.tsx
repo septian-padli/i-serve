@@ -279,12 +279,33 @@ describe('student routes SSR rendering and boundaries', () => {
         <VocabFocusPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
       expect(vocabUnavailable).toContain('<h1');
       expect(vocabUnavailable).toContain(
         getStudentUiCopy(locale).practice.unavailableTitle,
+      );
+
+      const vocabAvailable = renderWithStudentShell(
+        <VocabFocusPractice
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={{
+            ...reservationScenarioPublic,
+            activities: reservationScenarioPublic.activities.map((a) =>
+              a.activityType === 'vocab_focus' ? { ...a, available: true } : a,
+            ),
+          }}
+        />,
+        locale,
+      );
+      expect(vocabAvailable).toContain('<h1');
+      expect(vocabAvailable).toContain(
+        getStudentUiCopy(locale).vocab.startAction,
       );
 
       const ownSessions = getOwnSessions(

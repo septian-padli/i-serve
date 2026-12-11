@@ -1,4 +1,5 @@
 import { loadActivitySessionDetail } from '@/features/activity/activity-lifecycle';
+import { loadVocabSessionDetail } from '@/features/vocab-focus/vocab-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -49,10 +50,15 @@ export async function GET(
           studentId: authResult.identity.profileId,
           sessionSlug: slugCheck.sessionSlug,
         })
-      : await loadConversationSessionDetail(db, {
-          studentId: authResult.identity.profileId,
-          sessionSlug: slugCheck.sessionSlug,
-        });
+      : header.activityType === 'vocab_focus'
+        ? await loadVocabSessionDetail(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+          })
+        : await loadConversationSessionDetail(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+          });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

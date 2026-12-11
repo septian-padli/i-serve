@@ -26,6 +26,7 @@ export {
   RESULT_PROVENANCE_SOURCE_ID,
   SPEECH_EVIDENCE_VIEW_SOURCE_ID,
   SPEECH_METRICS_SOURCE_ID,
+  VOCAB_ATTEMPT_SOURCE_ID,
   WORD_METRIC_SOURCE_ID,
   assessmentSchema,
   criterionJudgmentSchema,
@@ -41,6 +42,7 @@ export {
   resultProvenanceSchema,
   speechEvidenceViewSchema,
   speechMetricsSchema,
+  vocabAttemptSchema,
   wordMetricSchema,
   answerSubmissionSchema,
   type AnswerSubmission,
@@ -53,6 +55,7 @@ export {
   type ResultProvenance,
   type SpeechEvidenceView,
   type SpeechMetrics,
+  type VocabAttempt,
 } from './assessment';
 export {
   CONVERSATION_PROGRESS_SOURCE_ID,
@@ -322,3 +325,16 @@ export {
   type UnitPublic,
   type UnitPublicSummary,
 } from './learning';
+export {
+  VOCAB_PROGRESS_SOURCE_ID,
+  VOCAB_SESSION_SOURCE_ID,
+  VOCAB_SLOT_SOURCE_ID,
+  vocabItemStatusSchema,
+  vocabProgressSchema,
+  vocabSessionSchema,
+  vocabSlotSchema,
+  type VocabItemStatus,
+  type VocabProgress,
+  type VocabSession,
+  type VocabSlot,
+} from './vocab';

@@ -1,4 +1,5 @@
 import { finishActivitySession } from '@/features/activity/activity-lifecycle';
+import { finishVocabSession } from '@/features/vocab-focus/vocab-lifecycle';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -14,6 +15,7 @@ import { and, eq, practiceSessions } from '@/infrastructure/database/client';
 import {
   getOptionalActivityAssessmentDispatcher,
   getOptionalAssessmentDispatcher,
+  getOptionalVocabAssessmentDispatcher,
 } from '@/infrastructure/queue/boss';
 
 export const dynamic = 'force-dynamic';
@@ -64,14 +66,21 @@ export async function POST(
           ifMatchHeader: request.headers.get('if-match'),
           onFinished: getOptionalActivityAssessmentDispatcher(),
         })
-      : await finishOwnSession(db, {
-          studentId: authResult.identity.profileId,
-          sessionSlug: slugCheck.sessionSlug,
-          ifMatchHeader: request.headers.get('if-match'),
-          rawBody: bodyResult.body,
-          onFinished: getOptionalAssessmentDispatcher(),
-          ticketStore: getTicketStore(),
-        });
+      : header.activityType === 'vocab_focus'
+        ? await finishVocabSession(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+            ifMatchHeader: request.headers.get('if-match'),
+            onFinished: getOptionalVocabAssessmentDispatcher(),
+          })
+        : await finishOwnSession(db, {
+            studentId: authResult.identity.profileId,
+            sessionSlug: slugCheck.sessionSlug,
+            ifMatchHeader: request.headers.get('if-match'),
+            rawBody: bodyResult.body,
+            onFinished: getOptionalAssessmentDispatcher(),
+            ticketStore: getTicketStore(),
+          });
 
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);
