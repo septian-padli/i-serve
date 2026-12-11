@@ -14,7 +14,6 @@ export interface SectionHeaderProps {
   className?: string;
 }
 
-
 /**
  * Single heading anatomy for page sections and cards: optional eyebrow, title
  * with adjacent badge, description below, actions to the side.
@@ -30,7 +29,6 @@ export function SectionHeader({
   divider = false,
   className,
 }: SectionHeaderProps) {
-
   return (
     <div
       className={cn(

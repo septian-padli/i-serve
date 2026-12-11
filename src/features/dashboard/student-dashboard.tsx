@@ -471,11 +471,7 @@ export function StudentDashboard({
               divider
               actions={
                 canOpenLearning ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                  >
+                  <Button asChild variant="outline" size="sm">
                     <Link href={localeHref('/app/learning', locale)}>
                       {copy.student.browseLearningAction}
                     </Link>
@@ -607,11 +603,7 @@ export function StudentDashboard({
               divider
               actions={
                 canOpenHistory ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                  >
+                  <Button asChild variant="outline" size="sm">
                     <Link href={localeHref('/app/history', locale)}>
                       {copy.student.viewHistoryAction}
                     </Link>

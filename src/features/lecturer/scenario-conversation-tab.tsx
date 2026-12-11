@@ -308,7 +308,12 @@ export function ScenarioConversationTab({
         <SectionCard title={copy.scenarioDetail.conversation.dialoguesTitle}>
           <div className="space-y-4">
             {conv.referenceDialogues.length > 0 ? (
-              <ul className={cn(cardVariants(), 'divide-y divide-border overflow-hidden')}>
+              <ul
+                className={cn(
+                  cardVariants(),
+                  'divide-y divide-border overflow-hidden',
+                )}
+              >
                 {conv.referenceDialogues.map((line, index) => (
                   <li
                     key={`dialogue-${index}`}
@@ -482,7 +487,12 @@ export function ScenarioConversationTab({
         <SectionCard title={copy.scenarioDetail.conversation.factsTitle}>
           <div className="space-y-4">
             {conv.simulationFacts.length > 0 ? (
-              <ul className={cn(cardVariants(), 'divide-y divide-border overflow-hidden')}>
+              <ul
+                className={cn(
+                  cardVariants(),
+                  'divide-y divide-border overflow-hidden',
+                )}
+              >
                 {conv.simulationFacts.map((fact) => (
                   <li
                     key={fact.key}
