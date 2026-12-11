@@ -2,6 +2,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { Heading, Text } from '@/components/ui/typography';
 import type { BreadcrumbItem } from '@/lib/ui/types';
 
 export interface PageHeaderProps {
@@ -28,7 +29,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between',
+        'flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between',
         className,
       )}
     >
@@ -84,20 +85,20 @@ export function PageHeader({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-balance text-[1.75rem] font-bold leading-[1.1] tracking-tight text-foreground sm:text-4xl">
+          <Heading role="page" as="h1" className="text-balance">
             {title}
-          </h1>
+          </Heading>
           {status}
         </div>
 
         {description ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <Text role="supporting" className="max-w-2xl">
             {description}
-          </p>
+          </Text>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:justify-end">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:justify-end">
           {actions}
         </div>
       ) : null}

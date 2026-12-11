@@ -91,11 +91,11 @@ export function Sheet({
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={cn(
-        'fixed inset-y-0 m-0 hidden h-dvh max-h-dvh w-[min(20rem,88vw)] flex-col border-border bg-card text-card-foreground shadow-lg open:flex',
+        'fixed inset-y-0 m-0 hidden h-dvh max-h-dvh w-[min(20rem,88vw)] flex-col border-border bg-card text-card-foreground shadow-[var(--shadow-raised)] open:flex',
         'backdrop:bg-zinc-950/45',
         side === 'left'
-          ? 'left-0 right-auto border-r'
-          : 'left-auto right-0 border-l',
+          ? 'left-0 right-auto rounded-r-[var(--radius-panel)] border-r'
+          : 'left-auto right-0 rounded-l-[var(--radius-panel)] border-l',
         className,
       )}
     >

@@ -19,6 +19,7 @@ import {
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
@@ -158,9 +159,9 @@ export function ResultDetailView({ sessionSlug }: { sessionSlug: string }) {
       <SectionCard
         title={copy.resultDetail.assessmentTitle}
         badge={
-          <Badge variant="outline">
+          <ActivityBadge activityType={summary.status.activityType}>
             {copy.common.activityNames[summary.status.activityType]}
-          </Badge>
+          </ActivityBadge>
         }
       >
         <div className="space-y-5">

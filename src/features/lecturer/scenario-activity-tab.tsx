@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Plus, Trash2, Volume2 } from 'lucide-react';
 import type { UiLocale } from '@/lib/ui/types';
@@ -239,7 +241,7 @@ export function ScenarioActivityTab({
           />
         ) : (
           <div className="space-y-4">
-            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            <div className={cn(cardVariants(), 'divide-y divide-border overflow-hidden')}>
               {questions.map((item, idx) => {
                 const detail = details[item.key] ?? {
                   referenceAnswer: null,

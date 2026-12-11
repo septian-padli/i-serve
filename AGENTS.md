@@ -43,6 +43,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 ## Implementation
 
 - Follow existing patterns, approved contracts and [Coding Standards](docs/CODING_STANDARDS.md); do not introduce competing architectures or unnecessary abstractions.
+- Compose UI from the shared primitives in `src/components/` (pill controls, 12px inputs, 16px cards, 24px panels, `Heading`/`Text` roles, `ActivityBadge` identity). Do not fork a parallel button, badge, card, activity mapping or palette; extend a variant or tone instead.
 - Preserve existing public behavior unless the task authorizes a change.
 - Add a dependency only when existing capabilities are insufficient, and only with approval when it is material or paid.
 - For unfamiliar or version-sensitive APIs, verify against official documentation or installed source. Never invent APIs, commands, provider behavior or results.
@@ -72,6 +73,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 ## Documentation and Communication
 
 - Update only affected authoritative specifications and decision records in the same change where practical. Record material decisions in [DECISIONS.md](docs/DECISIONS.md); keep unresolved dependencies and proposals distinct from approvals.
+- Database schema and API contract changes are allowed when the task requires them, but their owning documentation is mandatory in the same change: [DATABASE.md](docs/DATABASE.md) for tables and persistence, and [api-spec.yaml](docs/api-spec.yaml) plus the canonical sources under `docs/contracts/` for API contracts. Never leave a contract change undocumented. State what changed in the commit message, and record what changed and why in [DECISIONS.md](docs/DECISIONS.md).
 - Write repository documentation, code, identifiers and technical artifacts in English. Use Indonesian for discussion, questions and reports.
 - Report concisely: outcome, changed areas, verification results, and material assumptions or blockers. A task is done only when the requested outcome is implemented and relevant available checks are reported.
 

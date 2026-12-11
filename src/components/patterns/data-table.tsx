@@ -114,7 +114,7 @@ export function DataTable<T>({
             return (
               <div
                 key={key}
-                className="rounded-2xl border border-border bg-card p-4"
+                className="rounded-[var(--radius-card)] border border-border bg-card shadow-[var(--shadow-surface)] p-4"
               >
                 <dl className="space-y-3 text-sm">
                   {columns
@@ -144,7 +144,7 @@ export function DataTable<T>({
         role="region"
         aria-labelledby={captionId}
         className={cn(
-          'w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card',
+          'w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-[var(--radius-card)] border border-border bg-card',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           mobileLayout === 'cards' && 'hidden md:block',
         )}

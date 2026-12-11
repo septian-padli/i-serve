@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { cardVariants } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
@@ -151,7 +152,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       (q) => q.eligible,
     ).length;
     return (
-      <article className="rounded-xl border border-border bg-card p-4">
+      <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <Link
@@ -585,7 +586,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
                   locale={locale}
                 />
               ) : (
-                <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+                <div className={cn(cardVariants(), 'p-4 sm:p-5')}>
                   <RichTextContent
                     document={unit.material}
                     baseHeadingLevel={3}

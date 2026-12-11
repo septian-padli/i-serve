@@ -1,3 +1,4 @@
+import { cn } from '@/lib/ui/cn';
 import * as React from 'react';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -6,15 +7,18 @@ import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  cardVariants,
 } from '@/components/ui/card';
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/state-feedback';
+import { ActivityBadge } from '@/components/patterns/activity-badge';
+import { MetricTile } from '@/components/patterns/stat-card';
+import { SectionCard } from '@/components/patterns/section-card';
 import { getDashboardCommonCopy } from './dashboard-copy';
 import type {
   ActivityType,
@@ -54,23 +58,57 @@ const MONTH_NAMES: Readonly<Record<UiLocale, readonly string[]>> = {
   ],
 };
 
+function parseUtcParts(
+  isoTimestamp: string,
+  locale: UiLocale,
+): {
+  day: number;
+  month: string;
+  year: number;
+  hours: string;
+  minutes: string;
+} | null {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return {
+    day: date.getUTCDate(),
+    month: MONTH_NAMES[locale][date.getUTCMonth()],
+    year: date.getUTCFullYear(),
+    hours: String(date.getUTCHours()).padStart(2, '0'),
+    minutes: String(date.getUTCMinutes()).padStart(2, '0'),
+  };
+}
+
 export function formatUtcTimestamp(
   isoTimestamp: string,
   locale: UiLocale,
 ): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
+  const parts = parseUtcParts(isoTimestamp, locale);
+  if (!parts) {
     return isoTimestamp;
   }
-  const day = date.getUTCDate();
-  const month = MONTH_NAMES[locale][date.getUTCMonth()];
-  const year = date.getUTCFullYear();
-  const hours = String(date.getUTCHours()).padStart(2, '0');
-  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  const { day, month, year, hours, minutes } = parts;
   if (locale === 'id') {
     return `${day} ${month} ${year}, ${hours}.${minutes} UTC`;
   }
   return `${month} ${day}, ${year}, ${hours}:${minutes} UTC`;
+}
+
+export function formatAttemptTimestamp(
+  isoTimestamp: string,
+  locale: UiLocale,
+): string {
+  const parts = parseUtcParts(isoTimestamp, locale);
+  if (!parts) {
+    return isoTimestamp;
+  }
+  const { day, month, year, hours, minutes } = parts;
+  if (locale === 'id') {
+    return `${day} ${month} ${year} · ${hours}.${minutes}`;
+  }
+  return `${month} ${day}, ${year} · ${hours}:${minutes}`;
 }
 
 export function OverallCountsSummary({
@@ -142,36 +180,21 @@ export function OverallCountsSummary({
   ];
 
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-1">
-            <CardTitle>{title}</CardTitle>
-            <CardDescription>{description}</CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {metrics.map((metric) => (
-            <div
-              key={metric.label}
-              className="rounded-md border border-border bg-background p-3"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {metric.label}
-              </dt>
-              <dd className="mt-1 text-xl font-bold tabular-nums text-foreground">
-                {metric.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {copy.noCombinedScoreNote}
-        </p>
-      </CardContent>
-    </Card>
+    <SectionCard title={title} description={description}>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {metrics.map((metric) => (
+          <MetricTile
+            key={metric.label}
+            className="p-3 sm:p-3.5"
+            label={metric.label}
+            value={metric.value}
+          />
+        ))}
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+        {copy.noCombinedScoreNote}
+      </p>
+    </SectionCard>
   );
 }
 
@@ -200,9 +223,18 @@ export function ActivityStatsGrid({
         const { activityType, statistics } = item;
         const aggregate = statistics.aggregate;
         const primarySeries = aggregate?.scoreSeries[0] ?? null;
-
+        const tone =
+          activityType === 'conversation'
+            ? 'conversation'
+            : activityType === 'activity'
+              ? 'ai-activity'
+              : 'vocab-focus';
         return (
-          <Card key={activityType} className="flex flex-col justify-between">
+          <Card
+            key={activityType}
+            tone={tone}
+            className="flex flex-col justify-between"
+          >
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">
@@ -217,7 +249,7 @@ export function ActivityStatsGrid({
               {aggregate ? (
                 <>
                   <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                    <div className="rounded-md border border-border bg-background px-3 py-2">
+                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2')}>
                       <dt className="text-xs text-muted-foreground">
                         {copy.totalSessionsLabel}
                       </dt>
@@ -225,7 +257,7 @@ export function ActivityStatsGrid({
                         {aggregate.sourceSessionCount}
                       </dd>
                     </div>
-                    <div className="rounded-md border border-border bg-background px-3 py-2">
+                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2')}>
                       <dt className="text-xs text-muted-foreground">
                         {copy.scoredSessionsLabel}
                       </dt>
@@ -235,7 +267,7 @@ export function ActivityStatsGrid({
                     </div>
                   </dl>
                   {primarySeries ? (
-                    <div className="rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs">
+                    <div className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2.5 text-xs')}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-muted-foreground">
                           {copy.averageSampleLabel}
@@ -254,13 +286,13 @@ export function ActivityStatsGrid({
                       </p>
                     </div>
                   ) : (
-                    <p className="rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                    <p className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2 text-xs text-muted-foreground')}>
                       {copy.noScoreRecorded}
                     </p>
                   )}
                 </>
               ) : (
-                <p className="rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                <p className={cn(cardVariants({ variant: 'subtle' }), 'bg-card', 'px-3 py-2.5 text-xs leading-relaxed text-muted-foreground')}>
                   {copy.noScoreRecorded}
                 </p>
               )}
@@ -275,20 +307,33 @@ export function ActivityStatsGrid({
 export function ActivityTypeBadge({
   locale,
   activityType,
+  size,
+  showIcon,
 }: {
   locale: UiLocale;
   activityType: ActivityType;
+  size?: BadgeProps['size'];
+  showIcon?: boolean;
 }) {
   const copy = getDashboardCommonCopy(locale);
-  const variant: BadgeProps['variant'] =
-    activityType === 'conversation'
-      ? 'default'
-      : activityType === 'activity'
-        ? 'secondary'
-        : 'outline';
-
-  return <Badge variant={variant}>{copy.activityLabels[activityType]}</Badge>;
+  return (
+    <ActivityBadge activityType={activityType} size={size} showIcon={showIcon}>
+      {copy.activityLabels[activityType]}
+    </ActivityBadge>
+  );
 }
+
+export const ASSESSMENT_BADGE_VARIANT: Record<
+  NonNullable<SessionSummary['status']['assessmentStatus']>,
+  BadgeProps['variant']
+> = {
+  completed: 'success',
+  withheld: 'warning',
+  pending: 'warning',
+  processing: 'warning',
+  failed: 'destructive',
+  not_applicable: 'neutral',
+};
 
 export function SessionOutcomeDisplay({
   locale,
@@ -310,14 +355,9 @@ export function SessionOutcomeDisplay({
           ? 'warning'
           : 'neutral';
 
-  const assessmentVariant: BadgeProps['variant'] =
-    assessmentStatus === 'completed'
-      ? 'success'
-      : assessmentStatus === 'withheld' || assessmentStatus === 'pending'
-        ? 'warning'
-        : assessmentStatus === 'failed'
-          ? 'destructive'
-          : 'neutral';
+  const assessmentVariant: BadgeProps['variant'] = assessmentStatus
+    ? ASSESSMENT_BADGE_VARIANT[assessmentStatus]
+    : 'neutral';
 
   return (
     <div className="flex flex-wrap items-center gap-2">

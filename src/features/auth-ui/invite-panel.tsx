@@ -1,3 +1,4 @@
+import { Heading } from '@/components/ui/typography';
 import Link from 'next/link';
 import { ArrowLeft, Check, MailWarning, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
@@ -58,7 +59,7 @@ export function InvitePanel({
     >
       <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className={HEADING_CLASS_NAME}>{copy.invite.title}</h1>
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>{copy.invite.title}</Heading>
         ) : (
           <CardTitle className={HEADING_CLASS_NAME}>
             {copy.invite.title}

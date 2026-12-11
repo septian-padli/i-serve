@@ -76,7 +76,7 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        'flex max-w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4',
+        'flex max-w-full min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4',
         className,
       )}
     >

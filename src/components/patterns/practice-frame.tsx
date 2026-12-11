@@ -152,7 +152,7 @@ export function PracticeFrame({
 
           <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
             {progressLabel ? (
-              <span className="whitespace-nowrap rounded-md border border-border/70 bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
+              <span className="whitespace-nowrap rounded-full border border-border/70 bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
                 {progressLabel}
               </span>
             ) : null}
@@ -187,10 +187,10 @@ export function PracticeFrame({
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border/70 bg-card px-4 py-3 shadow-[var(--shadow-surface)] sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex min-w-0 items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-subtle text-secondary">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary-subtle text-secondary">
                 {VoiceIcon ? (
                   <VoiceIcon className="size-5" aria-hidden={true} />
                 ) : null}
@@ -252,7 +252,7 @@ export function PracticeFrame({
         )}
 
         {controls ? (
-          <div className="mt-auto rounded-xl border border-border/70 bg-card p-4 shadow-xs sm:p-5">
+          <div className="mt-auto rounded-[var(--radius-card)] border border-border/70 bg-card p-4 shadow-[var(--shadow-surface)] sm:p-5">
             {controls}
           </div>
         ) : null}

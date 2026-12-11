@@ -4,17 +4,17 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 
 const alertVariants = cva(
-  'flex items-start gap-3 rounded-md border p-4 text-sm leading-relaxed',
+  'flex items-start gap-3 rounded-[var(--radius-md)] border p-4 text-sm leading-relaxed',
   {
     variants: {
       variant: {
-        info: 'border-blue-200 bg-info-subtle text-info-subtle-foreground',
+        info: 'border-[color-mix(in_srgb,var(--info)_22%,transparent)] bg-info-subtle text-info-subtle-foreground',
         success:
-          'border-green-200 bg-success-subtle text-success-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--success)_22%,transparent)] bg-success-subtle text-success-subtle-foreground',
         warning:
-          'border-amber-200 bg-warning-subtle text-warning-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--warning)_22%,transparent)] bg-warning-subtle text-warning-subtle-foreground',
         destructive:
-          'border-red-200 bg-destructive-subtle text-destructive-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--destructive)_22%,transparent)] bg-destructive-subtle text-destructive-subtle-foreground',
       },
     },
     defaultVariants: {

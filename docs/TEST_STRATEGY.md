@@ -135,6 +135,9 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Test real microphone permission, recording/playback, interruption, noise/echo, audio routing, mobile interruptions and reconnect manually on agreed physical devices. Browser simulation does not establish hardware compatibility.
 - Verify mobile/desktop layout, keyboard/focus, labels, contrast, reduced motion, async announcements and bilingual text expansion against DESIGN.md's WCAG 2.2 AA target. Exact browser/device matrix and measurable acceptance targets are OPEN.
 - Maintain a concise regression checklist for affected modules and shared auth, publication, session/assessment, results and privacy flows. Expand scope when shared contracts or release changes justify it; no mandatory full manual sweep for every routine edit.
+- Shared component changes (`src/components/ui`, `patterns`, `layout`) require variant coverage for the touched primitives: default and alternative variants, sizes, shape axis, `asChild`/link semantics, loading/disabled, semantic and activity badges, form states, card/panel variants, heading hierarchy, keyboard/focus visibility, and dialog/sheet focus management. Update tests that pin changed contracts; never weaken semantic assertions.
+- Visual verification uses the browser on the real rendered app: landing and Student Dashboard at desktop, tablet and mobile in English and Indonesian after shared-foundation changes. Compare against retained before screenshots and check radius, typography, colour hierarchy, padding, borders, elevation, iconography, interaction states, activity identity and responsive behaviour. Static source review is not visual evidence.
+- Bundle-boundary checks cover shared primitives: no landing-only motion/WebGL module may reach authenticated route chunks. Run the production build and inspect client chunks when primitives or shells change.
 
 ## 9. Verification and Delivery Gates
 

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/ui/cn';
+import { Label } from './label';
 
 export interface SwitchProps {
   id?: string;
@@ -29,15 +30,14 @@ export function Switch({
   return (
     <div className={cn('flex items-center justify-between gap-4', className)}>
       <div className="min-w-0 space-y-0.5">
-        <label
+        <Label
           htmlFor={buttonId}
-          className={cn(
-            'block text-sm font-medium leading-snug text-foreground',
-            disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
-          )}
+          className={
+            disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+          }
         >
           {label}
-        </label>
+        </Label>
         {description ? (
           <p
             id={descriptionId}
@@ -57,7 +57,7 @@ export function Switch({
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          'relative inline-flex min-h-11 min-w-14 shrink-0 cursor-pointer items-center justify-center rounded-md p-1',
+          'relative inline-flex min-h-11 min-w-14 shrink-0 cursor-pointer items-center justify-center rounded-full p-1',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
@@ -71,8 +71,8 @@ export function Switch({
         >
           <span
             className={cn(
-              'inline-block size-4 rounded-full bg-white shadow-xs transition-transform duration-150',
-              checked ? 'translate-x-5' : 'translate-x-1',
+              'inline-block size-5 rounded-full bg-white shadow-xs transition-transform duration-150',
+              checked ? 'translate-x-5' : 'translate-x-0.5',
             )}
           />
         </span>

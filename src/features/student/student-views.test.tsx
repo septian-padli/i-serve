@@ -180,12 +180,32 @@ describe('student routes SSR rendering and boundaries', () => {
       const catalog = renderWithStudentShell(<LearningCatalog />, locale);
       expect(catalog).toContain('Telephone Courtesy');
       expect(catalog).toContain('Menu Talk');
+      expect(catalog).not.toContain(
+        getStudentUiCopy(locale).learning.statsTitle,
+      );
+      expect(catalog).not.toContain(
+        getStudentUiCopy(locale).learning.unitVersionPrefix,
+      );
+      expect(catalog).toContain('aria-pressed="true"');
+      expect(catalog).not.toContain('Page 1 of 1');
 
       const unitOk = renderWithStudentShell(
         <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy} />,
         locale,
       );
       expect(unitOk).toContain('Taking a Reservation by Phone');
+      expect(unitOk).not.toContain(
+        getStudentUiCopy(locale).learning.unitVersionPrefix,
+      );
+      expect(unitOk).not.toContain(
+        getStudentUiCopy(locale).common.unavailableActivity,
+      );
+      expect(unitOk).toContain(
+        getStudentUiCopy(locale).unitDetail.startActivity.conversation,
+      );
+      expect(unitOk).toContain(
+        getStudentUiCopy(locale).unitDetail.startActivity.activity,
+      );
 
       const unitMenu = renderWithStudentShell(
         <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.menuTalk} />,

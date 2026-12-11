@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {
   AuthShell,
   ForgotPasswordForm,
@@ -42,6 +43,8 @@ function flowHref(
 }
 
 export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
+  const router = useRouter();
+
   async function submit(values: LoginFormValues | RegisterFormValues) {
     const response = await fetch(
       `/api/auth/${mode === 'register' ? 'sign-up/email' : 'sign-in/email'}`,
@@ -83,7 +86,9 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
     <AuthShell
       locale={locale}
       homeHref={localeHref('/', locale)}
+      onLocaleChange={(next) => router.push(flowHref(mode, next, token))}
       localeHrefBuilder={(next) => flowHref(mode, next, token)}
+      illustration={mode === 'register' ? 'registration' : 'auth'}
     >
       <DocumentLanguage locale={locale} />
       {mode === 'login' ? (

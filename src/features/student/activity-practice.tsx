@@ -1,5 +1,7 @@
 'use client';
 
+import { cardVariants } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -383,9 +385,9 @@ export function ActivityPractice({
         </div>
       }
     >
-      <h1 className="text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <Heading as="h1" role="page" className="text-2xl font-bold tracking-tight sm:text-3xl">
         {scenario.title}
-      </h1>
+      </Heading>
 
       {actionError ? (
         <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
@@ -516,7 +518,7 @@ export function ActivityPractice({
                 </p>
               ) : null}
 
-              <div className="rounded-lg border border-border bg-muted/40 p-4">
+              <div className={cn(cardVariants({ variant: 'subtle' }), 'p-4')}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-foreground">
                     {copy.activity.audioPromptTitle}

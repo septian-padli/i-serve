@@ -1,5 +1,6 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ServerOff, ShieldX } from 'lucide-react';
@@ -59,7 +60,7 @@ export function ProtectedAccessDenied({
           )}
         </div>
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">
+          <Heading as="h1" role="page" className="text-2xl font-semibold tracking-tight">
             {locale === 'id'
               ? unavailable
                 ? 'Layanan belum tersedia'
@@ -67,7 +68,7 @@ export function ProtectedAccessDenied({
               : unavailable
                 ? 'Service unavailable'
                 : 'Access denied'}
-          </h1>
+          </Heading>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground sm:text-base">
             {locale === 'id'
               ? unavailable

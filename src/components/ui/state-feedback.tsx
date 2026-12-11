@@ -11,7 +11,7 @@ export function Skeleton({
     <div
       aria-hidden="true"
       className={cn(
-        'animate-pulse rounded-md bg-muted motion-reduce:animate-none',
+        'animate-pulse rounded-[var(--radius-md)] bg-muted motion-reduce:animate-none',
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function LoadingState({
       role="status"
       aria-live="polite"
       className={cn(
-        'flex w-full flex-col items-start gap-3 rounded-xl border border-border bg-card p-6',
+        'flex w-full flex-col items-start gap-3 rounded-[var(--radius-card)] border border-border bg-card shadow-[var(--shadow-surface)] p-6',
         className,
       )}
     >
@@ -77,11 +77,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex w-full flex-col items-start gap-4 rounded-xl border border-border bg-card p-6',
+        'flex w-full flex-col items-start gap-4 rounded-[var(--radius-card)] border border-border bg-card shadow-[var(--shadow-surface)] p-6',
         className,
       )}
     >
-      <div className="flex size-10 items-center justify-center rounded-lg bg-primary-subtle text-primary">
+      <div className="flex size-10 items-center justify-center rounded-full bg-primary-subtle text-primary">
         {icon ?? <Inbox className="size-5" aria-hidden="true" />}
       </div>
       <div className="space-y-1.5">
@@ -126,7 +126,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex w-full flex-col items-start gap-3 rounded-xl border border-destructive/25 bg-destructive-subtle p-6 text-destructive-subtle-foreground',
+        'flex w-full flex-col items-start gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--destructive)_24%,transparent)] bg-destructive-subtle p-6 text-destructive-subtle-foreground',
         className,
       )}
     >

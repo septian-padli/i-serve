@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
@@ -159,7 +161,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   ];
 
   const renderHistoryCard = (session: PrototypeSession) => (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <article className={cn(cardVariants(), 'p-4')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <ActivityTypeBadge
           locale={locale}

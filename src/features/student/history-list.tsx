@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
 import { getUiCopy } from '@/lib/ui/i18n';
@@ -23,7 +25,7 @@ import {
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
-import { Badge } from '@/components/ui/badge';
+import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
@@ -195,9 +197,9 @@ export function HistoryList() {
       id: 'activity',
       header: copy.history.columns.activity,
       cell: (row) => (
-        <Badge variant="outline">
+        <ActivityBadge activityType={row.summary.status.activityType}>
           {copy.common.activityNames[row.summary.status.activityType]}
-        </Badge>
+        </ActivityBadge>
       ),
     },
     {
@@ -297,12 +299,12 @@ export function HistoryList() {
   const renderMobileRow = (row: HistoryRow) => {
     const { summary } = row;
     return (
-      <article className="rounded-xl border border-border bg-card p-4">
+      <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
-            <Badge variant="outline">
+            <ActivityBadge activityType={summary.status.activityType}>
               {copy.common.activityNames[summary.status.activityType]}
-            </Badge>
+            </ActivityBadge>
             <h3 className="text-base font-semibold leading-snug text-foreground">
               {summary.scenarioTitle}
             </h3>

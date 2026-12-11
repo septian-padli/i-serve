@@ -1,5 +1,6 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +15,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -57,7 +57,6 @@ export function LoginForm({
   serverError = null,
   registerHref = '/register',
   forgotPasswordHref,
-  inviteHref,
   capabilities,
   onGoogleSignIn,
   headingLevel = 'h1',
@@ -148,7 +147,9 @@ export function LoginForm({
     >
       <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className={HEADING_CLASS_NAME}>{copy.login.title}</h1>
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>
+            {copy.login.title}
+          </Heading>
         ) : (
           <CardTitle className={HEADING_CLASS_NAME}>
             {copy.login.title}
@@ -159,7 +160,12 @@ export function LoginForm({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
+      <CardContent
+        className={cn(
+          'space-y-4 px-5 pt-0 sm:px-7',
+          registerHref ? 'pb-3 sm:pb-5' : 'pb-5 sm:pb-7',
+        )}
+      >
         {activeError ? (
           <div
             ref={errorBannerRef}
@@ -176,7 +182,7 @@ export function LoginForm({
           noValidate
           onSubmit={handleSubmit(handleValidSubmit)}
           aria-busy={isBusy || undefined}
-          className="space-y-5"
+          className="space-y-4"
         >
           <FormField
             id={emailId}
@@ -202,57 +208,70 @@ export function LoginForm({
             )}
           </FormField>
 
-          <FormField
-            id={passwordId}
-            label={copy.common.passwordLabel}
-            required
-            requiredText={uiCopy.actions.requiredIndicator}
-            error={errors.password?.message}
-          >
-            {(fieldProps) => (
-              <div className="relative flex items-center">
-                <Input
-                  {...fieldProps}
-                  {...register('password')}
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  enterKeyHint="done"
-                  disabled={isBusy}
-                  className="pr-12"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={isBusy}
-                  aria-pressed={showPassword}
-                  aria-label={
-                    showPassword
-                      ? copy.common.hidePassword
-                      : copy.common.showPassword
-                  }
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-0.5 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="size-4" aria-hidden="true" />
-                  )}
-                </Button>
-              </div>
-            )}
-          </FormField>
+          <div>
+            <FormField
+              id={passwordId}
+              label={copy.common.passwordLabel}
+              required
+              requiredText={uiCopy.actions.requiredIndicator}
+              error={errors.password?.message}
+            >
+              {(fieldProps) => (
+                <div className="relative flex items-center">
+                  <Input
+                    {...fieldProps}
+                    {...register('password')}
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
+                    disabled={isBusy}
+                    className="pr-12"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={isBusy}
+                    aria-pressed={showPassword}
+                    aria-label={
+                      showPassword
+                        ? copy.common.hidePassword
+                        : copy.common.showPassword
+                    }
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                </div>
+              )}
+            </FormField>
 
-          <Button
-            type="submit"
-            size="lg"
-            loading={isBusy}
-            loadingLabel={copy.login.submittingLabel}
-            className="w-full"
-          >
-            {copy.login.submitLabel}
-          </Button>
+            {forgotPasswordHref ? (
+              <div className="mt-2 flex justify-end">
+                <Link
+                  href={forgotPasswordHref}
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {copy.common.passwordResetAction}
+                </Link>
+              </div>
+            ) : null}
+
+            <Button
+              type="submit"
+              size="lg"
+              loading={isBusy}
+              loadingLabel={copy.login.submittingLabel}
+              className={cn('w-full', forgotPasswordHref ? 'mt-2' : 'mt-4')}
+            >
+              {copy.login.submitLabel}
+            </Button>
+          </div>
         </form>
 
         <AuthUnavailablePanel
@@ -260,25 +279,23 @@ export function LoginForm({
           mode="login"
           capabilities={capabilities}
           onGoogleSignIn={onGoogleSignIn}
-          forgotPasswordHref={forgotPasswordHref}
-          inviteHref={inviteHref}
           disabled={isBusy}
         />
-      </CardContent>
 
-      {registerHref ? (
-        <CardFooter className="justify-between gap-x-4 gap-y-1 border-t-0 px-5 pb-5 pt-0 text-sm sm:px-7 sm:pb-7">
-          <span className="text-muted-foreground">
-            {copy.login.noAccountPrompt}
-          </span>
-          <Link
-            href={registerHref}
-            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {copy.login.registerLinkLabel}
-          </Link>
-        </CardFooter>
-      ) : null}
+        {registerHref ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 text-sm">
+            <span className="text-muted-foreground">
+              {copy.login.noAccountPrompt}
+            </span>
+            <Link
+              href={registerHref}
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.login.registerLinkLabel}
+            </Link>
+          </div>
+        ) : null}
+      </CardContent>
     </Card>
   );
 }

@@ -36,7 +36,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        'group flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm',
+        'group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm',
         'hover:bg-muted/40',
         'data-[size=default]:min-h-11 data-[size=sm]:min-h-11 sm:data-[size=sm]:min-h-9',
         'focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -77,7 +77,7 @@ function SelectContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] max-w-[calc(100vw-1rem)] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg',
+          'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] max-w-[calc(100vw-1rem)] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-[var(--shadow-raised)]',
           className,
         )}
         {...props}
@@ -123,7 +123,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-sm py-2 pr-8 pl-2.5 text-sm text-popover-foreground outline-hidden select-none transition-colors duration-100 sm:min-h-9 sm:py-1.5',
+        'relative flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] py-2 pr-8 pl-2.5 text-sm text-popover-foreground outline-hidden select-none transition-colors duration-100 sm:min-h-9 sm:py-1.5',
         'focus:bg-accent focus:text-accent-foreground',
         'data-[state=checked]:bg-primary-subtle data-[state=checked]:font-medium data-[state=checked]:text-accent-foreground focus:data-[state=checked]:bg-accent',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',

@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { UiLocale } from '@/lib/ui/types';
@@ -205,7 +207,7 @@ export function ScenarioConversationTab({
         <SectionCard title={copy.scenarioDetail.conversation.dialoguesTitle}>
           <div className="space-y-4">
             {conv.referenceDialogues.length > 0 ? (
-              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              <ul className={cn(cardVariants(), 'divide-y divide-border overflow-hidden')}>
                 {conv.referenceDialogues.map((line, index) => (
                   <li
                     key={`dialogue-${index}`}
@@ -392,7 +394,7 @@ export function ScenarioConversationTab({
         <SectionCard title={copy.scenarioDetail.conversation.factsTitle}>
           <div className="space-y-4">
             {conv.simulationFacts.length > 0 ? (
-              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              <ul className={cn(cardVariants(), 'divide-y divide-border overflow-hidden')}>
                 {conv.simulationFacts.map((fact) => (
                   <li
                     key={fact.key}

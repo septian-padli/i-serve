@@ -3,6 +3,7 @@
 import { Bot, Check, UserRound } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
 import {
+  PreviewTag,
   SectionHeading,
   StateChipGroup,
   WaveBars,
@@ -39,9 +40,9 @@ export function ConversationSection({
           />
           <div className="flex flex-col gap-3 lg:pb-2">
             <p className="landing-lead">{copy.conversation.description}</p>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-lavender-ink)_28%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em]">
+            <PreviewTag tone="conversation">
               {copy.conversation.previewTag}
-            </span>
+            </PreviewTag>
           </div>
         </div>
 

@@ -71,7 +71,7 @@ export function StatusBadge({
   const resolvedLabel = label ?? copy.patterns.statuses[status];
 
   return (
-    <Badge variant={config.variant} className={className}>
+    <Badge variant={config.variant} shape="pill" className={className}>
       {showIcon ? <Icon className="size-3.5" aria-hidden={true} /> : null}
       <span>{resolvedLabel}</span>
     </Badge>

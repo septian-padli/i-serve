@@ -1,5 +1,6 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -72,7 +73,7 @@ export function ForgotPasswordForm({
     >
       <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className={HEADING_CLASS_NAME}>{copy.forgot.title}</h1>
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>{copy.forgot.title}</Heading>
         ) : (
           <CardTitle className={HEADING_CLASS_NAME}>
             {copy.forgot.title}
