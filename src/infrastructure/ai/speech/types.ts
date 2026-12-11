@@ -1,0 +1,24 @@
+import type { NormalizedSpeechEvidence } from '../../../contracts/dto';
+
+export interface SpeechSegmentInput {
+  sessionId: string;
+  aiConfigurationVersionId: string;
+  segmentNo: number;
+  startMs: number;
+  endMs: number;
+  sampleRateHz: number;
+  channels: number;
+  pcmBytes: Uint8Array;
+  locale?: string;
+}
+
+export interface SpeechAssessmentCallResult {
+  evidence: NormalizedSpeechEvidence;
+  providerRequestId: string | null;
+  actualModel: string;
+  usageMetrics: Record<string, unknown>;
+}
+
+export interface SpeechAssessmentAdapter {
+  assessSegment(input: SpeechSegmentInput): Promise<SpeechAssessmentCallResult>;
+}
