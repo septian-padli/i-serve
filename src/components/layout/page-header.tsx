@@ -29,7 +29,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between',
+        'flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between',
         className,
       )}
     >
