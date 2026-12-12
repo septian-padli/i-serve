@@ -99,7 +99,7 @@ The following inputs and failure modes are not fully specified by the happy-path
 | `docs/contracts/paths/banners.yaml` | Canonical operation definitions. |
 | `docs/contracts/schemas/banners/*.schema.json` | Canonical banner payload schemas. |
 | `deploy/local/garage.toml` | Garage single-node configuration. |
-| `deploy/local/garage-init.sh` | Idempotent layout/key/bucket bootstrap. |
+| `deploy/local/garage-bootstrap.sh` | Idempotent layout/key/bucket bootstrap. |
 | `scripts/database/seed-banners.ts` | Dev-only seed of 3 banners and their images. |
 | `tests/banners/*.test.ts` | Service, image, and API tests. |
 | `tests/database/banners.test.ts` | Constraint/lifecycle tests. |
@@ -114,7 +114,7 @@ The following inputs and failure modes are not fully specified by the happy-path
 | `src/infrastructure/config/env.ts` | Add storage driver/S3 environment parsing. |
 | `src/infrastructure/database/schema/index.ts` | Export `banners`. |
 | `src/contracts/dto/index.ts` | Export banner DTOs. |
-| `compose.yaml` | Add `garage-dev` and `garage-init`. |
+| `compose.yaml` | Add `garage-dev`; bootstrap runs from the host because the Garage image has no shell. |
 | `.env.example` | Add `ASSET_STORAGE_DRIVER`, S3/Garage values. |
 | `package.json` | Add AWS SDK dependencies and `db:seed:banners`. |
 | `src/features/lecturer/banner-management.tsx` | Replace local-only state with API-backed editor. |
@@ -225,7 +225,7 @@ git commit -m "docs(banners): add implementation plan"
 ## Task 1: Storage Driver and Local Garage
 
 **Files:**
-- Create: `src/infrastructure/storage/s3-asset-storage.ts`, `src/infrastructure/storage/index.ts`, `deploy/local/garage.toml`, `deploy/local/garage-init.sh`
+- Create: `src/infrastructure/storage/s3-asset-storage.ts`, `src/infrastructure/storage/index.ts`, `deploy/local/garage.toml`, `deploy/local/garage-bootstrap.sh`
 - Modify: `src/infrastructure/storage/mock-asset-storage.ts`, `src/infrastructure/config/env.ts`, `compose.yaml`, `.env.example`, `package.json`
 - Update imports in: `src/features/activity/activity-lifecycle.ts`, `src/features/learning-content/asset-service.ts`, `src/features/learning-content/question-bank-service.ts`, `src/features/learning-content/vocab-reference-service.ts`, `src/features/vocab-focus/vocab-lifecycle.ts`, `tests/activity/helpers/sealed-activity-fixture.ts`, `tests/vocab-focus/helpers/sealed-vocab-fixture.ts`
 - Test: `tests/learning-content/storage-driver.test.ts`
@@ -311,65 +311,7 @@ garage-dev:
     retries: 20
   restart: unless-stopped
 
-garage-init:
-  image: dxflrs/garage:v2.6.0
-  depends_on:
-    garage-dev:
-      condition: service_healthy
-  entrypoint: ['/bin/sh', '/scripts/garage-init.sh']
-  environment:
-    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
-    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
-    S3_BUCKET: ${S3_BUCKET:-iserve-dev-assets}
-  volumes:
-    - ./deploy/local/garage.toml:/etc/garage.toml:ro
-    - ./deploy/local/garage-init.sh:/scripts/garage-init.sh:ro
-  restart: 'no'
-```
-
-Use a single-node `garage.toml` with `replication_factor = 1`, `db_engine = "sqlite"`, `metadata_dir = "/var/lib/garage/meta"`, `data_dir = "/var/lib/garage/data"`, `rpc_bind_addr = "[::]:3901"`, `[s3_api] api_bind_addr = "[::]:3900"`, `s3_region = "garage"`, and `[admin] api_bind_addr = "[::]:3903"`. Source `GARAGE_RPC_SECRET` and `GARAGE_ADMIN_TOKEN` from environment, not hardcoded secrets.
-
-`garage-init.sh` must be idempotent:
-1. Wait for `garage status`.
-2. Assign the node to `dc1` with capacity `1G` if no layout exists, then `garage layout apply --version 1`.
-3. `garage key import --yes "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY" -n iserve-dev` if the key ID is absent. Verify the key-ID format against Garage v2.6.0; if import rejects the value, generate one valid dev key with `garage key create` once and use its ID/secret in `.env`.
-4. `garage bucket create "$S3_BUCKET"` if absent.
-5. `garage bucket allow --read --write --owner "$S3_BUCKET" --key "$S3_ACCESS_KEY_ID"`.
-
-- [ ] **Step 7: Add environment documentation**
-
-Add to `.env.example`:
-
-```dotenv
-# Asset storage. Default is the in-process mock used by tests and CI.
-# Set to s3 after `docker compose up -d garage-dev garage-init`.
-ASSET_STORAGE_DRIVER=mock
-S3_ENDPOINT=http://127.0.0.1:3900
-S3_REGION=garage
-S3_BUCKET=iserve-dev-assets
-S3_ACCESS_KEY_ID=replace-with-local-garage-key
-S3_SECRET_ACCESS_KEY=replace-with-local-garage-secret
-S3_FORCE_PATH_STYLE=true
-GARAGE_RPC_SECRET=replace-with-32-byte-hex
-GARAGE_ADMIN_TOKEN=replace-with-random-token
-```
-
-Document the switch in `docs/DEPLOYMENT.md`: start Garage, set `ASSET_STORAGE_DRIVER=s3`, restart the dev server.
-
-- [ ] **Step 8: Smoke-test Garage locally**
-
-Run: `docker compose up -d postgres-dev garage-dev garage-init`
-Expected: `garage-init` exits 0; `docker compose exec garage-dev /garage -c /etc/garage.toml bucket list` lists `iserve-dev-assets`.
-
-- [ ] **Step 9: Run static checks and commit**
-
-Run: `bun run format:check && bun run lint && bun run typecheck`
-Expected: PASS.
-
-```bash
-git add src/infrastructure/storage src/infrastructure/config/env.ts compose.yaml deploy/local .env.example package.json bun.lock tests/learning-content/storage-driver.test.ts
-git commit -m "feat(storage): add S3 asset adapter and local Garage"
-```
+The bootstrap is a host script (`deploy/local/garage-bootstrap.sh`) because the official Garage image has no `/bin/sh`.
 
 ---
 
@@ -992,7 +934,8 @@ Use stable, hardcoded UUIDv7 IDs for the three banners and assets so re-seeding 
 
 Document in `docs/DEPLOYMENT.md`:
 ```bash
-docker compose up -d postgres-dev garage-dev garage-init
+docker compose up -d postgres-dev garage-dev
+sh deploy/local/garage-bootstrap.sh
 # set ASSET_STORAGE_DRIVER=s3 in .env
 bun run db:migrate
 bun run db:seed:banners --dev
@@ -1123,7 +1066,8 @@ Run the tasks in order. Each row is one reviewable commit; do not squash across 
 The repository's Playwright config manages the Next.js and realtime servers when `E2E_BASE_URL` is unset. Use a dedicated database:
 
 ```bash
-docker compose up -d postgres-dev garage-dev garage-init
+docker compose up -d postgres-dev garage-dev
+sh deploy/local/garage-bootstrap.sh
 set -a; . ./.env; set +a
 export E2E_DATABASE_URL="${DATABASE_URL%/*}/iserve_e2e_test"
 unset E2E_BASE_URL

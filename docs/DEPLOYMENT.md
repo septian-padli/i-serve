@@ -64,6 +64,20 @@ sh deploy/local/garage-bootstrap.sh
 
 Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootstrap is idempotent: it assigns the single-node layout, imports the development key, creates `S3_BUCKET`, and grants read/write/owner access. Tests and CI leave `ASSET_STORAGE_DRIVER` unset so they use `LocalMockAssetStorage`.
 
+### Local banner seed
+
+Seed the three development banners into a loopback database and the Garage bucket. The command refuses non-loopback targets and requires the S3 driver:
+
+```bash
+docker compose up -d postgres-dev garage-dev
+sh deploy/local/garage-bootstrap.sh
+# set ASSET_STORAGE_DRIVER=s3 in .env
+bun run db:migrate
+bun run db:seed:banners --dev
+```
+
+The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists.
+
 ## 5. Operations (baseline)
 
 - SSH: `ssh iserve` (local alias; uses port 8888 key auth). Verify with a non-root session before any SSH config change.

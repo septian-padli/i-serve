@@ -21,6 +21,7 @@
     "db:seed": "bun scripts/database/seed.ts",
     "db:test": "bun test tests/database",
     "db:seed:accounts": "bun scripts/database/seed-accounts.ts",
+    "db:seed:banners": "bun scripts/database/seed-banners.ts",
     "auth:test": "bun test tests/auth",
     "auth:bootstrap": "bun scripts/auth/bootstrap-lecturer.ts",
     "auth:reconcile": "bun scripts/auth/reconcile-profiles.ts",
