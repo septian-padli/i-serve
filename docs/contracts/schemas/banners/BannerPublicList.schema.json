@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerPublicList",
+  "title": "BannerPublicList",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "urn:iserve:contract:1:Banner" }
+    }
+  },
+  "required": ["items"]
+}

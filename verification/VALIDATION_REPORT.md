@@ -16,7 +16,7 @@ PASS canonical schemas: 138; resolved bundle refs: 1140; HTTP paths: 79; operati
 | Unique path templates/operation IDs, required path params, security labels, conditional headers and error response refs | PASS |
 | Realtime client/server event sets agree with canonical schemas | PASS |
 | Positive and negative structural JSON fixtures | PASS |
-| All 43 FR + 6 BR + 7 NFR IDs mapped and operation references resolve | PASS |
+| All 44 FR + 6 BR + 7 NFR IDs mapped and operation references resolve | PASS |
 | Actual latest local DATABASE.md table inventory: every HTTP table name exists | PASS (39/41 directly referenced; accounts/verifications library-owned in auth-managed.yaml) |
 | FastAPI OpenAPI Pydantic object model parse | PASS; structural model parse, not a full conformance linter |
 | Full Redocly lint and official OpenAPI conformance validator | NOT RUN; package not installed, openapi-spec-validator installation unavailable in environment |

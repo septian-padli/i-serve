@@ -67,6 +67,7 @@ Each row contains an implementation requirement and its minimum observable accep
 | FR-207 I | Enforce a minimum of five valid eligible questions before publishing an Activity. | With fewer than five valid questions, publication of that Activity fails; unrelated valid activities remain available where configured. |
 | FR-208 I | Permit free selection of available units and activities without prerequisites. | Student can select any published, enabled, valid activity without completing another unit first. |
 | FR-209 C | Support addition of units/scenarios via management features beyond the two initial implementations. | A Lecturer can add a new valid unit/scenario using existing activity types without a code change specific to that content. |
+| FR-210 P | Manage global Student dashboard banners. | Authorized Lecturer can create, edit, order, activate and delete up to five banners; the Student dashboard shows only active banners and hides the carousel when none are active. |
 
 ### M03 — AI Conversation & Role-Play (S1 §4.3; S7 Q15–19)
 

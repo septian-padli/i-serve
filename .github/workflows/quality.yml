@@ -98,6 +98,8 @@ jobs:
 
       - name: Database tests
         run: bun test tests/database
+      - name: Banner persistence and API tests
+        run: bun test tests/banners
 
       - name: Contract tests
         run: bun test tests/contracts

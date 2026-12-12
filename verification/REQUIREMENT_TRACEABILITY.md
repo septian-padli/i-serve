@@ -1,6 +1,6 @@
 # Requirement Traceability
 
-All 43 functional requirements, six business rules and seven non-functional requirements from current i-serve REQUIREMENTS.md are mapped below. A mapping is a design association, not an implementation pass. Academic requirements remain OPEN/BLOCKED as specified in the source register.
+All 44 functional requirements, six business rules and seven non-functional requirements from current i-serve REQUIREMENTS.md are mapped below. A mapping is a design association, not an implementation pass. Academic requirements remain OPEN/BLOCKED as specified in the source register.
 
 | ID | HTTP operation IDs | Other contract / non-API responsibility |
 |---|---|---|
@@ -20,6 +20,7 @@ All 43 functional requirements, six business rules and seven non-functional requ
 | FR-207 | `checkUnitReadiness`, `publishUnit`, `checkScenarioReadiness`, `publishScenario`, `checkActivityReadiness`, `publishActivityConfig`, `unpublishActivityConfig`, `listQuestions`, `createQuestion`, `updateQuestion`, `deleteQuestion`, `generateQuestionAudio` | See operation guards and applicable OPEN dependencies |
 | FR-208 | `listLearningUnits`, `getLearningUnit`, `getLearningScenario`, `createSession` | See operation guards and applicable OPEN dependencies |
 | FR-209 | `listLearningUnits`, `listUnits`, `createUnit`, `listScenarios`, `createScenario` | See operation guards and applicable OPEN dependencies |
+| FR-210 | `listBanners`, `createBanner`, `updateBanner`, `deleteBanner`, `reorderBanners`, `replaceBannerImage`, `removeBannerImage` | Persisted global dashboard banners; proposed scope, not client-CONTRACTUAL |
 | FR-301 | `createSession`, `issueConversationTicket` | realtime/conversation.yaml: binary audio and negotiation |
 | FR-302 | — | realtime/conversation.yaml: versioned scenario grounding and simulated events |
 | FR-303 | `getOwnSession`, `issueConversationTicket` | realtime/conversation.yaml: objective validation and context |

@@ -138,6 +138,15 @@
     "urn:iserve:contract:1:HistoricalQuestion": "schemas/assessment/HistoricalQuestion.schema.json",
     "urn:iserve:contract:1:HistoricalVocabItem": "schemas/assessment/HistoricalVocabItem.schema.json",
     "urn:iserve:contract:1:ResultProvenance": "schemas/assessment/ResultProvenance.schema.json",
-    "urn:iserve:contract:1:NormalizedSpeechEvidence": "schemas/assessment/NormalizedSpeechEvidence.schema.json"
+    "urn:iserve:contract:1:NormalizedSpeechEvidence": "schemas/assessment/NormalizedSpeechEvidence.schema.json",
+    "urn:iserve:contract:1:Banner": "schemas/banners/Banner.schema.json",
+    "urn:iserve:contract:1:BannerAction": "schemas/banners/BannerAction.schema.json",
+    "urn:iserve:contract:1:BannerAdmin": "schemas/banners/BannerAdmin.schema.json",
+    "urn:iserve:contract:1:BannerAdminList": "schemas/banners/BannerAdminList.schema.json",
+    "urn:iserve:contract:1:BannerImage": "schemas/banners/BannerImage.schema.json",
+    "urn:iserve:contract:1:BannerLocalizedText": "schemas/banners/BannerLocalizedText.schema.json",
+    "urn:iserve:contract:1:BannerOrder": "schemas/banners/BannerOrder.schema.json",
+    "urn:iserve:contract:1:BannerPublicList": "schemas/banners/BannerPublicList.schema.json",
+    "urn:iserve:contract:1:BannerWrite": "schemas/banners/BannerWrite.schema.json"
   }
 }

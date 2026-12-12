@@ -78,9 +78,13 @@ export interface BannerRepeaterItemProps {
   locale: UiLocale;
   copy: BannerManagementCopy;
   closeLabel: string;
+  dirty: boolean;
+  duplicateDisabled?: boolean;
   onToggleExpand: () => void;
   onMove: (fromIndex: number, toIndex: number) => void;
   onChange: (nextDraft: StudentBannerDraft) => void;
+  onUploadImage: (blob: Blob, fileName?: string) => Promise<void>;
+  onRemoveImage: () => Promise<void>;
   onDuplicate: () => void;
   onRemove: () => void;
 }
@@ -93,9 +97,13 @@ export function BannerRepeaterItem({
   locale,
   copy,
   closeLabel,
+  dirty,
+  duplicateDisabled = false,
   onToggleExpand,
   onMove,
   onChange,
+  onUploadImage,
+  onRemoveImage,
   onDuplicate,
   onRemove,
 }: BannerRepeaterItemProps) {
@@ -297,6 +305,12 @@ export function BannerRepeaterItem({
             <Badge variant={draft.isActive ? 'success' : 'outline'} size="sm">
               {draft.isActive ? copy.item.activeLabel : copy.item.inactiveLabel}
             </Badge>
+
+            {dirty ? (
+              <Badge variant="warning" size="sm">
+                {copy.item.unsavedLabel}
+              </Badge>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -320,6 +334,7 @@ export function BannerRepeaterItem({
               label={copy.item.duplicateAction}
               variant="ghost"
               size="sm"
+              disabled={duplicateDisabled}
               onClick={onDuplicate}
               icon={<Copy className="size-4" aria-hidden="true" />}
             />
@@ -577,7 +592,8 @@ export function BannerRepeaterItem({
               image={draft.image}
               copy={copy.imageField}
               closeLabel={closeLabel}
-              onChange={(nextImage) => onChange({ ...draft, image: nextImage })}
+              onUpload={onUploadImage}
+              onRemoveImage={onRemoveImage}
             />
 
             {draft.image ? (

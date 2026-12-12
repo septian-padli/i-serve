@@ -18,13 +18,14 @@ import {
 } from '../../infrastructure/database/client';
 import {
   activityQuestions,
+  banners,
   learningAssetLinks,
   learningAssets,
   learningUnits,
   scenarios,
   vocabReferences,
 } from '../../infrastructure/database/schema';
-import { getAssetStorage } from '../../infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../infrastructure/storage';
 import { computeEntityEtag, verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
 import { toAssetDto } from './question-bank-service';
@@ -464,7 +465,17 @@ export async function isAssetAuthorizedForCaller(
     )
     .limit(1);
 
-  return Boolean(publishedScenarioLink);
+  if (publishedScenarioLink) return true;
+
+  const [activeBannerLink] = await db
+    .select({ id: banners.id })
+    .from(banners)
+    .where(
+      and(eq(banners.imageAssetId, assetRow.id), eq(banners.isActive, true)),
+    )
+    .limit(1);
+
+  return Boolean(activeBannerLink);
 }
 
 export async function accessAsset(
@@ -575,8 +586,13 @@ export async function deleteAsset(
       .from(vocabReferences)
       .where(eq(vocabReferences.audioAssetId, row.id))
       .limit(1);
+    const [bannerLink] = await tx
+      .select({ id: banners.id })
+      .from(banners)
+      .where(eq(banners.imageAssetId, row.id))
+      .limit(1);
 
-    if (materialLink || questionLink || vocabLink) {
+    if (materialLink || questionLink || vocabLink || bannerLink) {
       return {
         ok: false,
         failure: {

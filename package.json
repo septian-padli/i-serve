@@ -21,6 +21,7 @@
     "db:seed": "bun scripts/database/seed.ts",
     "db:test": "bun test tests/database",
     "db:seed:accounts": "bun scripts/database/seed-accounts.ts",
+    "db:seed:banners": "bun scripts/database/seed-banners.ts",
     "auth:test": "bun test tests/auth",
     "auth:bootstrap": "bun scripts/auth/bootstrap-lecturer.ts",
     "auth:reconcile": "bun scripts/auth/reconcile-profiles.ts",
@@ -38,6 +39,8 @@
     "contracts:verify": "bun scripts/contracts/check.ts && bun scripts/contracts/fixtures.ts && bun scripts/contracts/parity.ts && bun scripts/contracts/types.ts && bun scripts/contracts/lint.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@fontsource-variable/dm-sans": "5.3.1",
     "@hookform/resolvers": "7.0.12",
     "@radix-ui/react-slot": "1.5.3",

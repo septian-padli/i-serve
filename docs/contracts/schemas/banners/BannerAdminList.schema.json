@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerAdminList",
+  "title": "BannerAdminList",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "urn:iserve:contract:1:BannerAdmin" }
+    }
+  },
+  "required": ["items"]
+}

@@ -52,6 +52,9 @@ const EXPECTED_TABLES = [
   'ai_usage_records',
   'assessment_dimension_results',
   'assessment_results',
+  'banner_audit_events',
+  'banner_translations',
+  'banners',
   'conversation_configurations',
   'conversation_sessions',
   'learning_asset_links',
@@ -151,14 +154,14 @@ const conversationFixture = async () => {
 };
 
 describe('migration and catalog', () => {
-  test('applies 42 tables including four Better Auth-managed tables', async () => {
+  test('applies 45 tables including four Better Auth-managed tables', async () => {
     const rows = await sql`
       SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'app' ORDER BY table_name
     `;
     const names = rows.map((row: { table_name: string }) => row.table_name);
     expect(names).toEqual(EXPECTED_TABLES);
-    expect(names).toHaveLength(42);
+    expect(names).toHaveLength(45);
   });
 
   test('replaying migrations is a no-op', async () => {

@@ -7,6 +7,7 @@ import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { summarizeSessions } from '@/features/student/student-helpers';
+import { useBanners } from '@/features/banners/use-banners';
 import {
   toSessionSummary,
   toUnitPublic,
@@ -26,6 +27,7 @@ import {
 } from '@/components/patterns/activity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/state-feedback';
 import {
   Card,
   CardContent,
@@ -248,6 +250,7 @@ export function StudentDashboard({
 }: StudentDashboardProps) {
   const copy = getStudentDashboardCopy(locale);
   const { state: prototypeState } = usePrototype();
+  const banners = useBanners(locale);
 
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
@@ -430,11 +433,16 @@ export function StudentDashboard({
   return (
     <div className={cn('space-y-8', className)}>
       {effectiveState === 'ready' ? (
-        <StudentBannerCarousel
-          locale={locale}
-          copy={copy.student}
-          canOpenLearning={canOpenLearning}
-        />
+        banners.state === 'loading' ? (
+          <Skeleton className="aspect-[4/1] w-full min-h-[204px] sm:min-h-[220px] lg:min-h-0" />
+        ) : banners.state === 'ready' ? (
+          <StudentBannerCarousel
+            locale={locale}
+            copy={copy.student}
+            slides={banners.slides}
+            canOpenLearning={canOpenLearning}
+          />
+        ) : null
       ) : null}
 
       <PageHeader
