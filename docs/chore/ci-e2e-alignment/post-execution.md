@@ -17,7 +17,7 @@
   removing a synthetic auth identity, respecting the RESTRICT foreign keys.
 - Test updates: replaced prototype fixtures with DB-backed sessions, updated
   current labels (`Simulate spoken answer`, `Exit practice`, `Post-session
-  assessment pending`), account-control scoping, settings copy, Lecturer
+assessment pending`), account-control scoping, settings copy, Lecturer
   navigation (Banners), result headings, and the `(landing)` manifest path.
   The Vocab Focus journey now asserts the honest academic-policy block instead
   of inventing thresholds.
@@ -40,3 +40,17 @@
   same as the local production build.
 - The E2E fixture content is synthetic and must never be treated as academic
   validation.
+
+## Merge Resolution with `dev`
+
+- `dev` carried a parallel E2E rework (`ace919a` and follow-ups) that seeded
+  sessions directly and configured `minimumScore`/`maxAcademicAttempts` for
+  Vocab Focus. Those fixtures invented academic thresholds and referenced UI
+  labels that the final navigation changes removed.
+- This branch keeps its own browser suite (aligned with the final UI and green
+  in CI) so the parallel rework is superseded in the merge result.
+- Adopted from `dev`: the granular `realtime-client` contract imports that keep
+  Student bundles free of Lecturer-only dialogue tokens, and the worker
+  healthcheck override in the deploy compose files.
+- `e2e/navigation-locale.spec.ts` replaced a non-waiting `evaluateAll` history
+  assertion with an auto-waiting `toBeVisible()` to remove a render race.

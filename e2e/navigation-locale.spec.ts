@@ -306,15 +306,9 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBeVisible();
     await page.getByRole('link', { name: 'Back to history' }).click();
     await expect(page).toHaveURL(/\/app\/history(\?|$)/);
-    expect(
-      await page
-        .locator(`a[href="${recordHref}"]`)
-        .evaluateAll((nodes) =>
-          nodes.some(
-            (node) => node instanceof HTMLElement && node.offsetParent !== null,
-          ),
-        ),
-    ).toBe(true);
+    await expect(
+      page.locator(`a[href="${recordHref}"]:visible`).first(),
+    ).toBeVisible();
 
     await page.reload();
     // Practice sessions persist in the database, so the record survives reload.
