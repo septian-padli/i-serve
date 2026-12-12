@@ -30,9 +30,9 @@ export {
   createLoginSchema,
   createRecoverySchema,
   createRegisterSchema,
-  createResetPreviewSchema,
+  createResetSchema,
   type RecoveryFormValues,
-  type ResetPreviewFormValues,
+  type ResetFormValues,
 } from './schemas';
 export { classifyAuthLinkToken, type AuthLinkTokenState } from './token-state';
 export { getAuthCopy, type AuthCopy } from './auth-copy';

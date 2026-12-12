@@ -43,7 +43,7 @@ export function createRegisterSchema(locale: UiLocale) {
   });
 }
 
-/** Recovery request form: validates the email locally; nothing is sent. */
+/** Recovery request form: validates the email locally. */
 export function createRecoverySchema(locale: UiLocale) {
   const copy = getAuthCopy(locale);
 
@@ -56,8 +56,8 @@ export function createRecoverySchema(locale: UiLocale) {
   });
 }
 
-/** Reset preview form: validation only; no token is consumed or password set. */
-export function createResetPreviewSchema(locale: UiLocale) {
+/** Password reset form: local length and confirmation validation. */
+export function createResetSchema(locale: UiLocale) {
   const copy = getAuthCopy(locale);
 
   return z
@@ -111,7 +111,7 @@ export interface RecoveryFormValues {
   email: string;
 }
 
-export interface ResetPreviewFormValues {
+export interface ResetFormValues {
   password: string;
   confirmPassword: string;
 }

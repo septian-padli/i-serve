@@ -9,11 +9,12 @@ export interface AuthCopy {
     hidePassword: string;
     unavailableBadge: string;
     unexpectedError: string;
+    cooldownTitle: string;
+    cooldownBody: string;
     googleAction: string;
     googleUnavailableNote: string;
     orDivider: string;
     passwordResetAction: string;
-    passwordResetUnavailableNote: string;
     lecturerInviteLabel: string;
     lecturerInviteUnavailableNote: string;
     unavailableSectionTitle: string;
@@ -59,8 +60,10 @@ export interface AuthCopy {
     description: string;
     emailHelper: string;
     submitLabel: string;
-    unavailableTitle: string;
-    unavailableBody: string;
+    submittingLabel: string;
+    successTitle: string;
+    successBody: string;
+    errorTitle: string;
     alternateTitle: string;
     alternateItems: readonly string[];
     returnToLogin: string;
@@ -72,14 +75,16 @@ export interface AuthCopy {
     missingBody: string;
     malformedTitle: string;
     malformedBody: string;
-    unavailableTitle: string;
-    unavailableBody: string;
+    invalidTitle: string;
+    invalidBody: string;
     passwordLabel: string;
     confirmLabel: string;
     passwordHelper: string;
     submitLabel: string;
-    resultTitle: string;
-    resultBody: string;
+    submittingLabel: string;
+    successTitle: string;
+    successBody: string;
+    errorTitle: string;
     returnToLogin: string;
     requestNewLink: string;
   };
@@ -159,8 +164,9 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Unavailable — Google sign-in is not enabled yet. Use your email and password.',
       orDivider: 'or',
       passwordResetAction: 'Forgot password?',
-      passwordResetUnavailableNote:
-        'Online reset is unavailable—contact an administrator if needed.',
+      cooldownTitle: 'Please wait before trying again',
+      cooldownBody:
+        'A reset link was requested for this email recently. Wait a minute before requesting another one.',
       lecturerInviteLabel: 'Lecturer invitation',
       lecturerInviteUnavailableNote:
         'Lecturer accounts are created internally.',
@@ -207,42 +213,46 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       errorBannerTitle: 'Registration failed',
     },
     forgot: {
-      title: 'Recover your password',
+      title: 'Forgot your password?',
       description:
-        'Enter your account email to check recovery options. Email delivery is not configured in this foundation, so no message can be sent.',
+        'Enter the email address for your Student or Lecturer account. If it matches an account, we will send a reset link.',
       emailHelper:
         'Use the email address attached to your Student or Lecturer account.',
-      submitLabel: 'Check recovery options',
-      unavailableTitle: 'Recovery email not available',
-      unavailableBody:
-        'Self-service password recovery is not enabled yet. No message was sent and no account data changed. Contact the project administrator if you cannot access your account.',
+      submitLabel: 'Send reset link',
+      submittingLabel: 'Sending reset link...',
+      successTitle: 'Check your inbox',
+      successBody:
+        'If an account exists for this email, we sent a reset link. Check your inbox and spam folder.',
+      errorTitle: 'Could not send reset link',
       alternateTitle: 'What you can do now',
       alternateItems: [
-        'Sign in with your existing password if you still have it.',
-        'Ask the project administrator for help when account support is enabled.',
+        'Sign in with your current password if you still remember it.',
+        'Contact your administrator if you can no longer access your email.',
       ],
       returnToLogin: 'Back to sign in',
     },
     reset: {
       title: 'Choose a new password',
       description:
-        'This page previews the reset form and validates your input. It does not verify tokens or change any password.',
+        'Enter a new password for your account. This link works once and expires 30 minutes after it was sent.',
       missingTitle: 'Reset link missing',
       missingBody:
-        'This page received no reset token. Open the link from a recovery email once recovery delivery is available.',
+        'This page received no reset token. Open the link from your reset email, or request a new one.',
       malformedTitle: 'Reset link not recognized',
       malformedBody:
-        'The token in this link has an unexpected format. Request a new link when recovery delivery is available.',
-      unavailableTitle: 'Password reset is unavailable',
-      unavailableBody:
-        'Recovery tokens cannot be verified or consumed in this foundation build. No password was changed and no request was sent.',
+        'The token in this link has an unexpected format. Request a new link to continue.',
+      invalidTitle: 'Reset link is invalid or expired',
+      invalidBody:
+        'This reset link can no longer be used. Request a new link and try again.',
       passwordLabel: 'New password',
       confirmLabel: 'Confirm new password',
       passwordHelper: 'Use 8 to 128 characters.',
-      submitLabel: 'Check reset request',
-      resultTitle: 'No password was changed',
-      resultBody:
-        'Your input is valid, but reset remains disabled until recovery is enabled. Sign in with your existing password or contact the administrator.',
+      submitLabel: 'Reset password',
+      submittingLabel: 'Resetting password...',
+      successTitle: 'Password reset',
+      successBody:
+        'Your password has been reset. Sign in with your new password.',
+      errorTitle: 'Could not reset password',
       returnToLogin: 'Back to sign in',
       requestNewLink: 'Request a new link',
     },
@@ -329,7 +339,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Server-side guards decide which dashboard you can open.',
       ],
       asideFoundationNote:
-        'Foundation build: Google sign-in and password-recovery email are not enabled yet.',
+        'Foundation build: Google sign-in is not enabled yet; password recovery is available by email.',
     },
   },
   id: {
@@ -347,8 +357,9 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Belum tersedia — masuk dengan Google belum diaktifkan. Gunakan email dan kata sandi Anda.',
       orDivider: 'atau',
       passwordResetAction: 'Lupa kata sandi?',
-      passwordResetUnavailableNote:
-        'Reset daring belum tersedia—hubungi administrator bila perlu.',
+      cooldownTitle: 'Tunggu sebentar sebelum mencoba lagi',
+      cooldownBody:
+        'Tautan reset baru saja diminta untuk email ini. Tunggu satu menit sebelum meminta tautan lain.',
       lecturerInviteLabel: 'Undangan dosen',
       lecturerInviteUnavailableNote:
         'Akun Dosen dibuat melalui proses internal.',
@@ -395,42 +406,46 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       errorBannerTitle: 'Registrasi gagal',
     },
     forgot: {
-      title: 'Pulihkan kata sandi',
+      title: 'Lupa kata sandi?',
       description:
-        'Masukkan email akun Anda untuk memeriksa opsi pemulihan. Pengiriman email belum dikonfigurasi pada fondasi ini, sehingga tidak ada pesan yang dapat dikirim.',
+        'Masukkan alamat email akun Mahasiswa atau Dosen Anda. Jika cocok dengan akun, kami akan mengirim tautan reset.',
       emailHelper:
         'Gunakan alamat email yang terhubung ke akun Mahasiswa atau Dosen Anda.',
-      submitLabel: 'Periksa opsi pemulihan',
-      unavailableTitle: 'Email pemulihan belum tersedia',
-      unavailableBody:
-        'Pemulihan kata sandi mandiri belum diaktifkan. Tidak ada pesan yang dikirim dan data akun tidak berubah. Hubungi administrator proyek jika Anda tidak dapat mengakses akun.',
+      submitLabel: 'Kirim tautan reset',
+      submittingLabel: 'Mengirim tautan reset...',
+      successTitle: 'Periksa kotak masuk Anda',
+      successBody:
+        'Jika akun dengan email ini ada, kami telah mengirim tautan reset. Periksa kotak masuk dan folder spam Anda.',
+      errorTitle: 'Tautan reset gagal dikirim',
       alternateTitle: 'Yang dapat Anda lakukan sekarang',
       alternateItems: [
-        'Masuk dengan kata sandi yang ada jika Anda masih memilikinya.',
-        'Minta bantuan administrator proyek saat dukungan akun diaktifkan.',
+        'Masuk dengan kata sandi Anda saat ini jika masih mengingatnya.',
+        'Hubungi administrator jika Anda tidak lagi dapat mengakses email Anda.',
       ],
       returnToLogin: 'Kembali ke halaman masuk',
     },
     reset: {
       title: 'Pilih kata sandi baru',
       description:
-        'Halaman ini menampilkan pratinjau formulir reset dan memvalidasi isian. Halaman tidak memverifikasi token atau mengubah kata sandi.',
+        'Masukkan kata sandi baru untuk akun Anda. Tautan ini hanya berlaku sekali dan kedaluwarsa 30 menit setelah dikirim.',
       missingTitle: 'Tautan reset tidak ada',
       missingBody:
-        'Halaman ini tidak menerima token reset. Buka tautan dari email pemulihan setelah pengiriman pemulihan tersedia.',
+        'Halaman ini tidak menerima token reset. Buka tautan dari email reset Anda, atau minta tautan baru.',
       malformedTitle: 'Tautan reset tidak dikenali',
       malformedBody:
-        'Token pada tautan ini berformat tidak wajar. Minta tautan baru saat pengiriman pemulihan tersedia.',
-      unavailableTitle: 'Reset kata sandi belum tersedia',
-      unavailableBody:
-        'Token pemulihan tidak dapat diverifikasi atau dipakai pada fondasi ini. Tidak ada kata sandi yang diubah dan tidak ada permintaan yang dikirim.',
+        'Token pada tautan ini berformat tidak wajar. Minta tautan baru untuk melanjutkan.',
+      invalidTitle: 'Tautan reset tidak valid atau kedaluwarsa',
+      invalidBody:
+        'Tautan reset ini tidak dapat digunakan lagi. Minta tautan baru lalu coba lagi.',
       passwordLabel: 'Kata sandi baru',
       confirmLabel: 'Konfirmasi kata sandi baru',
       passwordHelper: 'Gunakan 8 hingga 128 karakter.',
-      submitLabel: 'Periksa permintaan reset',
-      resultTitle: 'Tidak ada kata sandi yang diubah',
-      resultBody:
-        'Isian Anda valid, tetapi reset tetap dinonaktifkan sampai pemulihan diaktifkan. Masuk dengan kata sandi yang ada atau hubungi administrator.',
+      submitLabel: 'Atur ulang kata sandi',
+      submittingLabel: 'Mengatur ulang kata sandi...',
+      successTitle: 'Kata sandi diatur ulang',
+      successBody:
+        'Kata sandi Anda telah diatur ulang. Masuk dengan kata sandi baru Anda.',
+      errorTitle: 'Kata sandi gagal diatur ulang',
       returnToLogin: 'Kembali ke halaman masuk',
       requestNewLink: 'Minta tautan baru',
     },
@@ -516,7 +531,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Penjaga di server menentukan dasbor yang dapat Anda buka.',
       ],
       asideFoundationNote:
-        'Fondasi ini: masuk dengan Google dan email pemulihan kata sandi belum aktif.',
+        'Fondasi ini: masuk dengan Google belum aktif; pemulihan kata sandi tersedia melalui email.',
     },
   },
 };
