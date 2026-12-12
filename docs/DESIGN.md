@@ -306,7 +306,7 @@ The sitemap remains authoritative. EN/ID share identical route paths; preserve l
 - Focused practice: omit normal primary navigation; provide context, status, Finish/exit and confirmation when leaving would disrupt the session.
 - Shared: meaningful titles, deep links, current route state, localized 401/403/404 without leaking sensitive data. UI hiding is not authorization.
 
-### 9.1 Route inventory (26 page types, unchanged)
+### 9.1 Route inventory (27 page types, verification added)
 
 | Group       | Route                                                  | Design responsibility                                                    |
 | ----------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -315,6 +315,7 @@ The sitemap remains authoritative. EN/ID share identical route paths; preserve l
 | Public/auth | `/register`                                            | Student registration only                                                |
 | Public/auth | `/forgot-password`                                     | Recovery request                                                         |
 | Public/auth | `/reset-password`                                      | Authorized password reset                                                |
+| Public/auth | `/verify-email`                                        | Email-ownership confirmation; explicit confirm action, success and failure states |
 | Public/auth | `/invite`                                              | Invitation onboarding (valid link, direct Lecturer creation or sign-in/acceptance); no public Lecturer registration |
 | Student     | `/app`                                                 | Home, statistics, continue learning, recent activity                     |
 | Student     | `/app/learning`                                        | Published unit catalog, unit statistics                                  |
@@ -384,17 +385,18 @@ Mobile is composed independently: headline first, art second, each orb inside it
 | Register            | Student self-registration, field errors, pending, success/redirect; no role selector granting Lecturer access.                                       |
 | Forgot password     | Recovery request, validation, pending, neutral response that does not reveal account existence, unavailable state while delivery is not implemented. |
 | Reset password      | Authorized reset, invalid/expired authorization, validation, pending and honest success/unavailable states.                                          |
+| Email verification  | Post-registration check-email panel with resend and sign-in entry; confirmation page with explicit confirm action, success, invalid/expired/missing-token failure and resend; sign-in verification-required state with resend and sign-out. |
 | Lecturer invitation | Valid-link preview, `create` (name/password Lecturer creation) and `sign_in` (sign-in, resumed context, explicit acceptance) paths; pending/validation/session-establishment states; invited-email mismatch with sign-out/switch action; expired/invalid/revoked/consumed/unavailable states with localized opaque messaging; no public Lecturer registration. |
 
 Preserve actual Better Auth behaviour, server-side role/status checks, first-Lecturer provisioning, session security and post-login routing. Do not simulate successful OAuth, email delivery or invitation acceptance. Account linking, status transitions and locale persistence remain governed by O-09; invitation onboarding follows `ADR-050`. Use generic errors that do not reveal account existence.
 
 **Invitation onboarding states (`ADR-050`):** `/invite` resolves the link through the public, non-consuming preview and shows exactly one path from the preview's `onboarding` value. `create` presents a name/password form that creates the Lecturer account directly; `sign_in` presents sign-in and, afterwards, resumes the invitation from the HttpOnly continuation cookie and requires explicit acceptance. A wrong signed-in account shows a localized mismatch explanation with a sign-out/switch action and keeps the continuation. Invalid, ineligible, concurrent-conflict and technical-failure states use localized opaque messaging. The raw token is never written to local or session storage; responses are `no-store` with a `no-referrer` referrer policy. Success routes to `/admin`; when a session could not be established, the Lecturer signs in normally. Live Brevo delivery is not verified by these UI states.
 
-**Current implementation:** the shared `AuthShell` editorial composition is implemented across the authentication routes (login, register, forgot password, reset password and Lecturer invitation). The right panel integrates the supplied 2D illustration with the existing access information; the left column keeps the authentication form first in source order. Warm minimal editorial migration is **DONE** at shell level; any further form-level refinement continues through the shared primitives.
+**Current implementation:** the shared `AuthShell` editorial composition is implemented across the authentication routes (login, register, forgot password, reset password, email verification and Lecturer invitation). The right panel integrates the supplied 2D illustration with the existing access information; the left column keeps the authentication form first in source order. Warm minimal editorial migration is **DONE** at shell level; any further form-level refinement continues through the shared primitives.
 
 ### 11.1 Transactional email presentation
 
-Transactional emails (currently the Lecturer invitation template) follow the **Warm Minimal Editorial** expression in light mode, aligned with the authentication experience:
+Transactional emails (the Lecturer invitation and the Student email-verification templates) follow the **Warm Minimal Editorial** expression in light mode, aligned with the authentication experience:
 
 - **Palette and light-mode identity:** consumes explicit hex values mapped from the canonical editorial palette (`#FAF4E9` outer paper canvas, `#FFFDF8` main surface, `#F2E7D6` supporting surface, `#211730` editorial ink, `#443A52` soft body ink, `#5C5169` muted ink, `#A800B7` primary fuchsia CTA, `#8A0194` accent text, `#FBE6F3` editorial header wash, `#193CB8` cobalt secondary accent, and `#E9DCFB` subtle decorative accent). Documents declare `color-scheme: light` and `supported-color-schemes: light` metadata; actual colour preservation depends on each mail client.
 - **Email-safe typography:** display headings use `'Fraunces', Georgia, 'Times New Roman', serif` and body/UI copy uses `'DM Sans', Arial, Helvetica, sans-serif`, without external font requests so rendering remains polished under Georgia and Arial fallbacks alone.

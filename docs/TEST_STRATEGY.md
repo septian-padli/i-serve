@@ -73,6 +73,16 @@ Use deterministic synthetic question pools to test eligibility and uniqueness: f
 - **Email transport:** SMTP success, rejection and timeout are exercised with a test `Mailer`. Live Brevo delivery is not part of the automated suite and remains unverified (`feature/lecturer-invitations/post-execution.md` §4–5).
 - **Contract gates:** `bun run contracts:verify` covers the invitation paths, canonical schemas, fixtures, runtime DTO parity, generated types and FR-104 requirement traceability; keep `verification/traceability.yaml` and the generated bundle/types in sync.
 
+### Email Verification (FR-102, FR-106, ADR-053)
+
+Planned minimum coverage. Execution evidence is recorded in `feature/auth-email-verification/post-execution.md`; rows not yet run are marked pending there rather than treated as passed.
+
+| Level | Critical acceptance and negative coverage |
+| --- | --- |
+| Unit | Signed JWT verification for valid, expired, malformed and wrong-secret tokens; the emailed URL points at `/verify-email`, never the native endpoint; bilingual subject/text/HTML escaping; `?result=success` and each documented `?error` state; 60-second resend cooldown allows one send per normalized email and then suppresses; no token, URL, body or password reaches logs. |
+| Integration / API | Sign-up returns `200 { token: null, user }` with no session cookie and sends through a fake `Mailer`; sign-in on an unverified account returns `403 Email not verified`; `getCurrentIdentity`/`requireRole` return `403 EMAIL_NOT_VERIFIED`; `GET /api/v1/me` still returns the profile shell with `allowUnverified`; confirmation sets `users.emailVerified` idempotently and issues no session; resend is generic and rate limited (native 5 per minute, test relaxation only under `NODE_ENV=test`); allowlisted `POST /send-verification-email` and `GET /verify-email` succeed while every other native endpoint stays denied; invited and operator-provisioned Lecturers remain verified. |
+| Browser E2E | `/register` shows the Check Your Email panel and does not navigate to `/app`; the confirmation URL is inert until the explicit link is clicked; success returns to `/verify-email?result=success` with a sign-in action; invalid/expired/unknown-account errors show the failure state plus resend; resend feedback is generic and cooldown-aware; `?locale=en|id` preserves language across the flow; an unverified sign-in renders the verification-required panel. |
+
 ### Contract and Schema Verification Gates
 
 Separate contract verification into four distinct stages so static documentation checks are never conflated with runtime, database or academic validation:
