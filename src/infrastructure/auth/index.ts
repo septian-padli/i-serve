@@ -66,6 +66,20 @@ function createAuth(): AuthService {
       max: 100,
       customRules: {
         '/ok': { window: 10, max: 2 },
+        /**
+         * `bun test tests/auth` runs every file in one process, so the library's
+         * default `/sign-up` and `/sign-in` rule (3 per 10 seconds) throttles
+         * unrelated tests that create fixture accounts, producing a flaky 429.
+         * Relax only the HTTP throttle under `NODE_ENV=test`; production and
+         * development keep the library defaults, and the limiter mechanism is
+         * still exercised by the `/ok` rule above and the forwarded-header test.
+         */
+        ...(process.env.NODE_ENV === 'test'
+          ? {
+              '/sign-up/email': { window: 10, max: 1_000 },
+              '/sign-in/email': { window: 10, max: 1_000 },
+            }
+          : {}),
       },
     },
     trustedOrigins: [environment.BETTER_AUTH_URL],
