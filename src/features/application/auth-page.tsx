@@ -11,6 +11,7 @@ import {
   type LoginFormValues,
   type RegisterFormValues,
 } from '@/features/auth-ui';
+import { invitationClient } from '@/features/identity/invitation-client';
 import { profileSchema } from '@/contracts/dto/profile';
 import type { UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
@@ -83,6 +84,22 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
     }
 
     const profile = profileSchema.parse(await current.json());
+
+    // A sign-in that carries an invitation continuation resumes the invitation
+    // flow instead of opening the workspace. The invite panel resolves the
+    // context and handles any signed-in account mismatch.
+    if (mode === 'login') {
+      try {
+        await invitationClient.getContext();
+        window.location.assign(
+          localeHref('/invite', profile.preferredLocale ?? locale),
+        );
+        return;
+      } catch {
+        // No usable continuation; keep the normal role-based redirect.
+      }
+    }
+
     window.location.assign(
       localeHref(
         profile.role === 'lecturer' ? '/admin' : '/app',

@@ -50,7 +50,7 @@ This matrix is a planning minimum, not executed cases. Refine into focused cases
 
 | Area / traceability | Critical acceptance and negative coverage |
 |---|---|
-| M01: FR-101–107 | Responsive UI; Google/email registration/login/logout; active Student access; restricted first Lecturer and invitations; password reset and invalid/expired sessions; status enforcement; bilingual UI. Identity policy and email delivery dependencies remain OPEN. |
+| M01: FR-101–107 | Responsive UI; Google/email registration/login/logout; active Student access; restricted first Lecturer and direct invitation-based Lecturer creation plus existing-Student promotion; password reset and invalid/expired sessions; status enforcement; bilingual UI. Verification/linking, status transitions, locale persistence and operational email prerequisites remain OPEN. |
 | M02: FR-201–209, BR-001 | Unit/scenario CRUD, approved rich text/assets, question/reference management; optional activity combinations; Draft/Published and readiness; reject Activity bank below five valid questions; free selection; adding content without code changes. |
 | M03: FR-301–307 | Full-duplex voice, both initiators, context grounding, barge-in, objective/manual/limit termination, resumption, post-session assessment, errors and duplicate finalization. |
 | M04: FR-401–405 | Exactly five distinct eligible questions; reviewed TTS audio; correct question-answer mapping and progress; assessment only after five answers; repeat variation when possible. |
@@ -61,6 +61,15 @@ This matrix is a planning minimum, not executed cases. Refine into focused cases
 | Quality: NFR-001–004/006/007 | Responsive/accessibility and locale checks; direct access denial; provider recovery; measured performance/reliability and restore tests; version traceability and academic validation. |
 
 Use deterministic synthetic question pools to test eligibility and uniqueness: fewer than five rejects, exactly five yields all once, greater than five permits variation. Do not require a different set on every repeat. Validate optional activities independently and do not infer academic prerequisites.
+
+### Invitation Onboarding (FR-104, ADR-050)
+
+- **Preview and continuation:** valid and invalid handling of missing/malformed/unknown/expired/revoked/consumed tokens: request-shape violations (missing or short token) return the documented `422 VALIDATION_FAILED`, while a syntactically valid token that is unknown/expired/revoked/consumed returns one uniform `404` without account data; preview and `GET /api/v1/invitations/context` never consume; `DELETE /api/v1/invitations/context` clears the HttpOnly cookie; continuation expiry and hash-only storage; no raw token or continuation secret in responses, logs or local/session storage; `no-store` and no-referrer policy headers.
+- **Direct registration:** strict `{ name, password }` body rejects client-supplied email/role; auth user, credential account, Lecturer profile and invitation consumption commit atomically; conflicting existing account, missing/expired continuation, validation, rate limit and technical failure paths; `sessionEstablished: false` recovery through normal sign-in; ordinary public registration still Student-only.
+- **Durable idempotency and concurrency:** exact replay with the same `Idempotency-Key` returns the stored outcome, a different key is `409 IDEMPOTENCY_CONFLICT`, another caller gets an opaque 404; concurrent acceptance/registration consumes once; promotion against a concurrent practice-session insert and the practice-history restriction enforced under row locks.
+- **Delivery lifecycle:** failed SMTP deletes only the new row and preserves the previous usable invitation; finalization releases expired slots and revokes older delivered pending rows; the partial unique index permits one usable pending row per normalized email; `pending_delivery` rows never appear in management lists; concurrent reissues may deliver two emails but leave one usable link. No exactly-once email delivery claim.
+- **Email transport:** SMTP success, rejection and timeout are exercised with a test `Mailer`. Live Brevo delivery is not part of the automated suite and remains unverified (`feature/lecturer-invitations/post-execution.md` §4–5).
+- **Contract gates:** `bun run contracts:verify` covers the invitation paths, canonical schemas, fixtures, runtime DTO parity, generated types and FR-104 requirement traceability; keep `verification/traceability.yaml` and the generated bundle/types in sync.
 
 ### Contract and Schema Verification Gates
 
@@ -111,7 +120,7 @@ Unit/integration test runner (`TS-01`) remains an `OPEN` product-wide decision; 
 | Risk | Required test focus |
 |---|---|
 | Authorization / IDOR | Anonymous, wrong role, other Student, disabled account, stale session; direct REST and WebSocket requests, foreign unit/scenario/session IDs and exports. |
-| Account escalation | Public registration cannot grant Lecturer; restricted provisioning, expired/reused invitation and reset credentials per approved policy. |
+| Account escalation | Public registration cannot grant Lecturer; direct invitation registration supplies email/role server-side; restricted provisioning, expired/reused invitation, continuation mismatch and reset credentials per approved policy. |
 | Untrusted input | Invalid types/ranges, malformed audio/messages, oversized uploads, injection/XSS in Tiptap content, unsafe links and CSV formula injection. |
 | Storage and secrets | Unauthorized object access, signed URL scope/expiry if used, no client credentials; redaction and environment isolation. |
 | Evidence lifecycle | Success/failure/cancel/expiry and interrupted worker paths remove temporary audio; verify cleanup across stores, logs, traces, artifacts and backup exclusions. |

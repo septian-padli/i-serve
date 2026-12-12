@@ -20,6 +20,9 @@ FR-104:
   - createInvitation
   - previewInvitation
   - acceptInvitation
+  - getInvitationContext
+  - deleteInvitationContext
+  - registerInvitation
   - revokeInvitation
   other_contracts:
   - 'auth-managed.yaml: restricted bootstrap and invite-assisted onboarding'

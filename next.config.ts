@@ -39,6 +39,19 @@ const developmentOnly: NextConfig =
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   ...developmentOnly,
+  async headers() {
+    // Invitation links carry a bearer token. Keep them out of caches and stop
+    // the token from leaking to any third party through the Referer header.
+    return [
+      {
+        source: '/invite',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, max-age=0' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

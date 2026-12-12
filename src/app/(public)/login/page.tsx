@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { AuthPage } from '@/features/application/auth-page';
 import {
   resolveLocale,
   type PageSearchParams,
 } from '@/features/application/locale';
-import { redirectSignedInVisitor } from '@/features/application/public-session';
+import {
+  hasInvitationContinuation,
+  redirectSignedInInvitationVisitor,
+  redirectSignedInVisitor,
+} from '@/features/application/public-session';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -17,6 +22,13 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const locale = resolveLocale(params.locale);
-  await redirectSignedInVisitor(locale);
+  // The continuation cookie survives sign-in. A signed-in visitor resumes the
+  // invitation instead of being sent to their workspace; an anonymous visitor
+  // still sees the normal sign-in form.
+  if (hasInvitationContinuation(await cookies())) {
+    await redirectSignedInInvitationVisitor(locale);
+  } else {
+    await redirectSignedInVisitor(locale);
+  }
   return <AuthPage mode="login" locale={locale} />;
 }

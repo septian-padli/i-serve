@@ -97,13 +97,13 @@ export interface paths {
         };
         /**
          * List Lecturer invitations
-         * @description Resolve authorized resource server-side.
+         * @description Resolve authorized resource server-side. Only delivered rows are listed; internal `pending_delivery` rows are never exposed. Public statuses remain `pending`, `accepted`, `revoked` and `expired`.
          */
         get: operations["listInvitations"];
         put?: never;
         /**
          * Issue Lecturer invitation
-         * @description Email delivery and expiry policy required; server creates hash, delivers secret out of band. No raw token in response. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+         * @description Email delivery and expiry policy required; server creates hash, delivers secret out of band. No raw token in response. A new row starts `pending_delivery`; only after the relay accepts the message does finalization revoke older delivered pending rows, release expired slots and mark the row `delivered` with `pending_slot = true`. On relay failure the new row is deleted and the previous usable invitation remains untouched (`503 TECHNICAL_FAILURE`). Exactly-once email delivery is not claimed. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout re-list/reconcile, never blindly repeat.
          */
         post: operations["createInvitation"];
         delete?: never;
@@ -123,7 +123,7 @@ export interface paths {
         put?: never;
         /**
          * Check invitation without consumption
-         * @description Generic invalid/expired response; no email or issuer returned; rate limited. Token only in body, no logs.
+         * @description Public, non-consuming and rate limited. A valid token returns `status`, `expiresAt`, the invited `email` and `onboarding` (`create` when no account exists, `sign_in` for an existing eligible account), and sets the HttpOnly continuation cookie used by later onboarding requests. Missing, malformed, unknown, expired, revoked or consumed tokens return one uniform 404; an invalid token reveals no email or issuer. The raw token is accepted only in this body and is never logged, returned or stored raw; responses are `no-store` with a `no-referrer` referrer policy. Preview does not consume the invitation.
          */
         post: operations["previewInvitation"];
         delete?: never;
@@ -143,9 +143,53 @@ export interface paths {
         put?: never;
         /**
          * Accept invitation for verified identity
-         * @description Authenticated email ownership, issuer authority and matching token under lock; consume once atomically with Lecturer grant. No public role picker. Do not allow existing student with research history to change role without approved policy. Invite-assisted registration/bootstrap handshake O-09 gate. Exact same verified consumed invitation can return its accepted profile; changed intent rejects. Token hash is the durable consumption identity; no generic idempotency ledger.
+         * @description Requires an active identity and resolves the invitation from the HttpOnly continuation cookie or an optional `{ token }` body. Authenticated email must match the invited email (`403 PERMISSION_DENIED`); an ineligible role or a Student with practice history is `409 INVITATION_INVALID`; missing, malformed, unknown, expired, revoked or consumed tokens return one uniform 404. Under row lock, consume once atomically with the in-place Lecturer promotion and set `emailVerified`. No public role picker. For durable replay, the same identity and `Idempotency-Key` returns the stored profile, a different key is `409 IDEMPOTENCY_CONFLICT`, and any other caller gets an opaque 404. `sha256(Idempotency-Key)` is stored in `idempotency_hash`; no process-local or generic idempotency ledger.
          */
         post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume invitation continuation context
+         * @description Public read of the HttpOnly continuation cookie issued by preview. Returns the same `InvitationPreview` without a token and never consumes the invitation; a missing, malformed, expired or unknown continuation returns one uniform 404. The raw continuation secret is never returned, logged or persisted; the server stores only its SHA-256 hash. Responses are `no-store`.
+         */
+        get: operations["getInvitationContext"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear invitation continuation context
+         * @description Public, no content. Clears the HttpOnly continuation cookie; the invitation itself is neither consumed nor revoked. Repeating the call is harmless. Responses are `no-store`.
+         */
+        delete: operations["deleteInvitationContext"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the Lecturer account from an invitation
+         * @description Public direct invitation-based registration. Requires the HttpOnly continuation cookie and an `Idempotency-Key`; the strict body accepts only `{ name, password }`. The email and Lecturer role come exclusively from the invitation record; ordinary public registration stays Student-only. In one PostgreSQL transaction, using Better Auth internals, the verified auth user, credential account, Lecturer profile and invitation consumption commit together; a session is issued after commit when possible. Returns `{ profile, sessionEstablished }`; a false `sessionEstablished` means the account exists but the Lecturer must sign in normally. A conflicting existing account is `409 INVITATION_INVALID`; a reused key with different intent is `409 IDEMPOTENCY_CONFLICT`; a missing or expired continuation is a uniform 404. Exact replay with the same key returns the stored outcome; `sha256(Idempotency-Key)` is stored in `idempotency_hash`. Responses are `no-store`.
+         */
+        post: operations["registerInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,7 +207,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke unused invitation
-         * @description Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation is naturally idempotent by invitation identity.
+         * @description Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation is naturally idempotent by invitation identity. Only delivered rows are addressable; internal `pending_delivery` rows are never exposed.
          */
         post: operations["revokeInvitation"];
         delete?: never;
@@ -1869,10 +1913,24 @@ export interface components {
             status: "valid";
             /** Format: date-time */
             expiresAt: string;
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            onboarding: "create" | "sign_in";
         };
         /** InvitationAcceptance */
         InvitationAcceptance: {
-            token: string;
+            token?: string;
+        };
+        /** InvitationRegistration */
+        InvitationRegistration: {
+            name: string;
+            password: string;
+        };
+        /** InvitationRegistrationResult */
+        InvitationRegistrationResult: {
+            profile: components["schemas"]["Profile"];
+            sessionEstablished: boolean;
         };
         /**
          * RichTextNode
@@ -3383,7 +3441,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful response */
+            /** @description Successful response; sets the HttpOnly continuation cookie */
             200: {
                 headers: {
                     "X-Request-Id"?: string;
@@ -3394,10 +3452,10 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationPreview"];
                 };
             };
-            /** @description Malformed request / invalid cursor */
+            /** @description Malformed request */
             400: components["responses"]["Problem"];
-            /** @description Lifecycle, readiness, reference or idempotency conflict */
-            409: components["responses"]["Problem"];
+            /** @description Uniform invalid/expired/revoked/consumed invitation */
+            404: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
             /** @description Rate limited */
@@ -3412,7 +3470,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409. */
+                /** @description Stable intent key. Exact replay returns the stored profile; changed intent is 409. */
                 "Idempotency-Key": string;
             };
             path?: never;
@@ -3439,11 +3497,11 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Authentication missing or invalid */
             401: components["responses"]["Problem"];
-            /** @description Forbidden / inactive / policy gate */
+            /** @description Email mismatch / inactive / policy gate */
             403: components["responses"]["Problem"];
-            /** @description Resource absent or hidden from caller */
+            /** @description Uniform invalid/expired/revoked/consumed invitation or hidden replay */
             404: components["responses"]["Problem"];
-            /** @description Lifecycle, readiness, reference or idempotency conflict */
+            /** @description Ineligible role/history or changed idempotency intent */
             409: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
@@ -3452,6 +3510,105 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getInvitationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            /** @description Uniform invalid or absent continuation */
+            404: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteInvitationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Continuation cookie cleared */
+            204: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    registerInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable intent key. Exact replay returns the stored outcome; changed intent is 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful response; continuation cleared and session issued when possible */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationRegistrationResult"];
+                };
+            };
+            /** @description Malformed request or missing Idempotency-Key */
+            400: components["responses"]["Problem"];
+            /** @description Uniform invalid or expired continuation */
+            404: components["responses"]["Problem"];
+            /** @description Conflicting account or changed idempotency intent */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Technical failure / dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

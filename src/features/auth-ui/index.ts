@@ -12,6 +12,11 @@ export {
   type ForgotPasswordFormProps,
 } from './forgot-password-form';
 export { InvitePanel, type InvitePanelProps } from './invite-panel';
+export {
+  LecturerInvitationForm,
+  type LecturerInvitationFormProps,
+  type LecturerInvitationFormValues,
+} from './lecturer-invitation-form';
 export { LoginForm, type LoginFormProps } from './login-form';
 export { RegisterForm, type RegisterFormProps } from './register-form';
 export {
@@ -21,6 +26,7 @@ export {
 export {
   BETTER_AUTH_MAX_PASSWORD_LENGTH,
   BETTER_AUTH_MIN_PASSWORD_LENGTH,
+  createLecturerInvitationSchema,
   createLoginSchema,
   createRecoverySchema,
   createRegisterSchema,

@@ -9,8 +9,5 @@
       "type": "string",
       "minLength": 32
     }
-  },
-  "required": [
-    "token"
-  ]
+  }
 }

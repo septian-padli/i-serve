@@ -361,6 +361,7 @@ export interface LecturerCopy {
     confirmRevokeBody: (email: string) => string;
     revokeSuccess: string;
     genericError: string;
+    deliveryFailureError: string;
   };
   userDetail: {
     notFoundTitle: string;
@@ -898,7 +899,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       emailLabel: 'Lecturer email',
       emailPlaceholder: 'lecturer@example.com',
       emailHelper:
-        'The invitation is locked to this address. Delivery uses the configured SMTP relay.',
+        'The invitation is locked to this address and delivered through the configured SMTP relay. Sending a new invitation replaces a previous pending link only once the replacement email is delivered; if delivery fails, the previous invitation stays usable.',
       emailInvalid: 'Enter a valid email address.',
       createAction: 'Send invitation',
       creatingAction: 'Sending...',
@@ -932,6 +933,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         `The pending invitation for ${email} stops working immediately. You can issue a new invitation afterwards.`,
       revokeSuccess: 'Invitation revoked.',
       genericError: 'The request could not be completed. Try again.',
+      deliveryFailureError:
+        'The invitation email could not be delivered. Any previous pending invitation remains usable.',
     },
     userDetail: {
       notFoundTitle: 'User not found',
@@ -1487,7 +1490,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       emailLabel: 'Email dosen',
       emailPlaceholder: 'dosen@contoh.com',
       emailHelper:
-        'Undangan terikat pada alamat ini. Pengiriman memakai relay SMTP yang dikonfigurasi.',
+        'Undangan terikat pada alamat ini dan dikirim melalui relay SMTP yang dikonfigurasi. Mengirim undangan baru menggantikan tautan tertunda sebelumnya hanya setelah email pengganti terkirim; jika pengiriman gagal, undangan sebelumnya tetap dapat digunakan.',
       emailInvalid: 'Masukkan alamat email yang valid.',
       createAction: 'Kirim undangan',
       creatingAction: 'Mengirim...',
@@ -1519,6 +1522,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         `Undangan tertunda untuk ${email} langsung tidak berlaku. Anda dapat menerbitkan undangan baru setelahnya.`,
       revokeSuccess: 'Undangan dicabut.',
       genericError: 'Permintaan belum dapat diselesaikan. Coba lagi.',
+      deliveryFailureError:
+        'Email undangan gagal dikirim. Undangan tertunda sebelumnya (jika ada) tetap dapat digunakan.',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',

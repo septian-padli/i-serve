@@ -24,6 +24,8 @@
     "urn:iserve:contract:1:InvitationToken": "schemas/identity/InvitationToken.schema.json",
     "urn:iserve:contract:1:InvitationPreview": "schemas/identity/InvitationPreview.schema.json",
     "urn:iserve:contract:1:InvitationAcceptance": "schemas/identity/InvitationAcceptance.schema.json",
+    "urn:iserve:contract:1:InvitationRegistration": "schemas/identity/InvitationRegistration.schema.json",
+    "urn:iserve:contract:1:InvitationRegistrationResult": "schemas/identity/InvitationRegistrationResult.schema.json",
     "urn:iserve:contract:1:RichTextNode": "schemas/learning/RichTextNode.schema.json",
     "urn:iserve:contract:1:Material": "schemas/learning/Material.schema.json",
     "urn:iserve:contract:1:Objective": "schemas/learning/Objective.schema.json",
