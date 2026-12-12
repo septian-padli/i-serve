@@ -74,7 +74,7 @@ One PostgreSQL database per logical environment (physical DB server sharing rema
 
 ### 2.3 Inventory and rationale
 
-42 candidate tables: 38 app-owned and four Better Auth core tables, excluding pg-boss and optional library plugin tables. This adds `realtime_connection_tickets` (ADR-039) to the earlier 41-table baseline for atomic cross-process WebSocket ticket issuance/consumption without Redis. `learning_asset_links` makes rich-text image references enforceable by real FKs instead of relying on JSON paths alone. Do not create separate model/prompt master/version/binding tables or question identity/membership tables. Six dedicated statistics tables are retained. The number is a design consequence, not a target.
+45 candidate tables: 41 app-owned and four Better Auth core tables, excluding pg-boss and optional library plugin tables. This adds `realtime_connection_tickets` (ADR-039) to the earlier 41-table baseline for atomic cross-process WebSocket ticket issuance/consumption without Redis. `learning_asset_links` makes rich-text image references enforceable by real FKs instead of relying on JSON paths alone. Do not create separate model/prompt master/version/binding tables or question identity/membership tables. Six dedicated statistics tables are retained. The number is a design consequence, not a target.
 
 | Domain                         | Tables |
 | ------------------------------ | -----: |
@@ -416,6 +416,40 @@ erDiagram
         uuid scenario_version_id FK
         timestamptz created_at
     }
+    banners {
+        uuid id PK
+        integer position
+        boolean is_active
+        text tone
+        text action_kind
+        text action_route
+        text action_custom_href
+        boolean action_open_in_new_tab
+        uuid image_asset_id FK
+        uuid created_by FK
+        uuid updated_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    banner_translations {
+        uuid banner_id PK, FK
+        text locale PK
+        text badge_label
+        text title
+        text description
+        text action_label
+        text image_alt
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    banner_audit_events {
+        uuid id PK
+        uuid banner_id
+        text action
+        uuid actor_profile_id FK
+        jsonb snapshot
+        timestamptz created_at
+    }
     learning_unit_versions o|--o{ learning_units : "published_version_id"
     learning_units ||--o{ learning_unit_versions : "unit_id"
     learning_units ||--o{ scenarios : "unit_id"
@@ -427,6 +461,11 @@ erDiagram
     learning_assets ||--o{ learning_asset_links : "asset_id"
     learning_unit_versions o|--o{ learning_asset_links : "unit_version_id"
     scenario_versions o|--o{ learning_asset_links : "scenario_version_id"
+    learning_assets o|--o{ banners : "image_asset_id"
+    user_profiles o|--o{ banners : "created_by"
+    user_profiles o|--o{ banners : "updated_by"
+    banners ||--o{ banner_translations : "banner_id"
+    user_profiles o|--o{ banner_audit_events : "actor_profile_id"
 ```
 
 #### `learning_units`
@@ -575,6 +614,77 @@ Explicit FK-backed references from rich-text content versions to R2 assets. **Ow
 **Indexes:** asset_id; unit_version_id; scenario_version_id.
 
 **Cross-row / lifecycle rules:** Added explicitly to avoid unprotected JSON-only asset references. Material JSON uses asset IDs; service checks exact set equality with links in same transaction and locks owner. Seal freezes links. Repeated placement in rich text uses one link. Audio question/reference FKs are direct, not through this table.
+
+#### `banners`
+
+Global Student dashboard banner identity and editorial settings. **Ownership: application.**
+
+| Column                  | PostgreSQL type | Null | Default / key / reference            | Meaning                                                        |
+| ----------------------- | --------------- | ---- | ------------------------------------ | -------------------------------------------------------------- |
+| `id`                    | `uuid`          | NN   | PK; UUIDv7                           | Stable internal identifier.                                    |
+| `position`              | `integer`       | NN   | none                                 | Display order; unique order enforced by the service, not the DB. |
+| `is_active`             | `boolean`       | NN   | true                                 | Student-visible when true.                                     |
+| `tone`                  | `text`          | NN   | none                                 | fuchsia, conversation, ai-activity, vocab-focus.               |
+| `action_kind`           | `text`          | NN   | none                                 | none, route, custom.                                           |
+| `action_route`          | `text`          | N    | NULL                                 | Internal route; required for route actions.                    |
+| `action_custom_href`    | `text`          | N    | NULL                                 | Validated external http(s) URL; required for custom actions.   |
+| `action_open_in_new_tab`| `boolean`       | NN   | true                                 | External-link target behavior.                                 |
+| `image_asset_id`        | `uuid`          | N    | FK learning_assets.id / RESTRICT     | Normalized 1200×300 WebP banner artwork.                       |
+| `created_by`            | `uuid`          | NN   | FK user_profiles.id / RESTRICT       | Creating Lecturer.                                             |
+| `updated_by`            | `uuid`          | NN   | FK user_profiles.id / RESTRICT       | Last editing Lecturer.                                         |
+| `created_at`            | `timestamptz`   | NN   | now()                                | Server creation time.                                          |
+| `updated_at`            | `timestamptz`   | NN   | now()                                | Server-maintained modification time.                           |
+
+**Keys and constraints:** Primary key only. Ordering is a service invariant so a reorder does not collide with a unique constraint.
+
+**Row checks:** UUIDv7; position >= 0; tone allowed; action kind allowed; action shape must be exactly one of: none with null route/href, route with an allowed internal route and null href, or custom with null route and a non-empty href.
+
+**Indexes:** (position,id); image_asset_id.
+
+**Cross-row / lifecycle rules:** Maximum five banners is a service invariant enforced under an advisory lock. A banner image is an immutable `learning_assets` row with `kind = 'image'`; deletion is restricted while referenced. Replacing or removing the image follows the existing asset deletion ordering. Original uploads are not retained.
+
+#### `banner_translations`
+
+Bilingual banner copy. **Ownership: application.**
+
+| Column         | PostgreSQL type | Null | Default / key / reference      | Meaning                          |
+| -------------- | --------------- | ---- | ------------------------------ | -------------------------------- |
+| `banner_id`    | `uuid`          | NN   | PK, FK banners.id / CASCADE    | Banner owner.                    |
+| `locale`       | `text`          | NN   | PK                             | en or id.                        |
+| `badge_label`  | `text`          | NN   | ''                             | Optional badge text.             |
+| `title`        | `text`          | NN   | ''                             | Banner title; may be empty.      |
+| `description`  | `text`          | NN   | ''                             | Supporting copy.                 |
+| `action_label` | `text`          | NN   | ''                             | CTA label.                       |
+| `image_alt`    | `text`          | NN   | ''                             | Empty means decorative artwork.  |
+| `created_at`   | `timestamptz`   | NN   | now()                          | Server creation time.            |
+| `updated_at`   | `timestamptz`   | NN   | now()                          | Server-maintained modification time. |
+
+**Keys and constraints:** PK(banner_id,locale).
+
+**Row checks:** locale in (en,id). Empty copy is allowed and falls back to the other locale at read time.
+
+**Indexes:** PK covers banner lookup; no additional index required.
+
+**Cross-row / lifecycle rules:** Translations are owned by the banner and cascade on deletion. The service always writes both locale rows.
+
+#### `banner_audit_events`
+
+Append-only editorial audit trail. **Ownership: application.**
+
+| Column            | PostgreSQL type | Null | Default / key / reference        | Meaning                                      |
+| ----------------- | --------------- | ---- | -------------------------------- | -------------------------------------------- |
+| `id`              | `uuid`          | NN   | PK; UUIDv7                       | Stable event identifier.                     |
+| `banner_id`       | `uuid`          | NN   | none                             | Banner identity; intentionally no FK so history survives deletion. |
+| `action`          | `text`          | NN   | none                             | created, updated, reordered, image_replaced, image_removed, deleted. |
+| `actor_profile_id`| `uuid`          | NN   | FK user_profiles.id / RESTRICT   | Lecturer who performed the action.           |
+| `snapshot`        | `jsonb`         | NN   | none                             | Sanitized banner state after (or before delete) the action. |
+| `created_at`      | `timestamptz`   | NN   | now()                            | Server event time.                           |
+
+**Row checks:** UUIDv7; action allowed; snapshot is a JSON object.
+
+**Indexes:** (banner_id,created_at).
+
+**Cross-row / lifecycle rules:** Append-only by service convention; no update/delete endpoint. No Student data is stored. Rows survive banner deletion.
 
 ### 03. Activity Configuration
 
@@ -1873,6 +1983,11 @@ The table below enumerates all direct and composite references, including cyclic
 | `learning_asset_links(asset_id)`                                              | `learning_assets(id)`                                      | RESTRICT  | RESTRICT  |
 | `learning_asset_links(unit_version_id)`                                       | `learning_unit_versions(id)`                               | CASCADE   | RESTRICT  |
 | `learning_asset_links(scenario_version_id)`                                   | `scenario_versions(id)`                                    | CASCADE   | RESTRICT  |
+| `banners(image_asset_id)`                                                     | `learning_assets(id)`                                      | RESTRICT  | RESTRICT  |
+| `banners(created_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `banners(updated_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
+| `banner_translations(banner_id)`                                              | `banners(id)`                                              | CASCADE   | RESTRICT  |
+| `banner_audit_events(actor_profile_id)`                                       | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `activity_configurations(scenario_id)`                                        | `scenarios(id)`                                            | RESTRICT  | RESTRICT  |
 | `activity_configurations(published_version_id)`                               | `activity_configuration_versions(id)`                      | RESTRICT  | RESTRICT  |
 | `activity_configurations(id, published_version_id)`                           | `activity_configuration_versions(configuration_id, id)`    | RESTRICT  | RESTRICT  |
