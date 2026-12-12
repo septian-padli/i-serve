@@ -25,6 +25,7 @@ export async function ProtectedRoleGuard({
         locale={locale}
         status={result.failure.status}
         actualRole={result.failure.actualRole}
+        code={result.failure.code}
       />
     );
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Globe,
@@ -588,7 +589,13 @@ export function StudentSettingsView() {
                   {copy.settings.passwordResetLabel}
                 </dt>
                 <dd className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.settings.passwordResetUnavailable}
+                  {copy.settings.passwordResetDescription}{' '}
+                  <Link
+                    href={localeHref('/forgot-password', locale)}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {copy.settings.passwordResetAction}
+                  </Link>
                 </dd>
               </div>
             </dl>

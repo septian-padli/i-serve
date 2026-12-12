@@ -298,7 +298,7 @@ Better Auth verification/reset challenges. **Ownership: Better Auth (illustrativ
 
 **Indexes:** identifier; expires_at, per generator.
 
-**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library.
+**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library. Student email verification (`ADR-054`) does not write this table: it uses a 24-hour signed JWT with no stored row. Password reset/recovery tokens keep using `verifications`; verification adds no migration.
 
 #### `user_profiles`
 
@@ -2258,6 +2258,8 @@ No global `deleted_at`, archive state or Trash feature. Deactivation is access c
 Core user/account/session/verification contracts are documented in §4 as illustrative mapped names/fields. Generate schema using pinned Better Auth configuration and Drizzle adapter; reconcile actual physical names, nullability, defaults, ID type, FK actions, indexes and plugin tables. App profile UUIDv7 decouples library ID from business identity. Do not manually redesign tokens/password schema or impose UUIDv7 on library IDs unless supported/tested. App profile role/status is authoritative, avoid duplicate Better Auth role/status additional fields unless required by approved adapter/plugin with a single source of truth. Use restricted migration role; safe idempotent profile creation, fail closed until consistent. No Redis secondary storage. Email transport and invitation policy are decided by ADR-047/ADR-050; direct provisioning uses the pinned library's own `$context`, `drizzleAdapter(tx)`, internal adapter and password hasher inside one application transaction, with session issuance after commit. OAuth linking/verification and production session expiry remain OPEN. Managed fields listed are a version-independent baseline, not a promise that future plugin schemas contain no extra fields.
 
 Local foundation reconciliation: Better Auth **1.7.30**, Drizzle ORM **0.45.4**, and `usePlural: true` produce `app.users`, `app.accounts`, `app.sessions`, and `app.verifications`. Managed physical columns retain library camelCase names (`userId`, `createdAt`, `emailVerified`, etc.), unlike the illustrative snake_case dictionary above. Verification timestamps are non-null in the pinned core. Generated-schema parity is covered by the database tests. Application profile fields remain snake_case; no duplicate auth email/name/password or plugin role store is introduced.
+
+Student email verification (`ADR-054`) adds no table, column or migration. It relies on the library's signed 24-hour JWT and the existing `users.emailVerified` flag. Password reset/recovery remains the consumer of the existing `verifications` table.
 
 ### 10.2 Drizzle and Bun native SQL
 

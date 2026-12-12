@@ -19,6 +19,7 @@ import {
 import { INVITATION_CONTINUATION_COOKIE } from '../../src/features/invitations/continuation';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
 import { createConversationSession } from '../database/helpers';
+import { markFixtureAccountVerified } from './support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -107,7 +108,12 @@ async function signUpStudent(email: string, name: string) {
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const { response: signInResponse, cookie } = await signInWithApi(email);
+  expect(signInResponse.status).toBe(200);
+  return cookie;
 }
 
 async function profileFor(cookie: string): Promise<Profile> {
@@ -249,7 +255,7 @@ beforeAll(async () => {
   });
   lecturerProfileId = await findProfileIdByEmail(lecturerEmail);
   ({ cookie: lecturerCookie } = await signInWithApi(lecturerEmail));
-});
+}, 30_000);
 
 afterAll(async () => {
   setMailer(null);

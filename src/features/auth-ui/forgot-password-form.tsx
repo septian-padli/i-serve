@@ -23,19 +23,25 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getAuthCopy } from './auth-copy';
 import { createRecoverySchema, type RecoveryFormValues } from './schemas';
+import type { AuthSubmitResult } from './types';
 
 const HEADING_CLASS_NAME =
   'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface ForgotPasswordFormProps {
   locale?: UiLocale;
+  onSubmit: (values: RecoveryFormValues) => Promise<AuthSubmitResult<'email'>>;
   loginHref?: string;
   headingLevel?: 'h1' | 'h2';
   className?: string;
 }
 
+type RecoveryOutcome =
+  { kind: 'success' } | { kind: 'error'; message: string; cooldown: boolean };
+
 export function ForgotPasswordForm({
   locale = 'en',
+  onSubmit,
   loginHref = '/login',
   headingLevel = 'h1',
   className,
@@ -44,13 +50,14 @@ export function ForgotPasswordForm({
   const uiCopy = getUiCopy(locale);
   const schema = React.useMemo(() => createRecoverySchema(locale), [locale]);
   const resultRef = React.useRef<HTMLDivElement>(null);
-  const [checked, setChecked] = React.useState(false);
+  const [outcome, setOutcome] = React.useState<RecoveryOutcome | null>(null);
   const emailId = React.useId();
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm<RecoveryFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '' },
@@ -59,10 +66,46 @@ export function ForgotPasswordForm({
   });
 
   React.useEffect(() => {
-    if (checked) {
+    if (outcome) {
       resultRef.current?.focus();
     }
-  }, [checked]);
+  }, [outcome]);
+
+  const handleValidSubmit = async (values: RecoveryFormValues) => {
+    if (isSubmitting) {
+      return;
+    }
+    setOutcome(null);
+
+    try {
+      const result = await onSubmit({ email: values.email.trim() });
+
+      if (result && !result.ok) {
+        if (result.fieldErrors?.email) {
+          setError('email', {
+            type: 'server',
+            message: result.fieldErrors.email,
+          });
+        }
+        setOutcome({
+          kind: 'error',
+          message: result.error,
+          cooldown: result.errorCode === 'COOLDOWN',
+        });
+        return;
+      }
+
+      setOutcome({ kind: 'success' });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : copy.common.unexpectedError;
+      setOutcome({ kind: 'error', message, cooldown: false });
+    }
+  };
+
+  const succeeded = outcome?.kind === 'success';
 
   return (
     <Card
@@ -87,72 +130,94 @@ export function ForgotPasswordForm({
       </CardHeader>
 
       <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
-        {checked ? (
+        {outcome ? (
           <div
             ref={resultRef}
             tabIndex={-1}
             className="scroll-mt-6 outline-none"
           >
-            <Alert variant="warning" title={copy.forgot.unavailableTitle}>
-              {copy.forgot.unavailableBody}
-            </Alert>
+            {outcome.kind === 'success' ? (
+              <Alert variant="success" title={copy.forgot.successTitle}>
+                {copy.forgot.successBody}
+              </Alert>
+            ) : outcome.cooldown ? (
+              <Alert variant="warning" title={copy.common.cooldownTitle}>
+                {copy.common.cooldownBody}
+              </Alert>
+            ) : (
+              <Alert variant="destructive" title={copy.forgot.errorTitle}>
+                {outcome.message}
+              </Alert>
+            )}
           </div>
         ) : null}
 
-        <form
-          noValidate
-          onSubmit={handleSubmit(() => setChecked(true))}
-          className="space-y-5"
-        >
-          <FormField
-            id={emailId}
-            label={copy.common.emailLabel}
-            required
-            requiredText={uiCopy.actions.requiredIndicator}
-            description={copy.forgot.emailHelper}
-            error={errors.email?.message}
+        {succeeded ? null : (
+          <form
+            noValidate
+            onSubmit={handleSubmit(handleValidSubmit)}
+            aria-busy={isSubmitting || undefined}
+            className="space-y-5"
           >
-            {(fieldProps) => (
-              <Input
-                {...fieldProps}
-                {...register('email')}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="send"
-                placeholder={copy.common.emailPlaceholder}
-              />
-            )}
-          </FormField>
-
-          <Button type="submit" size="lg" className="w-full">
-            {copy.forgot.submitLabel}
-          </Button>
-        </form>
-
-        <section className="space-y-3 border-t border-border pt-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <MailQuestion
-              className="size-4 text-secondary"
-              aria-hidden="true"
-            />
-            <span>{copy.forgot.alternateTitle}</span>
-          </h2>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            {copy.forgot.alternateItems.map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <Check
-                  className="mt-0.5 size-4 shrink-0 text-primary"
-                  aria-hidden="true"
+            <FormField
+              id={emailId}
+              label={copy.common.emailLabel}
+              required
+              requiredText={uiCopy.actions.requiredIndicator}
+              description={copy.forgot.emailHelper}
+              error={errors.email?.message}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  {...register('email')}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="send"
+                  disabled={isSubmitting}
+                  placeholder={copy.common.emailPlaceholder}
                 />
-                <span className="leading-relaxed">{item}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+              )}
+            </FormField>
+
+            <Button
+              type="submit"
+              size="lg"
+              loading={isSubmitting}
+              loadingLabel={copy.forgot.submittingLabel}
+              className="w-full"
+            >
+              {copy.forgot.submitLabel}
+            </Button>
+          </form>
+        )}
+
+        {succeeded ? null : (
+          <section className="space-y-3 border-t border-border pt-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <MailQuestion
+                className="size-4 text-secondary"
+                aria-hidden="true"
+              />
+              <span>{copy.forgot.alternateTitle}</span>
+            </h2>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              {copy.forgot.alternateItems.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span className="leading-relaxed">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </CardContent>
 
       <CardFooter className="border-t-0 px-5 pb-5 pt-0 sm:px-7 sm:pb-7">

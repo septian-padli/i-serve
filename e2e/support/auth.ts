@@ -1,4 +1,5 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
+import { markEmailVerified } from './db';
 
 const REQUIRED_SUFFIX = String.raw`(?: \((?:required|wajib diisi)\))?`;
 
@@ -26,7 +27,7 @@ async function submitAuth(
   page: Page,
   buttonName: RegExp,
   endpoint: string,
-): Promise<void> {
+): Promise<Response> {
   const responsePromise = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
@@ -35,7 +36,7 @@ async function submitAuth(
   await page.getByRole('button', { name: buttonName }).click();
   const response = await responsePromise;
   if (response.status() !== 429) {
-    return;
+    return response;
   }
   const retryAfterSeconds = Number(response.headers()['retry-after'] ?? 10);
   // Real wait required: the shared local limiter enforces a 10s window, and
@@ -43,24 +44,57 @@ async function submitAuth(
   await page.waitForTimeout(
     Math.min(Math.max(retryAfterSeconds, 1) + 1, 15) * 1000,
   );
+  const retryPromise = page.waitForResponse(
+    (retryResponse) =>
+      retryResponse.request().method() === 'POST' &&
+      new URL(retryResponse.url()).pathname === endpoint,
+  );
   await page.getByRole('button', { name: buttonName }).click();
+  return retryPromise;
+}
+
+export interface RegisterStudentOptions {
+  password?: string;
+  /**
+   * Fixture accounts need a session, so the default marks the address verified
+   * and signs in. Tests that exercise the unverified state opt out.
+   */
+  completeVerification?: boolean;
 }
 
 export async function registerStudent(
   page: Page,
   name: string,
   email: string,
-  password = STUDENT_PASSWORD,
+  options: RegisterStudentOptions = {},
 ): Promise<void> {
+  const { password = STUDENT_PASSWORD, completeVerification = true } = options;
   await page.goto('/register');
   await page.getByRole('textbox', { name: NAME_FIELD }).fill(name);
   await page.getByRole('textbox', { name: EMAIL_FIELD }).fill(email);
   await page.getByRole('textbox', { name: PASSWORD_FIELD }).fill(password);
-  await submitAuth(
+  const response = await submitAuth(
     page,
     /create student account|buat akun mahasiswa/i,
     '/api/auth/sign-up/email',
   );
+  expect(response.ok()).toBe(true);
+  await expect(page).toHaveURL(/\/register(\?|$)/);
+  await expect(page).not.toHaveURL(/\/app(\?|$)/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Check your email.',
+  );
+  if (!completeVerification) {
+    return;
+  }
+  const verified = await markEmailVerified(email);
+  if (verified !== 1) {
+    throw new Error(
+      `Registration did not create an account for ${email} in the e2e database`,
+    );
+  }
+  await page.goto('/login');
+  await signIn(page, email, password);
   await expect(page).toHaveURL(/\/app(\?|$)/);
 }
 

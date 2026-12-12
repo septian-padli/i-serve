@@ -19,6 +19,7 @@ import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -66,7 +67,18 @@ async function signUpStudent(email: string, name: string) {
     }),
   );
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const signInResponse = await authRoute.POST(
+    new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { origin: BASE_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }),
+  );
+  expect(signInResponse.status).toBe(200);
+  return cookieHeader(signInResponse);
 }
 
 function makeAudioFile(size = 640, type = 'audio/wav') {
@@ -130,7 +142,7 @@ beforeAll(async () => {
     withAudioAssets: false,
     lecturerProfileId: lecturer.profileId,
   });
-});
+}, 30_000);
 
 afterAll(async () => {
   setSharedSpeechAssessmentAdapterForTest(null);
