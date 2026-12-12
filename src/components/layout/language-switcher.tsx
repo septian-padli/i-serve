@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Globe } from 'lucide-react';
 import {
   Select,
@@ -30,18 +31,31 @@ export function LanguageSwitcher({
   labelStyle = 'short',
 }: LanguageSwitcherProps) {
   const copy = getUiCopy(locale);
+  const router = useRouter();
 
   const labels: Record<UiLocale, { short: string; full: string }> = {
     en: { short: copy.locale.english, full: 'English' },
     id: { short: copy.locale.indonesian, full: 'Bahasa Indonesia' },
   };
 
+  // The landing has no in-page locale state: it switches locale through a
+  // locale-scoped href, so the dropdown navigates instead of setting state.
+  const handleDropdownChange = (next: UiLocale) => {
+    if (onLocaleChange) {
+      onLocaleChange(next);
+      return;
+    }
+
+    const href = localeHrefBuilder?.(next);
+    if (href) router.push(href);
+  };
+
   if (variant === 'dropdown') {
     return (
       <Select
         value={locale}
-        onValueChange={onLocaleChange}
-        disabled={!onLocaleChange}
+        onValueChange={(next) => handleDropdownChange(next as UiLocale)}
+        disabled={!onLocaleChange && !localeHrefBuilder}
       >
         <SelectTrigger
           size="sm"

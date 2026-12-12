@@ -104,7 +104,7 @@ export function LandingHeader({
           >
             <div className="hidden lg:block">
               <LanguageSwitcher
-                variant="segmented"
+                variant="dropdown"
                 locale={locale}
                 localeHrefBuilder={localeHrefBuilder}
               />
