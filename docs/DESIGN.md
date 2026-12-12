@@ -383,8 +383,8 @@ Mobile is composed independently: headline first, art second, each orb inside it
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Login               | Shared email/password form; pending, invalid credentials, general error, registration and recovery entry; Google sign-in only when enabled.          |
 | Register            | Student self-registration, field errors, pending, success/redirect; no role selector granting Lecturer access.                                       |
-| Forgot password     | Recovery request, validation, pending, neutral response that does not reveal account existence, unavailable state while delivery is not implemented. |
-| Reset password      | Authorized reset, invalid/expired authorization, validation, pending and honest success/unavailable states.                                          |
+| Forgot password     | Recovery request, validation, pending, neutral response that does not reveal account existence, cooldown guidance, and return to sign-in. |
+| Reset password      | Authorized reset with a 30-minute single-use token, invalid/expired/replayed authorization states, validation, pending and honest success that requires signing in again. |
 | Email verification  | Post-registration check-email panel with resend and sign-in entry; confirmation page with explicit confirm action, success, invalid/expired/missing-token failure and resend; sign-in verification-required state with resend and sign-out. |
 | Lecturer invitation | Valid-link preview, `create` (name/password Lecturer creation) and `sign_in` (sign-in, resumed context, explicit acceptance) paths; pending/validation/session-establishment states; invited-email mismatch with sign-out/switch action; expired/invalid/revoked/consumed/unavailable states with localized opaque messaging; no public Lecturer registration. |
 

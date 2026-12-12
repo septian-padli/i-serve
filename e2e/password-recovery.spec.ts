@@ -102,8 +102,12 @@ test.describe.serial('password recovery', () => {
         page.getByRole('heading', { name: /choose a new password/i }),
       ).toBeVisible();
 
-      await page.getByLabel(NEW_PASSWORD_FIELD).fill(NEW_PASSWORD);
-      await page.getByLabel(CONFIRM_PASSWORD_FIELD).fill(NEW_PASSWORD);
+      await page
+        .getByRole('textbox', { name: NEW_PASSWORD_FIELD })
+        .fill(NEW_PASSWORD);
+      await page
+        .getByRole('textbox', { name: CONFIRM_PASSWORD_FIELD })
+        .fill(NEW_PASSWORD);
 
       const responsePromise = page.waitForResponse(
         (response) =>
