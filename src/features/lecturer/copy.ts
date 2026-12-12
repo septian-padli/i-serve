@@ -58,6 +58,9 @@ export interface LecturerCopy {
     statusFilterLabel: string;
     allStatuses: string;
     tableCaption: string;
+    tableDescription: string;
+    unitCountLabel: (count: number) => string;
+    draftChangesBadge: string;
     columns: {
       unit: string;
       status: string;
@@ -324,9 +327,6 @@ export interface LecturerCopy {
     realAccountNote: string;
     inviteUnavailableTitle: string;
     inviteUnavailableBody: string;
-    inviteEmailLabel: string;
-    inviteEmailPlaceholder: string;
-    inviteDisabledButton: string;
   };
   userDetail: {
     notFoundTitle: string;
@@ -335,17 +335,17 @@ export interface LecturerCopy {
     errorTitle: string;
     errorDescription: string;
     profileTitle: string;
-    roleLabel: string;
-    emailLabel: string;
+    slugLabel: string;
+    copySlugAction: string;
+    copiedSlugFeedback: string;
     localeLabel: string;
-    statusLabel: string;
     createdLabel: string;
     updatedLabel: string;
-    statusActionTitle: string;
-    statusStudentDescription: string;
     statusLecturerBlockedNote: string;
     statsTitle: string;
     statsDescription: string;
+    statsSummaryLabel: string;
+    statsActivityLabel: string;
     historyTitle: string;
     historyDescription: string;
     historyEmptyTitle: string;
@@ -540,6 +540,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statusFilterLabel: 'Status',
       allStatuses: 'All statuses',
       tableCaption: 'Managed learning units',
+      tableDescription:
+        'Filter units by keyword or publication status and open a unit to edit materials or scenarios.',
+      unitCountLabel: (count) => `${count} ${count === 1 ? 'unit' : 'units'}`,
+      draftChangesBadge: 'Draft changes',
       columns: {
         unit: 'Unit',
         status: 'Status',
@@ -812,12 +816,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'User Management',
       description:
-        'Inspect Student accounts, view the current authenticated Lecturer, and check invitation status.',
-      studentsTitle: 'Students',
-      studentsDescription: 'Filter student accounts and update account status.',
+        'Inspect Student accounts, view your active Lecturer session, and check invitation status.',
+      studentsTitle: 'Accounts',
+      studentsDescription:
+        'Filter accounts by role or status and manage Student access.',
       lecturersTitle: 'Lecturers and Invitations',
       lecturersDescription:
-        'Real Lecturer account display and invitation onboarding gate.',
+        'Current Lecturer session and invitation availability.',
       searchPlaceholder: 'Search by name, email, or slug...',
       statusFilterLabel: 'Account status',
       allStatuses: 'All statuses',
@@ -848,15 +853,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       confirmDeactivateBody:
         'This deactivates the Student account and immediately ends their active sessions while preserving all learning records.',
       currentAccountBadge: 'Authenticated session',
-      lecturerReadOnlyTag: 'Lecturer (read-only)',
+      lecturerReadOnlyTag: 'Read-only',
       realAccountNote:
-        'Authenticated Lecturer profile. Lecturer status management remains disabled pending O-09.',
+        'Authenticated Lecturer profile. Lecturer status management is not available from this dashboard.',
       inviteUnavailableTitle: 'Lecturer invitations',
       inviteUnavailableBody:
         'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
-      inviteEmailLabel: 'Lecturer email address',
-      inviteEmailPlaceholder: 'name@example.com',
-      inviteDisabledButton: 'Invite unavailable',
     },
     userDetail: {
       notFoundTitle: 'User not found',
@@ -865,20 +867,19 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       errorTitle: 'Could not load user details',
       errorDescription: 'Refresh the page or return to the user list.',
       profileTitle: 'User profile',
-      roleLabel: 'Role',
-      emailLabel: 'Email',
+      slugLabel: 'User ID',
+      copySlugAction: 'Copy user ID',
+      copiedSlugFeedback: 'Copied',
       localeLabel: 'Preferred locale',
-      statusLabel: 'Account status',
       createdLabel: 'Created',
       updatedLabel: 'Updated',
-      statusActionTitle: 'Account status',
-      statusStudentDescription:
-        'Deactivating a Student account immediately revokes their active sessions while keeping historical practice data intact.',
       statusLecturerBlockedNote:
-        'Lecturer account status changes are disabled pending policy approval (O-09).',
+        'Lecturer account status management is not available from this dashboard.',
       statsTitle: 'Independent student statistics',
       statsDescription:
         'Persisted session volume across the three independent speaking activities.',
+      statsSummaryLabel: 'Overview',
+      statsActivityLabel: 'By activity',
       historyTitle: 'Student session history',
       historyDescription: 'Recent attempts associated with this participant.',
       historyEmptyTitle: 'No sessions recorded for this user',
@@ -1088,6 +1089,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statusFilterLabel: 'Status',
       allStatuses: 'Semua status',
       tableCaption: 'Daftar unit pembelajaran',
+      tableDescription:
+        'Saring unit berdasarkan kata kunci atau status publikasi lalu buka unit untuk mengelola materi atau skenario.',
+      unitCountLabel: (count) => `${count} unit`,
+      draftChangesBadge: 'Ada draf',
       columns: {
         unit: 'Unit',
         status: 'Status',
@@ -1361,12 +1366,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'Pengelolaan Pengguna',
       description:
-        'Tinjau akun Mahasiswa, lihat akun Dosen yang sedang masuk, dan periksa status undangan.',
-      studentsTitle: 'Mahasiswa',
-      studentsDescription: 'Saring akun mahasiswa dan perbarui status akun.',
+        'Tinjau akun Mahasiswa, lihat sesi Dosen yang sedang aktif, dan periksa status undangan.',
+      studentsTitle: 'Daftar Akun',
+      studentsDescription:
+        'Saring akun berdasarkan peran atau status dan kelola akses Mahasiswa.',
       lecturersTitle: 'Dosen dan Undangan',
       lecturersDescription:
-        'Tampilan akun Dosen yang sedang masuk dan gerbang undangan dosen.',
+        'Sesi Dosen yang sedang aktif dan ketersediaan undangan.',
       searchPlaceholder: 'Cari nama, email, atau slug...',
       statusFilterLabel: 'Status akun',
       allStatuses: 'Semua status',
@@ -1397,15 +1403,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       confirmDeactivateBody:
         'Tindakan ini menonaktifkan akun Mahasiswa dan langsung mengakhiri seluruh sesi aktifnya tanpa menghapus riwayat belajar.',
       currentAccountBadge: 'Sesi terautentikasi',
-      lecturerReadOnlyTag: 'Dosen (baca saja)',
+      lecturerReadOnlyTag: 'Baca saja',
       realAccountNote:
-        'Profil Dosen terautentikasi. Perubahan status akun Dosen masih dinonaktifkan menunggu persetujuan O-09.',
+        'Profil Dosen yang sedang masuk. Pengelolaan status akun Dosen belum tersedia di dasbor ini.',
       inviteUnavailableTitle: 'Undangan dosen',
       inviteUnavailableBody:
         'Email undangan belum tersedia. Tidak ada undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
-      inviteEmailLabel: 'Alamat email dosen',
-      inviteEmailPlaceholder: 'nama@example.com',
-      inviteDisabledButton: 'Undangan belum tersedia',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',
@@ -1414,20 +1417,19 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       errorTitle: 'Gagal memuat detail pengguna',
       errorDescription: 'Muat ulang halaman atau kembali ke daftar pengguna.',
       profileTitle: 'Profil pengguna',
-      roleLabel: 'Peran',
-      emailLabel: 'Email',
+      slugLabel: 'ID Pengguna',
+      copySlugAction: 'Salin ID pengguna',
+      copiedSlugFeedback: 'Tersalin',
       localeLabel: 'Bahasa pilihan',
-      statusLabel: 'Status akun',
       createdLabel: 'Dibuat',
       updatedLabel: 'Diperbarui',
-      statusActionTitle: 'Status akun',
-      statusStudentDescription:
-        'Menonaktifkan akun Mahasiswa langsung mencabut sesi aktifnya sambil mempertahankan seluruh riwayat latihan.',
       statusLecturerBlockedNote:
-        'Perubahan status akun Dosen dinonaktifkan menunggu persetujuan kebijakan (O-09).',
+        'Pengelolaan status akun Dosen belum tersedia di dasbor ini.',
       statsTitle: 'Statistik mahasiswa independen',
       statsDescription:
         'Volume sesi tersimpan pada tiga aktivitas berbicara yang berdiri sendiri.',
+      statsSummaryLabel: 'Ringkasan',
+      statsActivityLabel: 'Per aktivitas',
       historyTitle: 'Riwayat sesi mahasiswa',
       historyDescription: 'Percobaan terbaru yang terkait dengan peserta ini.',
       historyEmptyTitle: 'Belum ada sesi untuk pengguna ini',

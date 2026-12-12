@@ -32,6 +32,7 @@ export interface LandingExperienceProps {
   registerHref: string;
   enHref: string;
   idHref: string;
+  dashboardHref?: string | null;
   className?: string;
 }
 
@@ -57,6 +58,7 @@ export function LandingExperience({
   registerHref,
   enHref,
   idHref,
+  dashboardHref = null,
   className,
 }: LandingExperienceProps) {
   const copy = getLandingCopy(locale);
@@ -64,7 +66,6 @@ export function LandingExperience({
   const uiCopy = getUiCopy(locale);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const menuRef = React.useRef<HTMLDetailsElement>(null);
   const introPlayedRef = React.useRef(false);
 
   const reducedMotion = React.useSyncExternalStore(
@@ -144,20 +145,6 @@ export function LandingExperience({
     [],
   );
 
-  const closeMenu = React.useCallback(() => {
-    menuRef.current?.removeAttribute('open');
-  }, []);
-
-  const handleMenuKeyDown = (
-    event: React.KeyboardEvent<HTMLDetailsElement>,
-  ) => {
-    if (event.key === 'Escape') {
-      closeMenu();
-      const summary = menuRef.current?.querySelector('summary');
-      summary?.focus();
-    }
-  };
-
   // Shared horizontal nav (same component as the Student shell), themed by the
   // landing-scoped token aliases on `.landing-root`.
   const sceneNavItems = React.useMemo(
@@ -205,12 +192,10 @@ export function LandingExperience({
         scenePathname={scenePathname}
         loginHref={loginHref}
         registerHref={registerHref}
+        dashboardHref={dashboardHref}
         idHref={idHref}
         enHref={enHref}
         onLocaleChange={(next) => router.push(next === 'id' ? idHref : enHref)}
-        menuRef={menuRef}
-        onMenuKeyDown={handleMenuKeyDown}
-        onCloseMenu={closeMenu}
       />
 
       <main id="main-content" tabIndex={-1} className="relative outline-none">
@@ -218,6 +203,7 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
         />
         <EnterSection
           copy={copy}
@@ -238,11 +224,13 @@ export function LandingExperience({
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
         />
         <ClosingSection
           copy={copy}
           loginHref={loginHref}
           registerHref={registerHref}
+          dashboardHref={dashboardHref}
           isPaused={false}
           reducedMotion={reducedMotion}
         />

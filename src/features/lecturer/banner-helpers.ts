@@ -1,74 +1,71 @@
 import {
   centerCrop,
-  convertToPixelCrop,
   makeAspectCrop,
   type PercentCrop,
   type PixelCrop,
 } from 'react-image-crop';
-import { getStudentDashboardCopy } from '@/features/dashboard/student-dashboard-copy';
-import type {
-  BannerImageDraft,
-  StudentBannerDraft,
-  StudentBannerSlide,
+import type { BannerAdmin } from '@/contracts/dto';
+import {
+  normalizeBannerCustomHref,
+  type StudentBannerDraft,
+  type StudentBannerSlide,
 } from '@/features/dashboard/types';
 import type { UiLocale } from '@/lib/ui/types';
 
 export const BANNER_ASPECT_RATIO = 4;
 export const BANNER_OUTPUT_WIDTH = 1200;
 export const BANNER_OUTPUT_HEIGHT = 300;
-export const BANNER_MAX_FILE_BYTES = 5 * 1024 * 1024;
-
-function extractFileName(src: string): string {
-  const clean = src.split('?')[0] ?? src;
-  return clean.split('/').pop() || 'banner.webp';
-}
-
-export function createInitialBannerDrafts(): StudentBannerDraft[] {
-  const enSlides = getStudentDashboardCopy('en').student.bannerSlides;
-  const idSlides = getStudentDashboardCopy('id').student.bannerSlides;
-
-  return enSlides.map((enSlide, index) => {
-    const idSlide = idSlides.find((item) => item.id === enSlide.id) ?? enSlide;
-    const imageDraft: BannerImageDraft | undefined = enSlide.image
-      ? {
-          src: enSlide.image.src,
-          alt: enSlide.image.alt,
-          width: enSlide.image.width,
-          height: enSlide.image.height,
-          originalSrc: enSlide.image.src,
-          fileName: extractFileName(enSlide.image.src),
-        }
-      : undefined;
-
-    return {
-      id: enSlide.id || `banner-${index + 1}`,
-      isActive: true,
-      tone: enSlide.tone,
-      actionEnabled: Boolean(enSlide.action),
-      actionRoute: enSlide.action?.route ?? '/app/learning',
-      image: imageDraft,
-      locales: {
-        en: {
-          badgeLabel: enSlide.badgeLabel,
-          title: enSlide.title,
-          description: enSlide.description,
-          actionLabel: enSlide.action?.label ?? 'Open learning catalog',
-          imageAlt: enSlide.image?.alt ?? '',
-        },
-        id: {
-          badgeLabel: idSlide.badgeLabel,
-          title: idSlide.title,
-          description: idSlide.description,
-          actionLabel: idSlide.action?.label ?? 'Buka katalog pembelajaran',
-          imageAlt: idSlide.image?.alt ?? '',
-        },
-      },
-    };
-  });
-}
+export const BANNER_MAX_FILE_BYTES = 8 * 1024 * 1024;
+export const BANNER_MAX_COUNT = 5;
 
 export function createBannerId(): string {
   return `banner-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function toEtagPart(
+  value: string | number | boolean | null | undefined,
+): string {
+  return String(value ?? 'null');
+}
+
+function sha256Base64Url(payload: string): Promise<string> {
+  return globalThis.crypto.subtle
+    .digest('SHA-256', new TextEncoder().encode(payload))
+    .then((digest) => {
+      let binary = '';
+      for (const byte of new Uint8Array(digest)) {
+        binary += String.fromCharCode(byte);
+      }
+      return btoa(binary)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    });
+}
+
+/**
+ * Mirrors the server's banner validator because the admin list projection does
+ * not carry a per-banner ETag header. Mutations still replace this value with
+ * the authoritative ETag returned by the API.
+ */
+export async function computeBannerAdminEtag(
+  banner: BannerAdmin,
+): Promise<string> {
+  const action = banner.action;
+  const payload = [
+    'banner:v1',
+    toEtagPart(banner.id),
+    toEtagPart(banner.position),
+    toEtagPart(banner.isActive),
+    toEtagPart(banner.tone),
+    toEtagPart(action?.kind ?? 'none'),
+    toEtagPart(action?.kind === 'route' ? action.route : null),
+    toEtagPart(action?.kind === 'custom' ? action.href : null),
+    toEtagPart(action?.kind === 'custom' ? action.openInNewTab : true),
+    toEtagPart(banner.imageAssetId),
+    toEtagPart(banner.updatedAt),
+  ].join(':');
+  return `"${await sha256Base64Url(payload)}"`;
 }
 
 export function createEmptyBannerDraft(
@@ -79,13 +76,16 @@ export function createEmptyBannerDraft(
     isActive: true,
     tone: 'fuchsia',
     actionEnabled: true,
+    actionKind: 'route',
     actionRoute: '/app/learning',
+    actionCustomHref: '',
+    actionOpenInNewTab: true,
     locales: {
       en: {
         badgeLabel: 'Featured',
         title: `New banner #${orderNumber}`,
         description:
-          'Add a short English summary to guide students toward this learning highlight.',
+          'Add a short summary to guide students to this learning highlight.',
         actionLabel: 'Open learning catalog',
         imageAlt: '',
       },
@@ -93,7 +93,7 @@ export function createEmptyBannerDraft(
         badgeLabel: 'Sorotan',
         title: `Banner baru #${orderNumber}`,
         description:
-          'Tambahkan ringkasan singkat berbahasa Indonesia untuk menuntun mahasiswa.',
+          'Tambahkan ringkasan singkat untuk mengarahkan mahasiswa ke materi ini.',
         actionLabel: 'Buka katalog pembelajaran',
         imageAlt: '',
       },
@@ -131,8 +131,13 @@ export function toStudentBannerSlide(
 ): StudentBannerSlide {
   const localized = draft.locales[locale];
   const fallback = draft.locales[locale === 'en' ? 'id' : 'en'];
+  const hasLocalizedCopy = Boolean(
+    localized.title.trim() || localized.description.trim(),
+  );
 
-  const badgeLabel = localized.badgeLabel.trim() || fallback.badgeLabel.trim();
+  const badgeLabel = hasLocalizedCopy
+    ? localized.badgeLabel.trim()
+    : localized.badgeLabel.trim() || fallback.badgeLabel.trim();
   const title = localized.title.trim() || fallback.title.trim();
   const description =
     localized.description.trim() || fallback.description.trim();
@@ -140,20 +145,37 @@ export function toStudentBannerSlide(
     localized.actionLabel.trim() || fallback.actionLabel.trim();
   const imageAlt = localized.imageAlt.trim() || fallback.imageAlt.trim();
 
+  const resolvedAction = (() => {
+    if (!draft.actionEnabled || !actionLabel) {
+      return undefined;
+    }
+    if (draft.actionKind === 'custom') {
+      const safeHref = normalizeBannerCustomHref(draft.actionCustomHref);
+      if (!safeHref) {
+        return undefined;
+      }
+      return {
+        kind: 'custom' as const,
+        label: actionLabel,
+        href: safeHref,
+        openInNewTab: draft.actionOpenInNewTab,
+      };
+    }
+    return {
+      kind: 'route' as const,
+      label: actionLabel,
+      route: draft.actionRoute,
+    };
+  })();
+
   return {
     id: draft.id,
     tone: draft.tone,
-    badgeLabel: badgeLabel || (locale === 'id' ? 'Sorotan' : 'Featured'),
+    badgeLabel: badgeLabel || undefined,
     title:
       title || (locale === 'id' ? 'Banner tanpa judul' : 'Untitled banner'),
     description,
-    action:
-      draft.actionEnabled && actionLabel
-        ? {
-            label: actionLabel,
-            route: draft.actionRoute,
-          }
-        : undefined,
+    action: resolvedAction,
     image: draft.image
       ? {
           src: draft.image.src,
@@ -217,12 +239,12 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function renderCroppedBannerDataUrl(
+function drawCroppedBanner(
   image: HTMLImageElement,
   crop: PixelCrop,
   displayWidth?: number,
   displayHeight?: number,
-): string {
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = BANNER_OUTPUT_WIDTH;
   canvas.height = BANNER_OUTPUT_HEIGHT;
@@ -258,25 +280,23 @@ export function renderCroppedBannerDataUrl(
     BANNER_OUTPUT_HEIGHT,
   );
 
-  const webp = canvas.toDataURL('image/webp', 0.9);
-  if (webp.startsWith('data:image/webp')) {
-    return webp;
-  }
-  return canvas.toDataURL('image/png');
+  return canvas;
 }
 
-export async function autoCrop4x1FromSource(
-  sourceUrl: string,
-): Promise<string> {
-  const img = await loadImageElement(sourceUrl);
-  const percentCrop = createCentered4x1PercentCrop(
-    img.naturalWidth,
-    img.naturalHeight,
-  );
-  const pixelCrop = convertToPixelCrop(
-    percentCrop,
-    img.naturalWidth,
-    img.naturalHeight,
-  );
-  return renderCroppedBannerDataUrl(img, pixelCrop);
+export function renderCroppedBannerBlob(
+  image: HTMLImageElement,
+  crop: PixelCrop,
+  displayWidth?: number,
+  displayHeight?: number,
+): Promise<Blob> {
+  const canvas = drawCroppedBanner(image, crop, displayWidth, displayHeight);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('Could not encode the cropped banner image'));
+      }
+    }, 'image/png');
+  });
 }

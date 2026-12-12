@@ -39,7 +39,9 @@ export function EnterSection({
                 </span>
               ))}
             </div>
-            <p className="landing-lead mt-8 max-w-[38ch]">{copy.enter.body}</p>
+            <p className="landing-lead mt-8 max-w-[38ch]" data-reveal>
+              {copy.enter.body}
+            </p>
           </div>
 
           <div
@@ -59,7 +61,11 @@ export function EnterSection({
             />
           </div>
 
-          <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
+          <div
+            className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2"
+            data-reveal
+            data-reveal-delay="0.08"
+          >
             <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-[var(--night-muted)]">
               {copy.enter.orbCue}
             </p>

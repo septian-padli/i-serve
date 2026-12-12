@@ -110,7 +110,11 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         title: 'Practice speaking Beyond the Menu',
         description:
           'Open any published unit and move through conversation, AI activity, and vocab focus at your own pace.',
-        action: { label: 'Open learning catalog', route: '/app/learning' },
+        action: {
+          kind: 'route',
+          label: 'Open learning catalog',
+          route: '/app/learning',
+        },
         image: { ...BANNER_MEDIA.catalog, alt: '' },
       },
       {
@@ -184,6 +188,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         description:
           'Buka unit terbit mana pun dan jalani percakapan, aktivitas AI, serta vocab focus sesuai ritme Anda.',
         action: {
+          kind: 'route',
           label: 'Buka katalog pembelajaran',
           route: '/app/learning',
         },

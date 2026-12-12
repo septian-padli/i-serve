@@ -9,6 +9,7 @@ export interface LandingCopy {
     menuLabel: string;
     menuCloseLabel: string;
     menuTitle: string;
+    dashboardCta: string;
     sceneLinks: {
       practice: string;
       journey: string;
@@ -157,6 +158,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Open menu',
       menuCloseLabel: 'Close menu',
       menuTitle: 'Menu',
+      dashboardCta: 'Go to dashboard',
       sceneLinks: {
         practice: 'The practice',
         journey: 'The route',
@@ -440,6 +442,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Buka menu',
       menuCloseLabel: 'Tutup menu',
       menuTitle: 'Menu',
+      dashboardCta: 'Buka dasbor',
       sceneLinks: {
         practice: 'Latihannya',
         journey: 'Alurnya',

@@ -40,8 +40,31 @@ services:
       retries: 20
     restart: unless-stopped
 
+  garage-dev:
+    image: dxflrs/garage:v2.6.0
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN is required}
+    ports:
+      - '127.0.0.1:3900:3900'
+      - '127.0.0.1:3903:3903'
+    volumes:
+      - ./deploy/local/garage.toml:/etc/garage.toml:ro
+      - iserve-garage-meta:/var/lib/garage/meta
+      - iserve-garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ['CMD', '/garage', '-c', '/etc/garage.toml', 'status']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
 volumes:
   iserve-pgdata-dev:
     name: iserve-foundation-pgdata-dev
   iserve-pgdata-test:
     name: iserve-foundation-pgdata-test
+  iserve-garage-meta:
+    name: iserve-foundation-garage-meta
+  iserve-garage-data:
+    name: iserve-foundation-garage-data

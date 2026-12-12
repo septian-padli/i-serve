@@ -41,7 +41,7 @@ import {
 } from '../../contracts/dto';
 import { getSharedSpeechAssessmentAdapter } from '../../infrastructure/ai/speech/mock-azure-speech-adapter';
 import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
-import { getAssetStorage } from '../../infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../infrastructure/storage';
 import {
   assertConversationCreationAllowed,
   type DomainFailure,

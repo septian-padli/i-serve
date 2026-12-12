@@ -515,3 +515,14 @@ NFR-007:
   other_contracts:
   - VersionPins, provenance and normalized evidence contracts; AI_EVALUATION.md pending
   status: mapped; implementation/academic acceptance not verified
+FR-210:
+  operations:
+  - listBanners
+  - createBanner
+  - updateBanner
+  - deleteBanner
+  - reorderBanners
+  - replaceBannerImage
+  - removeBannerImage
+  other_contracts: []
+  status: mapped; implementation/academic acceptance not verified

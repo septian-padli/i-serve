@@ -1,0 +1,32 @@
+{
+  "schemaId": "urn:iserve:contract:1:Banner",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Unsafe custom scheme.",
+  "data": {
+    "id": "01900000-0000-7000-8000-000000000001",
+    "position": 0,
+    "tone": "fuchsia",
+    "action": {
+      "kind": "custom",
+      "href": "javascript:alert(1)",
+      "openInNewTab": true
+    },
+    "locales": {
+      "en": {
+        "badgeLabel": "",
+        "title": "",
+        "description": "",
+        "actionLabel": "",
+        "imageAlt": ""
+      },
+      "id": {
+        "badgeLabel": "",
+        "title": "",
+        "description": "",
+        "actionLabel": "",
+        "imageAlt": ""
+      }
+    },
+    "image": null
+  }
+}

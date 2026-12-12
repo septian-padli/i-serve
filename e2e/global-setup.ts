@@ -1,6 +1,7 @@
 import { runMigrations } from '../scripts/database/migrate';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import { seedE2eLearningFixtures } from './support/seed-learning';
+import { seedBrowserFixtures } from './support/browser-fixtures';
 import {
   LECTURER_EMAIL,
   LECTURER_NAME,
@@ -53,10 +54,15 @@ function bootstrapLecturer(databaseUrl: string): void {
 export default async function globalSetup(): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   await runMigrations(databaseUrl);
+  // Content seeding needs the bootstrap Lecturer profile for reviewed audio.
   bootstrapLecturer(databaseUrl);
+  await seedE2eLearningFixtures(databaseUrl);
   const reset = await setProfileStatus(LECTURER_EMAIL, 'active');
   if (reset !== 1) {
     throw new Error('Synthetic Lecturer profile was not found after bootstrap');
   }
-  await seedE2eLearningFixtures(databaseUrl);
+  const baseUrl =
+    process.env.E2E_BASE_URL ??
+    `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`;
+  await seedBrowserFixtures(baseUrl);
 }

@@ -276,7 +276,9 @@ test('Shared display font is declared once and never ships shader code to app ro
 
   // Positive control: the landing route consumes the same shared declaration.
   const landingManifest = collectFiles(APP_DIR).find((file) =>
-    file.endsWith(join('app', '(public)', 'page_client-reference-manifest.js')),
+    file.endsWith(
+      join('app', '(landing)', 'page_client-reference-manifest.js'),
+    ),
   );
   expect(landingManifest, 'landing client-reference manifest').toBeTruthy();
   const landingCss = [...cssNamesFor([landingManifest as string])].map((name) =>

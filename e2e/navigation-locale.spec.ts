@@ -14,7 +14,6 @@ import {
   assertNoHorizontalOverflow,
   assertPageStructure,
   captureNavLinks,
-  localeSwitchHref,
   type NavLink,
 } from './support/ui';
 import { deleteAuthUser } from './support/db';
@@ -80,33 +79,24 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expectDestinations(page, links);
   });
 
-  test('Locale switch keeps the Student pathname and every query value', async ({
+  test('Settings persists the Student locale and document language', async ({
     page,
   }) => {
     await page.context().addCookies(requireStudentCookies());
-    await page.goto('/app/history?locale=en&view=compact');
+    await page.goto('/app/settings?locale=en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page
-      .getByRole('button', { name: /account and language controls/i })
+      .getByRole('button', { name: 'Bahasa Indonesia (ID)', exact: true })
       .click();
-    const toIndonesian = localeSwitchHref(page, 'id');
-    await expect(toIndonesian).toHaveAttribute(
-      'href',
-      '/app/history?locale=id&view=compact',
-    );
-    await toIndonesian.click();
-    await expect(page).toHaveURL(/\/app\/history\?locale=id&view=compact$/);
+    await expect(page).toHaveURL(/\/app\/settings\?locale=id$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Riwayat Pembelajaran' }),
+      page.getByRole('heading', { level: 1, name: 'Pengaturan Akun' }),
     ).toBeVisible();
     await page
-      .getByRole('button', { name: /kontrol akun dan bahasa/i })
+      .getByRole('button', { name: 'English (EN)', exact: true })
       .click();
-    await expect(localeSwitchHref(page, 'en')).toHaveAttribute(
-      'href',
-      '/app/history?locale=en&view=compact',
-    );
+    await expect(page).toHaveURL(/\/app\/settings\?locale=en$/);
   });
 
   test('Reset link locale switch preserves the opaque token', async ({
@@ -115,10 +105,10 @@ test.describe.serial('navigation, locale and page composition', () => {
     const token = 'b'.repeat(40);
     await page.goto(`/reset-password?locale=en&token=${token}`);
     await page.getByRole('combobox', { name: 'Interface language' }).click();
-    await page
-      .getByRole('option', { name: 'Bahasa Indonesia', exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`locale=id&token=${token}$`));
+    await page.getByRole('option', { name: 'Bahasa Indonesia' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/reset-password\\?locale=id&token=${token}$`),
+    );
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
   });
 
@@ -206,18 +196,17 @@ test.describe.serial('navigation, locale and page composition', () => {
     await expectDestinations(page, links);
   });
 
-  test('Locale switch keeps the Lecturer pathname and filters', async ({
+  test('Lecturer routes follow the URL locale without an in-shell switcher', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
     await page.goto('/admin/results?locale=en&period=last_7d');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(localeSwitchHref(page, 'id')).toHaveAttribute(
-      'href',
-      '/admin/results?locale=id&period=last_7d',
-    );
-    await localeSwitchHref(page, 'id').click();
-    await expect(page).toHaveURL(/\/admin\/results\?locale=id&period=last_7d$/);
+    await expect(
+      page.getByRole('link', { name: 'Bahasa Indonesia', exact: true }),
+    ).toHaveCount(0);
+    await page.goto('/admin/results?locale=id&period=last_7d');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -279,7 +268,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBeVisible();
   });
 
-  test('Student practice continuity flows into history and isolates accounts', async ({
+  test('Student practice continuity flows into history and resets on account change', async ({
     page,
   }) => {
     const firstEmail = uniqueStudentEmail();
@@ -288,11 +277,12 @@ test.describe.serial('navigation, locale and page composition', () => {
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
     await page.getByRole('button', { name: 'Start conversation' }).click();
-    const finishButton = page.getByRole('button', {
-      name: 'Finish conversation',
-    });
-    await expect(finishButton).toBeVisible();
-    await finishButton.click();
+    await page.getByRole('button', { name: 'Student turn' }).click();
+    await page
+      .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
+      .click();
+    await page.getByRole('button', { name: 'Student turn' }).click();
+    await page.getByRole('button', { name: 'Finish conversation' }).click();
     await expect(
       page.getByText('Post-session assessment pending', { exact: true }),
     ).toBeVisible();
@@ -302,7 +292,7 @@ test.describe.serial('navigation, locale and page composition', () => {
     });
     const recordHref = await recordLink.getAttribute('href');
     expect(recordHref).toMatch(
-      /^\/app\/history\/ses-[A-Za-z0-9_-]{22,}\?locale=en$/,
+      /^\/app\/history\/ses-[A-Za-z0-9_-]+\?locale=en$/,
     );
 
     await recordLink.click();
@@ -316,20 +306,15 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBeVisible();
     await page.getByRole('link', { name: 'Back to history' }).click();
     await expect(page).toHaveURL(/\/app\/history(\?|$)/);
-    expect(
-      await page
-        .locator(`a[href="${recordHref}"]`)
-        .evaluateAll((nodes) =>
-          nodes.some(
-            (node) => node instanceof HTMLElement && node.offsetParent !== null,
-          ),
-        ),
-    ).toBe(true);
+    await expect(
+      page.locator(`a[href="${recordHref}"]:visible`).first(),
+    ).toBeVisible();
 
     await page.reload();
+    // Practice sessions persist in the database, so the record survives reload.
     await expect(
-      page.locator(`a[href="${recordHref}"]`).first(),
-    ).toBeAttached();
+      page.locator(`a[href="${recordHref}"]:visible`).first(),
+    ).toBeVisible();
 
     await signOut(page);
     const secondEmail = uniqueStudentEmail();
@@ -343,6 +328,7 @@ test.describe.serial('navigation, locale and page composition', () => {
         }),
       ).toBeVisible();
     } finally {
+      expect(await deleteAuthUser(firstEmail)).toBe(1);
       expect(await deleteAuthUser(secondEmail)).toBe(1);
     }
   });

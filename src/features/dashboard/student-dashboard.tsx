@@ -7,6 +7,7 @@ import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { summarizeSessions } from '@/features/student/student-helpers';
+import { useBanners } from '@/features/banners/use-banners';
 import {
   toSessionSummary,
   toUnitPublic,
@@ -16,6 +17,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import {
   EmptyState,
   MetricGrid,
+  RowActionLink,
   SectionHeader,
   type StatCardProps,
 } from '@/components/patterns';
@@ -25,6 +27,7 @@ import {
 } from '@/components/patterns/activity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/state-feedback';
 import {
   Card,
   CardContent,
@@ -222,20 +225,11 @@ function RecentAttemptCard({
           </div>
 
           {canOpenHistory ? (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
+            <RowActionLink
+              href={localeHref(`/app/history/${routeSlug}`, locale)}
+              label={copy.student.viewDetailAction}
               className="text-foreground/80 group-hover:bg-muted group-hover:text-foreground"
-            >
-              <Link href={localeHref(`/app/history/${routeSlug}`, locale)}>
-                <span>{copy.student.viewDetailAction}</span>
-                <ArrowRight
-                  className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            </Button>
+            />
           ) : null}
         </div>
       </div>
@@ -256,6 +250,7 @@ export function StudentDashboard({
 }: StudentDashboardProps) {
   const copy = getStudentDashboardCopy(locale);
   const { state: prototypeState } = usePrototype();
+  const banners = useBanners(locale);
 
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
@@ -438,11 +433,16 @@ export function StudentDashboard({
   return (
     <div className={cn('space-y-8', className)}>
       {effectiveState === 'ready' ? (
-        <StudentBannerCarousel
-          locale={locale}
-          copy={copy.student}
-          canOpenLearning={canOpenLearning}
-        />
+        banners.state === 'loading' ? (
+          <Skeleton className="aspect-[4/1] w-full min-h-[204px] sm:min-h-[220px] lg:min-h-0" />
+        ) : banners.state === 'ready' ? (
+          <StudentBannerCarousel
+            locale={locale}
+            copy={copy.student}
+            slides={banners.slides}
+            canOpenLearning={canOpenLearning}
+          />
+        ) : null
       ) : null}
 
       <PageHeader

@@ -823,6 +823,7 @@ export function ScenarioDetail({
             {hasDraft ? (
               <Button
                 type="button"
+                size="sm"
                 disabled={busy || !readiness.ready}
                 onClick={() => setStatusConfirm('published')}
               >
@@ -833,6 +834,7 @@ export function ScenarioDetail({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('unpublish')}
               >
@@ -843,6 +845,7 @@ export function ScenarioDetail({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('discard')}
               >
@@ -853,6 +856,7 @@ export function ScenarioDetail({
               <Button
                 type="button"
                 variant="destructive"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('delete')}
               >

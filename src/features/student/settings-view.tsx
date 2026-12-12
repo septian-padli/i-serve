@@ -2,12 +2,18 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Globe, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import {
+  Globe,
+  KeyRound,
+  LogOut,
+  Mic,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
   identityClient,
@@ -19,6 +25,14 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getStudentUiCopy } from './student-copy';
+import { formatStudentDate } from './student-helpers';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+}
 
 export function StudentSettingsView() {
   const router = useRouter();
@@ -269,129 +283,114 @@ export function StudentSettingsView() {
         <SectionCard
           title={copy.settings.profileTitle}
           description={copy.settings.profileDescription}
-          className="lg:col-span-2"
-        >
-          <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2">
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.nameLabel}
-              </dt>
-              <dd className="font-semibold leading-snug break-words text-foreground">
-                {profile.name}
-              </dd>
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.emailLabel}
-              </dt>
-              <dd className="font-medium leading-snug break-words text-foreground">
-                {profile.email}
-              </dd>
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.roleLabel}
-              </dt>
-              <dd>
-                <Badge variant="default">{uiCopy.roles[profile.role]}</Badge>
-              </dd>
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.statusLabel}
-              </dt>
-              <dd>
-                <StatusBadge
-                  status={profile.status === 'active' ? 'active' : 'inactive'}
-                  label={uiCopy.statuses[profile.status]}
-                  locale={locale}
-                />
-              </dd>
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.createdLabel}
-              </dt>
-              <dd className="text-xs leading-snug text-foreground">
-                {formatUtcTimestamp(profile.createdAt, locale)}
-              </dd>
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {copy.settings.updatedLabel}
-              </dt>
-              <dd className="text-xs leading-snug text-foreground">
-                {formatUtcTimestamp(profile.updatedAt, locale)}
-              </dd>
-            </div>
-          </dl>
-        </SectionCard>
-
-        <SectionCard
-          title={copy.settings.editProfileTitle}
-          description={copy.settings.editProfileDescription}
           className="lg:col-span-3"
+          actions={
+            <UserRound
+              className="size-5 text-muted-foreground"
+              aria-hidden="true"
+            />
+          }
         >
-          <form
-            onSubmit={(event) => void handleProfileSubmit(event)}
-            noValidate
-            className="space-y-4"
-          >
-            <FormField
-              id="student-display-name"
-              label={copy.settings.displayNameField}
-              required
-              requiredText={uiCopy.actions.requiredIndicator}
-              error={nameError}
+          <div className="space-y-5">
+            <dl className="space-y-4 text-sm">
+              <div className="flex items-start gap-3.5">
+                <span
+                  aria-hidden="true"
+                  className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-sm font-semibold text-accent-foreground ring-1 ring-primary/15"
+                >
+                  {getInitials(profile.name)}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <dt className="sr-only">{copy.settings.nameLabel}</dt>
+                    <dd className="min-w-0 text-base font-semibold leading-snug break-words text-foreground">
+                      {profile.name}
+                    </dd>
+                    <Badge
+                      variant="default"
+                      aria-label={`${copy.settings.roleLabel}: ${uiCopy.roles[profile.role]}`}
+                    >
+                      {uiCopy.roles[profile.role]}
+                    </Badge>
+                  </div>
+                  <div>
+                    <dt className="sr-only">{copy.settings.emailLabel}</dt>
+                    <dd className="text-sm leading-snug break-all text-muted-foreground">
+                      {profile.email}
+                    </dd>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-border pt-3.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.settings.createdLabel}
+                </dt>
+                <dd className="mt-0.5 text-sm font-medium leading-snug tabular-nums text-foreground">
+                  {formatStudentDate(profile.createdAt, locale)}
+                </dd>
+              </div>
+            </dl>
+
+            <form
+              onSubmit={(event) => void handleProfileSubmit(event)}
+              noValidate
+              className="space-y-4 border-t border-border pt-4"
             >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  value={displayName}
+              <FormField
+                id="student-display-name"
+                label={copy.settings.displayNameField}
+                required
+                requiredText={uiCopy.actions.requiredIndicator}
+                error={nameError}
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    value={displayName}
+                    disabled={profilePending}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value);
+                      setProfileFeedback(null);
+                      setProfileSaveError(null);
+                      if (nameError) setNameError(null);
+                    }}
+                  />
+                )}
+              </FormField>
+
+              {profileFeedback ? (
+                <Alert variant="success">{profileFeedback}</Alert>
+              ) : null}
+              {profileSaveError ? (
+                <Alert variant="destructive">{profileSaveError}</Alert>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="sm"
+                  loading={profilePending}
+                  className="min-h-11 sm:min-h-11"
+                >
+                  {copy.settings.saveProfileAction}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   disabled={profilePending}
-                  onChange={(event) => {
-                    setDisplayName(event.target.value);
-                    setProfileFeedback(null);
-                    setProfileSaveError(null);
-                    if (nameError) setNameError(null);
-                  }}
-                />
-              )}
-            </FormField>
-
-            {profileFeedback ? (
-              <Alert variant="success">{profileFeedback}</Alert>
-            ) : null}
-            {profileSaveError ? (
-              <Alert variant="destructive">{profileSaveError}</Alert>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="submit"
-                variant="default"
-                size="sm"
-                loading={profilePending}
-                className="min-h-11 sm:min-h-11"
-              >
-                {copy.settings.saveProfileAction}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={profilePending}
-                className="min-h-11 sm:min-h-11"
-                onClick={handleResetProfile}
-              >
-                {copy.settings.resetProfileAction}
-              </Button>
-            </div>
-          </form>
+                  className="min-h-11 sm:min-h-11"
+                  onClick={handleResetProfile}
+                >
+                  {copy.settings.resetProfileAction}
+                </Button>
+              </div>
+            </form>
+          </div>
         </SectionCard>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.languageTitle}
           description={copy.settings.languageDescription}
@@ -448,7 +447,9 @@ export function StudentSettingsView() {
             </p>
           </div>
         </SectionCard>
+      </div>
 
+      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.securityTitle}
           description={copy.settings.securityDescription}
@@ -478,12 +479,13 @@ export function StudentSettingsView() {
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <FormField
                   id="student-current-password"
                   label={copy.settings.currentPasswordLabel}
                   required
                   requiredText={uiCopy.actions.requiredIndicator}
+                  className="sm:col-span-2"
                 >
                   {(fieldProps) => (
                     <Input
@@ -565,28 +567,28 @@ export function StudentSettingsView() {
             </form>
 
             <dl className="divide-y divide-border text-sm">
-              <div className="space-y-0.5 pb-3">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.settings.authMethodLabel}
-                </dt>
-                <dd className="font-medium text-foreground">
-                  {copy.settings.authMethodValue}
-                </dd>
-              </div>
-              <div className="space-y-0.5 py-3">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.settings.passwordResetLabel}
-                </dt>
-                <dd className="text-muted-foreground">
-                  {copy.settings.passwordResetUnavailable}
-                </dd>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                <div className="space-y-0.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.settings.authMethodLabel}
+                  </dt>
+                  <dd className="font-medium text-foreground">
+                    {copy.settings.authMethodValue}
+                  </dd>
+                </div>
+                <StatusBadge
+                  status="active"
+                  label={copy.settings.authMethodBadge}
+                  locale={locale}
+                  className="shrink-0"
+                />
               </div>
               <div className="space-y-0.5 pt-3">
                 <dt className="text-xs font-medium text-muted-foreground">
-                  {copy.settings.googleLinkLabel}
+                  {copy.settings.passwordResetLabel}
                 </dt>
-                <dd className="text-muted-foreground">
-                  {copy.settings.googleLinkUnavailable}
+                <dd className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.settings.passwordResetUnavailable}
                 </dd>
               </div>
             </dl>
@@ -622,6 +624,20 @@ export function StudentSettingsView() {
                 </p>
               ) : null}
             </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title={copy.settings.audioPrivacyTitle}
+          description={copy.settings.audioPrivacyDescription}
+          className="lg:col-span-2"
+          actions={<Mic className="size-5 text-secondary" aria-hidden="true" />}
+        >
+          <div className="space-y-2.5 text-xs leading-relaxed text-muted-foreground">
+            <p className="text-sm font-medium text-foreground">
+              {copy.settings.audioPrivacyBody}
+            </p>
+            <p>{copy.settings.audioPrivacyDetail}</p>
           </div>
         </SectionCard>
       </div>

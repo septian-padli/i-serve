@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Settings2, Trash2 } from 'lucide-react';
 import type {
   ConfigList,
   Material,
@@ -27,6 +27,7 @@ import {
   LoadingState,
   MetricGrid,
   PageHeader,
+  RowActionLink,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
@@ -327,16 +328,16 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       header: copy.unitDetail.scenarioColumns.action,
       align: 'right',
       cell: (row) => (
-        <Button asChild variant="outline" size="sm">
-          <Link
+        <div className="flex justify-end">
+          <RowActionLink
             href={localeHref(
               `/admin/learning/${unitSlug}/scenarios/${row.scenario.slug}`,
               locale,
             )}
-          >
-            {copy.unitDetail.manageScenario}
-          </Link>
-        </Button>
+            label={copy.unitDetail.manageScenario}
+            icon={<Settings2 aria-hidden="true" />}
+          />
+        </div>
       ),
     },
   ];
@@ -515,6 +516,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
             {hasDraft ? (
               <Button
                 type="button"
+                size="sm"
                 disabled={busy || !readiness.ready}
                 onClick={() => setStatusConfirm('published')}
               >
@@ -525,6 +527,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('unpublish')}
               >
@@ -535,6 +538,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('discard')}
               >
@@ -545,6 +549,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               <Button
                 type="button"
                 variant="destructive"
+                size="sm"
                 disabled={busy}
                 onClick={() => setStatusConfirm('delete')}
               >

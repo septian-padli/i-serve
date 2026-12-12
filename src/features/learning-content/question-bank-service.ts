@@ -17,7 +17,7 @@ import {
   aiUsageRecords,
   learningAssets,
 } from '../../infrastructure/database/schema';
-import { getAssetStorage } from '../../infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../infrastructure/storage';
 import {
   ensureMutableDraftForBankMutation,
   loadActivityConfigAggregate,

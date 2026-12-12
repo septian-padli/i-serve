@@ -69,15 +69,48 @@ export interface BannerImageMetadata {
 export type StudentBannerRoute =
   '/app/learning' | '/app/history' | '/app/settings';
 
-export interface BannerAction {
-  readonly label: string;
-  readonly route: StudentBannerRoute;
+export type BannerAction =
+  | {
+      readonly kind: 'route';
+      readonly label: string;
+      readonly route: StudentBannerRoute;
+    }
+  | {
+      readonly kind: 'custom';
+      readonly label: string;
+      readonly href: string;
+      readonly openInNewTab?: boolean;
+    };
+
+/**
+ * Normalizes a custom banner CTA URL, allowing relative app paths (`/…`) or
+ * `http(s):` URLs while rejecting unsafe schemes such as `javascript:`.
+ */
+export function normalizeBannerCustomHref(
+  raw: string | null | undefined,
+): string | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith('/')) {
+    return trimmed.startsWith('//') ? null : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export interface StudentBannerSlide {
   readonly id: string;
   readonly tone: StudentBannerTone;
-  readonly badgeLabel: string;
+  readonly badgeLabel?: string;
   readonly title: string;
   readonly description: string;
   /** Optional call to action rendered as a button on the banner. */
@@ -106,7 +139,10 @@ export interface StudentBannerDraft {
   readonly isActive: boolean;
   readonly tone: StudentBannerTone;
   readonly actionEnabled: boolean;
+  readonly actionKind: 'route' | 'custom';
   readonly actionRoute: StudentBannerRoute;
+  readonly actionCustomHref: string;
+  readonly actionOpenInNewTab: boolean;
   readonly image?: BannerImageDraft;
   readonly locales: Record<'en' | 'id', LocalizedBannerText>;
 }

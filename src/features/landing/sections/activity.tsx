@@ -68,7 +68,10 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
       className="landing-section relative"
     >
       <div className="landing-wrap">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-end">
+        <div
+          className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-end"
+          data-reveal
+        >
           <SectionHeading
             id="scene-activity-title"
             titleLead={copy.activity.titleLead}
@@ -85,6 +88,8 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
             role="tablist"
             aria-label={copy.activity.progressLabel}
             className="landing-activity__rail"
+            data-reveal-group
+            data-reveal-stagger="0.06"
           >
             {questions.map((item, index) => {
               const selected = index === activeIndex;
@@ -99,6 +104,7 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
                   onClick={() => selectQuestion(index)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   className="landing-activity__tab"
+                  data-reveal-item
                 >
                   <span className="landing-activity__num">{item.stage}</span>
                   <span className="landing-activity__focus">{item.focus}</span>
@@ -112,15 +118,23 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
             id={`activity-panel-${current.stage}`}
             aria-labelledby={`activity-tab-${current.stage}`}
             className="landing-activity__panel"
+            data-reveal
           >
             <div className="relative flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[0.65rem] font-bold uppercase tracking-[0.16em]">
+              <span
+                key={current.stage}
+                className="landing-activity__swap text-[0.65rem] font-bold uppercase tracking-[0.16em]"
+              >
                 {current.focus}
               </span>
             </div>
             <div className="landing-activity__body relative mt-6">
               <div>
-                <p className="landing-activity__prompt" lang="en">
+                <p
+                  key={current.stage}
+                  className="landing-activity__prompt landing-activity__swap"
+                  lang="en"
+                >
                   {current.prompt}
                 </p>
               </div>

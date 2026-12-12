@@ -1,19 +1,17 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, LogOut, Settings } from 'lucide-react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
-import { LanguageSwitcher } from './language-switcher';
 
 export interface AccountMenuProps {
   locale: UiLocale;
   identity: UiIdentity;
-  onLocaleChange?: (nextLocale: UiLocale) => void;
-  localeHrefBuilder?: (nextLocale: UiLocale) => string;
   onSignOut?: () => void;
   signOutLoading?: boolean;
   className?: string;
@@ -22,8 +20,6 @@ export interface AccountMenuProps {
 export function AccountMenu({
   locale,
   identity,
-  onLocaleChange,
-  localeHrefBuilder,
   onSignOut,
   signOutLoading = false,
   className,
@@ -95,16 +91,17 @@ export function AccountMenu({
             </div>
           </div>
 
-          <div className="space-y-2 px-4 py-3.5">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-              {copy.locale.label}
-            </p>
-            <LanguageSwitcher
-              locale={locale}
-              onLocaleChange={onLocaleChange}
-              localeHrefBuilder={localeHrefBuilder}
-              className="flex w-full rounded-full bg-background p-1 [&>*]:flex-1 [&>*]:rounded-full"
-            />
+          <div className="border-t border-line p-2">
+            <Button
+              asChild
+              variant="ghost"
+              className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Link href="/app/settings">
+                <Settings aria-hidden="true" />
+                <span>{copy.actions.settings}</span>
+              </Link>
+            </Button>
           </div>
 
           {onSignOut ? (

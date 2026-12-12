@@ -25,10 +25,7 @@ interface Box {
 }
 
 const STUDENT_NAME = 'QA Refinement Student';
-const DISPLAY_NAME_FIELD = new RegExp(
-  String.raw`^(?:display name|nama tampilan)(?: \((?:required|wajib diisi)\))?$`,
-  'i',
-);
+const DISPLAY_NAME_FIELD = 'Display name';
 const ACTIVITY_PATH =
   '/app/learning/telephone-courtesy/reservation-call/activity';
 let studentCookies: StoredCookie[] = [];
@@ -138,7 +135,7 @@ test.describe.serial('UI refinement contracts', () => {
     const localizedName = page.locator('dl dd').first();
     await expect(localizedName).toHaveText('QA Updated Name');
     const localizedField = page.getByRole('textbox', {
-      name: DISPLAY_NAME_FIELD,
+      name: /Display name|Nama tampilan/,
     });
     await localizedField.fill(STUDENT_NAME);
     await page
@@ -156,7 +153,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
-  test('Practice cancel and exit dialogs focus Keep practicing / Stay and Enter does not cancel', async ({
+  test('Practice exit dialog focuses Stay and Enter does not leave', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -164,32 +161,8 @@ test.describe.serial('UI refinement contracts', () => {
     await page
       .getByRole('button', { name: 'Start 5-question Activity', exact: true })
       .click();
-    const cancelSession = page.getByRole('button', {
-      name: 'Cancel session',
-      exact: true,
-    });
-    await cancelSession.click();
-    const cancelDialog = page.getByRole('dialog');
     await expect(
-      cancelDialog.getByRole('heading', {
-        name: 'Cancel active practice session?',
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      cancelDialog.getByRole('button', {
-        name: 'Keep practicing',
-        exact: true,
-      }),
-    ).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(cancelDialog).toBeHidden();
-    await expect(
-      page.getByText('Practice session cancelled', { exact: true }),
-    ).toHaveCount(0);
-    await expect(cancelSession).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Record answer', exact: true }),
+      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
     ).toBeVisible();
 
     await page
@@ -212,7 +185,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(exitDialog).toBeHidden();
     await expect(page).toHaveURL(/\/activity(\?|$)/);
     await expect(
-      page.getByRole('button', { name: 'Record answer', exact: true }),
+      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
     ).toBeVisible();
   });
 

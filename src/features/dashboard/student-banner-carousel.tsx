@@ -19,7 +19,11 @@ import { Card } from '@/components/ui/card';
 import { IconButton } from '@/components/ui/icon-button';
 import { Heading, Text } from '@/components/ui/typography';
 import type { StudentDashboardCopy } from './student-dashboard-copy';
-import type { StudentBannerSlide, StudentBannerTone } from './types';
+import {
+  normalizeBannerCustomHref,
+  type StudentBannerSlide,
+  type StudentBannerTone,
+} from './types';
 
 export type { StudentBannerSlide, StudentBannerTone } from './types';
 
@@ -167,11 +171,30 @@ export function StudentBannerCarousel({
           <div className="flex">
             {slides.map((slide, index) => {
               const toneStyle = BANNER_TONE_CLASSES[slide.tone];
-              const actionHref =
-                slide.action &&
-                (slide.action.route !== '/app/learning' || canOpenLearning)
-                  ? localeHref(slide.action.route, locale)
-                  : undefined;
+              const action = slide.action;
+              let resolvedAction:
+                | { href: string; external: boolean; openInNewTab: boolean }
+                | undefined;
+
+              if (action?.kind === 'route') {
+                if (action.route !== '/app/learning' || canOpenLearning) {
+                  resolvedAction = {
+                    href: localeHref(action.route, locale),
+                    external: false,
+                    openInNewTab: false,
+                  };
+                }
+              } else if (action?.kind === 'custom') {
+                const safeHref = normalizeBannerCustomHref(action.href);
+                if (safeHref) {
+                  const isInternalPath = safeHref.startsWith('/');
+                  resolvedAction = {
+                    href: safeHref,
+                    external: !isInternalPath,
+                    openInNewTab: Boolean(action.openInNewTab),
+                  };
+                }
+              }
 
               return (
                 <div
@@ -207,9 +230,11 @@ export function StudentBannerCarousel({
 
                     <div className="relative flex items-center justify-between gap-6 px-6 pt-5 pb-11 sm:px-14 sm:pt-6 sm:pb-12">
                       <div className="min-w-0 max-w-2xl space-y-2">
-                        <Badge variant={toneStyle.badgeVariant} size="sm">
-                          {slide.badgeLabel}
-                        </Badge>
+                        {slide.badgeLabel?.trim() ? (
+                          <Badge variant={toneStyle.badgeVariant} size="sm">
+                            {slide.badgeLabel.trim()}
+                          </Badge>
+                        ) : null}
                         <Heading
                           as="p"
                           role="section"
@@ -223,16 +248,39 @@ export function StudentBannerCarousel({
                         >
                           {slide.description}
                         </Text>
-                        {actionHref && slide.action ? (
+                        {resolvedAction && slide.action ? (
                           <div className="pt-1">
                             <Button asChild size="sm">
-                              <Link href={actionHref}>
-                                <span>{slide.action.label}</span>
-                                <ArrowRight
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
-                              </Link>
+                              {resolvedAction.external ||
+                              resolvedAction.openInNewTab ? (
+                                <a
+                                  href={resolvedAction.href}
+                                  target={
+                                    resolvedAction.openInNewTab
+                                      ? '_blank'
+                                      : undefined
+                                  }
+                                  rel={
+                                    resolvedAction.openInNewTab
+                                      ? 'noopener noreferrer'
+                                      : undefined
+                                  }
+                                >
+                                  <span>{slide.action.label}</span>
+                                  <ArrowRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </a>
+                              ) : (
+                                <Link href={resolvedAction.href}>
+                                  <span>{slide.action.label}</span>
+                                  <ArrowRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </Link>
+                              )}
                             </Button>
                           </div>
                         ) : null}

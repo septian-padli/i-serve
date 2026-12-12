@@ -1,5 +1,5 @@
 import type { SQL } from 'bun';
-import { getAssetStorage } from '../../../src/infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../../src/infrastructure/storage';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
 import { randomSuffix } from '../../database/helpers';
 

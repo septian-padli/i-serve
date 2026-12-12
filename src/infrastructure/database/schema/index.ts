@@ -2,6 +2,7 @@ export * from './common';
 export * from './identity';
 export * from './ai';
 export * from './content';
+export * from './banners';
 export * from './activity';
 export * from './sessions';
 export * from './assessment';

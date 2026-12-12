@@ -10,17 +10,26 @@ export interface SheetProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  headerSlot?: React.ReactNode;
   closeLabel?: string;
-  side?: 'left' | 'right';
+  side?: 'left' | 'right' | 'top';
   className?: string;
   children: React.ReactNode;
 }
+
+const SHEET_SIDE_CLASSES: Record<NonNullable<SheetProps['side']>, string> = {
+  left: 'inset-y-0 left-0 right-auto h-dvh max-h-dvh w-[min(20rem,88vw)] rounded-r-[var(--radius-panel)] border-r',
+  right:
+    'inset-y-0 left-auto right-0 h-dvh max-h-dvh w-[min(20rem,88vw)] rounded-l-[var(--radius-panel)] border-l',
+  top: 'inset-x-0 top-0 bottom-auto h-auto max-h-[85dvh] w-full max-w-none rounded-b-[var(--radius-panel)] border-b',
+};
 
 export function Sheet({
   open,
   onOpenChange,
   title,
   description,
+  headerSlot,
   closeLabel = 'Close',
   side = 'left',
   className,
@@ -84,6 +93,8 @@ export function Sheet({
   return (
     <dialog
       ref={dialogRef}
+      data-slot="sheet"
+      data-side={side}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
@@ -91,19 +102,34 @@ export function Sheet({
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={cn(
-        'fixed inset-y-0 m-0 hidden h-dvh max-h-dvh w-[min(20rem,88vw)] flex-col border-border bg-card text-card-foreground shadow-[var(--shadow-raised)] open:flex',
+        'fixed m-0 hidden flex-col border-border bg-card text-card-foreground shadow-[var(--shadow-raised)] open:flex',
         'backdrop:bg-zinc-950/45',
-        side === 'left'
-          ? 'left-0 right-auto rounded-r-[var(--radius-panel)] border-r'
-          : 'left-auto right-0 rounded-l-[var(--radius-panel)] border-l',
+        SHEET_SIDE_CLASSES[side],
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5">
+      <div
+        className={cn(
+          'flex justify-between gap-3 border-b border-border px-4 py-3',
+          headerSlot ? 'items-center' : 'items-start py-3.5',
+        )}
+      >
         <div className="min-w-0">
-          <h2 id={titleId} className="text-base font-semibold text-foreground">
-            {title}
-          </h2>
+          {headerSlot ? (
+            <>
+              <h2 id={titleId} className="sr-only">
+                {title}
+              </h2>
+              {headerSlot}
+            </>
+          ) : (
+            <h2
+              id={titleId}
+              className="text-base font-semibold text-foreground"
+            >
+              {title}
+            </h2>
+          )}
           {description ? (
             <p
               id={descriptionId}
@@ -124,7 +150,14 @@ export function Sheet({
           <X className="size-5" aria-hidden="true" />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto px-4',
+          side === 'top'
+            ? 'py-3 pb-[calc(1rem+env(safe-area-inset-bottom))]'
+            : 'py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]',
+        )}
+      >
         {children}
       </div>
     </dialog>

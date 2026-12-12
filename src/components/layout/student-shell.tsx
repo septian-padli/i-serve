@@ -33,8 +33,6 @@ export interface StudentShellProps {
 
 export function StudentShell({
   locale,
-  onLocaleChange,
-  localeHrefBuilder,
   identity,
   pageTitle,
   navItems,
@@ -100,8 +98,6 @@ export function StudentShell({
               <AccountMenu
                 locale={locale}
                 identity={identity}
-                onLocaleChange={onLocaleChange}
-                localeHrefBuilder={localeHrefBuilder}
                 onSignOut={onSignOut}
                 signOutLoading={signOutLoading}
               />

@@ -19,7 +19,10 @@ function RolePanel({
   cta: ReactNode;
 }) {
   return (
-    <article className={`landing-role landing-role--${variant}`}>
+    <article
+      className={`landing-role landing-role--${variant}`}
+      data-reveal-item
+    >
       <span className="landing-role__badge">{role.badge}</span>
       <h3 className="landing-h3">{role.title}</h3>
       <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
@@ -42,10 +45,12 @@ export function RolesSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
 }) {
   return (
     <section
@@ -56,7 +61,10 @@ export function RolesSection({
       className="landing-section"
     >
       <div className="landing-wrap">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end">
+        <div
+          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end"
+          data-reveal
+        >
           <SectionHeading
             id="scene-roles-title"
             titleLead={copy.roles.titleLead}
@@ -68,15 +76,26 @@ export function RolesSection({
           </div>
         </div>
 
-        <div className="landing-roles__grid">
+        <div
+          className="landing-roles__grid"
+          data-reveal-group
+          data-reveal-stagger="0.14"
+        >
           <RolePanel
             variant="student"
             role={copy.roles.student}
             cta={
-              <MagneticLink href={registerHref} className="w-full sm:w-auto">
-                {copy.roles.student.ctaLabel}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
+              dashboardHref ? (
+                <MagneticLink href={dashboardHref} className="w-full sm:w-auto">
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <MagneticLink href={registerHref} className="w-full sm:w-auto">
+                  {copy.roles.student.ctaLabel}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              )
             }
           />
 
@@ -84,14 +103,25 @@ export function RolesSection({
             variant="lecturer"
             role={copy.roles.lecturer}
             cta={
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto"
-              >
-                <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>
-              </Button>
+              dashboardHref ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                >
+                  <Link href={dashboardHref}>{copy.nav.dashboardCta}</Link>
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                >
+                  <Link href={loginHref}>{copy.roles.lecturer.ctaLabel}</Link>
+                </Button>
+              )
             }
           />
         </div>

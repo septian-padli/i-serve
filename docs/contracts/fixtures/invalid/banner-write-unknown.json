@@ -1,0 +1,15 @@
+{
+  "schemaId": "urn:iserve:contract:1:BannerWrite",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Unknown top-level key.",
+  "data": {
+    "isActive": true,
+    "tone": "fuchsia",
+    "action": null,
+    "locales": {
+      "en": { "badgeLabel": "", "title": "", "description": "", "actionLabel": "", "imageAlt": "" },
+      "id": { "badgeLabel": "", "title": "", "description": "", "actionLabel": "", "imageAlt": "" }
+    },
+    "extra": true
+  }
+}

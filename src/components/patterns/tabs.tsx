@@ -17,6 +17,8 @@ export interface TabsProps {
   defaultValue?: string;
   onValueChange?: (id: string) => void;
   ariaLabel: string;
+  /** Rendered beside the tab list on wide viewports, above it on narrow ones. */
+  header?: React.ReactNode;
   className?: string;
   panelClassName?: string;
 }
@@ -31,6 +33,7 @@ export function Tabs({
   defaultValue,
   onValueChange,
   ariaLabel,
+  header,
   className,
   panelClassName,
 }: TabsProps) {
@@ -99,48 +102,59 @@ export function Tabs({
     tabRefs.current[targetItem.id]?.focus();
   };
 
+  const tabList = (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className="flex gap-1 overflow-x-auto rounded-full bg-muted p-1"
+    >
+      {items.map((item, index) => {
+        const isSelected = item.id === selectedId;
+        const tabId = `${baseId}-tab-${item.id}`;
+        const panelId = `${baseId}-panel-${item.id}`;
+
+        return (
+          <button
+            key={item.id}
+            ref={(node) => {
+              tabRefs.current[item.id] = node;
+            }}
+            id={tabId}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            aria-controls={panelId}
+            disabled={item.disabled}
+            tabIndex={isSelected ? 0 : -1}
+            onClick={() => selectTab(item.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={cn(
+              'relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition-colors duration-150 sm:min-h-9',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              isSelected
+                ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-surface)]'
+                : 'font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground',
+            )}
+          >
+            <span>{item.label}</span>
+            {item.badge}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className={cn('space-y-4', className)}>
-      <div
-        role="tablist"
-        aria-label={ariaLabel}
-        className="flex gap-1 overflow-x-auto rounded-full bg-muted p-1"
-      >
-        {items.map((item, index) => {
-          const isSelected = item.id === selectedId;
-          const tabId = `${baseId}-tab-${item.id}`;
-          const panelId = `${baseId}-panel-${item.id}`;
-
-          return (
-            <button
-              key={item.id}
-              ref={(node) => {
-                tabRefs.current[item.id] = node;
-              }}
-              id={tabId}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              aria-controls={panelId}
-              disabled={item.disabled}
-              tabIndex={isSelected ? 0 : -1}
-              onClick={() => selectTab(item.id)}
-              onKeyDown={(event) => handleKeyDown(event, index)}
-              className={cn(
-                'relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition-colors duration-150 sm:min-h-9',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                'disabled:cursor-not-allowed disabled:opacity-50',
-                isSelected
-                  ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-surface)]'
-                  : 'font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground',
-              )}
-            >
-              <span>{item.label}</span>
-              {item.badge}
-            </button>
-          );
-        })}
-      </div>
+      {header ? (
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">{header}</div>
+          {tabList}
+        </div>
+      ) : (
+        tabList
+      )}
 
       {items.map((item) => {
         const isSelected = item.id === selectedId;

@@ -45,7 +45,7 @@ import {
 } from '../conversation/session-etag';
 import { buildSessionStatus } from '../conversation/session-read';
 import { signScopedAudioAccessToken } from '../learning-content/asset-service';
-import { getAssetStorage } from '../../infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../infrastructure/storage';
 import { upsertTemporaryEvidenceRef } from '../../infrastructure/evidence/evidence-refs';
 import type { TemporaryEvidenceStore } from '../../infrastructure/evidence/types';
 

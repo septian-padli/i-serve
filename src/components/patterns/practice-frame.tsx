@@ -17,7 +17,6 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/components/layout/brand-mark';
-import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { SkipLink } from '@/components/layout/skip-link';
 import { ConfirmDialog } from './confirm-dialog';
 import { StatusBadge, type StatusBadgeKind } from './status-badge';
@@ -42,8 +41,6 @@ export interface PracticeFrameProps {
   subtitle?: string;
   progressLabel?: string;
   locale?: UiLocale;
-  onLocaleChange?: (nextLocale: UiLocale) => void;
-  localeHrefBuilder?: (nextLocale: UiLocale) => string;
   onExit: () => void;
   exitLabel?: string;
   confirmExit?: boolean;
@@ -89,8 +86,6 @@ export function PracticeFrame({
   subtitle,
   progressLabel,
   locale = 'en',
-  onLocaleChange,
-  localeHrefBuilder,
   onExit,
   exitLabel,
   confirmExit = false,
@@ -155,14 +150,6 @@ export function PracticeFrame({
               <span className="whitespace-nowrap rounded-full border border-border/70 bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
                 {progressLabel}
               </span>
-            ) : null}
-
-            {onLocaleChange || localeHrefBuilder ? (
-              <LanguageSwitcher
-                locale={locale}
-                onLocaleChange={onLocaleChange}
-                localeHrefBuilder={localeHrefBuilder}
-              />
             ) : null}
 
             <Button

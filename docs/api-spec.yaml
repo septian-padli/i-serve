@@ -133,6 +133,14 @@ paths:
     $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}~1review
   /api/v1/assets/{assetId}/access:
     $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1assets~1{assetId}~1access
+  /api/v1/banners:
+    $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners
+  /api/v1/banners/order:
+    $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1order
+  /api/v1/banners/{bannerId}:
+    $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}
+  /api/v1/banners/{bannerId}/image:
+    $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}~1image
   /api/v1/sessions:
     $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions
   /api/v1/sessions/{sessionSlug}:
