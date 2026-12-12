@@ -70,10 +70,10 @@
   --journey-accent: #fed7aa;
 }
 
-/* Cap the stacked marker row so the icon stays paired with the numeral. */
+/* The marker row spans the full step width so the icon stays aligned with the
+   rule at every viewport; a fixed cap left the icon short on wide phones. */
 .landing-journey .landing-journey__marker {
   display: flex;
-  max-width: 24rem;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -128,7 +128,7 @@
   color: var(--night-ink);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .landing-journey .landing-journey__intro {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     gap: 3rem;

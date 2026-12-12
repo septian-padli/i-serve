@@ -50,7 +50,7 @@ Summary: [verification/lighthouse/README.md](../../../../verification/lighthouse
 
 ## Final page metrics
 
-Production, fonts ready, zero horizontal overflow at every width: 2,631 px at 1440×900 (hero 512 / activities 579 / start 1,192 / finale 435 / footer 282), 2,655 px at 1920×1080, 3,189 px at 768×1024 (finale 288), 3,702 px at 390×844 (finale 549), 3,789 px at 320×720 (finale 554) and 2,698 px for the Indonesian page at 1440. The pre-finale baseline was 1,907 px desktop / 2,751 px mobile; the increase is the approved Section 3 introduction and the richer steps and finale.
+Production, fonts ready, zero horizontal overflow at every width: 2,645 px at 1440×900 (hero 512 / activities 594 / start 1,192 / finale 435 / footer 282), 2,675 px at 1920×1080, 2,396 px at 768×1024 (hero 516 / activities 651 / start 925 / finale 296), 3,837 px at 390×844 (finale 566), 3,867 px at 320×720 (finale 571) and 2,729 px for the Indonesian page at 1440. The pre-finale baseline was 1,907 px desktop / 2,751 px mobile; the increase is the approved Section 3 introduction and the richer steps and finale.
 
 Verified behaviour: hero light; activities/start/footer `rgb(22,16,31)`; header `data-polarity="night"` after the hero; both two-line lockups hold from 320 to 1920; heading order h1 → h2 → h3; the journey WebP and orb scene are decorative; reduced motion shows the orb's CSS fallback with no canvas; GSAP/ScrollTrigger remain absent; the only WebGL is the section-local orb, which mounts near the viewport and pauses offscreen; focus rings settle to fuchsia in both environments.
 

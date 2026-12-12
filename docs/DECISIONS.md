@@ -591,6 +591,31 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [DESIGN.md](DESIGN.md) §§1, 10, 10.4, 15, 24; [ASSET_REGISTER.md](ASSET_REGISTER.md); [src/features/landing/](../src/features/landing/); [e2e/landing.spec.ts](../e2e/landing.spec.ts); [verification/lighthouse/README.md](../verification/lighthouse/README.md).
 - **Supersedes / superseded by:** Partially supersedes ADR-051's static-orb and no-WebGL clauses only. ADR-051's three-section IA, compact composition, editorial activities, numbered steps, auth-aware finale, privacy note, shared tokens/components and removal of preview controls remain in force. ADR-049's removal of GSAP/ScrollTrigger, full-page choreography and the long-form chapters remains in force.
 
+### ADR-054 — Display Scale for the Landing (`INTERNAL`)
+
+- **Date / owner:** 2026-12-13; project-owner direction on the landing typography, implemented and verified by the development team.
+- **Context:** ADR-049/050/051/052 fixed the display roles at 2.4–2.9 rem below their viewport term, and the finale lockup carried a `14ch` measure cap. A phone column keeps growing while those sizes do not, so the Learning Journey and finale lockups used roughly a third to half of the measure at 390–558 px. On medium and desktop widths the roles were equally conservative: the section heading reached only 38 px at 768 px and 62 px at 1440 px, leaving the hero at 54–76 px.
+- **Decision:**
+  1. Below 640 px the display roles scale with the column: hero `max(2.5rem, 16.5vw)`, `.landing-display--section` `max(2.4rem, 12vw)`, finale `max(2.6rem, 13vw)`, which keeps the hero at roughly 1.4× the section role.
+  2. The finale lockup drops its `14ch` cap in that range so the accent line can use the column.
+  3. From 640 px up the same roles move one step larger without changing the layout: hero `clamp(2.5rem, 8vw, 5.3rem)`, `.landing-display--section` `clamp(2.4rem, 5.4vw, 4.35rem)`, and the finale `clamp(2.6rem, 5.8vw, 5.35rem)` with `clamp(3rem, 6.4vw, 4.2rem)` in the 768–1023 px band.
+  4. The finale > hero > section order and the two-line lockups are preserved at every width.
+- **Rationale / alternatives:** Scaling the roles with the column keeps the editorial proportion consistent across phone widths, and raising the shared clamps lifts medium and desktop together instead of patching individual sections. Enlarging only the sections named in review would invert the hierarchy against the hero, and lifting only the `ch` measure caps leaves the type visibly small.
+- **Consequences:** On phones the hero is 53/64/92 px at 320/390/558 px against 38/47/67 px for the section role, so the hero reads roughly 1.4× larger and wraps to two balanced lines ("Go beyond" / "the menu.") at every phone width. Measured line fill at 390/558 px is 69/68% for the hero, 60/59% for the Journey title, 70/69% for the activities title and 82/80% for the finale. Medium and desktop grow by roughly 6–14%: hero 54→61 px at 768 and 76→85 px at 1440, section 38→41 px and 62→70 px, finale 45→49 px and 75→84 px, with zero horizontal overflow from 320 to 1920 and unchanged lockup line counts. Page height becomes 2,645 px at 1440×900 (activities 579→594), 2,675 px at 1920×1080, 3,837 px at 390×844 and 3,867 px at 320×720. The Learning Journey marker row also drops its `24rem` cap, so the step icon aligns with the rule and the finale edge above 520 px. This is an `INTERNAL` presentation decision, not client sign-off or release certification.
+- **References:** [DESIGN.md](DESIGN.md) §15; [src/features/landing/landing.css](../src/features/landing/landing.css), [finale.css](../src/features/landing/finale.css), [journey.css](../src/features/landing/journey.css); [e2e/landing.spec.ts](../e2e/landing.spec.ts).
+
+### ADR-055 — Two-Column Landing Composition from 768 px (`INTERNAL`)
+
+- **Date / owner:** 2026-12-13; project-owner direction after reviewing the landing at a 962 px viewport, implemented and verified by the development team.
+- **Context:** The hero stage, the Learning Activities heading block and the Learning Journey introduction only became two-column at 1024 px, while the finale already split at 768 px. Between 768 and 1023 px the single column kept its narrow interior measures (`36rem` lead, `38ch` description, `16ch`/`20rem` intro art), so each block ended roughly halfway across the viewport and left a large empty half beside it; the stacked hero and the stacked steps also added about 800 px of page height.
+- **Decision:**
+  1. The hero stage, the activities heading block (`1.5fr` / `0.72fr`) and the Journey introduction split into two columns from 768 px, exactly as they already do at 1024 px.
+  2. The three numbered Journey steps become one row of three columns from 768 px, using the same border-top treatment as desktop.
+  3. The hero speech bubble keeps its compact base treatment inside the artwork block below 1024 px, and nothing at or below 767 px or at or above 1024 px changes.
+- **Rationale / alternatives:** 768 px is where the activities cards and the finale already switch to their wider composition, so reusing that breakpoint keeps one medium-width contract instead of a second, partial one. Widening the measures instead of the columns would produce very long lines at tablet widths, and moving the breakpoint higher would leave the 768–1023 px band broken.
+- **Consequences:** The 768×1024 page height drops from 3,217 px to 2,396 px (hero 516, activities 651, start 925, finale 296) with no horizontal overflow from 320 to 1920 px. Phone layouts (≤767 px) and desktop (≥1024 px) are untouched, and every lockup keeps its line count. This is an `INTERNAL` presentation decision, not client sign-off or release certification.
+- **References:** [DESIGN.md](DESIGN.md) §10, §15; [landing.css](../src/features/landing/landing.css), [activities.css](../src/features/landing/activities.css), [journey.css](../src/features/landing/journey.css); [e2e/landing.spec.ts](../e2e/landing.spec.ts).
+
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
