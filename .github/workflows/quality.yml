@@ -1,9 +1,15 @@
 name: Quality
 
 on:
-  push:
-    branches: ['main', 'staging', 'dev', 'feature/**']
+  # Pull requests are the single entry point for branch feedback. Pushes are not
+  # triggered here: release branches are gated by deploy.yml's workflow_call, and
+  # a push trigger would duplicate the pull_request run for the same commit.
   pull_request:
+    # Prose-only changes cannot affect the gates. Only Markdown is skipped:
+    # docs/api-spec.yaml and docs/contracts/** are executable contract sources,
+    # so ignoring docs/** wholesale would silently skip contract verification.
+    paths-ignore:
+      - '**/*.md'
   workflow_call:
 
 concurrency:
@@ -117,6 +123,12 @@ jobs:
 
       - name: Production build under Bun
         run: bun run build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install Playwright browser
         run: bunx playwright install --with-deps chromium

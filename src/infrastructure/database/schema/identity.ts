@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -203,6 +204,27 @@ export const lecturerInvitations = appSchema.table(
     acceptedBy: uuid('accepted_by'),
     email: text().notNull(),
     tokenHash: text('token_hash').notNull(),
+    /**
+     * Internal delivery lifecycle. A row only becomes `delivered` after the
+     * relay accepted the message and the finalization transaction committed;
+     * `pending_delivery` rows are never exposed or usable.
+     */
+    deliveryState: text('delivery_state').notNull().default('delivered'),
+    /** SHA-256 of the durable acceptance/registration Idempotency-Key. */
+    idempotencyHash: text('idempotency_hash'),
+    /**
+     * True for the single usable pending invitation of an email. Expiry is not
+     * a write, so the slot is released explicitly when a row expires during a
+     * later issue; the partial unique index enforces single-pending semantics
+     * without depending on a non-immutable `now()` predicate.
+     */
+    pendingSlot: boolean('pending_slot').notNull().default(false),
+    /** SHA-256 of the opaque browser continuation secret, never the raw id. */
+    continuationHash: text('continuation_hash'),
+    continuationExpiresAt: timestamp('continuation_expires_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
     expiresAt: timestamp('expires_at', {
       withTimezone: true,
       mode: 'date',
@@ -213,6 +235,15 @@ export const lecturerInvitations = appSchema.table(
   },
   (table) => [
     unique('lecturer_invitations_token_hash_key').on(table.tokenHash),
+    unique('lecturer_invitations_continuation_hash_key').on(
+      table.continuationHash,
+    ),
+    unique('lecturer_invitations_idempotency_hash_key').on(
+      table.idempotencyHash,
+    ),
+    uniqueIndex('lecturer_invitations_one_pending_email_key')
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.pendingSlot} = true`),
     index('lecturer_invitations_email_expires_idx').on(
       table.email,
       table.expiresAt,
@@ -252,6 +283,21 @@ export const lecturerInvitations = appSchema.table(
     check(
       'lecturer_invitations_email_chk',
       sql`length(btrim(${table.email})) > 3`,
+    ),
+    check(
+      'lecturer_invitations_delivery_state_chk',
+      oneOf(table.deliveryState, ['pending_delivery', 'delivered']),
+    ),
+    check(
+      'lecturer_invitations_continuation_chk',
+      sql`(${table.continuationHash} IS NULL) = (${table.continuationExpiresAt} IS NULL)`,
+    ),
+    check(
+      'lecturer_invitations_pending_slot_chk',
+      sql`NOT ${table.pendingSlot}
+        OR (${table.acceptedAt} IS NULL
+          AND ${table.revokedAt} IS NULL
+          AND ${table.deliveryState} = 'delivered')`,
     ),
   ],
 );

@@ -17,7 +17,7 @@ operations:
 app_boundary:
   - First Lecturer is restricted provisioning, no public bootstrap endpoint.
   - Invite preview does not grant privilege; acceptance requires authorized, verified matching identity, single-use atomic grant and invitation validity.
-  - Invitation-assisted registration handshake and eligible role transitions are O-09 implementation gates. Reject any existing student promotion with research data until authorized.
+  - Direct invitation-assisted Lecturer registration and eligible Student promotion are implemented by ADR-050 with server-side email locking, transactional provisioning and durable idempotency. Reject any existing Student with practice history.
   - Better Auth manages auth schema, credentials and cookie/session formats. No duplicate custom auth session/password tables or bespoke auth API.
   - Native auth redirects, cookies and errors retain library protocol. App /api/v1 responses use RFC 9457; never pretend native auth errors follow it.
   - At pinned-version implementation, generate/read actual library API contract in restricted development environment, review supported routes, disable unsupported plugins/admin functions and test all allowed flows.

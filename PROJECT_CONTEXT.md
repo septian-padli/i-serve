@@ -126,7 +126,7 @@ No production deployment before required acceptance and handover conditions. Sch
 
 ## 11. Current State and Material Dependencies
 
-The proposal is approved and coordination established; academic inputs remain incomplete. The local foundation includes the pinned Bun/Next.js toolchain, shared UI primitives, the 45-table PostgreSQL/Drizzle schema with reviewed migrations, synthetic draft seed, contract tooling, database-backed Student registration and shared login, restricted first-Lecturer provisioning, role-protected dashboards, health/readiness endpoints and a role-protected prototype covering all 26 sitemap route types over explicitly synthetic state. Learning data is synthetic and not persisted as research results. This is not production deployment or academic validation.
+The proposal is approved and coordination established; academic inputs remain incomplete. The local foundation includes the pinned Bun/Next.js toolchain, shared UI primitives, the 45-table PostgreSQL/Drizzle schema with reviewed migrations, synthetic draft seed, contract tooling, database-backed Student registration and shared login, restricted first-Lecturer provisioning, invitation-based Lecturer onboarding with a hash-only continuation context (ADR-050), role-protected dashboards, health/readiness endpoints and a role-protected prototype covering all 26 sitemap route types over explicitly synthetic state. Learning data is synthetic and not persisted as research results. This is not production deployment or academic validation.
 
 | Dependency | Owner | Status / next action |
 |---|---|---|

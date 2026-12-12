@@ -35,6 +35,14 @@ function problemMessage(error: unknown, fallback: string): string {
   return error instanceof ApiProblemError ? error.message : fallback;
 }
 
+function isDeliveryFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiProblemError &&
+    error.status === 503 &&
+    error.code === 'TECHNICAL_FAILURE'
+  );
+}
+
 function InvitationStatusBadge({
   status,
   copy,
@@ -141,10 +149,12 @@ export function InvitationManagement() {
       setReloadNonce((value) => value + 1);
     } catch (error) {
       setActionError(
-        `${copy.common.errorPrefix}: ${problemMessage(
-          error,
-          copy.invitations.genericError,
-        )}`,
+        isDeliveryFailure(error)
+          ? `${copy.common.errorPrefix}: ${copy.invitations.deliveryFailureError}`
+          : `${copy.common.errorPrefix}: ${problemMessage(
+              error,
+              copy.invitations.genericError,
+            )}`,
       );
     } finally {
       setCreating(false);

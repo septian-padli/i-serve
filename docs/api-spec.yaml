@@ -51,6 +51,10 @@ paths:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1preview
   /api/v1/invitations/accept:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1accept
+  /api/v1/invitations/context:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1context
+  /api/v1/invitations/register:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1register
   /api/v1/invitations/{invitationId}/revoke:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1{invitationId}~1revoke
   /api/v1/learning/units:

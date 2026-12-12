@@ -31,7 +31,7 @@ test.describe.serial('Invitation UI', () => {
     await page.goto(`/invite?locale=en&token=${UNKNOWN_INVITATION_TOKEN}`);
 
     await expect(
-      page.getByText('Invitation link invalid', { exact: true }),
+      page.getByText('Invitation unavailable', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Accept invitation' }),

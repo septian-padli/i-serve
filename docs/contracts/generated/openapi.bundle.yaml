@@ -571,7 +571,8 @@ paths:
       - invitations
       operationId: listInvitations
       summary: List Lecturer invitations
-      description: Resolve authorized resource server-side.
+      description: Resolve authorized resource server-side. Only delivered rows are listed; internal `pending_delivery`
+        rows are never exposed. Public statuses remain `pending`, `accepted`, `revoked` and `expired`.
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -678,8 +679,11 @@ paths:
       operationId: createInvitation
       summary: Issue Lecturer invitation
       description: Email delivery and expiry policy required; server creates hash, delivers secret out of band.
-        No raw token in response. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout
-        re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+        No raw token in response. A new row starts `pending_delivery`; only after the relay accepts the message
+        does finalization revoke older delivered pending rows, release expired slots and mark the row `delivered`
+        with `pending_slot = true`. On relay failure the new row is deleted and the previous usable invitation remains
+        untouched (`503 TECHNICAL_FAILURE`). Exactly-once email delivery is not claimed. No durable generic creation-key
+        ledger exists in DATABASE.md; on ambiguous timeout re-list/reconcile, never blindly repeat.
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -768,21 +772,26 @@ paths:
       - invitations
       operationId: previewInvitation
       summary: Check invitation without consumption
-      description: Generic invalid/expired response; no email or issuer returned; rate limited. Token only in body,
-        no logs.
+      description: Public, non-consuming and rate limited. A valid token returns `status`, `expiresAt`, the invited
+        `email` and `onboarding` (`create` when no account exists, `sign_in` for an existing eligible account),
+        and sets the HttpOnly continuation cookie used by later onboarding requests. Missing, malformed, unknown,
+        expired, revoked or consumed tokens return one uniform 404; an invalid token reveals no email or issuer.
+        The raw token is accepted only in this body and is never logged, returned or stored raw; responses are `no-store`
+        with a `no-referrer` referrer policy. Preview does not consume the invitation.
       security: []
       x-access: public
       x-requirements:
       - FR-104
       x-database-tables:
       - lecturer_invitations
-      x-open-dependencies:
-      - O-09
+      - user_profiles
+      - users
+      x-open-dependencies: []
       x-idempotency: not-required
       x-concurrency: server-controlled
       responses:
         '200':
-          description: Successful response
+          description: Successful response; sets the HttpOnly continuation cookie
           headers:
             X-Request-Id:
               schema:
@@ -797,10 +806,10 @@ paths:
                 $ref: '#/components/schemas/InvitationPreview'
         '400':
           $ref: '#/components/responses/Problem'
-          description: Malformed request / invalid cursor
-        '409':
+          description: Malformed request
+        '404':
           $ref: '#/components/responses/Problem'
-          description: Lifecycle, readiness, reference or idempotency conflict
+          description: Uniform invalid/expired/revoked/consumed invitation
         '422':
           $ref: '#/components/responses/Problem'
           description: Schema or semantic validation failure
@@ -822,12 +831,10 @@ paths:
       x-error-codes:
         '400':
         - VALIDATION_FAILED
-        '409':
-        - INVALID_TRANSITION
-        - INVITATION_INVALID
+        '404':
+        - RESOURCE_NOT_FOUND
         '422':
         - VALIDATION_FAILED
-        - INVITATION_INVALID
         '429':
         - RATE_LIMITED
         '500':
@@ -840,11 +847,14 @@ paths:
       - invitations
       operationId: acceptInvitation
       summary: Accept invitation for verified identity
-      description: Authenticated email ownership, issuer authority and matching token under lock; consume once atomically
-        with Lecturer grant. No public role picker. Do not allow existing student with research history to change
-        role without approved policy. Invite-assisted registration/bootstrap handshake O-09 gate. Exact same verified
-        consumed invitation can return its accepted profile; changed intent rejects. Token hash is the durable consumption
-        identity; no generic idempotency ledger.
+      description: Requires an active identity and resolves the invitation from the HttpOnly continuation cookie
+        or an optional `{ token }` body. Authenticated email must match the invited email (`403 PERMISSION_DENIED`);
+        an ineligible role or a Student with practice history is `409 INVITATION_INVALID`; missing, malformed, unknown,
+        expired, revoked or consumed tokens return one uniform 404. Under row lock, consume once atomically with
+        the in-place Lecturer promotion and set `emailVerified`. No public role picker. For durable replay, the
+        same identity and `Idempotency-Key` returns the stored profile, a different key is `409 IDEMPOTENCY_CONFLICT`,
+        and any other caller gets an opaque 404. `sha256(Idempotency-Key)` is stored in `idempotency_hash`; no process-local
+        or generic idempotency ledger.
       security:
       - sessionCookie: []
       x-access: authenticated
@@ -854,8 +864,8 @@ paths:
       - lecturer_invitations
       - user_profiles
       - users
-      x-open-dependencies:
-      - O-09
+      - practice_sessions
+      x-open-dependencies: []
       x-idempotency: required
       x-concurrency: server-controlled
       responses:
@@ -881,13 +891,13 @@ paths:
           description: Authentication missing or invalid
         '403':
           $ref: '#/components/responses/Problem'
-          description: Forbidden / inactive / policy gate
+          description: Email mismatch / inactive / policy gate
         '404':
           $ref: '#/components/responses/Problem'
-          description: Resource absent or hidden from caller
+          description: Uniform invalid/expired/revoked/consumed invitation or hidden replay
         '409':
           $ref: '#/components/responses/Problem'
-          description: Lifecycle, readiness, reference or idempotency conflict
+          description: Ineligible role/history or changed idempotency intent
         '422':
           $ref: '#/components/responses/Problem'
           description: Schema or semantic validation failure
@@ -908,7 +918,7 @@ paths:
           type: string
           minLength: 16
           maxLength: 200
-        description: Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409.
+        description: Stable intent key. Exact replay returns the stored profile; changed intent is 409.
       requestBody:
         required: true
         content:
@@ -926,12 +936,205 @@ paths:
         '404':
         - RESOURCE_NOT_FOUND
         '409':
-        - INVALID_TRANSITION
         - INVITATION_INVALID
         - IDEMPOTENCY_CONFLICT
         '422':
         - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/invitations/context:
+    get:
+      tags:
+      - invitations
+      operationId: getInvitationContext
+      summary: Resume invitation continuation context
+      description: Public read of the HttpOnly continuation cookie issued by preview. Returns the same `InvitationPreview`
+        without a token and never consumes the invitation; a missing, malformed, expired or unknown continuation
+        returns one uniform 404. The raw continuation secret is never returned, logged or persisted; the server
+        stores only its SHA-256 hash. Responses are `no-store`.
+      security: []
+      x-access: public
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      - user_profiles
+      - users
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+        '404':
+          $ref: '#/components/responses/Problem'
+          description: Uniform invalid or absent continuation
+        '429':
+          $ref: '#/components/responses/Problem'
+          description: Rate limited
+        '500':
+          $ref: '#/components/responses/Problem'
+          description: Internal error
+        '503':
+          $ref: '#/components/responses/Problem'
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '404':
+        - RESOURCE_NOT_FOUND
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - invitations
+      operationId: deleteInvitationContext
+      summary: Clear invitation continuation context
+      description: Public, no content. Clears the HttpOnly continuation cookie; the invitation itself is neither
+        consumed nor revoked. Repeating the call is harmless. Responses are `no-store`.
+      security: []
+      x-access: public
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '204':
+          description: Continuation cookie cleared
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '429':
+          $ref: '#/components/responses/Problem'
+          description: Rate limited
+        '500':
+          $ref: '#/components/responses/Problem'
+          description: Internal error
+        '503':
+          $ref: '#/components/responses/Problem'
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/invitations/register:
+    post:
+      tags:
+      - invitations
+      operationId: registerInvitation
+      summary: Create the Lecturer account from an invitation
+      description: Public direct invitation-based registration. Requires the HttpOnly continuation cookie and an
+        `Idempotency-Key`; the strict body accepts only `{ name, password }`. The email and Lecturer role come exclusively
+        from the invitation record; ordinary public registration stays Student-only. In one PostgreSQL transaction,
+        using Better Auth internals, the verified auth user, credential account, Lecturer profile and invitation
+        consumption commit together; a session is issued after commit when possible. Returns `{ profile, sessionEstablished
+        }`; a false `sessionEstablished` means the account exists but the Lecturer must sign in normally. A conflicting
+        existing account is `409 INVITATION_INVALID`; a reused key with different intent is `409 IDEMPOTENCY_CONFLICT`;
+        a missing or expired continuation is a uniform 404. Exact replay with the same key returns the stored outcome;
+        `sha256(Idempotency-Key)` is stored in `idempotency_hash`. Responses are `no-store`.
+      security: []
+      x-access: public
+      x-requirements:
+      - FR-104
+      x-database-tables:
+      - lecturer_invitations
+      - user_profiles
+      - users
+      - accounts
+      - sessions
+      x-open-dependencies: []
+      x-idempotency: required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response; continuation cleared and session issued when possible
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationRegistrationResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+          description: Malformed request or missing Idempotency-Key
+        '404':
+          $ref: '#/components/responses/Problem'
+          description: Uniform invalid or expired continuation
+        '409':
+          $ref: '#/components/responses/Problem'
+          description: Conflicting account or changed idempotency intent
+        '422':
+          $ref: '#/components/responses/Problem'
+          description: Schema or semantic validation failure
+        '429':
+          $ref: '#/components/responses/Problem'
+          description: Rate limited
+        '500':
+          $ref: '#/components/responses/Problem'
+          description: Internal error
+        '503':
+          $ref: '#/components/responses/Problem'
+          description: Technical failure / dependency unavailable
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Stable intent key. Exact replay returns the stored outcome; changed intent is 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRegistration'
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
         - INVITATION_INVALID
+        - IDEMPOTENCY_CONFLICT
+        '422':
+        - VALIDATION_FAILED
         '429':
         - RATE_LIMITED
         '500':
@@ -945,7 +1148,8 @@ paths:
       operationId: revokeInvitation
       summary: Revoke unused invitation
       description: Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation
-        is naturally idempotent by invitation identity.
+        is naturally idempotent by invitation identity. Only delivered rows are addressable; internal `pending_delivery`
+        rows are never exposed.
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -11886,9 +12090,19 @@ components:
         expiresAt:
           type: string
           format: date-time
+        email:
+          type: string
+          format: email
+        onboarding:
+          type: string
+          enum:
+          - create
+          - sign_in
       required:
       - status
       - expiresAt
+      - email
+      - onboarding
     InvitationAcceptance:
       title: InvitationAcceptance
       type: object
@@ -11897,8 +12111,34 @@ components:
         token:
           type: string
           minLength: 32
+    InvitationRegistration:
+      title: InvitationRegistration
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
       required:
-      - token
+      - name
+      - password
+    InvitationRegistrationResult:
+      title: InvitationRegistrationResult
+      type: object
+      additionalProperties: false
+      properties:
+        profile:
+          $ref: '#/components/schemas/Profile'
+        sessionEstablished:
+          type: boolean
+      required:
+      - profile
+      - sessionEstablished
     RichTextNode:
       title: RichTextNode
       description: Node-specific attribute/content rules enforced semantically; only sanitized supported nodes and

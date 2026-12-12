@@ -307,7 +307,7 @@ test.describe.serial('26 sitemap route types', () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        'The link is missing or malformed, so no invitation can be shown. Invitation acceptance is not enabled in this foundation.',
+        'The link is missing, malformed, or no longer valid. Ask the Lecturer team for a new invitation.',
         { exact: true },
       ),
     ).toBeVisible();
