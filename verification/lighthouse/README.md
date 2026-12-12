@@ -4,10 +4,9 @@
 - Lighthouse: 13.8.0
 - Target: `http://localhost:3050/` (production build via `next start`)
 - Requirement: NFR-008 (Lighthouse mobile, four categories > 90; > 95 target)
-- Reports: `landing-orb-mobile.{json,html}`, `landing-orb-desktop.{json,html}` (ADR-052 orb + WebP);
-  `landing-finale-mobile.{json,html}`, `landing-finale-desktop.{json,html}` (ADR-051 static-orb finale);
-  `landing-night-mobile.{json,html}`, `landing-night-desktop.{json,html}` (ADR-050 restyle);
-  `landing-mobile.{json,html}`, `landing-desktop.{json,html}` (ADR-049 compact baseline)
+- Reports: `landing-mobile.{json,html}` and `landing-desktop.{json,html}` (ADR-049 baseline) are committed.
+  The ADR-050/051/052 runs were measured locally; their raw `landing-night-*`, `landing-finale-*` and
+  `landing-orb-*` files are not committed, and the tables below are the authoritative summary.
 
 ## Results — orb + supplied WebP revision (ADR-052)
 

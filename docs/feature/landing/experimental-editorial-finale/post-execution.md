@@ -46,7 +46,7 @@ Lighthouse 13.8.0 on the production build:
 | Mobile  | 100         | 100           | 100            | 100 | 0.9 s | 0.001 | 40 ms |
 | Desktop | 100         | 100           | 100            | 100 | 0.3 s | 0.011 | 0 ms  |
 
-Reports: `verification/lighthouse/landing-orb-{mobile,desktop}.{json,html}` for the orb/WebP revision, with the earlier static-orb run kept as `landing-finale-*`. Total transfer was 888 KiB mobile / 890 KiB desktop; the initial-load run did not fetch the dynamically imported orb chunk, and the 290 KB WebP was fetched during the full-page capture.
+Summary: [verification/lighthouse/README.md](../../../../verification/lighthouse/README.md) records the orb/WebP revision and the earlier static-orb run; the raw report files are not committed. Total transfer was 888 KiB mobile / 890 KiB desktop; the initial-load run did not fetch the dynamically imported orb chunk, and the 290 KB WebP was fetched during the full-page capture.
 
 ## Final page metrics
 
