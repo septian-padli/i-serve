@@ -1,9 +1,27 @@
-import { Heading } from '@/components/ui/typography';
+'use client';
+
+import * as React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, MailWarning, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Loader2,
+  MailWarning,
+  ShieldAlert,
+} from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
+import type { InvitationPreview, Profile } from '@/contracts/dto';
+import { profileSchema } from '@/contracts/dto/profile';
+import { localeHref } from '@/features/application/locale';
+import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import {
+  ApiProblemError,
+  createInvitationIdempotencyKey,
+  invitationClient,
+} from '@/features/identity/invitation-client';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -12,11 +30,61 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import { getAuthCopy } from './auth-copy';
 import { classifyAuthLinkToken } from './token-state';
 
 const HEADING_CLASS_NAME =
   'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
+
+type InvitationView =
+  | { kind: 'missing' }
+  | { kind: 'malformed' }
+  | { kind: 'checking' }
+  | { kind: 'invalid' }
+  | { kind: 'error'; message: string }
+  | { kind: 'signIn'; preview: InvitationPreview }
+  | { kind: 'ready'; preview: InvitationPreview; profile: Profile }
+  | { kind: 'accepting'; preview: InvitationPreview; profile: Profile }
+  | { kind: 'accepted' };
+
+interface AcceptFailure {
+  message: string;
+  /** Server rejected the signed-in account for this invitation. */
+  accountMismatch: boolean;
+}
+
+function isInvalidInvitation(error: unknown): boolean {
+  if (!(error instanceof ApiProblemError)) return false;
+  return (
+    error.status === 404 ||
+    error.status === 400 ||
+    error.status === 422 ||
+    error.code === 'INVITATION_INVALID'
+  );
+}
+
+function problemMessage(error: unknown): string {
+  return error instanceof ApiProblemError
+    ? error.message
+    : 'Unable to complete this request right now.';
+}
+
+/**
+ * Reads the public session without the protected-dashboard context. The
+ * `public-session` helpers are server-only (they call `next/headers`), so this
+ * client panel reads the same server-verified projection from `/api/v1/me`.
+ * An unauthenticated visitor simply gets a non-OK response.
+ */
+async function readPublicSession(): Promise<Profile | null> {
+  try {
+    const response = await fetch('/api/v1/me', { cache: 'no-store' });
+    if (!response.ok) return null;
+    return profileSchema.parse(await response.json());
+  } catch {
+    return null;
+  }
+}
 
 export interface InvitePanelProps {
   locale?: UiLocale;
@@ -28,8 +96,9 @@ export interface InvitePanelProps {
 }
 
 /**
- * Honest invitation gate. No preview, acceptance or role-grant request is made;
- * the foundation cannot verify or consume an invitation token.
+ * Live invitation acceptance panel. The token is previewed without
+ * consumption; acceptance requires a signed-in account whose email matches the
+ * invitation and is enforced by the server.
  */
 export function InvitePanel({
   locale = 'en',
@@ -41,14 +110,120 @@ export function InvitePanel({
 }: InvitePanelProps) {
   const copy = getAuthCopy(locale);
   const tokenState = classifyAuthLinkToken(token);
-  const invalid = tokenState !== 'unverifiable';
-  const stateTitle = invalid
-    ? copy.invite.invalidTitle
-    : copy.invite.unavailableTitle;
-  const stateBody = invalid
-    ? copy.invite.invalidBody
-    : copy.invite.unavailableBody;
-  const StateIcon = invalid ? MailWarning : ShieldAlert;
+  const [retryNonce, setRetryNonce] = React.useState(0);
+  const [asyncView, setAsyncView] = React.useState<InvitationView>({
+    kind: 'checking',
+  });
+  const structuralView: InvitationView | null =
+    tokenState === 'missing'
+      ? { kind: 'missing' }
+      : tokenState === 'malformed'
+        ? { kind: 'malformed' }
+        : null;
+  const view = structuralView ?? asyncView;
+  const [acceptFailure, setAcceptFailure] =
+    React.useState<AcceptFailure | null>(null);
+  const [switchingAccount, setSwitchingAccount] = React.useState(false);
+  const idempotencyKeyRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (tokenState === 'missing' || tokenState === 'malformed') {
+      return;
+    }
+
+    const value = token?.trim() ?? '';
+    let cancelled = false;
+    idempotencyKeyRef.current = null;
+
+    async function load() {
+      setAsyncView({ kind: 'checking' });
+      setAcceptFailure(null);
+
+      const profile = await readPublicSession();
+
+      try {
+        const preview = await invitationClient.preview(value);
+        if (cancelled) return;
+        setAsyncView(
+          profile
+            ? { kind: 'ready', preview, profile }
+            : { kind: 'signIn', preview },
+        );
+      } catch (error) {
+        if (cancelled) return;
+        if (isInvalidInvitation(error)) {
+          setAsyncView({ kind: 'invalid' });
+          return;
+        }
+        setAsyncView({ kind: 'error', message: problemMessage(error) });
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, tokenState, retryNonce]);
+
+  const handleAccept = async () => {
+    if (view.kind !== 'ready' && view.kind !== 'accepting') return;
+    const value = token?.trim() ?? '';
+    if (!value) return;
+
+    const { preview, profile } = view;
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createInvitationIdempotencyKey();
+    }
+
+    setAcceptFailure(null);
+    setAsyncView({ kind: 'accepting', preview, profile });
+
+    try {
+      const accepted = await invitationClient.accept(
+        value,
+        idempotencyKeyRef.current,
+      );
+      setAsyncView({ kind: 'accepted' });
+      window.location.assign(
+        localeHref(accepted.role === 'lecturer' ? '/admin' : '/app', locale),
+      );
+    } catch (error) {
+      setAsyncView({ kind: 'ready', preview, profile });
+      setAcceptFailure({
+        message: problemMessage(error),
+        accountMismatch:
+          error instanceof ApiProblemError &&
+          (error.status === 403 || error.code === 'PERMISSION_DENIED'),
+      });
+    }
+  };
+
+  const handleSwitchAccount = async () => {
+    if (switchingAccount) return;
+    setSwitchingAccount(true);
+    try {
+      await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+    } catch {
+      // Navigate to sign-in regardless; the login page enforces a fresh session.
+    }
+    window.location.assign(loginHref);
+  };
+
+  const StateIcon =
+    view.kind === 'invalid' ||
+    view.kind === 'missing' ||
+    view.kind === 'malformed'
+      ? MailWarning
+      : ShieldAlert;
+  const showRequirements =
+    view.kind === 'signIn' ||
+    view.kind === 'ready' ||
+    view.kind === 'accepting' ||
+    view.kind === 'accepted';
 
   return (
     <Card
@@ -73,29 +248,127 @@ export function InvitePanel({
       </CardHeader>
 
       <CardContent className="space-y-6 px-5 pb-5 pt-0 sm:px-7 sm:pb-6">
-        <Alert variant="warning" title={stateTitle}>
-          {stateBody}
-        </Alert>
-
-        <section className="space-y-3 border-t border-border pt-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <StateIcon className="size-4 text-secondary" aria-hidden="true" />
-            <span>{copy.invite.previewTitle}</span>
-          </h2>
-          <ol className="space-y-2.5">
-            {copy.invite.previewItems.map((item, index) => (
-              <li key={item} className="flex items-start gap-2.5 text-sm">
-                <span
-                  aria-hidden="true"
-                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-foreground"
+        {view.kind === 'missing' || view.kind === 'malformed' ? (
+          <Alert variant="warning" title={copy.invite.invalidTitle}>
+            {copy.invite.invalidBody}
+          </Alert>
+        ) : view.kind === 'checking' ? (
+          <Alert variant="info" title={copy.invite.checkingTitle}>
+            <span className="inline-flex items-center gap-2">
+              <Loader2
+                className="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span>{copy.invite.checkingBody}</span>
+            </span>
+          </Alert>
+        ) : view.kind === 'invalid' ? (
+          <Alert variant="warning" title={copy.invite.invalidTitle}>
+            {copy.invite.unavailableBody}
+          </Alert>
+        ) : view.kind === 'error' ? (
+          <div className="space-y-3">
+            <Alert variant="destructive" title={copy.invite.unavailableTitle}>
+              {view.message}
+            </Alert>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRetryNonce((value) => value + 1)}
+            >
+              {copy.invite.retryAction}
+            </Button>
+          </div>
+        ) : view.kind === 'signIn' ? (
+          <div className="space-y-3">
+            <Alert variant="info" title={copy.invite.signInTitle}>
+              {copy.invite.signInBody}
+            </Alert>
+            <Button asChild variant="default">
+              <Link href={loginHref}>{copy.invite.returnToLogin}</Link>
+            </Button>
+          </div>
+        ) : view.kind === 'accepted' ? (
+          <Alert variant="success" title={copy.invite.validTitle}>
+            {copy.invite.acceptSuccess}
+          </Alert>
+        ) : (
+          <div className="space-y-4">
+            <Alert variant="success" title={copy.invite.validTitle}>
+              {copy.invite.validBody(
+                formatUtcTimestamp(view.preview.expiresAt, locale),
+              )}
+            </Alert>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                {copy.invite.signedInAs(view.profile.email)}
+              </p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {copy.invite.lockedNote}
+              </p>
+            </div>
+            <Button
+              type="button"
+              loading={view.kind === 'accepting'}
+              loadingLabel={copy.invite.acceptingAction}
+              onClick={() => void handleAccept()}
+            >
+              <Check aria-hidden="true" />
+              <span>{copy.invite.acceptAction}</span>
+            </Button>
+            {acceptFailure ? (
+              <div className="space-y-3">
+                <Alert
+                  variant="destructive"
+                  title={
+                    acceptFailure.accountMismatch
+                      ? copy.invite.mismatchTitle
+                      : copy.invite.acceptErrorTitle
+                  }
                 >
-                  {index + 1}
-                </span>
-                <span className="leading-relaxed text-foreground">{item}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+                  <p>{acceptFailure.message}</p>
+                  {acceptFailure.accountMismatch ? (
+                    <p className="mt-2">{copy.invite.mismatchBody}</p>
+                  ) : null}
+                </Alert>
+                {acceptFailure.accountMismatch ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={switchingAccount}
+                    onClick={() => void handleSwitchAccount()}
+                  >
+                    {copy.invite.switchAccountAction}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {showRequirements ? (
+          <section className="space-y-3 border-t border-border pt-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <StateIcon className="size-4 text-secondary" aria-hidden="true" />
+              <span>{copy.invite.previewTitle}</span>
+            </h2>
+            <ol className="space-y-2.5">
+              {copy.invite.previewItems.map((item, index) => (
+                <li key={item} className="flex items-start gap-2.5 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-foreground"
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="leading-relaxed text-foreground">
+                    {item}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
 
         <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
           <Check

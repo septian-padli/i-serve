@@ -62,6 +62,14 @@ import { CONVERSATION_SESSION_SOURCE_ID } from './conversation';
 import { CURRENT_USER_SOURCE_ID } from './current-user';
 import { HEALTH_SOURCE_ID } from './health';
 import {
+  INVITATION_ACCEPTANCE_SOURCE_ID,
+  INVITATION_CREATE_SOURCE_ID,
+  INVITATION_PAGE_SOURCE_ID,
+  INVITATION_PREVIEW_SOURCE_ID,
+  INVITATION_SOURCE_ID,
+  INVITATION_TOKEN_SOURCE_ID,
+} from './invitation';
+import {
   ACTIVITY_AVAILABILITY_SOURCE_ID,
   FACT_SOURCE_ID,
   MATERIAL_SOURCE_ID,
@@ -120,6 +128,12 @@ export const dtoSourceIds = {
   accountStatusPatch: ACCOUNT_STATUS_PATCH_SOURCE_ID,
   userPage: USER_PAGE_SOURCE_ID,
   health: HEALTH_SOURCE_ID,
+  invitation: INVITATION_SOURCE_ID,
+  invitationCreate: INVITATION_CREATE_SOURCE_ID,
+  invitationPage: INVITATION_PAGE_SOURCE_ID,
+  invitationPreview: INVITATION_PREVIEW_SOURCE_ID,
+  invitationAcceptance: INVITATION_ACCEPTANCE_SOURCE_ID,
+  invitationToken: INVITATION_TOKEN_SOURCE_ID,
   problem: PROBLEM_SOURCE_ID,
   sessionCreate: SESSION_CREATE_SOURCE_ID,
   sessionStatus: SESSION_STATUS_SOURCE_ID,
