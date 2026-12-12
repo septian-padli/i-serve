@@ -448,6 +448,21 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [ARCHITECTURE.md](ARCHITECTURE.md) (`SYS-06`, §6, §11), [DEPLOYMENT.md](DEPLOYMENT.md) §4 and §8, [api-spec.yaml](api-spec.yaml), [contracts/paths/invitations.yaml](contracts/paths/invitations.yaml), [DATABASE.md](DATABASE.md), [.env.example](../.env.example).
 - **Supersedes / superseded by:** Resolves the `SYS-06` transport OPEN item and the email-delivery fragment of `O-09`; does not resolve verification/linking or reset-password delivery.
 
+### ADR-048 — CI Trigger Consolidation and Build Cache Strategy (`INTERNAL`)
+
+- **Date / owner:** 2026-12-12; project lead requested the change in-session (`INTERNAL`).
+- **Context:** Measured GitHub Actions runs showed a 4m37s Quality job and a 13m20s Deploy run for one staging push. Roughly 40% of Quality executions were duplicates: `quality.yml` triggered on both `push` and `pull_request` for the same commit, and pushes to `staging`/`main` ran Quality twice (standalone plus the `workflow_call` gate inside `deploy.yml`). The Docker build spent 151s exporting cache with `mode=max`, yet a later staging build re-ran both `bun install` stages because those intermediate layers were missing. The VPS `docker pull` consumed 185s of the 217s deploy job.
+- **Decision:**
+  1. `quality.yml` triggers only on `pull_request` and `workflow_call`. Push triggers are removed; release commits stay gated because `deploy.yml` invokes Quality before building the image.
+  2. Markdown-only pull requests skip the suite (`paths-ignore: '**/*.md'`). `docs/api-spec.yaml` and `docs/contracts/**` are deliberately not ignored: they are executable contract sources, so ignoring `docs/**` wholesale would skip contract verification.
+  3. Playwright browsers are cached by `actions/cache` keyed on `bun.lock` (the Playwright version is pinned in that lockfile).
+  4. The GHA build cache uses `type=gha,mode=min`, so only final image layers are stored; intermediate builder layers (`bun install`, `next build`) re-run on each deploy instead of being exported for ~150s and then evicted.
+  5. The image is exported with zstd-compressed OCI layers, and the runner stage no longer carries `.next/cache`.
+- **Rationale / alternatives:** Duplicate triggers were removed instead of deduplicated by a SHA-keyed concurrency group, because the group would still start a second full run and leave cancelled runs in the history. `mode=max` was rejected after its export cost proved larger than the work it saved. Skipping all of `docs/**` was rejected because it would hide contract regressions behind a "documentation" path filter; Markdown-only skipping keeps prose changes cheap without weakening a gate. zstd is passed through the image exporter because `docker/build-push-action@v6` exposes no `compression`/`oci-mediatypes` input.
+- **Consequences:** Direct pushes to `dev` no longer run Quality on their own; that branch is verified through its pull requests and through the deploy gate once merged toward `staging`/`main`. Base image layers keep their original encoding, so zstd only shrinks application layers. Cached Playwright browsers still need the OS dependency step (`--with-deps`).
+- **References:** [quality.yml](../.github/workflows/quality.yml), [deploy.yml](../.github/workflows/deploy.yml), [Dockerfile](../Dockerfile), [DEPLOYMENT.md](DEPLOYMENT.md) §6, [TEST_STRATEGY.md](TEST_STRATEGY.md) §9.2, [post-execution.md](chore/ci-cost-optimization/post-execution.md).
+- **Supersedes / superseded by:** Refines the trigger detail of [implementation-plan.md](chore/ci-cd/implementation-plan.md); does not change the deploy gate, environment mapping or SSH rollout flow.
+
 ### ADR-049 — Bundling Server-External Packages Under the Bun Runtimes (`INTERNAL`)
 
 - **Date / owner:** 2026-12-12; fix requested in-session after Lecturer invitation creation returned `500` (`INTERNAL`).

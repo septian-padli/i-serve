@@ -21,7 +21,9 @@ COPY public ./public
 COPY src ./src
 COPY drizzle ./drizzle
 COPY scripts ./scripts
-RUN bun run build
+# Drop the build cache before it reaches the runner stage: it is never read at
+# runtime and adds ~117MB to every image pull on the VPS.
+RUN bun run build && rm -rf .next/cache
 
 FROM base AS runner
 ENV NODE_ENV=production \
