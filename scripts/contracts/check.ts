@@ -420,9 +420,9 @@ async function main(): Promise<void> {
   const validator = createReferenceValidator(schemas);
   const fixtures = loadFixtures();
   const fixtureSummary = verifyFixtures(fixtures, validator);
-  assert.equal(fixtureSummary.total, 72, 'fixture count changed');
+  assert.equal(fixtureSummary.total, 73, 'fixture count changed');
   assert.equal(fixtureSummary.valid, 36, 'valid fixture count changed');
-  assert.equal(fixtureSummary.invalid, 36, 'invalid fixture count changed');
+  assert.equal(fixtureSummary.invalid, 37, 'invalid fixture count changed');
 
   // Requirement traceability must be complete and bidirectional.
   const trace = asObject(

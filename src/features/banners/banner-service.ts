@@ -575,6 +575,24 @@ export async function replaceBannerImage(
   ifMatch: string | null,
   bytes: Uint8Array,
 ): Promise<BannerResult> {
+  const [existing] = await db
+    .select()
+    .from(banners)
+    .where(eq(banners.id, bannerId))
+    .limit(1);
+  if (!existing) {
+    return {
+      ok: false,
+      failure: {
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        detail: 'Banner was not found',
+      },
+    };
+  }
+  const precheck = verifyIfMatch(ifMatch, computeBannerEtag(existing));
+  if (!precheck.ok) return { ok: false, failure: precheck.failure };
+
   let normalized;
   try {
     normalized = await normalizeBannerImage(bytes);

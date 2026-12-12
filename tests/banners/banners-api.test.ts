@@ -27,11 +27,16 @@ type BannerRoute =
   typeof import('../../src/app/api/v1/banners/[bannerId]/route');
 type BannerImageRoute =
   typeof import('../../src/app/api/v1/banners/[bannerId]/image/route');
+type AssetRoute = typeof import('../../src/app/api/v1/assets/[assetId]/route');
+type MockContentRoute =
+  typeof import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
 let sql: SQL;
 let bannersRoute: BannersRoute;
 let bannerRoute: BannerRoute;
 let bannerImageRoute: BannerImageRoute;
+let assetRoute: AssetRoute;
+let mockContentRoute: MockContentRoute;
 
 let studentCookie = '';
 let lecturerCookie = '';
@@ -155,6 +160,9 @@ beforeAll(async () => {
   bannerRoute = await import('../../src/app/api/v1/banners/[bannerId]/route');
   bannerImageRoute =
     await import('../../src/app/api/v1/banners/[bannerId]/image/route');
+  assetRoute = await import('../../src/app/api/v1/assets/[assetId]/route');
+  mockContentRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
   pngBytes = new Uint8Array(
     await Bun.file(new URL('banner-4x1.png', FIXTURES)).bytes(),
@@ -297,5 +305,104 @@ describe('banner management API', () => {
     expect(body.image.height).toBe(300);
     expect(body.image.url).toContain('/mock-content');
     expect(body.imageAssetId).toBe(body.image.assetId);
+  });
+  test('Student can load active banner artwork and loses access when hidden', async () => {
+    const created = await createBanner(lecturerCookie, true);
+    const bannerId = (await created.json()).id as string;
+    const etag = created.headers.get('etag')!;
+
+    const uploaded = await bannerImageRoute.PUT(
+      new Request(`${BASE_URL}/api/v1/banners/${bannerId}/image`, {
+        method: 'PUT',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'image/png',
+          'if-match': etag,
+        },
+        body: new Uint8Array(pngBytes).buffer,
+      }),
+      { params: Promise.resolve({ bannerId }) },
+    );
+    expect(uploaded.status).toBe(200);
+    const uploadedBody = await uploaded.json();
+    const assetId = uploadedBody.imageAssetId as string;
+    const nextEtag = uploaded.headers.get('etag')!;
+
+    const mockUrl = `${BASE_URL}/api/v1/assets/${assetId}/mock-content`;
+    const visible = await mockContentRoute.GET(
+      new Request(mockUrl, { headers: { cookie: studentCookie } }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(visible.status).toBe(200);
+
+    const hidden = await bannerRoute.PUT(
+      bannerRequest('PUT', bannerId, lecturerCookie, {
+        body: bannerBody(false),
+        ifMatch: nextEtag,
+      }),
+      { params: Promise.resolve({ bannerId }) },
+    );
+    expect(hidden.status).toBe(200);
+
+    const denied = await mockContentRoute.GET(
+      new Request(mockUrl, { headers: { cookie: studentCookie } }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(denied.status).toBe(403);
+  });
+
+  test('generic asset deletion refuses a referenced banner image', async () => {
+    const created = await createBanner(lecturerCookie, false);
+    const bannerId = (await created.json()).id as string;
+    const etag = created.headers.get('etag')!;
+
+    const uploaded = await bannerImageRoute.PUT(
+      new Request(`${BASE_URL}/api/v1/banners/${bannerId}/image`, {
+        method: 'PUT',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'image/png',
+          'if-match': etag,
+        },
+        body: new Uint8Array(pngBytes).buffer,
+      }),
+      { params: Promise.resolve({ bannerId }) },
+    );
+    expect(uploaded.status).toBe(200);
+    const body = await uploaded.json();
+    const assetId = body.imageAssetId as string;
+
+    const assetResponse = await assetRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(assetResponse.status).toBe(200);
+    const assetEtag = assetResponse.headers.get('etag')!;
+
+    const deleted = await assetRoute.DELETE(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}`, {
+        method: 'DELETE',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': assetEtag,
+        },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(deleted.status).toBe(409);
+    expect((await deleted.json()).code).toBe('CONTENT_REFERENCED');
+
+    const stillThere = await assetRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${assetId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId }) },
+    );
+    expect(stillThere.status).toBe(200);
   });
 });

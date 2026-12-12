@@ -103,6 +103,28 @@ describe('banner service', () => {
     }
   });
 
+  test('serializes two creates at the limit', async () => {
+    for (let index = 0; index < MAX_BANNERS - 1; index += 1) {
+      expectOk(
+        await createBanner(
+          client.db,
+          lecturerId,
+          writeBanner(`Existing ${index}`),
+        ),
+      );
+    }
+    const results = await Promise.all([
+      createBanner(client.db, lecturerId, writeBanner('Race A')),
+      createBanner(client.db, lecturerId, writeBanner('Race B')),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(
+      results.filter((result) => !result.ok && result.failure.status === 409),
+    ).toHaveLength(1);
+    const all = expectOk(await listBannersForLecturer(client.db));
+    expect(all.items).toHaveLength(MAX_BANNERS);
+  });
+
   test('student projection hides inactive banners', async () => {
     const active = expectOk(
       await createBanner(client.db, lecturerId, writeBanner('Visible')),

@@ -33,7 +33,7 @@ The first Lecturer is provisioned through a restricted bootstrap. Invited Lectur
 |---|---|
 | Architecture | Modular monolith, single repository, Next.js Full Stack. |
 | Language / runtime | TypeScript, Bun runtime and package manager. |
-| Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (41 tables). |
+| Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (45 tables). |
 | Authentication | Self-hosted Better Auth (`/api/auth/*`). |
 | API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway. |
 | UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. Landing-local rendering libraries: `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |

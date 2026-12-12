@@ -295,9 +295,13 @@ export function BannerManagement() {
       if (busy !== null) {
         return;
       }
+      if (hasUnsavedChanges) {
+        setActionError(copy.unsavedChangesNotice);
+        return;
+      }
       setDeleteTargetId(id);
     },
-    [busy],
+    [busy, hasUnsavedChanges, copy.unsavedChangesNotice],
   );
 
   const handleConfirmDelete = React.useCallback(async () => {

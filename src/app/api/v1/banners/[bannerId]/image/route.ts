@@ -46,17 +46,15 @@ export async function PUT(
   }
 
   const declaredLength = request.headers.get('content-length');
-  if (declaredLength !== null) {
-    if (!/^\d+$/.test(declaredLength)) {
-      return domainFailureResponse(request, {
-        status: 400,
-        code: 'VALIDATION_FAILED',
-        detail: 'Content-Length must be a non-negative integer',
-      });
-    }
-    if (Number(declaredLength) > MAX_IMAGE_BYTES) {
-      return payloadTooLarge(request);
-    }
+  if (declaredLength !== null && !/^\d+$/.test(declaredLength)) {
+    return domainFailureResponse(request, {
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      detail: 'Content-Length must be a non-negative integer',
+    });
+  }
+  if (Number(declaredLength) > MAX_IMAGE_BYTES) {
+    return payloadTooLarge(request);
   }
 
   const bytes = new Uint8Array(await request.arrayBuffer());

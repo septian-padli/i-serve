@@ -40,11 +40,11 @@ Run on 2026-12-12 from `/Users/septianpadli/MyData/SoftwareDev/i-serve-banners`:
 | `bun run lint`                                                           | PASS                                                                          |
 | `bun run typecheck`                                                      | PASS                                                                          |
 | `bun run build`                                                          | PASS                                                                          |
-| `bun run contracts:verify`                                               | PASS (147 schemas, 83 paths, 102 operations, 36+36 fixtures, 57 requirements) |
+| `bun run contracts:verify`                                               | PASS (147 schemas, 83 paths, 102 operations, 36+37 fixtures, 57 requirements) |
 | `bun test tests/database`                                                | 77 pass, 0 fail                                                               |
-| `bun test tests/banners`                                                 | 28 pass, 0 fail                                                               |
+| `bun test tests/banners`                                                 | 32 pass, 0 fail                                                               |
 | `bun test tests/integration` with `TEST_DATABASE_URL` = `iserve_qa_test` | 17 pass, 0 fail                                                               |
-| `bun --bun playwright test`                                              | 75 pass, 0 fail                                                               |
+| `bun --bun playwright test`                                              | 76 pass, 0 fail                                                               |
 | Garage S3 smoke (`put`/`verify`/presigned `get`/`delete`)                | PASS                                                                          |
 | Dev seed CLI guard (non-loopback / missing `s3`)                         | PASS (rejects)                                                                |
 
@@ -53,7 +53,8 @@ Environment notes:
 - Browser E2E sets `ASSET_STORAGE_DRIVER=mock` in `playwright.config.ts` so CI and local runs do not depend on Garage.
 - Integration tests require a QA-named database; use `TEST_DATABASE_URL=.../iserve_qa_test` locally.
 - Local Garage uses `docker compose up -d garage-dev` + `sh deploy/local/garage-bootstrap.sh`; set `ASSET_STORAGE_DRIVER=s3`.
-- The full Playwright run included the new `e2e/banners.spec.ts` (UI create/edit/upload/delete, Student visibility, limit, non-4:1 rejection).
+- The full Playwright run included the new `e2e/banners.spec.ts` (UI create/edit/upload/delete, reorder, Student visibility with a loaded presigned image, limit, non-4:1 rejection).
+- Student mock-content authorization now permits an active banner image and loses access when the banner is hidden; generic asset deletion refuses a referenced banner image with `409 CONTENT_REFERENCED`.
 
 ## Remaining gates
 

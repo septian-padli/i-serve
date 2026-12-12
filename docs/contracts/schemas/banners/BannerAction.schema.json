@@ -34,7 +34,7 @@
         "href": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https?://"
+          "pattern": "^https?://[^/@]+(?:[/?#]|$)"
         },
         "openInNewTab": {
           "type": "boolean"

@@ -1038,8 +1038,8 @@ export interface paths {
         get: operations["listBanners"];
         put?: never;
         /**
-         * Create an inactive banner
-         * @description Creates a banner with empty copy at the end of the ordering. The five-banner limit is enforced under an advisory lock. No automatic retry; reconcile by listing after an ambiguous timeout.
+         * Create a banner
+         * @description Creates a banner at the end of the ordering and honours the supplied active state; the Lecturer editor sends inactive by default. The five-banner limit is enforced under an advisory lock. No automatic retry; reconcile by listing after an ambiguous timeout.
          */
         post: operations["createBanner"];
         delete?: never;

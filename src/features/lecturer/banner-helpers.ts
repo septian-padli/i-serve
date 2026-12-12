@@ -1,15 +1,12 @@
 import {
   centerCrop,
-  convertToPixelCrop,
   makeAspectCrop,
   type PercentCrop,
   type PixelCrop,
 } from 'react-image-crop';
 import type { BannerAdmin } from '@/contracts/dto';
-import { getStudentDashboardCopy } from '@/features/dashboard/student-dashboard-copy';
 import {
   normalizeBannerCustomHref,
-  type BannerImageDraft,
   type StudentBannerDraft,
   type StudentBannerSlide,
 } from '@/features/dashboard/types';
@@ -20,66 +17,6 @@ export const BANNER_OUTPUT_WIDTH = 1200;
 export const BANNER_OUTPUT_HEIGHT = 300;
 export const BANNER_MAX_FILE_BYTES = 8 * 1024 * 1024;
 export const BANNER_MAX_COUNT = 5;
-
-function extractFileName(src: string): string {
-  const clean = src.split('?')[0] ?? src;
-  return clean.split('/').pop() || 'banner.webp';
-}
-
-export function createInitialBannerDrafts(): StudentBannerDraft[] {
-  const enSlides = getStudentDashboardCopy('en').student.bannerSlides;
-  const idSlides = getStudentDashboardCopy('id').student.bannerSlides;
-
-  return enSlides.map((enSlide, index) => {
-    const idSlide = idSlides.find((item) => item.id === enSlide.id) ?? enSlide;
-    const imageDraft: BannerImageDraft | undefined = enSlide.image
-      ? {
-          src: enSlide.image.src,
-          alt: enSlide.image.alt,
-          width: enSlide.image.width,
-          height: enSlide.image.height,
-          originalSrc: enSlide.image.src,
-          fileName: extractFileName(enSlide.image.src),
-        }
-      : undefined;
-
-    const initialRoute =
-      enSlide.action?.kind === 'route' ? enSlide.action.route : '/app/learning';
-    const initialCustomHref =
-      enSlide.action?.kind === 'custom' ? enSlide.action.href : '';
-
-    return {
-      id: enSlide.id || `banner-${index + 1}`,
-      isActive: true,
-      tone: enSlide.tone,
-      actionEnabled: Boolean(enSlide.action),
-      actionKind: enSlide.action?.kind ?? 'route',
-      actionRoute: initialRoute,
-      actionCustomHref: initialCustomHref,
-      actionOpenInNewTab:
-        enSlide.action?.kind === 'custom'
-          ? Boolean(enSlide.action.openInNewTab)
-          : true,
-      image: imageDraft,
-      locales: {
-        en: {
-          badgeLabel: enSlide.badgeLabel ?? '',
-          title: enSlide.title,
-          description: enSlide.description,
-          actionLabel: enSlide.action?.label ?? 'Open learning catalog',
-          imageAlt: enSlide.image?.alt ?? '',
-        },
-        id: {
-          badgeLabel: idSlide.badgeLabel ?? '',
-          title: idSlide.title,
-          description: idSlide.description,
-          actionLabel: idSlide.action?.label ?? 'Buka katalog pembelajaran',
-          imageAlt: idSlide.image?.alt ?? '',
-        },
-      },
-    };
-  });
-}
 
 export function createBannerId(): string {
   return `banner-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -346,20 +283,6 @@ function drawCroppedBanner(
   return canvas;
 }
 
-export function renderCroppedBannerDataUrl(
-  image: HTMLImageElement,
-  crop: PixelCrop,
-  displayWidth?: number,
-  displayHeight?: number,
-): string {
-  const canvas = drawCroppedBanner(image, crop, displayWidth, displayHeight);
-  const webp = canvas.toDataURL('image/webp', 0.9);
-  if (webp.startsWith('data:image/webp')) {
-    return webp;
-  }
-  return canvas.toDataURL('image/png');
-}
-
 export function renderCroppedBannerBlob(
   image: HTMLImageElement,
   crop: PixelCrop,
@@ -376,20 +299,4 @@ export function renderCroppedBannerBlob(
       }
     }, 'image/png');
   });
-}
-
-export async function autoCrop4x1FromSource(
-  sourceUrl: string,
-): Promise<string> {
-  const img = await loadImageElement(sourceUrl);
-  const percentCrop = createCentered4x1PercentCrop(
-    img.naturalWidth,
-    img.naturalHeight,
-  );
-  const pixelCrop = convertToPixelCrop(
-    percentCrop,
-    img.naturalWidth,
-    img.naturalHeight,
-  );
-  return renderCroppedBannerDataUrl(img, pixelCrop);
 }

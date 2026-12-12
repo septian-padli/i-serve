@@ -7480,9 +7480,10 @@ paths:
       tags:
       - banners
       operationId: createBanner
-      summary: Create an inactive banner
-      description: Creates a banner with empty copy at the end of the ordering. The five-banner limit is enforced
-        under an advisory lock. No automatic retry; reconcile by listing after an ambiguous timeout.
+      summary: Create a banner
+      description: Creates a banner at the end of the ordering and honours the supplied active state; the Lecturer
+        editor sends inactive by default. The five-banner limit is enforced under an advisory lock. No automatic
+        retry; reconcile by listing after an ambiguous timeout.
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -15633,7 +15634,7 @@ components:
           href:
             type: string
             format: uri
-            pattern: ^https?://
+            pattern: ^https?://[^/@]+(?:[/?#]|$)
           openInNewTab:
             type: boolean
         required:

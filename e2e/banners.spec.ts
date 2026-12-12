@@ -9,6 +9,7 @@ import {
   e2eBaseUrl,
   lecturerCookie,
   listFixtureBanners,
+  uploadFixtureBannerImage,
 } from './support/banners';
 
 test.describe.configure({ mode: 'serial' });
@@ -119,11 +120,19 @@ test('Student dashboard shows only active banners and hides the empty carousel',
   const hiddenTitle = `${title} hidden`;
   const active = await createFixtureBanner(cookie, activeTitle, true);
   const hidden = await createFixtureBanner(cookie, hiddenTitle, false);
+  await uploadFixtureBannerImage(cookie, active.id, active.etag);
 
   await registerStudent(page, 'QA Banner Student', uniqueStudentEmail());
   await expect(page).toHaveURL(/\/app(\?|$)/);
   await expect(page.getByText(activeTitle).first()).toBeVisible();
   await expect(page.getByText(hiddenTitle)).toHaveCount(0);
+
+  const artwork = page.locator('img[src*="/mock-content"]').first();
+  await expect(artwork).toBeVisible();
+  const artworkSrc = await artwork.getAttribute('src');
+  expect(artworkSrc).toBeTruthy();
+  const artworkResponse = await page.request.get(artworkSrc!);
+  expect(artworkResponse.ok()).toBe(true);
 
   await deleteFixtureBannerByCurrentState(cookie, active.id);
   await deleteFixtureBannerByCurrentState(cookie, hidden.id);
@@ -147,6 +156,38 @@ test('the Add action stops at five banners', async ({ page }) => {
     page.getByRole('button', { name: 'Add banner' }).first(),
   ).toBeDisabled();
 
+  await deleteAllFixtureBanners(cookie);
+});
+
+test('Lecturer reorders banners and reloads the saved order', async ({
+  page,
+}) => {
+  const cookie = await lecturerCookie();
+  const firstTitle = `${title} reorder A`;
+  const secondTitle = `${title} reorder B`;
+  await createFixtureBanner(cookie, firstTitle, false);
+  await createFixtureBanner(cookie, secondTitle, false);
+
+  await addLecturerSession(page);
+  await page.goto('/admin/banners');
+  await expect(page.getByText(firstTitle, { exact: true })).toBeVisible();
+  await expect(page.getByText(secondTitle, { exact: true })).toBeVisible();
+
+  await page
+    .getByRole('button', { name: 'Move banner down', exact: true })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Banner changes saved.')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Save changes' }),
+  ).toBeDisabled();
+
+  const ordered = await listFixtureBanners(cookie);
+  expect(ordered.map((banner) => banner.locales.en.title)).toEqual([
+    secondTitle,
+    firstTitle,
+  ]);
   await deleteAllFixtureBanners(cookie);
 });
 

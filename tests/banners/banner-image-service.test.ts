@@ -9,9 +9,12 @@ import {
 import type { BannerWrite } from '../../src/contracts/dto';
 import {
   createDatabaseClient,
+  eq,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
+import { banners } from '../../src/infrastructure/database/schema';
 import {
+  computeBannerEtag,
   createBanner,
   deleteBanner,
   removeBannerImage,
@@ -223,5 +226,59 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets WHERE id = ${assetId}
     `;
     expect(rows).toHaveLength(0);
+  });
+  test('deleting one banner keeps an image shared by another banner', async () => {
+    const first = expectOk(
+      await createBanner(client.db, lecturerId, writeBanner('First shared')),
+    );
+    const uploaded = expectOk(
+      await replaceBannerImage(
+        client.db,
+        lecturerId,
+        first.banner.id,
+        first.etag,
+        await png(),
+      ),
+    );
+    const assetId = uploaded.banner.imageAssetId!;
+    const second = expectOk(
+      await createBanner(client.db, lecturerId, writeBanner('Second shared')),
+    );
+    await client.sql`
+      UPDATE app.banners
+         SET image_asset_id = ${assetId}
+       WHERE id = ${second.banner.id}
+    `;
+    const firstDeleted = await deleteBanner(
+      client.db,
+      lecturerId,
+      first.banner.id,
+      uploaded.etag,
+    );
+    expect(firstDeleted.ok).toBe(true);
+    const surviving = await client.sql`
+      SELECT object_key FROM app.learning_assets WHERE id = ${assetId}
+    `;
+    expect(surviving).toHaveLength(1);
+    expect(
+      await getAssetStorage().getStoredObject(surviving[0]!.object_key),
+    ).not.toBeNull();
+
+    const [secondRow] = await client.db
+      .select()
+      .from(banners)
+      .where(eq(banners.id, second.banner.id))
+      .limit(1);
+    const secondDeleted = await deleteBanner(
+      client.db,
+      lecturerId,
+      second.banner.id,
+      computeBannerEtag(secondRow!),
+    );
+    expect(secondDeleted.ok).toBe(true);
+    const gone = await client.sql`
+      SELECT id FROM app.learning_assets WHERE id = ${assetId}
+    `;
+    expect(gone).toHaveLength(0);
   });
 });
