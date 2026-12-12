@@ -27,7 +27,8 @@ export interface LandingCopy {
   };
   activities: {
     eyebrow: string;
-    title: string;
+    titleLead: string;
+    titleAccent: string;
     description: string;
     items: readonly {
       id: 'conversation' | 'activity' | 'vocab_focus';
@@ -38,9 +39,20 @@ export interface LandingCopy {
   };
   start: {
     eyebrow: string;
-    title: string;
+    titleLead: string;
+    titleAccent: string;
     description: string;
-    steps: readonly { step: string; title: string; detail: string }[];
+    steps: readonly {
+      step: string;
+      title: string;
+      detail: string;
+      icon: 'user' | 'book' | 'microphone';
+    }[];
+    closing: {
+      titleLead: string;
+      titleAccent: string;
+      description: string;
+    };
     primaryCta: string;
     secondaryCta: string;
     privacyNote: string;
@@ -83,8 +95,10 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     },
     activities: {
       eyebrow: 'Learning activities',
-      title: 'What will you practise?',
-      description: 'Each scenario can offer three kinds of speaking practice.',
+      titleLead: 'Listen. Answer.',
+      titleAccent: 'Be understood.',
+      description:
+        'What will you practise? Each scenario can offer three kinds of speaking practice.',
       items: [
         {
           id: 'conversation',
@@ -109,25 +123,34 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     },
     start: {
       eyebrow: 'Getting started',
-      title: 'Start your learning journey.',
-      description: 'Sign in, pick a unit and open a scenario to begin.',
+      titleLead: 'Your journey',
+      titleAccent: 'starts here.',
+      description: 'Three simple steps to speaking with confidence.',
       steps: [
         {
           step: '01',
-          title: 'Create an account or sign in',
-          detail: 'Public registration creates a Student account.',
+          title: 'Get connected.',
+          detail: 'Create your account or sign in.',
+          icon: 'user',
         },
         {
           step: '02',
-          title: 'Choose an available learning unit',
-          detail: 'Open a published unit from the learning catalog.',
+          title: 'Find your path.',
+          detail: 'Choose an available learning unit.',
+          icon: 'book',
         },
         {
           step: '03',
-          title: 'Select a scenario and start practising',
-          detail: 'Pick an activity enabled for that scenario.',
+          title: 'Speak with confidence.',
+          detail: 'Select a scenario and start practising.',
+          icon: 'microphone',
         },
       ],
+      closing: {
+        titleLead: 'Make your voice',
+        titleAccent: 'heard.',
+        description: 'Take your first step beyond the menu.',
+      },
       primaryCta: 'Register as Student',
       secondaryCta: 'Sign in',
       privacyNote:
@@ -173,9 +196,10 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     },
     activities: {
       eyebrow: 'Aktivitas belajar',
-      title: 'Apa yang akan Anda latih?',
+      titleLead: 'Dengarkan. Jawab.',
+      titleAccent: 'Dipahami.',
       description:
-        'Setiap skenario dapat menyediakan tiga jenis latihan berbicara.',
+        'Apa yang akan Anda latih? Setiap skenario dapat menyediakan tiga jenis latihan berbicara.',
       items: [
         {
           id: 'conversation',
@@ -200,25 +224,35 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
     },
     start: {
       eyebrow: 'Memulai',
-      title: 'Mulai perjalanan belajar Anda.',
-      description: 'Masuk, pilih unit, lalu buka skenario untuk memulai.',
+      titleLead: 'Perjalanan Anda',
+      titleAccent: 'dimulai di sini.',
+      description:
+        'Tiga langkah sederhana untuk berbicara dengan percaya diri.',
       steps: [
         {
           step: '01',
-          title: 'Buat akun atau masuk',
-          detail: 'Pendaftaran publik membuat akun Mahasiswa.',
+          title: 'Terhubung.',
+          detail: 'Buat akun atau masuk.',
+          icon: 'user',
         },
         {
           step: '02',
-          title: 'Pilih unit pembelajaran yang tersedia',
-          detail: 'Buka unit yang diterbitkan dari katalog pembelajaran.',
+          title: 'Temukan jalur Anda.',
+          detail: 'Pilih unit pembelajaran yang tersedia.',
+          icon: 'book',
         },
         {
           step: '03',
-          title: 'Pilih skenario dan mulai berlatih',
-          detail: 'Pilih aktivitas yang aktif pada skenario tersebut.',
+          title: 'Bicaralah dengan percaya diri.',
+          detail: 'Pilih skenario dan mulai berlatih.',
+          icon: 'microphone',
         },
       ],
+      closing: {
+        titleLead: 'Buat suara Anda',
+        titleAccent: 'didengar.',
+        description: 'Ambil langkah pertama Anda melampaui menu.',
+      },
       primaryCta: 'Daftar sebagai Mahasiswa',
       secondaryCta: 'Masuk',
       privacyNote:

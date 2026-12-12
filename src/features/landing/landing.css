@@ -29,7 +29,216 @@
 .landing-root :focus-visible {
   outline: 2px solid var(--brand-fuchsia);
   outline-offset: 3px;
-  border-radius: 2px;
+}
+
+/* ---------- Night environment ---------- */
+
+/* One authoritative scope: the activities+start wrapper and the footer. */
+.landing-night {
+  /* Re-scope every night primitive so the wrapper and footer share one ink. */
+  --night: #16101f;
+  --night-raised: #221830;
+  --night-deep: #120c1a;
+  --night-elevated: #1b1126;
+  --night-ink: #f8f2e8;
+  --night-muted: #c7bad8;
+  --night-soft: #a99cc0;
+  --night-line: rgba(248, 242, 232, 0.16);
+  --night-line-strong: rgba(248, 242, 232, 0.3);
+  --night-fuchsia: #f0abfc;
+  --night-purple: #a855f7;
+  --night-glow: rgba(168, 85, 247, 0.16);
+
+  /* One decorative vocabulary shared by the wrapper, sections and footer. */
+  --landing-rule: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--night-purple) 55%, transparent) 24%,
+    color-mix(in srgb, var(--night-fuchsia) 80%, transparent) 58%,
+    transparent
+  );
+  --landing-lavender: rgba(199, 186, 216, 0.16);
+  --landing-purple-bloom: rgba(168, 85, 247, 0.2);
+  --landing-fuchsia-bloom: rgba(240, 171, 252, 0.06);
+
+  /* Semantic aliases so shared Button, Card, Badge, Heading, Text and nav adapt. */
+  --background: var(--night);
+  --foreground: var(--night-ink);
+  --card: var(--night-raised);
+  --card-foreground: var(--night-ink);
+  --muted: rgba(248, 242, 232, 0.1);
+  --muted-foreground: var(--night-muted);
+  --border: var(--night-line);
+  --input: rgba(248, 242, 232, 0.45);
+  --primary: var(--night-fuchsia);
+  --primary-foreground: var(--night-deep);
+  --primary-hover: #f5c2ff;
+  --primary-subtle: rgba(240, 171, 252, 0.14);
+  --accent: rgba(240, 171, 252, 0.14);
+  --accent-foreground: var(--night-fuchsia);
+  --ring: var(--night-fuchsia);
+  --line: var(--night-line);
+  --line-strong: var(--night-line-strong);
+  --control-border: rgba(248, 242, 232, 0.42);
+  --shadow-soft: 0 22px 60px -34px rgba(0, 0, 0, 0.8);
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background-color: var(--night);
+  color: var(--night-ink);
+}
+
+/* The main wrapper carries a directional glow and the hero→night hairline. */
+.landing-night:not(.landing-footer) {
+  background-image: radial-gradient(
+    70rem 36rem at 20% -10rem,
+    var(--night-glow),
+    transparent 72%
+  );
+  background-repeat: no-repeat;
+}
+
+.landing-night:not(.landing-footer)::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--landing-rule);
+  pointer-events: none;
+}
+
+/* Restrained print-like texture: faint dots and widely spaced hairlines,
+   behind every section. Background layers only, no filters or images. */
+.landing-night:not(.landing-footer)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    radial-gradient(
+      circle at 1px 1px,
+      rgba(248, 242, 232, 0.045) 0.6px,
+      transparent 0.9px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      rgba(248, 242, 232, 0.012) 0 1px,
+      transparent 1px 96px
+    );
+  background-size:
+    24px 24px,
+    auto;
+  background-repeat: repeat, repeat;
+  pointer-events: none;
+}
+
+/* ---------- Ambient focal points ---------- */
+
+/* Each night section owns an asymmetric glow. Isolation keeps a negative
+   z-index above the section background but below its copy. */
+.landing-night [data-landing-section] {
+  isolation: isolate;
+  overflow: clip;
+}
+
+/* One reusable bloom shape; each lobe only sets position, colour and extent. */
+.landing-night [data-landing-section]::before,
+.landing-night [data-landing-section]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  background-image: radial-gradient(
+    ellipse at var(--landing-bloom-x, 50%) var(--landing-bloom-y, 50%),
+    var(--landing-bloom-color, transparent),
+    transparent var(--landing-bloom-stop, 70%)
+  );
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Activities: a wide, shallow lavender wash from the upper left. */
+.landing-night [data-landing-section='activities']::before {
+  --landing-bloom-x: 8%;
+  --landing-bloom-y: 4%;
+  --landing-bloom-color: var(--landing-lavender);
+  --landing-bloom-stop: 68%;
+  inset: 0 auto auto 0;
+  width: min(54rem, 100%);
+  height: min(36rem, 100%);
+}
+
+/* A fuchsia counterweight at the opposite corner keeps the section off-balance. */
+.landing-night [data-landing-section='activities']::after {
+  --landing-bloom-x: 96%;
+  --landing-bloom-y: 100%;
+  --landing-bloom-color: var(--landing-fuchsia-bloom);
+  --landing-bloom-stop: 72%;
+  inset: auto 0 0 auto;
+  width: min(30rem, 100%);
+  height: min(24rem, 100%);
+}
+
+/* Start: a taller purple bloom from the upper right. */
+.landing-night [data-landing-section='start']::before {
+  --landing-bloom-x: 94%;
+  --landing-bloom-y: 2%;
+  --landing-bloom-color: var(--landing-purple-bloom);
+  inset: 0 0 auto auto;
+  width: min(58rem, 100%);
+  height: min(46rem, 100%);
+}
+
+.landing-night [data-landing-section='start']::after {
+  --landing-bloom-x: 0%;
+  --landing-bloom-y: 100%;
+  --landing-bloom-color: color-mix(
+    in srgb,
+    var(--landing-purple-bloom) 40%,
+    transparent
+  );
+  --landing-bloom-stop: 72%;
+  inset: auto auto 0 0;
+  width: min(26rem, 100%);
+  height: min(20rem, 100%);
+}
+
+.landing-night .landing-section + .landing-section {
+  border-top: 1px solid color-mix(in srgb, var(--night-line) 70%, transparent);
+}
+
+.landing-night ::selection {
+  background: var(--night-fuchsia);
+  color: var(--night-deep);
+}
+
+.landing-night :focus-visible {
+  outline-color: var(--night-fuchsia);
+}
+
+.landing-night .landing-display em {
+  color: var(--night-fuchsia);
+}
+
+.landing-night .landing-lead {
+  color: var(--night-muted);
+}
+
+/* ---------- Night card surface ---------- */
+
+/* The shared tinted surface stays here; the card interior belongs to the
+   activities composition. The section sets --activity-tint inline. */
+.landing-activity-card {
+  --activity-tint: var(--night-fuchsia);
+  background-color: color-mix(
+    in srgb,
+    var(--activity-tint) 14%,
+    var(--night-raised)
+  );
+  border-color: color-mix(in srgb, var(--activity-tint) 38%, var(--night-line));
+  box-shadow: 0 24px 50px -44px rgba(0, 0, 0, 0.9);
 }
 
 /* ---------- Layout ---------- */
@@ -47,7 +256,7 @@
 
 .landing-section {
   position: relative;
-  padding-block: clamp(2.75rem, 5vw, 4.5rem);
+  padding-block: clamp(2.5rem, 4.2vw, 3.75rem);
 }
 
 /* ---------- Type ---------- */
@@ -90,7 +299,153 @@
   color: var(--ink-muted);
 }
 
+/* ---------- Shared typography contract (B/C/D consume, do not redefine) ---------- */
+
+.landing-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--night-soft, var(--ink-muted));
+}
+
+.landing-kicker::before {
+  content: '';
+  flex: 0 0 18px;
+  width: 18px;
+  height: 1px;
+  background: var(--night-fuchsia, var(--brand-fuchsia));
+}
+
+.landing-display--section {
+  font-size: clamp(2.4rem, 4.6vw, 3.9rem);
+  line-height: 1;
+}
+
+.landing-display--xl {
+  font-size: clamp(2.9rem, 5.8vw, 4.8rem);
+  line-height: 0.96;
+}
+
 /* ---------- Header navigation ---------- */
+
+.landing-header {
+  /* Re-alias the tokens the header inherits from .landing-root so the polarity
+     switch stays local to the header element. */
+  --foreground: var(--ink);
+  --muted-foreground: var(--ink-muted);
+  --card: var(--paper-white);
+  --muted: rgba(33, 23, 48, 0.07);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --primary: var(--brand-fuchsia);
+  --primary-foreground: #ffffff;
+  --primary-hover: var(--brand-fuchsia-deep);
+  --primary-subtle: var(--brand-fuchsia-wash);
+  --accent-foreground: var(--brand-fuchsia-deep);
+  --ring: var(--brand-fuchsia);
+
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(14px) saturate(1.15);
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease;
+}
+
+/* The night header carries its own directional bloom, hidden while the hero
+   is light and faded in when the polarity flips. */
+.landing-header__ambient {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  opacity: 0;
+  background-image:
+    radial-gradient(
+      36rem 9rem at 82% -70%,
+      rgba(168, 85, 247, 0.3),
+      transparent 72%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 20%,
+      rgba(240, 171, 252, 0.045) 72%,
+      transparent
+    );
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.landing-header__inner {
+  position: relative;
+  z-index: 1;
+}
+
+.landing-header[data-polarity='night'] .landing-header__ambient {
+  opacity: 1;
+}
+
+.landing-header[data-polarity='night'] {
+  /* The sticky header sits outside .landing-night, so it needs its own copies
+     of the night primitives used by the semantic aliases below. */
+  --night: #16101f;
+  --night-raised: #221830;
+  --night-deep: #120c1a;
+  --night-elevated: #1b1126;
+  --night-ink: #f8f2e8;
+  --night-muted: #c7bad8;
+  --night-soft: #a99cc0;
+  --night-line: rgba(248, 242, 232, 0.16);
+  --night-line-strong: rgba(248, 242, 232, 0.3);
+  --night-fuchsia: #f0abfc;
+  --night-purple: #a855f7;
+  --night-glow: rgba(168, 85, 247, 0.16);
+
+  --background: var(--night);
+  --foreground: var(--night-ink);
+  --card: var(--night-raised);
+  --card-foreground: var(--night-ink);
+  --muted: rgba(248, 242, 232, 0.1);
+  --muted-foreground: var(--night-muted);
+  --border: var(--night-line);
+  --input: rgba(248, 242, 232, 0.45);
+  --primary: var(--night-fuchsia);
+  --primary-foreground: var(--night-deep);
+  --primary-hover: #f5c2ff;
+  --primary-subtle: rgba(240, 171, 252, 0.14);
+  --accent: rgba(240, 171, 252, 0.14);
+  --accent-foreground: var(--night-fuchsia);
+  --ring: var(--night-fuchsia);
+  --line: var(--night-line);
+  --line-strong: var(--night-line-strong);
+  --control-border: rgba(248, 242, 232, 0.42);
+  --shadow-soft: 0 22px 60px -34px rgba(0, 0, 0, 0.8);
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  background: color-mix(in srgb, var(--night) 86%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--night-line) 70%, transparent);
+  box-shadow: 0 18px 44px -42px rgba(0, 0, 0, 0.9);
+  color: var(--night-ink);
+}
+
+.landing-header[data-polarity='night'] :focus-visible {
+  outline-color: var(--night-fuchsia);
+}
+
+.landing-header__sections a {
+  font-size: 0.8rem;
+}
 
 .landing-nav-link {
   position: relative;
@@ -98,9 +453,9 @@
   align-items: center;
   min-height: 2.75rem;
   padding-inline: 0.15rem;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 500;
-  letter-spacing: -0.005em;
+  letter-spacing: 0.005em;
   color: inherit;
   opacity: 0.78;
   transition: opacity 160ms ease;
@@ -307,12 +662,51 @@
 
 /* ---------- Footer ---------- */
 
+/* The footer closes the night: a faint settle toward --night-deep and two
+   low blooms at the bottom edge, not another sunrise. */
 .landing-footer {
+  border-top: 1px solid var(--night-line);
+  background-color: var(--night);
+  background-image: linear-gradient(
+    180deg,
+    var(--night) 0%,
+    var(--night-deep) 100%
+  );
+  color: var(--night-muted);
+}
+
+.landing-footer::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--landing-rule);
+  pointer-events: none;
+}
+
+.landing-footer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(
+      40rem 20rem at 22% 108%,
+      color-mix(in srgb, var(--landing-purple-bloom) 80%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      28rem 16rem at 86% 106%,
+      var(--landing-fuchsia-bloom),
+      transparent 74%
+    );
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.landing-footer > * {
   position: relative;
-  overflow: hidden;
-  border-top: 1px solid var(--line);
-  background: var(--paper-deep);
-  color: var(--ink-soft);
+  z-index: 1;
 }
 
 .landing-footer__main {
@@ -320,22 +714,22 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 2rem;
-  padding-block: clamp(2.4rem, 5vw, 3.6rem);
+  gap: clamp(1.75rem, 4vw, 3rem);
+  padding-block: clamp(2.6rem, 5vw, 3.9rem);
 }
 
 .landing-footer__brand {
-  max-width: 44ch;
+  max-width: 46ch;
 }
 
 .landing-footer__wordmark {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--ink);
+  letter-spacing: -0.02em;
+  color: var(--night-ink);
 }
 
 .landing-footer__mark {
@@ -345,34 +739,42 @@
   width: 2rem;
   height: 2rem;
   border-radius: 0.5rem;
-  background: var(--brand-fuchsia);
-  color: #fff;
+  background: linear-gradient(135deg, #a855f7, #f0abfc);
+  color: var(--night-deep);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .landing-footer__tagline {
-  margin-top: 0.5rem;
-  font-size: 0.78rem;
+  margin-top: 0.65rem;
+  font-size: 0.8rem;
   line-height: 1.6;
+  color: var(--night-soft);
 }
 
 .landing-footer__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.6rem;
+  gap: 1.4rem;
+  padding-top: 0.3rem;
 }
 
 .landing-footer__links .landing-nav-link {
-  font-size: 0.85rem;
-  color: var(--ink-soft);
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
+  color: var(--night-muted);
   text-underline-offset: 4px;
   transition: color 160ms ease;
 }
 
-.landing-footer__links .landing-nav-link:hover {
-  color: var(--ink);
+.landing-footer__links .landing-nav-link::after {
+  content: none;
+}
+
+.landing-footer__links .landing-nav-link:hover,
+.landing-footer__links .landing-nav-link:focus-visible {
+  color: var(--night-ink);
   text-decoration: underline;
 }
 
@@ -382,27 +784,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-block: 1.4rem;
-  border-top: 1px solid var(--line);
+  padding-block: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--night-line) 60%, transparent);
   font-size: 0.72rem;
+  letter-spacing: 0.012em;
+}
+
+.landing-footer__legal-copy {
+  color: var(--night-soft);
 }
 
 .landing-footer__top {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--night-ink);
   text-underline-offset: 4px;
   transition: color 160ms ease;
 }
 
-.landing-footer__top::before {
-  content: '↑';
+.landing-footer__top-arrow {
   font-size: 0.9em;
-  color: var(--brand-fuchsia-deep);
+  color: var(--night-fuchsia);
 }
 
 .landing-footer__top:hover {
-  color: var(--brand-fuchsia-deep);
+  color: var(--night-fuchsia);
   text-decoration: underline;
 }

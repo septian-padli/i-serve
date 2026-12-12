@@ -1,9 +1,17 @@
-import Link from 'next/link';
+import { BookOpen, Mic, UserRound } from 'lucide-react';
 
-import { SectionHeader } from '@/components/patterns/section-header';
-import { Button } from '@/components/ui/button';
 import { Heading, Text } from '@/components/ui/typography';
 import type { LandingCopy } from '../landing-copy';
+import { ClosingCta } from './closing-cta';
+import '../journey.css';
+
+const STEP_ICON = {
+  user: UserRound,
+  book: BookOpen,
+  microphone: Mic,
+} as const;
+
+const STEP_ACCENT = ['lavender', 'mint', 'peach'] as const;
 
 export function StartSection({
   copy,
@@ -23,57 +31,81 @@ export function StartSection({
       id="start"
       data-landing-section="start"
       aria-labelledby="landing-start-title"
-      className="landing-section"
+      className="landing-section landing-journey"
     >
       <div className="landing-wrap">
-        <SectionHeader
-          id="landing-start-title"
-          eyebrow={start.eyebrow}
-          title={start.title}
-          description={start.description}
-          className="mb-8"
-        />
-
-        <ol className="grid gap-5 sm:grid-cols-3 sm:gap-6 sm:border-t sm:border-line-strong sm:pt-6">
-          {start.steps.map((step) => (
-            <li
-              key={step.step}
-              className="flex flex-col gap-2 border-l border-line-strong pl-4 sm:border-l-0 sm:pl-0"
+        <div className="landing-journey__intro">
+          <div className="landing-journey__copy">
+            <p className="landing-kicker">{start.eyebrow}</p>
+            <h2
+              id="landing-start-title"
+              className="landing-display landing-display--section landing-journey__title"
             >
-              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-brand-fuchsia-line bg-brand-fuchsia-wash text-sm font-semibold text-brand-fuchsia-deep">
-                {step.step}
-              </span>
-              <Heading as="h3" role="subsection" className="mt-1 text-balance">
-                {step.title}
-              </Heading>
-              <Text role="supporting" className="max-w-[42ch]">
-                {step.detail}
-              </Text>
-            </li>
-          ))}
+              {start.titleLead} <em>{start.titleAccent}</em>
+            </h2>
+            <Text role="supporting" className="landing-journey__support">
+              {start.description}
+            </Text>
+          </div>
+          <div className="landing-journey__art">
+            <picture className="block">
+              <source
+                srcSet="/assets/images/book-mic-illustration.webp"
+                type="image/webp"
+              />
+              <img
+                src="/assets/images/book-mic-illustration.webp"
+                alt=""
+                aria-hidden="true"
+                width={632}
+                height={632}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className="landing-journey__illustration"
+              />
+            </picture>
+          </div>
+        </div>
+
+        <ol className="landing-journey__steps" role="list">
+          {start.steps.map((step, index) => {
+            const Icon = STEP_ICON[step.icon];
+
+            return (
+              <li
+                key={step.step}
+                className="landing-journey__step"
+                data-accent={STEP_ACCENT[index % STEP_ACCENT.length]}
+              >
+                <div className="landing-journey__marker">
+                  <span className="landing-journey__number" aria-hidden="true">
+                    {step.step}
+                  </span>
+                  <span className="landing-journey__icon" aria-hidden="true">
+                    <Icon className="size-5" strokeWidth={1.6} />
+                  </span>
+                </div>
+                <span className="landing-journey__rule" aria-hidden="true" />
+                <div className="landing-journey__body">
+                  <Heading as="h3" role="subsection" className="text-balance">
+                    {step.title}
+                  </Heading>
+                  <Text role="supporting" className="max-w-[38ch]">
+                    {step.detail}
+                  </Text>
+                </div>
+              </li>
+            );
+          })}
         </ol>
 
-        <div className="mt-10 flex flex-col gap-5 rounded-2xl border border-line-strong bg-brand-fuchsia-wash p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-3">
-            {dashboardHref ? (
-              <Button asChild size="lg">
-                <Link href={dashboardHref}>{copy.nav.dashboardCta}</Link>
-              </Button>
-            ) : (
-              <>
-                <Button asChild size="lg">
-                  <Link href={registerHref}>{start.primaryCta}</Link>
-                </Button>
-                <Button asChild variant="outline" size="lg">
-                  <Link href={loginHref}>{start.secondaryCta}</Link>
-                </Button>
-              </>
-            )}
-          </div>
-          <Text role="caption" className="max-w-[60ch]">
-            {start.privacyNote}
-          </Text>
-        </div>
+        <ClosingCta
+          copy={copy}
+          loginHref={loginHref}
+          registerHref={registerHref}
+          dashboardHref={dashboardHref}
+        />
       </div>
     </section>
   );

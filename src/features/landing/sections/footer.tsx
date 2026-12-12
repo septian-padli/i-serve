@@ -5,7 +5,7 @@ export function LandingFooter({ copy }: { copy: LandingCopy }) {
   const { footer } = copy;
 
   return (
-    <footer className="landing-footer">
+    <footer className="landing-footer landing-night">
       <div className="landing-wrap landing-footer__main">
         <div className="landing-footer__brand">
           <p className="landing-footer__wordmark">
@@ -28,13 +28,16 @@ export function LandingFooter({ copy }: { copy: LandingCopy }) {
         </nav>
       </div>
       <div className="landing-wrap landing-footer__legal">
-        <p>
+        <p className="landing-footer__legal-copy">
           © {year} i-serve · {footer.rights}
         </p>
         <a
           href="#hero"
           className="landing-footer__top inline-flex min-h-11 items-center"
         >
+          <span aria-hidden="true" className="landing-footer__top-arrow">
+            ↑
+          </span>
           {footer.backToTop}
         </a>
       </div>

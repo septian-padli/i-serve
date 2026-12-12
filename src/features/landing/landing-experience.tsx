@@ -60,13 +60,15 @@ export function LandingExperience({
           registerHref={registerHref}
           dashboardHref={dashboardHref}
         />
-        <ActivitiesSection copy={copy} />
-        <StartSection
-          copy={copy}
-          loginHref={loginHref}
-          registerHref={registerHref}
-          dashboardHref={dashboardHref}
-        />
+        <div className="landing-night" data-landing-environment="night">
+          <ActivitiesSection copy={copy} />
+          <StartSection
+            copy={copy}
+            loginHref={loginHref}
+            registerHref={registerHref}
+            dashboardHref={dashboardHref}
+          />
+        </div>
       </main>
 
       <LandingFooter copy={copy} />

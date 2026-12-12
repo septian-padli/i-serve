@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   LECTURER_EMAIL,
   LECTURER_PASSWORD,
@@ -8,12 +8,191 @@ import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
 
 const EN_HERO = 'Go beyond the menu.';
 const ID_HERO = 'Melampaui sekadar menu.';
+const ID_ACTIVITIES = 'Dengarkan. Jawab. Dipahami.';
 const ACTIVITY_NAMES = ['AI Conversation', 'AI Activity', 'Vocab Focus'];
+const EN_START = 'Your journey starts here.';
+const EN_STEPS = [
+  'Get connected.',
+  'Find your path.',
+  'Speak with confidence.',
+] as const;
 
 const SECTION_ORDER = ['hero', 'activities', 'start'] as const;
 
 const landingSection = (page: Page, id: (typeof SECTION_ORDER)[number]) =>
   page.locator(`[data-landing-section="${id}"]`);
+
+type Rgb = { r: number; g: number; b: number };
+
+const PAPER: Rgb = { r: 250, g: 244, b: 233 };
+
+function relativeLuminance({ r, g, b }: Rgb): number {
+  const channel = (value: number) => {
+    const normalized = value / 255;
+    return normalized <= 0.04045
+      ? normalized / 12.92
+      : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrastRatio(foreground: Rgb, background: Rgb): number {
+  const [lighter, darker] = [
+    relativeLuminance(foreground),
+    relativeLuminance(background),
+  ].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function blend(foreground: Rgb, background: Rgb, alpha: number): Rgb {
+  return {
+    r: foreground.r * alpha + background.r * (1 - alpha),
+    g: foreground.g * alpha + background.g * (1 - alpha),
+    b: foreground.b * alpha + background.b * (1 - alpha),
+  };
+}
+
+function expectColorClose(
+  actual: Rgb,
+  expected: Rgb,
+  label: string,
+  tolerance = 2,
+): void {
+  for (const channel of ['r', 'g', 'b'] as const) {
+    expect(
+      Math.abs(actual[channel] - expected[channel]),
+      `${label} ${channel} channel`,
+    ).toBeLessThanOrEqual(tolerance);
+  }
+}
+
+/** Nearest opaque canvas behind an element, compositing translucent layers. */
+async function effectiveBackground(locator: Locator): Promise<Rgb> {
+  return locator.evaluate((node) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d');
+    const parse = (value: string) => {
+      if (!context || !value || !CSS.supports('color', value)) return null;
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return { r, g, b, a: a / 255 };
+    };
+
+    const layers: { r: number; g: number; b: number; a: number }[] = [];
+    let current: Element | null = node;
+    while (current) {
+      const background = parse(getComputedStyle(current).backgroundColor);
+      if (background && background.a > 0) layers.push(background);
+      if (background && background.a >= 1) break;
+      current = current.parentElement;
+    }
+
+    let result = { r: 255, g: 255, b: 255, a: 1 };
+    for (let index = layers.length - 1; index >= 0; index -= 1) {
+      const layer = layers[index];
+      result = {
+        r: layer.r * layer.a + result.r * (1 - layer.a),
+        g: layer.g * layer.a + result.g * (1 - layer.a),
+        b: layer.b * layer.a + result.b * (1 - layer.a),
+        a: 1,
+      };
+    }
+    return {
+      r: Math.round(result.r),
+      g: Math.round(result.g),
+      b: Math.round(result.b),
+    };
+  });
+}
+
+/** WCAG contrast of an element's rendered text against its effective canvas. */
+async function textContrast(locator: Locator): Promise<number> {
+  const sample = await locator.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d');
+    let color = { r: 0, g: 0, b: 0 };
+    let colorAlpha = 1;
+    if (context && CSS.supports('color', style.color)) {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = style.color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      color = { r, g, b };
+      colorAlpha = a / 255;
+    }
+    return {
+      color,
+      alpha: colorAlpha * Number(style.opacity),
+    };
+  });
+  const background = await effectiveBackground(locator);
+  return contrastRatio(
+    blend(sample.color, background, sample.alpha),
+    background,
+  );
+}
+
+/**
+ * The header cross-fades its background over 240ms while the custom-property
+ * text colour flips immediately. Wait for the background transition to settle
+ * before measuring contrast, otherwise a transient mid-transition pair can be
+ * sampled as an accessibility failure.
+ */
+async function waitForHeaderTone(
+  header: Locator,
+  tone: 'light' | 'night',
+): Promise<void> {
+  const backgroundLuminance = () =>
+    header.evaluate((node) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext('2d');
+      const value = getComputedStyle(node).backgroundColor;
+      let color = { r: 0, g: 0, b: 0 };
+      if (context && CSS.supports('color', value)) {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        color = { r, g, b };
+      }
+      const channel = (channelValue: number) => {
+        const normalized = channelValue / 255;
+        return normalized <= 0.04045
+          ? normalized / 12.92
+          : ((normalized + 0.055) / 1.055) ** 2.4;
+      };
+      return (
+        0.2126 * channel(color.r) +
+        0.7152 * channel(color.g) +
+        0.0722 * channel(color.b)
+      );
+    });
+
+  if (tone === 'night') {
+    await expect
+      .poll(backgroundLuminance, {
+        message: 'header background must settle to the night tone',
+        timeout: 3_000,
+      })
+      .toBeLessThan(0.05);
+  } else {
+    await expect
+      .poll(backgroundLuminance, {
+        message: 'header background must settle to the light tone',
+        timeout: 3_000,
+      })
+      .toBeGreaterThan(0.8);
+  }
+}
 
 async function expectThreeSections(page: Page): Promise<void> {
   const values = await page
@@ -54,7 +233,7 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       activities.getByRole('heading', {
         level: 2,
-        name: 'What will you practise?',
+        name: 'Listen. Answer. Be understood.',
       }),
     ).toBeVisible();
     await expect(activities.getByRole('heading', { level: 3 })).toHaveCount(3);
@@ -68,31 +247,255 @@ test.describe('public landing and infrastructure health', () => {
     await expect(
       start.getByRole('heading', {
         level: 2,
-        name: 'Start your learning journey.',
+        name: 'Your journey starts here.',
       }),
     ).toBeVisible();
+    await expect(start.locator('h2 em')).toHaveText('starts here.');
     await expect(start.locator('ol > li')).toHaveCount(3);
     await expect(
       start.getByRole('heading', {
         level: 3,
-        name: 'Create an account or sign in',
+        name: 'Get connected.',
       }),
     ).toBeVisible();
 
-    // The retired chapters and preview machinery must not render.
+    // The retired chapters and preview machinery must not render; the one
+    // finale orb remains decorative and has no voice-state controls.
     for (const removed of [
-      '[data-orb-section]',
       '.landing-orb-stage',
       '[data-scene]',
       '[id^="scene-"]',
       'a[href^="#scene-"]',
       '.landing-wave',
-      'canvas',
     ]) {
       await expect(page.locator(removed), removed).toHaveCount(0);
     }
+    const finaleOrb = page.locator('[data-orb-section="closing"]');
+    await expect(finaleOrb).toHaveCount(1);
+    await expect(finaleOrb).toHaveAttribute('data-orb-voice-state', 'speaking');
+    await expect(finaleOrb.locator('.landing-fallback')).toHaveCount(1);
+    await expect(page.locator('[data-orb-section] button')).toHaveCount(0);
     await expect(page.getByText('Illustrative preview')).toHaveCount(0);
     await expect(page.getByText('Pratinjau ilustratif')).toHaveCount(0);
+  });
+
+  test('composes the three-step journey and the closing finale inside #start', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    const start = landingSection(page, 'start');
+    await expect(
+      start.getByRole('heading', { level: 2, name: EN_START }),
+    ).toBeVisible();
+    await expect(start.locator('h2 em')).toHaveText('starts here.');
+
+    const steps = start.locator('ol > li');
+    await expect(steps).toHaveCount(3);
+    for (const [index, title] of EN_STEPS.entries()) {
+      const step = steps.nth(index);
+      await expect(
+        step.getByRole('heading', { level: 3, name: title, exact: true }),
+      ).toBeVisible();
+      const numeral = step.locator('.landing-journey__number');
+      await expect(numeral).toHaveText(`0${index + 1}`);
+      await expect(numeral).toHaveAttribute('aria-hidden', 'true');
+    }
+
+    // Decorative artwork: no accessible name and no raster/runtime semantics.
+    const journeyArt = start.locator(
+      'img[src$="/assets/images/book-mic-illustration.webp"]',
+    );
+    await expect(journeyArt).toHaveCount(1);
+    await expect(journeyArt).toHaveAttribute('alt', '');
+    await expect(journeyArt).toHaveAttribute('aria-hidden', 'true');
+    await expect(journeyArt).toHaveAttribute('width', '632');
+    await expect(journeyArt).toHaveAttribute('height', '632');
+    await expect(journeyArt).toHaveAttribute('loading', 'lazy');
+
+    const finale = start.locator('[data-landing-finale]');
+    await expect(finale).toHaveCount(1);
+    await expect(finale.getByRole('heading', { level: 3 })).toHaveText(
+      'Make your voice heard.',
+    );
+    await expect(finale.locator('h3 em')).toHaveText('heard.');
+
+    const orb = finale.locator('[data-orb-section="closing"]');
+    await expect(orb).toHaveCount(1);
+    await expect(orb).toHaveAttribute('data-orb-voice-state', 'speaking');
+    await expect(orb).toHaveAttribute('aria-hidden', 'true');
+    await expect(orb.locator('.landing-fallback')).toHaveCount(1);
+    expect(await orb.getAttribute('aria-label')).toBeNull();
+    await expect(finale.locator('[role="img"]')).toHaveCount(0);
+    await expect(finale.locator('[aria-live]')).toHaveCount(0);
+    await expect(finale.getByRole('button')).toHaveCount(0);
+    await expect(finale.locator('audio, [aria-pressed]')).toHaveCount(0);
+
+    // Anonymous state: both public CTAs plus the approved privacy note.
+    await expect(
+      finale.getByRole('link', { name: 'Register as Student', exact: true }),
+    ).toHaveAttribute('href', /\/register/);
+    await expect(
+      finale.getByRole('link', { name: 'Sign in', exact: true }),
+    ).toHaveAttribute('href', /\/login/);
+    await expect(finale).toContainText(
+      'never kept as a permanent voice recording',
+    );
+
+    // The finale follows the steps inside the same night section.
+    const lastStep = await steps.last().boundingBox();
+    const panel = await finale.boundingBox();
+    expect(lastStep, 'last step geometry').not.toBeNull();
+    expect(panel, 'finale geometry').not.toBeNull();
+    if (lastStep && panel) {
+      expect(panel.y).toBeGreaterThan(lastStep.y);
+    }
+
+    // 320px keeps the journey and finale inside the viewport.
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/');
+    const fitsViewport = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(fitsViewport, 'no horizontal overflow at 320px').toBe(true);
+
+    const mobilePanel = await landingSection(page, 'start')
+      .locator('[data-landing-finale]')
+      .boundingBox();
+    expect(mobilePanel, 'mobile finale geometry').not.toBeNull();
+    if (mobilePanel) {
+      expect(mobilePanel.x).toBeGreaterThanOrEqual(-0.5);
+      expect(mobilePanel.x + mobilePanel.width).toBeLessThanOrEqual(320.5);
+    }
+  });
+
+  test('mounts the decorative finale orb near the viewport and pauses it offscreen', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    const orb = page.locator('[data-orb-section="closing"]');
+    await expect(orb).toHaveCount(1);
+    await expect(orb).toHaveAttribute('data-orb-voice-state', 'speaking');
+    await expect(orb).toHaveAttribute('aria-hidden', 'true');
+    await expect(orb).toHaveAttribute('data-orb-interactive', 'true');
+
+    await orb.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => orb.getAttribute('data-orb-webgl'), { timeout: 15_000 })
+      .toMatch(/ready|fallback/);
+    await expect(orb).toHaveAttribute('data-orb-paused', 'false');
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect
+      .poll(() => orb.getAttribute('data-orb-paused'), { timeout: 5_000 })
+      .toBe('true');
+
+    await expect(page.locator('[data-orb-section] button')).toHaveCount(0);
+  });
+
+  test('keeps the hero light and activities, start and footer one continuous night', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    const hero = await effectiveBackground(landingSection(page, 'hero'));
+    expectColorClose(hero, PAPER, 'hero canvas');
+    expect(relativeLuminance(hero)).toBeGreaterThan(0.8);
+
+    const activities = await effectiveBackground(
+      landingSection(page, 'activities'),
+    );
+    const start = await effectiveBackground(landingSection(page, 'start'));
+    const footer = await effectiveBackground(page.locator('footer'));
+
+    for (const [label, color] of [
+      ['activities', activities],
+      ['start', start],
+      ['footer', footer],
+    ] as const) {
+      expect(
+        relativeLuminance(color),
+        `${label} must sit on a dark night canvas`,
+      ).toBeLessThan(0.05);
+    }
+
+    // One continuous environment: the three surfaces share the same base.
+    expect(activities).toEqual(start);
+    expect(activities).toEqual(footer);
+    expect(activities).not.toEqual(hero);
+  });
+
+  test('adapts the sticky header polarity and keeps its text readable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    const header = page.locator('header.landing-header');
+    await expect(header).toHaveAttribute('data-polarity', 'light');
+    await expect(header).toHaveCSS('position', 'sticky');
+    await waitForHeaderTone(header, 'light');
+
+    const sectionLink = header.locator('a[href="#activities"]').first();
+    const brandWordmark = header.getByText('i-serve', { exact: true }).first();
+    expect(await textContrast(sectionLink)).toBeGreaterThanOrEqual(4.5);
+    expect(await textContrast(brandWordmark)).toBeGreaterThanOrEqual(4.5);
+
+    // An in-page anchor from the top must flip the header to night.
+    await header.locator('a[href="#start"]').first().click();
+    await expect(page).toHaveURL(/#start$/);
+    await expect(header).toHaveAttribute('data-polarity', 'night');
+    await waitForHeaderTone(header, 'night');
+    expect(await textContrast(sectionLink)).toBeGreaterThanOrEqual(4.5);
+    expect(await textContrast(brandWordmark)).toBeGreaterThanOrEqual(4.5);
+
+    // Returning to the hero restores the light polarity.
+    await page.evaluate(() => window.scrollTo({ top: 0 }));
+    await expect(header).toHaveAttribute('data-polarity', 'light');
+    await waitForHeaderTone(header, 'light');
+  });
+
+  test('renders three dark tinted activity cards with readable titles and descriptions', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    const section = landingSection(page, 'activities');
+    const sectionBackground = await effectiveBackground(section);
+    const cards = section.locator('.landing-activity-card');
+    await expect(cards).toHaveCount(3);
+
+    const backgrounds: Rgb[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const card = cards.nth(index);
+      const title = card.getByRole('heading', { level: 3 });
+      await expect(title).toBeVisible();
+
+      const background = await effectiveBackground(card);
+      expect(relativeLuminance(background)).toBeLessThan(0.05);
+      expect(background).not.toEqual({ r: 255, g: 255, b: 255 });
+      expect(
+        new Set([background.r, background.g, background.b]).size,
+        'tinted, not neutral grey',
+      ).toBeGreaterThan(1);
+      expect(background).not.toEqual(sectionBackground);
+
+      expect(await textContrast(title)).toBeGreaterThanOrEqual(4.5);
+      const description = card.locator('p').first();
+      await expect(description).toBeVisible();
+      expect(await textContrast(description)).toBeGreaterThanOrEqual(4.5);
+
+      backgrounds.push(background);
+    }
+
+    expect(backgrounds[0]).not.toEqual(backgrounds[1]);
+    expect(backgrounds[1]).not.toEqual(backgrounds[2]);
+    expect(backgrounds[0]).not.toEqual(backgrounds[2]);
   });
 
   test('offers Student registration and a shared sign-in destination', async ({
@@ -136,6 +539,24 @@ test.describe('public landing and infrastructure health', () => {
     await expect(page).toHaveURL(/locale=id/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
     await expect(page.locator('[lang="id"]').first()).toBeVisible();
+    await expect(
+      landingSection(page, 'activities').getByRole('heading', {
+        level: 2,
+        name: ID_ACTIVITIES,
+      }),
+    ).toBeVisible();
+    await expect(
+      landingSection(page, 'activities').locator('h2 em'),
+    ).toHaveText('Dipahami.');
+    await expect(
+      landingSection(page, 'start').getByRole('heading', {
+        level: 2,
+        name: 'Perjalanan Anda dimulai di sini.',
+      }),
+    ).toBeVisible();
+    await expect(
+      landingSection(page, 'start').locator('[data-landing-finale] h3 em'),
+    ).toHaveText('didengar.');
 
     const main = page.getByRole('main');
     await expect(
@@ -263,9 +684,18 @@ test.describe('public landing and infrastructure health', () => {
     await expect(landingSection(page, 'start').locator('ol > li')).toHaveCount(
       3,
     );
+    await expect(
+      landingSection(page, 'start').locator(
+        'img[src$="/assets/images/book-mic-illustration.webp"]',
+      ),
+    ).toBeVisible();
+    const reducedOrb = landingSection(page, 'start').locator(
+      '[data-orb-section="closing"]',
+    );
+    await expect(reducedOrb).toBeVisible();
+    await expect(reducedOrb).toHaveAttribute('data-orb-webgl', 'fallback');
 
     await expect(page.locator('canvas')).toHaveCount(0);
-    await expect(page.locator('[data-orb-section]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -294,6 +724,14 @@ test.describe('public landing and infrastructure health', () => {
     ).toBeGreaterThanOrEqual(1);
     await expect(
       main.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
+
+    const finale = landingSection(page, 'start').locator(
+      '[data-landing-finale]',
+    );
+    await expect(finale.locator('a[href^="/app"]')).toHaveCount(1);
+    await expect(
+      finale.locator('a[href^="/register"], a[href^="/login"]'),
     ).toHaveCount(0);
   });
 
@@ -330,6 +768,15 @@ test.describe('public landing and infrastructure health', () => {
     await expect(heroDashboard).toBeVisible();
     await expect(
       hero.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
+
+    const finale = landingSection(page, 'start').locator(
+      '[data-landing-finale]',
+    );
+    await expect(finale.locator('a[href^="/admin"]')).toHaveCount(1);
+    await expect(finale.locator('a[href^="/admin"]')).toBeVisible();
+    await expect(
+      finale.locator('a[href^="/register"], a[href^="/login"]'),
     ).toHaveCount(0);
   });
 

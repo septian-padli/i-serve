@@ -36,7 +36,27 @@ export function LandingHeader({
   enHref,
 }: LandingHeaderProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [polarity, setPolarity] = React.useState<'light' | 'night'>('light');
   const closeMenu = () => setMenuOpen(false);
+
+  React.useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+
+    const hero = document.getElementById('hero');
+    if (!hero) return;
+
+    // A restored scroll position or an anchor landing must start correctly.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first-frame sync to an external scroll position before the observer callback.
+    setPolarity(hero.getBoundingClientRect().bottom <= 64 ? 'night' : 'light');
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setPolarity(entry.isIntersecting ? 'light' : 'night'),
+      { rootMargin: '-64px 0px 0px 0px', threshold: 0 },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
   const pathname = locale === 'id' ? '/?locale=id' : '/';
   const localeHrefBuilder = (next: UiLocale) =>
     next === 'id' ? idHref : enHref;
@@ -59,14 +79,14 @@ export function LandingHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="landing-wrap landing-wrap--wide flex h-16 items-center justify-between gap-3">
+      <header className="landing-header" data-polarity={polarity}>
+        <span aria-hidden="true" className="landing-header__ambient" />
+        <div className="landing-header__inner landing-wrap landing-wrap--wide flex h-16 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-7">
             <BrandMark
               href={pathname}
               codename={uiCopy.brand.codename}
               subtitle={uiCopy.brand.moduleName}
-              className="text-[var(--ink)]"
             />
             <ResponsiveNav
               variant="horizontal"
@@ -74,7 +94,7 @@ export function LandingHeader({
               pathname={pathname}
               locale={locale}
               ariaLabel={copy.nav.pageSectionsLabel}
-              className="hidden items-center gap-4 md:hidden lg:flex"
+              className="landing-header__sections hidden items-center gap-4 md:hidden lg:flex"
             />
           </div>
 
@@ -133,7 +153,6 @@ export function LandingHeader({
             href={pathname}
             codename={uiCopy.brand.codename}
             subtitle={uiCopy.brand.moduleName}
-            className="text-[var(--ink)]"
           />
         }
         side="top"
