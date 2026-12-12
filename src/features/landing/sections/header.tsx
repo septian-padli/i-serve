@@ -18,50 +18,83 @@ export interface LandingHeaderProps {
   copy: LandingCopy;
   uiCopy: UiDictionary;
   locale: UiLocale;
-  sceneNavItems: readonly NavItemConfig[];
-  scenePathname: string;
   loginHref: string;
   registerHref: string;
   dashboardHref?: string | null;
   idHref: string;
   enHref: string;
-  onLocaleChange: (nextLocale: UiLocale) => void;
 }
 
 export function LandingHeader({
   copy,
   uiCopy,
   locale,
-  sceneNavItems,
-  scenePathname,
   loginHref,
   registerHref,
   dashboardHref = null,
   idHref,
   enHref,
-  onLocaleChange,
 }: LandingHeaderProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [polarity, setPolarity] = React.useState<'light' | 'night'>('light');
   const closeMenu = () => setMenuOpen(false);
+
+  React.useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+
+    const hero = document.getElementById('hero');
+    if (!hero) return;
+
+    // A restored scroll position or an anchor landing must start correctly.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first-frame sync to an external scroll position before the observer callback.
+    setPolarity(hero.getBoundingClientRect().bottom <= 64 ? 'night' : 'light');
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setPolarity(entry.isIntersecting ? 'light' : 'night'),
+      { rootMargin: '-64px 0px 0px 0px', threshold: 0 },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
+  const pathname = locale === 'id' ? '/?locale=id' : '/';
+  const localeHrefBuilder = (next: UiLocale) =>
+    next === 'id' ? idHref : enHref;
+  const sectionNavItems: readonly NavItemConfig[] = [
+    {
+      id: 'activities',
+      label: copy.nav.links.activities,
+      href: '#activities',
+      icon: 'mic',
+      matchExact: true,
+    },
+    {
+      id: 'start',
+      label: copy.nav.links.start,
+      href: '#start',
+      icon: 'route',
+      matchExact: true,
+    },
+  ];
 
   return (
     <>
-      <header className="landing-header">
-        <div className="landing-wrap landing-wrap--wide flex h-[4.25rem] items-center justify-between gap-3">
+      <header className="landing-header" data-polarity={polarity}>
+        <span aria-hidden="true" className="landing-header__ambient" />
+        <div className="landing-header__inner landing-wrap landing-wrap--wide flex h-16 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-7">
             <BrandMark
-              href={locale === 'id' ? '/?locale=id' : '/'}
+              href={pathname}
               codename={uiCopy.brand.codename}
               subtitle={uiCopy.brand.moduleName}
-              className="text-[var(--ink)]"
             />
             <ResponsiveNav
               variant="horizontal"
-              items={sceneNavItems}
-              pathname={scenePathname}
+              items={sectionNavItems}
+              pathname={pathname}
               locale={locale}
               ariaLabel={copy.nav.pageSectionsLabel}
-              className="hidden items-center gap-4 md:hidden lg:flex"
+              className="landing-header__sections hidden items-center gap-4 md:hidden lg:flex"
             />
           </div>
 
@@ -71,9 +104,9 @@ export function LandingHeader({
           >
             <div className="hidden lg:block">
               <LanguageSwitcher
-                variant="dropdown"
+                variant="segmented"
                 locale={locale}
-                onLocaleChange={onLocaleChange}
+                localeHrefBuilder={localeHrefBuilder}
               />
             </div>
             {dashboardHref ? (
@@ -117,27 +150,29 @@ export function LandingHeader({
         closeLabel={copy.nav.menuCloseLabel}
         headerSlot={
           <BrandMark
-            href={locale === 'id' ? '/?locale=id' : '/'}
+            href={pathname}
             codename={uiCopy.brand.codename}
             subtitle={uiCopy.brand.moduleName}
-            className="text-[var(--ink)]"
           />
         }
         side="top"
         className="landing-sheet"
       >
-        <ResponsiveNav
-          variant="drawer"
-          items={sceneNavItems}
-          pathname={scenePathname}
-          locale={locale}
-          onNavigate={closeMenu}
-          className="gap-0.5"
-        />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
-          <LanguageSwitcher
+        <nav aria-label={copy.nav.pageSectionsLabel}>
+          <ResponsiveNav
+            variant="drawer"
+            items={sectionNavItems}
+            pathname={pathname}
             locale={locale}
-            localeHrefBuilder={(next) => (next === 'id' ? idHref : enHref)}
+            onNavigate={closeMenu}
+            className="gap-0.5"
+          />
+        </nav>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <LanguageSwitcher
+            variant="segmented"
+            locale={locale}
+            localeHrefBuilder={localeHrefBuilder}
           />
           {dashboardHref ? (
             <Button asChild variant="default" size="sm">

@@ -29,12 +29,12 @@ browser gate remain OPEN.
   `requestPasswordReset` / `resetPassword` clients and record generic responses,
   the per-address cooldown, native per-path limits, the 30-minute single-use
   token, session revocation and the no-secrets-in-logs rule.
-- `docs/DECISIONS.md`: `ADR-052` records the lifecycle decision and its
+- `docs/DECISIONS.md`: `ADR-053` records the lifecycle decision and its
   limitations. `docs/REQUIREMENTS.md` adds the `FR-106` traceability paragraph.
   `docs/ARCHITECTURE.md` §6 and `docs/TEST_STRATEGY.md` §4 describe the
   implemented foundation and the recovery test matrix.
 
-## 2. Key technical decisions (ADR-052)
+## 2. Key technical decisions (ADR-053)
 
 1. Native Better Auth endpoints rather than custom routes or a second auth path.
 2. Generic recovery responses for known and unknown addresses, plus a bounded,

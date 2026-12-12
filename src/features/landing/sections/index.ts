@@ -1,10 +1,6 @@
 export { LandingHeader } from './header';
 export { HeroSection } from './hero';
-export { EnterSection } from './enter';
-export { ConversationSection } from './conversation';
-export { ActivitySection } from './activity';
-export { VocabSection } from './vocab';
-export { JourneySection } from './journey';
-export { RolesSection } from './roles';
-export { ClosingSection } from './closing';
+export { ActivitiesSection } from './activities';
+export { StartSection } from './start';
+export { ClosingCta } from './closing-cta';
 export { LandingFooter } from './footer';

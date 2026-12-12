@@ -73,7 +73,7 @@ Use deterministic synthetic question pools to test eligibility and uniqueness: f
 - **Email transport:** SMTP success, rejection and timeout are exercised with a test `Mailer`. Live Brevo delivery is not part of the automated suite and remains unverified (`feature/lecturer-invitations/post-execution.md` §4–5).
 - **Contract gates:** `bun run contracts:verify` covers the invitation paths, canonical schemas, fixtures, runtime DTO parity, generated types and FR-104 requirement traceability; keep `verification/traceability.yaml` and the generated bundle/types in sync.
 
-### Password Recovery (FR-106, ADR-052)
+### Password Recovery (FR-106, ADR-053)
 
 | Concern          | Required coverage                                                                                                                                                                                                          |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,7 +87,7 @@ Use deterministic synthetic question pools to test eligibility and uniqueness: f
 | Delivery failure | A rejecting or timing-out `Mailer` leaves the public response generic, sends nothing and logs only the user ID; no password, token, reset URL or email body appears in logs.                                               |
 | Email content    | Bilingual English-first/Indonesian-second template; user and URL values are HTML-escaped; no remote images or resources; the link is same-origin with no redirect parameter.                                               |
 | Browser E2E      | Forgot-password confirmation, invalid and missing token states, and a full reset using a directly inserted verification row. Run by the release/browser gate, not by this change.                                          |
-### Email Verification (FR-102, FR-106, ADR-053)
+### Email Verification (FR-102, FR-106, ADR-054)
 
 Planned minimum coverage. Execution evidence is recorded in `feature/auth-email-verification/post-execution.md`; rows not yet run are marked pending there rather than treated as passed.
 
@@ -172,7 +172,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Maintain a concise regression checklist for affected modules and shared auth, publication, session/assessment, results and privacy flows. Expand scope when shared contracts or release changes justify it; no mandatory full manual sweep for every routine edit.
 - Shared component changes (`src/components/ui`, `patterns`, `layout`) require variant coverage for the touched primitives: default and alternative variants, sizes, shape axis, `asChild`/link semantics, loading/disabled, semantic and activity badges, form states, card/panel variants, heading hierarchy, keyboard/focus visibility, and dialog/sheet focus management. Update tests that pin changed contracts; never weaken semantic assertions.
 - Visual verification uses the browser on the real rendered app: landing and Student Dashboard at desktop, tablet and mobile in English and Indonesian after shared-foundation changes. Compare against retained before screenshots and check radius, typography, colour hierarchy, padding, borders, elevation, iconography, interaction states, activity identity and responsive behaviour. Static source review is not visual evidence.
-- Bundle-boundary checks cover shared primitives: no landing-only motion/WebGL module may reach authenticated route chunks. Run the production build and inspect client chunks when primitives or shells change.
+- Bundle-boundary checks cover shared primitives: no heavy motion/WebGL module may reach authenticated route chunks; the compact landing mounts none (ADR-049). Run the production build and inspect client chunks when primitives or shells change.
 
 ## 9. Verification and Delivery Gates
 
@@ -207,7 +207,7 @@ Each gate has a distinct owner and scope. Evidence from an earlier gate does not
 - Do not release with unresolved critical security, data-integrity or assessment-correctness issues. Record lower-risk deferrals with impact and explicit approval.
 - Deployment rollback and restore procedures belong to DEPLOYMENT.md. No arbitrary coverage target, SLA, response-time or defect-count threshold is established here.
 
-Landing-specific evidence: `e2e/bundle-boundary.spec.ts` keeps landing motion/shader markers out of Student and Lecturer chunks and verifies the shared display font is requested only where the display role is used. `e2e/landing.spec.ts` covers EN/ID copy, keyboard previews, motion pause, reverse-scroll environment restoration, reduced-motion/WebGL fallback and reflow. Visual acceptance remains human-reviewed evidence. Landing performance is a pass criterion per NFR-008: Lighthouse mobile (production build) reports Performance, Accessibility, Best Practices and SEO each > 90, with > 95 as the target; attach the report, version and date to verification evidence.
+Landing-specific evidence: `e2e/bundle-boundary.spec.ts` confirms no landing motion/shader markers reach Student or Lecturer chunks and verifies the shared display font is requested only where the display role is used. `e2e/landing.spec.ts` covers the three landing sections, EN/ID copy, header/footer anchors, public CTAs, the CSS-only entrance with its reduced-motion equivalent and reflow; keyboard previews, motion pause, reverse-scroll environment restoration and WebGL fallback are no longer applicable (ADR-049). Visual acceptance remains human-reviewed evidence. Landing performance is a pass criterion per NFR-008: Lighthouse mobile (production build) reports Performance, Accessibility, Best Practices and SEO each > 90, with > 95 as the target; attach the report, version and date to verification evidence.
 
 ## 10. PoC, Compatibility and Academic Gates
 

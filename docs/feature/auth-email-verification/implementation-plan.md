@@ -2,7 +2,7 @@
 
 > Version: 1.0 | Baseline: 2026-12-13 | Branch: `feature/auth-email-verification` (from `dev`) | Codename: `i-serve`
 
-> References: [REQUIREMENTS.md](../../REQUIREMENTS.md) (`FR-102`, `FR-106`, `O-09`), [DECISIONS.md](../../DECISIONS.md) (`ADR-047`, `ADR-050`, `ADR-053`), [ARCHITECTURE.md](../../ARCHITECTURE.md) §6, [DATABASE.md](../../DATABASE.md) (`users`, `verifications`), [TEST_STRATEGY.md](../../TEST_STRATEGY.md) §4, [contracts/auth-managed.yaml](../../contracts/auth-managed.yaml)
+> References: [REQUIREMENTS.md](../../REQUIREMENTS.md) (`FR-102`, `FR-106`, `O-09`), [DECISIONS.md](../../DECISIONS.md) (`ADR-047`, `ADR-050`, `ADR-054`), [ARCHITECTURE.md](../../ARCHITECTURE.md) §6, [DATABASE.md](../../DATABASE.md) (`users`, `verifications`), [TEST_STRATEGY.md](../../TEST_STRATEGY.md) §4, [contracts/auth-managed.yaml](../../contracts/auth-managed.yaml)
 
 ## 1. Goal & Scope
 
@@ -37,7 +37,7 @@ Out of scope: Google OAuth, account linking, password recovery, email-address ch
 | Delivery | `src/features/email-verification/mailer.ts`, `src/features/email-verification/email-template.ts`; shared `Mailer`/Brevo SMTP transport from `ADR-047`. |
 | UI | `src/app/(public)/verify-email/page.tsx`, `src/features/application/auth-page.tsx`, `src/features/auth-ui/verify-email-panel.tsx`, `check-email-panel.tsx`, `verification-required-panel.tsx`, `resend-verification.tsx`, `auth-copy.ts`. |
 | Provisioning | `src/features/identity/lecturer-bootstrap.ts`, `scripts/database/seed-accounts.ts`: verified invitations/operator identities. |
-| Contracts and docs | `docs/contracts/auth-managed.yaml` rows, `DECISIONS.md` `ADR-053`, requirements/architecture/database/test strategy notes, this feature record. |
+| Contracts and docs | `docs/contracts/auth-managed.yaml` rows, `DECISIONS.md` `ADR-054`, requirements/architecture/database/test strategy notes, this feature record. |
 | Verification | Auth unit/integration suites, browser E2E for registration and confirmation, contract verification, typecheck/lint and Prettier on changed managed files. |
 
 ## 4. Architecture Decisions

@@ -23,7 +23,6 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
-process.env.DATABASE_URL = testUrl;
 
 type AuthModule = typeof import('../../src/infrastructure/auth');
 type SchemaModule = typeof import('../../src/infrastructure/database/schema');
@@ -206,6 +205,9 @@ function countingJsonStream(email: string) {
 }
 
 beforeAll(async () => {
+  // Mutate only at run time: module evaluation is shared with sibling files,
+  // which compare DATABASE_URL against TEST_DATABASE_URL for isolation.
+  process.env.DATABASE_URL = testUrl;
   setupSql = new SQL(testUrl, { max: 2 });
   await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -231,7 +233,10 @@ afterAll(async () => {
     try {
       await setupSql.close();
     } finally {
-      process.env.DATABASE_URL = originalDevUrl;
+      // Other test files in the same Bun process still compare DATABASE_URL
+      // against TEST_DATABASE_URL for isolation; hand the dev URL back.
+      if (originalDevUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = originalDevUrl;
     }
   }
 });

@@ -42,7 +42,7 @@
 
 **Documentation**
 
-- `docs/DECISIONS.md`: `ADR-053` records transport, token, confirmation page, boundary, resend limits, legacy handling and production prerequisites.
+- `docs/DECISIONS.md`: `ADR-054` records transport, token, confirmation page, boundary, resend limits, legacy handling and production prerequisites.
 - `docs/REQUIREMENTS.md`: FR-102/FR-106 traceability notes and an updated `O-09` entry; `O-09` stays `OPEN` for account linking, status transitions and locale.
 - `docs/ARCHITECTURE.md` §6: verification flow, allowlist additions and access boundary.
 - `docs/DATABASE.md`: no-table/no-migration note; reset/recovery keeps `verifications`.
@@ -50,7 +50,7 @@
 
 ## 2. Key Technical Decisions
 
-`ADR-053` records the operative choices: Brevo SMTP through the shared `Mailer`; a 24-hour signed JWT with no stored row and idempotent replay; a client-driven confirmation page; no session on verification (`autoSignInAfterVerification: false`); server-side `EMAIL_NOT_VERIFIED` enforcement with only the `/api/v1/me` shell exempt; a 60-second per-process resend cooldown plus the native 5-per-minute path limit; legacy accounts verify through resend; invited and operator-provisioned Lecturers stay verified; and remaining production prerequisites (SPF/DKIM/DMARC, credential rotation, shared limiter).
+`ADR-054` records the operative choices: Brevo SMTP through the shared `Mailer`; a 24-hour signed JWT with no stored row and idempotent replay; a client-driven confirmation page; no session on verification (`autoSignInAfterVerification: false`); server-side `EMAIL_NOT_VERIFIED` enforcement with only the `/api/v1/me` shell exempt; a 60-second per-process resend cooldown plus the native 5-per-minute path limit; legacy accounts verify through resend; invited and operator-provisioned Lecturers stay verified; and remaining production prerequisites (SPF/DKIM/DMARC, credential rotation, shared limiter).
 
 ## 3. Verification Evidence
 

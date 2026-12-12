@@ -31,10 +31,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await closeAuth();
-  await sql.close();
   if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = originalDatabaseUrl;
+  await closeAuth();
+  await sql.close();
 });
 
 test('local seed creates usable role accounts and preserves existing credentials and status on rerun', async () => {

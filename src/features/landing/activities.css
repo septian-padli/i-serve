@@ -1,0 +1,379 @@
+/*
+ * Learning Activities — editorial composition.
+ * Every selector is scoped under .landing-activities or .landing-activity-card.
+ * Shared night typography, kicker, section rhythm and card tint come from
+ * landing.css; this file owns only the interior composition.
+ */
+
+/* ---------- Asymmetric heading block ---------- */
+
+.landing-activities .landing-activities__inner {
+  position: relative;
+}
+
+.landing-activities .landing-activities__intro {
+  display: grid;
+  gap: 1.1rem;
+  margin-bottom: clamp(1.5rem, 2vw, 2rem);
+}
+
+.landing-activities .landing-activities__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.landing-activities .landing-activities__title {
+  margin: 0;
+  max-width: 16ch;
+  text-wrap: balance;
+}
+
+.landing-activities .landing-activities__description {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--night-muted);
+  font-size: 0.92rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+@media (min-width: 1024px) {
+  .landing-activities .landing-activities__intro {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.72fr);
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: end;
+  }
+
+  .landing-activities .landing-activities__description {
+    max-width: 30ch;
+    border-top: 1px solid var(--night-line);
+    padding-top: 0.9rem;
+    padding-bottom: 0.4rem;
+  }
+}
+
+/* ---------- Grid and its single orbital hairline ---------- */
+
+.landing-activities .landing-activities__cards {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+.landing-activities .landing-activities__cards::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -7rem;
+  left: 50%;
+  width: min(52rem, 120vw);
+  height: min(52rem, 120vw);
+  transform: translateX(-32%);
+  border: 1px solid color-mix(in srgb, var(--night-fuchsia) 26%, transparent);
+  border-radius: 50%;
+  -webkit-mask-image: linear-gradient(
+    200deg,
+    transparent 12%,
+    #000 44%,
+    #000 62%,
+    transparent 88%
+  );
+  mask-image: linear-gradient(
+    200deg,
+    transparent 12%,
+    #000 44%,
+    #000 62%,
+    transparent 88%
+  );
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---------- Card interior ---------- */
+
+.landing-activities .landing-activity-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.35rem;
+  min-width: 0;
+  padding: 1.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+}
+
+.landing-activity-card .landing-activity-card__ordinal {
+  position: absolute;
+  z-index: 0;
+  top: 46%;
+  right: 1.1rem;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: clamp(3.2rem, 8vw, 5.4rem);
+  font-variation-settings:
+    'SOFT' 55,
+    'WONK' 1,
+    'opsz' 120;
+  font-weight: 480;
+  line-height: 1;
+  letter-spacing: -0.07em;
+  color: var(--activity-tint);
+  opacity: 0.16;
+  pointer-events: none;
+  user-select: none;
+}
+
+.landing-activity-card .landing-activity-card__head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.landing-activity-card .landing-activity-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--activity-tint) 40%, transparent);
+  border-radius: 0.8rem;
+  background-color: color-mix(in srgb, var(--activity-tint) 20%, transparent);
+  color: color-mix(in srgb, var(--activity-tint) 88%, var(--night-ink));
+}
+
+.landing-activity-card .landing-activity-card__glyph {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.landing-activity-card .landing-activity-card__badge {
+  letter-spacing: 0.04em;
+}
+
+.landing-activity-card .landing-activity-card__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-self: end;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.landing-activity-card .landing-activity-card__title {
+  margin: 0;
+  color: var(--night-ink);
+  font-size: 1.05rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.landing-activity-card .landing-activity-card__description {
+  margin: 0;
+  color: var(--night-muted);
+  font-size: 0.87rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.landing-activity-card .landing-activity-card__rule {
+  position: relative;
+  z-index: 1;
+  display: block;
+  align-self: end;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--activity-tint),
+    color-mix(in srgb, var(--activity-tint) 30%, transparent) 62%,
+    transparent
+  );
+  opacity: 0.85;
+}
+
+/* Large lead card: bigger icon, Fraunces title, strongest numeral. */
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child {
+  min-height: 13.5rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child
+  .landing-activity-card__ordinal {
+  opacity: 0.26;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child
+  .landing-activity-card__icon {
+  width: 3rem;
+  height: 3rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child
+  .landing-activity-card__glyph {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child
+  .landing-activity-card__title {
+  font-family: var(--font-display);
+  font-variation-settings:
+    'SOFT' 55,
+    'WONK' 1,
+    'opsz' 120;
+  font-size: 1.55rem;
+  font-weight: 480;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:first-child
+  .landing-activity-card__description {
+  max-width: 32ch;
+  font-size: 0.92rem;
+}
+
+/* Middle card: stacked head gives a different internal rhythm. */
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:nth-child(2)
+  .landing-activity-card__head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+/* Compact closing card. */
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:last-child
+  .landing-activity-card__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:last-child
+  .landing-activity-card__glyph {
+  width: 1rem;
+  height: 1rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:last-child
+  .landing-activity-card__title {
+  font-size: 0.98rem;
+}
+
+.landing-activities
+  .landing-activities__cards
+  > .landing-activity-card:last-child
+  .landing-activity-card__ordinal {
+  font-size: clamp(2.8rem, 7vw, 4.4rem);
+}
+
+/* ---------- 768: two columns, third full width ---------- */
+
+@media (min-width: 768px) {
+  .landing-activities .landing-activity-card {
+    padding: 1.4rem;
+  }
+
+  .landing-activity-card .landing-activity-card__ordinal {
+    font-size: clamp(4.5rem, 9vw, 6.5rem);
+  }
+
+  .landing-activities .landing-activities__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:last-child {
+    grid-column: 1 / -1;
+    min-height: 11rem;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:last-child
+    .landing-activity-card__body {
+    max-width: 46ch;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:last-child
+    .landing-activity-card__head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+}
+
+/* ---------- 1280+: 12-column editorial composition ---------- */
+
+@media (min-width: 1280px) {
+  .landing-activities .landing-activities__cards {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: clamp(1rem, 1.5vw, 1.35rem);
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:first-child {
+    grid-column: 1 / span 5;
+    min-height: 15.5rem;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:nth-child(2) {
+    grid-column: 6 / span 4;
+    min-height: 14rem;
+    margin-top: 1.75rem;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:last-child {
+    grid-column: 10 / span 3;
+    grid-row: 1;
+    min-height: 13rem;
+    margin-top: 3.5rem;
+  }
+
+  .landing-activities
+    .landing-activities__cards
+    > .landing-activity-card:last-child
+    .landing-activity-card__body {
+    max-width: none;
+  }
+}
+
+/* No motion is introduced here; the composition is static in every mode. */

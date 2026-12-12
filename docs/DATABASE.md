@@ -298,7 +298,7 @@ Better Auth verification/reset challenges. **Ownership: Better Auth (illustrativ
 
 **Indexes:** identifier; expires_at, per generator.
 
-**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library. Student email verification (`ADR-053`) does not write this table: it uses a 24-hour signed JWT with no stored row. Password reset/recovery tokens keep using `verifications`; verification adds no migration.
+**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library. Student email verification (`ADR-054`) does not write this table: it uses a 24-hour signed JWT with no stored row. Password reset/recovery tokens keep using `verifications`; verification adds no migration.
 
 #### `user_profiles`
 
@@ -2259,7 +2259,7 @@ Core user/account/session/verification contracts are documented in §4 as illust
 
 Local foundation reconciliation: Better Auth **1.7.30**, Drizzle ORM **0.45.4**, and `usePlural: true` produce `app.users`, `app.accounts`, `app.sessions`, and `app.verifications`. Managed physical columns retain library camelCase names (`userId`, `createdAt`, `emailVerified`, etc.), unlike the illustrative snake_case dictionary above. Verification timestamps are non-null in the pinned core. Generated-schema parity is covered by the database tests. Application profile fields remain snake_case; no duplicate auth email/name/password or plugin role store is introduced.
 
-Student email verification (`ADR-053`) adds no table, column or migration. It relies on the library's signed 24-hour JWT and the existing `users.emailVerified` flag. Password reset/recovery remains the consumer of the existing `verifications` table.
+Student email verification (`ADR-054`) adds no table, column or migration. It relies on the library's signed 24-hour JWT and the existing `users.emailVerified` flag. Password reset/recovery remains the consumer of the existing `verifications` table.
 
 ### 10.2 Drizzle and Bun native SQL
 
