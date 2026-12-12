@@ -510,6 +510,14 @@ Record material decisions, their rationale and consequences without duplicating 
 - **References:** [invitation-service.ts](../src/features/invitations/invitation-service.ts), [invitations-service.test.ts](../tests/auth/invitations-service.test.ts), `ADR-047`.
 - **Supersedes / superseded by:** Amends the rate-limit parameter of `ADR-047`; all other ADR-047 clauses, `ADR-050`, `ADR-048` and `ADR-049` are unchanged.
 
+### ADR-048 — Guarded Staging Database Reset (`INTERNAL`)
+
+- **Date / owner:** 2026-12-12; project lead request to add a staging-specific reset command.
+- **Context:** The local `make db-reset` correctly refuses remote and production-mode databases. Staging uses `NODE_ENV=production`, has no configured off-host database backup, and cannot safely receive the fixed local accounts or local Garage banner fixtures.
+- **Decision:** Keep the local reset guard unchanged. Add `make db-reset:staging` as a separate SSH-only operation pinned to host `iserve`, Compose project `iserve-staging`, and database `iserve_staging`. Require typed confirmation, an encrypted and readable pre-reset dump, and interactively supplied first-Lecturer credentials. Reset only the managed schemas, run migrations, seed labeled synthetic content, and health-check the restarted stack. Do not seed local Student accounts or banners.
+- **Rationale / alternatives:** A staging-only command gives an explicit operator path while preserving the stronger local-only defaults and avoiding known local credentials in a shared environment. A manual SQL recipe has weaker target checks and less repeatable recovery evidence.
+- **Consequences:** The encrypted rollback dump remains on the VPS until manually archived and removed; this is not a substitute for encrypted off-host backups or restore testing. The command requires a deployed image containing the staging reset and Lecturer bootstrap scripts. Staging Garage and banner seeding remain deferred.
+- **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging database reset`, [Makefile](../Makefile), [reset-staging.ts](../scripts/database/reset-staging.ts), [db-reset-staging-remote.sh](../deploy/scripts/db-reset-staging-remote.sh).
 ## 3. Open Decisions and Synchronization
 
 Do not promote the following to accepted ADRs until the appropriate decision owner and evidence are available. The detailed academic dependencies remain in Requirements §10.
