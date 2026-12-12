@@ -9,7 +9,6 @@
     "tone": "conversation",
     "action": {
       "kind": "custom",
-      "label": "Read the guide",
       "href": "https://example.test/guide",
       "openInNewTab": true
     },

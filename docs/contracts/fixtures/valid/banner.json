@@ -8,7 +8,6 @@
     "tone": "fuchsia",
     "action": {
       "kind": "route",
-      "label": "Open learning catalog",
       "route": "/app/learning"
     },
     "locales": {

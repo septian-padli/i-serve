@@ -15616,10 +15616,6 @@ components:
         properties:
           kind:
             const: route
-          label:
-            type: string
-            minLength: 1
-            maxLength: 80
           route:
             type: string
             enum:
@@ -15628,17 +15624,12 @@ components:
             - /app/settings
         required:
         - kind
-        - label
         - route
       - type: object
         additionalProperties: false
         properties:
           kind:
             const: custom
-          label:
-            type: string
-            minLength: 1
-            maxLength: 80
           href:
             type: string
             format: uri
@@ -15647,7 +15638,6 @@ components:
             type: boolean
         required:
         - kind
-        - label
         - href
         - openInNewTab
     BannerAdmin:

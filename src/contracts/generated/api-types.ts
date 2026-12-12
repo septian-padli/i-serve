@@ -2951,13 +2951,11 @@ export interface components {
         BannerAction: {
             /** @constant */
             kind: "route";
-            label: string;
             /** @enum {string} */
             route: "/app/learning" | "/app/history" | "/app/settings";
         } | {
             /** @constant */
             kind: "custom";
-            label: string;
             /** Format: uri */
             href: string;
             openInNewTab: boolean;

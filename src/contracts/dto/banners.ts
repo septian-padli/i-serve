@@ -15,7 +15,6 @@ export const bannerRouteSchema = z.enum([
   '/app/settings',
 ]);
 
-const bannerLabelSchema = z.string().min(1).max(80);
 const bannerHrefSchema = uri().refine(
   (value) => /^https?:\/\//.test(value),
   'Banner links must use HTTP or HTTPS',
@@ -24,12 +23,10 @@ const bannerHrefSchema = uri().refine(
 export const bannerActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('route'),
-    label: bannerLabelSchema,
     route: bannerRouteSchema,
   }),
   z.strictObject({
     kind: z.literal('custom'),
-    label: bannerLabelSchema,
     href: bannerHrefSchema,
     openInNewTab: z.boolean(),
   }),

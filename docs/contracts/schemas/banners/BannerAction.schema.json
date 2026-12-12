@@ -7,29 +7,44 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "kind": { "const": "route" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": {
+          "const": "route"
+        },
         "route": {
           "type": "string",
-          "enum": ["/app/learning", "/app/history", "/app/settings"]
+          "enum": [
+            "/app/learning",
+            "/app/history",
+            "/app/settings"
+          ]
         }
       },
-      "required": ["kind", "label", "route"]
+      "required": [
+        "kind",
+        "route"
+      ]
     },
     {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "kind": { "const": "custom" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": {
+          "const": "custom"
+        },
         "href": {
           "type": "string",
           "format": "uri",
           "pattern": "^https?://"
         },
-        "openInNewTab": { "type": "boolean" }
+        "openInNewTab": {
+          "type": "boolean"
+        }
       },
-      "required": ["kind", "label", "href", "openInNewTab"]
+      "required": [
+        "kind",
+        "href",
+        "openInNewTab"
+      ]
     }
   ]
 }
