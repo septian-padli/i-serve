@@ -95,6 +95,14 @@ async function createUser(
   expect(response.status).toBe(200);
   const body = (await response.json()) as { user: { id: string } };
   const userId = body.user.id;
+  // The advertised verification policy requires a verified email before
+  // sign-in. Recovery fixtures represent established accounts, so mark the
+  // address verified instead of going through the verification mailbox.
+  await auth
+    .getAuthDb()
+    .update(schema.users)
+    .set({ emailVerified: true })
+    .where(eq(schema.users.id, userId));
 
   if (role === 'lecturer') {
     await auth
@@ -200,6 +208,7 @@ beforeEach(() => {
   email.setMailer({
     async send(message) {
       if (mailerFailure) throw mailerFailure;
+      if (!message.subject.includes('Reset your i-serve password')) return;
       sent.push(message);
     },
   });

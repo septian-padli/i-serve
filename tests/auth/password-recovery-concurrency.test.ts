@@ -74,6 +74,12 @@ async function createUser(): Promise<{
   });
   expect(response.status).toBe(200);
   const body = (await response.json()) as { user: { id: string } };
+  // Recovery fixtures represent established, verified accounts.
+  await auth
+    .getAuthDb()
+    .update(schema.users)
+    .set({ emailVerified: true })
+    .where(eq(schema.users.id, body.user.id));
   return { id: body.user.id, email: address, password };
 }
 
@@ -132,6 +138,7 @@ beforeEach(() => {
   cooldown.resetAuthCooldowns();
   email.setMailer({
     async send(message) {
+      if (!message.subject.includes('Reset your i-serve password')) return;
       sent.push(message);
     },
   });
