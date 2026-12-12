@@ -6,6 +6,14 @@ set -a
 . ./.env
 set +a
 
+for name in S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_BUCKET GARAGE_RPC_SECRET GARAGE_ADMIN_TOKEN; do
+  eval "value=\${$name:-}"
+  if [ -z "$value" ]; then
+    echo "Missing $name in .env; copy the storage block from .env.example and generate local values." >&2
+    exit 1
+  fi
+done
+
 GARAGE="docker compose exec -T garage-dev /garage -c /etc/garage.toml"
 
 attempt=0
@@ -19,7 +27,8 @@ until $GARAGE status >/dev/null 2>&1; do
 done
 
 NODE_ID=$($GARAGE node id -q | cut -d@ -f1)
-if ! $GARAGE layout show | grep -q "$NODE_ID"; then
+SHORT_NODE_ID=$(printf '%s' "$NODE_ID" | cut -c1-16)
+if ! $GARAGE layout show 2>/dev/null | grep -q "$SHORT_NODE_ID"; then
   $GARAGE layout assign -z dc1 -c 1G "$NODE_ID"
   $GARAGE layout apply --version 1
 fi

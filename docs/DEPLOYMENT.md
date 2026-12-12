@@ -66,17 +66,20 @@ Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootst
 
 ### Local banner seed
 
-Seed the three development banners into a loopback database and the Garage bucket. The command refuses non-loopback targets and requires the S3 driver:
+`make db-reset` now seeds the three development banners automatically after content and accounts, uploads their normalized WebP files to Garage, and exits with a clear error if the local storage settings are missing. It starts `garage-dev` and runs the idempotent bootstrap itself; Docker data volumes are not removed.
 
 ```bash
-docker compose up -d postgres-dev garage-dev
-sh deploy/local/garage-bootstrap.sh
-# set ASSET_STORAGE_DRIVER=s3 in .env
-bun run db:migrate
-bun run db:seed:banners --dev
+make db-reset
 ```
 
-The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists.
+To seed banners without resetting the database, or to start Garage alone:
+
+```bash
+make garage-up        # docker compose up -d garage-dev + bootstrap layout/key/bucket
+make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
+```
+
+The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
 
 ## 5. Operations (baseline)
 

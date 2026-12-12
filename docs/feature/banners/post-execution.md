@@ -47,6 +47,7 @@ Run on 2026-12-12 from `/Users/septianpadli/MyData/SoftwareDev/i-serve-banners`:
 | `bun --bun playwright test`                                              | 76 pass, 0 fail                                                               |
 | Garage S3 smoke (`put`/`verify`/presigned `get`/`delete`)                | PASS                                                                          |
 | Dev seed CLI guard (non-loopback / missing `s3`)                         | PASS (rejects)                                                                |
+| `make db-reset` on a scratch loopback database                | PASS (3 banners, 3 ready assets, 3 Garage objects)                              |
 
 Environment notes:
 
