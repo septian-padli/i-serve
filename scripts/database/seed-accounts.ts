@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { bootstrapFirstLecturer } from '../../src/features/identity/lecturer-bootstrap';
 import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
-import { authSessions, users } from '../../src/infrastructure/database/schema';
+import { users } from '../../src/infrastructure/database/schema';
 import { isLoopbackTarget, parseDatabaseTarget } from './guard';
 
 const LOCAL_ACCOUNTS = [
@@ -37,7 +37,7 @@ export async function seedLocalAccounts() {
     if (existing) {
       await db
         .update(users)
-        .set({ name: account.name })
+        .set({ name: account.name, emailVerified: true })
         .where(eq(users.id, existing.id));
       results.push({ email: account.email, status: 'exists' });
       continue;
@@ -48,7 +48,10 @@ export async function seedLocalAccounts() {
       await bootstrapFirstLecturer(input);
     } else {
       const { user } = await getAuth().api.signUpEmail({ body: input });
-      await db.delete(authSessions).where(eq(authSessions.userId, user.id));
+      await db
+        .update(users)
+        .set({ emailVerified: true, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
     }
     results.push({ email: account.email, status: 'created' });
   }

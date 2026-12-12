@@ -1,4 +1,5 @@
 import { profileSchema } from '../../contracts/dto/profile';
+import { consumeAuthCooldown } from './cooldown';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
@@ -6,13 +7,16 @@ import { problemResponse, requestIdFrom } from './problem';
 const ALLOWED_GET: Record<string, true> = {
   '/ok': true,
   '/get-session': true,
+  '/verify-email': true,
 };
 const SIGN_UP_PATH = '/sign-up/email';
+const SEND_VERIFICATION_PATH = '/send-verification-email';
 const ALLOWED_POST: Record<string, true> = {
   '/sign-up/email': true,
   '/sign-in/email': true,
   '/sign-out': true,
   '/change-password': true,
+  '/send-verification-email': true,
 };
 const MAX_AUTH_BODY_BYTES = 64 * 1024;
 
@@ -230,6 +234,30 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         identity.failure.code,
         identity.failure.detail,
       );
+    }
+  }
+
+  if (method === 'POST' && path === SEND_VERIFICATION_PATH) {
+    const email = (await readSignUpBody(request))?.email;
+    if (typeof email === 'string') {
+      const normalized = email.trim().toLowerCase();
+      if (
+        normalized.length > 0 &&
+        !consumeAuthCooldown(`send-verification-email:${normalized}`, 60_000)
+      ) {
+        // A suppressed resend still answers generically so the response never
+        // reveals whether the address exists or is already verified.
+        return Response.json(
+          { status: true },
+          {
+            status: 200,
+            headers: {
+              'cache-control': 'no-store',
+              'x-request-id': requestIdFrom(request),
+            },
+          },
+        );
+      }
     }
   }
 
