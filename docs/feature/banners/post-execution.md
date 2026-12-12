@@ -42,7 +42,7 @@ Run on 2026-12-12 from `/Users/septianpadli/MyData/SoftwareDev/i-serve-banners`:
 | `bun run build`                                                          | PASS                                                                          |
 | `bun run contracts:verify`                                               | PASS (147 schemas, 83 paths, 102 operations, 36+37 fixtures, 57 requirements) |
 | `bun test tests/database`                                                | 77 pass, 0 fail                                                               |
-| `bun test tests/banners`                                                 | 32 pass, 0 fail                                                               |
+| `bun test tests/banners`                                                 | 34 pass, 0 fail                                                               |
 | `bun test tests/integration` with `TEST_DATABASE_URL` = `iserve_qa_test` | 17 pass, 0 fail                                                               |
 | `bun --bun playwright test`                                              | 76 pass, 0 fail                                                               |
 | Garage S3 smoke (`put`/`verify`/presigned `get`/`delete`)                | PASS                                                                          |

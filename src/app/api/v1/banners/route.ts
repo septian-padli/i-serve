@@ -32,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   return jsonResponse(request, 200, { items: outcome.items });
 }
 
-/** Create an inactive banner at the end of the ordering (`createBanner`). */
+/** Create a banner at the end of the ordering (`createBanner`). */
 export async function POST(request: Request): Promise<Response> {
   const originCheck = verifyTrustedOrigin(request);
   if (!originCheck.ok) return originCheck.response;

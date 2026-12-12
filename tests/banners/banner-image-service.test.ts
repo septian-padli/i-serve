@@ -148,6 +148,9 @@ describe('banner image lifecycle', () => {
     `;
     expect(oldRows).toHaveLength(0);
 
+    const assetsBefore = await client.sql`
+      SELECT id FROM app.learning_assets
+    `;
     const stale = await replaceBannerImage(
       client.db,
       lecturerId,
@@ -157,6 +160,10 @@ describe('banner image lifecycle', () => {
     );
     expect(stale.ok).toBe(false);
     if (!stale.ok) expect(stale.failure.status).toBe(412);
+    const assetsAfter = await client.sql`
+      SELECT id FROM app.learning_assets
+    `;
+    expect(assetsAfter).toHaveLength(assetsBefore.length);
   });
 
   test('remove deletes the image asset, and no-image removal is idempotent', async () => {

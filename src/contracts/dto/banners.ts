@@ -15,15 +15,15 @@ export const bannerRouteSchema = z.enum([
   '/app/settings',
 ]);
 
-const bannerHrefSchema = uri()
-  .refine(
-    (value) => /^https?:\/\//.test(value),
-    'Banner links must use HTTP or HTTPS',
-  )
-  .refine((value) => {
+const bannerHrefSchema = uri().refine((value) => {
+  if (!/^https?:\/\//.test(value)) return false;
+  try {
     const parsed = new URL(value);
     return parsed.username === '' && parsed.password === '';
-  }, 'Banner links must not include credentials');
+  } catch {
+    return false;
+  }
+}, 'Banner links must use HTTP or HTTPS and must not include credentials');
 
 export const bannerActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({

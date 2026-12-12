@@ -127,7 +127,10 @@ test('Student dashboard shows only active banners and hides the empty carousel',
   await expect(page.getByText(activeTitle).first()).toBeVisible();
   await expect(page.getByText(hiddenTitle)).toHaveCount(0);
 
-  const artwork = page.locator('img[src*="/mock-content"]').first();
+  const artwork = page
+    .getByRole('region', { name: 'Featured learning banners' })
+    .locator('img[src*="/mock-content"]')
+    .first();
   await expect(artwork).toBeVisible();
   const artworkSrc = await artwork.getAttribute('src');
   expect(artworkSrc).toBeTruthy();
