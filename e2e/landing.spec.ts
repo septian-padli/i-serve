@@ -1,391 +1,336 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  LECTURER_EMAIL,
+  LECTURER_PASSWORD,
+  requireEnv,
+} from './support/accounts';
+import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
 
 const EN_HERO = 'Go beyond the menu.';
 const ID_HERO = 'Melampaui sekadar menu.';
+const ACTIVITY_NAMES = ['AI Conversation', 'AI Activity', 'Vocab Focus'];
 
-export async function switchToIndonesian(page: Page): Promise<void> {
-  await page.goto('/?locale=id');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
+const SECTION_ORDER = ['hero', 'activities', 'start'] as const;
+
+const landingSection = (page: Page, id: (typeof SECTION_ORDER)[number]) =>
+  page.locator(`[data-landing-section="${id}"]`);
+
+async function expectThreeSections(page: Page): Promise<void> {
+  const values = await page
+    .locator('[data-landing-section]')
+    .evaluateAll((sections) =>
+      sections.map((section) => section.getAttribute('data-landing-section')),
+    );
+  expect(values).toEqual([...SECTION_ORDER]);
+
+  for (const id of SECTION_ORDER) {
+    await expect(landingSection(page, id)).toBeVisible();
+  }
+}
+
+function headerLanguageLink(page: Page, locale: 'en' | 'id') {
+  return page.locator('header').getByRole('link', {
+    name: locale === 'en' ? 'English' : 'Bahasa Indonesia',
+    exact: true,
+  });
 }
 
 test.describe('public landing and infrastructure health', () => {
-  test('renders the real scope with Student and Lecturer entry points', async ({
+  test('renders only the three approved sections with their content model', async ({
     page,
   }) => {
     await page.goto('/');
 
-    const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
+    await expectThreeSections(page);
+
+    const hero = landingSection(page, 'hero');
+    await expect(hero.locator('h1')).toHaveText(EN_HERO);
     await expect(
-      main.getByRole('link', { name: 'Register as Student', exact: true }),
-    ).toHaveAttribute('href', /\/register/);
-    await expect(
-      main.getByRole('link', { name: 'Sign in', exact: true }),
-    ).toHaveAttribute('href', /\/login/);
-    await expect(
-      main.getByRole('link', { name: 'Create Student account', exact: true }),
-    ).toHaveAttribute('href', /\/register/);
-    await expect(
-      main.getByRole('link', { name: 'Lecturer sign in', exact: true }),
-    ).toHaveAttribute('href', /\/login/);
-
-    // Every chapter landmark is present in server-rendered HTML.
-    for (const scene of [
-      'arrival',
-      'enter',
-      'conversation',
-      'activity',
-      'vocab',
-      'journey',
-      'roles',
-      'closing',
-    ]) {
-      await expect(page.locator(`[data-scene="${scene}"]`)).toBeVisible();
-    }
-    await expect(page.getByText('Illustrative preview').first()).toBeVisible();
-  });
-
-  test('switches interface copy to Indonesian without changing routes', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await page.getByRole('combobox').click();
-    await page
-      .getByRole('option', { name: 'Bahasa Indonesia', exact: true })
-      .click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
-
-    const main = page.getByRole('main');
-    await expect(
-      main.getByRole('link', { name: 'Masuk', exact: true }),
-    ).toHaveAttribute('href', /\/login/);
-    await expect(
-      main.getByRole('link', { name: 'Daftar sebagai Mahasiswa', exact: true }),
-    ).toHaveAttribute('href', /\/register/);
-  });
-
-  test('keeps preview controls, anchors and footer destinations functional', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-
-    const conversation = page.locator('[data-scene="conversation"]');
-    for (const state of ['Ready', 'Listening', 'Processing', 'Speaking']) {
-      const control = conversation.getByRole('button', {
-        name: state,
-        exact: true,
-      });
-      await control.click();
-      await expect(control).toHaveAttribute('aria-pressed', 'true');
-      await expect(conversation.locator('.landing-wave')).toHaveAttribute(
-        'data-active',
-        state === 'Ready' ? 'idle' : state.toLowerCase(),
-      );
-    }
-
-    const activity = page.locator('[data-scene="activity"]');
-    const questions = activity.getByRole('tab');
-    for (let index = 0; index < 5; index += 1) {
-      await questions.nth(index).click();
-      await expect(questions.nth(index)).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      await expect(activity.getByRole('tabpanel')).toHaveAttribute(
-        'aria-labelledby',
-        (await questions.nth(index).getAttribute('id')) as string,
-      );
-      await expect(
-        activity.locator('.landing-activity__prompt'),
-      ).not.toBeEmpty();
-    }
-    await questions.first().focus();
-    await page.keyboard.press('End');
-    await expect(questions.last()).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('Home');
-    await expect(questions.first()).toHaveAttribute('aria-selected', 'true');
-
-    const vocab = page.locator('[data-scene="vocab"]');
-    const references = new Set<string>();
-    for (const tab of await vocab.getByRole('tab').all()) {
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-selected', 'true');
-      await expect(vocab.getByRole('tabpanel')).toHaveAttribute(
-        'aria-labelledby',
-        (await tab.getAttribute('id')) as string,
-      );
-      references.add(await vocab.locator('.landing-vocab__word').innerText());
-    }
-    expect(references.size).toBe(3);
-
-    for (const link of await page.locator('.landing-footer a').all()) {
-      const href = await link.getAttribute('href');
-      expect(href).toMatch(/^#scene-/);
-      await link.click();
-      await expect(page).toHaveURL(new RegExp(`${href}$`));
-      await expect(page.locator(href as string)).toBeInViewport();
-    }
-  });
-
-  test('slow upward scroll restores the light environment cleanly', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-
-    const root = page.locator('.landing-root');
-    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
-
-    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(600);
-    await expect(root).toHaveAttribute('data-theme-polarity', 'dark');
-    await expect(page.getByRole('combobox')).toHaveCSS(
-      'color',
-      'rgb(248, 242, 232)',
-    );
-
-    // Reverse scrolling back to a light chapter
-    await page.locator('[data-scene="conversation"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(600);
-    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
-    await expect(root).toHaveAttribute('data-active-chapter', 'conversation');
-
-    // And a full upward pass to the hero
-    for (let i = 0; i < 40; i += 1) {
-      const y = await page.evaluate(() => {
-        window.scrollBy(0, -180);
-        return window.scrollY;
-      });
-      await page.waitForTimeout(30);
-      if (y <= 0) break;
-    }
-    await page.waitForTimeout(700);
-    await expect(root).toHaveAttribute('data-theme-polarity', 'light');
-    await expect(root).toHaveAttribute('data-active-chapter', 'arrival');
-    await expect(page.getByRole('combobox')).toHaveCSS(
-      'color',
-      'rgb(33, 23, 48)',
-    );
-  });
-
-  test('honors reduced motion and WebGL fallback without broken layout', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function getContext(
-        this: HTMLCanvasElement,
-        contextId: string,
-        options?: unknown,
-      ) {
-        if (contextId === 'webgl' || contextId === 'webgl2') {
-          return null;
-        }
-        return original.call(this, contextId as '2d', options as never);
-      } as typeof original;
-    });
-
-    await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
-    await expect(
-      page.getByRole('link', { name: 'Register as Student', exact: true }),
+      hero.getByRole('heading', { level: 1, name: EN_HERO }),
     ).toBeVisible();
-    await expect(page.locator('.landing-fallback__body')).toHaveCount(2);
-    await expect(page.locator('[data-orb-section]')).toHaveCount(2);
-    await expect(page.locator('[data-orb-section] canvas')).toHaveCount(0);
-    expect(errors).toEqual([]);
+
+    const activities = landingSection(page, 'activities');
+    await expect(
+      activities.getByRole('heading', {
+        level: 2,
+        name: 'What will you practise?',
+      }),
+    ).toBeVisible();
+    await expect(activities.getByRole('heading', { level: 3 })).toHaveCount(3);
+    for (const name of ACTIVITY_NAMES) {
+      await expect(
+        activities.getByRole('heading', { level: 3, name, exact: true }),
+      ).toBeVisible();
+    }
+
+    const start = landingSection(page, 'start');
+    await expect(
+      start.getByRole('heading', {
+        level: 2,
+        name: 'Start your learning journey.',
+      }),
+    ).toBeVisible();
+    await expect(start.locator('ol > li')).toHaveCount(3);
+    await expect(
+      start.getByRole('heading', {
+        level: 3,
+        name: 'Create an account or sign in',
+      }),
+    ).toBeVisible();
+
+    // The retired chapters and preview machinery must not render.
+    for (const removed of [
+      '[data-orb-section]',
+      '.landing-orb-stage',
+      '[data-scene]',
+      '[id^="scene-"]',
+      'a[href^="#scene-"]',
+      '.landing-wave',
+      'canvas',
+    ]) {
+      await expect(page.locator(removed), removed).toHaveCount(0);
+    }
+    await expect(page.getByText('Illustrative preview')).toHaveCount(0);
+    await expect(page.getByText('Pratinjau ilustratif')).toHaveCount(0);
   });
 
-  test('keeps exactly two section-local orbs that never migrate', async ({
+  test('offers Student registration and a shared sign-in destination', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    const enterOrb = page.locator('[data-orb-section="enter"]');
-    const closingOrb = page.locator('[data-orb-section="closing"]');
-    await expect(page.locator('[data-orb-section]')).toHaveCount(2);
-    await expect(
-      page.locator('[data-scene="enter"] [data-orb-section="enter"]'),
-    ).toHaveCount(1);
-    await expect(
-      page.locator('[data-scene="closing"] [data-orb-section="closing"]'),
-    ).toHaveCount(1);
-    await expect(
-      page.locator('[data-scene="arrival"] [data-orb-section]'),
-    ).toHaveCount(0);
-    for (const scene of [
-      'conversation',
-      'activity',
-      'vocab',
-      'journey',
-      'roles',
-    ]) {
-      await expect(
-        page.locator(`[data-scene="${scene}"] [data-orb-section]`),
-      ).toHaveCount(0);
+    const main = page.getByRole('main');
+    const registerLinks = main.locator('a[href^="/register"]');
+    expect(await registerLinks.count()).toBeGreaterThanOrEqual(1);
+    for (const link of await registerLinks.all()) {
+      await expect(link).toHaveAttribute('href', /\/register/);
     }
     await expect(
-      page.locator('.landing-footer [data-orb-section]'),
-    ).toHaveCount(0);
-    await expect(page.locator('.landing-orb-stage')).toHaveCount(0);
-    // Global CSS order changed when the display face moved to the shared
-    // foundation; measure only after the section is laid out.
-    await expect(enterOrb).toBeVisible();
-    await page.waitForTimeout(200);
+      main
+        .getByRole('link', { name: 'Register as Student', exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('link', { name: 'Sign in', exact: true }).first(),
+    ).toHaveAttribute('href', /\/login/);
 
-    const measure = (locator: typeof enterOrb) =>
-      locator.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          left: rect.left + window.scrollX,
-          top: rect.top + window.scrollY,
-          width: rect.width,
-          height: rect.height,
-          position: getComputedStyle(element).position,
-        };
-      });
-
-    const before = await measure(enterOrb);
-    expect(before.position).toBe('relative');
-    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(500);
-    const atEnter = await measure(enterOrb);
-
-    // Rapid scrolling in both directions must not move the local orb.
-    for (let i = 0; i < 6; i += 1) {
-      await page.mouse.wheel(0, 900);
-      await page.waitForTimeout(60);
-    }
-    await page.locator('[data-scene="closing"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(500);
-    await page.mouse.wheel(0, -3200);
-    await page.waitForTimeout(500);
-    const afterScroll = await measure(enterOrb);
-
-    await page.mouse.move(1200, 200);
-    await page.mouse.move(200, 700);
-    await page.waitForTimeout(300);
-    const afterPointer = await measure(enterOrb);
-
-    for (const sample of [atEnter, afterScroll, afterPointer]) {
-      expect(Math.abs(sample.left - before.left)).toBeLessThan(1);
-      expect(Math.abs(sample.top - before.top)).toBeLessThan(1);
-      expect(Math.abs(sample.width - before.width)).toBeLessThan(1);
-      expect(Math.abs(sample.height - before.height)).toBeLessThan(1);
-    }
-
-    // Section 02 controls drive only the enter orb.
-    await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
-    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'listening');
-    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
-    await page
-      .locator('[data-scene="enter"]')
-      .getByRole('button', { name: 'Speaking', exact: true })
-      .click();
-    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'speaking');
-    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
-
-    // Conversation preview controls stay local to the preview.
-    const conversation = page.locator('[data-scene="conversation"]');
-    await conversation.scrollIntoViewIfNeeded();
-    await conversation
-      .getByRole('button', { name: 'Listening', exact: true })
-      .click();
-    await expect(enterOrb).toHaveAttribute('data-orb-voice-state', 'speaking');
-    await expect(closingOrb).toHaveAttribute('data-orb-voice-state', 'idle');
-
-    // Offscreen orbs pause their render loop instead of animating globally.
-    await page.locator('[data-scene="closing"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
-    await expect(closingOrb).toHaveAttribute('data-orb-paused', 'false');
-    await expect(enterOrb).toHaveAttribute('data-orb-paused', 'true');
-    await expect(page.locator('[data-orb-section] canvas')).toHaveCount(2);
+    const primaryNav = page.getByRole('navigation', {
+      name: 'Primary navigation',
+    });
+    const navRegister = primaryNav.locator('a[href^="/register"]');
+    await expect(navRegister).toHaveCount(1);
+    await expect(navRegister).toBeVisible();
+    const navSignIn = primaryNav.locator('a[href^="/login"]');
+    await expect(navSignIn).toHaveCount(1);
+    await expect(navSignIn).toBeVisible();
   });
 
-  test('keeps local orbs inside their sections across viewports', async ({
+  test('switches the interface to Indonesian and back through the segmented links', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/?locale=en');
+
+    await headerLanguageLink(page, 'id').click();
+    await expect(page).toHaveURL(/locale=id/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
+    await expect(page.locator('[lang="id"]').first()).toBeVisible();
+
+    const main = page.getByRole('main');
+    await expect(
+      main
+        .getByRole('link', { name: 'Daftar sebagai Mahasiswa', exact: true })
+        .first(),
+    ).toHaveAttribute('href', /\/register\?locale=id/);
+    await expect(
+      main.getByRole('link', { name: 'Masuk', exact: true }).first(),
+    ).toHaveAttribute('href', /\/login\?locale=id/);
+    // Exercise names stay English in the Indonesian interface.
+    for (const name of ACTIVITY_NAMES) {
+      await expect(
+        landingSection(page, 'activities')
+          .getByText(name, { exact: true })
+          .first(),
+      ).toBeVisible();
+    }
+
+    await headerLanguageLink(page, 'en').click();
+    await expect(page).toHaveURL(/locale=en/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
+  });
+
+  test('keeps header and footer anchors and the skip link functional', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    for (const target of ['activities', 'start']) {
+      const headerLink = page.locator(`header a[href="#${target}"]`).first();
+      await expect(headerLink).toBeVisible();
+      await headerLink.click();
+      await expect(page).toHaveURL(new RegExp(`#${target}$`));
+      await expect(page.locator(`#${target}`)).toBeInViewport();
+    }
+
+    for (const target of ['activities', 'start']) {
+      const footerLink = page.locator(`footer a[href="#${target}"]`).first();
+      await expect(footerLink).toBeVisible();
+      await footerLink.click();
+      await expect(page).toHaveURL(new RegExp(`#${target}$`));
+      await expect(page.locator(`#${target}`)).toBeInViewport();
+    }
+
+    // Keyboard users reach the skip link first and land on the main landmark.
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', {
+      name: 'Skip to main content',
+      exact: true,
+    });
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#main-content$/);
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+
+  test('opens and closes the mobile sheet menu with its anchors intact', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const menuButton = page
+      .locator('header')
+      .getByRole('button', { name: /open menu|buka menu/i });
+    await expect(menuButton).toBeVisible();
+
+    await menuButton.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('a[href="#activities"]')).toBeVisible();
+    await expect(dialog.locator('a[href="#start"]')).toBeVisible();
+    await expect(dialog.locator('a[href^="/register"]')).toBeVisible();
+    await expect(dialog.locator('a[href^="/login"]')).toBeVisible();
+
+    // Escape restores the closed header state.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // The explicit close control does the same.
+    await menuButton.click();
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole('button', { name: /close menu|tutup menu/i })
+      .click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('reflows without horizontal overflow from 320px to 1920px', async ({
     page,
   }) => {
     for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/');
-      await expect(page.locator('[data-orb-section]')).toHaveCount(2);
-
-      const overflow = await page.evaluate(() => {
-        const stage = document.querySelectorAll('[data-orb-section]');
-        return Array.from(stage).flatMap((element) => {
-          const object = element.getBoundingClientRect();
-          const section = element
-            .closest('[data-scene]')
-            ?.getBoundingClientRect();
-          if (!section) return [true];
-          return [
-            object.left < section.left - 1 ||
-              object.right > section.right + 1 ||
-              object.top < section.top - 1 ||
-              object.bottom > section.bottom + 1,
-          ];
-        });
-      });
-      expect(overflow, `orbs stay inside their sections at ${width}px`).toEqual(
-        [false, false],
-      );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-        `no horizontal overflow at ${width}px`,
-      ).toBe(true);
-    }
-  });
-
-  test('mobile landing supports the menu, skip link and reflow to 320px', async ({
-    page,
-  }) => {
-    for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto('/');
+      await expectThreeSections(page);
       const fitsViewport = await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
       expect(fitsViewport, `no horizontal overflow at ${width}px`).toBe(true);
     }
+  });
 
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('keeps every section readable under reduced motion without media or errors', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    const skipLink = page.getByRole('link', {
-      name: 'Skip to main content',
-      exact: true,
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
+    await expectThreeSections(page);
+    for (const name of ACTIVITY_NAMES) {
+      await expect(
+        landingSection(page, 'activities').getByRole('heading', {
+          level: 3,
+          name,
+          exact: true,
+        }),
+      ).toBeVisible();
+    }
+    await expect(landingSection(page, 'start').locator('ol > li')).toHaveCount(
+      3,
+    );
+
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('[data-orb-section]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('shows the dashboard destination instead of auth calls to action for a signed-in Student', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await registerStudent(page, 'QA Landing Student', uniqueStudentEmail());
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
+
+    const primaryNav = page.getByRole('navigation', {
+      name: 'Primary navigation',
     });
-    await page.keyboard.press('Tab');
-    await expect(skipLink).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#main-content$/);
+    const dashboardLink = primaryNav.locator('a[href^="/app"]');
+    await expect(dashboardLink).toHaveCount(1);
+    await expect(dashboardLink).toBeVisible();
+    await expect(
+      primaryNav.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
 
     const main = page.getByRole('main');
+    expect(
+      await main.locator('a[href^="/app"]').count(),
+    ).toBeGreaterThanOrEqual(1);
     await expect(
-      main.getByRole('link', { name: 'Register as Student', exact: true }),
-    ).toBeVisible();
+      main.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
+  });
 
-    // The composed mobile menu carries navigation, language and both entries.
-    await page.getByLabel('Open menu').click();
+  test('shows the Lecturer dashboard destination instead of public calls to action', async ({
+    page,
+  }) => {
+    const email = requireEnv(LECTURER_EMAIL, 'BOOTSTRAP_LECTURER_EMAIL');
+    const password = requireEnv(
+      LECTURER_PASSWORD,
+      'BOOTSTRAP_LECTURER_PASSWORD',
+    );
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/login');
+    await signIn(page, email, password);
+    await expect(page).toHaveURL(/\/admin(\?|$)/);
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
+
+    const primaryNav = page.getByRole('navigation', {
+      name: 'Primary navigation',
+    });
+    const navDashboard = primaryNav.locator('a[href^="/admin"]');
+    await expect(navDashboard).toHaveCount(1);
+    await expect(navDashboard).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'The practice', exact: true }).last(),
-    ).toBeVisible();
+      primaryNav.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
+
+    const hero = landingSection(page, 'hero');
+    const heroDashboard = hero.locator('a[href^="/admin"]');
+    await expect(heroDashboard).toHaveCount(1);
+    await expect(heroDashboard).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Sign in', exact: true }).last(),
-    ).toBeVisible();
-    await page
-      .getByRole('link', { name: 'Student registration', exact: true })
-      .last()
-      .click();
-    await expect(page).toHaveURL(/\/register/);
+      hero.locator('a[href^="/register"], a[href^="/login"]'),
+    ).toHaveCount(0);
   });
 
   test('shares one self-hosted display face with the application foundation', async ({

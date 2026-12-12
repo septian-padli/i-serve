@@ -29,8 +29,8 @@ public:
     - id: landing
       path: /
       title: Landing
-      purpose: Introduce the application and provide entry to sign-in and registration.
-      sections: [product_overview, authentication_entry]
+      purpose: Introduce the application and its hospitality learners, outline the learning activities and the steps to get started, and provide entry to sign-in and registration.
+      sections: [hero, activities, start]
     - id: login
       path: /login
       title: Login
