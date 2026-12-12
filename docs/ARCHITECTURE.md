@@ -33,7 +33,7 @@ The following register records all 26 system architecture answers from 2026-12-0
 | SYS-03 | Package manager | Bun | INTERNAL |
 | SYS-04 | Database | PostgreSQL | INTERNAL |
 | SYS-05 | ORM & driver | Drizzle ORM with Bun native SQL (`drizzle-orm/bun-sql`) | INTERNAL (PoC pending) |
-| SYS-06 | Email | Delivery provider/transport undecided | OPEN |
+| SYS-06 | Email | nodemailer behind a `Mailer` adapter; Brevo SMTP relay (`smtp-relay.brevo.com:587`, STARTTLS); inline send at invitation creation with rollback and fail-closed `503` (ADR-046) | INTERNAL |
 | SYS-07 | API | REST with Next.js Route Handlers | INTERNAL |
 | SYS-08 | Validation | Zod | INTERNAL |
 | SYS-09 | Jobs | pg-boss on PostgreSQL | INTERNAL |
@@ -56,6 +56,8 @@ The following register records all 26 system architecture answers from 2026-12-0
 | SYS-26 | Testing | Playwright for browser E2E (INTERNAL); unit/integration runner and exact versions undecided (OPEN) | INTERNAL + OPEN |
 
 Use Bun for execution as well as dependency management. Pin compatible dependency and runtime versions after PoC; do not silently substitute Node.js. No dedicated broker, vector database, Kubernetes, managed auth server or second VPS is required. Exact VPS provider, OS, sizing, PostgreSQL release, Bun native SQL PoC compatibility and dependency versions remain OPEN.
+
+**SYS-06 email delivery (`ADR-046`):** Transactional email is sent through nodemailer behind a `Mailer` interface (`src/infrastructure/email/`); production uses the Brevo SMTP relay with STARTTLS on port 587 (`SMTP_SECURE=false`). Lecturer invitation delivery is inline at creation: if the relay rejects the message, the freshly created invitation row is deleted before the response and the API returns `503 TECHNICAL_FAILURE`, so no invitation is ever reported as sent when it was not. There is no delivery-status column and no queued retry in this iteration. Configuration keys are `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS`; leaving them empty disables email delivery (invitation creation then fails closed). Credentials belong only in environment files, never in the repository. Sender-domain SPF/DKIM/DMARC records remain an OPEN operational prerequisite ([DEPLOYMENT.md](DEPLOYMENT.md) §4).
 
 ## 3. Logical Architecture and Runtime Topology
 
@@ -85,7 +87,7 @@ flowchart TD
     G <-->|Live audio| GL[Gemini Live]
     K --> AI[Gemini LLM / TTS and Azure Speech]
     W -.->|Immediate Vocab processing path OPEN| AZ[Azure Speech]
-    W --> EM[Email delivery - OPEN]
+    W --> EM[Brevo SMTP relay - ADR-046]
 ```
 
 The diagram represents one environment; staging and production repeat isolated logical boundaries on the same VPS. The Vocab processing arrow is only a candidate server-mediated path. Temporary evidence is a logical boundary, not a selected filesystem or bucket. pg-boss uses PostgreSQL; queue schemas and DB instance layout are OPEN. R2 backups are selected; backup execution and asset delivery mechanisms remain OPEN. Cloudflare Workers, Pages and D1 are not selected.
@@ -140,9 +142,9 @@ This is a conceptual directory layout, not an instruction to initialize or creat
 - Exactly two product roles. Restrict any Better Auth Admin plugin permissions to approved operations; no automatic impersonation, arbitrary role elevation or destructive account operations. Plugin selection and permission implementation remain PROPOSED.
 - Enforce session validity, active account status, role and ownership in services and each protected HTTP/action/WS boundary. Students only access their own sessions/results; authorized Lecturers monitor all Students in pilot scope. Protect drafts and private question references/rubrics.
 - `PROPOSED`: secure HttpOnly cookies, appropriate SameSite and Secure settings, trusted origins, CSRF protection, rate limiting and session revocation. For gateway access, verify the session at upgrade or use a short-lived, session-bound connection ticket; validate Origin, ownership, expiry and replay protections. Recheck permissions during long-lived sessions and close revoked connections. Exact handshake is OPEN.
-- Google OAuth configuration, linking, verification policy, invitation expiry/single-use mechanics, account status transitions, reset/session duration and email delivery require decisions (O-09). Do not assume Better Auth supplies the email transport or solves resource authorization automatically.
+- Google OAuth configuration, linking, verification policy, account status transitions and reset/session duration require decisions (O-09); email delivery transport, invitation expiry, single-use acceptance and Lecturer invitation policy are recorded in ADR-046. Do not assume Better Auth supplies the email transport or solves resource authorization automatically.
 - Development foundation only: use Better Auth 1.7.30's seven-day session expiry and twenty-four-hour refresh eligibility, with cookie session caching disabled and database-backed session/profile authorization (ADR-031). Production session policy remains OPEN.
-- Implemented foundation: `/`, `/login`, `/register`, role-protected `/app` and `/admin`, a restricted Better Auth native endpoint allowlist and canonical read-only `/api/v1/me`. Public registration creates only active Student profiles. Every protected page/current-user request re-reads PostgreSQL session/profile state; inactive, orphaned and wrong-role identities fail closed. Restricted environment-driven first-Lecturer bootstrap serializes with a PostgreSQL advisory lock. Missing Student profiles have an explicit reconciliation command; they are never silently promoted. OAuth, account linking, password recovery, invitations and account management remain disabled, not simulated.
+- Implemented foundation: `/`, `/login`, `/register`, role-protected `/app` and `/admin`, a restricted Better Auth native endpoint allowlist and canonical read-only `/api/v1/me`. Public registration creates only active Student profiles. Every protected page/current-user request re-reads PostgreSQL session/profile state; inactive, orphaned and wrong-role identities fail closed. Restricted environment-driven first-Lecturer bootstrap serializes with a PostgreSQL advisory lock. Missing Student profiles have an explicit reconciliation command; they are never silently promoted. OAuth, account linking, password recovery and account management remain disabled, not simulated; Lecturer invitations follow `ADR-046`.
 - Locale selection is request-scoped (`?locale=en` or `?locale=id`) across implemented UI links. It does not decide the OPEN persistent locale policy. Dashboards display explicitly labeled typed synthetic projections; no learning operation, assessment or statistics write path is enabled.
 - Local runtime verification uses Bun 1.3.14, Next.js 16.5.1, Better Auth 1.7.30, Drizzle 0.45.4 and PostgreSQL 18.3. Compatibility smoke tests exercise pg-boss 12.41.0 with a Bun SQL database adapter and ws 8.23.1 loopback/origin/frame/close behavior. These are integration proofs, not deployed background processing or a production voice gateway.
 - The local foundation ignores client-supplied IP headers and retains Better Auth's shared per-path rate-limit bucket. Standard Next.js Route Handlers do not expose a peer socket with which to authenticate forwarded headers. This coarse limit can throttle unrelated local users and is not production abuse protection. A trusted ingress that sanitizes client-IP headers, or an equivalent upstream limit, remains an OPEN deployment prerequisite. Never enable arbitrary `x-forwarded-for` trust as a substitute.
@@ -194,7 +196,7 @@ Documentation review (2026-12-08), not a runtime test. The selected stack is pla
 | Area | Status / dependency |
 |---|---|
 | Runtime details | OPEN: exact versions, `drizzle-orm/bun-sql` compatibility PoC, pool and migration strategy, Next.js router/build details, SDKs and Bun compatibility gates. |
-| Identity | OPEN: email delivery (SYS-06), verification/linking, invitations, account transitions and session policies (O-09). |
+| Identity | OPEN: email verification/linking, account transitions and session policies (O-09); email delivery transport and Lecturer invitation policy INTERNAL (SYS-06, ADR-046). |
 | API and realtime | INTERNAL baseline in [api-spec.yaml](api-spec.yaml) and [contracts/README.md](contracts/README.md); OPEN: exact Better Auth managed wire contract, audio codecs, media limits, timeouts and PoC-dependent recovery details. |
 | Storage | OPEN: temporary audio storage (SYS-12), TTL, deletion, consent, transcript retention and approved evidence (O-07/08/12). |
 | Frontend | OPEN: i18n library (SYS-18), locale persistence, editor format/extensions, cache/store conventions and exact accessibility/browser checks. |

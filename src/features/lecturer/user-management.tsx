@@ -16,7 +16,6 @@ import {
 import {
   ConfirmDialog,
   DataTable,
-  DemoNotice,
   EmptyState,
   ErrorState,
   FilterBar,
@@ -38,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
 import { getLecturerCopy, type LecturerCopy } from './copy';
+import { InvitationManagement } from './invitation-management';
 import { ActionFeedbackAlert } from './shared';
 
 const PAGE_SIZE = 10;
@@ -508,15 +508,10 @@ export function UserManagement() {
               {copy.users.realAccountNote}
             </p>
           </div>
-
-          <DemoNotice
-            variant="unavailable"
-            title={copy.users.inviteUnavailableTitle}
-            description={copy.users.inviteUnavailableBody}
-            locale={locale}
-          />
         </div>
       </SectionCard>
+
+      <InvitationManagement />
 
       <ConfirmDialog
         open={pendingToggle !== null}

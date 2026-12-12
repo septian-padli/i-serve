@@ -95,6 +95,22 @@ export interface AuthCopy {
     gateNote: string;
     returnToLogin: string;
     returnHome: string;
+    checkingTitle: string;
+    checkingBody: string;
+    validTitle: string;
+    validBody: (expiresAt: string) => string;
+    lockedNote: string;
+    signInTitle: string;
+    signInBody: string;
+    signedInAs: (email: string) => string;
+    mismatchTitle: string;
+    mismatchBody: string;
+    acceptAction: string;
+    acceptingAction: string;
+    acceptSuccess: string;
+    acceptErrorTitle: string;
+    switchAccountAction: string;
+    retryAction: string;
   };
   shell: {
     backToLanding: string;
@@ -178,7 +194,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       submitLabel: 'Check recovery options',
       unavailableTitle: 'Recovery email not available',
       unavailableBody:
-        'This foundation build has no email transport. No message was sent, no reset link was created and no account data changed. Contact the project administrator if you cannot access your account.',
+        'Self-service password recovery is not enabled yet. No message was sent and no account data changed. Contact the project administrator if you cannot access your account.',
       alternateTitle: 'What you can do now',
       alternateItems: [
         'Sign in with your existing password if you still have it.',
@@ -212,23 +228,44 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     invite: {
       title: 'Lecturer invitation',
       description:
-        'This page will accept a Lecturer invitation once invitation support is enabled. It never grants a role on its own.',
+        'Accept your Lecturer invitation and open the administration dashboard. Acceptance is locked to the email address that received the invitation.',
       invalidTitle: 'Invitation link invalid',
       invalidBody:
-        'The link is missing or malformed, so no invitation can be shown. Invitation acceptance is not enabled in this foundation.',
-      unavailableTitle: 'Invitation acceptance unavailable',
+        'The link is missing, malformed, or no longer valid. Ask the Lecturer team for a new invitation.',
+      unavailableTitle: 'Invitation cannot be accepted',
       unavailableBody:
-        'This invitation cannot be verified in the foundation build. It may be invalid or expired, and no invitation is consumed and no role is granted here.',
-      previewTitle: 'What acceptance will require',
+        'This invitation is invalid, expired, or already used. No invitation is consumed until you choose to accept a valid one.',
+      previewTitle: 'What acceptance requires',
       previewItems: [
         'A valid invitation issued to your Lecturer email address.',
-        'Confirmation of your name and account details.',
-        'A first sign-in, after which the Lecturer dashboard opens.',
+        'A signed-in account whose email matches the invitation exactly.',
+        'Acceptance, after which the Lecturer dashboard opens.',
       ],
       gateNote:
-        'Visiting this page creates no account and grants no Lecturer access.',
+        'Opening this page does not consume the invitation or grant Lecturer access on its own.',
       returnToLogin: 'Back to sign in',
       returnHome: 'Back to home',
+      checkingTitle: 'Checking invitation',
+      checkingBody:
+        'Verifying the invitation link. This does not consume the invitation.',
+      validTitle: 'Invitation valid',
+      validBody: (expiresAt) =>
+        `This invitation can be accepted until ${expiresAt}.`,
+      lockedNote:
+        'Invitation acceptance is locked to the email address that received the invitation. A different signed-in account cannot accept it.',
+      signInTitle: 'Sign in with the invited email',
+      signInBody:
+        'You are not signed in. Sign in with the account whose email matches this invitation, then return to this link to accept it.',
+      signedInAs: (email) => `Signed in as ${email}.`,
+      mismatchTitle: 'This account does not match the invitation',
+      mismatchBody:
+        'The signed-in account email must match the invitation. Sign out and sign in with the invited address, then open the invitation link again.',
+      acceptAction: 'Accept invitation',
+      acceptingAction: 'Accepting...',
+      acceptSuccess: 'Invitation accepted. Opening your dashboard...',
+      acceptErrorTitle: 'Could not accept invitation',
+      switchAccountAction: 'Sign out and use another account',
+      retryAction: 'Try again',
     },
     shell: {
       backToLanding: 'Back to home',
@@ -238,12 +275,12 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       asideDescription:
         'Use the credentials issued for your account. The server verifies your role before any dashboard loads.',
       asidePoints: [
-        'Student registration is open; Lecturer accounts are provisioned internally.',
-        'Switch between English and Indonesian without losing this page.',
+        'Student registration is open; Lecturer accounts are created by invitation.',
+        'Invitation emails are delivered by the configured SMTP relay.',
         'Server-side guards decide which dashboard you can open.',
       ],
       asideFoundationNote:
-        'Foundation build: speaking activities, email delivery, OAuth and invitation acceptance are not connected yet.',
+        'Foundation build: Google sign-in and password-recovery email are not enabled yet.',
     },
   },
   id: {
@@ -317,7 +354,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       submitLabel: 'Periksa opsi pemulihan',
       unavailableTitle: 'Email pemulihan belum tersedia',
       unavailableBody:
-        'Fondasi ini belum memiliki transport email. Tidak ada pesan yang dikirim, tautan reset tidak dibuat, dan data akun tidak berubah. Hubungi administrator proyek jika Anda tidak dapat mengakses akun.',
+        'Pemulihan kata sandi mandiri belum diaktifkan. Tidak ada pesan yang dikirim dan data akun tidak berubah. Hubungi administrator proyek jika Anda tidak dapat mengakses akun.',
       alternateTitle: 'Yang dapat Anda lakukan sekarang',
       alternateItems: [
         'Masuk dengan kata sandi yang ada jika Anda masih memilikinya.',
@@ -351,23 +388,44 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     invite: {
       title: 'Undangan Dosen',
       description:
-        'Halaman ini akan menerima undangan Dosen setelah dukungan undangan diaktifkan. Halaman tidak pernah memberi peran dengan sendirinya.',
+        'Terima undangan Dosen Anda dan buka dasbor administrasi. Penerimaan terikat pada alamat email yang menerima undangan.',
       invalidTitle: 'Tautan undangan tidak valid',
       invalidBody:
-        'Tautan tidak ada atau rusak, sehingga undangan tidak dapat ditampilkan. Penerimaan undangan belum diaktifkan pada fondasi ini.',
-      unavailableTitle: 'Penerimaan undangan belum tersedia',
+        'Tautan tidak ada, rusak, atau sudah tidak berlaku. Minta undangan baru kepada tim Dosen.',
+      unavailableTitle: 'Undangan tidak dapat diterima',
       unavailableBody:
-        'Undangan ini tidak dapat diverifikasi pada fondasi ini. Undangan mungkin tidak valid atau kedaluwarsa; tidak ada undangan yang dipakai dan tidak ada peran yang diberikan di sini.',
+        'Undangan ini tidak valid, kedaluwarsa, atau sudah dipakai. Tidak ada undangan yang dipakai sampai Anda memilih menerima undangan yang valid.',
       previewTitle: 'Yang diperlukan untuk menerima',
       previewItems: [
         'Undangan valid yang dikirim ke alamat email Dosen Anda.',
-        'Konfirmasi nama dan detail akun Anda.',
-        'Masuk pertama, setelah itu dasbor Dosen terbuka.',
+        'Akun yang sudah masuk dengan email yang sama persis dengan undangan.',
+        'Penerimaan, setelah itu dasbor Dosen terbuka.',
       ],
       gateNote:
-        'Membuka halaman ini tidak membuat akun dan tidak memberikan akses Dosen.',
+        'Membuka halaman ini tidak memakai undangan dan tidak memberikan akses Dosen dengan sendirinya.',
       returnToLogin: 'Kembali ke halaman masuk',
       returnHome: 'Kembali ke beranda',
+      checkingTitle: 'Memeriksa undangan',
+      checkingBody:
+        'Memverifikasi tautan undangan. Undangan belum dipakai pada tahap ini.',
+      validTitle: 'Undangan valid',
+      validBody: (expiresAt) =>
+        `Undangan ini dapat diterima sampai ${expiresAt}.`,
+      lockedNote:
+        'Penerimaan undangan terikat pada alamat email yang menerima undangan. Akun lain yang sedang masuk tidak dapat menerimanya.',
+      signInTitle: 'Masuk dengan email yang diundang',
+      signInBody:
+        'Anda belum masuk. Masuk dengan akun yang emailnya cocok dengan undangan ini, lalu buka kembali tautan ini untuk menerimanya.',
+      signedInAs: (email) => `Sedang masuk sebagai ${email}.`,
+      mismatchTitle: 'Akun ini tidak cocok dengan undangan',
+      mismatchBody:
+        'Email akun yang sedang masuk harus cocok dengan undangan. Keluar dan masuk dengan alamat yang diundang, lalu buka kembali tautan undangan.',
+      acceptAction: 'Terima undangan',
+      acceptingAction: 'Menerima...',
+      acceptSuccess: 'Undangan diterima. Membuka dasbor Anda...',
+      acceptErrorTitle: 'Gagal menerima undangan',
+      switchAccountAction: 'Keluar dan gunakan akun lain',
+      retryAction: 'Coba lagi',
     },
     shell: {
       backToLanding: 'Kembali ke beranda',
@@ -377,12 +435,12 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       asideDescription:
         'Gunakan kredensial yang diberikan untuk akun Anda. Server memverifikasi peran sebelum dasbor dimuat.',
       asidePoints: [
-        'Registrasi Mahasiswa terbuka; akun Dosen dibuat melalui proses internal.',
-        'Ganti bahasa Inggris dan Indonesia tanpa kehilangan halaman ini.',
+        'Registrasi Mahasiswa terbuka; akun Dosen dibuat melalui undangan.',
+        'Email undangan dikirim melalui relay SMTP yang dikonfigurasi.',
         'Penjaga di server menentukan dasbor yang dapat Anda buka.',
       ],
       asideFoundationNote:
-        'Fondasi ini: aktivitas berbicara, pengiriman email, OAuth, dan penerimaan undangan belum terhubung.',
+        'Fondasi ini: masuk dengan Google dan email pemulihan kata sandi belum aktif.',
     },
   },
 };

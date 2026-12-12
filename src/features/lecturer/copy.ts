@@ -325,8 +325,42 @@ export interface LecturerCopy {
     currentAccountBadge: string;
     lecturerReadOnlyTag: string;
     realAccountNote: string;
-    inviteUnavailableTitle: string;
-    inviteUnavailableBody: string;
+  };
+  invitations: {
+    title: string;
+    description: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    emailHelper: string;
+    emailInvalid: string;
+    createAction: string;
+    creatingAction: string;
+    createSuccess: string;
+    listCaption: string;
+    countLabel: (count: number) => string;
+    loadingLabel: string;
+    errorTitle: string;
+    errorDescription: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    columns: {
+      email: string;
+      status: string;
+      createdAt: string;
+      expiresAt: string;
+      action: string;
+    };
+    statuses: {
+      pending: string;
+      accepted: string;
+      revoked: string;
+      expired: string;
+    };
+    revokeAction: string;
+    confirmRevokeTitle: string;
+    confirmRevokeBody: (email: string) => string;
+    revokeSuccess: string;
+    genericError: string;
   };
   userDetail: {
     notFoundTitle: string;
@@ -856,9 +890,48 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       lecturerReadOnlyTag: 'Read-only',
       realAccountNote:
         'Authenticated Lecturer profile. Lecturer status management is not available from this dashboard.',
-      inviteUnavailableTitle: 'Lecturer invitations',
-      inviteUnavailableBody:
-        'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
+    },
+    invitations: {
+      title: 'Lecturer invitations',
+      description:
+        'Invite a Lecturer by email and manage pending invitation links. Invitation emails expire after seven days.',
+      emailLabel: 'Lecturer email',
+      emailPlaceholder: 'lecturer@example.com',
+      emailHelper:
+        'The invitation is locked to this address. Delivery uses the configured SMTP relay.',
+      emailInvalid: 'Enter a valid email address.',
+      createAction: 'Send invitation',
+      creatingAction: 'Sending...',
+      createSuccess:
+        'Invitation sent. The recipient receives the acceptance link by email.',
+      listCaption: 'Invitation history',
+      countLabel: (count) =>
+        `${count} ${count === 1 ? 'invitation' : 'invitations'}`,
+      loadingLabel: 'Loading invitations...',
+      errorTitle: 'Could not load invitations',
+      errorDescription: 'Refresh the page or try again in a moment.',
+      emptyTitle: 'No invitations yet',
+      emptyDescription:
+        'Send the first invitation to create a Lecturer account.',
+      columns: {
+        email: 'Email',
+        status: 'Status',
+        createdAt: 'Created',
+        expiresAt: 'Expires',
+        action: 'Action',
+      },
+      statuses: {
+        pending: 'Pending',
+        accepted: 'Accepted',
+        revoked: 'Revoked',
+        expired: 'Expired',
+      },
+      revokeAction: 'Revoke',
+      confirmRevokeTitle: 'Revoke this invitation?',
+      confirmRevokeBody: (email) =>
+        `The pending invitation for ${email} stops working immediately. You can issue a new invitation afterwards.`,
+      revokeSuccess: 'Invitation revoked.',
+      genericError: 'The request could not be completed. Try again.',
     },
     userDetail: {
       notFoundTitle: 'User not found',
@@ -1406,9 +1479,46 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       lecturerReadOnlyTag: 'Baca saja',
       realAccountNote:
         'Profil Dosen yang sedang masuk. Pengelolaan status akun Dosen belum tersedia di dasbor ini.',
-      inviteUnavailableTitle: 'Undangan dosen',
-      inviteUnavailableBody:
-        'Email undangan belum tersedia. Tidak ada undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
+    },
+    invitations: {
+      title: 'Undangan Dosen',
+      description:
+        'Undang dosen melalui email dan kelola tautan undangan yang masih tertunda. Email undangan kedaluwarsa setelah tujuh hari.',
+      emailLabel: 'Email dosen',
+      emailPlaceholder: 'dosen@contoh.com',
+      emailHelper:
+        'Undangan terikat pada alamat ini. Pengiriman memakai relay SMTP yang dikonfigurasi.',
+      emailInvalid: 'Masukkan alamat email yang valid.',
+      createAction: 'Kirim undangan',
+      creatingAction: 'Mengirim...',
+      createSuccess:
+        'Undangan terkirim. Penerima akan menerima tautan penerimaan melalui email.',
+      listCaption: 'Riwayat undangan',
+      countLabel: (count) => `${count} undangan`,
+      loadingLabel: 'Memuat undangan...',
+      errorTitle: 'Gagal memuat undangan',
+      errorDescription: 'Muat ulang halaman atau coba lagi sebentar.',
+      emptyTitle: 'Belum ada undangan',
+      emptyDescription: 'Kirim undangan pertama untuk membuat akun Dosen.',
+      columns: {
+        email: 'Email',
+        status: 'Status',
+        createdAt: 'Dibuat',
+        expiresAt: 'Kedaluwarsa',
+        action: 'Tindakan',
+      },
+      statuses: {
+        pending: 'Tertunda',
+        accepted: 'Diterima',
+        revoked: 'Dicabut',
+        expired: 'Kedaluwarsa',
+      },
+      revokeAction: 'Cabut',
+      confirmRevokeTitle: 'Cabut undangan ini?',
+      confirmRevokeBody: (email) =>
+        `Undangan tertunda untuk ${email} langsung tidak berlaku. Anda dapat menerbitkan undangan baru setelahnya.`,
+      revokeSuccess: 'Undangan dicabut.',
+      genericError: 'Permintaan belum dapat diselesaikan. Coba lagi.',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',

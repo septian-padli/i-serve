@@ -52,6 +52,7 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development uses `LocalMockAssetStorage`, pre-handover staging VPS will run self-hosted **Garage** (S3-compatible, private network) to preserve Cloudflare R2 free-tier quota, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**.
 - `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
+- Email delivery (`SYS-06`, `ADR-046`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN).
 
 ## 5. Operations (baseline)
 
@@ -81,3 +82,4 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Observability, rate-limit/WAF tuning, and SLO targets.
 - Live end-to-end verification of `realtime` and `worker` (`--profile full`) after next staging rollout.
 - Pre-handover staging **Garage** service provisioning in `deploy/staging/compose.yaml`, bucket/key bootstrap, S3 adapter (`@aws-sdk/client-s3`) wiring behind `AssetStoragePort`, and post-handover cutover checklist to **Cloudflare R2** (`ADR-044`).
+- Sending-domain **SPF/DKIM/DMARC** records for invitation email in Cloudflare DNS, Brevo relay credential rotation, and a retention policy for expired/revoked invitation rows (`ADR-046`).
