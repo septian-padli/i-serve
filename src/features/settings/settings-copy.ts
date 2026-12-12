@@ -28,8 +28,8 @@ export interface SharedSettingsCopy {
   authMethodValue: string;
   methodActiveBadge: string;
   passwordResetLabel: string;
-  passwordResetUnavailable: string;
-  adminManagedBadge: string;
+  passwordResetDescription: string;
+  passwordResetAction: string;
   googleLinkLabel: string;
   googleLinkUnavailable: string;
   notConnectedBadge: string;
@@ -63,10 +63,10 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
     authMethodLabel: 'Email and password',
     authMethodValue: 'Signed in with your email and password account.',
     methodActiveBadge: 'Active',
-    passwordResetLabel: 'Password change / recovery',
-    passwordResetUnavailable:
-      'Contact your administrator to reset your password',
-    adminManagedBadge: 'Admin-managed',
+    passwordResetLabel: 'Password recovery',
+    passwordResetDescription:
+      'Send a reset link to your email address. The link expires after 30 minutes.',
+    passwordResetAction: 'Send reset link',
     googleLinkLabel: 'Google account linking',
     googleLinkUnavailable: 'Google sign-in is not linked to this account.',
     notConnectedBadge: 'Not connected',
@@ -99,10 +99,10 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
     authMethodLabel: 'Email dan kata sandi',
     authMethodValue: 'Masuk menggunakan akun email dan kata sandi Anda.',
     methodActiveBadge: 'Aktif',
-    passwordResetLabel: 'Ubah / pulihkan kata sandi',
-    passwordResetUnavailable:
-      'Hubungi administrator untuk mengatur ulang kata sandi',
-    adminManagedBadge: 'Dikelola admin',
+    passwordResetLabel: 'Pemulihan kata sandi',
+    passwordResetDescription:
+      'Kirim tautan reset ke alamat email Anda. Tautan berlaku 30 menit.',
+    passwordResetAction: 'Kirim tautan reset',
     googleLinkLabel: 'Tautan akun Google',
     googleLinkUnavailable: 'Masuk dengan Google belum ditautkan ke akun ini.',
     notConnectedBadge: 'Belum terhubung',

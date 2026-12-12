@@ -361,7 +361,8 @@ export interface StudentUiCopy {
     passwordChangeInvalidCurrent: string;
     passwordChangeError: string;
     passwordResetLabel: string;
-    passwordResetUnavailable: string;
+    passwordResetDescription: string;
+    passwordResetAction: string;
     signOutTitle: string;
     signOutDescription: string;
     signOutAction: string;
@@ -843,8 +844,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangeInvalidCurrent: 'Your current password is incorrect.',
       passwordChangeError: 'Unable to update password. Please try again.',
       passwordResetLabel: 'Forgot password',
-      passwordResetUnavailable:
-        'Email password recovery is not available yet. Contact your lecturer or administrator if you forget your password.',
+      passwordResetDescription:
+        'Send a reset link to your email address. The link expires after 30 minutes.',
+      passwordResetAction: 'Send reset link',
       signOutTitle: 'Active session',
       signOutDescription:
         'Signing out ends your current authentication session.',
@@ -1327,8 +1329,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangeError:
         'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
       passwordResetLabel: 'Lupa kata sandi',
-      passwordResetUnavailable:
-        'Reset kata sandi melalui email belum tersedia. Hubungi dosen atau administrator jika Anda lupa kata sandi.',
+      passwordResetDescription:
+        'Kirim tautan reset ke alamat email Anda. Tautan berlaku 30 menit.',
+      passwordResetAction: 'Kirim tautan reset',
       signOutTitle: 'Sesi aktif',
       signOutDescription:
         'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',
