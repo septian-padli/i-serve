@@ -115,3 +115,26 @@ export async function deleteAuthUser(email: string): Promise<number> {
     return rows.length;
   });
 }
+
+/** Marks an account verified so a fixture can sign in under the policy. */
+export async function markEmailVerified(email: string): Promise<number> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      UPDATE app.users
+         SET "emailVerified" = true, "updatedAt" = now()
+       WHERE email = ${email}
+      RETURNING id
+    `) as AuthUserRow[];
+    return rows.length;
+  });
+}
+
+export async function isEmailVerified(email: string): Promise<boolean> {
+  const rows = await withSql(
+    async (sql) =>
+      (await sql`
+        SELECT "emailVerified" FROM app.users WHERE email = ${email}
+      `) as { emailVerified: boolean }[],
+  );
+  return rows[0]?.emailVerified === true;
+}

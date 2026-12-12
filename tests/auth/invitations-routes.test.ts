@@ -19,6 +19,7 @@ import {
   type Mailer,
 } from '../../src/infrastructure/email';
 import { INVITATION_CONTINUATION_COOKIE } from '../../src/features/invitations/continuation';
+import { markFixtureAccountVerified } from './support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -108,7 +109,15 @@ async function signUpStudent(email: string, name: string) {
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const { response: signInResponse, cookie } = await signInWithApi(
+    email,
+    initialPassword,
+  );
+  expect(signInResponse.status).toBe(200);
+  return cookie;
 }
 
 async function callMeGet(cookie: string) {
@@ -372,7 +381,7 @@ beforeAll(async () => {
     .where(eq(schema.userProfiles.id, otherProfileId));
   const otherProfile = await profileFor(otherLecturerCookie);
   expect(otherProfile.role).toBe('lecturer');
-});
+}, 30_000);
 
 afterAll(async () => {
   setMailer(null);
@@ -940,7 +949,15 @@ describe('public registration boundaries', () => {
       token,
     });
     expect(response.status).toBe(200);
-    const profile = await profileFor(cookieHeader(response));
+    expect(cookieHeader(response)).toBe('');
+    await markFixtureAccountVerified(auth.getAuthDb(), email);
+    // Registration issues no session until the address is verified.
+    const { response: signInResponse, cookie } = await signInWithApi(
+      email,
+      initialPassword,
+    );
+    expect(signInResponse.status).toBe(200);
+    const profile = await profileFor(cookie);
     expect(profile.role).toBe('student');
 
     const db = auth.getAuthDb();
