@@ -108,7 +108,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two
 
 ### Accounts and Test Databases
 
-`bun run db:seed:accounts --dev` creates synthetic local accounts `mahasiswa@example.com` (Student) and `dosen@example.com` (Lecturer), both with the intentionally weak local-only password `password123`. It refuses production and non-loopback targets and never changes existing accounts. Never use these credentials in staging, production or research sessions.
+`bun run db:seed:accounts --dev` creates synthetic local accounts `mahasiswa@example.com` (Student) and `dosen@example.com` (Lecturer), both with the intentionally weak local-only password `password123`. It refuses production and non-loopback targets and keeps every rerun idempotent: existing accounts are marked verified but their credentials, roles and status are never changed. Never use these credentials in staging, production or research sessions.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 

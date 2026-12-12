@@ -37,7 +37,11 @@ export async function seedLocalAccounts() {
     if (existing) {
       await db
         .update(users)
-        .set({ name: account.name, emailVerified: true })
+        .set({
+          name: account.name,
+          emailVerified: true,
+          updatedAt: new Date(),
+        })
         .where(eq(users.id, existing.id));
       results.push({ email: account.email, status: 'exists' });
       continue;
