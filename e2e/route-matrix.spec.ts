@@ -77,7 +77,7 @@ const PUBLIC_EN: RouteCase[] = [
   },
   { path: '/login', heading: 'Sign in to i-serve' },
   { path: '/register', heading: 'Create Student account' },
-  { path: '/forgot-password', heading: 'Recover your password' },
+  { path: '/forgot-password', heading: 'Forgot your password?' },
   { path: '/reset-password', heading: 'Choose a new password' },
   { path: '/invite', heading: 'Lecturer invitation' },
 ];
@@ -89,7 +89,7 @@ const PUBLIC_ID: RouteCase[] = [
   },
   { path: '/login?locale=id', heading: 'Masuk ke i-serve' },
   { path: '/register?locale=id', heading: 'Buat akun Mahasiswa' },
-  { path: '/forgot-password?locale=id', heading: 'Pulihkan kata sandi' },
+  { path: '/forgot-password?locale=id', heading: 'Lupa kata sandi?' },
   { path: '/reset-password?locale=id', heading: 'Pilih kata sandi baru' },
   { path: '/invite?locale=id', heading: 'Undangan Dosen' },
 ];
@@ -280,26 +280,20 @@ test.describe.serial('26 sitemap route types', () => {
     await page.goto('/reset-password');
     await expect(
       page.getByText(
-        'This page received no reset token. Open the link from a recovery email once recovery delivery is available.',
+        'This page received no reset token. Open the link from your reset email, or request a new one.',
         { exact: true },
       ),
     ).toBeVisible();
     await page.goto('/reset-password?token=short');
     await expect(
       page.getByText(
-        'The token in this link has an unexpected format. Request a new link when recovery delivery is available.',
+        'The token in this link has an unexpected format. Request a new link to continue.',
         { exact: true },
       ),
     ).toBeVisible();
     await page.goto(`/reset-password?token=${'a'.repeat(32)}`);
     await expect(
       page.getByRole('textbox', { name: /^new password/i }).first(),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Recovery tokens cannot be verified or consumed in this foundation build. No password was changed and no request was sent.',
-        { exact: true },
-      ),
     ).toBeVisible();
     await page.goto('/invite');
     await expect(

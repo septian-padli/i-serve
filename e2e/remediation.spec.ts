@@ -64,7 +64,7 @@ test.describe.serial('review remediation regressions', () => {
   }) => {
     await page.goto('/forgot-password');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Recover your password' }),
+      page.getByRole('heading', { level: 1, name: 'Forgot your password?' }),
     ).toBeVisible();
     await expect(
       page.getByText('Forgot password', { exact: true }),
