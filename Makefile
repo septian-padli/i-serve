@@ -11,7 +11,7 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-.PHONY: help db-reset db-migrate db-seed db-seed-accounts db-seed-banners garage-up
+.PHONY: help db-reset db-reset\:staging db-migrate db-seed db-seed-accounts db-seed-banners garage-up
 
 help: ## Show available database targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -28,6 +28,9 @@ db-reset: ## Reset local dev database, migrate, seed content/accounts and banner
 	bun run db:seed:accounts --dev
 	$(MAKE) db-seed-banners
 	@echo 'Done: database reset, migrated, content/accounts seeded, banners uploaded to Garage.'
+
+db-reset\:staging: ## Reset the isolated staging database through the guarded VPS workflow (destructive)
+	@deploy/scripts/db-reset-staging.sh
 
 db-migrate: ## Apply committed Drizzle migrations
 	bun run db:migrate

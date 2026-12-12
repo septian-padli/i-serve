@@ -82,6 +82,16 @@ make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
 
 The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
 
+### Staging database reset
+
+Use `make db-reset:staging` for an explicitly confirmed destructive reset of the isolated staging database. The command connects through the configured `iserve` SSH alias and refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, creates and validates one encrypted `pg_dump` on the VPS, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds labeled synthetic content, bootstraps one Lecturer from credentials entered interactively, then starts and checks the full staging stack.
+
+The encrypted dump stays under `/opt/iserve/staging/.reset-backups` until an operator archives it securely and removes it. The command allows only one dump in that directory at a time. Keep its passphrase separately; do not treat this temporary on-host copy as the required off-host R2 backup or a restore drill. The command does not seed local default accounts or banners; staging Garage is not provisioned. It can run only after a staging deployment includes `scripts/database/reset-staging.ts` and the Lecturer bootstrap script in the app image.
+
+```bash
+make 'db-reset:staging'
+```
+
 ## 5. Operations (baseline)
 
 - SSH: `ssh iserve` (local alias; uses port 8888 key auth). Verify with a non-root session before any SSH config change.
