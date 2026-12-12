@@ -2,6 +2,7 @@ import type {
   Invitation,
   InvitationPage,
   InvitationPreview,
+  InvitationRegistrationResult,
   Profile,
 } from '@/contracts/dto';
 import {
@@ -19,18 +20,20 @@ export interface ListInvitationsQuery {
 }
 
 /**
- * Stable intent key for an acceptance attempt. The contract requires 16..200
- * characters; two UUIDs keep every generated key well inside that range while
- * remaining unguessable. Reuse the same key when retrying the same intent.
+ * Stable intent key for an acceptance/registration attempt. The contract
+ * requires 16..200 characters; two UUIDs keep every generated key inside that
+ * range while remaining unguessable. Reuse the same key when retrying the same
+ * intent, and generate a new one for a new submission.
  */
 export function createInvitationIdempotencyKey(): string {
   return `invitation-accept-${crypto.randomUUID()}-${crypto.randomUUID()}`;
 }
 
 /**
- * Client wrapper for the frozen invitation endpoints. Every call goes through
+ * Client wrapper for the invitation endpoints. Every call goes through
  * `requestJson`, so failures surface as `ApiProblemError` with the server's
- * problem code and status intact.
+ * problem code and status intact. The browser sends and receives the HttpOnly
+ * continuation cookie automatically; this module never stores a token.
  */
 export const invitationClient = {
   async list(query: ListInvitationsQuery = {}): Promise<InvitationPage> {
@@ -53,6 +56,10 @@ export const invitationClient = {
     return data;
   },
 
+  /**
+   * Public preview. Never consumes the invitation; a valid response also sets
+   * the HttpOnly continuation cookie used to resume after sign-in.
+   */
   async preview(token: string): Promise<InvitationPreview> {
     const { data } = await requestJson<InvitationPreview>(
       '/api/v1/invitations/preview',
@@ -64,11 +71,42 @@ export const invitationClient = {
     return data;
   },
 
-  async accept(token: string, idempotencyKey: string): Promise<Profile> {
+  /** Resume an existing continuation without a token in the URL. */
+  async getContext(): Promise<InvitationPreview> {
+    const { data } = await requestJson<InvitationPreview>(
+      '/api/v1/invitations/context',
+    );
+    return data;
+  },
+
+  /** Clear a terminal or completed continuation. */
+  async clearContext(): Promise<void> {
+    await requestJson<void>('/api/v1/invitations/context', {
+      method: 'DELETE',
+    });
+  },
+
+  /** Create the Lecturer account from the invitation continuation. */
+  async register(
+    input: { name: string; password: string },
+    idempotencyKey: string,
+  ): Promise<InvitationRegistrationResult> {
+    const { data } = await requestJson<InvitationRegistrationResult>(
+      '/api/v1/invitations/register',
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': idempotencyKey },
+        body: JSON.stringify(input),
+      },
+    );
+    return data;
+  },
+
+  async accept(idempotencyKey: string, token?: string): Promise<Profile> {
     const { data } = await requestJson<Profile>('/api/v1/invitations/accept', {
       method: 'POST',
       headers: { 'idempotency-key': idempotencyKey },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify(token ? { token } : {}),
     });
     return data;
   },

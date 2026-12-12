@@ -90,6 +90,7 @@ export interface AuthCopy {
     invalidBody: string;
     unavailableTitle: string;
     unavailableBody: string;
+    errorTitle: string;
     previewTitle: string;
     previewItems: readonly string[];
     gateNote: string;
@@ -102,15 +103,35 @@ export interface AuthCopy {
     lockedNote: string;
     signInTitle: string;
     signInBody: string;
+    signInAction: string;
+    invitedEmail: (email: string) => string;
     signedInAs: (email: string) => string;
     mismatchTitle: string;
     mismatchBody: string;
     acceptAction: string;
     acceptingAction: string;
     acceptSuccess: string;
+    createSuccessTitle: string;
+    createSuccess: string;
     acceptErrorTitle: string;
     switchAccountAction: string;
     retryAction: string;
+  };
+  inviteRegistration: {
+    title: string;
+    description: string;
+    lockedEmailLabel: string;
+    lockedEmailNote: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    passwordHelper: string;
+    confirmLabel: string;
+    submitLabel: string;
+    submittingLabel: string;
+    expiryLine: (expiresAt: string) => string;
+    lecturerAccessNote: string;
+    errorTitle: string;
+    genericError: string;
   };
   shell: {
     backToLanding: string;
@@ -228,21 +249,23 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     invite: {
       title: 'Lecturer invitation',
       description:
-        'Accept your Lecturer invitation and open the administration dashboard. Acceptance is locked to the email address that received the invitation.',
+        'Create your Lecturer account from this invitation, or sign in with the invited email address and accept it. Access is locked to the email that received the invitation.',
       invalidTitle: 'Invitation link invalid',
       invalidBody:
         'The link is missing, malformed, or no longer valid. Ask the Lecturer team for a new invitation.',
-      unavailableTitle: 'Invitation cannot be accepted',
+      unavailableTitle: 'Invitation unavailable',
       unavailableBody:
-        'This invitation is invalid, expired, or already used. No invitation is consumed until you choose to accept a valid one.',
-      previewTitle: 'What acceptance requires',
+        'This invitation is unavailable, expired, or already used. No invitation is consumed until you create the account or choose to accept a valid one.',
+      errorTitle: 'Could not check the invitation',
+      previewTitle: 'How Lecturer onboarding works',
       previewItems: [
-        'A valid invitation issued to your Lecturer email address.',
-        'A signed-in account whose email matches the invitation exactly.',
-        'Acceptance, after which the Lecturer dashboard opens.',
+        'Open a valid invitation link sent to your Lecturer email address.',
+        'New to i-serve? Create a Lecturer account directly with a name and password.',
+        'Already have an eligible account? Sign in with the invited email and accept the invitation.',
+        'After the account is created or the invitation is accepted, the administration dashboard opens.',
       ],
       gateNote:
-        'Opening this page does not consume the invitation or grant Lecturer access on its own.',
+        'Opening or previewing this link does not consume the invitation or grant Lecturer access on its own.',
       returnToLogin: 'Back to sign in',
       returnHome: 'Back to home',
       checkingTitle: 'Checking invitation',
@@ -255,17 +278,43 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Invitation acceptance is locked to the email address that received the invitation. A different signed-in account cannot accept it.',
       signInTitle: 'Sign in with the invited email',
       signInBody:
-        'You are not signed in. Sign in with the account whose email matches this invitation, then return to this link to accept it.',
+        'Sign in using the invited email address. Your invitation stays linked to this browser for a short time, so you can accept it here after signing in without reopening the email link.',
+      signInAction: 'Sign in to continue',
+      invitedEmail: (email) => `Invited email: ${email}`,
       signedInAs: (email) => `Signed in as ${email}.`,
       mismatchTitle: 'This account does not match the invitation',
       mismatchBody:
-        'The signed-in account email must match the invitation. Sign out and sign in with the invited address, then open the invitation link again.',
+        'The signed-in account does not match the email on this invitation. Sign out and sign in with the invited address, then reopen the invitation. Acceptance is not available for the current account.',
       acceptAction: 'Accept invitation',
       acceptingAction: 'Accepting...',
       acceptSuccess: 'Invitation accepted. Opening your dashboard...',
+      createSuccessTitle: 'Lecturer account created',
+      createSuccess:
+        'Your Lecturer account is ready. Opening the administration dashboard...',
       acceptErrorTitle: 'Could not accept invitation',
       switchAccountAction: 'Sign out and use another account',
       retryAction: 'Try again',
+    },
+    inviteRegistration: {
+      title: 'Create Lecturer account',
+      description:
+        'Set your name and password to create the Lecturer account for this invitation. The invited email is fixed and cannot be changed here.',
+      lockedEmailLabel: 'Invited email',
+      lockedEmailNote:
+        'This email received the invitation and is locked. You cannot edit it.',
+      nameLabel: 'Full name',
+      namePlaceholder: 'Your full name',
+      passwordHelper:
+        'Use 8 to 128 characters. Choose a password you do not reuse elsewhere.',
+      confirmLabel: 'Confirm password',
+      submitLabel: 'Create Lecturer Account',
+      submittingLabel: 'Creating Lecturer account...',
+      expiryLine: (expiresAt) => `This invitation is valid until ${expiresAt}.`,
+      lecturerAccessNote:
+        'This creates a Lecturer account with access to the administration dashboard.',
+      errorTitle: 'Could not create Lecturer account',
+      genericError:
+        'Unable to create the account right now. Please check your details and try again.',
     },
     shell: {
       backToLanding: 'Back to home',
@@ -388,21 +437,23 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
     invite: {
       title: 'Undangan Dosen',
       description:
-        'Terima undangan Dosen Anda dan buka dasbor administrasi. Penerimaan terikat pada alamat email yang menerima undangan.',
+        'Buat akun Dosen dari undangan ini, atau masuk dengan email yang diundang lalu terima undangannya. Akses terikat pada email yang menerima undangan.',
       invalidTitle: 'Tautan undangan tidak valid',
       invalidBody:
         'Tautan tidak ada, rusak, atau sudah tidak berlaku. Minta undangan baru kepada tim Dosen.',
-      unavailableTitle: 'Undangan tidak dapat diterima',
+      unavailableTitle: 'Undangan tidak tersedia',
       unavailableBody:
-        'Undangan ini tidak valid, kedaluwarsa, atau sudah dipakai. Tidak ada undangan yang dipakai sampai Anda memilih menerima undangan yang valid.',
-      previewTitle: 'Yang diperlukan untuk menerima',
+        'Undangan ini tidak tersedia, kedaluwarsa, atau sudah dipakai. Tidak ada undangan yang dipakai sampai Anda membuat akun atau memilih menerima undangan yang valid.',
+      errorTitle: 'Undangan belum dapat diperiksa',
+      previewTitle: 'Alur onboarding Dosen',
       previewItems: [
-        'Undangan valid yang dikirim ke alamat email Dosen Anda.',
-        'Akun yang sudah masuk dengan email yang sama persis dengan undangan.',
-        'Penerimaan, setelah itu dasbor Dosen terbuka.',
+        'Buka tautan undangan valid yang dikirim ke alamat email Dosen Anda.',
+        'Belum memiliki akun i-serve? Buat akun Dosen langsung dengan nama dan kata sandi.',
+        'Sudah memiliki akun yang memenuhi syarat? Masuk dengan email yang diundang lalu terima undangan.',
+        'Setelah akun dibuat atau undangan diterima, dasbor administrasi terbuka.',
       ],
       gateNote:
-        'Membuka halaman ini tidak memakai undangan dan tidak memberikan akses Dosen dengan sendirinya.',
+        'Membuka atau melihat pratinjau tautan ini tidak memakai undangan dan tidak memberikan akses Dosen dengan sendirinya.',
       returnToLogin: 'Kembali ke halaman masuk',
       returnHome: 'Kembali ke beranda',
       checkingTitle: 'Memeriksa undangan',
@@ -415,17 +466,42 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Penerimaan undangan terikat pada alamat email yang menerima undangan. Akun lain yang sedang masuk tidak dapat menerimanya.',
       signInTitle: 'Masuk dengan email yang diundang',
       signInBody:
-        'Anda belum masuk. Masuk dengan akun yang emailnya cocok dengan undangan ini, lalu buka kembali tautan ini untuk menerimanya.',
+        'Masuk menggunakan alamat email yang diundang. Undangan tetap tertaut di peramban ini untuk sementara waktu, sehingga Anda dapat menerimanya di sini setelah masuk tanpa membuka kembali tautan email.',
+      signInAction: 'Masuk untuk melanjutkan',
+      invitedEmail: (email) => `Email undangan: ${email}`,
       signedInAs: (email) => `Sedang masuk sebagai ${email}.`,
       mismatchTitle: 'Akun ini tidak cocok dengan undangan',
       mismatchBody:
-        'Email akun yang sedang masuk harus cocok dengan undangan. Keluar dan masuk dengan alamat yang diundang, lalu buka kembali tautan undangan.',
+        'Email akun yang sedang masuk tidak cocok dengan undangan ini. Keluar lalu masuk dengan alamat yang diundang, kemudian buka kembali undangan. Penerimaan tidak tersedia untuk akun saat ini.',
       acceptAction: 'Terima undangan',
       acceptingAction: 'Menerima...',
       acceptSuccess: 'Undangan diterima. Membuka dasbor Anda...',
+      createSuccessTitle: 'Akun Dosen dibuat',
+      createSuccess: 'Akun Dosen Anda siap. Membuka dasbor administrasi...',
       acceptErrorTitle: 'Gagal menerima undangan',
       switchAccountAction: 'Keluar dan gunakan akun lain',
       retryAction: 'Coba lagi',
+    },
+    inviteRegistration: {
+      title: 'Buat akun Dosen',
+      description:
+        'Isi nama dan kata sandi untuk membuat akun Dosen dari undangan ini. Email undangan sudah tetap dan tidak dapat diubah di sini.',
+      lockedEmailLabel: 'Email undangan',
+      lockedEmailNote:
+        'Email ini menerima undangan dan terkunci. Anda tidak dapat mengubahnya.',
+      nameLabel: 'Nama lengkap',
+      namePlaceholder: 'Nama lengkap Anda',
+      passwordHelper:
+        'Gunakan 8 hingga 128 karakter. Pilih kata sandi yang tidak Anda pakai di layanan lain.',
+      confirmLabel: 'Konfirmasi kata sandi',
+      submitLabel: 'Buat Akun Dosen',
+      submittingLabel: 'Membuat akun Dosen...',
+      expiryLine: (expiresAt) => `Undangan ini berlaku sampai ${expiresAt}.`,
+      lecturerAccessNote:
+        'Tindakan ini membuat akun Dosen dengan akses ke dasbor administrasi.',
+      errorTitle: 'Akun Dosen gagal dibuat',
+      genericError:
+        'Akun belum dapat dibuat saat ini. Periksa kembali isian Anda lalu coba lagi.',
     },
     shell: {
       backToLanding: 'Kembali ke beranda',

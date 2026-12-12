@@ -93,7 +93,17 @@ jobs:
           push: true
           tags: ${{ steps.prep.outputs.tags }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Only the final image layers are cached: `mode=max` exported the
+          # intermediate builder stages for ~150s per build, and those layers
+          # were already gone on a later staging build (both `bun install`
+          # stages re-ran), so the export was often pure overhead.
+          cache-to: type=gha,mode=min
+          # zstd layers cut the VPS `docker pull` (the bulk of deploy time)
+          # without changing the image contents. Docker Engine 29 reads them.
+          # build-push-action exposes no `compression`/`oci-mediatypes` inputs,
+          # so they are passed through the image exporter instead; `tags` and
+          # `push` keep working with an explicit `type=image` output.
+          outputs: type=image,compression=zstd,oci-mediatypes=true
 
       - name: Export immutable image metadata
         id: meta

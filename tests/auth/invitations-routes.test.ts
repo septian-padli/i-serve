@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import { createHash, randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import {
   invitationPageSchema,
   invitationPreviewSchema,
+  invitationRegistrationResultSchema,
   invitationSchema,
   problemSchema,
   profileSchema,
@@ -17,6 +18,7 @@ import {
   type EmailMessage,
   type Mailer,
 } from '../../src/infrastructure/email';
+import { INVITATION_CONTINUATION_COOKIE } from '../../src/features/invitations/continuation';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -34,10 +36,15 @@ type MeRoute = typeof import('../../src/app/api/v1/me/route');
 type InvitationsRoute = typeof import('../../src/app/api/v1/invitations/route');
 type PreviewRoute =
   typeof import('../../src/app/api/v1/invitations/preview/route');
+type ContextRoute =
+  typeof import('../../src/app/api/v1/invitations/context/route');
+type RegisterRoute =
+  typeof import('../../src/app/api/v1/invitations/register/route');
 type AcceptRoute =
   typeof import('../../src/app/api/v1/invitations/accept/route');
 type RevokeRoute =
   typeof import('../../src/app/api/v1/invitations/[invitationId]/revoke/route');
+type AuthRoute = typeof import('../../src/app/api/auth/[...all]/route');
 
 let setupSql: SQL;
 let auth: AuthModule;
@@ -46,8 +53,11 @@ let bootstrap: BootstrapModule;
 let meRoute: MeRoute;
 let invitationsRoute: InvitationsRoute;
 let previewRoute: PreviewRoute;
+let contextRoute: ContextRoute;
+let registerRoute: RegisterRoute;
 let acceptRoute: AcceptRoute;
 let revokeRoute: RevokeRoute;
+let authRoute: AuthRoute;
 
 const initialPassword = 'Correct-Horse-Battery-9';
 const stamp = Date.now();
@@ -199,6 +209,63 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function continuationCookieValue(response: Response): string {
+  const cookie = response.headers
+    .getSetCookie()
+    .find((value) => value.startsWith(`${INVITATION_CONTINUATION_COOKIE}=`));
+  if (!cookie) throw new Error('Preview response did not set a continuation');
+  return cookie.split(';', 1)[0];
+}
+
+async function callContextGet(cookie: string) {
+  return contextRoute.GET(
+    new Request(`${BASE_URL}/api/v1/invitations/context`, {
+      headers: cookie ? { cookie } : {},
+    }),
+  );
+}
+
+async function callContextDelete(cookie: string) {
+  return contextRoute.DELETE(
+    new Request(`${BASE_URL}/api/v1/invitations/context`, {
+      method: 'DELETE',
+      headers: cookie ? { cookie } : {},
+    }),
+  );
+}
+
+async function callRegister(
+  cookie: string,
+  body: unknown,
+  idempotencyKey: string,
+) {
+  return registerRoute.POST(
+    new Request(`${BASE_URL}/api/v1/invitations/register`, {
+      method: 'POST',
+      headers: {
+        origin: BASE_URL,
+        'content-type': 'application/json',
+        'idempotency-key': idempotencyKey,
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+async function callAuthSignUp(body: unknown) {
+  return authRoute.POST(
+    new Request(`${BASE_URL}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: {
+        origin: BASE_URL,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
 async function findProfileIdByEmail(email: string): Promise<string> {
   const db = auth.getAuthDb();
   const [user] = await db
@@ -216,6 +283,7 @@ async function seedInvitation(options: {
   email: string;
   token: string;
   issuedBy?: string;
+  createdAt?: Date;
   expiresAt?: Date;
   revokedAt?: Date | null;
   acceptedAt?: Date | null;
@@ -229,6 +297,7 @@ async function seedInvitation(options: {
       acceptedBy: options.acceptedBy ?? null,
       email: options.email,
       tokenHash: hashToken(options.token),
+      createdAt: options.createdAt,
       expiresAt: options.expiresAt ?? new Date(Date.now() + 7 * 86_400_000),
       revokedAt: options.revokedAt ?? null,
       acceptedAt: options.acceptedAt ?? null,
@@ -253,9 +322,13 @@ beforeAll(async () => {
   meRoute = await import('../../src/app/api/v1/me/route');
   invitationsRoute = await import('../../src/app/api/v1/invitations/route');
   previewRoute = await import('../../src/app/api/v1/invitations/preview/route');
+  contextRoute = await import('../../src/app/api/v1/invitations/context/route');
+  registerRoute =
+    await import('../../src/app/api/v1/invitations/register/route');
   acceptRoute = await import('../../src/app/api/v1/invitations/accept/route');
   revokeRoute =
     await import('../../src/app/api/v1/invitations/[invitationId]/revoke/route');
+  authRoute = await import('../../src/app/api/auth/[...all]/route');
 
   setMailer(fakeMailer);
 
@@ -619,5 +692,309 @@ describe('POST /api/v1/invitations/{invitationId}/revoke', () => {
     expect(problemSchema.parse(await response.json()).code).toBe(
       'INVALID_TRANSITION',
     );
+  });
+});
+
+describe('invitation continuation and direct registration', () => {
+  test('previews, resumes context, and provisions the invited Lecturer', async () => {
+    const token = createRawToken();
+    const email = `registered.lecturer.${stamp}@example.test`;
+    const password = 'Correct-Horse-Battery-9';
+    const idempotencyKey = `register-route-key-${stamp}`;
+    const seeded = await seedInvitation({ email, token });
+
+    const preview = await callPreview({ token });
+    expect(preview.status).toBe(200);
+    const previewBody = invitationPreviewSchema.parse(await preview.json());
+    expect(previewBody).toMatchObject({
+      status: 'valid',
+      email,
+      onboarding: 'create',
+    });
+
+    const setCookie = preview.headers
+      .getSetCookie()
+      .find((value) => value.startsWith(`${INVITATION_CONTINUATION_COOKIE}=`));
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('Path=/');
+    expect(setCookie).toContain('Max-Age=1800');
+    expect(setCookie).not.toContain('Secure');
+    expect(previewBody).not.toHaveProperty('acceptedAt');
+    expect(previewBody).not.toHaveProperty('revokedAt');
+
+    const continuation = continuationCookieValue(preview);
+    const context = await callContextGet(continuation);
+    expect(context.status).toBe(200);
+    expect(invitationPreviewSchema.parse(await context.json())).toEqual(
+      previewBody,
+    );
+
+    const db = auth.getAuthDb();
+    const [unconsumed] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(unconsumed.acceptedAt).toBeNull();
+    expect(unconsumed.revokedAt).toBeNull();
+
+    const registered = await callRegister(
+      continuation,
+      { name: 'Registered Lecturer', password },
+      idempotencyKey,
+    );
+    expect(registered.status).toBe(200);
+    expect(registered.headers.get('cache-control')).toBe('no-store');
+    const registeredBody = invitationRegistrationResultSchema.parse(
+      await registered.json(),
+    );
+    expect(registeredBody.sessionEstablished).toBe(true);
+    expect(registeredBody.profile).toMatchObject({
+      email,
+      name: 'Registered Lecturer',
+      role: 'lecturer',
+      status: 'active',
+    });
+    expect(JSON.stringify(registeredBody)).not.toContain(token);
+
+    const clearCookie = registered.headers
+      .getSetCookie()
+      .find((value) => value.startsWith(`${INVITATION_CONTINUATION_COOKIE}=`));
+    expect(clearCookie).toContain('Max-Age=0');
+
+    const [user] = await db
+      .select()
+      .from(schema.users)
+      .where(sql`lower(${schema.users.email}) = ${email}`);
+    expect(user.emailVerified).toBe(true);
+    const [profile] = await db
+      .select()
+      .from(schema.userProfiles)
+      .where(eq(schema.userProfiles.authUserId, user.id));
+    expect(profile.role).toBe('lecturer');
+    expect(profile.status).toBe('active');
+    const accounts = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.userId, user.id));
+    expect(
+      accounts.filter((row) => row.providerId === 'credential'),
+    ).toHaveLength(1);
+
+    const [consumed] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(consumed.acceptedAt).not.toBeNull();
+    expect(consumed.acceptedBy).toBe(profile.id);
+    expect(consumed.pendingSlot).toBe(false);
+    expect(consumed.idempotencyHash).toBe(hashToken(idempotencyKey));
+    expect(JSON.stringify(consumed)).not.toContain(token);
+
+    const consumedContext = await callContextGet(continuation);
+    expect(consumedContext.status).toBe(404);
+    expect(problemSchema.parse(await consumedContext.json()).code).toBe(
+      'RESOURCE_NOT_FOUND',
+    );
+
+    const replay = await callRegister(
+      continuation,
+      { name: 'Registered Lecturer', password },
+      idempotencyKey,
+    );
+    expect(replay.status).toBe(200);
+    const replayBody = invitationRegistrationResultSchema.parse(
+      await replay.json(),
+    );
+    expect(replayBody.profile.slug).toBe(registeredBody.profile.slug);
+
+    const signedIn = await signInWithApi(email, password);
+    expect(signedIn.response.status).toBe(200);
+    expect(signedIn.cookie.length).toBeGreaterThan(0);
+    expect((await profileFor(signedIn.cookie)).role).toBe('lecturer');
+  });
+
+  test('rejects injected body fields and an expired or missing continuation', async () => {
+    const token = createRawToken();
+    const email = `register.injection.${stamp}@example.test`;
+    const attackerEmail = `register.attacker.${stamp}@example.test`;
+    const seeded = await seedInvitation({ email, token });
+    const preview = await callPreview({ token });
+    expect(preview.status).toBe(200);
+    const continuation = continuationCookieValue(preview);
+
+    const injected = await callRegister(
+      continuation,
+      {
+        name: 'Injected Lecturer',
+        password: 'Correct-Horse-Battery-9',
+        email: attackerEmail,
+        role: 'lecturer',
+      },
+      `injected-register-key-${stamp}`,
+    );
+    expect(injected.status).toBe(422);
+    expect(problemSchema.parse(await injected.json()).code).toBe(
+      'VALIDATION_FAILED',
+    );
+
+    const db = auth.getAuthDb();
+    const attacker = await db
+      .select()
+      .from(schema.users)
+      .where(sql`lower(${schema.users.email}) = ${attackerEmail}`);
+    expect(attacker).toHaveLength(0);
+    const [stillPending] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(stillPending.acceptedAt).toBeNull();
+
+    const missing = await callRegister(
+      '',
+      { name: 'Missing Continuation', password: 'Correct-Horse-Battery-9' },
+      `missing-continuation-key-${stamp}`,
+    );
+    expect(missing.status).toBe(404);
+    expect(problemSchema.parse(await missing.json()).code).toBe(
+      'RESOURCE_NOT_FOUND',
+    );
+
+    await db
+      .update(schema.lecturerInvitations)
+      .set({ continuationExpiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    const expired = await callRegister(
+      continuation,
+      { name: 'Expired Continuation', password: 'Correct-Horse-Battery-9' },
+      `expired-continuation-key-${stamp}`,
+    );
+    expect(expired.status).toBe(404);
+    expect(problemSchema.parse(await expired.json()).code).toBe(
+      'RESOURCE_NOT_FOUND',
+    );
+  });
+
+  test('clears the continuation cookie without consuming the invitation', async () => {
+    const response = await callContextDelete(
+      `${INVITATION_CONTINUATION_COOKIE}=continuation-secret`,
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const setCookie = response.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain(`${INVITATION_CONTINUATION_COOKIE}=;`);
+    expect(setCookie).toContain('Max-Age=0');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('Path=/');
+  });
+
+  test('rejects expired, revoked and accepted preview tokens uniformly', async () => {
+    const expiredToken = createRawToken();
+    const expired = await seedInvitation({
+      email: `preview.expired.${stamp}@example.test`,
+      token: expiredToken,
+      createdAt: new Date(Date.now() - 2 * 86_400_000),
+      expiresAt: new Date(Date.now() - 86_400_000),
+    });
+    expect(expired.id).toBeTruthy();
+
+    const revokedToken = createRawToken();
+    const revoked = await seedInvitation({
+      email: `preview.revoked.${stamp}@example.test`,
+      token: revokedToken,
+      revokedAt: new Date(Date.now() + 60_000),
+    });
+    expect(revoked.id).toBeTruthy();
+
+    const acceptedToken = createRawToken();
+    const accepted = await seedInvitation({
+      email: `preview.accepted.${stamp}@example.test`,
+      token: acceptedToken,
+      acceptedAt: new Date(Date.now() + 60_000),
+      acceptedBy: studentRbacProfileId,
+    });
+    expect(accepted.id).toBeTruthy();
+
+    for (const token of [expiredToken, revokedToken, acceptedToken]) {
+      const response = await callPreview({ token });
+      expect(response.status).toBe(404);
+      const body = problemSchema.parse(await response.json());
+      expect(body.code).toBe('RESOURCE_NOT_FOUND');
+      expect(JSON.stringify(body)).not.toContain('@example.test');
+    }
+  });
+});
+
+describe('public registration boundaries', () => {
+  test('ignores a client-supplied role and invitation token', async () => {
+    const email = `public.role.${stamp}@example.test`;
+    const token = createRawToken();
+    const seeded = await seedInvitation({ email, token });
+
+    const response = await callAuthSignUp({
+      name: 'Public Student',
+      email,
+      password: initialPassword,
+      role: 'lecturer',
+      token,
+    });
+    expect(response.status).toBe(200);
+    const profile = await profileFor(cookieHeader(response));
+    expect(profile.role).toBe('student');
+
+    const db = auth.getAuthDb();
+    const [invitation] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(invitation.acceptedAt).toBeNull();
+    expect(invitation.revokedAt).toBeNull();
+  });
+
+  test('a disabled account is rejected by the guard before acceptance', async () => {
+    const email = `disabled.invitee.${stamp}@example.test`;
+    const token = createRawToken();
+    const cookie = await signUpStudent(email, 'Disabled Invitee');
+    const seeded = await seedInvitation({ email, token });
+
+    const db = auth.getAuthDb();
+    await db
+      .update(schema.userProfiles)
+      .set({ status: 'inactive' })
+      .where(eq(schema.userProfiles.id, await findProfileIdByEmail(email)));
+
+    const response = await callAccept(cookie, { token });
+    expect(response.status).toBe(403);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'ACCOUNT_INACTIVE',
+    );
+
+    const [row] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(row.acceptedAt).toBeNull();
+  });
+
+  test('returns 403 without consuming when the signed-in email differs', async () => {
+    const token = createRawToken();
+    const seeded = await seedInvitation({
+      email: `different.invitee.${stamp}@example.test`,
+      token,
+    });
+
+    const response = await callAccept(studentRbacCookie, { token });
+    expect(response.status).toBe(403);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'PERMISSION_DENIED',
+    );
+
+    const db = auth.getAuthDb();
+    const [row] = await db
+      .select()
+      .from(schema.lecturerInvitations)
+      .where(eq(schema.lecturerInvitations.id, seeded.id));
+    expect(row.acceptedAt).toBeNull();
   });
 });

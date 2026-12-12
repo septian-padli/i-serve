@@ -25,7 +25,7 @@ Content hierarchy is **Unit → Scenario → optional learning activities**; Stu
 - **Student:** self-register, access published learning content, complete voice activities and review personal results.
 - **Lecturer:** manage accounts, content and activity availability; monitor pilot participants and export authorized research results.
 
-The first Lecturer is provisioned through a restricted bootstrap. Invited Lecturers are added through the approved invitation flow; ordinary registration cannot grant Lecturer access. The researcher owns academic content, rubrics, scoring rules and research data requirements.
+The first Lecturer is provisioned through a restricted bootstrap. Later Lecturers join through the approved invitation flow: a valid link either creates the Lecturer account directly or promotes an eligible existing Student after sign-in and explicit acceptance (ADR-050). Ordinary public registration remains Student-only and cannot grant Lecturer access. The researcher owns academic content, rubrics, scoring rules and research data requirements.
 
 ## 3. Technology Stack
 

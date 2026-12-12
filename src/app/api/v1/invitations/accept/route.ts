@@ -1,4 +1,8 @@
 import { invitationAcceptanceSchema } from '@/contracts/dto';
+import {
+  clearContinuationCookie,
+  readContinuationSecret,
+} from '@/features/invitations/continuation';
 import { acceptInvitation } from '@/features/invitations/invitation-service';
 import {
   domainFailureResponse,
@@ -49,15 +53,21 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
+  const continuationSecret = readContinuationSecret(request);
   const outcome = await acceptInvitation(
     getAuthDb(),
     authResult.identity,
-    parsed.data.token,
+    {
+      token: parsed.data.token,
+      continuationSecret: continuationSecret ?? undefined,
+    },
     idempotencyKey,
   );
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);
   }
 
-  return jsonResponse(request, 200, outcome.data);
+  return jsonResponse(request, 200, outcome.data, {
+    'set-cookie': clearContinuationCookie(),
+  });
 }

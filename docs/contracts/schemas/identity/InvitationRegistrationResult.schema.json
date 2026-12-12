@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:InvitationRegistrationResult",
+  "title": "InvitationRegistrationResult",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "$ref": "urn:iserve:contract:1:Profile"
+    },
+    "sessionEstablished": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "profile",
+    "sessionEstablished"
+  ]
+}

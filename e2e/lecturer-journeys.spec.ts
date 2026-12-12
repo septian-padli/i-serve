@@ -298,7 +298,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
   });
 
-  test('invitation and recovery stay unavailable while implemented controls remain available', async ({
+  test('invitation management remains available alongside implemented controls', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
@@ -309,14 +309,8 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(
       page.getByRole('button', { name: 'Send invitation' }),
-    ).toHaveCount(0);
+    ).toBeEnabled();
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
