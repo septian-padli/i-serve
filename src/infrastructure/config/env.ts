@@ -94,6 +94,7 @@ export function getAssetStorageEnvironment(): AssetStorageEnvironment {
     throw new Error(`Invalid S3 storage configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
 
 export interface SmtpConfig {
   host: string;
