@@ -5,6 +5,7 @@ import {
   type PercentCrop,
   type PixelCrop,
 } from 'react-image-crop';
+import type { BannerAdmin } from '@/contracts/dto';
 import { getStudentDashboardCopy } from '@/features/dashboard/student-dashboard-copy';
 import {
   normalizeBannerCustomHref,
@@ -17,7 +18,8 @@ import type { UiLocale } from '@/lib/ui/types';
 export const BANNER_ASPECT_RATIO = 4;
 export const BANNER_OUTPUT_WIDTH = 1200;
 export const BANNER_OUTPUT_HEIGHT = 300;
-export const BANNER_MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const BANNER_MAX_FILE_BYTES = 8 * 1024 * 1024;
+export const BANNER_MAX_COUNT = 5;
 
 function extractFileName(src: string): string {
   const clean = src.split('?')[0] ?? src;
@@ -81,6 +83,52 @@ export function createInitialBannerDrafts(): StudentBannerDraft[] {
 
 export function createBannerId(): string {
   return `banner-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function toEtagPart(
+  value: string | number | boolean | null | undefined,
+): string {
+  return String(value ?? 'null');
+}
+
+function sha256Base64Url(payload: string): Promise<string> {
+  return globalThis.crypto.subtle
+    .digest('SHA-256', new TextEncoder().encode(payload))
+    .then((digest) => {
+      let binary = '';
+      for (const byte of new Uint8Array(digest)) {
+        binary += String.fromCharCode(byte);
+      }
+      return btoa(binary)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    });
+}
+
+/**
+ * Mirrors the server's banner validator because the admin list projection does
+ * not carry a per-banner ETag header. Mutations still replace this value with
+ * the authoritative ETag returned by the API.
+ */
+export async function computeBannerAdminEtag(
+  banner: BannerAdmin,
+): Promise<string> {
+  const action = banner.action;
+  const payload = [
+    'banner:v1',
+    toEtagPart(banner.id),
+    toEtagPart(banner.position),
+    toEtagPart(banner.isActive),
+    toEtagPart(banner.tone),
+    toEtagPart(action?.kind ?? 'none'),
+    toEtagPart(action?.kind === 'route' ? action.route : null),
+    toEtagPart(action?.kind === 'custom' ? action.href : null),
+    toEtagPart(action?.kind === 'custom' ? action.openInNewTab : true),
+    toEtagPart(banner.imageAssetId),
+    toEtagPart(banner.updatedAt),
+  ].join(':');
+  return `"${await sha256Base64Url(payload)}"`;
 }
 
 export function createEmptyBannerDraft(
@@ -254,12 +302,12 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function renderCroppedBannerDataUrl(
+function drawCroppedBanner(
   image: HTMLImageElement,
   crop: PixelCrop,
   displayWidth?: number,
   displayHeight?: number,
-): string {
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = BANNER_OUTPUT_WIDTH;
   canvas.height = BANNER_OUTPUT_HEIGHT;
@@ -295,11 +343,39 @@ export function renderCroppedBannerDataUrl(
     BANNER_OUTPUT_HEIGHT,
   );
 
+  return canvas;
+}
+
+export function renderCroppedBannerDataUrl(
+  image: HTMLImageElement,
+  crop: PixelCrop,
+  displayWidth?: number,
+  displayHeight?: number,
+): string {
+  const canvas = drawCroppedBanner(image, crop, displayWidth, displayHeight);
   const webp = canvas.toDataURL('image/webp', 0.9);
   if (webp.startsWith('data:image/webp')) {
     return webp;
   }
   return canvas.toDataURL('image/png');
+}
+
+export function renderCroppedBannerBlob(
+  image: HTMLImageElement,
+  crop: PixelCrop,
+  displayWidth?: number,
+  displayHeight?: number,
+): Promise<Blob> {
+  const canvas = drawCroppedBanner(image, crop, displayWidth, displayHeight);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('Could not encode the cropped banner image'));
+      }
+    }, 'image/png');
+  });
 }
 
 export async function autoCrop4x1FromSource(

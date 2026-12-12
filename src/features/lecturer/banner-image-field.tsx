@@ -10,6 +10,7 @@ import 'react-image-crop/dist/ReactCrop.css';
 import {
   Crop,
   Image as ImageIcon,
+  Loader2,
   RotateCcw,
   Trash2,
   Upload,
@@ -22,15 +23,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import type { BannerManagementCopy } from './banner-copy';
 import {
-  autoCrop4x1FromSource,
   BANNER_ASPECT_RATIO,
   BANNER_MAX_FILE_BYTES,
-  BANNER_OUTPUT_HEIGHT,
-  BANNER_OUTPUT_WIDTH,
   createCentered4x1PercentCrop,
   loadImageElement,
   readFileAsDataUrl,
-  renderCroppedBannerDataUrl,
+  renderCroppedBannerBlob,
 } from './banner-helpers';
 
 export interface BannerImageFieldProps {
@@ -38,7 +36,15 @@ export interface BannerImageFieldProps {
   image?: BannerImageDraft;
   copy: BannerManagementCopy['imageField'];
   closeLabel: string;
-  onChange: (nextImage: BannerImageDraft | undefined) => void;
+  onUpload: (blob: Blob, fileName?: string) => Promise<void>;
+  onRemoveImage: () => Promise<void>;
+}
+
+function toFriendlyError(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+  return fallback;
 }
 
 export function BannerImageField({
@@ -46,7 +52,8 @@ export function BannerImageField({
   image,
   copy,
   closeLabel,
-  onChange,
+  onUpload,
+  onRemoveImage,
 }: BannerImageFieldProps) {
   const [dropError, setDropError] = React.useState<string | null>(null);
   const [cropDialogOpen, setCropDialogOpen] = React.useState(false);
@@ -55,10 +62,35 @@ export function BannerImageField({
     undefined,
   );
   const [percentCrop, setPercentCrop] = React.useState<PercentCrop>();
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [removing, setRemoving] = React.useState(false);
+  const previewUrlRef = React.useRef<string | null>(null);
   const cropImgRef = React.useRef<HTMLImageElement | null>(null);
+
+  const busy = uploading || removing;
+
+  React.useEffect(
+    () => () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    },
+    [],
+  );
+
+  const setPreview = React.useCallback((url: string | null) => {
+    if (previewUrlRef.current && previewUrlRef.current !== url) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = url;
+    setPreviewUrl(url);
+  }, []);
 
   const openCropDialog = React.useCallback(
     (sourceUrl: string, fileName?: string) => {
+      setDropError(null);
       setCropSourceUrl(sourceUrl);
       setCropFileName(fileName);
       setPercentCrop(undefined);
@@ -66,8 +98,6 @@ export function BannerImageField({
     },
     [],
   );
-
-  const currentAlt = image?.alt ?? '';
 
   const handleDropAccepted = React.useCallback(
     async (acceptedFiles: File[]) => {
@@ -77,22 +107,13 @@ export function BannerImageField({
       }
       setDropError(null);
       try {
-        const originalSrc = await readFileAsDataUrl(file);
-        const croppedSrc = await autoCrop4x1FromSource(originalSrc);
-        onChange({
-          src: croppedSrc,
-          originalSrc,
-          fileName: file.name,
-          alt: currentAlt,
-          width: BANNER_OUTPUT_WIDTH,
-          height: BANNER_OUTPUT_HEIGHT,
-        });
-        openCropDialog(originalSrc, file.name);
+        const sourceUrl = await readFileAsDataUrl(file);
+        openCropDialog(sourceUrl, file.name);
       } catch {
         setDropError(copy.errorLoadFailed);
       }
     },
-    [copy.errorLoadFailed, currentAlt, onChange, openCropDialog],
+    [copy.errorLoadFailed, openCropDialog],
   );
 
   const handleDropRejected = React.useCallback(
@@ -126,6 +147,7 @@ export function BannerImageField({
     maxFiles: 1,
     maxSize: BANNER_MAX_FILE_BYTES,
     noDragEventsBubbling: true,
+    disabled: busy,
     onDropAccepted: (files) => {
       void handleDropAccepted(files);
     },
@@ -153,11 +175,12 @@ export function BannerImageField({
   };
 
   const handleApplyCrop = async () => {
-    if (!cropSourceUrl || !percentCrop) {
+    if (!cropSourceUrl || !percentCrop || busy) {
       setCropDialogOpen(false);
       return;
     }
 
+    setDropError(null);
     try {
       const img = cropImgRef.current ?? (await loadImageElement(cropSourceUrl));
       const pixelCrop = convertToPixelCrop(
@@ -165,20 +188,32 @@ export function BannerImageField({
         img.naturalWidth,
         img.naturalHeight,
       );
-      const croppedSrc = renderCroppedBannerDataUrl(img, pixelCrop);
+      const blob = await renderCroppedBannerBlob(img, pixelCrop);
 
-      onChange({
-        src: croppedSrc,
-        originalSrc: cropSourceUrl,
-        fileName: cropFileName ?? image?.fileName,
-        alt: image?.alt ?? '',
-        width: BANNER_OUTPUT_WIDTH,
-        height: BANNER_OUTPUT_HEIGHT,
-      });
       setCropDialogOpen(false);
-    } catch {
-      setDropError(copy.errorLoadFailed);
-      setCropDialogOpen(false);
+      setPreview(URL.createObjectURL(blob));
+      setUploading(true);
+      await onUpload(blob, cropFileName ?? image?.fileName);
+    } catch (error) {
+      setDropError(toFriendlyError(error, copy.errorUploadFailed));
+    } finally {
+      setPreview(null);
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveImage = async () => {
+    if (busy) {
+      return;
+    }
+    setDropError(null);
+    setRemoving(true);
+    try {
+      await onRemoveImage();
+    } catch (error) {
+      setDropError(toFriendlyError(error, copy.errorRemoveFailed));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -194,6 +229,8 @@ export function BannerImageField({
     ),
   });
 
+  const displaySrc = previewUrl ?? image?.src;
+
   return (
     <div className="space-y-3">
       <div className="space-y-0.5">
@@ -208,7 +245,7 @@ export function BannerImageField({
         </p>
       </div>
 
-      {image ? (
+      {displaySrc ? (
         <div className="space-y-3 rounded-[var(--radius-md)] border border-border bg-muted/30 p-3">
           {/* Keep the dropzone input mounted so "Replace image" can open the picker. */}
           <input {...getInputProps({ id: `${id}-dropzone-input` })} />
@@ -216,18 +253,33 @@ export function BannerImageField({
           <div className="relative aspect-[4/1] w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={image.src}
-              alt={image.alt}
+              src={displaySrc}
+              alt={image?.alt ?? ''}
               className="size-full object-cover"
             />
+            {uploading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute inset-0 flex items-center justify-center gap-2 bg-background/70 text-sm font-medium text-foreground"
+              >
+                <Loader2
+                  className="size-4 animate-spin text-primary motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <span>{copy.uploadingLabel}</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Badge variant="neutral" size="sm">
-                {copy.croppedBadge(image.width, image.height)}
-              </Badge>
-              {image.fileName ? (
+              {image ? (
+                <Badge variant="neutral" size="sm">
+                  {copy.croppedBadge(image.width, image.height)}
+                </Badge>
+              ) : null}
+              {image?.fileName ? (
                 <span className="truncate text-xs text-muted-foreground">
                   {image.fileName}
                 </span>
@@ -239,8 +291,12 @@ export function BannerImageField({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={busy || !image}
                 onClick={() =>
-                  openCropDialog(image.originalSrc ?? image.src, image.fileName)
+                  openCropDialog(
+                    image?.originalSrc ?? image?.src ?? '',
+                    image?.fileName,
+                  )
                 }
               >
                 <Crop className="size-3.5" aria-hidden="true" />
@@ -250,6 +306,7 @@ export function BannerImageField({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={busy}
                 onClick={openFilePicker}
               >
                 <Upload className="size-3.5" aria-hidden="true" />
@@ -259,10 +316,9 @@ export function BannerImageField({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setDropError(null);
-                  onChange(undefined);
-                }}
+                loading={removing}
+                disabled={busy && !removing}
+                onClick={() => void handleRemoveImage()}
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 <span>{copy.removeImageAction}</span>
@@ -299,12 +355,15 @@ export function BannerImageField({
         description={copy.cropDialogDescription}
         closeLabel={closeLabel}
         maxWidthClassName="max-w-3xl"
+        closeOnBackdropClick={!busy}
+        closeOnEscape={!busy}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              disabled={busy}
               onClick={handleResetCenter}
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -315,6 +374,7 @@ export function BannerImageField({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={busy}
                 onClick={() => setCropDialogOpen(false)}
               >
                 {copy.cancelCropAction}
@@ -322,6 +382,7 @@ export function BannerImageField({
               <Button
                 type="button"
                 size="sm"
+                disabled={busy}
                 onClick={() => {
                   void handleApplyCrop();
                 }}

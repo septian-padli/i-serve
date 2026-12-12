@@ -9,6 +9,22 @@ export interface BannerManagementCopy {
   pageDescription: string;
   navLabel: string;
   addBannerAction: string;
+  saveChangesAction: string;
+  savingLabel: string;
+  discardChangesAction: string;
+  unsavedChangesNotice: string;
+  limitReachedMessage: string;
+  loadingLabel: string;
+  loadErrorTitle: string;
+  loadErrorDescription: string;
+  retryAction: string;
+  saveSuccessMessage: string;
+  saveErrorFallback: string;
+  discardErrorFallback: string;
+  deleteDialogTitle: string;
+  deleteDialogDescription: string;
+  deleteConfirmAction: string;
+  deleteErrorFallback: string;
   previewSectionTitle: string;
   previewSectionDescription: string;
   previewLocaleLabel: string;
@@ -31,6 +47,7 @@ export interface BannerManagementCopy {
     activeToggleDescription: string;
     expandLabel: string;
     collapseLabel: string;
+    unsavedLabel: string;
     duplicateAction: string;
     removeAction: string;
     toneLabel: string;
@@ -76,9 +93,12 @@ export interface BannerManagementCopy {
     adjustCropAction: string;
     removeImageAction: string;
     croppedBadge: (width: number, height: number) => string;
+    uploadingLabel: string;
     errorInvalidType: string;
     errorTooLarge: string;
     errorLoadFailed: string;
+    errorUploadFailed: string;
+    errorRemoveFailed: string;
     cropDialogTitle: string;
     cropDialogDescription: string;
     cropAreaAriaLabel: string;
@@ -97,6 +117,26 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       'Manage the banners shown at the top of the student dashboard. Reorder slides, edit English and Indonesian text, and upload 4:1 images.',
     navLabel: 'Banners',
     addBannerAction: 'Add banner',
+    saveChangesAction: 'Save changes',
+    savingLabel: 'Saving...',
+    discardChangesAction: 'Discard changes',
+    unsavedChangesNotice: 'You have unsaved banner changes.',
+    limitReachedMessage:
+      'You can show up to 5 banners. Delete one to add another.',
+    loadingLabel: 'Loading banners...',
+    loadErrorTitle: 'Could not load banners',
+    loadErrorDescription: 'Check your connection and try again.',
+    retryAction: 'Try again',
+    saveSuccessMessage: 'Banner changes saved.',
+    saveErrorFallback:
+      'Could not save the banner changes. Check your connection and try again.',
+    discardErrorFallback:
+      'Could not discard changes. Check your connection and try again.',
+    deleteDialogTitle: 'Delete this banner?',
+    deleteDialogDescription:
+      'The banner and its image will be permanently deleted. This cannot be undone.',
+    deleteConfirmAction: 'Delete banner',
+    deleteErrorFallback: 'Could not delete the banner. Try again.',
     previewSectionTitle: 'Student dashboard preview',
     previewSectionDescription:
       'Shows active slides in the order below, matching what students see on their dashboard.',
@@ -125,6 +165,7 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
         'Hidden banners stay saved here without appearing to students.',
       expandLabel: 'Edit',
       collapseLabel: 'Collapse',
+      unsavedLabel: 'Unsaved',
       duplicateAction: 'Duplicate',
       removeAction: 'Remove',
       toneLabel: 'Color theme',
@@ -178,9 +219,12 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       adjustCropAction: 'Adjust crop',
       removeImageAction: 'Remove image',
       croppedBadge: (width, height) => `${width} × ${height} px (4:1)`,
+      uploadingLabel: 'Uploading image...',
       errorInvalidType: 'Unsupported file type. Use WEBP, PNG, or JPG.',
       errorTooLarge: 'Image file exceeds the 5 MB limit.',
       errorLoadFailed: 'Could not read the selected image.',
+      errorUploadFailed: 'Could not upload the image. Try again.',
+      errorRemoveFailed: 'Could not remove the image. Try again.',
       cropDialogTitle: 'Adjust 4:1 banner crop',
       cropDialogDescription:
         'Drag or resize the frame to choose which part of the image appears on the banner.',
@@ -207,6 +251,26 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       'Atur banner yang tampil di bagian atas dasbor mahasiswa. Ubah urutan slide, sunting teks bahasa Inggris dan Indonesia, lalu unggah gambar 4:1.',
     navLabel: 'Banner',
     addBannerAction: 'Tambah banner',
+    saveChangesAction: 'Simpan perubahan',
+    savingLabel: 'Menyimpan...',
+    discardChangesAction: 'Batalkan perubahan',
+    unsavedChangesNotice: 'Ada perubahan banner yang belum disimpan.',
+    limitReachedMessage:
+      'Maksimal 5 banner dapat ditampilkan. Hapus salah satu untuk menambah banner baru.',
+    loadingLabel: 'Memuat banner...',
+    loadErrorTitle: 'Gagal memuat banner',
+    loadErrorDescription: 'Periksa koneksi Anda lalu coba lagi.',
+    retryAction: 'Coba lagi',
+    saveSuccessMessage: 'Perubahan banner berhasil disimpan.',
+    saveErrorFallback:
+      'Gagal menyimpan perubahan banner. Periksa koneksi lalu coba lagi.',
+    discardErrorFallback:
+      'Gagal membatalkan perubahan. Periksa koneksi lalu coba lagi.',
+    deleteDialogTitle: 'Hapus banner ini?',
+    deleteDialogDescription:
+      'Banner dan gambarnya akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.',
+    deleteConfirmAction: 'Hapus banner',
+    deleteErrorFallback: 'Gagal menghapus banner. Coba lagi.',
     previewSectionTitle: 'Pratinjau dasbor mahasiswa',
     previewSectionDescription:
       'Menampilkan slide yang aktif sesuai urutan di bawah, sama seperti tampilan yang dilihat mahasiswa.',
@@ -235,6 +299,7 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
         'Banner tersembunyi tetap tersimpan di sini tanpa muncul di halaman mahasiswa.',
       expandLabel: 'Ubah',
       collapseLabel: 'Tutup',
+      unsavedLabel: 'Belum disimpan',
       duplicateAction: 'Duplikat',
       removeAction: 'Hapus',
       toneLabel: 'Tema warna',
@@ -287,10 +352,13 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       adjustCropAction: 'Atur potongan',
       removeImageAction: 'Hapus gambar',
       croppedBadge: (width, height) => `${width} × ${height} px (4:1)`,
+      uploadingLabel: 'Mengunggah gambar...',
       errorInvalidType:
         'Format file tidak didukung. Gunakan WEBP, PNG, atau JPG.',
       errorTooLarge: 'Ukuran gambar melebihi batas 5 MB.',
       errorLoadFailed: 'File gambar yang dipilih tidak dapat dibaca.',
+      errorUploadFailed: 'Gagal mengunggah gambar. Coba lagi.',
+      errorRemoveFailed: 'Gagal menghapus gambar. Coba lagi.',
       cropDialogTitle: 'Sesuaikan potongan gambar 4:1',
       cropDialogDescription:
         'Geser atau ubah ukuran bingkai untuk memilih bagian gambar yang tampil di banner.',

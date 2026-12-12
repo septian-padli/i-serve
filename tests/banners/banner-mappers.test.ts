@@ -5,6 +5,8 @@ import {
   toBannerSlide,
   toBannerWrite,
 } from '../../src/features/banners/banner-mappers';
+import { computeBannerAdminEtag } from '../../src/features/lecturer/banner-helpers';
+import { computeEntityEtag } from '../../src/features/learning-content/etag';
 
 const image = {
   assetId: '01900000-0000-7000-8000-000000000002',
@@ -98,6 +100,46 @@ describe('banner mappers', () => {
       action: { kind: 'route', route: '/app/learning' },
       locales: admin().locales,
     });
+  });
+
+  test('client etag mirrors the server banner validator', async () => {
+    const routeBanner = admin();
+    expect(await computeBannerAdminEtag(routeBanner)).toBe(
+      computeEntityEtag('banner:v1', [
+        routeBanner.id,
+        routeBanner.position,
+        routeBanner.isActive,
+        routeBanner.tone,
+        'route',
+        '/app/learning',
+        null,
+        true,
+        routeBanner.imageAssetId,
+        routeBanner.updatedAt,
+      ]),
+    );
+
+    const customBanner = admin({
+      action: {
+        kind: 'custom',
+        href: 'https://example.test/guide',
+        openInNewTab: false,
+      },
+    });
+    expect(await computeBannerAdminEtag(customBanner)).toBe(
+      computeEntityEtag('banner:v1', [
+        customBanner.id,
+        customBanner.position,
+        customBanner.isActive,
+        customBanner.tone,
+        'custom',
+        null,
+        'https://example.test/guide',
+        false,
+        customBanner.imageAssetId,
+        customBanner.updatedAt,
+      ]),
+    );
   });
 
   test('drops an unsafe custom href when writing', () => {
