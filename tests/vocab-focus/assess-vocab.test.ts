@@ -26,6 +26,7 @@ import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -81,19 +82,31 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/sessions/[sessionSlug]/result/route');
 
   const suffix = Date.now().toString(36);
+  const email = `vocworker.${suffix}@example.test`;
   const signUpRes = await authRoute.POST(
     new Request(`${BASE_URL}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { origin: BASE_URL, 'content-type': 'application/json' },
       body: JSON.stringify({
-        email: `vocworker.${suffix}@example.test`,
+        email,
         password,
         name: 'Vocab Worker Student',
       }),
     }),
   );
   expect(signUpRes.status).toBe(200);
-  studentCookie = cookieHeader(signUpRes);
+  expect(cookieHeader(signUpRes)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const signInRes = await authRoute.POST(
+    new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { origin: BASE_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }),
+  );
+  expect(signInRes.status).toBe(200);
+  studentCookie = cookieHeader(signInRes);
 
   const lecturer = await createProfile(sql, 'lecturer');
   fixture = await createPublishedVocabFixture(sql, {
@@ -105,7 +118,7 @@ beforeAll(async () => {
     withAudioAssets: false,
     lecturerProfileId: lecturer.profileId,
   });
-});
+}, 30_000);
 
 afterAll(async () => {
   setSharedSpeechAssessmentAdapterForTest(null);

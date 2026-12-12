@@ -73,6 +73,30 @@ Use deterministic synthetic question pools to test eligibility and uniqueness: f
 - **Email transport:** SMTP success, rejection and timeout are exercised with a test `Mailer`. Live Brevo delivery is not part of the automated suite and remains unverified (`feature/lecturer-invitations/post-execution.md` §4–5).
 - **Contract gates:** `bun run contracts:verify` covers the invitation paths, canonical schemas, fixtures, runtime DTO parity, generated types and FR-104 requirement traceability; keep `verification/traceability.yaml` and the generated bundle/types in sync.
 
+### Password Recovery (FR-106, ADR-053)
+
+| Concern          | Required coverage                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generic request  | Known Student and Lecturer addresses receive the identical generic `200` and exactly one mail each; an unknown address receives the identical `200` and no mail; response bodies and timings do not distinguish the cases. |
+| Account state    | An inactive account stays inactive after a reset request and after a successful reset; role, status and profile fields are unchanged.                                                                                      |
+| Request cooldown | A duplicate request for the same normalized email inside 60 seconds returns the generic `200` without invoking the library or sending a second mail; the window expires and a later request proceeds.                      |
+| Successful reset | A valid token changes only the credential account; the old password is rejected, the new password is accepted, and every session for the user is deleted; the visitor is not signed in.                                    |
+| Invalid tokens   | Missing, malformed, unknown, expired and already replayed tokens are rejected with a generic failure and leave the stored hash unchanged.                                                                                  |
+| Concurrency      | Two simultaneous resets with the same token produce exactly one success and one generic failure.                                                                                                                           |
+| Password policy  | Fewer than 8 and more than 128 characters are rejected; the boundary values 8 and 128 are accepted.                                                                                                                        |
+| Delivery failure | A rejecting or timing-out `Mailer` leaves the public response generic, sends nothing and logs only the user ID; no password, token, reset URL or email body appears in logs.                                               |
+| Email content    | Bilingual English-first/Indonesian-second template; user and URL values are HTML-escaped; no remote images or resources; the link is same-origin with no redirect parameter.                                               |
+| Browser E2E      | Forgot-password confirmation, invalid and missing token states, and a full reset using a directly inserted verification row. Run by the release/browser gate, not by this change.                                          |
+### Email Verification (FR-102, FR-106, ADR-054)
+
+Planned minimum coverage. Execution evidence is recorded in `feature/auth-email-verification/post-execution.md`; rows not yet run are marked pending there rather than treated as passed.
+
+| Level | Critical acceptance and negative coverage |
+| --- | --- |
+| Unit | Signed JWT verification for valid, expired, malformed and wrong-secret tokens; the emailed URL points at `/verify-email`, never the native endpoint; bilingual subject/text/HTML escaping; `?result=success` and each documented `?error` state; 60-second resend cooldown allows one send per normalized email and then suppresses; no token, URL, body or password reaches logs. |
+| Integration / API | Sign-up returns `200 { token: null, user }` with no session cookie and sends through a fake `Mailer`; sign-in on an unverified account returns `403 Email not verified`; `getCurrentIdentity`/`requireRole` return `403 EMAIL_NOT_VERIFIED`; `GET /api/v1/me` still returns the profile shell with `allowUnverified`; confirmation sets `users.emailVerified` idempotently and issues no session; resend is generic and rate limited (native 5 per minute, test relaxation only under `NODE_ENV=test`); allowlisted `POST /send-verification-email` and `GET /verify-email` succeed while every other native endpoint stays denied; invited and operator-provisioned Lecturers remain verified. |
+| Browser E2E | `/register` shows the Check Your Email panel and does not navigate to `/app`; the confirmation URL is inert until the explicit link is clicked; success returns to `/verify-email?result=success` with a sign-in action; invalid/expired/unknown-account errors show the failure state plus resend; resend feedback is generic and cooldown-aware; `?locale=en|id` preserves language across the flow; an unverified sign-in renders the verification-required panel. |
+
 ### Contract and Schema Verification Gates
 
 Separate contract verification into four distinct stages so static documentation checks are never conflated with runtime, database or academic validation:

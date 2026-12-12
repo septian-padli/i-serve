@@ -171,7 +171,7 @@ describe('buildInvitationEmail', () => {
     expect(email.text).toContain('Anda diundang bergabung ke i-serve');
     expect(email.text).toContain('https://i-serve.example/invite?token=abc');
     expect(email.text).toContain('Dr. Issuer');
-    expect(email.text).toContain('2026-12-19');
+    expect(email.text).toContain('19-12-2026 12:00');
     expect(email.text.toLowerCase()).toContain('do not forward');
     expect(email.html).toContain('https://i-serve.example/invite?token=abc');
   });

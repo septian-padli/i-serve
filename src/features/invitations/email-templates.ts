@@ -1,3 +1,4 @@
+import { formatEmailTimestamp } from '@/infrastructure/email/format';
 import {
   escapeHtml,
   renderBrandHeader,
@@ -42,7 +43,7 @@ export function buildInvitationEmail(params: {
   expiresAt: Date;
   issuerName: string;
 }): InvitationEmail {
-  const expiryDate = params.expiresAt.toISOString().slice(0, 10);
+  const expiryDate = formatEmailTimestamp(params.expiresAt);
   const issuerName = params.issuerName.trim() || 'An i-serve Lecturer';
 
   const safeIssuer = escapeHtml(issuerName);

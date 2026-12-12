@@ -26,6 +26,11 @@ export type IdentityResult =
   | { ok: true; identity: CurrentIdentity }
   | { ok: false; failure: IdentityFailure };
 
+export interface IdentityOptions {
+  /** Allows an unverified account to read its own minimal profile shell. */
+  allowUnverified?: boolean;
+}
+
 function failure(
   status: IdentityFailure['status'],
   code: ProblemCode,
@@ -49,6 +54,7 @@ function failure(
  */
 export async function getCurrentIdentity(
   headers: Headers,
+  options?: IdentityOptions,
 ): Promise<IdentityResult> {
   try {
     const session = await getAuth().api.getSession({ headers });
@@ -65,6 +71,20 @@ export async function getCurrentIdentity(
         preferredLocale: found.profile.preferredLocale,
         actualRole: found.profile.role,
       });
+    }
+    if (
+      session.user.emailVerified !== true &&
+      options?.allowUnverified !== true
+    ) {
+      return failure(
+        403,
+        'EMAIL_NOT_VERIFIED',
+        'Email address is not verified',
+        {
+          preferredLocale: found.profile.preferredLocale,
+          actualRole: found.profile.role,
+        },
+      );
     }
 
     return {

@@ -26,6 +26,7 @@ import { sweepOrphanedEvidence } from '../../src/worker/handlers/cleanup-evidenc
 import { runMigrations } from '../../scripts/database/migrate';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
 import { qaDatabaseUrl } from '../integration/helpers';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -75,7 +76,16 @@ async function createStudentCookie(
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const signInResponse = await auth.getAuth().api.signInEmail({
+    body: { email, password },
+    headers: new Headers({ origin: BASE_URL }),
+    asResponse: true,
+  });
+  expect(signInResponse.status).toBe(200);
+  return cookieHeader(signInResponse);
 }
 
 async function createSessionAndFinishViaWs(params: {
@@ -253,7 +263,7 @@ beforeAll(async () => {
     `worker.${Date.now().toString(36)}@example.test`,
     'Worker E2E Student',
   );
-});
+}, 30_000);
 
 afterAll(async () => {
   await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;

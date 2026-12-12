@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { markEmailVerified } from './db';
 
 export const E2E_FIXTURE_STUDENT = {
   name: 'QA Fixture Student',
@@ -56,20 +57,20 @@ async function ensureFixtureStudent(baseUrl: string): Promise<string> {
     password: E2E_FIXTURE_STUDENT.password,
   });
   if (!response.ok) {
-    response = await authRequest(baseUrl, '/api/auth/sign-up/email', {
+    // Sign-up no longer issues a session while verification is required, so the
+    // new identity is verified directly in the e2e database before signing in.
+    await authRequest(baseUrl, '/api/auth/sign-up/email', {
       name: E2E_FIXTURE_STUDENT.name,
       email: E2E_FIXTURE_STUDENT.email,
       password: E2E_FIXTURE_STUDENT.password,
     });
-  }
-  let cookie = readCookieHeader(response);
-  if (!cookie) {
+    await markEmailVerified(E2E_FIXTURE_STUDENT.email);
     response = await authRequest(baseUrl, '/api/auth/sign-in/email', {
       email: E2E_FIXTURE_STUDENT.email,
       password: E2E_FIXTURE_STUDENT.password,
     });
-    cookie = readCookieHeader(response);
   }
+  const cookie = readCookieHeader(response);
   if (!response.ok || !cookie) {
     throw new Error(
       `E2E fixture Student authentication failed with status ${response.status}`,
