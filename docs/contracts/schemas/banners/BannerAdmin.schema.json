@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerAdmin",
+  "title": "BannerAdmin",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "urn:iserve:contract:1:UuidV7" },
+    "position": { "type": "integer", "minimum": 0, "maximum": 4 },
+    "isActive": { "type": "boolean" },
+    "tone": {
+      "type": "string",
+      "enum": ["fuchsia", "conversation", "ai-activity", "vocab-focus"]
+    },
+    "action": {
+      "anyOf": [
+        { "$ref": "urn:iserve:contract:1:BannerAction" },
+        { "type": "null" }
+      ]
+    },
+    "locales": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "urn:iserve:contract:1:BannerLocalizedText" },
+        "id": { "$ref": "urn:iserve:contract:1:BannerLocalizedText" }
+      },
+      "required": ["en", "id"]
+    },
+    "image": {
+      "anyOf": [
+        { "$ref": "urn:iserve:contract:1:BannerImage" },
+        { "type": "null" }
+      ]
+    },
+    "imageAssetId": {
+      "anyOf": [
+        { "$ref": "urn:iserve:contract:1:UuidV7" },
+        { "type": "null" }
+      ]
+    },
+    "createdBy": { "$ref": "urn:iserve:contract:1:UuidV7" },
+    "updatedBy": { "$ref": "urn:iserve:contract:1:UuidV7" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  },
+  "required": [
+    "id",
+    "position",
+    "isActive",
+    "tone",
+    "action",
+    "locales",
+    "image",
+    "imageAssetId",
+    "createdBy",
+    "updatedBy",
+    "createdAt",
+    "updatedAt"
+  ]
+}

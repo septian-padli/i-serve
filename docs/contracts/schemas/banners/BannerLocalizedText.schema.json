@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerLocalizedText",
+  "title": "BannerLocalizedText",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "badgeLabel": { "type": "string", "maxLength": 40 },
+    "title": { "type": "string", "maxLength": 120 },
+    "description": { "type": "string", "maxLength": 400 },
+    "actionLabel": { "type": "string", "maxLength": 80 },
+    "imageAlt": { "type": "string", "maxLength": 160 }
+  },
+  "required": ["badgeLabel", "title", "description", "actionLabel", "imageAlt"]
+}

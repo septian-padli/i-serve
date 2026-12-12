@@ -2,8 +2,10 @@ import { LandingContent } from '@/features/landing';
 import type { UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
 import { localeHref } from './locale';
+import { resolveWorkspaceHref } from './public-session';
 
-export function PublicPage({ locale }: { locale: UiLocale }) {
+export async function PublicPage({ locale }: { locale: UiLocale }) {
+  const dashboardHref = await resolveWorkspaceHref(locale);
   return (
     <>
       <DocumentLanguage locale={locale} />
@@ -13,6 +15,7 @@ export function PublicPage({ locale }: { locale: UiLocale }) {
         registerHref={localeHref('/register', locale)}
         enHref={localeHref('/', 'en')}
         idHref={localeHref('/', 'id')}
+        dashboardHref={dashboardHref}
       />
     </>
   );

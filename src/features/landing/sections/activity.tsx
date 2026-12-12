@@ -3,9 +3,11 @@
 import * as React from 'react';
 import { Mic } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import { SectionHeading } from './shared';
+import { PreviewTag, SectionHeading } from './shared';
 
 export function ActivitySection({ copy }: { copy: LandingCopy }) {
+  const { questions } = copy.activity;
+  const total = questions.length;
   const [activeIndex, setActiveIndex] = React.useState(0);
   const sectionRef = React.useRef<HTMLElement>(null);
   const [inView, setInView] = React.useState(false);
@@ -28,26 +30,23 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
-    const total = copy.activity.questions.length;
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % total);
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [inView, copy.activity.questions.length, cycle]);
+  }, [inView, total, cycle]);
 
   const selectQuestion = (index: number) => {
     setActiveIndex(index);
     setCycle((prev) => prev + 1);
   };
 
-  const current =
-    copy.activity.questions[activeIndex] ?? copy.activity.questions[0];
+  const current = questions[activeIndex] ?? questions[0];
 
   const handleKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    const total = copy.activity.questions.length;
     if (event.key === 'ArrowRight') {
       selectQuestion((index + 1) % total);
     } else if (event.key === 'ArrowLeft') {
@@ -69,7 +68,10 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
       className="landing-section relative"
     >
       <div className="landing-wrap">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-end">
+        <div
+          className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-end"
+          data-reveal
+        >
           <SectionHeading
             id="scene-activity-title"
             titleLead={copy.activity.titleLead}
@@ -86,8 +88,10 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
             role="tablist"
             aria-label={copy.activity.progressLabel}
             className="landing-activity__rail"
+            data-reveal-group
+            data-reveal-stagger="0.06"
           >
-            {copy.activity.questions.map((item, index) => {
+            {questions.map((item, index) => {
               const selected = index === activeIndex;
               return (
                 <button
@@ -100,6 +104,7 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
                   onClick={() => selectQuestion(index)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   className="landing-activity__tab"
+                  data-reveal-item
                 >
                   <span className="landing-activity__num">{item.stage}</span>
                   <span className="landing-activity__focus">{item.focus}</span>
@@ -113,25 +118,33 @@ export function ActivitySection({ copy }: { copy: LandingCopy }) {
             id={`activity-panel-${current.stage}`}
             aria-labelledby={`activity-tab-${current.stage}`}
             className="landing-activity__panel"
+            data-reveal
           >
             <div className="relative flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[0.65rem] font-bold uppercase tracking-[0.16em]">
+              <span
+                key={current.stage}
+                className="landing-activity__swap text-[0.65rem] font-bold uppercase tracking-[0.16em]"
+              >
                 {current.focus}
               </span>
             </div>
             <div className="landing-activity__body relative mt-6">
               <div>
-                <p className="landing-activity__prompt" lang="en">
+                <p
+                  key={current.stage}
+                  className="landing-activity__prompt landing-activity__swap"
+                  lang="en"
+                >
                   {current.prompt}
                 </p>
               </div>
               <div className="landing-activity__session">
-                <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-mint-ink)_35%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em]">
+                <PreviewTag tone="activity">
                   <Mic aria-hidden="true" className="size-3.5" />
                   {copy.activity.previewTag}
-                </span>
+                </PreviewTag>
                 <div className="landing-activity__dots" aria-hidden="true">
-                  {copy.activity.questions.map((item, index) => (
+                  {questions.map((item, index) => (
                     <span key={item.stage} data-on={index <= activeIndex} />
                   ))}
                 </div>

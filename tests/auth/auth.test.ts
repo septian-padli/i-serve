@@ -226,12 +226,18 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Other test files in the same Bun process still compare DATABASE_URL
-  // against TEST_DATABASE_URL for isolation; hand the dev URL back first.
-  if (originalDevUrl === undefined) delete process.env.DATABASE_URL;
-  else process.env.DATABASE_URL = originalDevUrl;
-  await auth.closeAuth();
-  await setupSql.close();
+  try {
+    await auth.closeAuth();
+  } finally {
+    try {
+      await setupSql.close();
+    } finally {
+      // Other test files in the same Bun process still compare DATABASE_URL
+      // against TEST_DATABASE_URL for isolation; hand the dev URL back.
+      if (originalDevUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = originalDevUrl;
+    }
+  }
 });
 
 describe('auth configuration', () => {

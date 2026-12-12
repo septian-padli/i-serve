@@ -9,6 +9,7 @@ export interface LandingCopy {
     menuLabel: string;
     menuCloseLabel: string;
     menuTitle: string;
+    dashboardCta: string;
     sceneLinks: {
       practice: string;
       journey: string;
@@ -143,6 +144,7 @@ export interface LandingCopy {
     privacyBody: string;
     footerNote: string;
     footerRights: string;
+    footerBackToTop: string;
     footerLinks: { href: string; label: string }[];
   };
 }
@@ -156,6 +158,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Open menu',
       menuCloseLabel: 'Close menu',
       menuTitle: 'Menu',
+      dashboardCta: 'Go to dashboard',
       sceneLinks: {
         practice: 'The practice',
         journey: 'The route',
@@ -428,6 +431,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         { href: '#scene-roles', label: 'Who it’s for' },
       ],
       footerRights: 'English for hospitality · Speaking practice',
+      footerBackToTop: 'Back to top',
     },
   },
   id: {
@@ -438,6 +442,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       menuLabel: 'Buka menu',
       menuCloseLabel: 'Tutup menu',
       menuTitle: 'Menu',
+      dashboardCta: 'Buka dasbor',
       sceneLinks: {
         practice: 'Latihannya',
         journey: 'Alurnya',
@@ -711,6 +716,7 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         { href: '#scene-roles', label: 'Untuk siapa' },
       ],
       footerRights: 'Bahasa Inggris perhotelan · Latihan berbicara',
+      footerBackToTop: 'Kembali ke atas',
     },
   },
 };

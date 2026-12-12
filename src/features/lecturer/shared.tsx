@@ -43,7 +43,18 @@ export function ReadinessPanel({
   locale,
   title,
 }: {
-  report: PrototypeReadinessReport | PrototypeScenarioReadinessReport;
+  report:
+    | PrototypeReadinessReport
+    | PrototypeScenarioReadinessReport
+    | {
+        ready: boolean;
+        issues: Array<{
+          code: string;
+          path: string;
+          message?: string;
+          blocking?: boolean;
+        }>;
+      };
   locale: UiLocale;
   title?: string;
 }) {
@@ -71,38 +82,52 @@ export function ReadinessPanel({
         </div>
       ) : (
         <ul className="space-y-2">
-          {report.issues.map((issue, idx) => (
-            <li
-              key={`${issue.code}-${issue.path}-${idx}`}
-              className={cn(
-                'flex flex-wrap items-start gap-2 rounded-md border p-3 text-sm',
-                issue.blocking
-                  ? 'border-red-200 bg-destructive-subtle text-destructive-subtle-foreground'
-                  : 'border-amber-200 bg-warning-subtle text-warning-subtle-foreground',
-              )}
-            >
-              {issue.blocking ? (
-                <AlertCircle
-                  className="mt-0.5 size-4 shrink-0"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              )}
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={issue.blocking ? 'destructive' : 'warning'}>
-                    {issue.blocking
-                      ? copy.common.blockingTag
-                      : copy.common.advisoryTag}
-                  </Badge>
-                  <span className="font-medium text-foreground">
-                    {copy.readinessIssues[issue.code]}
-                  </span>
+          {report.issues.map((issue, idx) => {
+            const isBlocking =
+              'blocking' in issue && typeof issue.blocking === 'boolean'
+                ? issue.blocking
+                : true;
+            const message =
+              'message' in issue && typeof issue.message === 'string'
+                ? issue.message
+                : undefined;
+            const label =
+              message ??
+              copy.readinessIssues[
+                issue.code as keyof typeof copy.readinessIssues
+              ] ??
+              issue.code;
+            return (
+              <li
+                key={`${issue.code}-${issue.path}-${idx}`}
+                className={cn(
+                  'flex flex-wrap items-start gap-2 rounded-md border p-3 text-sm',
+                  isBlocking
+                    ? 'border-red-200 bg-destructive-subtle text-destructive-subtle-foreground'
+                    : 'border-amber-200 bg-warning-subtle text-warning-subtle-foreground',
+                )}
+              >
+                {isBlocking ? (
+                  <AlertCircle
+                    className="mt-0.5 size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={isBlocking ? 'destructive' : 'warning'}>
+                      {isBlocking
+                        ? copy.common.blockingTag
+                        : copy.common.advisoryTag}
+                    </Badge>
+                    <span className="font-medium text-foreground">{label}</span>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </SectionCard>

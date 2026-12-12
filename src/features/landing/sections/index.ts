@@ -1,3 +1,4 @@
+export { LandingHeader } from './header';
 export { HeroSection } from './hero';
 export { EnterSection } from './enter';
 export { ConversationSection } from './conversation';

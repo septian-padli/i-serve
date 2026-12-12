@@ -61,11 +61,17 @@ export interface StudentUiCopy {
     scoredAttemptsLabel: string;
     searchLabel: string;
     searchPlaceholder: string;
+    clearSearchLabel: string;
+    resetFiltersLabel: string;
     activityFilterLabel: string;
     allActivitiesOption: string;
+    unitsHeading: string;
     unitVersionPrefix: string;
     objectivesCount: (count: number) => string;
+    moreObjectivesCount: (count: number) => string;
     scenariosCount: (count: number) => string;
+    unitScenariosCount: (count: number) => string;
+    attemptsSummary: (total: number, scored: number) => string;
     noPublishedScenarios: string;
     emptyTitle: string;
     emptyFilteredDescription: string;
@@ -78,6 +84,7 @@ export interface StudentUiCopy {
     notFoundTitle: string;
     notFoundDescription: string;
     overviewTitle: string;
+    guideTitle: string;
     objectivesTitle: string;
     noObjectives: string;
     materialsTitle: string;
@@ -88,11 +95,15 @@ export interface StudentUiCopy {
     scoredInUnit: string;
     pendingOrWithheld: string;
     failedOrCancelled: string;
+    viewHistoryAction: string;
     scenariosTitle: string;
     scenariosDescription: string;
+    scenarioBriefLabel: string;
     noScenariosTitle: string;
     noScenariosDescription: string;
+    noAvailableModes: string;
     practiceHeading: string;
+    activityHints: Record<PrototypeActivityType, string>;
     startActivity: Record<PrototypeActivityType, string>;
     unavailableDefault: string;
   };
@@ -260,6 +271,7 @@ export interface StudentUiCopy {
     interactionLabel: string;
     assessmentLabel: string;
     endReasonLabel: string;
+    endReasonPending: string;
     startedAtLabel: string;
     endedAtLabel: string;
     sessionRefLabel: string;
@@ -277,7 +289,11 @@ export interface StudentUiCopy {
     assessedAtLabel: string;
     feedbackTitle: string;
     feedbackUnavailable: string;
+    assessmentUnavailableHint: string;
     unresolvedMetric: string;
+    createdNotice: string;
+    inProgressNotice: string;
+    continuePracticeAction: string;
     withheldNotice: string;
     pendingNotice: string;
     failedNotice: string;
@@ -293,43 +309,59 @@ export interface StudentUiCopy {
       'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
       string
     >;
+    speechEvidenceTitle: string;
+    speechStatusLabels: Record<string, string>;
     openUnitAction: string;
   };
   settings: {
     title: string;
     description: string;
-    noticeTitle: string;
-    noticeBody: string;
     profileTitle: string;
     profileDescription: string;
     nameLabel: string;
     emailLabel: string;
     roleLabel: string;
-    statusLabel: string;
     createdLabel: string;
-    updatedLabel: string;
-    editPreviewTitle: string;
-    editPreviewDescription: string;
     displayNameField: string;
     displayNameRequired: string;
     displayNameTooShort: string;
-    savePreviewAction: string;
-    resetPreviewAction: string;
-    saveUnavailableFeedback: string;
+    saveProfileAction: string;
+    resetProfileAction: string;
+    profileSavedFeedback: string;
+    profileSaveError: string;
+    staleProfileError: string;
     languageTitle: string;
     languageDescription: string;
     currentLocaleLabel: string;
     englishOption: string;
     indonesianOption: string;
     localePolicyNote: string;
+    localeSavedFeedback: string;
+    localeSaveError: string;
+    audioPrivacyTitle: string;
+    audioPrivacyDescription: string;
+    audioPrivacyBody: string;
+    audioPrivacyDetail: string;
     securityTitle: string;
     securityDescription: string;
     authMethodLabel: string;
     authMethodValue: string;
+    authMethodBadge: string;
+    changePasswordTitle: string;
+    changePasswordDescription: string;
+    currentPasswordLabel: string;
+    newPasswordLabel: string;
+    confirmPasswordLabel: string;
+    currentPasswordRequired: string;
+    newPasswordMinLength: string;
+    newPasswordSameAsCurrent: string;
+    confirmPasswordMismatch: string;
+    changePasswordAction: string;
+    passwordChangedFeedback: string;
+    passwordChangeInvalidCurrent: string;
+    passwordChangeError: string;
     passwordResetLabel: string;
     passwordResetUnavailable: string;
-    googleLinkLabel: string;
-    googleLinkUnavailable: string;
     signOutTitle: string;
     signOutDescription: string;
     signOutAction: string;
@@ -426,13 +458,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredAttemptsLabel: 'Scored attempts',
       searchLabel: 'Search units',
       searchPlaceholder: 'Search by unit title, summary, or objective...',
+      clearSearchLabel: 'Clear search',
+      resetFiltersLabel: 'Reset filters',
       activityFilterLabel: 'Available activity',
       allActivitiesOption: 'All activities',
+      unitsHeading: 'Available units',
       unitVersionPrefix: 'Version',
       objectivesCount: (count) =>
         `${count} ${count === 1 ? 'objective' : 'objectives'}`,
+      moreObjectivesCount: (count) => `+${count} more`,
       scenariosCount: (count) =>
         `${count} published ${count === 1 ? 'scenario' : 'scenarios'}`,
+      unitScenariosCount: (count) =>
+        `${count} ${count === 1 ? 'scenario' : 'scenarios'}`,
+      attemptsSummary: (total, scored) => {
+        if (total === 0) return 'Not practiced yet';
+        const attemptsText = `${total} ${total === 1 ? 'attempt' : 'attempts'}`;
+        return scored > 0 ? `${attemptsText} (${scored} scored)` : attemptsText;
+      },
       noPublishedScenarios: 'No published scenarios yet',
       emptyTitle: 'No matching learning units',
       emptyFilteredDescription:
@@ -449,6 +492,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'This learning unit does not exist or is not published for student access.',
       overviewTitle: 'Unit overview',
+      guideTitle: 'Unit briefing & study notes',
       objectivesTitle: 'Learning objectives',
       noObjectives: 'No learning objectives have been listed for this unit.',
       materialsTitle: 'Study materials',
@@ -461,13 +505,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredInUnit: 'Scored attempts',
       pendingOrWithheld: 'Pending / withheld',
       failedOrCancelled: 'Failed / cancelled',
+      viewHistoryAction: 'View attempt history',
       scenariosTitle: 'Scenarios and practice activities',
       scenariosDescription:
-        'Choose an available practice mode inside a published scenario. Disabled or unconfigured modes stay locked.',
+        'Choose a scenario below and open any available practice mode in any order.',
+      scenarioBriefLabel: 'Scenario brief',
       noScenariosTitle: 'No published scenarios in this unit yet',
       noScenariosDescription:
         'Published scenarios will appear here once your lecturer enables and publishes them.',
+      noAvailableModes:
+        'No practice modes are currently available in this scenario.',
       practiceHeading: 'Practice modes',
+      activityHints: {
+        conversation: 'Practice a guided roleplay dialogue with the AI guest.',
+        activity: 'Complete 5 structured hospitality response questions.',
+        vocab_focus: 'Practice key hospitality phrases and pronunciation.',
+      },
       startActivity: {
         conversation: 'Open AI Conversation',
         activity: 'Open AI Activity',
@@ -620,12 +673,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Learning History',
       description:
-        'Review your own practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
-      summaryTitle: 'Filtered attempt breakdown',
-      summaryDescription:
-        'Independent counts across your sessions. Failed, cancelled, pending, and withheld attempts are never converted to zero.',
+        'Review your practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
+      summaryTitle: 'Session summary',
+      summaryDescription: 'Each activity type is counted separately.',
       searchLabel: 'Search sessions',
-      searchPlaceholder: 'Search by scenario, unit, or session slug...',
+      searchPlaceholder: 'Search by scenario or unit...',
       activityFilterLabel: 'Activity type',
       statusFilterLabel: 'Outcome status',
       unitFilterLabel: 'Learning unit',
@@ -642,17 +694,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       columns: {
         activity: 'Activity',
         scenario: 'Scenario & Unit',
-        date: 'Started / Created',
+        date: 'Date',
         interaction: 'Interaction',
         assessment: 'Assessment',
         score: 'Score',
-        action: 'Detail',
+        action: 'Action',
       },
       emptyTitle: 'No matching practice sessions',
       emptyFilteredDescription:
         'No sessions matched your active filters. Reset filters to view your full history.',
       emptyNoSessionsDescription:
-        'No practice attempts exist in this browser session yet. Open the learning catalog to start practicing.',
+        'No practice attempts exist yet. Open the learning catalog to start practicing.',
       browseUnitsAction: 'Browse learning catalog',
       totalLabel: 'Matching sessions',
       scoredLabel: 'Scored',
@@ -664,23 +716,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'This session record does not exist or does not belong to your student profile.',
       titleFallback: 'Practice Session Result',
-      contextTitle: 'Session context',
+      contextTitle: 'Session details',
       activityLabel: 'Activity type',
       unitLabel: 'Unit',
       scenarioLabel: 'Scenario',
       interactionLabel: 'Interaction status',
       assessmentLabel: 'Assessment status',
       endReasonLabel: 'End reason',
+      endReasonPending: 'Not ended yet',
       startedAtLabel: 'Started at',
       endedAtLabel: 'Ended at',
       sessionRefLabel: 'Canonical reference',
-      versionsTitle: 'Traceability version pins',
+      versionsTitle: 'Technical session info',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Config version',
       rubricPinLabel: 'Rubric version ID',
       aiPinLabel: 'AI config version ID',
-      assessmentTitle: 'Independent assessment outcome',
+      assessmentTitle: 'Assessment outcome',
       scoreLabel: 'Activity score',
       zeroScoreNote:
         'Numeric 0 is an assessed result and remains distinct from withheld, pending, or failed outcomes.',
@@ -689,7 +742,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       assessedAtLabel: 'Assessed at',
       feedbackTitle: 'Written feedback',
       feedbackUnavailable: 'No written feedback is available for this attempt.',
+      assessmentUnavailableHint:
+        'Feedback and rubric details will appear here once this session is completed and assessed.',
       unresolvedMetric: 'Not available',
+      createdNotice:
+        'This session has been created and has not been completed yet. Open the practice activity to continue.',
+      inProgressNotice:
+        'This practice session is still in progress. Your results will be prepared after you finish.',
+      continuePracticeAction: 'Continue practice',
       withheldNotice:
         'Assessment is withheld because there is not enough evidence for a reliable score.',
       pendingNotice:
@@ -714,51 +774,77 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         failed: 'Failed',
         skipped: 'Skipped',
       },
+      speechEvidenceTitle: 'Speech analysis',
+      speechStatusLabels: {
+        completed: 'Completed',
+        pending: 'Pending',
+        processing: 'Processing',
+        failed: 'Failed',
+        unavailable: 'Unavailable',
+        skipped: 'Skipped',
+      },
       openUnitAction: 'Open unit',
     },
     settings: {
       title: 'Account Settings',
       description:
-        'Inspect your authenticated student profile, switch interface language, and manage your session.',
-      noticeTitle: 'Profile updates',
-      noticeBody:
-        'Your account profile below comes from your live session. Contact your administrator for changes to your email address or password.',
-      profileTitle: 'Authenticated student profile',
-      profileDescription:
-        'Authoritative identity fields loaded from your server session.',
+        'Manage your profile, interface language, and account security.',
+      profileTitle: 'My profile',
+      profileDescription: 'Your student account details and display name.',
       nameLabel: 'Full name',
       emailLabel: 'Email address',
       roleLabel: 'Account role',
-      statusLabel: 'Account status',
-      createdLabel: 'Created at',
-      updatedLabel: 'Last updated',
-      editPreviewTitle: 'Edit profile',
-      editPreviewDescription:
-        'Update your display name. Changes are validated before saving.',
+      createdLabel: 'Member since',
       displayNameField: 'Display name',
       displayNameRequired: 'Display name is required.',
       displayNameTooShort: 'Display name must be at least 2 characters.',
-      savePreviewAction: 'Save changes',
-      resetPreviewAction: 'Reset',
-      saveUnavailableFeedback:
-        'Your display name has been updated for this session.',
+      saveProfileAction: 'Save name',
+      resetProfileAction: 'Reset',
+      profileSavedFeedback: 'Display name updated.',
+      profileSaveError: 'Unable to update your profile right now.',
+      staleProfileError:
+        'Your profile was updated elsewhere. The latest state has been loaded, please submit again.',
       languageTitle: 'Interface language',
       languageDescription:
-        'Switch UI chrome between English and Indonesian. Hospitality practice content stays in English.',
+        'Choose your preferred language for menus and labels. Hospitality practice content stays in English.',
       currentLocaleLabel: 'Current interface language',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Your language choice applies to the current session.',
-      securityTitle: 'Security and sign-in methods',
+      localePolicyNote:
+        'Your language preference is saved to your profile for future sessions.',
+      localeSavedFeedback: 'Language preference saved.',
+      localeSaveError: 'Unable to save language preference.',
+      audioPrivacyTitle: 'Practice audio and privacy',
+      audioPrivacyDescription:
+        'How voice audio is handled during speaking practice.',
+      audioPrivacyBody:
+        'Your voice is processed only to run speaking practice and session feedback.',
+      audioPrivacyDetail:
+        'Voice recordings are not stored permanently on your student account.',
+      securityTitle: 'Security and password',
       securityDescription:
-        'Review available authentication capabilities for your student account.',
-      authMethodLabel: 'Email and password',
-      authMethodValue: 'Active (database-backed Better Auth)',
-      passwordResetLabel: 'Password change / recovery',
+        'Update your password or sign out from your current session.',
+      authMethodLabel: 'Sign-in method',
+      authMethodValue: 'Email and password',
+      authMethodBadge: 'Active',
+      changePasswordTitle: 'Change password',
+      changePasswordDescription:
+        'Enter your current password to set a new password (minimum 8 characters).',
+      currentPasswordLabel: 'Current password',
+      newPasswordLabel: 'New password',
+      confirmPasswordLabel: 'Confirm new password',
+      currentPasswordRequired: 'Current password is required.',
+      newPasswordMinLength: 'New password must be at least 8 characters.',
+      newPasswordSameAsCurrent:
+        'New password must differ from your current password.',
+      confirmPasswordMismatch: 'Password confirmation does not match.',
+      changePasswordAction: 'Update password',
+      passwordChangedFeedback: 'Password updated successfully.',
+      passwordChangeInvalidCurrent: 'Your current password is incorrect.',
+      passwordChangeError: 'Unable to update password. Please try again.',
+      passwordResetLabel: 'Forgot password',
       passwordResetUnavailable:
-        'Contact your administrator to reset your password',
-      googleLinkLabel: 'Google account linking',
-      googleLinkUnavailable: 'Not connected',
+        'Email password recovery is not available yet. Contact your lecturer or administrator if you forget your password.',
       signOutTitle: 'Active session',
       signOutDescription:
         'Signing out ends your current authentication session.',
@@ -855,11 +941,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       searchLabel: 'Cari unit',
       searchPlaceholder:
         'Cari berdasarkan judul unit, ringkasan, atau tujuan...',
+      clearSearchLabel: 'Hapus pencarian',
+      resetFiltersLabel: 'Atur ulang filter',
       activityFilterLabel: 'Aktivitas tersedia',
       allActivitiesOption: 'Semua aktivitas',
+      unitsHeading: 'Unit tersedia',
       unitVersionPrefix: 'Versi',
       objectivesCount: (count) => `${count} tujuan`,
+      moreObjectivesCount: (count) => `+${count} lainnya`,
       scenariosCount: (count) => `${count} skenario terbit`,
+      unitScenariosCount: (count) => `${count} skenario`,
+      attemptsSummary: (total, scored) => {
+        if (total === 0) return 'Belum dicoba';
+        return scored > 0
+          ? `${total} percobaan (${scored} berskor)`
+          : `${total} percobaan`;
+      },
       noPublishedScenarios: 'Belum ada skenario terbit',
       emptyTitle: 'Tidak ada unit yang cocok',
       emptyFilteredDescription:
@@ -876,6 +973,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'Unit pembelajaran ini tidak ada atau belum diterbitkan untuk mahasiswa.',
       overviewTitle: 'Ringkasan unit',
+      guideTitle: 'Panduan unit & materi belajar',
       objectivesTitle: 'Tujuan pembelajaran',
       noObjectives:
         'Belum ada tujuan pembelajaran yang dicantumkan untuk unit ini.',
@@ -889,13 +987,22 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredInUnit: 'Percobaan berskor',
       pendingOrWithheld: 'Menunggu / ditahan',
       failedOrCancelled: 'Gagal / dibatalkan',
+      viewHistoryAction: 'Lihat riwayat latihan',
       scenariosTitle: 'Skenario dan mode latihan',
       scenariosDescription:
-        'Pilih mode latihan yang tersedia dalam skenario terbit. Mode yang nonaktif atau belum dikonfigurasi tidak dapat dimulai.',
+        'Pilih skenario di bawah ini dan buka mode latihan yang tersedia secara bebas.',
+      scenarioBriefLabel: 'Situasi skenario',
       noScenariosTitle: 'Belum ada skenario terbit di unit ini',
       noScenariosDescription:
         'Skenario terbit akan tampil di sini setelah dosen mengaktifkan dan menerbitkannya.',
+      noAvailableModes:
+        'Belum ada mode latihan yang tersedia pada skenario ini.',
       practiceHeading: 'Mode latihan',
+      activityHints: {
+        conversation: 'Latihan dialog roleplay bersama tamu AI.',
+        activity: 'Kerjakan 5 pertanyaan respons perhotelan terstruktur.',
+        vocab_focus: 'Latih kosakata kunci dan pelafalan perhotelan.',
+      },
       startActivity: {
         conversation: 'Buka AI Conversation',
         activity: 'Buka AI Activity',
@@ -1049,12 +1156,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
     history: {
       title: 'Riwayat Pembelajaran',
       description:
-        'Tinjau percobaan latihan Anda sendiri pada AI Conversation, AI Activity, dan Vocab Focus.',
-      summaryTitle: 'Rincian percobaan sesuai filter',
-      summaryDescription:
-        'Jumlah independen per status sesi. Sesi gagal, batal, menunggu, dan ditahan tidak pernah diubah menjadi nilai nol.',
+        'Tinjau percobaan latihan Anda pada AI Conversation, AI Activity, dan Vocab Focus.',
+      summaryTitle: 'Ringkasan sesi',
+      summaryDescription: 'Setiap jenis aktivitas dihitung secara terpisah.',
       searchLabel: 'Cari sesi',
-      searchPlaceholder: 'Cari skenario, unit, atau slug sesi...',
+      searchPlaceholder: 'Cari skenario atau unit...',
       activityFilterLabel: 'Jenis aktivitas',
       statusFilterLabel: 'Status hasil',
       unitFilterLabel: 'Unit pembelajaran',
@@ -1071,17 +1177,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       columns: {
         activity: 'Aktivitas',
         scenario: 'Skenario & Unit',
-        date: 'Waktu mulai / dibuat',
+        date: 'Waktu',
         interaction: 'Interaksi',
         assessment: 'Penilaian',
         score: 'Skor',
-        action: 'Detail',
+        action: 'Aksi',
       },
       emptyTitle: 'Tidak ada sesi yang cocok',
       emptyFilteredDescription:
         'Tidak ada sesi yang sesuai dengan filter aktif Anda. Atur ulang filter untuk melihat semua riwayat.',
       emptyNoSessionsDescription:
-        'Belum ada percobaan latihan pada sesi peramban ini. Buka katalog pembelajaran untuk mulai berlatih.',
+        'Belum ada percobaan latihan. Buka katalog pembelajaran untuk mulai berlatih.',
       browseUnitsAction: 'Buka katalog pembelajaran',
       totalLabel: 'Sesi sesuai filter',
       scoredLabel: 'Berskor',
@@ -1093,23 +1199,24 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundDescription:
         'Catatan sesi ini tidak ada atau bukan milik profil mahasiswa Anda.',
       titleFallback: 'Hasil Sesi Latihan',
-      contextTitle: 'Konteks sesi',
+      contextTitle: 'Detail sesi',
       activityLabel: 'Jenis aktivitas',
       unitLabel: 'Unit',
       scenarioLabel: 'Skenario',
       interactionLabel: 'Status interaksi',
       assessmentLabel: 'Status penilaian',
       endReasonLabel: 'Alasan berakhir',
+      endReasonPending: 'Belum berakhir',
       startedAtLabel: 'Waktu mulai',
       endedAtLabel: 'Waktu selesai',
       sessionRefLabel: 'Referensi kanonis',
-      versionsTitle: 'Pin versi keterlacakan',
+      versionsTitle: 'Info teknis sesi',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
       rubricPinLabel: 'ID versi rubrik',
       aiPinLabel: 'ID versi konfigurasi AI',
-      assessmentTitle: 'Hasil penilaian independen',
+      assessmentTitle: 'Hasil penilaian',
       scoreLabel: 'Skor aktivitas',
       zeroScoreNote:
         'Angka 0 merupakan hasil penilaian nyata dan tetap dibedakan dari status ditahan, menunggu, atau gagal.',
@@ -1119,7 +1226,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       feedbackTitle: 'Umpan balik tertulis',
       feedbackUnavailable:
         'Belum ada umpan balik tertulis untuk percobaan ini.',
+      assessmentUnavailableHint:
+        'Umpan balik dan rincian kriteria akan tampil di sini setelah sesi diselesaikan dan dinilai.',
       unresolvedMetric: 'Belum tersedia',
+      createdNotice:
+        'Sesi ini baru dibuat dan belum diselesaikan. Buka aktivitas latihan untuk melanjutkan.',
+      inProgressNotice:
+        'Sesi latihan ini masih berlangsung. Hasil akan disiapkan setelah Anda menyelesaikannya.',
+      continuePracticeAction: 'Lanjutkan latihan',
       withheldNotice:
         'Penilaian ditahan karena bukti belum cukup untuk menghasilkan skor yang andal.',
       pendingNotice:
@@ -1144,51 +1258,77 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         failed: 'Gagal',
         skipped: 'Dilewati',
       },
+      speechEvidenceTitle: 'Analisis ucapan',
+      speechStatusLabels: {
+        completed: 'Selesai',
+        pending: 'Menunggu',
+        processing: 'Diproses',
+        failed: 'Gagal',
+        unavailable: 'Tidak tersedia',
+        skipped: 'Dilewati',
+      },
       openUnitAction: 'Buka unit',
     },
     settings: {
       title: 'Pengaturan Akun',
-      description:
-        'Lihat profil mahasiswa terautentikasi Anda, ganti bahasa antarmuka, dan kelola sesi.',
-      noticeTitle: 'Pembaruan profil',
-      noticeBody:
-        'Profil akun di bawah berasal dari sesi Anda. Hubungi administrator untuk perubahan alamat email atau kata sandi.',
-      profileTitle: 'Profil mahasiswa terautentikasi',
-      profileDescription:
-        'Identitas otoritatif yang dimuat dari sesi server Anda.',
+      description: 'Kelola profil, bahasa antarmuka, dan keamanan akun Anda.',
+      profileTitle: 'Profil saya',
+      profileDescription: 'Detail akun mahasiswa dan nama tampilan Anda.',
       nameLabel: 'Nama lengkap',
       emailLabel: 'Alamat email',
       roleLabel: 'Peran akun',
-      statusLabel: 'Status akun',
-      createdLabel: 'Dibuat pada',
-      updatedLabel: 'Terakhir diperbarui',
-      editPreviewTitle: 'Ubah profil',
-      editPreviewDescription:
-        'Perbarui nama tampilan Anda. Perubahan divalidasi sebelum disimpan.',
+      createdLabel: 'Bergabung sejak',
       displayNameField: 'Nama tampilan',
       displayNameRequired: 'Nama tampilan wajib diisi.',
       displayNameTooShort: 'Nama tampilan minimal 2 karakter.',
-      savePreviewAction: 'Simpan perubahan',
-      resetPreviewAction: 'Atur ulang',
-      saveUnavailableFeedback:
-        'Nama tampilan Anda telah diperbarui untuk sesi ini.',
+      saveProfileAction: 'Simpan nama',
+      resetProfileAction: 'Atur ulang',
+      profileSavedFeedback: 'Nama tampilan diperbarui.',
+      profileSaveError: 'Tidak dapat memperbarui profil saat ini.',
+      staleProfileError:
+        'Profil Anda berubah di tempat lain. Data terbaru telah dimuat, silakan simpan ulang.',
       languageTitle: 'Bahasa antarmuka',
       languageDescription:
-        'Ubah tampilan antarmuka antara Bahasa Inggris dan Bahasa Indonesia. Konten latihan perhotelan tetap berbahasa Inggris.',
+        'Pilih bahasa untuk menu dan label aplikasi. Konten latihan perhotelan tetap berbahasa Inggris.',
       currentLocaleLabel: 'Bahasa antarmuka aktif',
       englishOption: 'English (EN)',
       indonesianOption: 'Bahasa Indonesia (ID)',
-      localePolicyNote: 'Pilihan bahasa Anda berlaku untuk sesi ini.',
-      securityTitle: 'Keamanan dan metode masuk',
+      localePolicyNote:
+        'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
+      localeSavedFeedback: 'Preferensi bahasa disimpan.',
+      localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
+      audioPrivacyTitle: 'Audio latihan dan privasi',
+      audioPrivacyDescription:
+        'Cara penanganan suara Anda saat mengikuti latihan berbicara.',
+      audioPrivacyBody:
+        'Suara Anda hanya diproses untuk menjalankan latihan berbicara dan umpan balik sesi.',
+      audioPrivacyDetail:
+        'Rekaman suara tidak disimpan secara permanen di akun mahasiswa Anda.',
+      securityTitle: 'Keamanan dan kata sandi',
       securityDescription:
-        'Tinjau kapabilitas autentikasi yang tersedia untuk akun mahasiswa Anda.',
-      authMethodLabel: 'Email dan kata sandi',
-      authMethodValue: 'Aktif (Better Auth berbasis basis data)',
-      passwordResetLabel: 'Ubah / pulihkan kata sandi',
+        'Perbarui kata sandi atau akhiri sesi masuk Anda saat ini.',
+      authMethodLabel: 'Metode masuk',
+      authMethodValue: 'Email dan kata sandi',
+      authMethodBadge: 'Aktif',
+      changePasswordTitle: 'Ubah kata sandi',
+      changePasswordDescription:
+        'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
+      currentPasswordLabel: 'Kata sandi saat ini',
+      newPasswordLabel: 'Kata sandi baru',
+      confirmPasswordLabel: 'Konfirmasi kata sandi baru',
+      currentPasswordRequired: 'Kata sandi saat ini wajib diisi.',
+      newPasswordMinLength: 'Kata sandi baru minimal 8 karakter.',
+      newPasswordSameAsCurrent:
+        'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+      confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      changePasswordAction: 'Perbarui kata sandi',
+      passwordChangedFeedback: 'Kata sandi berhasil diperbarui.',
+      passwordChangeInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',
+      passwordChangeError:
+        'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
+      passwordResetLabel: 'Lupa kata sandi',
       passwordResetUnavailable:
-        'Hubungi administrator untuk mengatur ulang kata sandi',
-      googleLinkLabel: 'Tautan akun Google',
-      googleLinkUnavailable: 'Belum terhubung',
+        'Reset kata sandi melalui email belum tersedia. Hubungi dosen atau administrator jika Anda lupa kata sandi.',
       signOutTitle: 'Sesi aktif',
       signOutDescription:
         'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',

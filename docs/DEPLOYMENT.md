@@ -11,19 +11,19 @@ This document records the **actual, verified** deployment baseline and the remai
 
 ## 2. Current VPS Baseline (verified 2026-12-09)
 
-| Item | Value |
-|---|---|
-| Hostname | `iserve` (Ubuntu 26.04.1 LTS, kernel `7.0.0-48-generic` x86_64) |
-| Public IP | `103.178.175.120` (operator-known; DNS/domain not yet bound) |
-| SSH | port `8888`, key-only (`PasswordAuthentication no`), `PermitRootLogin no`, `AllowUsers dev` |
-| Admin user | `dev` (sudo, docker group) |
-| Firewall (UFW) | default deny incoming / allow outgoing; allow `8888/tcp`, `80/tcp`, `443/tcp` |
+| Item                   | Value                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Hostname               | `iserve` (Ubuntu 26.04.1 LTS, kernel `7.0.0-48-generic` x86_64)                                |
+| Public IP              | `103.178.175.120` (operator-known; DNS/domain not yet bound)                                   |
+| SSH                    | port `8888`, key-only (`PasswordAuthentication no`), `PermitRootLogin no`, `AllowUsers dev`    |
+| Admin user             | `dev` (sudo, docker group)                                                                     |
+| Firewall (UFW)         | default deny incoming / allow outgoing; allow `8888/tcp`, `80/tcp`, `443/tcp`                  |
 | Brute-force protection | fail2ban `sshd` jail, backend systemd, port `8888`, `maxretry 5`, `findtime 10m`, `bantime 1h` |
-| Auto updates | `apt` periodic update enabled; `Unattended-Upgrade "1"` (security) |
-| Swap | 2 GiB `/swapfile`, `vm.swappiness=10` |
-| Docker | Docker Engine 29.10.1, Compose v5.8.1 (`docker-ce` official repo) |
-| Docker daemon | `json-file` log driver, `max-size=20m`, `max-file=5`, `live-restore=true` |
-| App layout | `/opt/iserve/{proxy,staging,production}` (owner `dev`) |
+| Auto updates           | `apt` periodic update enabled; `Unattended-Upgrade "1"` (security)                             |
+| Swap                   | 2 GiB `/swapfile`, `vm.swappiness=10`                                                          |
+| Docker                 | Docker Engine 29.10.1, Compose v5.8.1 (`docker-ce` official repo)                              |
+| Docker daemon          | `json-file` log driver, `max-size=20m`, `max-file=5`, `live-restore=true`                      |
+| App layout             | `/opt/iserve/{proxy,staging,production}` (owner `dev`)                                         |
 
 ## 3. Ingress (SYS-20 / SYS-21, ADR-032)
 
@@ -49,8 +49,48 @@ This document records the **actual, verified** deployment baseline and the remai
 Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `db` with private networking and persistent DB volumes. Staging and production must be isolated (separate data, auth secrets, OAuth config, queue namespaces, storage access, provider usage accounting).
 
 - DB port must never be published publicly; bind `127.0.0.1` only for operator debugging or keep internal-only.
-- Keep provider keys server-side; separate least-privilege R2 credentials by use.
-- `APP_IMAGE` / build source, env files, DB topology (shared container vs separate), domains, and rollout policy remain OPEN.
+- Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development runs self-hosted **Garage** through the root `compose.yaml` (`garage-dev`), the pre-handover staging VPS runs its own private Garage instance, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**. `LocalMockAssetStorage` stays the default for tests and CI.
+- `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
+- Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
+- Email delivery (`SYS-06`, `ADR-047`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN).
+
+### Local Garage (asset storage)
+
+The root `compose.yaml` adds a loopback-only Garage service for local persistent assets. The official Garage image has no shell, so bootstrap is a host script that talks to the running daemon through `docker compose exec`:
+
+```bash
+docker compose up -d garage-dev
+sh deploy/local/garage-bootstrap.sh
+```
+
+Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootstrap is idempotent: it assigns the single-node layout, imports the development key, creates `S3_BUCKET`, and grants read/write/owner access. Tests and CI leave `ASSET_STORAGE_DRIVER` unset so they use `LocalMockAssetStorage`.
+
+### Local banner seed
+
+`make db-reset` now seeds the three development banners automatically after content and accounts, uploads their normalized WebP files to Garage, and exits with a clear error if the local storage settings are missing. It starts `garage-dev` and runs the idempotent bootstrap itself; Docker data volumes are not removed.
+
+```bash
+make db-reset
+```
+
+To seed banners without resetting the database, or to start Garage alone:
+
+```bash
+make garage-up        # docker compose up -d garage-dev + bootstrap layout/key/bucket
+make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
+```
+
+The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
+
+### Staging database reset
+
+Use `make db-reset:staging` for an explicitly confirmed destructive reset of the isolated staging database. The command connects through the configured `iserve` SSH alias and refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, creates and validates one encrypted `pg_dump` on the VPS, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds labeled synthetic content, bootstraps one Lecturer from credentials entered interactively, then starts and checks the full staging stack.
+
+The encrypted dump stays under `/opt/iserve/staging/.reset-backups` until an operator archives it securely and removes it. The command allows only one dump in that directory at a time. Keep its passphrase separately; do not treat this temporary on-host copy as the required off-host R2 backup or a restore drill. The command does not seed local default accounts or banners; staging Garage is not provisioned. It can run only after a staging deployment includes `scripts/database/reset-staging.ts` and the Lecturer bootstrap script in the app image.
+
+```bash
+make 'db-reset:staging'
+```
 
 ## 5. Operations (baseline)
 
@@ -59,17 +99,25 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Health checks: `curl -sS -i http://127.0.0.1/` (local origin), `curl -sS -I http://103.178.175.120/` (public edge path; currently HTTP placeholder).
 - OS updates: unattended security upgrades enabled; kernel upgrades require controlled reboot.
 
-## 6. Backup / Restore / Incident (OPEN)
+## 6. CI/CD & Container Release
+
+- **Workflows:** [quality.yml](../.github/workflows/quality.yml) runs format, lint, typecheck, contract verification, database/contract/auth/integration tests, production build, and Playwright E2E; [deploy.yml](../.github/workflows/deploy.yml) invokes `quality.yml` as a gate, builds the `linux/amd64` Bun container image via [Dockerfile](../Dockerfile), pushes to GHCR (`ghcr.io/septian-padli/i-serve`), and deploys over SSH using [deploy.sh](../deploy/scripts/deploy.sh).
+- **Environment mapping:** `staging` branch -> `/opt/iserve/staging` (`https://dev.i-serve.web.id`); `main` branch -> `/opt/iserve/production` (`https://i-serve.web.id`), using GitHub Repository Secrets (`VPS_*`) with optional GitHub Environments if enabled later.
+- **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, `realtime`, and `worker` (`--profile full`), and verify `/api/health`, `/api/health/ready`, `realtime:3001`, and `worker` status internally and over HTTPS.
+- **Details & activation checklist:** See [implementation-plan.md](chore/ci-cd/implementation-plan.md) and [post-execution.md](chore/ci-cd/post-execution.md).
+
+## 7. Backup / Restore / Incident (OPEN)
 
 - Encrypted DB backups to R2 + restore testing are required (SYS-24/ADR-024) but **not configured yet**.
 - Define before staging/production: backup schedule, retention, RPO/RTO, restore drill, migration/rollback, secret rotation, incident contacts, and log/metric access.
 - Temporary student audio must never enter backups (ARCHITECTURE §9 / privacy rules).
 
-## 7. Open Decisions
+## 8. Open Decisions
 
-- Domain names for staging/production.
-- Cloudflare Origin Certificate + Full (Strict) + client-IP trust implementation details.
 - VPS sizing/provider confirmation and resource budgets (O-10/O-11).
-- DB container topology, credentials/secrets management, backup execution.
-- CI/CD deploy workflow, image registry/build path, rollout/rollback.
+- Secret population in VPS `/opt/iserve/{staging,production}/.env` and GitHub Environment/Secret setup (`VPS_*`).
+- DB backup execution to R2 and restore testing (SYS-24).
 - Observability, rate-limit/WAF tuning, and SLO targets.
+- Live end-to-end verification of `realtime` and `worker` (`--profile full`) after next staging rollout.
+- Pre-handover staging **Garage** service provisioning in `deploy/staging/compose.yaml`, bucket/key bootstrap, S3 adapter (`@aws-sdk/client-s3`) wiring behind `AssetStoragePort`, and post-handover cutover checklist to **Cloudflare R2** (`ADR-044`).
+- Sending-domain **SPF/DKIM/DMARC** records for invitation email in Cloudflare DNS, Brevo relay credential rotation, and a retention policy for expired/revoked invitation rows (`ADR-047`).

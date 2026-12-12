@@ -1,5 +1,22 @@
 import { z } from 'zod';
-
+/**
+ * SMTP delivery is optional at parse time so local development and the test
+ * suite run without credentials. A caller that needs to send mail must read the
+ * values through `resolveSmtpConfig`, which fails closed when the set is
+ * incomplete.
+ */
+const smtpEnvironmentSchema = z.object({
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  SMTP_USER: z.string().trim().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  EMAIL_FROM_NAME: z.string().trim().default(''),
+  EMAIL_FROM_ADDRESS: z.union([z.email(), z.literal('')]).default(''),
+});
 const serverEnvironmentSchema = z.object({
   DATABASE_URL: z.url().refine((value) => {
     return (
@@ -14,10 +31,9 @@ const serverEnvironmentSchema = z.object({
       ['http:', 'https:'].includes(new URL(value).protocol)
     );
   }, 'BETTER_AUTH_URL must use HTTP or HTTPS'),
+  ...smtpEnvironmentSchema.shape,
 });
-
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
-
 export function getServerEnvironment(): ServerEnvironment {
   const result = serverEnvironmentSchema.safeParse(process.env);
   if (!result.success) {
@@ -27,4 +43,97 @@ export function getServerEnvironment(): ServerEnvironment {
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
+
+const assetStorageEnvironmentSchema = z.discriminatedUnion('driver', [
+  z.object({ driver: z.literal('mock') }),
+  z.object({
+    driver: z.literal('s3'),
+    endpoint: z.url().refine((value) => {
+      return (
+        URL.canParse(value) &&
+        ['http:', 'https:'].includes(new URL(value).protocol)
+      );
+    }, 'S3_ENDPOINT must use HTTP or HTTPS'),
+    region: z.string().min(1),
+    bucket: z.string().min(1),
+    accessKeyId: z.string().min(1),
+    secretAccessKey: z.string().min(1),
+    forcePathStyle: z.boolean(),
+  }),
+]);
+
+export type AssetStorageEnvironment = z.infer<
+  typeof assetStorageEnvironmentSchema
+>;
+
+/** Selects the persistent asset backend. Tests and CI default to the mock. */
+export function getAssetStorageEnvironment(): AssetStorageEnvironment {
+  const driver = process.env.ASSET_STORAGE_DRIVER?.trim() || 'mock';
+  if (driver === 'mock') return { driver: 'mock' };
+  if (driver !== 's3') {
+    throw new Error(
+      `Invalid ASSET_STORAGE_DRIVER: expected "mock" or "s3", received "${driver}"`,
+    );
+  }
+
+  const forcePathStyle = process.env.S3_FORCE_PATH_STYLE?.trim() !== 'false';
+  const result = assetStorageEnvironmentSchema.safeParse({
+    driver: 's3',
+    endpoint: process.env.S3_ENDPOINT,
+    region: process.env.S3_REGION ?? 'garage',
+    bucket: process.env.S3_BUCKET,
+    accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+    forcePathStyle,
+  });
+  if (!result.success) {
+    const keys = [
+      ...new Set(result.error.issues.map((issue) => issue.path[0])),
+    ];
+    throw new Error(`Invalid S3 storage configuration: ${keys.join(', ')}`);
+  }
+  return result.data;
+}
+
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  password: string;
+  fromName: string;
+  fromAddress: string;
+}
+/**
+ * Resolves complete SMTP configuration, or `null` when the environment holds no
+ * email capability at all. A partially configured set throws, because sending
+ * mail with guessed defaults would misreport delivery.
+ */
+export function resolveSmtpConfig(
+  environment: ServerEnvironment,
+): SmtpConfig | null {
+  const values = [
+    environment.SMTP_HOST,
+    environment.SMTP_USER,
+    environment.SMTP_PASSWORD,
+    environment.EMAIL_FROM_NAME,
+    environment.EMAIL_FROM_ADDRESS,
+  ];
+  const configured = values.filter((value) => value !== '').length;
+  if (configured === 0) return null;
+  if (configured !== values.length) {
+    throw new Error(
+      'Incomplete email configuration: SMTP_HOST, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM_NAME and EMAIL_FROM_ADDRESS must all be set',
+    );
+  }
+  return {
+    host: environment.SMTP_HOST,
+    port: environment.SMTP_PORT,
+    secure: environment.SMTP_SECURE,
+    user: environment.SMTP_USER,
+    password: environment.SMTP_PASSWORD,
+    fromName: environment.EMAIL_FROM_NAME,
+    fromAddress: environment.EMAIL_FROM_ADDRESS,
+  };
 }

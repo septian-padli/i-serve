@@ -100,6 +100,12 @@ export function buildLecturerNavItems(
       icon: 'book-open',
     },
     {
+      id: 'lecturer_banners',
+      label: copy.nav.lecturer.banners,
+      href: '/admin/banners',
+      icon: 'images',
+    },
+    {
       id: 'lecturer_users',
       label: copy.nav.lecturer.users,
       href: '/admin/users',

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerWrite",
+  "title": "BannerWrite",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "isActive": { "type": "boolean" },
+    "tone": {
+      "type": "string",
+      "enum": ["fuchsia", "conversation", "ai-activity", "vocab-focus"]
+    },
+    "action": {
+      "anyOf": [
+        { "$ref": "urn:iserve:contract:1:BannerAction" },
+        { "type": "null" }
+      ]
+    },
+    "locales": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "urn:iserve:contract:1:BannerLocalizedText" },
+        "id": { "$ref": "urn:iserve:contract:1:BannerLocalizedText" }
+      },
+      "required": ["en", "id"]
+    }
+  },
+  "required": ["isActive", "tone", "action", "locales"]
+}

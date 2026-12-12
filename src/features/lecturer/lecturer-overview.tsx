@@ -24,6 +24,7 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
   '/admin/learning',
   '/admin/learning/create',
+  '/admin/banners',
   '/admin/users',
   '/admin/results',
   '/admin/settings',
@@ -165,28 +166,26 @@ export function LecturerOverview({
   }, [scenarios, sessions, statistics, units, userNameBySlug, users]);
 
   return (
-    <div className="space-y-6">
-      <LecturerDashboard
-        profile={profile}
-        locale={locale}
-        data={viewState === 'empty' ? null : data}
-        state={viewState}
-        isLoading={viewState === 'loading'}
-        error={
-          viewState === 'error'
-            ? locale === 'id'
-              ? 'Gagal memuat dasbor dosen.'
-              : 'Unable to load the lecturer dashboard.'
-            : null
-        }
-        onRetry={() => setViewState('ready')}
-        availableRoutes={AVAILABLE_LECTURER_ROUTES}
-        resolveResultHref={(canonicalSlug) => {
-          const wrapperSlug =
-            canonicalToWrapperSlug.get(canonicalSlug) ?? canonicalSlug;
-          return localeHref(`/admin/results/${wrapperSlug}`, locale);
-        }}
-      />
-    </div>
+    <LecturerDashboard
+      profile={profile}
+      locale={locale}
+      data={viewState === 'empty' ? null : data}
+      state={viewState}
+      isLoading={viewState === 'loading'}
+      error={
+        viewState === 'error'
+          ? locale === 'id'
+            ? 'Gagal memuat dasbor dosen.'
+            : 'Unable to load the lecturer dashboard.'
+          : null
+      }
+      onRetry={() => setViewState('ready')}
+      availableRoutes={AVAILABLE_LECTURER_ROUTES}
+      resolveResultHref={(canonicalSlug) => {
+        const wrapperSlug =
+          canonicalToWrapperSlug.get(canonicalSlug) ?? canonicalSlug;
+        return localeHref(`/admin/results/${wrapperSlug}`, locale);
+      }}
+    />
   );
 }

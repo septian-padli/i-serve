@@ -1,0 +1,310 @@
+import { z } from 'zod';
+import { dateTime } from '../formats';
+import { factSchema, offsetMetaSchema } from './learning';
+import {
+  activityTypeSchema,
+  decimalStringSchema,
+  uuidV7Schema,
+} from './session';
+
+const positiveIntStringSchema = z.string().regex(/^[1-9][0-9]*$/);
+
+/** Canonical source: urn:iserve:contract:1:SimulationEvent (docs/contracts/schemas/learning/SimulationEvent.schema.json). */
+export const SIMULATION_EVENT_SOURCE_ID =
+  'urn:iserve:contract:1:SimulationEvent';
+
+export const simulationEventOutcomeSchema = z.strictObject({
+  key: z.string().min(1),
+  description: z.string().min(1),
+  factKeys: z.array(z.string().min(1)).superRefine((items, ctx) => {
+    if (new Set(items).size !== items.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'factKeys items must be unique',
+      });
+    }
+  }),
+});
+
+export const simulationEventSchema = z.strictObject({
+  key: z.string().min(1),
+  trigger: z.string().min(1),
+  outcomes: z.array(simulationEventOutcomeSchema).min(1),
+});
+
+export type SimulationEvent = z.infer<typeof simulationEventSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConversationConfig (docs/contracts/schemas/learning/ConversationConfig.schema.json). */
+export const CONVERSATION_CONFIG_SOURCE_ID =
+  'urn:iserve:contract:1:ConversationConfig';
+
+export const conversationConfigSchema = z.strictObject({
+  initiator: z.enum(['student', 'ai']),
+  referenceDialogues: z.array(
+    z.strictObject({
+      speaker: z.enum(['student', 'guest']),
+      text: z.string().min(1),
+    }),
+  ),
+  guestProfile: z.strictObject({
+    name: z.string().min(1),
+    personality: z.array(z.string().min(1)),
+    preferences: z.array(z.string().min(1)),
+    requirements: z.array(z.string().min(1)),
+    brief: z.string().nullable(),
+  }),
+  studentRole: z.string().min(1),
+  meaning: z.string().nullable(),
+  rules: z.array(
+    z.strictObject({
+      key: z.string().min(1),
+      text: z.string().min(1),
+    }),
+  ),
+  simulationFacts: z.array(factSchema),
+  simulationEvents: z.array(simulationEventSchema),
+  adaptivePrompts: z.array(
+    z.strictObject({
+      triggerKey: z.string().min(1),
+      utterance: z.string().min(1),
+      competence: z.string().min(1),
+    }),
+  ),
+  objectiveRules: z.array(
+    z.strictObject({
+      objectiveKey: z.string().min(1),
+      rule: z.string().min(1),
+      required: z.boolean(),
+    }),
+  ),
+  expectedOutcome: z
+    .strictObject({
+      kind: z.string().min(1),
+      requirements: z.array(z.string().min(1)),
+    })
+    .nullable(),
+  inactivityLimitMs: positiveIntStringSchema.nullable(),
+  maxDurationMs: positiveIntStringSchema.nullable(),
+});
+
+export type ConversationConfig = z.infer<typeof conversationConfigSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConversationConfigWrite (docs/contracts/schemas/learning/ConversationConfigWrite.schema.json). */
+export const CONVERSATION_CONFIG_WRITE_SOURCE_ID =
+  'urn:iserve:contract:1:ConversationConfigWrite';
+
+export const conversationConfigWriteSchema = z.strictObject({
+  activityType: z.literal('conversation'),
+  configuration: conversationConfigSchema,
+});
+
+export type ConversationConfigWrite = z.infer<
+  typeof conversationConfigWriteSchema
+>;
+
+/** Canonical source: urn:iserve:contract:1:ActivityConfig (docs/contracts/schemas/learning/ActivityConfig.schema.json). */
+export const ACTIVITY_CONFIG_SOURCE_ID = 'urn:iserve:contract:1:ActivityConfig';
+
+export const activityConfigSchema = z.strictObject({
+  replayLimit: z.number().int().min(0).nullable(),
+  showQuestionText: z.boolean().nullable(),
+  maxAnswerDurationMs: positiveIntStringSchema.nullable(),
+  maxAnswerSubmissions: z.number().int().min(1).nullable(),
+});
+
+export type ActivityConfig = z.infer<typeof activityConfigSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ActivityConfigWrite (docs/contracts/schemas/learning/ActivityConfigWrite.schema.json). */
+export const ACTIVITY_CONFIG_WRITE_SOURCE_ID =
+  'urn:iserve:contract:1:ActivityConfigWrite';
+
+export const activityConfigWriteSchema = z.strictObject({
+  activityType: z.literal('activity'),
+  configuration: activityConfigSchema,
+});
+
+export type ActivityConfigWrite = z.infer<typeof activityConfigWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:VocabConfig (docs/contracts/schemas/learning/VocabConfig.schema.json). */
+export const VOCAB_CONFIG_SOURCE_ID = 'urn:iserve:contract:1:VocabConfig';
+
+const policyRefSchema = z.strictObject({
+  policyKey: z.string().min(1),
+});
+
+export const vocabConfigSchema = z.strictObject({
+  itemCount: z.number().int().min(1).nullable(),
+  minimumScore: decimalStringSchema.nullable(),
+  maxAcademicAttempts: z.number().int().min(1).nullable(),
+  selectionPolicy: policyRefSchema.nullable(),
+  progressionPolicy: policyRefSchema.nullable(),
+  referenceAudioEnabled: z.boolean().nullable(),
+  referenceAudioReplayLimit: z.number().int().min(0).nullable(),
+});
+
+export type VocabConfig = z.infer<typeof vocabConfigSchema>;
+
+/** Canonical source: urn:iserve:contract:1:VocabConfigWrite (docs/contracts/schemas/learning/VocabConfigWrite.schema.json). */
+export const VOCAB_CONFIG_WRITE_SOURCE_ID =
+  'urn:iserve:contract:1:VocabConfigWrite';
+
+export const vocabConfigWriteSchema = z.strictObject({
+  activityType: z.literal('vocab_focus'),
+  configuration: vocabConfigSchema,
+});
+
+export type VocabConfigWrite = z.infer<typeof vocabConfigWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConfigWrite (docs/contracts/schemas/learning/ConfigWrite.schema.json). */
+export const CONFIG_WRITE_SOURCE_ID = 'urn:iserve:contract:1:ConfigWrite';
+
+export const configWriteSchema = z.discriminatedUnion('activityType', [
+  conversationConfigWriteSchema,
+  activityConfigWriteSchema,
+  vocabConfigWriteSchema,
+]);
+
+export type ConfigWrite = z.infer<typeof configWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConfigVersion (docs/contracts/schemas/learning/ConfigVersion.schema.json). */
+export const CONFIG_VERSION_SOURCE_ID = 'urn:iserve:contract:1:ConfigVersion';
+
+export const configVersionSchema = z.strictObject({
+  version: z.number().int().min(1),
+  sealedAt: dateTime().nullable(),
+  content: configWriteSchema,
+  aiConfigurationVersionId: uuidV7Schema.nullable(),
+  updatedAt: dateTime(),
+});
+
+export type ConfigVersion = z.infer<typeof configVersionSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConfigVersionPage (docs/contracts/schemas/learning/ConfigVersionPage.schema.json). */
+export const CONFIG_VERSION_PAGE_SOURCE_ID =
+  'urn:iserve:contract:1:ConfigVersionPage';
+
+export const configVersionPageSchema = z.strictObject({
+  items: z.array(configVersionSchema),
+  pagination: offsetMetaSchema,
+});
+
+export type ConfigVersionPage = z.infer<typeof configVersionPageSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConfigManagement (docs/contracts/schemas/learning/ConfigManagement.schema.json). */
+export const CONFIG_MANAGEMENT_SOURCE_ID =
+  'urn:iserve:contract:1:ConfigManagement';
+
+export const configManagementSchema = z.strictObject({
+  activityType: activityTypeSchema,
+  enabled: z.boolean(),
+  published: configVersionSchema.nullable(),
+  draft: configVersionSchema.nullable(),
+});
+
+export type ConfigManagement = z.infer<typeof configManagementSchema>;
+
+/** Canonical source: urn:iserve:contract:1:ConfigList (docs/contracts/schemas/learning/ConfigList.schema.json). */
+export const CONFIG_LIST_SOURCE_ID = 'urn:iserve:contract:1:ConfigList';
+
+export const configListSchema = z.strictObject({
+  items: z.array(configManagementSchema).max(3),
+});
+
+export type ConfigList = z.infer<typeof configListSchema>;
+
+/** Canonical source: urn:iserve:contract:1:AvailabilityPatch (docs/contracts/schemas/learning/AvailabilityPatch.schema.json). */
+export const AVAILABILITY_PATCH_SOURCE_ID =
+  'urn:iserve:contract:1:AvailabilityPatch';
+
+export const availabilityPatchSchema = z.strictObject({
+  enabled: z.boolean(),
+});
+
+export type AvailabilityPatch = z.infer<typeof availabilityPatchSchema>;
+
+/** Canonical source: urn:iserve:contract:1:QuestionWrite (docs/contracts/schemas/learning/QuestionWrite.schema.json). */
+export const QUESTION_WRITE_SOURCE_ID = 'urn:iserve:contract:1:QuestionWrite';
+
+export const questionWriteSchema = z.strictObject({
+  questionText: z.string().min(1),
+  referenceAnswer: z.string().nullable(),
+  expectedPoints: z.array(z.string().min(1)),
+  eligible: z.boolean(),
+  position: z.number().int().min(1),
+  audioAssetId: uuidV7Schema.nullable(),
+});
+
+export type QuestionWrite = z.infer<typeof questionWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:Question (docs/contracts/schemas/learning/Question.schema.json). */
+export const QUESTION_SOURCE_ID = 'urn:iserve:contract:1:Question';
+
+export const questionSchema = z.strictObject({
+  questionKey: uuidV7Schema,
+  questionText: z.string().min(1),
+  referenceAnswer: z.string().nullable(),
+  expectedPoints: z.array(z.string().min(1)),
+  eligible: z.boolean(),
+  position: z.number().int().min(1),
+  audioAssetId: uuidV7Schema.nullable(),
+});
+
+export type Question = z.infer<typeof questionSchema>;
+
+/** Canonical source: urn:iserve:contract:1:QuestionPage (docs/contracts/schemas/learning/QuestionPage.schema.json). */
+export const QUESTION_PAGE_SOURCE_ID = 'urn:iserve:contract:1:QuestionPage';
+
+export const questionPageSchema = z.strictObject({
+  items: z.array(questionSchema),
+  pagination: offsetMetaSchema,
+});
+
+export type QuestionPage = z.infer<typeof questionPageSchema>;
+
+export const vocabTextKindSchema = z.enum(['word', 'phrase', 'sentence']);
+
+/** Canonical source: urn:iserve:contract:1:VocabReferenceWrite (docs/contracts/schemas/learning/VocabReferenceWrite.schema.json). */
+export const VOCAB_REFERENCE_WRITE_SOURCE_ID =
+  'urn:iserve:contract:1:VocabReferenceWrite';
+
+export const vocabReferenceWriteSchema = z.strictObject({
+  referenceText: z.string().min(1),
+  textKind: vocabTextKindSchema,
+  eligible: z.boolean(),
+  position: z.number().int().min(1),
+  audioAssetId: uuidV7Schema.nullable(),
+});
+
+export type VocabReferenceWrite = z.infer<typeof vocabReferenceWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:VocabReference (docs/contracts/schemas/learning/VocabReference.schema.json). */
+export const VOCAB_REFERENCE_SOURCE_ID = 'urn:iserve:contract:1:VocabReference';
+
+export const vocabReferenceSchema = z.strictObject({
+  referenceKey: uuidV7Schema,
+  referenceText: z.string().min(1),
+  textKind: vocabTextKindSchema,
+  eligible: z.boolean(),
+  position: z.number().int().min(1),
+  audioAssetId: uuidV7Schema.nullable(),
+});
+
+export type VocabReference = z.infer<typeof vocabReferenceSchema>;
+
+/** Canonical source: urn:iserve:contract:1:VocabReferencePage (docs/contracts/schemas/learning/VocabReferencePage.schema.json). */
+export const VOCAB_REFERENCE_PAGE_SOURCE_ID =
+  'urn:iserve:contract:1:VocabReferencePage';
+
+export const vocabReferencePageSchema = z.strictObject({
+  items: z.array(vocabReferenceSchema),
+  pagination: offsetMetaSchema,
+});
+
+export type VocabReferencePage = z.infer<typeof vocabReferencePageSchema>;
+
+/** Canonical source: urn:iserve:contract:1:TtsRequest (docs/contracts/schemas/learning/TtsRequest.schema.json). */
+export const TTS_REQUEST_SOURCE_ID = 'urn:iserve:contract:1:TtsRequest';
+
+export const ttsRequestSchema = z.strictObject({});
+
+export type TtsRequest = z.infer<typeof ttsRequestSchema>;

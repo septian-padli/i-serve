@@ -1,0 +1,114 @@
+import type {
+  ActivityType,
+  AssessmentStatus,
+  InteractionStatus,
+  LecturerResultDetail,
+  PilotStatistics,
+  Problem,
+  ResultPage,
+  StatisticsView,
+} from '@/contracts/dto';
+import {
+  ApiProblemError,
+  requestJson,
+} from '@/features/learning-content/api-client';
+
+export { ApiProblemError };
+
+export interface ListResultsQuery {
+  page?: number;
+  pageSize?: number;
+  sort?: 'createdAt' | 'updatedAt' | 'studentName' | 'activityType';
+  direction?: 'asc' | 'desc';
+  unitSlug?: string;
+  scenarioSlug?: string;
+  activityType?: ActivityType;
+  from?: string;
+  to?: string;
+  interactionStatus?: InteractionStatus;
+  assessmentStatus?: AssessmentStatus;
+  studentSlug?: string;
+}
+
+function buildResultsQueryString(query: ListResultsQuery): string {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set('page', String(query.page));
+  if (query.pageSize !== undefined)
+    params.set('pageSize', String(query.pageSize));
+  if (query.sort) params.set('sort', query.sort);
+  if (query.direction) params.set('direction', query.direction);
+  if (query.unitSlug) params.set('unitSlug', query.unitSlug);
+  if (query.scenarioSlug) params.set('scenarioSlug', query.scenarioSlug);
+  if (query.activityType) params.set('activityType', query.activityType);
+  if (query.from) params.set('from', query.from);
+  if (query.to) params.set('to', query.to);
+  if (query.interactionStatus) {
+    params.set('interactionStatus', query.interactionStatus);
+  }
+  if (query.assessmentStatus) {
+    params.set('assessmentStatus', query.assessmentStatus);
+  }
+  if (query.studentSlug) params.set('studentSlug', query.studentSlug);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
+export const m06Client = {
+  async listResults(query: ListResultsQuery = {}): Promise<ResultPage> {
+    const qs = buildResultsQueryString(query);
+    const { data } = await requestJson<ResultPage>(`/api/v1/results${qs}`);
+    return data;
+  },
+
+  async getLecturerResult(sessionSlug: string): Promise<LecturerResultDetail> {
+    const { data } = await requestJson<LecturerResultDetail>(
+      `/api/v1/results/${encodeURIComponent(sessionSlug)}`,
+    );
+    return data;
+  },
+
+  async getPilotStatistics(): Promise<PilotStatistics> {
+    const { data } = await requestJson<PilotStatistics>('/api/v1/statistics');
+    return data;
+  },
+
+  async getMyStatistics(): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>('/api/v1/me/statistics');
+    return data;
+  },
+
+  async exportResultsCsv(
+    query: Omit<
+      ListResultsQuery,
+      'page' | 'pageSize' | 'sort' | 'direction'
+    > = {},
+  ): Promise<{ csv: string; filename: string }> {
+    const qs = buildResultsQueryString(query);
+    const response = await fetch(`/api/v1/results/export${qs}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      let payload: Partial<Problem> = {};
+      try {
+        payload = (await response.json()) as Partial<Problem>;
+      } catch {
+        // Ignore malformed problem payload
+      }
+      throw new ApiProblemError({
+        ...payload,
+        status: response.status,
+        message: response.statusText,
+      });
+    }
+
+    const csv = await response.text();
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const match = /filename="([^"]+)"/.exec(disposition);
+    return {
+      csv,
+      filename: match?.[1] ?? 'i-serve-results.csv',
+    };
+  },
+};

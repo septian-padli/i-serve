@@ -18,7 +18,7 @@ The application provides contextual speaking practice, rubric-based assessment, 
 | M05 Vocab Focus & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
 | M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and authorized CSV export. |
 
-Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). Shared tokens adopt that foundation; Authentication, Student, Practice and Lecturer compositions have not migrated. Night environments remain landing-local. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
+Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). One shared component system (pill controls, 12px inputs, 16px cards, 24px panels, Fraunces display/page/section roles, lavender/mint/peach activity identity) is implemented in `src/components/` (ADR-041). The landing and Student Dashboard are migrated reference implementations; Authentication, practice surfaces and Lecturer adopt the shared primitives with their existing compositions. Night environments remain landing-local. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
 
 ## 2. User Roles
 
@@ -33,10 +33,10 @@ The first Lecturer is provisioned through a restricted bootstrap. Invited Lectur
 |---|---|
 | Architecture | Modular monolith, single repository, Next.js Full Stack. |
 | Language / runtime | TypeScript, Bun runtime and package manager. |
-| Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (41 tables). |
+| Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (45 tables). |
 | Authentication | Self-hosted Better Auth (`/api/auth/*`). |
 | API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway. |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Landing-only loading: Fraunces fonts, `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |
+| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. Landing-local rendering libraries: `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |
 | AI providers | Gemini Live/LLM/TTS and Azure Speech, behind server-side adapters and deterministic scoring. |
 | Storage / operations | Cloudflare R2, Pino, Docker Compose on a single VPS, GitHub Actions. |
 
@@ -86,7 +86,7 @@ bun run db:seed --dev
 bun run dev
 ```
 
-Open `http://localhost:3000`. Migrations are replay-safe. The seed creates one explicitly synthetic, unpublished content draft and no login account, rubric, provider binding or assessment result. It requires an explicit target and refuses non-loopback development targets.
+Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`telephone-courtesy-and-reservations`, `menu-talk-and-order-taking`) with four scenarios and four playable Conversation configurations, plus draft Vocab Focus pools and AI Activity question banks that wait for approved academic policy and Lecturer TTS audio. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug.
 
 ### Commands
 
@@ -96,7 +96,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed creates one e
 | Production build / local server | `bun run build` / `bun run start` |
 | Lint / strict types | `bun run lint` / `bun run typecheck` |
 | Format changed files | `bunx prettier --write <paths>` |
-| Migrations / synthetic draft | `bun run db:migrate` / `bun run db:seed --dev` |
+| Migrations / development content | `bun run db:migrate` / `bun run db:seed --dev` |
+| Reset local DB and reseed | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
 | Isolated database tests | `bun run db:test` |
 | Contract verify / regression | `bun run contracts:verify` / `bun run contracts:test` |
 | Auth regression | `bun run auth:test` |
@@ -132,7 +133,8 @@ Coordinate shared contracts, dependencies and architecture before merging. Codin
 | [DATABASE.md](docs/DATABASE.md) | Physical data model, persistence and lifecycle. |
 | [api-spec.yaml](docs/api-spec.yaml) / [contracts/](docs/contracts/README.md) | OpenAPI entry point, canonical schemas, fixtures and realtime protocol. |
 | [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) / [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Implementation conventions and verification gates. |
-| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Academic AI validation and deployment procedures (deferred). |
+| [academic/](docs/academic/README.md) | Researcher rubric, Unit 2 & Unit 5 specifications, and reconciled speech-metrics research. |
+| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Baseline AI evaluation/calibration protocol and deployment procedures. |
 | [DECISIONS.md](docs/DECISIONS.md) | Decision history, rationale and supersession. |
 
 ## 8. Security and Research Data

@@ -7,12 +7,12 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { buildLecturerNavItems } from '@/lib/ui/navigation';
 import type { NavItemConfig, UiIdentity, UiLocale } from '@/lib/ui/types';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Sheet } from '@/components/ui/sheet';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
 import { BrandMark } from './brand-mark';
-import { LanguageSwitcher } from './language-switcher';
 import { SkipLink } from './skip-link';
 
 export interface LecturerShellProps {
@@ -35,10 +35,7 @@ export interface LecturerShellProps {
 
 export function LecturerShell({
   locale,
-  onLocaleChange,
-  localeHrefBuilder,
   identity,
-  pageTitle,
   navItems,
   availableRoutes,
   showUnavailableNav = false,
@@ -56,7 +53,9 @@ export function LecturerShell({
 
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = React.useState(false);
   const sidebarNavId = React.useId();
+  const drawerNavId = React.useId();
 
   const resolvedNavItems = React.useMemo(
     () =>
@@ -71,7 +70,10 @@ export function LecturerShell({
   return (
     <div
       lang={locale}
-      className={cn('flex min-h-dvh bg-background text-foreground', className)}
+      className={cn(
+        'application-surface flex min-h-dvh bg-background font-sans text-foreground selection:bg-primary-subtle',
+        className,
+      )}
     >
       <SkipLink label={copy.actions.skipToContent} />
 
@@ -79,20 +81,19 @@ export function LecturerShell({
       <aside
         id={sidebarNavId}
         className={cn(
-          'hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'hidden shrink-0 flex-col border-r border-border bg-card text-card-foreground transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-dvh',
           collapsed ? 'w-[4.5rem]' : 'w-64',
         )}
       >
         <div
           className={cn(
-            'flex h-16 items-center border-b border-sidebar-border px-3',
+            'flex h-16 shrink-0 items-center border-b border-border px-3',
             collapsed ? 'justify-center' : 'justify-between gap-2 px-4',
           )}
         >
           <BrandMark
             href="/admin"
             codename={copy.brand.codename}
-            subtitle={copy.roles.lecturer}
             compact={collapsed}
           />
           {!collapsed ? (
@@ -104,6 +105,7 @@ export function LecturerShell({
               aria-controls={sidebarNavId}
               aria-label={copy.actions.collapseSidebar}
               onClick={() => setCollapsed(true)}
+              className="text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <PanelLeftClose className="size-4" aria-hidden="true" />
             </Button>
@@ -112,7 +114,7 @@ export function LecturerShell({
 
         <nav
           aria-label={copy.landmarks.sidebarNav}
-          className="flex-1 overflow-y-auto p-3"
+          className="flex-1 overflow-y-auto px-3 py-4"
         >
           {collapsed ? (
             <div className="mb-2 flex justify-center">
@@ -124,6 +126,7 @@ export function LecturerShell({
                 aria-controls={sidebarNavId}
                 aria-label={copy.actions.expandSidebar}
                 onClick={() => setCollapsed(false)}
+                className="text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <PanelLeftOpen className="size-4" aria-hidden="true" />
               </Button>
@@ -139,20 +142,17 @@ export function LecturerShell({
         </nav>
 
         {identity || onSignOut ? (
-          <div className="border-t border-sidebar-border p-3">
+          <div className="border-t border-border p-3">
             {!collapsed && identity ? (
-              <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {identity.displayName}
+              <div className="mb-2.5 min-w-0 px-1">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {identity.displayName}
+                </p>
+                {identity.email ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {identity.email}
                   </p>
-                  {identity.email ? (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {identity.email}
-                    </p>
-                  ) : null}
-                </div>
-                <Badge variant="secondary">{copy.roles[identity.role]}</Badge>
+                ) : null}
               </div>
             ) : null}
             {onSignOut ? (
@@ -178,24 +178,32 @@ export function LecturerShell({
         open={mobileMenuOpen}
         onOpenChange={setMobileMenuOpen}
         title={`${copy.brand.codename} (${copy.roles.lecturer})`}
-        closeLabel={copy.actions.closeMenu}
-        side="left"
-      >
-        <nav aria-label={copy.landmarks.sidebarNav}>
-          <ResponsiveNav
-            variant="drawer"
-            items={resolvedNavItems}
-            pathname={pathname}
-            locale={locale}
-            onNavigate={() => setMobileMenuOpen(false)}
+        headerSlot={
+          <BrandMark
+            href="/admin"
+            codename={copy.brand.codename}
+            subtitle={copy.roles.lecturer}
           />
-        </nav>
+        }
+        closeLabel={copy.actions.closeMenu}
+        side="top"
+        className="border-border bg-card text-card-foreground"
+      >
+        <div className="flex flex-col gap-3">
+          <nav id={drawerNavId} aria-label={copy.landmarks.sidebarNav}>
+            <ResponsiveNav
+              variant="drawer"
+              items={resolvedNavItems}
+              pathname={pathname}
+              locale={locale}
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
+          </nav>
 
-        {identity || onSignOut ? (
-          <div className="mt-6 border-t border-border pt-4">
-            {identity ? (
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
+          {identity || onSignOut ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+              {identity ? (
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">
                     {identity.displayName}
                   </p>
@@ -205,73 +213,70 @@ export function LecturerShell({
                     </p>
                   ) : null}
                 </div>
-                <Badge variant="secondary">{copy.roles[identity.role]}</Badge>
-              </div>
-            ) : null}
-            {onSignOut ? (
-              <Button
-                type="button"
-                variant="outline"
-                loading={signOutLoading}
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onSignOut();
-                }}
-                className="w-full"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                <span>{copy.actions.signOut}</span>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+              ) : null}
+              {onSignOut ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={signOutLoading}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setSignOutConfirmOpen(true);
+                  }}
+                  className="min-h-11 shrink-0"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  <span>{copy.actions.signOut}</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </Sheet>
 
+      {onSignOut ? (
+        <ConfirmDialog
+          open={signOutConfirmOpen}
+          onOpenChange={setSignOutConfirmOpen}
+          title={copy.actions.signOutConfirmTitle}
+          description={copy.actions.signOutConfirmDescription}
+          confirmLabel={copy.actions.signOut}
+          variant="destructive"
+          loading={signOutLoading}
+          locale={locale}
+          onConfirm={() => {
+            setSignOutConfirmOpen(false);
+            onSignOut();
+          }}
+        />
+      ) : null}
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              type="button"
+        {/* Mobile / tablet sticky topbar: logo on left, menu button on right */}
+        <header className="sticky top-0 z-30 border-b border-border bg-card text-card-foreground shadow-[var(--shadow-header)] lg:hidden">
+          <div className="mx-auto flex h-16 max-w-[var(--container-wide)] items-center justify-between gap-3 px-[var(--gutter-inline)]">
+            <BrandMark
+              href="/admin"
+              codename={copy.brand.codename}
+              subtitle={copy.roles.lecturer}
+            />
+            <IconButton
               variant="outline"
               size="default"
-              className="lg:hidden"
+              label={copy.actions.openMenu}
+              icon={<Menu aria-hidden="true" />}
               aria-expanded={mobileMenuOpen}
+              aria-controls={drawerNavId}
               onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu className="size-4" aria-hidden="true" />
-              <span>{copy.actions.openMenu}</span>
-            </Button>
-            {pageTitle ? (
-              <p className="truncate text-base font-semibold text-foreground">
-                {pageTitle}
-              </p>
-            ) : null}
-          </div>
-
-          <div
-            aria-label={copy.landmarks.accountControls}
-            className="flex shrink-0 items-center gap-2 sm:gap-3"
-          >
-            <LanguageSwitcher
-              locale={locale}
-              onLocaleChange={onLocaleChange}
-              localeHrefBuilder={localeHrefBuilder}
             />
-            {identity ? (
-              <div className="hidden items-center gap-2 sm:flex lg:hidden">
-                <span className="max-w-36 truncate text-sm font-medium text-foreground">
-                  {identity.displayName}
-                </span>
-                <Badge variant="secondary">{copy.roles[identity.role]}</Badge>
-              </div>
-            ) : null}
           </div>
         </header>
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 outline-none sm:px-6 sm:py-8"
+          className="mx-auto w-full max-w-[var(--container-wide)] flex-1 space-y-6 px-[var(--gutter-inline)] py-6 outline-none sm:py-8"
         >
           {banner}
           {children}

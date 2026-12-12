@@ -1,0 +1,11 @@
+{
+  "schemaId": "urn:iserve:contract:1:BannerOrder",
+  "expectedValid": false,
+  "note": "Synthetic fixture; structural only. Duplicate IDs.",
+  "data": {
+    "ids": [
+      "01900000-0000-7000-8000-000000000001",
+      "01900000-0000-7000-8000-000000000001"
+    ]
+  }
+}

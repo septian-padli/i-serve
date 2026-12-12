@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {
   AuthShell,
   ForgotPasswordForm,
@@ -42,6 +43,8 @@ function flowHref(
 }
 
 export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
+  const router = useRouter();
+
   async function submit(values: LoginFormValues | RegisterFormValues) {
     const response = await fetch(
       `/api/auth/${mode === 'register' ? 'sign-up/email' : 'sign-in/email'}`,
@@ -66,6 +69,12 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
 
     const current = await fetch('/api/v1/me', { cache: 'no-store' });
     if (!current.ok) {
+      await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }).catch(() => null);
+
       throw new Error(
         locale === 'id'
           ? 'Akun belum dapat diakses. Coba masuk kembali.'
@@ -75,7 +84,10 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
 
     const profile = profileSchema.parse(await current.json());
     window.location.assign(
-      localeHref(profile.role === 'lecturer' ? '/admin' : '/app', locale),
+      localeHref(
+        profile.role === 'lecturer' ? '/admin' : '/app',
+        profile.preferredLocale ?? locale,
+      ),
     );
   }
 
@@ -83,7 +95,9 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
     <AuthShell
       locale={locale}
       homeHref={localeHref('/', locale)}
+      onLocaleChange={(next) => router.push(flowHref(mode, next, token))}
       localeHrefBuilder={(next) => flowHref(mode, next, token)}
+      illustration={mode === 'register' ? 'registration' : 'auth'}
     >
       <DocumentLanguage locale={locale} />
       {mode === 'login' ? (

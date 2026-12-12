@@ -36,6 +36,20 @@
       "when": 1796833017176,
       "tag": "0004_small_fat_cobra",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796993570062,
+      "tag": "0005_realtime_connection_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797056678296,
+      "tag": "0006_mighty_korg",
+      "breakpoints": true
     }
   ]
 }

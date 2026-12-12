@@ -1,15 +1,25 @@
 'use client';
 
+import { cn } from '@/lib/ui/cn';
+import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  Award,
+  ChevronRight,
+  Clock,
+  ListChecks,
+} from 'lucide-react';
+import type { HistoryPage, SessionSummary } from '@/contracts/dto';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { Skeleton } from '@/components/ui/state-feedback';
 import {
-  toHistoryPage,
-  usePrototype,
-  type PrototypeSession,
-} from '@/features/prototype';
+  m03Client,
+  type HistoryQueryParams,
+} from '@/features/conversation/api-client';
 import {
   DataTable,
   EmptyState,
@@ -18,80 +28,215 @@ import {
   MetricGrid,
   PageHeader,
   Pagination,
-  SectionCard,
+  RowActionLink,
+  SectionHeader,
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
-import { Badge } from '@/components/ui/badge';
+import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
-  getOwnSessions,
+  formatRelativeTimestamp,
+  formatStudentDateTime,
   interactionStatusBadgeKind,
-  summarizeSessions,
 } from './student-helpers';
 
-const CURSOR_BATCH_SIZE = 4;
+const PAGE_LIMIT = 10;
+
+/**
+ * Decorative score gauge. The academic score scale is not ratified, so the bar
+ * is normalised against the highest visible score in the current list instead
+ * of a hardcoded maximum. The numeric value stays authoritative and the bar is
+ * hidden from assistive technology.
+ */
+function ScoreMeter({
+  score,
+  max,
+  className,
+}: {
+  score: number;
+  max: number;
+  className?: string;
+}) {
+  if (!(max > 0) || !Number.isFinite(score)) return null;
+  const ratio = Math.min(1, Math.max(0, score / max));
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'block h-1.5 w-full overflow-hidden rounded-full bg-muted',
+        className,
+      )}
+    >
+      <span
+        className="block h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+        style={{ width: `${Math.max(6, Math.round(ratio * 100))}%` }}
+      />
+    </span>
+  );
+}
+
+function HistoryTableSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(cardVariants({ variant: 'default' }), 'overflow-hidden')}
+    >
+      <span className="sr-only">{label}</span>
+      <div className="hidden border-b border-border bg-muted/40 px-4 py-3 sm:block">
+        <div className="flex gap-6">
+          {[18, 30, 16, 14, 12].map((width, index) => (
+            <Skeleton
+              key={index}
+              className="h-3"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="divide-y divide-border">
+        {Array.from({ length: 5 }).map((_, rowIndex) => (
+          <div key={rowIndex} className="space-y-2 px-4 py-4 sm:py-3.5">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-4 flex-1 sm:max-w-64" />
+              <Skeleton className="ml-auto hidden h-4 w-14 sm:block" />
+            </div>
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="ml-auto h-3 w-10" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface HistoryRow {
   routeSlug: string;
-  session: PrototypeSession;
-  summary: ReturnType<typeof toHistoryPage>['items'][number];
+  summary: SessionSummary;
 }
 
-function matchesStatusFilter(
-  session: PrototypeSession,
+function buildApiFilters(
+  activityFilter: string,
   statusFilter: string,
-): boolean {
-  switch (statusFilter) {
-    case 'all':
-      return true;
-    case 'completed':
-      return session.assessmentStatus === 'completed';
-    case 'pending':
-      return (
-        session.assessmentStatus === 'pending' ||
-        session.assessmentStatus === 'processing'
-      );
-    case 'withheld':
-      return session.assessmentStatus === 'withheld';
-    case 'failed':
-      return (
-        session.interactionStatus === 'failed' ||
-        session.assessmentStatus === 'failed'
-      );
-    case 'cancelled':
-      return (
-        session.interactionStatus === 'cancelled' ||
-        session.assessmentStatus === 'not_applicable'
-      );
-    default:
-      return true;
+): HistoryQueryParams {
+  const params: HistoryQueryParams = { limit: PAGE_LIMIT };
+  if (
+    activityFilter === 'conversation' ||
+    activityFilter === 'activity' ||
+    activityFilter === 'vocab_focus'
+  ) {
+    params.activityType = activityFilter;
   }
+  switch (statusFilter) {
+    case 'completed':
+      params.assessmentStatus = 'completed';
+      break;
+    case 'pending':
+      params.assessmentStatus = 'pending';
+      break;
+    case 'withheld':
+      params.assessmentStatus = 'withheld';
+      break;
+    case 'failed':
+      params.interactionStatus = 'failed';
+      break;
+    case 'cancelled':
+      params.interactionStatus = 'cancelled';
+      break;
+  }
+  return params;
 }
 
-export function HistoryList() {
+export function HistoryList({
+  initialPage,
+}: {
+  initialPage?: HistoryPage | null;
+}) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state, actions } = usePrototype();
+  const uiCopy = getUiCopy(locale);
+
+  const [items, setItems] = React.useState<SessionSummary[]>(
+    initialPage?.items ?? [],
+  );
+  const [nextCursor, setNextCursor] = React.useState<string | null>(
+    initialPage?.pagination.nextCursor ?? null,
+  );
+  const [hasMore, setHasMore] = React.useState<boolean>(
+    initialPage?.pagination.hasMore ?? false,
+  );
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'error'
+  >(initialPage !== undefined ? 'ready' : 'loading');
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const [search, setSearch] = React.useState('');
   const [activityFilter, setActivityFilter] = React.useState('all');
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [unitFilter, setUnitFilter] = React.useState('all');
-  const [visibleLimit, setVisibleLimit] = React.useState(CURSOR_BATCH_SIZE);
 
-  const ownSessions = React.useMemo(
-    () => getOwnSessions(state.sessions, state.activeUserSlug),
-    [state.activeUserSlug, state.sessions],
-  );
+  React.useEffect(() => {
+    if (
+      initialPage !== undefined &&
+      activityFilter === 'all' &&
+      statusFilter === 'all' &&
+      reloadNonce === 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    async function loadFirstPage() {
+      setLoadState('loading');
+      try {
+        const page = await m03Client.listHistory(
+          buildApiFilters(activityFilter, statusFilter),
+        );
+        if (cancelled) return;
+        setItems(page.items);
+        setNextCursor(page.pagination.nextCursor);
+        setHasMore(page.pagination.hasMore);
+        setLoadState('ready');
+      } catch {
+        if (cancelled) return;
+        setLoadState('error');
+      }
+    }
+
+    void loadFirstPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityFilter, statusFilter, reloadNonce, initialPage]);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await m03Client.listHistory({
+        ...buildApiFilters(activityFilter, statusFilter),
+        cursor: nextCursor,
+      });
+      setItems((prev) => [...prev, ...page.items]);
+      setNextCursor(page.pagination.nextCursor);
+      setHasMore(page.pagination.hasMore);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const unitOptions = React.useMemo(() => {
     const seen = new Map<string, string>();
-    for (const session of ownSessions) {
-      if (!seen.has(session.unitSlug)) {
-        seen.set(session.unitSlug, session.unitTitle);
+    for (const item of items) {
+      if (!seen.has(item.unitSlug)) {
+        seen.set(item.unitSlug, item.unitTitle);
       }
     }
     return [
@@ -101,56 +246,81 @@ export function HistoryList() {
         label,
       })),
     ];
-  }, [copy.history.allOption, ownSessions]);
+  }, [copy.history.allOption, items]);
 
-  const filteredSessions = React.useMemo(() => {
+  const filteredItems = React.useMemo(() => {
     const query = search.trim().toLowerCase();
-    return ownSessions.filter((session) => {
-      if (activityFilter !== 'all' && session.activityType !== activityFilter) {
-        return false;
-      }
-      if (unitFilter !== 'all' && session.unitSlug !== unitFilter) {
-        return false;
-      }
-      if (!matchesStatusFilter(session, statusFilter)) {
+    return items.filter((item) => {
+      if (unitFilter !== 'all' && item.unitSlug !== unitFilter) {
         return false;
       }
       if (!query) return true;
       return (
-        session.scenarioTitle.toLowerCase().includes(query) ||
-        session.unitTitle.toLowerCase().includes(query) ||
-        session.slug.toLowerCase().includes(query)
+        item.scenarioTitle.toLowerCase().includes(query) ||
+        item.unitTitle.toLowerCase().includes(query) ||
+        item.status.sessionSlug.toLowerCase().includes(query)
       );
     });
-  }, [activityFilter, ownSessions, search, statusFilter, unitFilter]);
+  }, [items, search, unitFilter]);
 
-  const filteredStats = React.useMemo(
-    () => summarizeSessions(filteredSessions),
-    [filteredSessions],
-  );
+  const filteredStats = React.useMemo(() => {
+    let scored = 0;
+    let pendingOrWithheld = 0;
+    let failedOrCancelled = 0;
 
-  const visibleSessions = React.useMemo(
-    () => filteredSessions.slice(0, visibleLimit),
-    [filteredSessions, visibleLimit],
-  );
+    for (const item of filteredItems) {
+      const { interactionStatus, assessmentStatus } = item.status;
+      if (assessmentStatus === 'completed' && item.finalScore !== null) {
+        scored += 1;
+      } else if (
+        interactionStatus === 'cancelled' ||
+        interactionStatus === 'failed' ||
+        assessmentStatus === 'failed' ||
+        assessmentStatus === 'not_applicable'
+      ) {
+        failedOrCancelled += 1;
+      } else if (
+        assessmentStatus === 'pending' ||
+        assessmentStatus === 'processing' ||
+        assessmentStatus === 'withheld' ||
+        interactionStatus === 'finished'
+      ) {
+        pendingOrWithheld += 1;
+      }
+    }
 
-  const hasMore = visibleSessions.length < filteredSessions.length;
-  const historyPage = React.useMemo(
-    () =>
-      toHistoryPage(visibleSessions, {
-        nextCursor: hasMore ? `cursor-${visibleSessions.length}` : null,
-      }),
-    [hasMore, visibleSessions],
-  );
+    return {
+      total: filteredItems.length,
+      scored,
+      pendingOrWithheld,
+      failedOrCancelled,
+    };
+  }, [filteredItems]);
+
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    activityFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    unitFilter !== 'all';
+
+  const scoreScaleMax = React.useMemo(() => {
+    let max = 0;
+    for (const item of filteredItems) {
+      const parsed = item.finalScore === null ? NaN : Number(item.finalScore);
+      if (Number.isFinite(parsed) && parsed > max) {
+        max = parsed;
+      }
+    }
+    return max;
+  }, [filteredItems]);
 
   const rows = React.useMemo<HistoryRow[]>(
     () =>
-      visibleSessions.map((session, index) => ({
-        routeSlug: session.slug,
-        session,
-        summary: historyPage.items[index],
+      filteredItems.map((summary) => ({
+        routeSlug: summary.status.sessionSlug,
+        summary,
       })),
-    [historyPage.items, visibleSessions],
+    [filteredItems],
   );
 
   const resetFilters = () => {
@@ -158,38 +328,16 @@ export function HistoryList() {
     setActivityFilter('all');
     setStatusFilter('all');
     setUnitFilter('all');
-    setVisibleLimit(CURSOR_BATCH_SIZE);
   };
-
-  if (state.activeUserSlug === null) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title={copy.history.title}
-          description={copy.history.description}
-          breadcrumbs={[
-            { label: copy.nav.home, href: localeHref('/app', locale) },
-            { label: copy.nav.history },
-          ]}
-        />
-        <ErrorState
-          title={copy.common.notFoundTitle}
-          description={copy.common.actionErrors.account_required}
-          onRetry={() => actions.reset()}
-          retryLabel={copy.common.backToHome}
-        />
-      </div>
-    );
-  }
 
   const columns: DataTableColumn<HistoryRow>[] = [
     {
       id: 'activity',
       header: copy.history.columns.activity,
       cell: (row) => (
-        <Badge variant="outline">
+        <ActivityBadge activityType={row.summary.status.activityType}>
           {copy.common.activityNames[row.summary.status.activityType]}
-        </Badge>
+        </ActivityBadge>
       ),
     },
     {
@@ -199,7 +347,16 @@ export function HistoryList() {
       cell: (row) => (
         <div className="min-w-0 space-y-0.5">
           <p className="font-semibold text-foreground">
-            {row.summary.scenarioTitle}
+            <Link
+              href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+              className="inline-flex items-center gap-1 rounded-sm underline-offset-4 transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {row.summary.scenarioTitle}
+              <ChevronRight
+                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </Link>
           </p>
           <p className="text-xs text-muted-foreground">
             {row.summary.unitTitle}
@@ -210,11 +367,24 @@ export function HistoryList() {
     {
       id: 'date',
       header: copy.history.columns.date,
-      cell: (row) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
-          {formatUtcTimestamp(row.summary.status.createdAt, locale)}
-        </span>
-      ),
+      cell: (row) => {
+        const absolute = formatStudentDateTime(
+          row.summary.status.createdAt,
+          locale,
+        );
+        const relative = formatRelativeTimestamp(
+          row.summary.status.createdAt,
+          locale,
+        );
+        return (
+          <span
+            className="whitespace-nowrap text-xs text-muted-foreground"
+            title={relative ? absolute : undefined}
+          >
+            {relative ?? absolute}
+          </span>
+        );
+      },
     },
     {
       id: 'interaction',
@@ -256,27 +426,163 @@ export function HistoryList() {
       id: 'score',
       header: copy.history.columns.score,
       align: 'right',
-      cell: (row) => (
-        <span className="font-semibold tabular-nums text-foreground">
-          {row.summary.finalScore !== null
-            ? row.summary.finalScore
-            : copy.common.noScore}
-        </span>
-      ),
+      cell: (row) => {
+        const score =
+          row.summary.finalScore === null
+            ? null
+            : Number(row.summary.finalScore);
+        return score !== null && Number.isFinite(score) ? (
+          <div className="ml-auto w-full max-w-28 space-y-1.5">
+            <span className="block text-base font-semibold tabular-nums text-foreground">
+              {row.summary.finalScore}
+            </span>
+            <ScoreMeter score={score} max={scoreScaleMax} />
+          </div>
+        ) : (
+          <span
+            aria-label={copy.common.noScore}
+            title={copy.common.noScore}
+            className="text-sm font-medium text-muted-foreground"
+          >
+            -
+          </span>
+        );
+      },
     },
     {
       id: 'action',
       header: copy.history.columns.action,
       align: 'right',
       cell: (row) => (
-        <Button asChild variant="outline" size="sm">
-          <Link href={localeHref(`/app/history/${row.routeSlug}`, locale)}>
-            {copy.common.viewResult}
-          </Link>
-        </Button>
+        <div className="flex justify-end">
+          <RowActionLink
+            href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+            label={copy.common.viewResult}
+            className="relative z-10"
+          />
+        </div>
       ),
     },
   ];
+
+  const renderMobileRow = (row: HistoryRow) => {
+    const { summary } = row;
+    const score =
+      summary.finalScore === null ? null : Number(summary.finalScore);
+    const absoluteDate = formatStudentDateTime(
+      summary.status.createdAt,
+      locale,
+    );
+    const relativeDate = formatRelativeTimestamp(
+      summary.status.createdAt,
+      locale,
+    );
+    return (
+      <article
+        className={cn(
+          cardVariants(),
+          'p-4 transition-shadow duration-150 hover:shadow-[var(--shadow-raised)] motion-reduce:transition-none',
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <ActivityBadge activityType={summary.status.activityType}>
+              {copy.common.activityNames[summary.status.activityType]}
+            </ActivityBadge>
+            <h3 className="text-base font-semibold leading-snug text-foreground">
+              <Link
+                href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+                className="rounded-sm underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {summary.scenarioTitle}
+              </Link>
+            </h3>
+            <p className="text-sm text-muted-foreground">{summary.unitTitle}</p>
+          </div>
+          <div className="w-28 shrink-0 text-right">
+            <p className="text-xs font-medium text-muted-foreground">
+              {copy.history.columns.score}
+            </p>
+            {score !== null && Number.isFinite(score) ? (
+              <>
+                <p className="text-lg font-semibold tabular-nums text-foreground">
+                  {summary.finalScore}
+                </p>
+                <ScoreMeter
+                  score={score}
+                  max={scoreScaleMax}
+                  className="mt-1.5"
+                />
+              </>
+            ) : (
+              <p
+                aria-label={copy.common.noScore}
+                className="text-base font-medium text-muted-foreground"
+              >
+                -
+              </p>
+            )}
+          </div>
+        </div>
+
+        <p
+          className="mt-3 text-xs text-muted-foreground"
+          title={relativeDate ? absoluteDate : undefined}
+        >
+          <span className="sr-only">{copy.history.columns.date}: </span>
+          {relativeDate ?? absoluteDate}
+        </p>
+
+        <dl className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.history.columns.interaction}
+            </dt>
+            <dd>
+              <StatusBadge
+                status={interactionStatusBadgeKind(
+                  summary.status.interactionStatus,
+                )}
+                label={
+                  copy.common.interactionStatuses[
+                    summary.status.interactionStatus
+                  ]
+                }
+                locale={locale}
+              />
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {copy.history.columns.assessment}
+            </dt>
+            <dd>
+              <StatusBadge
+                status={assessmentStatusBadgeKind(
+                  summary.status.assessmentStatus,
+                )}
+                label={
+                  summary.status.assessmentStatus
+                    ? copy.common.assessmentStatuses[
+                        summary.status.assessmentStatus
+                      ]
+                    : copy.common.noScore
+                }
+                locale={locale}
+              />
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
+          <RowActionLink
+            href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+            label={copy.common.viewResult}
+          />
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -289,48 +595,51 @@ export function HistoryList() {
         ]}
       />
 
-      <SectionCard
-        title={copy.history.summaryTitle}
-        description={copy.history.summaryDescription}
-      >
-        <div className="space-y-3">
-          <MetricGrid
-            columns={4}
-            ariaLabel={copy.history.summaryTitle}
-            items={[
-              {
-                label: copy.history.totalLabel,
-                value: filteredStats.total,
-                tone: 'primary',
-              },
-              {
-                label: copy.history.scoredLabel,
-                value: filteredStats.scored,
-              },
-              {
-                label: copy.history.pendingLabel,
-                value: filteredStats.pendingOrWithheld,
-              },
-              {
-                label: copy.history.failedOrCancelledLabel,
-                value: filteredStats.failedOrCancelled,
-              },
-            ]}
-          />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {copy.common.noCombinedScore}
-          </p>
-        </div>
-      </SectionCard>
+      <section aria-labelledby="history-breakdown-title" className="space-y-3">
+        <SectionHeader
+          id="history-breakdown-title"
+          title={copy.history.summaryTitle}
+          description={copy.history.summaryDescription}
+        />
+        <MetricGrid
+          columns={4}
+          ariaLabel={copy.history.summaryTitle}
+          className="grid-cols-2 xl:grid-cols-4"
+          items={[
+            {
+              label: copy.history.totalLabel,
+              value: filteredStats.total,
+              tone: 'primary',
+              icon: <ListChecks className="size-4" />,
+            },
+            {
+              label: copy.history.scoredLabel,
+              value: filteredStats.scored,
+              icon: <Award className="size-4" />,
+            },
+            {
+              label: copy.history.pendingLabel,
+              value: filteredStats.pendingOrWithheld,
+              icon: <Clock className="size-4" />,
+            },
+            {
+              label: copy.history.failedOrCancelledLabel,
+              value: filteredStats.failedOrCancelled,
+              icon: <AlertTriangle className="size-4" />,
+            },
+          ]}
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {copy.common.noCombinedScore}
+        </p>
+      </section>
 
       <FilterBar
         locale={locale}
+        className="bg-card/95 lg:sticky lg:top-16 lg:z-20 lg:backdrop-blur-sm"
         search={{
           value: search,
-          onChange: (value) => {
-            setSearch(value);
-            setVisibleLimit(CURSOR_BATCH_SIZE);
-          },
+          onChange: setSearch,
           label: copy.history.searchLabel,
           placeholder: copy.history.searchPlaceholder,
         }}
@@ -339,10 +648,7 @@ export function HistoryList() {
             id: 'history-activity',
             label: copy.history.activityFilterLabel,
             value: activityFilter,
-            onChange: (value) => {
-              setActivityFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setActivityFilter,
             options: [
               { value: 'all', label: copy.history.allOption },
               {
@@ -360,10 +666,7 @@ export function HistoryList() {
             id: 'history-status',
             label: copy.history.statusFilterLabel,
             value: statusFilter,
-            onChange: (value) => {
-              setStatusFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setStatusFilter,
             options: [
               { value: 'all', label: copy.history.statusOptions.all },
               {
@@ -383,22 +686,28 @@ export function HistoryList() {
             id: 'history-unit',
             label: copy.history.unitFilterLabel,
             value: unitFilter,
-            onChange: (value) => {
-              setUnitFilter(value);
-              setVisibleLimit(CURSOR_BATCH_SIZE);
-            },
+            onChange: setUnitFilter,
             options: unitOptions,
           },
         ]}
         onReset={resetFilters}
+        hasActiveFilters={hasActiveFilters}
       />
 
-      {ownSessions.length === 0 ? (
+      {loadState === 'loading' ? (
+        <HistoryTableSkeleton label={copy.learning.loadingLabel} />
+      ) : loadState === 'error' ? (
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      ) : items.length === 0 && !hasActiveFilters ? (
         <EmptyState
           title={copy.history.emptyTitle}
           description={copy.history.emptyNoSessionsDescription}
           action={
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="min-h-11 sm:min-h-11">
               <Link href={localeHref('/app/learning', locale)}>
                 {copy.history.browseUnitsAction}
               </Link>
@@ -411,8 +720,12 @@ export function HistoryList() {
             columns={columns}
             rows={rows}
             getRowKey={(row) => row.routeSlug}
+            getRowClassName={() =>
+              'group relative transition-colors duration-150 motion-reduce:transition-none'
+            }
             caption={copy.history.tableCaption}
             mobileLayout="cards"
+            mobileRender={renderMobileRow}
             locale={locale}
             emptyState={
               <EmptyState
@@ -422,24 +735,23 @@ export function HistoryList() {
                   <Button
                     type="button"
                     variant="outline"
+                    className="min-h-11 sm:min-h-11"
                     onClick={resetFilters}
                   >
-                    {copy.history.statusOptions.all}
+                    {uiCopy.patterns.filterBar.reset}
                   </Button>
                 }
               />
             }
           />
 
-          {filteredSessions.length > 0 ? (
+          {filteredItems.length > 0 ? (
             <Pagination
               mode="cursor"
-              hasMore={historyPage.pagination.hasMore}
+              hasMore={hasMore}
               loadedCount={rows.length}
-              totalCount={filteredSessions.length}
-              onLoadMore={() =>
-                setVisibleLimit((prev) => prev + CURSOR_BATCH_SIZE)
-              }
+              loadingMore={loadingMore}
+              onLoadMore={() => void handleLoadMore()}
               locale={locale}
             />
           ) : null}

@@ -3,22 +3,24 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
+import type { Material, Objective } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
-  usePrototypeActions,
-  useUnits,
-  type PrototypeObjective,
-} from '@/features/prototype';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import {
   ConfirmDialog,
   PageHeader,
   SectionCard,
-  StatusBadge,
   createEmptyMaterialDocument,
+  extractPlainText,
   type RichTextDocument,
+  type RichTextNode,
 } from '@/components/patterns';
 import { RichTextEditor } from '@/components/patterns/rich-text-editor';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -30,18 +32,39 @@ import {
   slugifyTitle,
 } from './shared';
 
+/**
+ * The rich text editor emits an update when it mounts with its normalized
+ * initial document. Only real text, image or table content counts as a user
+ * edit, so the pristine form does not report unsaved changes.
+ */
+function documentHasContent(doc: RichTextDocument): boolean {
+  if (extractPlainText(doc).trim().length > 0) {
+    return true;
+  }
+  const stack: RichTextNode[] = [...(doc.content ?? [])];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node) continue;
+    if (node.type === 'image' || node.type === 'table') {
+      return true;
+    }
+    if (node.content) {
+      stack.push(...node.content);
+    }
+  }
+  return false;
+}
+
 export function UnitCreate() {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const units = useUnits();
-  const actions = usePrototypeActions();
 
   const [title, setTitle] = React.useState('');
   const [slug, setSlug] = React.useState('');
   const [slugEdited, setSlugEdited] = React.useState(false);
   const [summary, setSummary] = React.useState('');
-  const [objectives, setObjectives] = React.useState<PrototypeObjective[]>([]);
+  const [objectives, setObjectives] = React.useState<Objective[]>([]);
   const [newObjective, setNewObjective] = React.useState('');
   const [material, setMaterial] = React.useState<RichTextDocument>(() =>
     createEmptyMaterialDocument(),
@@ -50,6 +73,7 @@ export function UnitCreate() {
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = React.useState(false);
@@ -108,30 +132,27 @@ export function UnitCreate() {
     router.push(localeHref('/admin/learning', locale));
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
     const titleMissing = trimmedTitle.length === 0;
-    const slugInvalid = !isValidContentSlug(trimmedSlug);
-    const slugInUse =
-      !slugInvalid && units.some((unit) => unit.slug === trimmedSlug);
+    const slugInvalid =
+      trimmedSlug.length > 0 && !isValidContentSlug(trimmedSlug);
 
     if (titleMissing) {
       setTitleError(copy.unitCreate.validationTitleRequired);
     }
     if (slugInvalid) {
       setSlugError(copy.unitCreate.validationSlugInvalid);
-    } else if (slugInUse) {
-      setSlugError(copy.unitCreate.validationSlugInUse);
     }
     if (titleMissing) {
       titleRef.current?.focus();
       return;
     }
-    if (slugInvalid || slugInUse) {
+    if (slugInvalid) {
       slugRef.current?.focus();
       return;
     }
@@ -140,28 +161,30 @@ export function UnitCreate() {
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0);
 
-    const outcome = actions.createUnitDraft({
-      slug: trimmedSlug,
-      title: trimmedTitle,
-      summary: summary.trim() ? summary.trim() : null,
-      objectives: cleanedObjectives,
-      material,
-    });
-
-    if (!outcome.ok) {
-      if (outcome.reason === 'slug_in_use') {
-        setSlugError(copy.unitCreate.validationSlugInUse);
-      } else if (outcome.reason === 'invalid_slug') {
-        setSlugError(copy.unitCreate.validationSlugInvalid);
+    setSubmitting(true);
+    try {
+      const { data: created } = await m02Client.createUnit({
+        ...(trimmedSlug ? { slug: trimmedSlug } : {}),
+        title: trimmedTitle,
+        summary: summary.trim() ? summary.trim() : null,
+        objectives: cleanedObjectives,
+        materials: material as Material,
+      });
+      router.push(localeHref(`/admin/learning/${created.slug}`, locale));
+    } catch (err) {
+      if (err instanceof ApiProblemError) {
+        if (err.code === 'SLUG_CONFLICT') {
+          setSlugError(copy.unitCreate.validationSlugInUse);
+          slugRef.current?.focus();
+        } else {
+          setSubmitError(`${copy.common.errorPrefix}: ${err.message}`);
+        }
       } else {
-        setSubmitError(
-          `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
-        );
+        setSubmitError(`${copy.common.errorPrefix}: unexpected error`);
       }
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    router.push(localeHref(`/admin/learning/${trimmedSlug}`, locale));
   };
 
   return (
@@ -178,147 +201,236 @@ export function UnitCreate() {
           { label: copy.unitCreate.title },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status="draft" locale={locale} />}
+        status={<Badge variant="neutral">{copy.unitCreate.newUnitBadge}</Badge>}
       />
 
       <ActionFeedbackAlert feedback={null} error={submitError} />
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        <SectionCard title={copy.unitCreate.unitInfoTitle}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              id="unit-create-title"
-              label={copy.unitCreate.titleLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              error={titleError}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  ref={titleRef}
-                  value={title}
-                  onChange={(event) => handleTitleChange(event.target.value)}
-                  placeholder={copy.unitCreate.titlePlaceholder}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="unit-create-slug"
-              label={copy.unitCreate.slugLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              description={copy.unitCreate.slugDescription}
-              error={slugError}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  ref={slugRef}
-                  value={slug}
-                  onChange={(event) => handleSlugChange(event.target.value)}
-                  placeholder={copy.unitCreate.slugPlaceholder}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="unit-create-summary"
-              label={copy.unitCreate.summaryLabel}
-              className="sm:col-span-2"
-            >
-              {(fieldProps) => (
-                <Textarea
-                  {...fieldProps}
-                  rows={3}
-                  value={summary}
-                  onChange={(event) => {
-                    setSummary(event.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder={copy.unitCreate.summaryPlaceholder}
-                />
-              )}
-            </FormField>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title={copy.unitCreate.objectivesTitle}
-          description={copy.unitCreate.objectivesDescription}
-        >
-          <div className="space-y-3">
-            {objectives.map((objective, idx) => (
-              <div
-                key={objective.key}
-                className="flex flex-col gap-2 sm:flex-row sm:items-center"
-              >
-                <Input
-                  aria-label={`${copy.unitCreate.objectivesTitle} ${idx + 1}`}
-                  value={objective.text}
-                  onChange={(event) =>
-                    handleObjectiveTextChange(objective.key, event.target.value)
-                  }
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRemoveObjective(objective.key)}
+        <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
+          <div className="space-y-6 xl:col-span-8">
+            <SectionCard title={copy.unitCreate.unitInfoTitle}>
+              <div className="space-y-4">
+                <FormField
+                  id="unit-create-title"
+                  label={copy.unitCreate.titleLabel}
+                  required
+                  requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                  error={titleError}
                 >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                  <span>{copy.common.removeItem}</span>
-                </Button>
-              </div>
-            ))}
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      ref={titleRef}
+                      className="sm:text-base"
+                      value={title}
+                      onChange={(event) =>
+                        handleTitleChange(event.target.value)
+                      }
+                      placeholder={copy.unitCreate.titlePlaceholder}
+                    />
+                  )}
+                </FormField>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                aria-label={copy.unitCreate.objectivePlaceholder}
-                value={newObjective}
-                onChange={(event) => setNewObjective(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    handleAddObjective();
+                <FormField
+                  id="unit-create-slug"
+                  label={copy.unitCreate.slugLabel}
+                  description={copy.unitCreate.slugDescription}
+                  error={slugError}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      ref={slugRef}
+                      value={slug}
+                      onChange={(event) => handleSlugChange(event.target.value)}
+                      placeholder={copy.unitCreate.slugPlaceholder}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="unit-create-summary"
+                  label={copy.unitCreate.summaryLabel}
+                >
+                  {(fieldProps) => (
+                    <Textarea
+                      {...fieldProps}
+                      rows={3}
+                      value={summary}
+                      onChange={(event) => {
+                        setSummary(event.target.value);
+                        setIsDirty(true);
+                      }}
+                      placeholder={copy.unitCreate.summaryPlaceholder}
+                    />
+                  )}
+                </FormField>
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              title={copy.unitCreate.objectivesTitle}
+              description={copy.unitCreate.objectivesDescription}
+              badge={
+                objectives.length > 0 ? (
+                  <Badge variant="neutral" size="sm">
+                    {copy.unitCreate.objectivesCount(objectives.length)}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              <ul className="overflow-hidden rounded-[var(--radius-input)] border border-border">
+                {objectives.map((objective, idx) => (
+                  <li
+                    key={objective.key}
+                    className="flex items-center gap-2 border-b border-border px-2 py-2 last:border-b-0 sm:gap-3 sm:px-3"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-5 shrink-0 text-center text-xs font-medium tabular-nums text-muted-foreground"
+                    >
+                      {idx + 1}
+                    </span>
+                    <Input
+                      className="min-w-0 flex-1 border-transparent bg-transparent shadow-none hover:border-input focus-visible:border-ring"
+                      aria-label={`${copy.unitCreate.objectivesTitle} ${idx + 1}`}
+                      value={objective.text}
+                      onChange={(event) =>
+                        handleObjectiveTextChange(
+                          objective.key,
+                          event.target.value,
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${copy.common.removeItem} ${idx + 1}`}
+                      className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                      onClick={() => handleRemoveObjective(objective.key)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+
+                {objectives.length === 0 ? (
+                  <li className="border-b border-border px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+                    {copy.unitCreate.objectivesEmpty}
+                  </li>
+                ) : null}
+
+                <li className="bg-muted/30 p-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input
+                      className="min-w-0 flex-1"
+                      aria-label={copy.unitCreate.objectivePlaceholder}
+                      value={newObjective}
+                      onChange={(event) => setNewObjective(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          handleAddObjective();
+                        }
+                      }}
+                      placeholder={copy.unitCreate.objectivePlaceholder}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="shrink-0"
+                      disabled={!newObjective.trim()}
+                      onClick={handleAddObjective}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{copy.unitCreate.addObjective}</span>
+                    </Button>
+                  </div>
+                </li>
+              </ul>
+            </SectionCard>
+
+            <SectionCard
+              title={copy.unitCreate.materialsTitle}
+              description={copy.unitCreate.materialsDescription}
+            >
+              <RichTextEditor
+                id="unit-create-material"
+                surface="inline"
+                label={copy.unitCreate.materialLabel}
+                value={material}
+                onChange={(next) => {
+                  setMaterial(next);
+                  if (documentHasContent(next)) {
+                    setIsDirty(true);
                   }
                 }}
-                placeholder={copy.unitCreate.objectivePlaceholder}
+                resolveAssetUrl={(assetId) =>
+                  `/api/v1/assets/${assetId}/mock-content`
+                }
+                locale={locale}
               />
+            </SectionCard>
+          </div>
+
+          <aside className="xl:col-span-4 xl:sticky xl:top-24">
+            <SectionCard
+              title={copy.unitCreate.guidanceTitle}
+              description={copy.unitCreate.guidanceBody}
+            >
+              <div className="space-y-3 border-t border-border pt-4">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {copy.unitCreate.requiredTitle}
+                </p>
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-primary"
+                  />
+                  <span>{copy.unitCreate.requiredItem}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.unitCreate.optionalNote}
+                </p>
+              </div>
+            </SectionCard>
+          </aside>
+        </div>
+
+        <div className="sticky bottom-0 z-20 -mx-[var(--gutter-inline)] border-t border-border bg-background/95 px-[var(--gutter-inline)] py-3 backdrop-blur-md">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-h-5 text-xs font-medium text-muted-foreground">
+              {isDirty ? (
+                <span className="inline-flex items-center gap-2 text-foreground">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-primary"
+                  />
+                  {copy.unitCreate.unsavedChanges}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleAddObjective}
+                className="w-full sm:w-auto"
+                onClick={handleCancel}
               >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{copy.unitCreate.addObjective}</span>
+                {copy.common.cancel}
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="w-full sm:w-auto"
+              >
+                {copy.common.createDraft}
               </Button>
             </div>
           </div>
-        </SectionCard>
-
-        <SectionCard
-          title={copy.unitCreate.materialsTitle}
-          description={copy.unitCreate.materialsDescription}
-        >
-          <RichTextEditor
-            id="unit-create-material"
-            label={copy.unitCreate.materialLabel}
-            value={material}
-            onChange={(next) => {
-              setMaterial(next);
-              setIsDirty(true);
-            }}
-            locale={locale}
-          />
-        </SectionCard>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button type="button" variant="outline" onClick={handleCancel}>
-            {copy.common.cancel}
-          </Button>
-          <Button type="submit">{copy.common.createDraft}</Button>
         </div>
       </form>
 

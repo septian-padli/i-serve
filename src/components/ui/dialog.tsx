@@ -4,6 +4,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { Button } from './button';
+import { Heading } from './typography';
 
 export interface DialogProps {
   open: boolean;
@@ -12,6 +13,7 @@ export interface DialogProps {
   description?: string;
   closeLabel?: string;
   closeOnBackdropClick?: boolean;
+  closeOnEscape?: boolean;
   maxWidthClassName?: string;
   className?: string;
   footer?: React.ReactNode;
@@ -25,6 +27,7 @@ export function Dialog({
   description,
   closeLabel = 'Close',
   closeOnBackdropClick = true,
+  closeOnEscape = true,
   maxWidthClassName = 'max-w-lg',
   className,
   footer,
@@ -88,7 +91,7 @@ export function Dialog({
       aria-describedby={description ? descriptionId : undefined}
       onClose={() => onOpenChange(false)}
       onCancel={(event) => {
-        if (!closeOnBackdropClick) {
+        if (!closeOnEscape) {
           event.preventDefault();
           return;
         }
@@ -97,7 +100,7 @@ export function Dialog({
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={cn(
-        'm-auto hidden w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-card p-0 text-card-foreground shadow-lg open:flex',
+        'm-auto hidden w-[calc(100vw-2rem)] flex-col rounded-[var(--radius-card)] border border-border bg-card p-0 text-card-foreground shadow-[var(--shadow-raised)] open:flex',
         'max-h-[calc(100dvh-2rem)] backdrop:bg-zinc-950/45',
         maxWidthClassName,
         className,
@@ -105,9 +108,9 @@ export function Dialog({
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-lg font-semibold text-foreground">
+          <Heading as="h2" role="subsection" id={titleId}>
             {title}
-          </h2>
+          </Heading>
           {description ? (
             <p
               id={descriptionId}
@@ -129,7 +132,9 @@ export function Dialog({
       </div>
 
       {children ? (
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {children}
+        </div>
       ) : null}
 
       {footer ? (

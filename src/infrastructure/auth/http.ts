@@ -1,4 +1,5 @@
 import { profileSchema } from '../../contracts/dto/profile';
+import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
 
@@ -11,6 +12,7 @@ const ALLOWED_POST: Record<string, true> = {
   '/sign-up/email': true,
   '/sign-in/email': true,
   '/sign-out': true,
+  '/change-password': true,
 };
 const MAX_AUTH_BODY_BYTES = 64 * 1024;
 
@@ -216,6 +218,18 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     if (body) {
       const invalid = validateSignUpBody(request, body);
       if (invalid) return invalid;
+    }
+  }
+
+  if (method === 'POST' && path === '/change-password') {
+    const identity = await getCurrentIdentity(request.headers);
+    if (!identity.ok) {
+      return problemResponse(
+        request,
+        identity.failure.status,
+        identity.failure.code,
+        identity.failure.detail,
+      );
     }
   }
 

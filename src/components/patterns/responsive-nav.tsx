@@ -17,6 +17,23 @@ export interface ResponsiveNavProps {
 }
 
 /**
+ * Shared horizontal nav-item treatment: editorial rule underline, no filled
+ * pill. Hover and focus never rely on colour alone; `aria-current="page"`
+ * carries the active state.
+ */
+export const navItemClasses = cn(
+  'inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground',
+  'transition-colors duration-150 hover:text-foreground',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  'aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary',
+);
+
+const navItemIconClasses = cn(
+  'size-4 shrink-0',
+  'aria-[current=page]:text-primary',
+);
+
+/**
  * Shared navigation renderer across Student top/bottom bars and Lecturer
  * sidebar/drawer surfaces, ensuring consistent active states and 44px touch targets.
  */
@@ -47,11 +64,11 @@ export function ResponsiveNav({
                 key={item.id}
                 aria-disabled="true"
                 title={item.unavailableLabel ?? comingSoonLabel}
-                className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground opacity-65"
+                className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground opacity-65"
               >
                 <NavIcon name={item.icon} className="size-4 shrink-0" />
                 <span>{item.label}</span>
-                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {item.unavailableLabel ?? comingSoonLabel}
                 </span>
               </span>
@@ -64,21 +81,9 @@ export function ResponsiveNav({
               href={item.href}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
-              className={cn(
-                'inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors duration-150',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                active
-                  ? 'border-primary font-semibold text-primary'
-                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
-              )}
+              className={cn(navItemClasses, 'gap-1.5')}
             >
-              <NavIcon
-                name={item.icon}
-                className={cn(
-                  'size-4 shrink-0',
-                  active ? 'text-primary' : 'text-muted-foreground',
-                )}
-              />
+              <NavIcon name={item.icon} className={navItemIconClasses} />
               <span>{item.label}</span>
             </Link>
           );
@@ -96,12 +101,12 @@ export function ResponsiveNav({
       <nav
         aria-label={ariaLabel ?? copy.landmarks.mobileNav}
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden',
+          'fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden',
           className,
         )}
       >
         <ul
-          className="mx-auto grid max-w-lg"
+          className="mx-auto grid max-w-md gap-1 rounded-full border border-line bg-card/95 p-1.5 shadow-[var(--shadow-raised)] backdrop-blur-md backdrop-saturate-150"
           style={{
             gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
           }}
@@ -113,7 +118,7 @@ export function ResponsiveNav({
                 <li key={item.id} className="min-w-0">
                   <span
                     aria-disabled="true"
-                    className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
+                    className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
                   >
                     <NavIcon name={item.icon} className="size-5 shrink-0" />
                     <span className="max-w-full truncate">{item.label}</span>
@@ -129,14 +134,15 @@ export function ResponsiveNav({
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 py-1.5 text-[11px] transition-colors duration-150',
-                    'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
-                    active
-                      ? 'border-primary bg-primary-subtle font-semibold text-accent-foreground'
-                      : 'border-transparent font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
+                    'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    'aria-[current=page]:bg-primary-subtle aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground',
                   )}
                 >
-                  <NavIcon name={item.icon} className="size-5 shrink-0" />
+                  <NavIcon
+                    name={item.icon}
+                    className={cn(navItemIconClasses, 'size-5')}
+                  />
                   <span className="max-w-full truncate">{item.label}</span>
                 </Link>
               </li>
@@ -201,7 +207,7 @@ export function ResponsiveNav({
                   : 'border-transparent font-medium text-sidebar-foreground hover:bg-muted',
               )}
             >
-              <NavIcon name={item.icon} className="size-4 shrink-0" />
+              <NavIcon name={item.icon} className={navItemIconClasses} />
               {!isSidebarCollapsed ? (
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
               ) : (

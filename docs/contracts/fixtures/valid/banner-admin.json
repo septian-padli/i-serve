@@ -1,0 +1,38 @@
+{
+  "schemaId": "urn:iserve:contract:1:BannerAdmin",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Inactive admin banner with external action.",
+  "data": {
+    "id": "01900000-0000-7000-8000-000000000003",
+    "position": 1,
+    "isActive": false,
+    "tone": "conversation",
+    "action": {
+      "kind": "custom",
+      "href": "https://example.test/guide",
+      "openInNewTab": true
+    },
+    "locales": {
+      "en": {
+        "badgeLabel": "Guide",
+        "title": "Conversation guide",
+        "description": "Read before practicing.",
+        "actionLabel": "Read the guide",
+        "imageAlt": "A table setting"
+      },
+      "id": {
+        "badgeLabel": "Panduan",
+        "title": "Panduan percakapan",
+        "description": "Baca sebelum berlatih.",
+        "actionLabel": "Baca panduan",
+        "imageAlt": "Tata meja"
+      }
+    },
+    "image": null,
+    "imageAssetId": null,
+    "createdBy": "01900000-0000-7000-8000-000000000004",
+    "updatedBy": "01900000-0000-7000-8000-000000000004",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "updatedAt": "2026-12-12T00:00:00Z"
+  }
+}

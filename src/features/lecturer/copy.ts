@@ -58,6 +58,9 @@ export interface LecturerCopy {
     statusFilterLabel: string;
     allStatuses: string;
     tableCaption: string;
+    tableDescription: string;
+    unitCountLabel: (count: number) => string;
+    draftChangesBadge: string;
     columns: {
       unit: string;
       status: string;
@@ -82,6 +85,12 @@ export interface LecturerCopy {
   unitCreate: {
     title: string;
     description: string;
+    newUnitBadge: string;
+    guidanceTitle: string;
+    guidanceBody: string;
+    requiredTitle: string;
+    requiredItem: string;
+    optionalNote: string;
     unitInfoTitle: string;
     titleLabel: string;
     titlePlaceholder: string;
@@ -92,6 +101,8 @@ export interface LecturerCopy {
     summaryPlaceholder: string;
     objectivesTitle: string;
     objectivesDescription: string;
+    objectivesCount: (count: number) => string;
+    objectivesEmpty: string;
     objectivePlaceholder: string;
     addObjective: string;
     materialsTitle: string;
@@ -100,6 +111,7 @@ export interface LecturerCopy {
     validationTitleRequired: string;
     validationSlugInvalid: string;
     validationSlugInUse: string;
+    unsavedChanges: string;
   };
   unitDetail: {
     notFoundTitle: string;
@@ -287,12 +299,21 @@ export interface LecturerCopy {
     searchPlaceholder: string;
     statusFilterLabel: string;
     allStatuses: string;
+    roleFilterLabel: string;
+    allRoles: string;
+    roleStudent: string;
+    roleLecturer: string;
+    loadingLabel: string;
+    errorTitle: string;
+    errorDescription: string;
+    emptyTitle: string;
+    emptyDescription: string;
     columns: {
       name: string;
       email: string;
+      role: string;
       locale: string;
       status: string;
-      sessions: string;
       action: string;
     };
     inspectAction: string;
@@ -302,27 +323,63 @@ export interface LecturerCopy {
     confirmActivateBody: string;
     confirmDeactivateBody: string;
     currentAccountBadge: string;
+    lecturerReadOnlyTag: string;
     realAccountNote: string;
-    inviteUnavailableTitle: string;
-    inviteUnavailableBody: string;
-    inviteEmailLabel: string;
-    inviteEmailPlaceholder: string;
-    inviteDisabledButton: string;
+  };
+  invitations: {
+    title: string;
+    description: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    emailHelper: string;
+    emailInvalid: string;
+    createAction: string;
+    creatingAction: string;
+    createSuccess: string;
+    listCaption: string;
+    countLabel: (count: number) => string;
+    loadingLabel: string;
+    errorTitle: string;
+    errorDescription: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    columns: {
+      email: string;
+      status: string;
+      createdAt: string;
+      expiresAt: string;
+      action: string;
+    };
+    statuses: {
+      pending: string;
+      accepted: string;
+      revoked: string;
+      expired: string;
+    };
+    revokeAction: string;
+    confirmRevokeTitle: string;
+    confirmRevokeBody: (email: string) => string;
+    revokeSuccess: string;
+    genericError: string;
   };
   userDetail: {
     notFoundTitle: string;
     notFoundDescription: string;
+    loadingLabel: string;
+    errorTitle: string;
+    errorDescription: string;
     profileTitle: string;
-    roleLabel: string;
-    emailLabel: string;
+    slugLabel: string;
+    copySlugAction: string;
+    copiedSlugFeedback: string;
     localeLabel: string;
-    statusLabel: string;
     createdLabel: string;
     updatedLabel: string;
-    statusPreviewTitle: string;
-    statusPreviewDescription: string;
+    statusLecturerBlockedNote: string;
     statsTitle: string;
     statsDescription: string;
+    statsSummaryLabel: string;
+    statsActivityLabel: string;
     historyTitle: string;
     historyDescription: string;
     historyEmptyTitle: string;
@@ -412,13 +469,31 @@ export interface LecturerCopy {
     preferencesDescription: string;
     languageLabel: string;
     languageHelper: string;
+    localeSavedFeedback: string;
+    localeSaveError: string;
     securityTitle: string;
     securityDescription: string;
-    passwordNoticeTitle: string;
-    passwordNoticeBody: string;
+    editProfileTitle: string;
+    editProfileDescription: string;
+    nameRequired: string;
+    nameTooShort: string;
+    saveProfileAction: string;
+    profileSavedFeedback: string;
+    profileSaveError: string;
+    staleProfileError: string;
+    changePasswordTitle: string;
+    changePasswordDescription: string;
+    currentPasswordLabel: string;
     newPasswordLabel: string;
-    saveProfileDisabled: string;
-    savePasswordDisabled: string;
+    confirmPasswordLabel: string;
+    currentPasswordRequired: string;
+    newPasswordMinLength: string;
+    newPasswordSameAsCurrent: string;
+    confirmPasswordMismatch: string;
+    savePasswordAction: string;
+    passwordSavedFeedback: string;
+    passwordInvalidCurrent: string;
+    passwordSaveError: string;
     signOutNote: string;
   };
 }
@@ -499,6 +574,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statusFilterLabel: 'Status',
       allStatuses: 'All statuses',
       tableCaption: 'Managed learning units',
+      tableDescription:
+        'Filter units by keyword or publication status and open a unit to edit materials or scenarios.',
+      unitCountLabel: (count) => `${count} ${count === 1 ? 'unit' : 'units'}`,
+      draftChangesBadge: 'Draft changes',
       columns: {
         unit: 'Unit',
         status: 'Status',
@@ -526,6 +605,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Create Unit',
       description:
         'Author a new draft unit with objectives and rich-text study materials.',
+      newUnitBadge: 'New unit',
+      guidanceTitle: 'What happens next',
+      guidanceBody:
+        'The unit is saved as a draft. Continue on the unit page to add scenarios and publish when it is ready.',
+      requiredTitle: 'Required to save',
+      requiredItem: 'Unit title',
+      optionalNote: 'Slug, summary, objectives and materials are optional.',
       unitInfoTitle: 'Unit details',
       titleLabel: 'Unit title',
       titlePlaceholder: 'e.g. Handling Guest Complaints',
@@ -539,16 +625,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       objectivesTitle: 'Learning objectives',
       objectivesDescription:
         'Add clear hospitality speaking objectives for this unit.',
+      objectivesCount: (count) => `${count} objective${count === 1 ? '' : 's'}`,
+      objectivesEmpty:
+        'No objectives yet. Objectives are optional but help students see the unit focus.',
       objectivePlaceholder: 'Enter an objective statement...',
       addObjective: 'Add objective',
       materialsTitle: 'Learning materials',
       materialsDescription:
-        'Compose rich-text study materials. Output uses canonical JSON and safe HTTPS links only.',
+        'Write or paste the unit study material. Use the toolbar to format headings, lists, tables and links.',
       materialLabel: 'Unit study material',
       validationTitleRequired: 'Unit title is required.',
       validationSlugInvalid:
         'Slug must use lowercase letters, numbers, and single hyphens (and cannot be "create").',
       validationSlugInUse: 'Another unit already uses this slug.',
+      unsavedChanges: 'Unsaved changes',
     },
     unitDetail: {
       notFoundTitle: 'Unit not found',
@@ -760,57 +850,111 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'User Management',
       description:
-        'Inspect Student accounts, view the current authenticated Lecturer, and check invitation status.',
-      studentsTitle: 'Students',
-      studentsDescription: 'Filter student accounts and update account status.',
+        'Inspect Student accounts, view your active Lecturer session, and check invitation status.',
+      studentsTitle: 'Accounts',
+      studentsDescription:
+        'Filter accounts by role or status and manage Student access.',
       lecturersTitle: 'Lecturers and Invitations',
       lecturersDescription:
-        'Real Lecturer account display and invitation onboarding gate.',
+        'Current Lecturer session and invitation availability.',
       searchPlaceholder: 'Search by name, email, or slug...',
       statusFilterLabel: 'Account status',
       allStatuses: 'All statuses',
+      roleFilterLabel: 'Role',
+      allRoles: 'All roles',
+      roleStudent: 'Student',
+      roleLecturer: 'Lecturer',
+      loadingLabel: 'Loading accounts...',
+      errorTitle: 'Could not load accounts',
+      errorDescription: 'Refresh the page or try again in a moment.',
+      emptyTitle: 'No accounts match these filters',
+      emptyDescription:
+        'Adjust your search term or filters to view matching pilot accounts.',
       columns: {
         name: 'User',
         email: 'Email',
+        role: 'Role',
         locale: 'Locale',
         status: 'Status',
-        sessions: 'Pilot sessions',
         action: 'Action',
       },
       inspectAction: 'View detail',
       toggleActiveAction: 'Activate',
       toggleInactiveAction: 'Deactivate',
       confirmToggleTitle: 'Change account status?',
-      confirmActivateBody: 'This updates the student account status to active.',
+      confirmActivateBody:
+        'This reactivates the Student account so they can sign in again.',
       confirmDeactivateBody:
-        'This updates the student account status to inactive.',
+        'This deactivates the Student account and immediately ends their active sessions while preserving all learning records.',
       currentAccountBadge: 'Authenticated session',
+      lecturerReadOnlyTag: 'Read-only',
       realAccountNote:
-        'Authenticated Lecturer profile from Better Auth. Status and role cannot be edited here.',
-      inviteUnavailableTitle: 'Lecturer invitations',
-      inviteUnavailableBody:
-        'Invitation emails are not available yet. No invitation is sent and no Lecturer role is granted.',
-      inviteEmailLabel: 'Colleague email address',
-      inviteEmailPlaceholder: 'lecturer@institution.example',
-      inviteDisabledButton: 'Send invitation',
+        'Authenticated Lecturer profile. Lecturer status management is not available from this dashboard.',
+    },
+    invitations: {
+      title: 'Lecturer invitations',
+      description:
+        'Invite a Lecturer by email and manage pending invitation links. Invitation emails expire after seven days.',
+      emailLabel: 'Lecturer email',
+      emailPlaceholder: 'lecturer@example.com',
+      emailHelper:
+        'The invitation is locked to this address. Delivery uses the configured SMTP relay.',
+      emailInvalid: 'Enter a valid email address.',
+      createAction: 'Send invitation',
+      creatingAction: 'Sending...',
+      createSuccess:
+        'Invitation sent. The recipient receives the acceptance link by email.',
+      listCaption: 'Invitation history',
+      countLabel: (count) =>
+        `${count} ${count === 1 ? 'invitation' : 'invitations'}`,
+      loadingLabel: 'Loading invitations...',
+      errorTitle: 'Could not load invitations',
+      errorDescription: 'Refresh the page or try again in a moment.',
+      emptyTitle: 'No invitations yet',
+      emptyDescription:
+        'Send the first invitation to create a Lecturer account.',
+      columns: {
+        email: 'Email',
+        status: 'Status',
+        createdAt: 'Created',
+        expiresAt: 'Expires',
+        action: 'Action',
+      },
+      statuses: {
+        pending: 'Pending',
+        accepted: 'Accepted',
+        revoked: 'Revoked',
+        expired: 'Expired',
+      },
+      revokeAction: 'Revoke',
+      confirmRevokeTitle: 'Revoke this invitation?',
+      confirmRevokeBody: (email) =>
+        `The pending invitation for ${email} stops working immediately. You can issue a new invitation afterwards.`,
+      revokeSuccess: 'Invitation revoked.',
+      genericError: 'The request could not be completed. Try again.',
     },
     userDetail: {
       notFoundTitle: 'User not found',
       notFoundDescription: 'No user matches this slug.',
+      loadingLabel: 'Loading user details...',
+      errorTitle: 'Could not load user details',
+      errorDescription: 'Refresh the page or return to the user list.',
       profileTitle: 'User profile',
-      roleLabel: 'Role',
-      emailLabel: 'Email',
+      slugLabel: 'User ID',
+      copySlugAction: 'Copy user ID',
+      copiedSlugFeedback: 'Copied',
       localeLabel: 'Preferred locale',
-      statusLabel: 'Account status',
       createdLabel: 'Created',
       updatedLabel: 'Updated',
-      statusPreviewTitle: 'Account status',
-      statusPreviewDescription: 'Change the account status for this student.',
+      statusLecturerBlockedNote:
+        'Lecturer account status management is not available from this dashboard.',
       statsTitle: 'Independent student statistics',
       statsDescription:
-        'Session volume across the three independent speaking activities.',
+        'Persisted session volume across the three independent speaking activities.',
+      statsSummaryLabel: 'Overview',
+      statsActivityLabel: 'By activity',
       historyTitle: 'Student session history',
-      historyDescription: 'All attempts associated with this participant.',
+      historyDescription: 'Recent attempts associated with this participant.',
       historyEmptyTitle: 'No sessions recorded for this user',
       historyEmptyDescription:
         'This participant does not have any sessions yet.',
@@ -895,7 +1039,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     settings: {
       title: 'Account Settings',
       description:
-        'Review your Lecturer profile, switch interface language, and view security controls.',
+        'Update your Lecturer display name, interface language preference, and account password.',
       profileTitle: 'Authenticated profile',
       profileDescription:
         'Identity attributes returned by the Better Auth session guard.',
@@ -906,18 +1050,39 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       slugLabel: 'Account identifier',
       preferencesTitle: 'Interface preferences',
       preferencesDescription:
-        'Switch between English and Indonesian interface labels without altering English exercise content.',
+        'Switch between English and Indonesian interface labels and save your preference without altering English exercise content.',
       languageLabel: 'Interface language',
-      languageHelper: 'Your language choice applies to the current session.',
+      languageHelper:
+        'Your preferred language is saved to your profile for future sessions.',
+      localeSavedFeedback: 'Language preference saved.',
+      localeSaveError: 'Unable to save language preference.',
       securityTitle: 'Profile and password',
       securityDescription:
-        'Review the security settings available for your account.',
-      passwordNoticeTitle: 'Profile and password edits',
-      passwordNoticeBody:
-        'Profile and password changes are handled by your administrator. Use the Sign out control in the sidebar or menu to end your session.',
+        'Update your display name or change your current account password.',
+      editProfileTitle: 'Display name',
+      editProfileDescription: 'Save your display name across the workspace.',
+      nameRequired: 'Display name is required.',
+      nameTooShort: 'Display name must be at least 2 characters.',
+      saveProfileAction: 'Save profile',
+      profileSavedFeedback: 'Display name updated.',
+      profileSaveError: 'Unable to update your profile right now.',
+      staleProfileError:
+        'Your profile was updated elsewhere. The latest state has been loaded—please submit again.',
+      changePasswordTitle: 'Change password',
+      changePasswordDescription:
+        'Enter your current password to set a new password (minimum 8 characters).',
+      currentPasswordLabel: 'Current password',
       newPasswordLabel: 'New password',
-      saveProfileDisabled: 'Save profile',
-      savePasswordDisabled: 'Update password',
+      confirmPasswordLabel: 'Confirm new password',
+      currentPasswordRequired: 'Current password is required.',
+      newPasswordMinLength: 'New password must be at least 8 characters.',
+      newPasswordSameAsCurrent:
+        'New password must differ from your current password.',
+      confirmPasswordMismatch: 'Password confirmation does not match.',
+      savePasswordAction: 'Update password',
+      passwordSavedFeedback: 'Password updated successfully.',
+      passwordInvalidCurrent: 'Your current password is incorrect.',
+      passwordSaveError: 'Unable to update password. Please try again.',
       signOutNote:
         'To sign out, use the Sign out button in the Lecturer sidebar or mobile menu.',
     },
@@ -997,6 +1162,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statusFilterLabel: 'Status',
       allStatuses: 'Semua status',
       tableCaption: 'Daftar unit pembelajaran',
+      tableDescription:
+        'Saring unit berdasarkan kata kunci atau status publikasi lalu buka unit untuk mengelola materi atau skenario.',
+      unitCountLabel: (count) => `${count} unit`,
+      draftChangesBadge: 'Ada draf',
       columns: {
         unit: 'Unit',
         status: 'Status',
@@ -1023,6 +1192,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Buat Unit',
       description:
         'Susun draf unit baru lengkap dengan tujuan pembelajaran dan materi rich text.',
+      newUnitBadge: 'Unit baru',
+      guidanceTitle: 'Yang terjadi setelah ini',
+      guidanceBody:
+        'Unit disimpan sebagai draf. Lanjutkan di halaman unit untuk menambah skenario dan menerbitkan saat sudah siap.',
+      requiredTitle: 'Wajib diisi',
+      requiredItem: 'Judul unit',
+      optionalNote: 'Slug, ringkasan, tujuan, dan materi bersifat opsional.',
       unitInfoTitle: 'Informasi unit',
       titleLabel: 'Judul unit',
       titlePlaceholder: 'mis. Menangani Keluhan Tamu',
@@ -1036,16 +1212,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       objectivesTitle: 'Tujuan pembelajaran',
       objectivesDescription:
         'Tambahkan tujuan berbicara bahasa Inggris perhotelan untuk unit ini.',
+      objectivesCount: (count) => `${count} tujuan`,
+      objectivesEmpty:
+        'Belum ada tujuan. Tujuan opsional, tetapi membantu mahasiswa memahami fokus unit.',
       objectivePlaceholder: 'Masukkan pernyataan tujuan...',
       addObjective: 'Tambah tujuan',
       materialsTitle: 'Materi pembelajaran',
       materialsDescription:
-        'Susun materi rich text. Keluaran menggunakan JSON kanonis dan hanya mengizinkan tautan HTTPS aman.',
+        'Tulis atau tempel materi belajar unit. Gunakan toolbar untuk memformat judul, daftar, tabel, dan tautan.',
       materialLabel: 'Materi belajar unit',
       validationTitleRequired: 'Judul unit wajib diisi.',
       validationSlugInvalid:
         'Slug harus memakai huruf kecil, angka, dan tanda hubung tunggal (dan tidak boleh "create").',
       validationSlugInUse: 'Slug ini sudah digunakan oleh unit lain.',
+      unsavedChanges: 'Perubahan belum disimpan',
     },
     unitDetail: {
       notFoundTitle: 'Unit tidak ditemukan',
@@ -1259,21 +1439,32 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     users: {
       title: 'Pengelolaan Pengguna',
       description:
-        'Tinjau akun Mahasiswa, lihat akun Dosen yang sedang masuk, dan periksa status undangan.',
-      studentsTitle: 'Mahasiswa',
-      studentsDescription: 'Saring akun mahasiswa dan perbarui status akun.',
+        'Tinjau akun Mahasiswa, lihat sesi Dosen yang sedang aktif, dan periksa status undangan.',
+      studentsTitle: 'Daftar Akun',
+      studentsDescription:
+        'Saring akun berdasarkan peran atau status dan kelola akses Mahasiswa.',
       lecturersTitle: 'Dosen dan Undangan',
       lecturersDescription:
-        'Tampilan akun Dosen yang sedang masuk dan gerbang undangan dosen.',
+        'Sesi Dosen yang sedang aktif dan ketersediaan undangan.',
       searchPlaceholder: 'Cari nama, email, atau slug...',
       statusFilterLabel: 'Status akun',
       allStatuses: 'Semua status',
+      roleFilterLabel: 'Peran',
+      allRoles: 'Semua peran',
+      roleStudent: 'Mahasiswa',
+      roleLecturer: 'Dosen',
+      loadingLabel: 'Memuat daftar akun...',
+      errorTitle: 'Gagal memuat daftar akun',
+      errorDescription: 'Muat ulang halaman atau coba lagi sebentar.',
+      emptyTitle: 'Tidak ada akun yang cocok',
+      emptyDescription:
+        'Ubah kata kunci pencarian atau filter untuk menampilkan akun pilot.',
       columns: {
         name: 'Pengguna',
         email: 'Email',
+        role: 'Peran',
         locale: 'Bahasa',
         status: 'Status',
-        sessions: 'Sesi pilot',
         action: 'Tindakan',
       },
       inspectAction: 'Lihat detail',
@@ -1281,36 +1472,76 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       toggleInactiveAction: 'Nonaktifkan',
       confirmToggleTitle: 'Ubah status akun?',
       confirmActivateBody:
-        'Tindakan ini mengubah status akun mahasiswa menjadi aktif.',
+        'Tindakan ini mengaktifkan kembali akun Mahasiswa agar dapat masuk lagi.',
       confirmDeactivateBody:
-        'Tindakan ini mengubah status akun mahasiswa menjadi nonaktif.',
+        'Tindakan ini menonaktifkan akun Mahasiswa dan langsung mengakhiri seluruh sesi aktifnya tanpa menghapus riwayat belajar.',
       currentAccountBadge: 'Sesi terautentikasi',
+      lecturerReadOnlyTag: 'Baca saja',
       realAccountNote:
-        'Profil Dosen terautentikasi dari Better Auth. Status dan peran tidak dapat diubah di sini.',
-      inviteUnavailableTitle: 'Undangan dosen',
-      inviteUnavailableBody:
-        'Email undangan belum tersedia. Tidak ada undangan yang dikirim dan tidak ada peran Dosen yang diberikan.',
-      inviteEmailLabel: 'Alamat email rekan dosen',
-      inviteEmailPlaceholder: 'dosen@institusi.example',
-      inviteDisabledButton: 'Kirim undangan',
+        'Profil Dosen yang sedang masuk. Pengelolaan status akun Dosen belum tersedia di dasbor ini.',
+    },
+    invitations: {
+      title: 'Undangan Dosen',
+      description:
+        'Undang dosen melalui email dan kelola tautan undangan yang masih tertunda. Email undangan kedaluwarsa setelah tujuh hari.',
+      emailLabel: 'Email dosen',
+      emailPlaceholder: 'dosen@contoh.com',
+      emailHelper:
+        'Undangan terikat pada alamat ini. Pengiriman memakai relay SMTP yang dikonfigurasi.',
+      emailInvalid: 'Masukkan alamat email yang valid.',
+      createAction: 'Kirim undangan',
+      creatingAction: 'Mengirim...',
+      createSuccess:
+        'Undangan terkirim. Penerima akan menerima tautan penerimaan melalui email.',
+      listCaption: 'Riwayat undangan',
+      countLabel: (count) => `${count} undangan`,
+      loadingLabel: 'Memuat undangan...',
+      errorTitle: 'Gagal memuat undangan',
+      errorDescription: 'Muat ulang halaman atau coba lagi sebentar.',
+      emptyTitle: 'Belum ada undangan',
+      emptyDescription: 'Kirim undangan pertama untuk membuat akun Dosen.',
+      columns: {
+        email: 'Email',
+        status: 'Status',
+        createdAt: 'Dibuat',
+        expiresAt: 'Kedaluwarsa',
+        action: 'Tindakan',
+      },
+      statuses: {
+        pending: 'Tertunda',
+        accepted: 'Diterima',
+        revoked: 'Dicabut',
+        expired: 'Kedaluwarsa',
+      },
+      revokeAction: 'Cabut',
+      confirmRevokeTitle: 'Cabut undangan ini?',
+      confirmRevokeBody: (email) =>
+        `Undangan tertunda untuk ${email} langsung tidak berlaku. Anda dapat menerbitkan undangan baru setelahnya.`,
+      revokeSuccess: 'Undangan dicabut.',
+      genericError: 'Permintaan belum dapat diselesaikan. Coba lagi.',
     },
     userDetail: {
       notFoundTitle: 'Pengguna tidak ditemukan',
       notFoundDescription: 'Tidak ada pengguna dengan slug ini.',
+      loadingLabel: 'Memuat detail pengguna...',
+      errorTitle: 'Gagal memuat detail pengguna',
+      errorDescription: 'Muat ulang halaman atau kembali ke daftar pengguna.',
       profileTitle: 'Profil pengguna',
-      roleLabel: 'Peran',
-      emailLabel: 'Email',
+      slugLabel: 'ID Pengguna',
+      copySlugAction: 'Salin ID pengguna',
+      copiedSlugFeedback: 'Tersalin',
       localeLabel: 'Bahasa pilihan',
-      statusLabel: 'Status akun',
       createdLabel: 'Dibuat',
       updatedLabel: 'Diperbarui',
-      statusPreviewTitle: 'Status akun',
-      statusPreviewDescription: 'Ubah status akun mahasiswa ini.',
+      statusLecturerBlockedNote:
+        'Pengelolaan status akun Dosen belum tersedia di dasbor ini.',
       statsTitle: 'Statistik mahasiswa independen',
       statsDescription:
-        'Volume sesi pada tiga aktivitas berbicara yang berdiri sendiri.',
+        'Volume sesi tersimpan pada tiga aktivitas berbicara yang berdiri sendiri.',
+      statsSummaryLabel: 'Ringkasan',
+      statsActivityLabel: 'Per aktivitas',
       historyTitle: 'Riwayat sesi mahasiswa',
-      historyDescription: 'Seluruh percobaan yang terkait dengan peserta ini.',
+      historyDescription: 'Percobaan terbaru yang terkait dengan peserta ini.',
       historyEmptyTitle: 'Belum ada sesi untuk pengguna ini',
       historyEmptyDescription: 'Peserta ini belum memiliki sesi apa pun.',
       inspectResultAction: 'Lihat hasil',
@@ -1393,7 +1624,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
     settings: {
       title: 'Pengaturan Akun',
       description:
-        'Tinjau profil Dosen Anda, ubah bahasa antarmuka, dan lihat kontrol keamanan.',
+        'Perbarui nama tampilan Dosen, preferensi bahasa antarmuka, dan kata sandi akun Anda.',
       profileTitle: 'Profil terautentikasi',
       profileDescription:
         'Atribut identitas yang dikembalikan oleh pemeriksaan sesi Better Auth.',
@@ -1404,18 +1635,41 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       slugLabel: 'Pengenal akun',
       preferencesTitle: 'Preferensi antarmuka',
       preferencesDescription:
-        'Ubah label antarmuka antara bahasa Inggris dan Indonesia tanpa mengubah konten latihan bahasa Inggris.',
+        'Ubah label antarmuka antara bahasa Inggris dan Indonesia serta simpan preferensi Anda tanpa mengubah konten latihan bahasa Inggris.',
       languageLabel: 'Bahasa antarmuka',
-      languageHelper: 'Pilihan bahasa Anda berlaku untuk sesi ini.',
+      languageHelper:
+        'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
+      localeSavedFeedback: 'Preferensi bahasa disimpan.',
+      localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
       securityTitle: 'Profil dan kata sandi',
       securityDescription:
-        'Tinjau pengaturan keamanan yang tersedia untuk akun Anda.',
-      passwordNoticeTitle: 'Penyuntingan profil dan kata sandi',
-      passwordNoticeBody:
-        'Perubahan profil dan kata sandi ditangani oleh administrator Anda. Gunakan tombol Keluar pada bilah samping atau menu seluler untuk mengakhiri sesi.',
+        'Perbarui nama tampilan atau ubah kata sandi akun Anda saat ini.',
+      editProfileTitle: 'Nama tampilan',
+      editProfileDescription:
+        'Simpan nama tampilan yang ditampilkan di ruang kerja.',
+      nameRequired: 'Nama tampilan wajib diisi.',
+      nameTooShort: 'Nama tampilan minimal 2 karakter.',
+      saveProfileAction: 'Simpan profil',
+      profileSavedFeedback: 'Nama tampilan diperbarui.',
+      profileSaveError: 'Tidak dapat memperbarui profil saat ini.',
+      staleProfileError:
+        'Profil Anda berubah di tempat lain. Data terbaru telah dimuat—silakan simpan ulang.',
+      changePasswordTitle: 'Ubah kata sandi',
+      changePasswordDescription:
+        'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
+      currentPasswordLabel: 'Kata sandi saat ini',
       newPasswordLabel: 'Kata sandi baru',
-      saveProfileDisabled: 'Simpan profil',
-      savePasswordDisabled: 'Perbarui kata sandi',
+      confirmPasswordLabel: 'Konfirmasi kata sandi baru',
+      currentPasswordRequired: 'Kata sandi saat ini wajib diisi.',
+      newPasswordMinLength: 'Kata sandi baru minimal 8 karakter.',
+      newPasswordSameAsCurrent:
+        'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+      confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      savePasswordAction: 'Perbarui kata sandi',
+      passwordSavedFeedback: 'Kata sandi berhasil diperbarui.',
+      passwordInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',
+      passwordSaveError:
+        'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
       signOutNote:
         'Untuk keluar, gunakan tombol Keluar di bilah samping atau menu seluler Dosen.',
     },

@@ -10,7 +10,14 @@ import {
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { StudentProtectedDashboard } from '@/features/application/student-protected-dashboard';
 import { StudentDashboard } from '@/features/dashboard';
-import { PROTOTYPE_FIXTURES, PROTOTYPE_SLUGS } from '@/features/prototype';
+import {
+  PROTOTYPE_FIXTURES,
+  PROTOTYPE_SLUGS,
+  toHistoryPage,
+  toResultDetail,
+  toUnitPublic,
+} from '@/features/prototype';
+import type { ScenarioPublic } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
@@ -177,25 +184,87 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(home).toContain('Student Test');
       expect(home).toContain('Telephone Courtesy');
 
-      const catalog = renderWithStudentShell(<LearningCatalog />, locale);
+      const publishedUnits = PROTOTYPE_FIXTURES.units
+        .filter((u) => u.status === 'published')
+        .map((u) => toUnitPublic(u, PROTOTYPE_FIXTURES.scenarios));
+      const reservationScenarioFixture = PROTOTYPE_FIXTURES.scenarios.find(
+        (s) => s.slug === PROTOTYPE_SLUGS.scenarios.reservationCall,
+      )!;
+      const reservationUnitFixture = publishedUnits.find(
+        (u) => u.slug === PROTOTYPE_SLUGS.units.telephoneCourtesy,
+      )!;
+      const reservationScenarioPublic: ScenarioPublic = {
+        slug: reservationScenarioFixture.slug,
+        unitSlug: reservationUnitFixture.slug,
+        title: reservationScenarioFixture.title,
+        summary: null,
+        objectives: reservationUnitFixture.objectives,
+        context: {
+          brief: reservationScenarioFixture.context,
+        },
+        materials: null,
+        version: 1,
+        activities: reservationScenarioFixture.activities.map((a) => ({
+          activityType: a.activityType,
+          available: a.available,
+        })),
+      };
+
+      const catalog = renderWithStudentShell(
+        <LearningCatalog initialUnits={publishedUnits} />,
+        locale,
+      );
       expect(catalog).toContain('Telephone Courtesy');
       expect(catalog).toContain('Menu Talk');
+      expect(catalog).not.toContain(
+        getStudentUiCopy(locale).learning.statsTitle,
+      );
+      expect(catalog).not.toContain(
+        getStudentUiCopy(locale).learning.unitVersionPrefix,
+      );
+      expect(catalog).toContain('aria-pressed="true"');
+      expect(catalog).not.toContain('Page 1 of 1');
 
       const unitOk = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          initialUnit={publishedUnits.find(
+            (u) => u.slug === PROTOTYPE_SLUGS.units.telephoneCourtesy,
+          )}
+        />,
         locale,
       );
       expect(unitOk).toContain('Taking a Reservation by Phone');
+      expect(unitOk).not.toContain(
+        getStudentUiCopy(locale).learning.unitVersionPrefix,
+      );
+      expect(unitOk).not.toContain(
+        getStudentUiCopy(locale).common.unavailableActivity,
+      );
+      expect(unitOk).toContain(
+        getStudentUiCopy(locale).unitDetail.startActivity.conversation,
+      );
+      expect(unitOk).toContain(
+        getStudentUiCopy(locale).unitDetail.startActivity.activity,
+      );
 
       const unitMenu = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.units.menuTalk} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.units.menuTalk}
+          initialUnit={publishedUnits.find(
+            (u) => u.slug === PROTOTYPE_SLUGS.units.menuTalk,
+          )}
+        />,
         locale,
       );
       expect(unitMenu).not.toContain('Taking a Food Order');
       expect(unitMenu).not.toContain('Room Service Requests');
 
       const unitMissing = renderWithStudentShell(
-        <UnitDetailView unitSlug={PROTOTYPE_SLUGS.invalid.unit} />,
+        <UnitDetailView
+          unitSlug={PROTOTYPE_SLUGS.invalid.unit}
+          initialUnit={null}
+        />,
         locale,
       );
       expect(unitMissing).toContain(
@@ -206,6 +275,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <ConversationPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -216,6 +287,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <ActivityPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -226,6 +299,8 @@ describe('student routes SSR rendering and boundaries', () => {
         <VocabFocusPractice
           unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
         />,
         locale,
       );
@@ -234,19 +309,96 @@ describe('student routes SSR rendering and boundaries', () => {
         getStudentUiCopy(locale).practice.unavailableTitle,
       );
 
-      const history = renderWithStudentShell(<HistoryList />, locale);
-      expect(history).toContain('Taking a Reservation by Phone');
+      const vocabAvailable = renderWithStudentShell(
+        <VocabFocusPractice
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={{
+            ...reservationScenarioPublic,
+            activities: reservationScenarioPublic.activities.map((a) =>
+              a.activityType === 'vocab_focus' ? { ...a, available: true } : a,
+            ),
+          }}
+        />,
+        locale,
+      );
+      expect(vocabAvailable).toContain('<h1');
+      expect(vocabAvailable).toContain(
+        getStudentUiCopy(locale).vocab.startAction,
+      );
 
+      const ownSessions = getOwnSessions(
+        PROTOTYPE_FIXTURES.sessions,
+        PROTOTYPE_SLUGS.users.student,
+      );
+      const historyPageFixture = toHistoryPage(ownSessions, {
+        nextCursor: null,
+      });
+      const history = renderWithStudentShell(
+        <HistoryList initialPage={historyPageFixture} />,
+        locale,
+      );
+      expect(history).toContain('Taking a Reservation by Phone');
+      const historyCopy = getStudentUiCopy(locale);
+      expect(history).toContain(`>${historyCopy.history.columns.action}</th>`);
+      expect(history).toContain(
+        `aria-label="${historyCopy.common.viewResult}"`,
+      );
+      const allLoadedLabel =
+        locale === 'id' ? 'Semua item ditampilkan' : 'All items shown';
+      expect(history.split(allLoadedLabel).length - 1).toBe(1);
+
+      const zeroResultFixture = findOwnResult(
+        PROTOTYPE_FIXTURES.results,
+        PROTOTYPE_SLUGS.users.student,
+        PROTOTYPE_SLUGS.sessions.zero,
+      )!;
       const resultZero = renderWithStudentShell(
-        <ResultDetailView sessionSlug={PROTOTYPE_SLUGS.sessions.zero} />,
+        <ResultDetailView
+          sessionSlug={PROTOTYPE_SLUGS.sessions.zero}
+          initialDetail={toResultDetail(zeroResultFixture)}
+        />,
         locale,
       );
       expect(resultZero).toContain(
         getStudentUiCopy(locale).resultDetail.zeroScoreNote,
       );
 
+      const createdDetail = {
+        ...toResultDetail(zeroResultFixture),
+        session: {
+          ...toResultDetail(zeroResultFixture).session,
+          finalScore: null,
+          status: {
+            ...toResultDetail(zeroResultFixture).session.status,
+            interactionStatus: 'created' as const,
+            assessmentStatus: null,
+            endReason: null,
+            startedAt: null,
+            endedAt: null,
+          },
+        },
+        assessment: null,
+      };
+      const resultCreated = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={createdDetail.session.status.sessionSlug}
+          initialDetail={createdDetail}
+        />,
+        locale,
+      );
+      const detailCopy = getStudentUiCopy(locale).resultDetail;
+      expect(resultCreated).toContain(detailCopy.createdNotice);
+      expect(resultCreated).toContain(detailCopy.endReasonPending);
+      expect(resultCreated).not.toContain(detailCopy.feedbackUnavailable);
+      expect(resultCreated).not.toContain(detailCopy.dimensionsEmpty);
+
       const resultMissing = renderWithStudentShell(
-        <ResultDetailView sessionSlug={PROTOTYPE_SLUGS.invalid.session} />,
+        <ResultDetailView
+          sessionSlug={PROTOTYPE_SLUGS.invalid.session}
+          initialDetail={null}
+        />,
         locale,
       );
       expect(resultMissing).toContain(
@@ -254,8 +406,13 @@ describe('student routes SSR rendering and boundaries', () => {
       );
 
       const settings = renderWithStudentShell(<StudentSettingsView />, locale);
+      const settingsCopy = getStudentUiCopy(locale).settings;
       expect(settings).toContain('Student Test');
       expect(settings).toContain('student-test@example.test');
+      expect(settings).toContain(settingsCopy.audioPrivacyTitle);
+      expect(settings).toContain(settingsCopy.audioPrivacyDetail);
+      expect(settings).not.toContain('Better Auth');
+      expect(settings).not.toContain('UTC');
     }
   });
 
@@ -277,9 +434,16 @@ describe('student routes SSR rendering and boundaries', () => {
         !name.endsWith('.test.ts') &&
         !name.endsWith('.test.tsx'),
     );
+    const m02WiredFiles = new Set([
+      'learning-catalog.tsx',
+      'unit-detail-view.tsx',
+    ]);
     for (const file of files) {
       const source = readFileSync(join(sourceDir, file), 'utf8');
       for (const pattern of forbidden) {
+        if (m02WiredFiles.has(file) && pattern.source === '\\/api\\/v1\\/') {
+          continue;
+        }
         expect(
           pattern.test(source),
           `${file} matched forbidden pattern ${String(pattern)}`,

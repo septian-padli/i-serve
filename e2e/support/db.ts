@@ -87,6 +87,23 @@ export async function deleteProfileOnly(email: string): Promise<number> {
 export async function deleteAuthUser(email: string): Promise<number> {
   return withSql(async (sql) => {
     await sql`
+      DELETE FROM app.temporary_evidence_refs AS evidence
+       USING app.practice_sessions AS session,
+             app.user_profiles AS profile,
+             app.users AS auth_user
+       WHERE profile.auth_user_id = auth_user.id
+         AND auth_user.email = ${email}
+         AND session.student_id = profile.id
+         AND evidence.session_id = session.id
+    `;
+    await sql`
+      DELETE FROM app.practice_sessions AS session
+       USING app.user_profiles AS profile, app.users AS auth_user
+       WHERE profile.auth_user_id = auth_user.id
+         AND auth_user.email = ${email}
+         AND session.student_id = profile.id
+    `;
+    await sql`
       DELETE FROM app.user_profiles AS profile
        USING app.users AS auth_user
        WHERE auth_user.id = profile.auth_user_id

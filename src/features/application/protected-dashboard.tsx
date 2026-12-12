@@ -22,6 +22,7 @@ import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 interface ProtectedSessionValue {
   readonly profile: Profile;
   readonly locale: UiLocale;
+  readonly updateProfile: (next: Profile) => void;
 }
 
 const ProtectedSessionContext = createContext<ProtectedSessionValue | null>(
@@ -106,12 +107,25 @@ export function ProtectedDashboard({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [overrideProfile, setOverrideProfile] = useState<Profile | null>(null);
+
+  const currentProfile =
+    overrideProfile &&
+    overrideProfile.slug === profile.slug &&
+    overrideProfile.updatedAt >= profile.updatedAt
+      ? overrideProfile
+      : profile;
+
   const pathname =
-    usePathname() ?? (profile.role === 'lecturer' ? '/admin' : '/app');
+    usePathname() ?? (currentProfile.role === 'lecturer' ? '/admin' : '/app');
   const search = useSearchParams().toString();
+  const effectivePreferredLocale =
+    overrideProfile && currentProfile === overrideProfile
+      ? currentProfile.preferredLocale
+      : (preferredLocale ?? currentProfile.preferredLocale);
   const locale = resolveLocale(
     new URLSearchParams(search).get('locale') ?? undefined,
-    preferredLocale,
+    effectivePreferredLocale,
   );
   const focused = focusedPractice && FOCUSED_PRACTICE_ROUTE.test(pathname);
   const localeHrefBuilder = useMemo(
@@ -138,15 +152,22 @@ export function ProtectedDashboard({
       setPending(false);
     }
   }
-  const session = useMemo(() => ({ profile, locale }), [profile, locale]);
+  const session = useMemo(
+    () => ({
+      profile: currentProfile,
+      locale,
+      updateProfile: setOverrideProfile,
+    }),
+    [currentProfile, locale],
+  );
   const identity: UiIdentity = {
-    displayName: profile.name,
-    email: profile.email,
-    role: profile.role,
+    displayName: currentProfile.name,
+    email: currentProfile.email,
+    role: currentProfile.role,
   };
   return (
     <PrototypeProvider
-      key={profile.slug}
+      key={currentProfile.slug}
       initialUserSlug={PROTOTYPE_SLUGS.users.student}
       initialStateExtension={initialStateExtension}
       lecturerHandler={lecturerHandler}

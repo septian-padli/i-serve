@@ -81,6 +81,30 @@ test.describe.serial('authentication and authorization boundary', () => {
     expect(await sessionIsEmpty(page)).toBe(false);
     studentCookies = (await page.context().storageState()).cookies;
   });
+  test('a signed-in Student sees the dashboard entry and loses the auth screens', async ({
+    page,
+  }) => {
+    await page.context().addCookies(requireStudentCookies());
+    await page.goto('/');
+    const dashboardLink = page
+      .getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('link', { name: 'Go to dashboard', exact: true });
+    await expect(dashboardLink).toBeVisible();
+    await expect(dashboardLink).toHaveAttribute('href', '/app?locale=en');
+    await expect(
+      page.getByRole('link', { name: 'Student registration', exact: true }),
+    ).toHaveCount(0);
+    for (const route of [
+      '/login',
+      '/register',
+      '/forgot-password',
+      '/reset-password?token=synthetic-token',
+      '/invite?token=synthetic-token',
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/app(\?|$)/);
+    }
+  });
 
   test('Student sessions are denied every Lecturer route, including deep routes', async ({
     page,
@@ -127,6 +151,24 @@ test.describe.serial('authentication and authorization boundary', () => {
         page.getByRole('heading', { name: 'Learning Catalog', exact: true }),
       ).toHaveCount(0);
     }
+  });
+  test('a signed-in Lecturer sees the Lecturer dashboard entry and cannot open auth screens', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await signIn(
+      page,
+      requireEnv(LECTURER_EMAIL, 'BOOTSTRAP_LECTURER_EMAIL'),
+      requireEnv(LECTURER_PASSWORD, 'BOOTSTRAP_LECTURER_PASSWORD'),
+    );
+    await expect(page).toHaveURL(/\/admin(\?|$)/);
+    await page.goto('/');
+    const dashboardLink = page
+      .getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('link', { name: 'Go to dashboard', exact: true });
+    await expect(dashboardLink).toHaveAttribute('href', '/admin?locale=en');
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/admin(\?|$)/);
   });
 
   test('an inactive Student is denied even with a valid session and recovers when reactivated', async ({

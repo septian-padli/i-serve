@@ -1024,6 +1024,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List banners visible to the caller
+         * @description Students receive active banners in position order. Lecturers receive every banner, including inactive banners, with editorial and audit metadata. Presigned image URLs are short-lived and must not be logged.
+         */
+        get: operations["listBanners"];
+        put?: never;
+        /**
+         * Create a banner
+         * @description Creates a banner at the end of the ordering and honours the supplied active state; the Lecturer editor sends inactive by default. The five-banner limit is enforced under an advisory lock. No automatic retry; reconcile by listing after an ambiguous timeout.
+         */
+        post: operations["createBanner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banners/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the banner display order
+         * @description Accepts the exact current set of banner IDs in display order. Last-write-wins; no publication workflow is implied.
+         */
+        put: operations["reorderBanners"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banners/{bannerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace banner copy, action and active state
+         * @description Full replacement of writable banner fields. Image upload is a separate operation. Requires If-Match.
+         */
+        put: operations["updateBanner"];
+        post?: never;
+        /**
+         * Delete a banner and its image
+         * @description Deletes the banner, its translations and its unreferenced image asset following the existing asset-deletion ordering. Audit rows survive.
+         */
+        delete: operations["deleteBanner"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banners/{bannerId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload and normalize a banner image
+         * @description Accepts image bytes, validates and normalizes them to a 1200x300 WebP with Bun.Image, stores the object in the private bucket and replaces the banner image. Requires If-Match.
+         */
+        put: operations["replaceBannerImage"];
+        post?: never;
+        /**
+         * Remove the banner image
+         * @description Detaches and deletes the banner image following the existing asset-deletion ordering. Requires If-Match.
+         */
+        delete: operations["removeBannerImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -2842,6 +2934,96 @@ export interface components {
             audioDurationMs: string | null;
             failureCode: string | null;
         } & unknown;
+        /** Banner */
+        Banner: {
+            id: components["schemas"]["UuidV7"];
+            position: number;
+            /** @enum {string} */
+            tone: "fuchsia" | "conversation" | "ai-activity" | "vocab-focus";
+            action: components["schemas"]["BannerAction"] | null;
+            locales: {
+                en: components["schemas"]["BannerLocalizedText"];
+                id: components["schemas"]["BannerLocalizedText"];
+            };
+            image: components["schemas"]["BannerImage"] | null;
+        };
+        /** BannerAction */
+        BannerAction: {
+            /** @constant */
+            kind: "route";
+            /** @enum {string} */
+            route: "/app/learning" | "/app/history" | "/app/settings";
+        } | {
+            /** @constant */
+            kind: "custom";
+            /** Format: uri */
+            href: string;
+            openInNewTab: boolean;
+        };
+        /** BannerAdmin */
+        BannerAdmin: {
+            id: components["schemas"]["UuidV7"];
+            position: number;
+            isActive: boolean;
+            /** @enum {string} */
+            tone: "fuchsia" | "conversation" | "ai-activity" | "vocab-focus";
+            action: components["schemas"]["BannerAction"] | null;
+            locales: {
+                en: components["schemas"]["BannerLocalizedText"];
+                id: components["schemas"]["BannerLocalizedText"];
+            };
+            image: components["schemas"]["BannerImage"] | null;
+            imageAssetId: components["schemas"]["UuidV7"] | null;
+            createdBy: components["schemas"]["UuidV7"];
+            updatedBy: components["schemas"]["UuidV7"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** BannerAdminList */
+        BannerAdminList: {
+            items: components["schemas"]["BannerAdmin"][];
+        };
+        /** BannerImage */
+        BannerImage: {
+            assetId: components["schemas"]["UuidV7"];
+            /** Format: uri */
+            url: string;
+            /** @constant */
+            width: 1200;
+            /** @constant */
+            height: 300;
+            /** @constant */
+            contentType: "image/webp";
+        };
+        /** BannerLocalizedText */
+        BannerLocalizedText: {
+            badgeLabel: string;
+            title: string;
+            description: string;
+            actionLabel: string;
+            imageAlt: string;
+        };
+        /** BannerOrder */
+        BannerOrder: {
+            ids: components["schemas"]["UuidV7"][];
+        };
+        /** BannerPublicList */
+        BannerPublicList: {
+            items: components["schemas"]["Banner"][];
+        };
+        /** BannerWrite */
+        BannerWrite: {
+            isActive: boolean;
+            /** @enum {string} */
+            tone: "fuchsia" | "conversation" | "ai-activity" | "vocab-focus";
+            action: components["schemas"]["BannerAction"] | null;
+            locales: {
+                en: components["schemas"]["BannerLocalizedText"];
+                id: components["schemas"]["BannerLocalizedText"];
+            };
+        };
     };
     responses: {
         /** @description RFC 9457 problem response (application-specific extensions). */
@@ -5867,6 +6049,312 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    listBanners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active banners for Students; all banners for Lecturers */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerPublicList"] | components["schemas"]["BannerAdminList"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    createBanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannerWrite"];
+            };
+        };
+        responses: {
+            /** @description Banner created */
+            201: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerAdmin"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Banner limit or conflicting state */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    reorderBanners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannerOrder"];
+            };
+        };
+        responses: {
+            /** @description Reordered banners */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerAdminList"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Banner set changed */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateBanner: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                bannerId: components["schemas"]["UuidV7"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannerWrite"];
+            };
+        };
+        responses: {
+            /** @description Banner updated */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerAdmin"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Resource absent */
+            404: components["responses"]["Problem"];
+            /** @description Conflicting state */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteBanner: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                bannerId: components["schemas"]["UuidV7"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Banner deleted */
+            204: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Resource absent */
+            404: components["responses"]["Problem"];
+            /** @description Referenced asset or conflicting state */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match */
+            412: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    replaceBannerImage: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                bannerId: components["schemas"]["UuidV7"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Image replaced */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerAdmin"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Resource absent */
+            404: components["responses"]["Problem"];
+            /** @description Conflicting state */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match */
+            412: components["responses"]["Problem"];
+            /** @description Media too large */
+            413: components["responses"]["Problem"];
+            /** @description Unsupported media type */
+            415: components["responses"]["Problem"];
+            /** @description Invalid image dimensions or aspect ratio */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    removeBannerImage: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                bannerId: components["schemas"]["UuidV7"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image removed */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannerAdmin"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Resource absent */
+            404: components["responses"]["Problem"];
+            /** @description Referenced asset or conflicting state */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match */
+            412: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

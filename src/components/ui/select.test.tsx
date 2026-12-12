@@ -85,10 +85,13 @@ describe('Select UI component', () => {
       />,
     );
 
-    expect(html).toContain('for="filter-activity-type"');
-    expect(html).toContain('id="filter-activity-type"');
-    expect(html).toContain('for="filter-outcome-status"');
-    expect(html).toContain('id="filter-outcome-status"');
+    for (const filterId of ['activity-type', 'outcome-status']) {
+      const controlId = html.match(
+        new RegExp(`id="([^"]+-filter-${filterId})"`),
+      )?.[1];
+      expect(controlId).toBeDefined();
+      expect(html).toContain(`for="${controlId}"`);
+    }
     expect(html).toContain('All');
     expect(html).toContain('Assessed (completed)');
     expect(html).toContain('role="combobox"');

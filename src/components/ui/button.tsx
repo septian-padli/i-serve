@@ -6,7 +6,7 @@ import { cn } from '@/lib/ui/cn';
 
 const buttonVariants = cva(
   [
-    'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium',
+    'inline-flex items-center justify-center gap-2 text-sm font-semibold',
     'whitespace-nowrap transition-colors duration-150',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     'disabled:pointer-events-none disabled:opacity-50',
@@ -18,34 +18,39 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover active:bg-primary-hover',
+          'bg-primary text-primary-foreground shadow-[var(--shadow-surface)] hover:bg-primary-hover active:bg-primary-hover',
         secondary:
-          'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary-hover active:bg-secondary-hover',
+          'bg-secondary text-secondary-foreground shadow-[var(--shadow-surface)] hover:bg-secondary-hover active:bg-secondary-hover',
         outline:
-          'border border-input bg-card text-foreground shadow-xs hover:bg-muted active:bg-muted',
+          'border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)]',
         subtle:
           'bg-primary-subtle text-accent-foreground hover:bg-accent active:bg-accent',
         ghost: 'text-foreground hover:bg-muted active:bg-muted',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive-hover active:bg-destructive-hover',
+          'bg-destructive text-destructive-foreground shadow-[var(--shadow-surface)] hover:bg-destructive-hover active:bg-destructive-hover',
         link: 'text-primary underline-offset-4 hover:underline',
-        editorial:
-          'bg-brand-fuchsia text-white shadow-[0_8px_20px_-14px_rgba(168,0,183,0.55)] hover:bg-brand-fuchsia-deep',
-        editorialOutline:
-          'border border-[var(--editorial-button-border,var(--line-strong))] bg-transparent text-inherit hover:bg-[color-mix(in_srgb,currentColor_7%,transparent)]',
       },
       size: {
-        default: 'min-h-11 px-4 py-2',
-        sm: 'min-h-11 px-3 py-1.5 sm:min-h-9',
-        lg: 'min-h-12 px-6 py-2.5 text-base',
-        icon: 'size-11',
-        editorial:
-          'min-h-12 gap-[0.55rem] rounded-full px-[1.4rem] py-[0.7rem] text-[0.95rem] font-semibold tracking-[-0.006em] transition-[background-color,color,border-color,transform] duration-180 ease-[ease]',
+        sm: 'min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9',
+        default: 'min-h-11 px-5 text-sm font-semibold',
+        lg: 'min-h-12 px-6 text-[0.95rem] font-semibold tracking-[-0.006em]',
+        icon: 'size-11 rounded-full p-0',
+      },
+      shape: {
+        pill: 'rounded-full',
+        soft: 'rounded-[var(--radius-control-soft)]',
       },
     },
+    compoundVariants: [
+      {
+        variant: 'link',
+        class: 'rounded-[var(--radius-control-soft)]',
+      },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',
+      shape: 'pill',
     },
   },
 );
@@ -65,6 +70,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant,
       size,
+      shape,
       asChild = false,
       loading = false,
       loadingLabel,
@@ -79,7 +85,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       return (
         <Slot
           ref={ref}
-          className={cn(buttonVariants({ variant, size, className }))}
+          className={cn(buttonVariants({ variant, size, shape, className }))}
           aria-busy={loading || undefined}
           {...props}
         >
@@ -96,7 +102,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(buttonVariants({ variant, size, shape, className }))}
         {...props}
       >
         {loading ? (

@@ -35,7 +35,7 @@ export function FormField({
     [descriptionId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       <Label htmlFor={id} required={required} requiredText={requiredText}>
         {label}
       </Label>
@@ -48,7 +48,7 @@ export function FormField({
       {description ? (
         <p
           id={descriptionId}
-          className="text-xs leading-relaxed text-muted-foreground"
+          className="text-sm leading-relaxed text-muted-foreground"
         >
           {description}
         </p>
@@ -57,7 +57,7 @@ export function FormField({
         <p
           id={errorId}
           role="alert"
-          className="flex items-start gap-1.5 text-sm font-medium text-destructive-subtle-foreground"
+          className="flex items-start gap-1.5 text-sm font-medium leading-relaxed text-destructive-subtle-foreground"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>

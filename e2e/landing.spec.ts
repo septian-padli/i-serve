@@ -234,6 +234,10 @@ test.describe('public landing and infrastructure health', () => {
       page.locator('.landing-footer [data-orb-section]'),
     ).toHaveCount(0);
     await expect(page.locator('.landing-orb-stage')).toHaveCount(0);
+    // Global CSS order changed when the display face moved to the shared
+    // foundation; measure only after the section is laid out.
+    await expect(enterOrb).toBeVisible();
+    await page.waitForTimeout(200);
 
     const measure = (locator: typeof enterOrb) =>
       locator.evaluate((element) => {
@@ -249,7 +253,6 @@ test.describe('public landing and infrastructure health', () => {
 
     const before = await measure(enterOrb);
     expect(before.position).toBe('relative');
-
     await page.locator('[data-scene="enter"]').scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     const atEnter = await measure(enterOrb);
@@ -385,7 +388,7 @@ test.describe('public landing and infrastructure health', () => {
     await expect(page).toHaveURL(/\/register/);
   });
 
-  test('keeps the landing display font off authentication routes', async ({
+  test('shares one self-hosted display face with the application foundation', async ({
     page,
   }) => {
     async function collectCss() {
@@ -408,14 +411,18 @@ test.describe('public landing and infrastructure health', () => {
     const auth = await collectCss();
     expect(auth.html).not.toContain('Fraunces Landing');
     expect(auth.css).not.toContain('Fraunces Landing');
-    expect(auth.css).not.toContain('Fraunces');
+    // One foundation: normal and italic declarations, no scoped family.
+    expect(auth.css.match(/font-family:\s*['"]?Fraunces['"]?/g)?.length).toBe(
+      2,
+    );
 
     await page.goto('/');
     const landing = await collectCss();
+    expect(landing.css).not.toContain('Fraunces Landing');
     expect(
-      `${landing.html}\n${landing.css}`.includes('Fraunces Landing'),
-      'landing should load its scoped display font',
-    ).toBe(true);
+      landing.css.match(/font-family:\s*['"]?Fraunces['"]?/g)?.length,
+      'landing consumes the same shared display face',
+    ).toBe(2);
   });
 
   test('serves canonical liveness and ready payloads', async ({ request }) => {

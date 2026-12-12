@@ -7,6 +7,7 @@ export interface LandingPageProps {
   registerHref?: string;
   enHref?: string;
   idHref?: string;
+  dashboardHref?: string | null;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function LandingPage({
   registerHref = '/register',
   enHref = '/?locale=en',
   idHref = '/?locale=id',
+  dashboardHref = null,
   className,
 }: LandingPageProps) {
   return (
@@ -25,6 +27,7 @@ export function LandingPage({
       registerHref={registerHref}
       enHref={enHref}
       idHref={idHref}
+      dashboardHref={dashboardHref}
       className={className}
     />
   );

@@ -3,14 +3,14 @@
 import * as React from 'react';
 import { Mic } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import { SectionHeading, VOCAB_CURVES } from './shared';
+import { PreviewTag, SectionHeading, VOCAB_CURVES } from './shared';
 
 export function VocabSection({ copy }: { copy: LandingCopy }) {
+  const tiers = copy.vocab.tiers;
   const [tier, setTier] = React.useState<'word' | 'phrase' | 'sentence'>(
     'phrase',
   );
-  const active =
-    copy.vocab.tiers.find((item) => item.id === tier) ?? copy.vocab.tiers[0];
+  const active = tiers.find((item) => item.id === tier) ?? tiers[0];
 
   return (
     <section
@@ -22,25 +22,27 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
     >
       <div className="landing-vocab" data-parallax="14">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-5" data-reveal>
             <SectionHeading
               id="scene-vocab-title"
               titleLead={copy.vocab.titleLead}
               titleAccent={copy.vocab.titleAccent}
             />
             <p className="landing-lead">{copy.vocab.description}</p>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-peach-ink)_30%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em]">
-              {copy.vocab.previewTag}
-            </span>
+            <PreviewTag tone="vocab-focus">{copy.vocab.previewTag}</PreviewTag>
           </div>
 
-          <div className="flex flex-col gap-6">
+          <div
+            className="flex flex-col gap-6"
+            data-reveal
+            data-reveal-delay="0.08"
+          >
             <div
               role="tablist"
               aria-label={copy.vocab.tierLabel}
               className="flex flex-wrap gap-2"
             >
-              {copy.vocab.tiers.map((item) => (
+              {tiers.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -62,20 +64,22 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
               aria-labelledby={`vocab-tab-${tier}`}
               className="flex flex-col gap-4 border-t border-[color-mix(in_srgb,var(--activity-peach-ink)_22%,transparent)] pt-6"
             >
-              <p
-                className={`landing-vocab__word landing-vocab__word--${tier}`}
-                lang="en"
+              <div
+                key={tier}
+                className="landing-vocab__swap flex flex-col gap-4"
               >
-                {active.referenceText}
-              </p>
-              <p className="max-w-[40ch] text-sm leading-relaxed opacity-85">
-                {active.contextNote}
-              </p>
-              <div className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex size-10 items-center justify-center rounded-full bg-[var(--activity-peach-ink)] text-[var(--activity-peach)]"
+                <p
+                  className={`landing-vocab__word landing-vocab__word--${tier}`}
+                  lang="en"
                 >
+                  {active.referenceText}
+                </p>
+                <p className="max-w-[40ch] text-sm leading-relaxed opacity-85">
+                  {active.contextNote}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="landing-vocab__mic">
                   <Mic className="size-4" />
                 </span>
                 <span className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] opacity-70">
@@ -98,11 +102,14 @@ export function VocabSection({ copy }: { copy: LandingCopy }) {
                   strokeWidth="1"
                 />
                 <path
+                  key={tier}
                   d={VOCAB_CURVES[tier]}
+                  pathLength={1}
                   fill="none"
                   stroke="var(--activity-peach-ink)"
                   strokeWidth="2.4"
                   strokeLinecap="round"
+                  className="landing-vocab__curve"
                 />
               </svg>
               <p className="text-xs leading-relaxed opacity-75">

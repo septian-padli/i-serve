@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerAction",
+  "title": "BannerAction",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "route"
+        },
+        "route": {
+          "type": "string",
+          "enum": [
+            "/app/learning",
+            "/app/history",
+            "/app/settings"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "route"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "custom"
+        },
+        "href": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://[^/@]+(?:[/?#]|$)"
+        },
+        "openInNewTab": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "href",
+        "openInNewTab"
+      ]
+    }
+  ]
+}

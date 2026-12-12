@@ -3,26 +3,31 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Settings2, Trash2 } from 'lucide-react';
+import type {
+  ConfigList,
+  Material,
+  Objective,
+  Readiness,
+  ScenarioManagement,
+  UnitManagement,
+} from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
-  evaluateUnitReadiness,
-  usePrototypeActions,
-  useScenarios,
-  useSessions,
-  useUnit,
-  type PrototypeObjective,
-  type PrototypeScenario,
-} from '@/features/prototype';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
+import { useSessions } from '@/features/prototype';
 import {
   ConfirmDialog,
   DataTable,
-  DemoNotice,
   EmptyState,
   ErrorState,
+  LoadingState,
   MetricGrid,
   PageHeader,
+  RowActionLink,
   SectionCard,
   StatusBadge,
   type DataTableColumn,
@@ -30,40 +35,435 @@ import {
   type StatCardProps,
 } from '@/components/patterns';
 import { RichTextEditor } from '@/components/patterns/rich-text-editor';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/ui/cn';
 import { getLecturerCopy } from './copy';
 import { ActionFeedbackAlert, ReadinessPanel } from './shared';
+
+interface ScenarioRowMeta {
+  scenario: ScenarioManagement;
+  configs: ConfigList | null;
+}
+
+function scenarioDisplayContent(s: ScenarioManagement) {
+  return (
+    s.draft?.content ??
+    s.published?.content ?? {
+      title: s.slug,
+      summary: null,
+      objectives: [],
+      context: { publicContext: {}, facts: [], notes: null },
+      materials: null,
+    }
+  );
+}
 
 export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const unit = useUnit(unitSlug);
-  const unitScenarios = useScenarios(unitSlug);
   const sessions = useSessions();
-  const actions = usePrototypeActions();
 
-  const [title, setTitle] = React.useState(unit?.title ?? '');
-  const [summary, setSummary] = React.useState(unit?.summary ?? '');
-  const [objectives, setObjectives] = React.useState<PrototypeObjective[]>(
-    unit?.objectives ? [...unit.objectives] : [],
-  );
+  const [loadState, setLoadState] = React.useState<
+    'loading' | 'ready' | 'not_found' | 'error'
+  >('loading');
+  const [unit, setUnit] = React.useState<UnitManagement | null>(null);
+  const [etag, setEtag] = React.useState<string>('');
+  const [readiness, setReadiness] = React.useState<Readiness>({
+    ready: false,
+    issues: [],
+    activities: [],
+  });
+  const [scenarios, setScenarios] = React.useState<ScenarioRowMeta[]>([]);
+
+  const [title, setTitle] = React.useState('');
+  const [summary, setSummary] = React.useState('');
+  const [objectives, setObjectives] = React.useState<Objective[]>([]);
   const [newObjective, setNewObjective] = React.useState('');
-  const [material, setMaterial] = React.useState<RichTextDocument>(
-    unit?.material ?? { type: 'doc', content: [] },
-  );
+  const [material, setMaterial] = React.useState<RichTextDocument>({
+    type: 'doc',
+    content: [],
+  });
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
   const [statusConfirm, setStatusConfirm] = React.useState<
-    'published' | 'draft' | 'disabled' | 'delete' | null
+    'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
 
-  if (!unit) {
+  const syncFormFromUnit = React.useCallback((u: UnitManagement) => {
+    const active = u.draft?.content ?? u.published?.content;
+    if (!active) return;
+    setTitle(active.title);
+    setSummary(active.summary ?? '');
+    setObjectives([...active.objectives]);
+    setMaterial(active.materials as RichTextDocument);
+  }, []);
+
+  const fetchUnitBundle = React.useCallback(async () => {
+    const [unitRes, readinessRes, scenariosPage] = await Promise.all([
+      m02Client.getUnit(unitSlug),
+      m02Client.checkUnitReadiness(unitSlug),
+      m02Client.listScenarios(unitSlug, { page: 1, pageSize: 100 }),
+    ]);
+    const metas = await Promise.all(
+      scenariosPage.items.map(async (scenario) => {
+        try {
+          const configs = await m02Client.listActivityConfigs(
+            unitSlug,
+            scenario.slug,
+          );
+          return { scenario, configs };
+        } catch {
+          return { scenario, configs: null };
+        }
+      }),
+    );
+    return { unitRes, readinessRes, metas };
+  }, [unitSlug]);
+
+  const refreshAll = React.useCallback(async () => {
+    try {
+      const { unitRes, readinessRes, metas } = await fetchUnitBundle();
+      setUnit(unitRes.data);
+      setEtag(unitRes.etag ?? '');
+      setReadiness(readinessRes);
+      setScenarios(metas);
+      syncFormFromUnit(unitRes.data);
+      setLoadState('ready');
+    } catch (err) {
+      if (
+        err instanceof ApiProblemError &&
+        (err.status === 404 || err.status === 400)
+      ) {
+        setLoadState('not_found');
+      } else {
+        setLoadState('error');
+      }
+    }
+  }, [fetchUnitBundle, syncFormFromUnit]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const { unitRes, readinessRes, metas } = await fetchUnitBundle();
+        if (cancelled) return;
+        setUnit(unitRes.data);
+        setEtag(unitRes.etag ?? '');
+        setReadiness(readinessRes);
+        setScenarios(metas);
+        syncFormFromUnit(unitRes.data);
+        setLoadState('ready');
+      } catch (err) {
+        if (cancelled) return;
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setLoadState('not_found');
+        } else {
+          setLoadState('error');
+        }
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchUnitBundle, syncFormFromUnit]);
+
+  const unitSessions = React.useMemo(
+    () => sessions.filter((s) => s.unitSlug === unitSlug),
+    [sessions, unitSlug],
+  );
+
+  const statsItems: StatCardProps[] = [
+    {
+      label: locale === 'id' ? 'Total sesi' : 'Total sessions',
+      value: unitSessions.length,
+    },
+    {
+      label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
+      value: unitSessions.filter((s) => s.finalScore !== null).length,
+    },
+    {
+      label: 'AI Conversation',
+      value: unitSessions.filter((s) => s.activityType === 'conversation')
+        .length,
+      tone: 'primary',
+    },
+    {
+      label: 'AI Activity',
+      value: unitSessions.filter((s) => s.activityType === 'activity').length,
+      tone: 'secondary',
+    },
+    {
+      label: 'Vocab Focus',
+      value: unitSessions.filter((s) => s.activityType === 'vocab_focus')
+        .length,
+      tone: 'muted',
+    },
+    {
+      label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
+      value: unitSessions.filter((s) => s.finalScore === null).length,
+      tone: 'muted',
+    },
+  ];
+
+  const renderScenarioActivities = (row: ScenarioRowMeta) => {
+    const active = (row.configs?.items ?? [])
+      .filter((c) => c.enabled && c.published !== null)
+      .map((c) => copy.scenarioDetail.activityLabels[c.activityType]);
+    if (active.length === 0) {
+      return (
+        <span className="text-sm text-muted-foreground">
+          {copy.common.notSet}
+        </span>
+      );
+    }
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {active.map((label) => (
+          <Badge key={label} variant="neutral" className="font-normal">
+            {label}
+          </Badge>
+        ))}
+      </div>
+    );
+  };
+
+  const renderScenarioCard = (row: ScenarioRowMeta) => {
+    const { scenario } = row;
+    const content = scenarioDisplayContent(scenario);
+    return (
+      <article className={cn(cardVariants(), 'p-4')}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <Link
+              href={localeHref(
+                `/admin/learning/${unitSlug}/scenarios/${scenario.slug}`,
+                locale,
+              )}
+              className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {content.title}
+            </Link>
+            <p className="break-words text-xs text-muted-foreground">
+              {scenario.slug}
+            </p>
+          </div>
+          <StatusBadge
+            status={scenario.status}
+            locale={locale}
+            className="shrink-0"
+          />
+        </div>
+
+        <div className="mt-3 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">
+            {copy.unitDetail.scenarioColumns.activities}
+          </p>
+          {renderScenarioActivities(row)}
+        </div>
+
+        <Button asChild variant="outline" className="mt-4 w-full">
+          <Link
+            href={localeHref(
+              `/admin/learning/${unitSlug}/scenarios/${scenario.slug}`,
+              locale,
+            )}
+          >
+            {copy.unitDetail.manageScenario}
+          </Link>
+        </Button>
+      </article>
+    );
+  };
+
+  const scenarioColumns: DataTableColumn<ScenarioRowMeta>[] = [
+    {
+      id: 'scenario',
+      header: copy.unitDetail.scenarioColumns.scenario,
+      isRowHeader: true,
+      cell: (row) => {
+        const content = scenarioDisplayContent(row.scenario);
+        return (
+          <div className="space-y-0.5">
+            <Link
+              href={localeHref(
+                `/admin/learning/${unitSlug}/scenarios/${row.scenario.slug}`,
+                locale,
+              )}
+              className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
+            >
+              {content.title}
+            </Link>
+            <p className="text-xs text-muted-foreground">{row.scenario.slug}</p>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'status',
+      header: copy.unitDetail.scenarioColumns.status,
+      cell: (row) => (
+        <StatusBadge status={row.scenario.status} locale={locale} />
+      ),
+    },
+    {
+      id: 'activities',
+      header: copy.unitDetail.scenarioColumns.activities,
+      cell: (row) => renderScenarioActivities(row),
+    },
+    {
+      id: 'action',
+      header: copy.unitDetail.scenarioColumns.action,
+      align: 'right',
+      cell: (row) => (
+        <div className="flex justify-end">
+          <RowActionLink
+            href={localeHref(
+              `/admin/learning/${unitSlug}/scenarios/${row.scenario.slug}`,
+              locale,
+            )}
+            label={copy.unitDetail.manageScenario}
+            icon={<Settings2 aria-hidden="true" />}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const handleSaveDraft = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setFeedback(null);
+    setActionError(null);
+
+    if (!title.trim()) {
+      setTitleError(copy.unitCreate.validationTitleRequired);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const cleanedObjectives = objectives
+        .map((item) => ({ ...item, text: item.text.trim() }))
+        .filter((item) => item.text.length > 0);
+      const res = await m02Client.editUnitDraft(unitSlug, etag, {
+        title: title.trim(),
+        summary: summary.trim() ? summary.trim() : null,
+        objectives: cleanedObjectives,
+        materials: material as Material,
+      });
+      setUnit(res.data);
+      setEtag(res.etag ?? '');
+      syncFormFromUnit(res.data);
+      setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+      setFeedback(copy.common.savedFeedback);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? `${copy.common.errorPrefix}: ${err.message}`
+          : copy.common.errorPrefix,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddObjective = () => {
+    const trimmed = newObjective.trim();
+    if (!trimmed) return;
+    setObjectives((prev) => [
+      ...prev,
+      {
+        key: `obj-${prev.length + 1}-${Date.now().toString(36)}`,
+        text: trimmed,
+      },
+    ]);
+    setNewObjective('');
+  };
+
+  const handleConfirmAction = async () => {
+    setFeedback(null);
+    setActionError(null);
+    const action = statusConfirm;
+    setStatusConfirm(null);
+    if (!action || !unit) return;
+
+    setBusy(true);
+    try {
+      if (action === 'delete') {
+        await m02Client.deleteUnit(unitSlug, etag);
+        router.push(localeHref('/admin/learning', locale));
+        return;
+      }
+      if (action === 'discard') {
+        await m02Client.discardUnitDraft(unitSlug, etag);
+        await refreshAll();
+        setFeedback(copy.common.deletedFeedback);
+        return;
+      }
+      if (action === 'published') {
+        const res = await m02Client.publishUnit(unitSlug, etag);
+        setUnit(res.data);
+        setEtag(res.etag ?? '');
+        syncFormFromUnit(res.data);
+        setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+        setFeedback(copy.common.statusUpdatedFeedback);
+        return;
+      }
+      if (action === 'unpublish') {
+        const res = await m02Client.unpublishUnit(unitSlug, etag);
+        setUnit(res.data);
+        setEtag(res.etag ?? '');
+        syncFormFromUnit(res.data);
+        setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+        setFeedback(copy.common.statusUpdatedFeedback);
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? `${copy.common.errorPrefix}: ${err.message}`
+          : copy.common.errorPrefix,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loadState === 'loading') {
+    return (
+      <div className="space-y-6">
+        <LoadingState label={copy.learning.loadingLabel} />
+      </div>
+    );
+  }
+
+  if (loadState === 'error') {
+    return (
+      <div className="space-y-6">
+        <ErrorState
+          title={copy.learning.errorTitle}
+          description={copy.learning.errorDescription}
+          onRetry={() => {
+            setLoadState('loading');
+            void refreshAll();
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (loadState === 'not_found' || !unit) {
     return (
       <div className="space-y-6">
         <ErrorState
@@ -81,184 +481,18 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     );
   }
 
-  const isDraft = unit.status === 'draft';
-  const unitSessions = sessions.filter(
-    (session) => session.unitSlug === unit.slug,
-  );
-  const readiness = evaluateUnitReadiness(unit, unitScenarios);
-  const canDeleteDraft = isDraft && unitSessions.length === 0;
-
-  const statsItems: StatCardProps[] = [
-    {
-      label: locale === 'id' ? 'Total sesi' : 'Total sessions',
-      value: unitSessions.length,
-      tone: 'primary',
-    },
-    {
-      label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: unitSessions.filter((s) => s.finalScore !== null).length,
-    },
-    {
-      label: 'AI Conversation',
-      value: unitSessions.filter((s) => s.activityType === 'conversation')
-        .length,
-    },
-    {
-      label: 'AI Activity',
-      value: unitSessions.filter((s) => s.activityType === 'activity').length,
-    },
-    {
-      label: 'Vocab Focus',
-      value: unitSessions.filter((s) => s.activityType === 'vocab_focus')
-        .length,
-    },
-    {
-      label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
-      value: unitSessions.filter((s) => s.finalScore === null).length,
-      tone: 'muted',
-    },
-  ];
-
-  const scenarioColumns: DataTableColumn<PrototypeScenario>[] = [
-    {
-      id: 'scenario',
-      header: copy.unitDetail.scenarioColumns.scenario,
-      isRowHeader: true,
-      cell: (scenario) => (
-        <div className="space-y-0.5">
-          <Link
-            href={localeHref(
-              `/admin/learning/${unit.slug}/scenarios/${scenario.slug}`,
-              locale,
-            )}
-            className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
-          >
-            {scenario.title}
-          </Link>
-          <p className="text-xs text-muted-foreground">{scenario.slug}</p>
-        </div>
-      ),
-    },
-    {
-      id: 'status',
-      header: copy.unitDetail.scenarioColumns.status,
-      cell: (scenario) => (
-        <StatusBadge status={scenario.status} locale={locale} />
-      ),
-    },
-    {
-      id: 'activities',
-      header: copy.unitDetail.scenarioColumns.activities,
-      cell: (scenario) => {
-        const active = scenario.activities
-          .filter((item) => item.available)
-          .map((item) => copy.scenarioDetail.activityLabels[item.activityType]);
-        return active.length > 0 ? active.join(', ') : copy.common.notSet;
-      },
-    },
-    {
-      id: 'questions',
-      header: copy.unitDetail.scenarioColumns.questions,
-      align: 'right',
-      cell: (scenario) =>
-        `${scenario.questions.filter((q) => q.eligible).length} / 5`,
-    },
-    {
-      id: 'vocab',
-      header: copy.unitDetail.scenarioColumns.vocab,
-      align: 'right',
-      cell: (scenario) => scenario.vocabReferences.length,
-    },
-    {
-      id: 'action',
-      header: copy.unitDetail.scenarioColumns.action,
-      align: 'right',
-      cell: (scenario) => (
-        <Button asChild variant="outline" size="sm">
-          <Link
-            href={localeHref(
-              `/admin/learning/${unit.slug}/scenarios/${scenario.slug}`,
-              locale,
-            )}
-          >
-            {copy.unitDetail.manageScenario}
-          </Link>
-        </Button>
-      ),
-    },
-  ];
-
-  const handleSaveDraft = (event: React.FormEvent) => {
-    event.preventDefault();
-    setFeedback(null);
-    setActionError(null);
-
-    if (!title.trim()) {
-      setTitleError(copy.unitCreate.validationTitleRequired);
-      return;
-    }
-
-    const outcome = actions.updateUnitDraft(unit.slug, {
-      title: title.trim(),
-      summary: summary.trim() ? summary.trim() : null,
-      objectives: objectives
-        .map((item) => ({ ...item, text: item.text.trim() }))
-        .filter((item) => item.text.length > 0),
-      material,
-    });
-
-    if (!outcome.ok) {
-      setActionError(
-        `${copy.common.errorPrefix}: ${outcome.reason ?? 'error'}`,
-      );
-      return;
-    }
-    setFeedback(copy.common.savedFeedback);
-  };
-
-  const handleAddObjective = () => {
-    const trimmed = newObjective.trim();
-    if (!trimmed) return;
-    setObjectives((prev) => [
-      ...prev,
-      {
-        key: `obj-${prev.length + 1}-${Date.now().toString(36)}`,
-        text: trimmed,
-      },
-    ]);
-    setNewObjective('');
-  };
-
-  const handleConfirmAction = () => {
-    setFeedback(null);
-    setActionError(null);
-    if (!statusConfirm) return;
-
-    if (statusConfirm === 'delete') {
-      const outcome = actions.deleteUnitDraft(unit.slug);
-      setStatusConfirm(null);
-      if (!outcome.ok) {
-        setActionError(copy.unitDetail.deleteBlockedWithSessions);
-        return;
-      }
-      router.push(localeHref('/admin/learning', locale));
-      return;
-    }
-
-    const outcome = actions.setUnitStatus(unit.slug, statusConfirm);
-    setStatusConfirm(null);
-    if (!outcome.ok) {
-      setActionError(copy.common.readinessBlocked);
-      return;
-    }
-    setFeedback(copy.common.statusUpdatedFeedback);
-  };
+  const activeVersion = unit.draft ?? unit.published;
+  const hasDraft = unit.draft !== null;
+  const isPublished = unit.status === 'published';
+  const canDeleteUnit =
+    !unit.slugLocked && !isPublished && scenarios.length === 0;
+  const canDiscardDraft = hasDraft && unit.published !== null;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={unit.title}
-        description={unit.summary ?? undefined}
+        title={activeVersion?.content.title ?? unit.slug}
+        description={activeVersion?.content.summary ?? undefined}
         backLink={{
           label: copy.nav.backToLearning,
           href: localeHref('/admin/learning', locale),
@@ -269,51 +503,54 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
             label: copy.nav.learning,
             href: localeHref('/admin/learning', locale),
           },
-          { label: unit.title },
+          { label: activeVersion?.content.title ?? unit.slug },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         status={<StatusBadge status={unit.status} locale={locale} />}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {unit.status !== 'published' ? (
+          <div
+            role="group"
+            aria-label={copy.learning.columns.status}
+            className="flex flex-wrap items-center gap-2"
+          >
+            {hasDraft ? (
               <Button
                 type="button"
-                disabled={!readiness.ready}
+                size="sm"
+                disabled={busy || !readiness.ready}
                 onClick={() => setStatusConfirm('published')}
               >
                 {copy.common.publishSynthetic}
               </Button>
-            ) : (
+            ) : null}
+            {isPublished ? (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStatusConfirm('draft')}
+                size="sm"
+                disabled={busy}
+                onClick={() => setStatusConfirm('unpublish')}
               >
                 {copy.common.unpublishSynthetic}
               </Button>
-            )}
-            {unit.status !== 'disabled' ? (
+            ) : null}
+            {canDiscardDraft ? (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStatusConfirm('disabled')}
+                size="sm"
+                disabled={busy}
+                onClick={() => setStatusConfirm('discard')}
               >
-                {copy.common.disableSynthetic}
+                {locale === 'id' ? 'Buang draf' : 'Discard draft'}
               </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStatusConfirm('draft')}
-              >
-                {copy.common.restoreDraftSynthetic}
-              </Button>
-            )}
-            {isDraft ? (
+            ) : null}
+            {canDeleteUnit ? (
               <Button
                 type="button"
                 variant="destructive"
-                disabled={!canDeleteDraft}
+                size="sm"
+                disabled={busy}
                 onClick={() => setStatusConfirm('delete')}
               >
                 {copy.common.deleteDraft}
@@ -325,15 +562,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
 
       <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
-      {!isDraft ? (
-        <DemoNotice
-          variant="unavailable"
-          title={copy.common.lockedPublishedTitle}
-          description={copy.common.lockedPublishedBody}
-          locale={locale}
-        />
-      ) : null}
-
       <ReadinessPanel report={readiness} locale={locale} />
 
       <form onSubmit={handleSaveDraft} className="space-y-6" noValidate>
@@ -341,120 +569,147 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
           title={copy.unitDetail.infoTitle}
           badge={
             <span className="text-xs font-medium text-muted-foreground">
-              v{unit.version} ({unit.slug})
+              {hasDraft
+                ? `Draft v${unit.draft!.version}`
+                : `Published v${unit.published?.version ?? 1}`}{' '}
+              ({unit.slug})
             </span>
           }
         >
-          <div className="space-y-4">
-            <FormField
-              id="unit-detail-title"
-              label={copy.unitCreate.titleLabel}
-              required
-              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
-              error={titleError}
-            >
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  disabled={!isDraft}
-                  value={title}
-                  onChange={(event) => {
-                    setTitle(event.target.value);
-                    setTitleError(null);
-                  }}
-                />
-              )}
-            </FormField>
-
-            <FormField
-              id="unit-detail-summary"
-              label={copy.unitCreate.summaryLabel}
-            >
-              {(fieldProps) => (
-                <Textarea
-                  {...fieldProps}
-                  rows={3}
-                  disabled={!isDraft}
-                  value={summary}
-                  onChange={(event) => setSummary(event.target.value)}
-                />
-              )}
-            </FormField>
-
-            <div className="space-y-3">
-              <p className="text-sm font-medium text-foreground">
-                {copy.unitCreate.objectivesTitle}
-              </p>
-              {objectives.map((objective, idx) => (
-                <div
-                  key={objective.key}
-                  className="flex flex-col gap-2 sm:flex-row sm:items-center"
-                >
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <FormField
+                id="unit-detail-title"
+                label={copy.unitCreate.titleLabel}
+                required
+                requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                error={titleError}
+              >
+                {(fieldProps) => (
                   <Input
+                    {...fieldProps}
+                    value={title}
+                    onChange={(event) => {
+                      setTitle(event.target.value);
+                      setTitleError(null);
+                    }}
+                  />
+                )}
+              </FormField>
+
+              <FormField
+                id="unit-detail-summary"
+                label={copy.unitCreate.summaryLabel}
+              >
+                {(fieldProps) => (
+                  <Textarea
+                    {...fieldProps}
+                    rows={3}
+                    value={summary}
+                    onChange={(event) => setSummary(event.target.value)}
+                  />
+                )}
+              </FormField>
+            </div>
+
+            <div className="space-y-3 border-t border-border pt-5">
+              <h3 className="text-sm font-semibold text-foreground">
+                {copy.unitCreate.objectivesTitle}
+              </h3>
+
+              {objectives.map((objective, idx) => (
+                <div key={objective.key} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
+                  >
+                    {idx + 1}
+                  </span>
+                  <Input
+                    className="min-w-0 flex-1"
                     aria-label={`${copy.unitCreate.objectivesTitle} ${idx + 1}`}
-                    disabled={!isDraft}
                     value={objective.text}
-                    onChange={(event) =>
+                    onChange={(event) => {
                       setObjectives((prev) =>
                         prev.map((item) =>
                           item.key === objective.key
                             ? { ...item, text: event.target.value }
                             : item,
                         ),
-                      )
-                    }
-                  />
-                  {isDraft ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setObjectives((prev) =>
-                          prev.filter((item) => item.key !== objective.key),
-                        )
-                      }
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                      <span>{copy.common.removeItem}</span>
-                    </Button>
-                  ) : null}
-                </div>
-              ))}
-              {isDraft ? (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <Input
-                    aria-label={copy.unitCreate.objectivePlaceholder}
-                    value={newObjective}
-                    onChange={(event) => setNewObjective(event.target.value)}
-                    placeholder={copy.unitCreate.objectivePlaceholder}
+                      );
+                    }}
                   />
                   <Button
                     type="button"
-                    variant="outline"
-                    onClick={handleAddObjective}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${copy.common.removeItem} ${idx + 1}`}
+                    className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                    onClick={() => {
+                      setObjectives((prev) =>
+                        prev.filter((item) => item.key !== objective.key),
+                      );
+                    }}
                   >
-                    <Plus className="size-4" aria-hidden="true" />
-                    <span>{copy.unitCreate.addObjective}</span>
+                    <Trash2 className="size-4" aria-hidden="true" />
                   </Button>
                 </div>
-              ) : null}
+              ))}
+
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                <Input
+                  className="min-w-0 flex-1"
+                  aria-label={copy.unitCreate.objectivePlaceholder}
+                  value={newObjective}
+                  onChange={(event) => setNewObjective(event.target.value)}
+                  placeholder={copy.unitCreate.objectivePlaceholder}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={handleAddObjective}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{copy.unitCreate.addObjective}</span>
+                </Button>
+              </div>
             </div>
 
-            <RichTextEditor
-              id="unit-detail-material"
-              label={copy.unitCreate.materialLabel}
-              disabled={!isDraft}
-              value={material}
-              onChange={setMaterial}
-              locale={locale}
-            />
+            <div className="space-y-2 border-t border-border pt-5">
+              <h3 className="text-sm font-semibold text-foreground">
+                {copy.unitCreate.materialsTitle}
+              </h3>
+              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                {copy.unitCreate.materialsDescription}
+              </p>
 
-            {isDraft ? (
-              <div className="flex justify-end">
-                <Button type="submit">{copy.common.saveDraft}</Button>
-              </div>
-            ) : null}
+              <RichTextEditor
+                id="unit-detail-material"
+                label={copy.unitCreate.materialLabel}
+                value={material}
+                onChange={setMaterial}
+                resolveAssetUrl={(assetId) =>
+                  `/api/v1/assets/${assetId}/mock-content`
+                }
+                locale={locale}
+                surface="inline"
+              />
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+              <Button
+                type="submit"
+                disabled={busy}
+                className="w-full sm:w-auto"
+              >
+                {hasDraft
+                  ? copy.common.saveDraft
+                  : locale === 'id'
+                    ? 'Simpan sebagai draf baru'
+                    : 'Save as new draft'}
+              </Button>
+            </div>
           </div>
         </SectionCard>
       </form>
@@ -478,10 +733,11 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       >
         <DataTable
           columns={scenarioColumns}
-          rows={unitScenarios}
-          getRowKey={(scenario) => scenario.slug}
+          rows={scenarios}
+          getRowKey={(row) => row.scenario.slug}
           caption={copy.unitDetail.scenariosTitle}
           mobileLayout="cards"
+          mobileRender={renderScenarioCard}
           locale={locale}
           emptyState={
             <EmptyState
@@ -519,24 +775,32 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         title={
           statusConfirm === 'published'
             ? copy.unitDetail.publishConfirmTitle
-            : statusConfirm === 'disabled'
-              ? copy.unitDetail.disableConfirmTitle
-              : statusConfirm === 'delete'
-                ? copy.unitDetail.deleteConfirmTitle
+            : statusConfirm === 'delete'
+              ? copy.unitDetail.deleteConfirmTitle
+              : statusConfirm === 'discard'
+                ? locale === 'id'
+                  ? 'Buang draf unit?'
+                  : 'Discard unit draft?'
                 : copy.unitDetail.unpublishConfirmTitle
         }
         description={
           statusConfirm === 'published'
             ? copy.unitDetail.publishConfirmDescription
-            : statusConfirm === 'disabled'
-              ? copy.unitDetail.disableConfirmDescription
-              : statusConfirm === 'delete'
-                ? copy.unitDetail.deleteConfirmDescription
+            : statusConfirm === 'delete'
+              ? copy.unitDetail.deleteConfirmDescription
+              : statusConfirm === 'discard'
+                ? locale === 'id'
+                  ? 'Perubahan draf yang belum diterbitkan akan dihapus.'
+                  : 'Unpublished draft changes will be discarded.'
                 : copy.unitDetail.unpublishConfirmDescription
         }
-        variant={statusConfirm === 'delete' ? 'destructive' : 'default'}
+        variant={
+          statusConfirm === 'delete' || statusConfirm === 'discard'
+            ? 'destructive'
+            : 'default'
+        }
         locale={locale}
-        onConfirm={handleConfirmAction}
+        onConfirm={() => void handleConfirmAction()}
       />
     </div>
   );

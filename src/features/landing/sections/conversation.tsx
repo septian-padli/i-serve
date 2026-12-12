@@ -2,8 +2,13 @@
 
 import { Bot, Check, UserRound } from 'lucide-react';
 import type { LandingCopy } from '../landing-copy';
-import type { OrbVoiceState } from '../orb-director';
-import { WAVE_HEIGHTS, SectionHeading } from './shared';
+import {
+  PreviewTag,
+  SectionHeading,
+  StateChipGroup,
+  WaveBars,
+  type LandingVoiceState,
+} from './shared';
 
 export function ConversationSection({
   copy,
@@ -11,8 +16,8 @@ export function ConversationSection({
   onSelectState,
 }: {
   copy: LandingCopy;
-  activeState: Exclude<OrbVoiceState, 'transition'>;
-  onSelectState: (state: Exclude<OrbVoiceState, 'transition'>) => void;
+  activeState: LandingVoiceState;
+  onSelectState: (state: LandingVoiceState) => void;
 }) {
   const active =
     copy.conversation.interactiveStates.find((s) => s.id === activeState) ??
@@ -27,7 +32,10 @@ export function ConversationSection({
       className="landing-conversation landing-band landing-section"
     >
       <div className="landing-wrap">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end">
+        <div
+          className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end"
+          data-reveal
+        >
           <SectionHeading
             id="scene-conversation-title"
             titleLead={copy.conversation.titleLead}
@@ -35,9 +43,9 @@ export function ConversationSection({
           />
           <div className="flex flex-col gap-3 lg:pb-2">
             <p className="landing-lead">{copy.conversation.description}</p>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--activity-lavender-ink)_28%,transparent)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em]">
+            <PreviewTag tone="conversation">
               {copy.conversation.previewTag}
-            </span>
+            </PreviewTag>
           </div>
         </div>
 
@@ -48,23 +56,34 @@ export function ConversationSection({
                 <p className="text-sm font-semibold">
                   {copy.conversation.scenarioTitle}
                 </p>
-                <p className="text-[0.72rem] uppercase tracking-[0.12em] opacity-70">
+                <p className="text-[0.72rem] uppercase tracking-[0.12em]">
                   {copy.conversation.scenarioRole}
                 </p>
               </div>
             </div>
 
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/images/menu-talk-illustration.webp"
-              alt=""
-              aria-hidden="true"
-              className="mx-auto h-auto w-full max-w-[34rem]"
-              draggable={false}
-            />
+            <picture className="block w-full">
+              <source
+                srcSet="/assets/images/menu-talk-illustration.avif"
+                type="image/avif"
+              />
+              <img
+                src="/assets/images/menu-talk-illustration.webp"
+                alt=""
+                aria-hidden="true"
+                width={697}
+                height={522}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
+                data-parallax="16"
+                className="mx-auto h-auto w-full max-w-[34rem]"
+                draggable={false}
+              />
+            </picture>
 
             <div className="landing-dialogue">
-              <blockquote className="landing-quote">
+              <blockquote className="landing-quote" data-reveal="slide">
                 <span className="landing-quote__label">
                   <Bot aria-hidden="true" className="size-3.5" />
                   {copy.conversation.guestLabel}
@@ -73,7 +92,11 @@ export function ConversationSection({
                   {copy.conversation.guestTurn}
                 </p>
               </blockquote>
-              <blockquote className="landing-quote landing-quote--reply">
+              <blockquote
+                className="landing-quote landing-quote--reply"
+                data-reveal="slide"
+                data-reveal-delay="0.12"
+              >
                 <span className="landing-quote__label">
                   <UserRound aria-hidden="true" className="size-3.5" />
                   {copy.conversation.studentLabel}
@@ -87,49 +110,23 @@ export function ConversationSection({
           </div>
 
           <aside className="landing-conversation__aside flex flex-col gap-8">
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3" data-reveal>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
                 {copy.conversation.statePrompt}
               </p>
-              <div
-                role="group"
-                aria-label={copy.conversation.statePrompt}
-                className="landing-state-control"
-              >
-                {copy.conversation.interactiveStates.map((state) => (
-                  <button
-                    key={state.id}
-                    type="button"
-                    aria-pressed={state.id === activeState}
-                    onClick={() => onSelectState(state.id)}
-                    className="landing-state-chip"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="landing-state-chip__dot"
-                    />
-                    {state.label}
-                  </button>
-                ))}
-              </div>
+              <StateChipGroup
+                label={copy.conversation.statePrompt}
+                options={copy.conversation.interactiveStates}
+                active={activeState}
+                onSelect={onSelectState}
+              />
             </div>
 
-            <div className="landing-conversation__voice flex flex-col justify-center gap-2">
-              <div
-                aria-hidden="true"
-                className="landing-wave"
-                data-active={activeState}
-              >
-                {WAVE_HEIGHTS[activeState].map((height, index) => (
-                  <span
-                    key={index}
-                    style={{
-                      height: `${Math.max(8, height)}%`,
-                      animationDelay: `${index * 78}ms`,
-                    }}
-                  />
-                ))}
-              </div>
+            <div
+              className="landing-conversation__voice flex flex-col justify-center gap-2"
+              data-reveal
+            >
+              <WaveBars activeState={activeState} />
               <p aria-live="polite" className="text-xs opacity-80">
                 <span className="font-semibold">{active.label}</span>
                 {' - '}
@@ -137,13 +134,13 @@ export function ConversationSection({
               </p>
             </div>
 
-            <div className="landing-objectives">
+            <div className="landing-objectives" data-reveal-group>
               <h3 className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
                 {copy.conversation.objectivesTitle}
               </h3>
               <ul className="flex flex-col gap-3">
                 {copy.conversation.objectives.map((objective) => (
-                  <li key={objective}>
+                  <li key={objective} data-reveal-item>
                     <Check aria-hidden="true" className="size-4" />
                     <span>{objective}</span>
                   </li>
@@ -151,13 +148,13 @@ export function ConversationSection({
               </ul>
             </div>
 
-            <div className="landing-turnflow">
+            <div className="landing-turnflow" data-reveal-group>
               <h3 className="text-xs font-semibold uppercase tracking-[0.14em] opacity-75">
                 {copy.conversation.turnFlowTitle}
               </h3>
               <ol className="flex flex-col gap-4">
                 {copy.conversation.turnFlow.map((item, index) => (
-                  <li key={item.step}>
+                  <li key={item.step} data-reveal-item>
                     <span className="landing-turnflow__num">{index + 1}</span>
                     <div>
                       <p className="text-sm font-semibold">{item.step}</p>

@@ -4,6 +4,7 @@ import {
   resolveLocale,
   type PageSearchParams,
 } from '@/features/application/locale';
+import { redirectSignedInVisitor } from '@/features/application/public-session';
 
 export const metadata: Metadata = {
   title: 'Reset password',
@@ -22,10 +23,12 @@ export default async function ResetPasswordPage({
   searchParams: PageSearchParams;
 }) {
   const params = await searchParams;
+  const locale = resolveLocale(params.locale);
+  await redirectSignedInVisitor(locale);
   return (
     <AuthPage
       mode="reset-password"
-      locale={resolveLocale(params.locale)}
+      locale={locale}
       token={firstValue(params.token)}
     />
   );

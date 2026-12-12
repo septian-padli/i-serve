@@ -1,0 +1,26 @@
+{
+  "schemaId": "urn:iserve:contract:1:BannerWrite",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Writable banner fields.",
+  "data": {
+    "isActive": true,
+    "tone": "vocab-focus",
+    "action": null,
+    "locales": {
+      "en": {
+        "badgeLabel": "",
+        "title": "Vocabulary practice",
+        "description": "",
+        "actionLabel": "",
+        "imageAlt": ""
+      },
+      "id": {
+        "badgeLabel": "",
+        "title": "Latihan kosakata",
+        "description": "",
+        "actionLabel": "",
+        "imageAlt": ""
+      }
+    }
+  }
+}

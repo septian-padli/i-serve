@@ -4,28 +4,46 @@ import { cn } from '@/lib/ui/cn';
 
 const badgeVariants = cva(
   [
-    'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-medium',
-    'leading-5 whitespace-nowrap transition-colors duration-150',
+    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
+    'leading-4 whitespace-nowrap transition-colors duration-150',
     '[&_svg]:size-3.5 [&_svg]:shrink-0',
   ].join(' '),
   {
     variants: {
       variant: {
-        default: 'border-fuchsia-200 bg-accent text-accent-foreground',
-        secondary: 'border-blue-200 bg-secondary-subtle text-secondary',
+        default:
+          'border-[var(--brand-fuchsia-line)] bg-accent text-accent-foreground',
+        secondary:
+          'border-[var(--brand-cobalt-line)] bg-secondary-subtle text-secondary',
         neutral: 'border-border bg-muted text-foreground',
         outline: 'border-input bg-card text-foreground',
         success:
-          'border-green-200 bg-success-subtle text-success-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--success)_22%,transparent)] bg-success-subtle text-success-subtle-foreground',
         warning:
-          'border-amber-200 bg-warning-subtle text-warning-subtle-foreground',
-        info: 'border-blue-200 bg-info-subtle text-info-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--warning)_22%,transparent)] bg-warning-subtle text-warning-subtle-foreground',
+        info: 'border-[color-mix(in_srgb,var(--info)_22%,transparent)] bg-info-subtle text-info-subtle-foreground',
         destructive:
-          'border-red-200 bg-destructive-subtle text-destructive-subtle-foreground',
+          'border-[color-mix(in_srgb,var(--destructive)_22%,transparent)] bg-destructive-subtle text-destructive-subtle-foreground',
+        conversation:
+          'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]',
+        'ai-activity':
+          'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]',
+        'vocab-focus':
+          'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
+      },
+      size: {
+        sm: 'text-[0.7rem] px-2 py-0.5',
+        default: 'text-xs px-2.5 py-1',
+      },
+      shape: {
+        pill: 'rounded-full',
+        soft: 'rounded-[var(--radius-sm)]',
       },
     },
     defaultVariants: {
       variant: 'default',
+      size: 'default',
+      shape: 'pill',
     },
   },
 );
@@ -35,10 +53,17 @@ export interface BadgeProps
     React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props} />
-  );
-}
+const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
+  ({ className, variant, size, shape, ...props }, ref) => {
+    return (
+      <span
+        ref={ref}
+        className={cn(badgeVariants({ variant, size, shape }), className)}
+        {...props}
+      />
+    );
+  },
+);
+Badge.displayName = 'Badge';
 
 export { Badge, badgeVariants };

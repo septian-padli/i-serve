@@ -102,7 +102,7 @@ except ImportError:
 else:
     OpenAPI.model_validate(bundle);model='PASS (FastAPI OpenAPI Pydantic object model)'
 # Requirement map must include every baseline ID; operation references must resolve.
-trace=read(P/'verification/traceability.yaml'); expected={f'FR-{m}{n:02d}' for m,c in [(1,7),(2,9),(3,7),(4,5),(5,6),(6,9)] for n in range(1,c+1)}|{f'BR-{i:03d}' for i in range(1,7)}|{f'NFR-{i:03d}' for i in range(1,8)}
+trace=read(P/'verification/traceability.yaml'); expected={f'FR-{m}{n:02d}' for m,c in [(1,7),(2,10),(3,7),(4,5),(5,6),(6,9)] for n in range(1,c+1)}|{f'BR-{i:03d}' for i in range(1,7)}|{f'NFR-{i:03d}' for i in range(1,8)}
 assert set(trace)==expected
 for k,row in trace.items():
     assert all(x in ops for x in row['operations']),k

@@ -3,6 +3,7 @@ import {
   ChartNoAxesCombined,
   History,
   House,
+  Images,
   LayoutDashboard,
   Mic,
   Route,
@@ -28,6 +29,8 @@ export function NavIcon({ name, className }: NavIconProps) {
       return <Settings className={className} aria-hidden="true" />;
     case 'layout-dashboard':
       return <LayoutDashboard className={className} aria-hidden="true" />;
+    case 'images':
+      return <Images className={className} aria-hidden="true" />;
     case 'users':
       return <Users className={className} aria-hidden="true" />;
     case 'chart-no-axes-combined':

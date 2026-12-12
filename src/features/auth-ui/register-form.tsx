@@ -1,21 +1,20 @@
 'use client';
 
+import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Info } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -29,6 +28,9 @@ import type {
   AuthSubmitResult,
   RegisterFormValues,
 } from './types';
+
+const HEADING_CLASS_NAME =
+  'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
 export interface RegisterFormProps {
   locale?: UiLocale;
@@ -53,7 +55,6 @@ export function RegisterForm({
   pending = false,
   serverError = null,
   loginHref = '/login',
-  inviteHref,
   capabilities,
   onGoogleSignIn,
   headingLevel = 'h1',
@@ -145,30 +146,49 @@ export function RegisterForm({
   };
 
   return (
-    <Card className={cn('w-full', className)}>
-      <CardHeader className="space-y-2">
-        <div>
-          <Badge variant="secondary">{copy.register.accessBadge}</Badge>
-        </div>
+    <Card
+      className={cn(
+        'w-full rounded-2xl border-border bg-card shadow-none',
+        className,
+      )}
+    >
+      <CardHeader className="gap-2 p-5 sm:p-7">
         {headingLevel === 'h1' ? (
-          <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
+          <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>
             {copy.register.title}
-          </h1>
+          </Heading>
         ) : (
-          <CardTitle className="text-2xl font-bold tracking-tight">
+          <CardTitle className={HEADING_CLASS_NAME}>
             {copy.register.title}
           </CardTitle>
         )}
-        <CardDescription className="leading-relaxed">
+        <CardDescription className="text-pretty text-base leading-relaxed">
           {copy.register.description}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
-        <Alert variant="info">{copy.register.studentOnlyNotice}</Alert>
+      <CardContent
+        className={cn(
+          'space-y-4 px-5 pt-0 sm:px-7',
+          loginHref ? 'pb-3 sm:pb-5' : 'pb-5 sm:pb-7',
+        )}
+      >
+        <div className="flex items-start gap-2.5">
+          <Info
+            className="mt-0.5 size-4 shrink-0 text-secondary"
+            aria-hidden="true"
+          />
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {copy.register.studentOnlyNotice}
+          </p>
+        </div>
 
         {activeError ? (
-          <div ref={errorBannerRef} tabIndex={-1} className="outline-none">
+          <div
+            ref={errorBannerRef}
+            tabIndex={-1}
+            className="scroll-mt-6 outline-none"
+          >
             <Alert variant="destructive" title={copy.register.errorBannerTitle}>
               {activeError}
             </Alert>
@@ -178,6 +198,7 @@ export function RegisterForm({
         <form
           noValidate
           onSubmit={handleSubmit(handleValidSubmit)}
+          aria-busy={isBusy || undefined}
           className="space-y-4"
         >
           <FormField
@@ -229,7 +250,11 @@ export function RegisterForm({
             label={copy.common.passwordLabel}
             required
             requiredText={uiCopy.actions.requiredIndicator}
-            description={copy.register.passwordHelper}
+            description={
+              errors.password?.message
+                ? undefined
+                : copy.register.passwordHelper
+            }
             error={errors.password?.message}
           >
             {(fieldProps) => (
@@ -283,24 +308,23 @@ export function RegisterForm({
           mode="register"
           capabilities={capabilities}
           onGoogleSignIn={onGoogleSignIn}
-          inviteHref={inviteHref}
           disabled={isBusy}
         />
-      </CardContent>
 
-      {loginHref ? (
-        <CardFooter className="justify-between gap-2 text-sm">
-          <span className="text-muted-foreground">
-            {copy.register.hasAccountPrompt}
-          </span>
-          <Link
-            href={loginHref}
-            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {copy.register.loginLinkLabel}
-          </Link>
-        </CardFooter>
-      ) : null}
+        {loginHref ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 text-sm">
+            <span className="text-muted-foreground">
+              {copy.register.hasAccountPrompt}
+            </span>
+            <Link
+              href={loginHref}
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.register.loginLinkLabel}
+            </Link>
+          </div>
+        ) : null}
+      </CardContent>
     </Card>
   );
 }

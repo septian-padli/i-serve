@@ -94,6 +94,7 @@ function renderNode(
     resolveAssetUrl?: (assetId: string) => string | null;
     externalLinkCue: string;
     assetPlaceholderLabel: string;
+    tableLabel: string;
   },
 ): React.ReactNode {
   const children = node.content?.map((child, index) =>
@@ -153,20 +154,30 @@ function renderNode(
     case 'horizontalRule':
       return <hr key={key} />;
 
-    case 'table':
+    case 'table': {
+      const rowNodes = node.content ?? [];
+      const firstRow = rowNodes[0];
+      const firstRowHasHeader =
+        firstRow?.type === 'tableRow' &&
+        (firstRow.content ?? []).some((cell) => cell.type === 'tableHeader');
+      const rows = children ?? [];
+      const headerRows = firstRowHasHeader ? rows.slice(0, 1) : [];
+      const bodyRows = firstRowHasHeader ? rows.slice(1) : rows;
       return (
         <div
           key={key}
           tabIndex={0}
           role="region"
-          aria-label="Material table"
+          aria-label={options.tableLabel}
           className="my-4 overflow-x-auto rounded-md border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <table className="w-full border-collapse text-left text-sm">
-            <tbody>{children}</tbody>
+            {headerRows.length > 0 ? <thead>{headerRows}</thead> : null}
+            <tbody>{bodyRows}</tbody>
           </table>
         </div>
       );
+    }
 
     case 'tableRow':
       return (
@@ -288,6 +299,7 @@ export function RichTextContent({
           resolveAssetUrl,
           externalLinkCue: copy.externalLinkCue,
           assetPlaceholderLabel: copy.assetPlaceholderLabel,
+          tableLabel: copy.blockTypes.table,
         }),
       )}
     </div>

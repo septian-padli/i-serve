@@ -3,6 +3,12 @@ export {
   type StudentDashboardProps,
 } from './student-dashboard';
 export {
+  StudentBannerCarousel,
+  type StudentBannerCarouselProps,
+  type StudentBannerSlide,
+  type StudentBannerTone,
+} from './student-banner-carousel';
+export {
   LecturerDashboard,
   type LecturerDashboardProps,
 } from './lecturer-dashboard';

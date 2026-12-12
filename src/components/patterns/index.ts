@@ -12,17 +12,27 @@ export {
 } from '@/components/ui/state-feedback';
 
 export { SectionCard, type SectionCardProps } from './section-card';
+export { SectionHeader, type SectionHeaderProps } from './section-header';
 export {
   StatCard,
+  MetricTile,
   MetricGrid,
   type StatCardProps,
+  type MetricTileProps,
   type MetricGridProps,
 } from './stat-card';
+export {
+  ActivityBadge,
+  ACTIVITY_BADGE_VARIANT,
+  type ActivityBadgeProps,
+  type LearningActivityType,
+} from './activity-badge';
 export {
   DataTable,
   type DataTableProps,
   type DataTableColumn,
 } from './data-table';
+export { RowActionLink, type RowActionLinkProps } from './row-action-link';
 export {
   FilterBar,
   type FilterBarProps,

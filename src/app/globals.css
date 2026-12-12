@@ -1,9 +1,46 @@
 @import 'tailwindcss';
 
+/*
+ * Self-hosted display face for every route. SIL OFL 1.1; license at
+ * `src/app/fonts/OFL.txt`. Files are fetched only where `--font-display` is
+ * used, so body copy never requests Fraunces.
+ */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fonts/fraunces-latin-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 97%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fonts/fraunces-latin-italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 97%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   /*
-   * Editorial palette (finalized landing art direction, ADR-036).
-   * Single authoritative definition; landing.css consumes these values.
+   * Editorial palette (finalized application art direction, ADR-038).
+   * Single authoritative definition; every route consumes these values.
    * Activity families are decorative environments, never status colours.
    */
   --paper: #faf4e9;
@@ -33,12 +70,79 @@
   --night-line: rgba(248, 242, 232, 0.16);
   --line: rgba(33, 23, 48, 0.14);
   --line-strong: rgba(33, 23, 48, 0.34);
+  /* Surface-aware control border; night surfaces override it (landing.css). */
+  --control-border: var(--line-strong);
+  --editorial-display-font: 'Fraunces', Georgia, 'Times New Roman', serif;
   --editorial-band-radius: clamp(2rem, 4.6vw, 4.5rem);
   --editorial-shadow-soft: 0 22px 60px -30px rgba(33, 23, 48, 0.35);
   --editorial-shadow-float: 0 30px 80px -40px rgba(33, 23, 48, 0.5);
   --radius-band: var(--editorial-band-radius);
   --shadow-soft: var(--editorial-shadow-soft);
   --shadow-float: var(--editorial-shadow-float);
+
+  /*
+   * Shape scale. Literal values, not derived from `--radius`, so callers can
+   * rely on the number the design system documents. Shape and size are
+   * independent axes: pill is the default control geometry, cards and inputs
+   * keep functional geometry.
+   */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --radius-control-pill: 9999px;
+  --radius-control-soft: 0.75rem;
+  --radius-input: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
+
+  /* Elevation: default card surface and overlay/raised surface. */
+  --shadow-surface: 0 1px 2px rgba(33, 23, 48, 0.06);
+  --shadow-raised: 0 12px 32px -20px rgba(33, 23, 48, 0.32);
+  --shadow-header: 0 18px 44px -42px rgba(33, 23, 48, 0.6);
+
+  /* Layout containers and the shared inline gutter. */
+  --container-content: 72rem;
+  --container-wide: 80rem;
+  --gutter-inline: clamp(1rem, 4vw, 2rem);
+
+  /*
+   * Activity identity: decorative environment, never status. Canonical
+   * activity names alias the palette families; the `-line` variants derive a
+   * hairline border from the family ink at 24% opacity.
+   */
+  --activity-conversation: var(--activity-lavender);
+  --activity-conversation-soft: var(--activity-lavender-soft);
+  --activity-conversation-ink: var(--activity-lavender-ink);
+  --activity-ai: var(--activity-mint);
+  --activity-ai-soft: var(--activity-mint-soft);
+  --activity-ai-ink: var(--activity-mint-ink);
+  --activity-vocab: var(--activity-peach);
+  --activity-vocab-soft: var(--activity-peach-soft);
+  --activity-vocab-ink: var(--activity-peach-ink);
+
+  --activity-conversation-line: color-mix(
+    in srgb,
+    var(--activity-conversation-ink) 24%,
+    transparent
+  );
+  --activity-ai-line: color-mix(
+    in srgb,
+    var(--activity-ai-ink) 24%,
+    transparent
+  );
+  --activity-vocab-line: color-mix(
+    in srgb,
+    var(--activity-vocab-ink) 24%,
+    transparent
+  );
+  --brand-fuchsia-line: color-mix(
+    in srgb,
+    var(--brand-fuchsia) 24%,
+    transparent
+  );
+  --brand-cobalt-line: color-mix(in srgb, var(--brand-cobalt) 24%, transparent);
 
   color-scheme: light;
 
@@ -101,15 +205,15 @@
   --sidebar-border: var(--line);
   --sidebar-ring: var(--brand-fuchsia);
 
-  /* Base radius (8px per DESIGN.md) */
-  --radius: 0.5rem;
+  /* Base radius (12px control/input default; see the shape scale above) */
+  --radius: 0.75rem;
 }
 
 @theme inline {
   --font-sans:
     'DM Sans Variable', 'DM Sans', ui-sans-serif, system-ui, -apple-system,
     sans-serif;
-  /* Routes opt into the self-hosted display face without a global font request. */
+  /* Shared display face; the fallback stack covers first paint. */
   --font-display: var(
     --editorial-display-font,
     Georgia,
@@ -147,6 +251,25 @@
   --radius-editorial-band: var(--editorial-band-radius);
   --shadow-editorial-soft: var(--editorial-shadow-soft);
   --shadow-editorial-float: var(--editorial-shadow-float);
+
+  --shadow-surface: var(--shadow-surface);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-header: var(--shadow-header);
+
+  --color-activity-conversation: var(--activity-conversation);
+  --color-activity-conversation-soft: var(--activity-conversation-soft);
+  --color-activity-conversation-ink: var(--activity-conversation-ink);
+  --color-activity-conversation-line: var(--activity-conversation-line);
+  --color-activity-ai: var(--activity-ai);
+  --color-activity-ai-soft: var(--activity-ai-soft);
+  --color-activity-ai-ink: var(--activity-ai-ink);
+  --color-activity-ai-line: var(--activity-ai-line);
+  --color-activity-vocab: var(--activity-vocab);
+  --color-activity-vocab-soft: var(--activity-vocab-soft);
+  --color-activity-vocab-ink: var(--activity-vocab-ink);
+  --color-activity-vocab-line: var(--activity-vocab-line);
+  --color-brand-fuchsia-line: var(--brand-fuchsia-line);
+  --color-brand-cobalt-line: var(--brand-cobalt-line);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -202,10 +325,11 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 4px);
-  --radius-xl: calc(var(--radius) + 8px);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
 }
 
 @layer base {
@@ -242,6 +366,40 @@
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
+  }
+
+  /* App-only link convention; utilities and rich text keep their own offsets. */
+  .application-surface :where(a),
+  body:has(.application-surface) :where(a) {
+    text-underline-offset: 0.2em;
+  }
+}
+
+/*
+ * Application surface marker. Student, Lecturer, Practice and auth roots add
+ * `.application-surface` for behavioural hooks only: one authoritative
+ * editorial foundation applies app-wide, and surfaces vary composition, not
+ * tokens. `body:has(...)` repeats the marker for portals (dialog, popper)
+ * mounted outside the shell.
+ */
+.application-surface,
+body:has(.application-surface) {
+  font-family: var(--font-sans);
+  caret-color: var(--primary);
+}
+
+/* App-only preference pass; the global reduce rule still covers landing. */
+@media (prefers-reduced-motion: reduce) {
+  .application-surface *,
+  .application-surface *::before,
+  .application-surface *::after,
+  body:has(.application-surface) *,
+  body:has(.application-surface) *::before,
+  body:has(.application-surface) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -381,6 +539,64 @@
 
 [data-slot='select-content'][data-state='open'] {
   animation: select-content-in 120ms ease-out;
+}
+
+@keyframes sheet-top-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-left-in {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheet-right-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+dialog[data-slot='sheet'][data-side='top'][open] {
+  animation: sheet-top-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+dialog[data-slot='sheet'][data-side='left'][open] {
+  animation: sheet-left-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+dialog[data-slot='sheet'][data-side='right'][open] {
+  animation: sheet-right-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+dialog[data-slot='sheet'][open]::backdrop {
+  animation: sheet-backdrop-in 200ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

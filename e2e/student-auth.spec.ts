@@ -90,6 +90,21 @@ test.describe.serial('Student authentication journey', () => {
     expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
     expect(await assertNoHorizontalOverflow(page)).toBe(true);
 
+    const accountMenuButton = page.getByRole('button', {
+      name: /account controls/i,
+    });
+    await accountMenuButton.focus();
+    await expect(accountMenuButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('dialog', { name: /account controls/i }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog', { name: /account controls/i })
+        .getByRole('link', { name: /settings/i }),
+    ).toBeVisible();
+
     const signOutButton = page.getByRole('button', {
       name: 'Sign out',
       exact: true,

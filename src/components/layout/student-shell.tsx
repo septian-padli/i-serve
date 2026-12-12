@@ -2,15 +2,14 @@
 
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { buildStudentNavItems } from '@/lib/ui/navigation';
 import type { NavItemConfig, UiIdentity, UiLocale } from '@/lib/ui/types';
-import { Button } from '@/components/ui/button';
 import { ResponsiveNav } from '@/components/patterns/responsive-nav';
+import { Container } from './container';
+import { AccountMenu } from './account-menu';
 import { BrandMark } from './brand-mark';
-import { LanguageSwitcher } from './language-switcher';
 import { SkipLink } from './skip-link';
 
 export interface StudentShellProps {
@@ -34,8 +33,6 @@ export interface StudentShellProps {
 
 export function StudentShell({
   locale,
-  onLocaleChange,
-  localeHrefBuilder,
   identity,
   pageTitle,
   navItems,
@@ -68,15 +65,16 @@ export function StudentShell({
     <div
       lang={locale}
       className={cn(
-        'flex min-h-dvh flex-col bg-background text-foreground',
+        'application-surface flex min-h-dvh flex-col bg-background text-foreground',
         className,
       )}
     >
       <SkipLink label={copy.actions.skipToContent} />
 
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-4 md:gap-7">
+      <header className="sticky top-0 z-30 border-b border-line bg-background/88 shadow-[var(--shadow-header)] backdrop-blur-md backdrop-saturate-150">
+        {/* e2e bundle-boundary marker: keep this exact class string on the wrapper */}
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-4 md:gap-8">
             <BrandMark href="/app" codename={copy.brand.codename} />
 
             {!focused ? (
@@ -92,59 +90,36 @@ export function StudentShell({
 
           <div
             aria-label={copy.landmarks.accountControls}
-            className="flex shrink-0 items-center gap-2 sm:gap-3"
+            className="flex shrink-0 items-center gap-1.5 sm:gap-2"
           >
             {focused && focusedExit ? focusedExit : null}
 
-            <LanguageSwitcher
-              locale={locale}
-              onLocaleChange={onLocaleChange}
-              localeHrefBuilder={localeHrefBuilder}
-            />
-
             {identity ? (
-              <span
-                title={identity.displayName}
-                className="hidden max-w-52 truncate border-l border-border pl-3 text-sm font-medium text-muted-foreground lg:inline"
-              >
-                {identity.displayName}
-              </span>
-            ) : null}
-
-            {onSignOut ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                loading={signOutLoading}
-                onClick={onSignOut}
-                aria-label={copy.actions.signOut}
-                className="min-w-11 text-muted-foreground hover:text-foreground sm:min-w-0"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{copy.actions.signOut}</span>
-              </Button>
+              <AccountMenu
+                locale={locale}
+                identity={identity}
+                onSignOut={onSignOut}
+                signOutLoading={signOutLoading}
+              />
             ) : null}
           </div>
         </div>
       </header>
 
-      <main
+      <Container
+        as="main"
         id="main-content"
+        size="wide"
         tabIndex={-1}
         className={cn(
-          'mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 outline-none sm:px-6 sm:py-8',
-          !focused && resolvedNavItems.length > 0 ? 'pb-24 md:pb-10' : '',
+          'flex-1 space-y-8 py-8 outline-none sm:py-10 lg:py-12',
+          !focused && resolvedNavItems.length > 0 ? 'pb-28 md:pb-12' : '',
         )}
       >
-        {pageTitle ? (
-          <p className="text-xs font-semibold uppercase tracking-wide text-secondary md:sr-only">
-            {pageTitle}
-          </p>
-        ) : null}
+        {pageTitle ? <p className="sr-only">{pageTitle}</p> : null}
         {banner}
         {children}
-      </main>
+      </Container>
 
       {!focused ? (
         <ResponsiveNav

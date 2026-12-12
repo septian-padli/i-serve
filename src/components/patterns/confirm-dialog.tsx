@@ -36,9 +36,17 @@ export function ConfirmDialog({
   locale = 'en',
   children,
 }: ConfirmDialogProps) {
-  const copy = getUiCopy(locale).patterns.confirmDialog;
+  const uiCopy = getUiCopy(locale);
+  const copy = uiCopy.patterns.confirmDialog;
   const resolvedCancel = cancelLabel ?? copy.cancel;
   const resolvedConfirm = confirmLabel ?? copy.confirm;
+  const cancelRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    if (open && !loading) {
+      cancelRef.current?.focus();
+    }
+  }, [open, loading]);
 
   return (
     <Dialog
@@ -46,15 +54,16 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      closeLabel={resolvedCancel}
+      closeLabel={uiCopy.actions.close}
       closeOnBackdropClick={!loading}
+      closeOnEscape={!loading}
       footer={
         <>
           <Button
+            ref={cancelRef}
             type="button"
             variant="outline"
             disabled={loading}
-            autoFocus={variant === 'destructive'}
             onClick={() => onOpenChange(false)}
           >
             {resolvedCancel}
@@ -64,7 +73,6 @@ export function ConfirmDialog({
             variant={variant === 'destructive' ? 'destructive' : 'default'}
             loading={loading}
             loadingLabel={copy.processing}
-            autoFocus={variant === 'default'}
             onClick={() => void onConfirm()}
           >
             {resolvedConfirm}

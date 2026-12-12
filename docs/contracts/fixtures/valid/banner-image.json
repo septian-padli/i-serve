@@ -1,0 +1,12 @@
+{
+  "schemaId": "urn:iserve:contract:1:BannerImage",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Normalized banner image descriptor.",
+  "data": {
+    "assetId": "01900000-0000-7000-8000-000000000005",
+    "url": "https://example.test/signed/banner.webp",
+    "width": 1200,
+    "height": 300,
+    "contentType": "image/webp"
+  }
+}
