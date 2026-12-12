@@ -19,6 +19,7 @@ import {
   learningAssets,
 } from '../../infrastructure/database/schema';
 import { getAssetStorage } from '../../infrastructure/storage';
+import { BannerImageError, normalizeBannerImage } from './banner-image';
 import { computeEntityEtag, verifyIfMatch } from '../learning-content/etag';
 import type { DomainFailure } from '../learning-content/http';
 
@@ -287,7 +288,13 @@ async function appendAudit(
   tx: Tx,
   input: {
     bannerId: string;
-    action: 'created' | 'updated' | 'reordered' | 'deleted';
+    action:
+      | 'created'
+      | 'updated'
+      | 'reordered'
+      | 'image_replaced'
+      | 'image_removed'
+      | 'deleted';
     actorProfileId: string;
     snapshot: Record<string, unknown>;
   },
@@ -307,6 +314,32 @@ function actionColumns(action: BannerAction | null) {
     actionCustomHref: action?.kind === 'custom' ? action.href : null,
     actionOpenInNewTab: action?.kind === 'custom' ? action.openInNewTab : true,
   };
+}
+
+async function deleteUnreferencedImageAsset(
+  tx: Tx,
+  assetId: string,
+): Promise<void> {
+  const [otherReference] = await tx
+    .select({ id: banners.id })
+    .from(banners)
+    .where(eq(banners.imageAssetId, assetId))
+    .limit(1);
+  if (otherReference) return;
+
+  const [asset] = await tx
+    .select()
+    .from(learningAssets)
+    .where(eq(learningAssets.id, assetId))
+    .limit(1);
+  if (!asset) return;
+
+  await tx
+    .update(learningAssets)
+    .set({ state: 'deleting' })
+    .where(eq(learningAssets.id, asset.id));
+  await getAssetStorage().deleteObject(asset.objectKey);
+  await tx.delete(learningAssets).where(eq(learningAssets.id, asset.id));
 }
 
 export async function createBanner(
@@ -473,28 +506,7 @@ export async function deleteBanner(
     await tx.delete(banners).where(eq(banners.id, bannerId));
 
     if (row.imageAssetId) {
-      const [otherReference] = await tx
-        .select({ id: banners.id })
-        .from(banners)
-        .where(eq(banners.imageAssetId, row.imageAssetId))
-        .limit(1);
-      if (!otherReference) {
-        const [asset] = await tx
-          .select()
-          .from(learningAssets)
-          .where(eq(learningAssets.id, row.imageAssetId))
-          .limit(1);
-        if (asset) {
-          await tx
-            .update(learningAssets)
-            .set({ state: 'deleting' })
-            .where(eq(learningAssets.id, asset.id));
-          await getAssetStorage().deleteObject(asset.objectKey);
-          await tx
-            .delete(learningAssets)
-            .where(eq(learningAssets.id, asset.id));
-        }
-      }
+      await deleteUnreferencedImageAsset(tx, row.imageAssetId);
     }
 
     await normalizePositions(tx);
@@ -553,4 +565,174 @@ export async function reorderBanners(
 
   if (!result.ok) return result;
   return listBannersForLecturer(db);
+}
+
+export async function replaceBannerImage(
+  db: Db,
+  lecturerId: string,
+  bannerId: string,
+  ifMatch: string | null,
+  bytes: Uint8Array,
+): Promise<BannerResult> {
+  let normalized;
+  try {
+    normalized = await normalizeBannerImage(bytes);
+  } catch (error) {
+    if (error instanceof BannerImageError) {
+      return { ok: false, failure: error.failure };
+    }
+    throw error;
+  }
+
+  const assetId = Bun.randomUUIDv7();
+  const objectKey = `banners/${assetId}.webp`;
+  await getAssetStorage().putGeneratedObject({
+    objectKey,
+    bytes: normalized.bytes,
+    contentType: normalized.contentType,
+  });
+
+  const updated = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT id FROM app.banners WHERE id = ${bannerId} FOR UPDATE`,
+    );
+    const [row] = await tx
+      .select()
+      .from(banners)
+      .where(eq(banners.id, bannerId))
+      .limit(1);
+    if (!row) {
+      return {
+        ok: false as const,
+        failure: {
+          status: 404 as const,
+          code: 'RESOURCE_NOT_FOUND' as const,
+          detail: 'Banner was not found',
+        },
+      };
+    }
+    const match = verifyIfMatch(ifMatch, computeBannerEtag(row));
+    if (!match.ok) return { ok: false as const, failure: match.failure };
+
+    const oldAssetId = row.imageAssetId;
+    await tx.insert(learningAssets).values({
+      id: assetId,
+      objectKey,
+      kind: 'image',
+      contentType: normalized.contentType,
+      byteSize: normalized.byteSize,
+      sha256: normalized.sha256,
+      state: 'ready',
+      verifiedAt: new Date(),
+      createdBy: lecturerId,
+    });
+    const [next] = await tx
+      .update(banners)
+      .set({
+        imageAssetId: assetId,
+        updatedBy: lecturerId,
+        updatedAt: new Date(),
+      })
+      .where(eq(banners.id, bannerId))
+      .returning();
+    const translations = await tx
+      .select()
+      .from(bannerTranslations)
+      .where(eq(bannerTranslations.bannerId, bannerId));
+    await appendAudit(tx, {
+      bannerId,
+      action: 'image_replaced',
+      actorProfileId: lecturerId,
+      snapshot: auditSnapshot(next!, translations),
+    });
+    if (oldAssetId) {
+      await deleteUnreferencedImageAsset(tx, oldAssetId);
+    }
+    return { ok: true as const, row: next! };
+  });
+
+  if (!updated.ok) return updated;
+  const banner = await getBannerAdmin(db, bannerId);
+  if (!banner) {
+    return {
+      ok: false,
+      failure: {
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        detail: 'Banner was not found after image replacement',
+      },
+    };
+  }
+  return { ok: true, banner, etag: computeBannerEtag(updated.row) };
+}
+
+export async function removeBannerImage(
+  db: Db,
+  lecturerId: string,
+  bannerId: string,
+  ifMatch: string | null,
+): Promise<BannerResult> {
+  const updated = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT id FROM app.banners WHERE id = ${bannerId} FOR UPDATE`,
+    );
+    const [row] = await tx
+      .select()
+      .from(banners)
+      .where(eq(banners.id, bannerId))
+      .limit(1);
+    if (!row) {
+      return {
+        ok: false as const,
+        failure: {
+          status: 404 as const,
+          code: 'RESOURCE_NOT_FOUND' as const,
+          detail: 'Banner was not found',
+        },
+      };
+    }
+    const match = verifyIfMatch(ifMatch, computeBannerEtag(row));
+    if (!match.ok) return { ok: false as const, failure: match.failure };
+
+    if (!row.imageAssetId) {
+      return { ok: true as const, row, removed: false };
+    }
+
+    const oldAssetId = row.imageAssetId;
+    const [next] = await tx
+      .update(banners)
+      .set({
+        imageAssetId: null,
+        updatedBy: lecturerId,
+        updatedAt: new Date(),
+      })
+      .where(eq(banners.id, bannerId))
+      .returning();
+    const translations = await tx
+      .select()
+      .from(bannerTranslations)
+      .where(eq(bannerTranslations.bannerId, bannerId));
+    await appendAudit(tx, {
+      bannerId,
+      action: 'image_removed',
+      actorProfileId: lecturerId,
+      snapshot: auditSnapshot(next!, translations),
+    });
+    await deleteUnreferencedImageAsset(tx, oldAssetId);
+    return { ok: true as const, row: next!, removed: true };
+  });
+
+  if (!updated.ok) return updated;
+  const banner = await getBannerAdmin(db, bannerId);
+  if (!banner) {
+    return {
+      ok: false,
+      failure: {
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        detail: 'Banner was not found after image removal',
+      },
+    };
+  }
+  return { ok: true, banner, etag: computeBannerEtag(updated.row) };
 }

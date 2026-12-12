@@ -25,6 +25,7 @@ import {
   databaseUrl,
   resetAndMigrate,
 } from '../database/helpers';
+import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
 
 let client: DatabaseClient;
 let lecturerId: string;
@@ -61,6 +62,8 @@ function expectOk<T extends { ok: boolean }>(
 }
 
 beforeAll(() => {
+  process.env.ASSET_STORAGE_DRIVER = 'mock';
+  resetAssetStorageForTests();
   client = createDatabaseClient(databaseUrl());
 });
 
