@@ -32,6 +32,7 @@ export {
   type DataTableProps,
   type DataTableColumn,
 } from './data-table';
+export { RowActionLink, type RowActionLinkProps } from './row-action-link';
 export {
   FilterBar,
   type FilterBarProps,

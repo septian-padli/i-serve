@@ -15,7 +15,6 @@ import type { HistoryPage, SessionSummary } from '@/contracts/dto';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { Skeleton } from '@/components/ui/state-feedback';
 import {
   m03Client,
@@ -29,6 +28,7 @@ import {
   MetricGrid,
   PageHeader,
   Pagination,
+  RowActionLink,
   SectionHeader,
   StatusBadge,
   type DataTableColumn,
@@ -39,6 +39,7 @@ import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
   formatRelativeTimestamp,
+  formatStudentDateTime,
   interactionStatusBadgeKind,
 } from './student-helpers';
 
@@ -367,7 +368,7 @@ export function HistoryList({
       id: 'date',
       header: copy.history.columns.date,
       cell: (row) => {
-        const absolute = formatUtcTimestamp(
+        const absolute = formatStudentDateTime(
           row.summary.status.createdAt,
           locale,
         );
@@ -438,8 +439,12 @@ export function HistoryList({
             <ScoreMeter score={score} max={scoreScaleMax} />
           </div>
         ) : (
-          <span className="text-xs font-medium text-muted-foreground">
-            {copy.common.noScore}
+          <span
+            aria-label={copy.common.noScore}
+            title={copy.common.noScore}
+            className="text-sm font-medium text-muted-foreground"
+          >
+            -
           </span>
         );
       },
@@ -449,16 +454,13 @@ export function HistoryList({
       header: copy.history.columns.action,
       align: 'right',
       cell: (row) => (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="relative z-10 min-h-11 sm:min-h-11"
-        >
-          <Link href={localeHref(`/app/history/${row.routeSlug}`, locale)}>
-            {copy.common.viewResult}
-          </Link>
-        </Button>
+        <div className="flex justify-end">
+          <RowActionLink
+            href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+            label={copy.common.viewResult}
+            className="relative z-10"
+          />
+        </div>
       ),
     },
   ];
@@ -467,7 +469,10 @@ export function HistoryList({
     const { summary } = row;
     const score =
       summary.finalScore === null ? null : Number(summary.finalScore);
-    const absoluteDate = formatUtcTimestamp(summary.status.createdAt, locale);
+    const absoluteDate = formatStudentDateTime(
+      summary.status.createdAt,
+      locale,
+    );
     const relativeDate = formatRelativeTimestamp(
       summary.status.createdAt,
       locale,
@@ -510,8 +515,11 @@ export function HistoryList({
                 />
               </>
             ) : (
-              <p className="text-xs font-medium leading-snug break-words text-muted-foreground">
-                {copy.common.noScore}
+              <p
+                aria-label={copy.common.noScore}
+                className="text-base font-medium text-muted-foreground"
+              >
+                -
               </p>
             )}
           </div>
@@ -566,11 +574,12 @@ export function HistoryList({
           </div>
         </dl>
 
-        <Button asChild variant="outline" className="mt-4 min-h-11 w-full">
-          <Link href={localeHref(`/app/history/${row.routeSlug}`, locale)}>
-            {copy.common.viewResult}
-          </Link>
-        </Button>
+        <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
+          <RowActionLink
+            href={localeHref(`/app/history/${row.routeSlug}`, locale)}
+            label={copy.common.viewResult}
+          />
+        </div>
       </article>
     );
   };

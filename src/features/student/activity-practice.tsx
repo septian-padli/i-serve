@@ -70,7 +70,6 @@ export function ActivityPractice({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const routePath = `/app/learning/${unitSlug}/${scenarioSlug}/activity`;
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
     initialUnit ?? null,
@@ -211,7 +210,6 @@ export function ActivityPractice({
       <PracticeFrame
         title={copy.common.activityNames.activity}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -226,7 +224,6 @@ export function ActivityPractice({
       <PracticeFrame
         title={copy.common.activityNames.activity}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -248,7 +245,6 @@ export function ActivityPractice({
         hasPublishedUnit={Boolean(publicUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -264,7 +260,6 @@ export function ActivityPractice({
         hasPublishedUnit
         reason={copy.practice.unavailableActivity}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -495,7 +490,6 @@ export function ActivityPractice({
       subtitle={publicUnit.title}
       progressLabel={copy.activity.progressLabel(acceptedCount)}
       locale={locale}
-      localeHrefBuilder={(next) => localeHref(routePath, next)}
       onExit={handleExit}
       confirmExit={phase === 'active'}
       layout="centered"

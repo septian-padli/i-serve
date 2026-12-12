@@ -91,16 +91,18 @@ test.describe.serial('Student authentication journey', () => {
     expect(await assertNoHorizontalOverflow(page)).toBe(true);
 
     const accountMenuButton = page.getByRole('button', {
-      name: /account and language controls/i,
+      name: /account controls/i,
     });
     await accountMenuButton.focus();
     await expect(accountMenuButton).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
-      page.getByRole('dialog', { name: /account and language controls/i }),
+      page.getByRole('dialog', { name: /account controls/i }),
     ).toBeVisible();
     await expect(
-      page.getByRole('group', { name: 'Interface language' }),
+      page
+        .getByRole('dialog', { name: /account controls/i })
+        .getByRole('link', { name: /settings/i }),
     ).toBeVisible();
 
     const signOutButton = page.getByRole('button', {

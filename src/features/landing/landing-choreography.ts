@@ -140,7 +140,7 @@ export function createLandingChoreography(
     // ---- Hero entrance (essential copy is already server-rendered) ----
     if (playIntro) {
       const intro = gsap.timeline({
-        defaults: { ease: 'power3.out' },
+        defaults: { ease: 'power3.out', clearProps: 'transform,opacity' },
         delay: 0.08,
       });
       intro
@@ -154,7 +154,61 @@ export function createLandingChoreography(
           '[data-hero-reveal]',
           { y: 18, opacity: 0, duration: 0.7, stagger: 0.07 },
           0.16,
+        )
+        .from(
+          '[data-hero-accent]',
+          {
+            y: 16,
+            scale: 0.94,
+            opacity: 0,
+            duration: 0.65,
+            stagger: 0.12,
+          },
+          0.32,
         );
+    }
+
+    // ---- Cross-viewport section reveals (once, non-blocking) ----
+    const revealNodes = root.querySelectorAll<HTMLElement>('[data-reveal]');
+    for (const node of revealNodes) {
+      const variant = node.dataset.reveal;
+      const delay = Number(node.dataset.revealDelay ?? '0');
+      gsap.from(node, {
+        y: variant === 'slide' ? 12 : 24,
+        x: variant === 'slide' ? -14 : 0,
+        opacity: 0,
+        duration: 0.7,
+        delay: Number.isFinite(delay) ? delay : 0,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: node,
+          start: 'top 88%',
+          once: true,
+        },
+      });
+    }
+
+    const revealGroups = root.querySelectorAll<HTMLElement>(
+      '[data-reveal-group]',
+    );
+    for (const group of revealGroups) {
+      const items = group.querySelectorAll<HTMLElement>('[data-reveal-item]');
+      if (items.length === 0) continue;
+      const stagger = Number(group.dataset.revealStagger ?? '0.09');
+      gsap.from(items, {
+        y: 22,
+        opacity: 0,
+        duration: 0.68,
+        stagger: Number.isFinite(stagger) ? stagger : 0.09,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: group,
+          start: 'top 86%',
+          once: true,
+        },
+      });
     }
 
     // ---- Desktop-only scroll set pieces ----

@@ -78,7 +78,6 @@ export function VocabFocusPractice({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const routePath = `/app/learning/${unitSlug}/${scenarioSlug}/vocab-focus`;
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
     initialUnit ?? null,
@@ -177,7 +176,6 @@ export function VocabFocusPractice({
       <PracticeFrame
         title={copy.vocab.title}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -199,7 +197,6 @@ export function VocabFocusPractice({
       <PracticeFrame
         title={copy.vocab.title}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -228,7 +225,6 @@ export function VocabFocusPractice({
         hasPublishedUnit={Boolean(publicUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -244,7 +240,6 @@ export function VocabFocusPractice({
         hasPublishedUnit
         reason={copy.practice.unavailableActivity}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -560,7 +555,6 @@ export function VocabFocusPractice({
         targetCount,
       )}
       locale={locale}
-      localeHrefBuilder={(next) => localeHref(routePath, next)}
       onExit={handleExit}
       confirmExit={phase === 'active'}
       layout="centered"

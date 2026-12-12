@@ -7,11 +7,9 @@ import {
 } from './support/accounts';
 import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
 import {
-  E2E_DEMO_SESSION_SLUGS,
-  E2E_DEMO_STUDENT,
-  seedDemoSessionsForStudent,
-  type DemoSessionSlugMap,
-} from './support/seed-learning';
+  createPracticeSession,
+  readBrowserFixtures,
+} from './support/browser-fixtures';
 import { assertNoHorizontalOverflow, assertPageStructure } from './support/ui';
 
 interface StoredCookie {
@@ -27,9 +25,31 @@ interface StoredCookie {
 
 const STUDENT_NAME = 'QA Student';
 let studentEmail = '';
-let studentDemoSlugs: DemoSessionSlugMap | null = null;
+let studentSessionSlug = '';
 let studentCookies: StoredCookie[] = [];
 let lecturerCookies: StoredCookie[] = [];
+
+function expandRoutes(routes: readonly RouteCase[]): RouteCase[] {
+  const fixtures = readBrowserFixtures();
+  return routes.map((route) => {
+    if (route.path.includes('__student_session__')) {
+      return {
+        ...route,
+        path: route.path.replace('__student_session__', studentSessionSlug),
+      };
+    }
+    if (route.path.includes('__fixture_conversation__')) {
+      return {
+        ...route,
+        path: route.path.replace(
+          '__fixture_conversation__',
+          fixtures.conversationSessionSlug,
+        ),
+      };
+    }
+    return route;
+  });
+}
 
 function requireStudentCookies(): StoredCookie[] {
   if (studentCookies.length === 0) {
@@ -77,7 +97,10 @@ const PUBLIC_ID: RouteCase[] = [
 const STUDENT_EN: RouteCase[] = [
   { path: '/app', heading: `Welcome, ${STUDENT_NAME}` },
   { path: '/app/learning', heading: 'Learning Catalog' },
-  { path: '/app/learning/telephone-courtesy', heading: 'Telephone Courtesy' },
+  {
+    path: '/app/learning/telephone-courtesy',
+    heading: '[SYNTHETIC] Telephone Courtesy',
+  },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation',
     heading: 'Taking a Reservation by Phone',
@@ -92,7 +115,7 @@ const STUDENT_EN: RouteCase[] = [
   },
   { path: '/app/history', heading: 'Learning History' },
   {
-    path: `/app/history/${E2E_DEMO_SESSION_SLUGS.zero}`,
+    path: '/app/history/__student_session__',
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/app/settings', heading: 'Account Settings' },
@@ -103,7 +126,7 @@ const STUDENT_ID: RouteCase[] = [
   { path: '/app/learning?locale=id', heading: 'Katalog Pembelajaran' },
   {
     path: '/app/learning/telephone-courtesy?locale=id',
-    heading: 'Telephone Courtesy',
+    heading: '[SYNTHETIC] Telephone Courtesy',
   },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation?locale=id',
@@ -119,7 +142,7 @@ const STUDENT_ID: RouteCase[] = [
   },
   { path: '/app/history?locale=id', heading: 'Riwayat Pembelajaran' },
   {
-    path: `/app/history/${E2E_DEMO_SESSION_SLUGS.zero}?locale=id`,
+    path: '/app/history/__student_session__?locale=id',
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/app/settings?locale=id', heading: 'Pengaturan Akun' },
@@ -156,7 +179,10 @@ const LECTURER_EN: RouteCase[] = [
   { path: '/admin', heading: `Signed in as ${LECTURER_NAME}` },
   { path: '/admin/learning', heading: 'Learning Management' },
   { path: '/admin/learning/create', heading: 'Create Unit' },
-  { path: '/admin/learning/telephone-courtesy', heading: 'Telephone Courtesy' },
+  {
+    path: '/admin/learning/telephone-courtesy',
+    heading: '[SYNTHETIC] Telephone Courtesy',
+  },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create',
     heading: 'Create Scenario',
@@ -166,14 +192,11 @@ const LECTURER_EN: RouteCase[] = [
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/users', heading: 'User Management' },
-  {
-    path: `/admin/users/${E2E_DEMO_STUDENT.slug}`,
-    heading: E2E_DEMO_STUDENT.name,
-  },
+  { path: '/admin/users/usr-demo-student', heading: 'Alya Putri' },
   { path: '/admin/results', heading: 'Learning Results' },
   {
-    path: `/admin/results/${E2E_DEMO_SESSION_SLUGS.zero}`,
-    heading: 'Telephone Courtesy: Taking a Reservation by Phone',
+    path: '/admin/results/__fixture_conversation__',
+    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
   },
   { path: '/admin/settings', heading: 'Account Settings' },
 ];
@@ -184,7 +207,7 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/learning/create?locale=id', heading: 'Buat Unit' },
   {
     path: '/admin/learning/telephone-courtesy?locale=id',
-    heading: 'Telephone Courtesy',
+    heading: '[SYNTHETIC] Telephone Courtesy',
   },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create?locale=id',
@@ -195,14 +218,11 @@ const LECTURER_ID: RouteCase[] = [
     heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/users?locale=id', heading: 'Pengelolaan Pengguna' },
-  {
-    path: `/admin/users/${E2E_DEMO_STUDENT.slug}?locale=id`,
-    heading: E2E_DEMO_STUDENT.name,
-  },
+  { path: '/admin/users/usr-demo-student?locale=id', heading: 'Alya Putri' },
   { path: '/admin/results?locale=id', heading: 'Hasil Pembelajaran' },
   {
-    path: `/admin/results/${E2E_DEMO_SESSION_SLUGS.zero}?locale=id`,
-    heading: 'Telephone Courtesy: Taking a Reservation by Phone',
+    path: '/admin/results/__fixture_conversation__?locale=id',
+    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
   },
   { path: '/admin/settings?locale=id', heading: 'Pengaturan Akun' },
 ];
@@ -299,20 +319,20 @@ test.describe.serial('26 sitemap route types', () => {
     const email = uniqueStudentEmail();
     studentEmail = email;
     await registerStudent(page, STUDENT_NAME, email);
-    studentDemoSlugs = await seedDemoSessionsForStudent(email);
     studentCookies = (await page.context().storageState()).cookies;
-    const routesEn = STUDENT_EN.map((route) =>
-      route.path === `/app/history/${E2E_DEMO_SESSION_SLUGS.zero}`
-        ? { ...route, path: `/app/history/${studentDemoSlugs!.zero}` }
-        : route,
+    studentSessionSlug = await createPracticeSession(
+      page,
+      'conversation',
+      `route-matrix-student-en-${Date.now()}`,
     );
-    for (const route of routesEn) {
+    const routes = expandRoutes(STUDENT_EN);
+    for (const route of routes) {
       observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
       await assertNoHorizontalOverflow(page);
     }
     assertDistinctTitles(
       observedEnTitles,
-      PUBLIC_EN.length + routesEn.length,
+      PUBLIC_EN.length + routes.length,
       'public + student EN',
     );
   });
@@ -321,11 +341,7 @@ test.describe.serial('26 sitemap route types', () => {
     page,
   }) => {
     await page.context().addCookies(requireStudentCookies());
-    const routesId = STUDENT_ID.map((route) =>
-      route.path === `/app/history/${E2E_DEMO_SESSION_SLUGS.zero}?locale=id`
-        ? { ...route, path: `/app/history/${studentDemoSlugs!.zero}?locale=id` }
-        : route,
-    );
+    const routesId = expandRoutes(STUDENT_ID);
     for (const route of routesId) {
       observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
     }
@@ -335,12 +351,7 @@ test.describe.serial('26 sitemap route types', () => {
       'public + student ID',
     );
     await page.setViewportSize({ width: 390, height: 844 });
-    const routesEn = STUDENT_EN.map((route) =>
-      route.path === `/app/history/${E2E_DEMO_SESSION_SLUGS.zero}`
-        ? { ...route, path: `/app/history/${studentDemoSlugs!.zero}` }
-        : route,
-    );
-    for (const route of routesEn) {
+    for (const route of expandRoutes(STUDENT_EN)) {
       const response = await page.goto(route.path);
       expect(response?.status(), `status for ${route.path}`).toBe(200);
       await assertPageStructure(page, route.heading);
@@ -360,10 +371,15 @@ test.describe.serial('26 sitemap route types', () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/);
     lecturerCookies = (await page.context().storageState()).cookies;
     await resolveLecturerTargetUser(page);
-    const routesEn = LECTURER_EN.map((route) =>
-      route.path === `/admin/users/${E2E_DEMO_STUDENT.slug}`
-        ? { path: lecturerUserRoutePathEn, heading: lecturerUserRouteHeading }
-        : route,
+    const routesEn = expandRoutes(
+      LECTURER_EN.map((route) =>
+        route.path === '/admin/users/usr-demo-student'
+          ? {
+              path: lecturerUserRoutePathEn,
+              heading: lecturerUserRouteHeading,
+            }
+          : route,
+      ),
     );
     for (const route of routesEn) {
       observedEnTitles.set(route.path, await visitRoute(page, route, 'en'));
@@ -380,10 +396,15 @@ test.describe.serial('26 sitemap route types', () => {
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
-    const routesId = LECTURER_ID.map((route) =>
-      route.path === `/admin/users/${E2E_DEMO_STUDENT.slug}?locale=id`
-        ? { path: lecturerUserRoutePathId, heading: lecturerUserRouteHeading }
-        : route,
+    const routesId = expandRoutes(
+      LECTURER_ID.map((route) =>
+        route.path === '/admin/users/usr-demo-student?locale=id'
+          ? {
+              path: lecturerUserRoutePathId,
+              heading: lecturerUserRouteHeading,
+            }
+          : route,
+      ),
     );
     for (const route of routesId) {
       observedIdTitles.set(route.path, await visitRoute(page, route, 'id'));
@@ -394,12 +415,17 @@ test.describe.serial('26 sitemap route types', () => {
       'all 26 ID routes',
     );
     await page.setViewportSize({ width: 390, height: 844 });
-    const routesEn = LECTURER_EN.map((route) =>
-      route.path === `/admin/users/${E2E_DEMO_STUDENT.slug}`
-        ? { path: lecturerUserRoutePathEn, heading: lecturerUserRouteHeading }
-        : route,
+    const routesEnMobile = expandRoutes(
+      LECTURER_EN.map((route) =>
+        route.path === '/admin/users/usr-demo-student'
+          ? {
+              path: lecturerUserRoutePathEn,
+              heading: lecturerUserRouteHeading,
+            }
+          : route,
+      ),
     );
-    for (const route of routesEn) {
+    for (const route of routesEnMobile) {
       const response = await page.goto(route.path);
       expect(response?.status(), `status for ${route.path}`).toBe(200);
       await assertPageStructure(page, route.heading);

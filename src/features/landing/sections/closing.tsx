@@ -11,12 +11,14 @@ export function ClosingSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
   isPaused,
   reducedMotion,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
   isPaused: boolean;
   reducedMotion: boolean;
 }) {
@@ -35,7 +37,7 @@ export function ClosingSection({
     >
       <div className="landing-wrap relative z-10">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
-          <div>
+          <div data-reveal>
             <h2
               id="scene-closing-title"
               className="landing-display landing-closing__title mt-5"
@@ -44,18 +46,27 @@ export function ClosingSection({
             </h2>
             <p className="landing-lead mt-6">{copy.closing.lead}</p>
             <div className="landing-closing__actions">
-              <MagneticLink href={registerHref}>
-                {copy.closing.primaryCta}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="text-[var(--night-ink)]"
-              >
-                <Link href={loginHref}>{copy.closing.secondaryCta}</Link>
-              </Button>
+              {dashboardHref ? (
+                <MagneticLink href={dashboardHref}>
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <>
+                  <MagneticLink href={registerHref}>
+                    {copy.closing.primaryCta}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </MagneticLink>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                    className="text-[var(--night-ink)]"
+                  >
+                    <Link href={loginHref}>{copy.closing.secondaryCta}</Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
@@ -72,9 +83,17 @@ export function ClosingSection({
           </div>
         </div>
 
-        <div className="landing-closing__facts">
+        <div
+          className="landing-closing__facts"
+          data-reveal-group
+          data-reveal-stagger="0.12"
+        >
           {facts.map((fact) => (
-            <div key={fact.title} className="landing-closing__fact">
+            <div
+              key={fact.title}
+              className="landing-closing__fact"
+              data-reveal-item
+            >
               <h3>{fact.title}</h3>
               <p>{fact.body}</p>
             </div>

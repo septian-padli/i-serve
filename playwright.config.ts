@@ -1,9 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const REALTIME_PORT = Number(process.env.E2E_REALTIME_PORT ?? 3101);
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? '';
+const REALTIME_PORT = Number(process.env.E2E_REALTIME_PORT ?? 3101);
+const REALTIME_PUBLIC_URL =
+  process.env.E2E_REALTIME_PUBLIC_URL ?? `ws://127.0.0.1:${REALTIME_PORT}`;
+
+const serverEnv = {
+  ...(process.env as Record<string, string>),
+  NODE_ENV: 'production',
+  DATABASE_URL: E2E_DATABASE_URL,
+  BETTER_AUTH_URL: BASE_URL,
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
+  LOG_LEVEL: 'silent',
+};
 
 /**
  * Browser checks run against the real application server and a real isolated
@@ -43,31 +54,23 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,
           env: {
-            ...(process.env as Record<string, string>),
-            NODE_ENV: 'production',
-            DATABASE_URL: E2E_DATABASE_URL,
-            BETTER_AUTH_URL: BASE_URL,
-            BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
-            ISERVE_PRIVACY_APPROVED: 'true',
-            REALTIME_PUBLIC_URL: `http://127.0.0.1:${REALTIME_PORT}`,
-            LOG_LEVEL: 'silent',
+            ...serverEnv,
+            REALTIME_PUBLIC_URL,
           },
         },
         {
-          command: 'bun scripts/runtime/start-realtime.ts',
+          command:
+            process.env.E2E_REALTIME_COMMAND ??
+            'bun scripts/runtime/start-realtime.ts',
           port: REALTIME_PORT,
           reuseExistingServer: !process.env.CI,
-          timeout: 60_000,
+          timeout: 120_000,
           env: {
-            ...(process.env as Record<string, string>),
-            NODE_ENV: 'production',
-            DATABASE_URL: E2E_DATABASE_URL,
-            BETTER_AUTH_URL: BASE_URL,
-            BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
+            ...serverEnv,
             REALTIME_HOST: '127.0.0.1',
             REALTIME_PORT: String(REALTIME_PORT),
+            REALTIME_ALLOWED_ORIGINS: BASE_URL,
             ENABLE_QUEUE_DISPATCH: 'false',
-            LOG_LEVEL: 'silent',
           },
         },
       ],

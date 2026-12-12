@@ -3,6 +3,7 @@
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import Link from 'next/link';
+import { Settings2 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -10,6 +11,7 @@ import { localeHref } from '@/features/application/locale';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   DataTable,
+  RowActionLink,
   SectionCard,
   SectionHeader,
   StatusBadge,
@@ -231,13 +233,12 @@ export function LecturerDashboard({
               header: copy.lecturer.columns.action,
               align: 'right' as const,
               cell: (row: SyntheticLecturerStudentStat) => (
-                <Button asChild variant="outline" size="sm">
-                  <Link
+                <div className="flex justify-end">
+                  <RowActionLink
                     href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
-                  >
-                    {copy.lecturer.inspectUserAction}
-                  </Link>
-                </Button>
+                    label={copy.lecturer.inspectUserAction}
+                  />
+                </div>
               ),
             },
           ]
@@ -295,11 +296,13 @@ export function LecturerDashboard({
               header: copy.lecturer.columns.action,
               align: 'right' as const,
               cell: (row: SyntheticLecturerUnitStat) => (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={localeHref(row.href, locale)}>
-                    {copy.lecturer.manageUnitAction}
-                  </Link>
-                </Button>
+                <div className="flex justify-end">
+                  <RowActionLink
+                    href={localeHref(row.href, locale)}
+                    label={copy.lecturer.manageUnitAction}
+                    icon={<Settings2 aria-hidden="true" />}
+                  />
+                </div>
               ),
             },
           ]

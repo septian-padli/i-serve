@@ -7,20 +7,23 @@ import {
   ChevronUp,
   Copy,
   GripVertical,
+  Minimize2,
+  Pencil,
   Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
-import type {
-  LocalizedBannerText,
-  StudentBannerDraft,
-  StudentBannerRoute,
-  StudentBannerTone,
+import {
+  normalizeBannerCustomHref,
+  type LocalizedBannerText,
+  type StudentBannerDraft,
+  type StudentBannerRoute,
+  type StudentBannerTone,
 } from '@/features/dashboard/types';
 import { Tabs } from '@/components/patterns';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +36,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Heading, Text } from '@/components/ui/typography';
 import type { BannerManagementCopy } from './banner-copy';
 import { BannerImageField } from './banner-image-field';
 
@@ -175,8 +179,12 @@ export function BannerRepeaterItem({
     const prefix = `${fieldBaseId}-${targetLocale}`;
 
     return (
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id={`${prefix}-badge`} label={copy.item.badgeFieldLabel}>
+      <div className="grid gap-4 sm:grid-cols-12">
+        <FormField
+          id={`${prefix}-badge`}
+          label={copy.item.badgeFieldLabel}
+          className="sm:col-span-4"
+        >
           {(fieldProps) => (
             <Input
               {...fieldProps}
@@ -193,7 +201,11 @@ export function BannerRepeaterItem({
           )}
         </FormField>
 
-        <FormField id={`${prefix}-title`} label={copy.item.titleFieldLabel}>
+        <FormField
+          id={`${prefix}-title`}
+          label={copy.item.titleFieldLabel}
+          className="sm:col-span-8"
+        >
           {(fieldProps) => (
             <Input
               {...fieldProps}
@@ -209,7 +221,7 @@ export function BannerRepeaterItem({
         <FormField
           id={`${prefix}-description`}
           label={copy.item.descriptionFieldLabel}
-          className="sm:col-span-2"
+          className="sm:col-span-12"
         >
           {(fieldProps) => (
             <Textarea
@@ -221,50 +233,6 @@ export function BannerRepeaterItem({
                 updateLocalizedField(
                   targetLocale,
                   'description',
-                  event.target.value,
-                )
-              }
-            />
-          )}
-        </FormField>
-
-        {draft.actionEnabled ? (
-          <FormField
-            id={`${prefix}-action-label`}
-            label={copy.item.actionLabelField}
-          >
-            {(fieldProps) => (
-              <Input
-                {...fieldProps}
-                value={localized.actionLabel}
-                placeholder={copy.item.actionLabelPlaceholder}
-                onChange={(event) =>
-                  updateLocalizedField(
-                    targetLocale,
-                    'actionLabel',
-                    event.target.value,
-                  )
-                }
-              />
-            )}
-          </FormField>
-        ) : null}
-
-        <FormField
-          id={`${prefix}-alt`}
-          label={copy.item.altTextFieldLabel}
-          description={copy.item.altTextDescription}
-          className={draft.actionEnabled ? undefined : 'sm:col-span-2'}
-        >
-          {(fieldProps) => (
-            <Input
-              {...fieldProps}
-              value={localized.imageAlt}
-              placeholder={copy.item.altTextPlaceholder}
-              onChange={(event) =>
-                updateLocalizedField(
-                  targetLocale,
-                  'imageAlt',
                   event.target.value,
                 )
               }
@@ -315,7 +283,8 @@ export function BannerRepeaterItem({
                 size="sm"
                 className="hidden sm:inline-flex"
               >
-                {draft.locales[locale].badgeLabel || copy.tones[draft.tone]}
+                {draft.locales[locale].badgeLabel.trim() ||
+                  copy.tones[draft.tone]}
               </Badge>
             )}
 
@@ -361,22 +330,28 @@ export function BannerRepeaterItem({
               onClick={onRemove}
               icon={<Trash2 className="size-4" aria-hidden="true" />}
             />
-            <Button
-              type="button"
-              variant="outline"
+            <IconButton
+              label={expanded ? copy.item.collapseLabel : copy.item.expandLabel}
+              title={expanded ? copy.item.collapseLabel : copy.item.expandLabel}
+              variant={expanded ? 'subtle' : 'outline'}
               size="sm"
               aria-expanded={expanded}
               onClick={onToggleExpand}
-            >
-              {expanded ? copy.item.collapseLabel : copy.item.expandLabel}
-            </Button>
+              icon={
+                expanded ? (
+                  <Minimize2 className="size-4" aria-hidden="true" />
+                ) : (
+                  <Pencil className="size-4" aria-hidden="true" />
+                )
+              }
+            />
           </div>
         </div>
       </CardHeader>
 
       {expanded ? (
-        <CardContent className="space-y-6 border-t border-border pt-5">
-          <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-muted/25 p-4 md:grid-cols-2">
+        <CardContent className="space-y-5 border-t border-border pt-5">
+          <div className="grid gap-4 rounded-[var(--radius-md)] border border-border bg-muted/20 p-4 md:grid-cols-2 md:items-start">
             <Switch
               id={`${fieldBaseId}-active`}
               checked={draft.isActive}
@@ -385,16 +360,7 @@ export function BannerRepeaterItem({
               }
               label={copy.item.activeToggleLabel}
               description={copy.item.activeToggleDescription}
-            />
-
-            <Switch
-              id={`${fieldBaseId}-cta`}
-              checked={draft.actionEnabled}
-              onCheckedChange={(checked) =>
-                onChange({ ...draft, actionEnabled: checked })
-              }
-              label={copy.item.actionToggleLabel}
-              description={copy.item.actionToggleDescription}
+              className="md:pt-1"
             />
 
             <FormField
@@ -425,65 +391,247 @@ export function BannerRepeaterItem({
                 </Select>
               )}
             </FormField>
+          </div>
+
+          <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-card p-4">
+            <Tabs
+              ariaLabel={copy.item.contentTabsLabel}
+              header={
+                <div className="space-y-0.5">
+                  <Heading as="h4" role="card">
+                    {copy.item.textSectionTitle}
+                  </Heading>
+                  <Text role="caption">{copy.item.textSectionDescription}</Text>
+                </div>
+              }
+              value={contentLocale}
+              onValueChange={(nextValue) =>
+                setContentLocale(nextValue as UiLocale)
+              }
+              items={[
+                {
+                  id: 'en',
+                  label: copy.item.localeTabEn,
+                  content: renderLocaleFields('en'),
+                },
+                {
+                  id: 'id',
+                  label: copy.item.localeTabId,
+                  content: renderLocaleFields('id'),
+                },
+              ]}
+            />
+          </div>
+
+          <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-muted/20 p-4">
+            <Switch
+              id={`${fieldBaseId}-cta`}
+              checked={draft.actionEnabled}
+              onCheckedChange={(checked) =>
+                onChange({ ...draft, actionEnabled: checked })
+              }
+              label={copy.item.actionToggleLabel}
+              description={copy.item.actionToggleDescription}
+            />
 
             {draft.actionEnabled ? (
-              <FormField
-                id={`${fieldBaseId}-route`}
-                label={copy.item.actionRouteLabel}
-              >
-                {(fieldProps) => (
-                  <Select
-                    value={draft.actionRoute}
-                    onValueChange={(value) =>
-                      onChange({
-                        ...draft,
-                        actionRoute: value as StudentBannerRoute,
-                      })
-                    }
+              <div className="space-y-4 border-t border-border pt-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField
+                    id={`${fieldBaseId}-action-label-en`}
+                    label={copy.item.actionLabelEnField}
                   >
-                    <SelectTrigger id={fieldProps.id}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ROUTE_OPTIONS.map((route) => (
-                        <SelectItem key={route} value={route}>
-                          {copy.routes[route]}
+                    {(fieldProps) => (
+                      <Input
+                        {...fieldProps}
+                        value={draft.locales.en.actionLabel}
+                        placeholder={copy.item.actionLabelPlaceholderEn}
+                        onChange={(event) =>
+                          updateLocalizedField(
+                            'en',
+                            'actionLabel',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField
+                    id={`${fieldBaseId}-action-label-id`}
+                    label={copy.item.actionLabelIdField}
+                  >
+                    {(fieldProps) => (
+                      <Input
+                        {...fieldProps}
+                        value={draft.locales.id.actionLabel}
+                        placeholder={copy.item.actionLabelPlaceholderId}
+                        onChange={(event) =>
+                          updateLocalizedField(
+                            'id',
+                            'actionLabel',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+                </div>
+
+                <FormField
+                  id={`${fieldBaseId}-route`}
+                  label={copy.item.actionRouteLabel}
+                >
+                  {(fieldProps) => (
+                    <Select
+                      value={
+                        draft.actionKind === 'custom'
+                          ? 'custom'
+                          : draft.actionRoute
+                      }
+                      onValueChange={(value) => {
+                        if (value === 'custom') {
+                          onChange({
+                            ...draft,
+                            actionKind: 'custom',
+                            actionCustomHref: draft.actionCustomHref ?? '',
+                            actionOpenInNewTab:
+                              draft.actionOpenInNewTab ?? true,
+                          });
+                          return;
+                        }
+                        onChange({
+                          ...draft,
+                          actionKind: 'route',
+                          actionRoute: value as StudentBannerRoute,
+                        });
+                      }}
+                    >
+                      <SelectTrigger
+                        id={fieldProps.id}
+                        aria-describedby={fieldProps['aria-describedby']}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROUTE_OPTIONS.map((route) => (
+                          <SelectItem key={route} value={route}>
+                            {copy.routes[route]}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="custom">
+                          {copy.item.actionCustomOption}
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FormField>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </FormField>
+
+                {draft.actionKind === 'custom' ? (
+                  <div className="space-y-3">
+                    <FormField
+                      id={`${fieldBaseId}-custom-href`}
+                      label={copy.item.actionCustomHrefLabel}
+                      description={copy.item.actionCustomHrefHint}
+                      error={
+                        (draft.actionCustomHref ?? '').trim().length > 0 &&
+                        !normalizeBannerCustomHref(draft.actionCustomHref)
+                          ? copy.item.actionCustomHrefError
+                          : null
+                      }
+                    >
+                      {(fieldProps) => (
+                        <Input
+                          {...fieldProps}
+                          value={draft.actionCustomHref ?? ''}
+                          placeholder={copy.item.actionCustomHrefPlaceholder}
+                          onChange={(event) =>
+                            onChange({
+                              ...draft,
+                              actionCustomHref: event.target.value,
+                            })
+                          }
+                        />
+                      )}
+                    </FormField>
+                    <Checkbox
+                      id={`${fieldBaseId}-open-new-tab`}
+                      checked={Boolean(draft.actionOpenInNewTab)}
+                      onChange={(event) =>
+                        onChange({
+                          ...draft,
+                          actionOpenInNewTab: event.target.checked,
+                        })
+                      }
+                      label={copy.item.actionOpenInNewTabLabel}
+                    />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </div>
 
-          <BannerImageField
-            id={`${fieldBaseId}-image`}
-            image={draft.image}
-            copy={copy.imageField}
-            closeLabel={closeLabel}
-            onChange={(nextImage) => onChange({ ...draft, image: nextImage })}
-          />
+          <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-card p-4">
+            <BannerImageField
+              id={`${fieldBaseId}-image`}
+              image={draft.image}
+              copy={copy.imageField}
+              closeLabel={closeLabel}
+              onChange={(nextImage) => onChange({ ...draft, image: nextImage })}
+            />
 
-          <Tabs
-            ariaLabel={copy.item.contentTabsLabel}
-            value={contentLocale}
-            onValueChange={(nextValue) =>
-              setContentLocale(nextValue as UiLocale)
-            }
-            items={[
-              {
-                id: 'en',
-                label: copy.item.localeTabEn,
-                content: renderLocaleFields('en'),
-              },
-              {
-                id: 'id',
-                label: copy.item.localeTabId,
-                content: renderLocaleFields('id'),
-              },
-            ]}
-          />
+            {draft.image ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">
+                    {copy.item.altTextSectionLabel}
+                  </p>
+                  <Text role="caption">{copy.item.altTextDescription}</Text>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField
+                    id={`${fieldBaseId}-alt-en`}
+                    label={copy.item.altTextEnLabel}
+                  >
+                    {(fieldProps) => (
+                      <Input
+                        {...fieldProps}
+                        value={draft.locales.en.imageAlt}
+                        placeholder={copy.item.altTextPlaceholderEn}
+                        onChange={(event) =>
+                          updateLocalizedField(
+                            'en',
+                            'imageAlt',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField
+                    id={`${fieldBaseId}-alt-id`}
+                    label={copy.item.altTextIdLabel}
+                  >
+                    {(fieldProps) => (
+                      <Input
+                        {...fieldProps}
+                        value={draft.locales.id.imageAlt}
+                        placeholder={copy.item.altTextPlaceholderId}
+                        onChange={(event) =>
+                          updateLocalizedField(
+                            'id',
+                            'imageAlt',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </CardContent>
       ) : null}
     </Card>

@@ -1,0 +1,383 @@
+import { createHash } from 'node:crypto';
+import type { SQL } from 'bun';
+
+type Db = SQL;
+
+type ActivityType = 'conversation' | 'activity' | 'vocab_focus';
+
+interface PracticeSeedTarget {
+  unitSlug: string;
+  scenarioSlug: string;
+  scenarioId: string;
+}
+
+const CONVERSATION_QUESTIONS = [
+  'Could I book a table for four at seven this evening?',
+  'Is there a vegetarian option on the menu?',
+  'Could we have a table by the window?',
+  'Do you have a high chair for a toddler?',
+  'What time does the kitchen close tonight?',
+];
+
+const VOCAB_REFERENCES = [
+  { text: 'Today’s chef special', kind: 'phrase' as const },
+  { text: 'Contains dairy and gluten', kind: 'phrase' as const },
+  { text: 'Vegetarian option available', kind: 'phrase' as const },
+];
+
+function digest(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+async function ensureSyntheticRubric(
+  db: Db,
+  activityType: ActivityType,
+): Promise<string> {
+  const rubricKey = `e2e-synthetic-${activityType}-rubric`;
+  const existing = await db`
+    SELECT id, sealed_at
+      FROM app.rubric_versions
+     WHERE activity_type = ${activityType}
+       AND rubric_key = ${rubricKey}
+       AND version_no = 1
+     LIMIT 1
+  `;
+  if (existing.length > 0) {
+    if (!existing[0]!.sealed_at) {
+      await db`
+        UPDATE app.rubric_versions
+           SET sealed_at = now()
+         WHERE id = ${existing[0]!.id}
+      `;
+    }
+    return existing[0]!.id as string;
+  }
+
+  const [rubric] = await db`
+    INSERT INTO app.rubric_versions
+      (activity_type, rubric_key, version_no, label, source_reference, sealed_at)
+    VALUES (
+      ${activityType},
+      ${rubricKey},
+      1,
+      ${`[SYNTHETIC] E2E ${activityType} rubric`},
+      'synthetic-e2e-default',
+      now()
+    )
+    RETURNING id
+  `;
+  return rubric!.id as string;
+}
+
+async function ensureSyntheticAiBundle(
+  db: Db,
+  activityType: ActivityType,
+): Promise<string> {
+  const rubricId = await ensureSyntheticRubric(db, activityType);
+  const configurationKey = `e2e-synthetic-${activityType}-ai`;
+  const existing = await db`
+    SELECT id
+      FROM app.ai_configuration_versions
+     WHERE activity_type = ${activityType}
+       AND configuration_key = ${configurationKey}
+       AND version_no = 1
+     LIMIT 1
+  `;
+  if (existing.length > 0) {
+    return existing[0]!.id as string;
+  }
+
+  const [bundle] = await db`
+    INSERT INTO app.ai_configuration_versions
+      (activity_type, configuration_key, version_no, rubric_version_id,
+       capabilities, config_digest, sealed_at)
+    VALUES (
+      ${activityType},
+      ${configurationKey},
+      1,
+      ${rubricId},
+      ${{ schemaVersion: 1, synthetic: true }}::jsonb,
+      ${digest(`e2e-ai-${activityType}`)},
+      now()
+    )
+    RETURNING id
+  `;
+  return bundle!.id as string;
+}
+
+async function ensureActivityConfiguration(
+  db: Db,
+  scenarioId: string,
+  activityType: ActivityType,
+): Promise<{ configurationId: string } | null> {
+  const existing = await db`
+    SELECT id, published_version_id
+      FROM app.activity_configurations
+     WHERE scenario_id = ${scenarioId}
+       AND activity_type = ${activityType}
+     LIMIT 1
+  `;
+  if (existing.length > 0 && existing[0]!.published_version_id) {
+    return null;
+  }
+  if (existing.length > 0) {
+    return { configurationId: existing[0]!.id as string };
+  }
+
+  const [configuration] = await db`
+    INSERT INTO app.activity_configurations (scenario_id, activity_type)
+    VALUES (${scenarioId}, ${activityType})
+    RETURNING id
+  `;
+  return { configurationId: configuration!.id as string };
+}
+
+async function publishConfiguration(
+  db: Db,
+  configurationId: string,
+  versionId: string,
+): Promise<void> {
+  await db`
+    UPDATE app.activity_configuration_versions
+       SET sealed_at = now()
+     WHERE id = ${versionId}
+  `;
+  await db`
+    UPDATE app.activity_configurations
+       SET enabled = true,
+           published_version_id = ${versionId}
+     WHERE id = ${configurationId}
+  `;
+}
+
+async function seedConversation(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configuration = await ensureActivityConfiguration(
+    db,
+    target.scenarioId,
+    'conversation',
+  );
+  if (!configuration) return;
+
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'conversation',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configuration.configurationId},
+      1,
+      'conversation',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+
+  await db`
+    INSERT INTO app.conversation_configurations
+      (configuration_version_id, initiator, guest_profile, student_role,
+       meaning, reference_dialogues, rules, simulation_facts,
+       simulation_events, adaptive_prompts, objective_rules)
+    VALUES (
+      ${version!.id},
+      'ai',
+      ${{
+        name: 'Synthetic Guest',
+        personality: ['polite'],
+        preferences: ['window table'],
+        requirements: ['vegetarian'],
+        brief: null,
+      }}::jsonb,
+      'Host / Receptionist',
+      'Handle an incoming reservation call and confirm the booking details.',
+      ${[
+        {
+          speaker: 'guest',
+          text: 'Hello, I would like to reserve a table for four this evening.',
+        },
+      ]}::jsonb,
+      ${[{ key: 'be-polite', text: 'Greet and confirm politely.' }]}::jsonb,
+      ${{ tableAvailable: true }}::jsonb,
+      ${[]}::jsonb,
+      ${[]}::jsonb,
+      ${[
+        {
+          objectiveKey: 'capture-details',
+          rule: 'Capture party size, time, and guest name.',
+          required: true,
+        },
+      ]}::jsonb
+    )
+  `;
+
+  await publishConfiguration(db, configuration.configurationId, version!.id);
+}
+
+async function seedActivity(db: Db, target: PracticeSeedTarget): Promise<void> {
+  const configuration = await ensureActivityConfiguration(
+    db,
+    target.scenarioId,
+    'activity',
+  );
+  if (!configuration) return;
+
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'activity',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configuration.configurationId},
+      1,
+      'activity',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+
+  await db`
+    INSERT INTO app.spoken_activity_configurations
+      (configuration_version_id, replay_limit, show_question_text,
+       max_answer_submissions)
+    VALUES (${version!.id}, 2, false, 3)
+  `;
+
+  const [lecturer] = await db`
+    SELECT id
+      FROM app.user_profiles
+     WHERE role = 'lecturer'
+     ORDER BY created_at
+     LIMIT 1
+  `;
+  if (!lecturer) {
+    throw new Error('E2E activity audio needs a bootstrap Lecturer profile');
+  }
+
+  for (const [index, questionText] of CONVERSATION_QUESTIONS.entries()) {
+    const position = index + 1;
+    const objectKey = `e2e/activity/${target.unitSlug}/${target.scenarioSlug}/q${position}.mp3`;
+    const contentDigest = digest(objectKey);
+    const [asset] = await db`
+      INSERT INTO app.learning_assets
+        (object_key, kind, content_type, byte_size, sha256, state,
+         verified_at, source_digest, ai_configuration_version_id,
+         generation_metadata, reviewed_at, reviewed_by)
+      VALUES (
+        ${objectKey},
+        'activity_question_audio',
+        'audio/mpeg',
+        1,
+        ${contentDigest},
+        'ready',
+        now(),
+        ${contentDigest},
+        ${aiConfigurationVersionId},
+        ${{ provider: 'synthetic-e2e' }}::jsonb,
+        now(),
+        ${lecturer.id}
+      )
+      RETURNING id
+    `;
+
+    await db`
+      INSERT INTO app.activity_questions
+        (configuration_version_id, question_text, reference_answer,
+         expected_points, eligible, position, audio_asset_id)
+      VALUES (
+        ${version!.id},
+        ${questionText},
+        ${'Synthetic reference answer.'},
+        ${[]}::jsonb,
+        true,
+        ${position},
+        ${asset!.id}
+      )
+    `;
+  }
+
+  await publishConfiguration(db, configuration.configurationId, version!.id);
+}
+
+async function seedVocabFocus(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configuration = await ensureActivityConfiguration(
+    db,
+    target.scenarioId,
+    'vocab_focus',
+  );
+  if (!configuration) return;
+
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'vocab_focus',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configuration.configurationId},
+      1,
+      'vocab_focus',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+
+  await db`
+    INSERT INTO app.vocab_configurations
+      (configuration_version_id, item_count, reference_audio_enabled)
+    VALUES (${version!.id}, ${null}, false)
+  `;
+
+  for (const [index, reference] of VOCAB_REFERENCES.entries()) {
+    await db`
+      INSERT INTO app.vocab_references
+        (configuration_version_id, reference_text, text_kind, eligible, position)
+      VALUES (
+        ${version!.id},
+        ${reference.text},
+        ${reference.kind},
+        true,
+        ${index + 1}
+      )
+    `;
+  }
+
+  await publishConfiguration(db, configuration.configurationId, version!.id);
+}
+
+/**
+ * Seeds playable E2E activity configurations for the units created by
+ * `seedE2eLearningFixtures`. Scenario coverage is intentionally asymmetric so
+ * the honest-unavailable cases stay testable:
+ * - telephone-courtesy/reservation-call: conversation + activity
+ * - menu-talk/menu-explanation: vocab focus
+ */
+export async function seedE2ePracticeConfigurations(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  if (
+    target.unitSlug === 'telephone-courtesy' &&
+    target.scenarioSlug === 'reservation-call'
+  ) {
+    await seedConversation(db, target);
+    await seedActivity(db, target);
+    return;
+  }
+
+  if (
+    target.unitSlug === 'menu-talk' &&
+    target.scenarioSlug === 'menu-explanation'
+  ) {
+    await seedVocabFocus(db, target);
+  }
+}

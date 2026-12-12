@@ -65,7 +65,6 @@ export function ConversationPractice({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const routePath = `/app/learning/${unitSlug}/${scenarioSlug}/conversation`;
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
     initialUnit ?? null,
@@ -208,7 +207,6 @@ export function ConversationPractice({
       <PracticeFrame
         title={copy.common.activityNames.conversation}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -223,7 +221,6 @@ export function ConversationPractice({
       <PracticeFrame
         title={copy.common.activityNames.conversation}
         locale={locale}
-        localeHrefBuilder={(next) => localeHref(routePath, next)}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
@@ -245,7 +242,6 @@ export function ConversationPractice({
         hasPublishedUnit={Boolean(publicUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -261,7 +257,6 @@ export function ConversationPractice({
         hasPublishedUnit
         reason={copy.practice.unavailableActivity}
         locale={locale}
-        localePath={routePath}
       />
     );
   }
@@ -643,7 +638,6 @@ export function ConversationPractice({
       title={copy.common.activityNames.conversation}
       subtitle={publicUnit.title}
       locale={locale}
-      localeHrefBuilder={(next) => localeHref(routePath, next)}
       onExit={handleExit}
       confirmExit={isActive}
       layout="split"

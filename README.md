@@ -97,6 +97,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two
 | Lint / strict types | `bun run lint` / `bun run typecheck` |
 | Format changed files | `bunx prettier --write <paths>` |
 | Migrations / development content | `bun run db:migrate` / `bun run db:seed --dev` |
+| Reset local DB and reseed | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
 | Isolated database tests | `bun run db:test` |
 | Contract verify / regression | `bun run contracts:verify` / `bun run contracts:test` |
 | Auth regression | `bun run auth:test` |

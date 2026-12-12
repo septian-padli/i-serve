@@ -15,14 +15,12 @@ export function PracticeUnavailableState({
   hasPublishedUnit,
   reason,
   locale,
-  localePath,
 }: {
   title: string;
   unitSlug: string;
   hasPublishedUnit: boolean;
   reason: string;
   locale: UiLocale;
-  localePath: string;
 }) {
   const router = useRouter();
   const copy = getStudentUiCopy(locale);
@@ -38,7 +36,6 @@ export function PracticeUnavailableState({
     <PracticeFrame
       title={title}
       locale={locale}
-      localeHrefBuilder={(next) => localeHref(localePath, next)}
       onExit={() => router.push(backHref)}
       exitLabel={backLabel}
     >

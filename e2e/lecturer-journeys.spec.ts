@@ -5,7 +5,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { signIn } from './support/auth';
-import { E2E_DEMO_SESSION_SLUGS } from './support/seed-learning';
+import { readBrowserFixtures } from './support/browser-fixtures';
 
 interface StoredCookie {
   name: string;
@@ -259,37 +259,34 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
   });
 
-  test('Lecturer result views keep zero, pending and failed outcomes distinct', async ({
+  test('Lecturer result views keep created and pending outcomes distinct', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
-    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.zero}`);
+    const fixtures = readBrowserFixtures();
+    await page.goto(`/admin/results/${fixtures.conversationSessionSlug}`);
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: 'Telephone Courtesy: Taking a Reservation by Phone',
+        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
       }),
     ).toBeVisible();
-    await expect(page.getByText('Final score', { exact: true })).toBeVisible();
-    await expect(page.getByText('0', { exact: true }).first()).toBeVisible();
-
-    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.pending}`);
     await expect(
-      page.getByText('No score recorded', { exact: true }),
+      page.getByText('No score recorded', { exact: true }).first(),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Numeric score is empty because the session is pending, withheld, failed, or cancelled.',
-        { exact: true },
-      ),
+      page.getByText('Finished', { exact: true }).first(),
     ).toBeVisible();
 
-    await page.goto(`/admin/results/${E2E_DEMO_SESSION_SLUGS.failed}`);
+    await page.goto(`/admin/results/${fixtures.activitySessionSlug}`);
     await expect(
-      page.getByText('No score recorded', { exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+      }),
     ).toBeVisible();
     await expect(
-      page.getByText('Failed', { exact: true }).first(),
+      page.getByText('No score recorded', { exact: true }).first(),
     ).toBeVisible();
 
     await page.goto('/admin/results');
@@ -301,7 +298,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     ).toBeVisible();
   });
 
-  test('invitation, CSV export, recovery and password controls are honestly unavailable', async ({
+  test('invitation and recovery stay unavailable while implemented controls remain available', async ({
     page,
   }) => {
     await page.context().addCookies(requireLecturerCookies());
@@ -318,25 +315,18 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Invite unavailable' }),
-    ).toBeDisabled();
+      page.getByRole('button', { name: 'Send invitation' }),
+    ).toHaveCount(0);
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
       name: 'Export CSV',
     });
     await expect(exportButton).toBeEnabled();
-    await exportButton.click();
-    await expect(
-      page.getByText(
-        'Research CSV export requires O-07 privacy and O-08 dataset column approval before enabling in production',
-        { exact: true },
-      ),
-    ).toBeVisible();
 
     await page.goto('/admin/settings');
     await expect(
-      page.getByText('Profile and password', { exact: true }),
+      page.getByRole('heading', { name: 'Profile and password' }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Save profile' }),

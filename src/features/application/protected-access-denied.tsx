@@ -10,12 +10,8 @@ import type { Role } from '@/infrastructure/auth/guard';
 import { buttonVariants } from '@/components/ui/button';
 import { DocumentLanguage } from './document-language';
 import { localeHref, resolveLocale } from './locale';
+import { WORKSPACE_PATH } from './workspace';
 import { SkipLink } from '@/components/layout/skip-link';
-
-const WORKSPACE_PATH: Record<Role, string> = {
-  student: '/app',
-  lecturer: '/admin',
-};
 
 export function ProtectedAccessDenied({
   locale: fallbackLocale,

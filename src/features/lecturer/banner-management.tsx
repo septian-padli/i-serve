@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Plus, RotateCcw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
@@ -12,7 +12,6 @@ import { StudentBannerCarousel } from '@/features/dashboard/student-banner-carou
 import { getStudentDashboardCopy } from '@/features/dashboard/student-dashboard-copy';
 import type { StudentBannerDraft } from '@/features/dashboard/types';
 import {
-  DemoNotice,
   EmptyState,
   PageHeader,
   SectionCard,
@@ -127,12 +126,6 @@ export function BannerManagement() {
     });
   }, []);
 
-  const handleResetDefaults = React.useCallback(() => {
-    const initial = createInitialBannerDrafts();
-    setDrafts(initial);
-    setExpandedIds(initial[0] ? { [initial[0].id]: true } : {});
-  }, []);
-
   const toggleExpand = React.useCallback((id: string) => {
     setExpandedIds((prev) => ({
       ...prev,
@@ -157,29 +150,11 @@ export function BannerManagement() {
         ]}
         breadcrumbLabel={lecturerCopy.nav.workspaceNavLabel}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleResetDefaults}
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-              <span>{copy.resetDefaultAction}</span>
-            </Button>
-            <Button type="button" size="sm" onClick={handleAddBanner}>
-              <Plus className="size-4" aria-hidden="true" />
-              <span>{copy.addBannerAction}</span>
-            </Button>
-          </div>
+          <Button type="button" size="sm" onClick={handleAddBanner}>
+            <Plus className="size-4" aria-hidden="true" />
+            <span>{copy.addBannerAction}</span>
+          </Button>
         }
-      />
-
-      <DemoNotice
-        variant="synthetic"
-        locale={locale}
-        title={copy.uiOnlyNoticeTitle}
-        description={copy.uiOnlyNoticeBody}
       />
 
       <SectionCard
@@ -196,6 +171,7 @@ export function BannerManagement() {
                 key={targetLocale}
                 type="button"
                 size="sm"
+                aria-pressed={previewLocale === targetLocale}
                 variant={previewLocale === targetLocale ? 'default' : 'ghost'}
                 onClick={() => setPreviewLocaleOverride(targetLocale)}
                 className="h-8 rounded-full px-3 text-xs"

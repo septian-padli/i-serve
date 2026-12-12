@@ -10,10 +10,12 @@ export function HeroSection({
   copy,
   loginHref,
   registerHref,
+  dashboardHref = null,
 }: {
   copy: LandingCopy;
   loginHref: string;
   registerHref: string;
+  dashboardHref?: string | null;
 }) {
   return (
     <section
@@ -26,24 +28,35 @@ export function HeroSection({
       <div className="landing-wrap landing-wrap--wide">
         <div className="landing-hero__stage">
           <div className="landing-hero__art" data-parallax="26">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/images/hero-illustration.webp"
-              alt=""
-              aria-hidden="true"
-              className="h-auto w-full"
-              draggable={false}
-            />
+            <picture className="block">
+              <source
+                srcSet="/assets/images/hero-illustration.avif"
+                type="image/avif"
+              />
+              <img
+                src="/assets/images/hero-illustration.webp"
+                alt=""
+                aria-hidden="true"
+                width={721}
+                height={541}
+                fetchPriority="high"
+                className="h-auto w-full"
+                draggable={false}
+              />
+            </picture>
           </div>
 
-          <div className="landing-bubble landing-bubble--server">
+          <div
+            className="landing-bubble landing-bubble--server"
+            data-hero-accent
+          >
             <span className="landing-bubble__label">
               {copy.hero.serverLabel}
             </span>
             <span lang="en">{copy.hero.serverLine}</span>
           </div>
 
-          <div className="landing-hero__ticket">
+          <div className="landing-hero__ticket" data-hero-accent>
             <span className="font-semibold text-[var(--ink)]">
               {copy.hero.serviceTag}
             </span>
@@ -70,13 +83,22 @@ export function HeroSection({
             </p>
 
             <div className="landing-hero__actions" data-hero-reveal>
-              <MagneticLink href={registerHref}>
-                {copy.hero.primaryCta}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </MagneticLink>
-              <Button asChild variant="outline" size="lg">
-                <Link href={loginHref}>{copy.hero.secondaryCta}</Link>
-              </Button>
+              {dashboardHref ? (
+                <MagneticLink href={dashboardHref}>
+                  {copy.nav.dashboardCta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </MagneticLink>
+              ) : (
+                <>
+                  <MagneticLink href={registerHref}>
+                    {copy.hero.primaryCta}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </MagneticLink>
+                  <Button asChild variant="outline" size="lg">
+                    <Link href={loginHref}>{copy.hero.secondaryCta}</Link>
+                  </Button>
+                </>
+              )}
             </div>
 
             <div className="landing-hero__notes" data-hero-reveal>
@@ -93,7 +115,10 @@ export function HeroSection({
             href="#scene-enter"
             className="landing-nav-link gap-2 text-[var(--ink-soft)]"
           >
-            <ArrowDown aria-hidden="true" className="size-4" />
+            <ArrowDown
+              aria-hidden="true"
+              className="landing-hero__cue-icon size-4"
+            />
             {copy.hero.scrollCue}
           </a>
           <p className="text-[0.7rem] font-medium uppercase tracking-[0.16em] text-[var(--ink-muted)]">

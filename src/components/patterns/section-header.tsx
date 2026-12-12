@@ -16,7 +16,7 @@ export interface SectionHeaderProps {
 
 /**
  * Single heading anatomy for page sections and cards: optional eyebrow, title
- * with adjacent badge, description below, actions to the side.
+ * with description below, badge and actions aligned to the end of the row.
  */
 export function SectionHeader({
   id,
@@ -43,20 +43,15 @@ export function SectionHeader({
             {eyebrow}
           </Text>
         ) : null}
-        {title || badge ? (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            {title ? (
-              <Heading
-                id={id}
-                as={headingLevel}
-                role={headingLevel === 'h2' ? 'section' : 'subsection'}
-                className="text-balance"
-              >
-                {title}
-              </Heading>
-            ) : null}
-            {badge}
-          </div>
+        {title ? (
+          <Heading
+            id={id}
+            as={headingLevel}
+            role={headingLevel === 'h2' ? 'section' : 'subsection'}
+            className="text-balance"
+          >
+            {title}
+          </Heading>
         ) : null}
         {description ? (
           <Text role="supporting" className="max-w-prose">
@@ -64,8 +59,9 @@ export function SectionHeader({
           </Text>
         ) : null}
       </div>
-      {actions ? (
+      {badge || actions ? (
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+          {badge}
           {actions}
         </div>
       ) : null}
