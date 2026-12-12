@@ -254,13 +254,14 @@ async function replaceTranslations(
 
 async function normalizePositions(tx: Tx): Promise<void> {
   const rows = await tx
-    .select({ id: banners.id })
+    .select({ id: banners.id, position: banners.position })
     .from(banners)
     .orderBy(asc(banners.position), asc(banners.createdAt), asc(banners.id));
   for (const [index, row] of rows.entries()) {
+    if (row.position === index) continue;
     await tx
       .update(banners)
-      .set({ position: index })
+      .set({ position: index, updatedAt: new Date() })
       .where(eq(banners.id, row.id));
   }
 }

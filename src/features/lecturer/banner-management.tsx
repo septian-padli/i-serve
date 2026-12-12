@@ -313,22 +313,12 @@ export function BannerManagement() {
         throw new Error(copy.deleteErrorFallback);
       }
       await bannersClient.remove(deleteTargetId, etag);
-      setDrafts((prev) => prev.filter((item) => item.id !== deleteTargetId));
-      setBaselines((prev) => {
-        const next = { ...prev };
-        delete next[deleteTargetId];
-        return next;
-      });
-      setEtags((prev) => {
-        const next = { ...prev };
-        delete next[deleteTargetId];
-        return next;
-      });
-      setSavedOrder((prev) => prev.filter((item) => item !== deleteTargetId));
-      setExpandedIds((prev) => {
-        const next = { ...prev };
-        delete next[deleteTargetId];
-        return next;
+      // Deleting a banner compacts the positions of later banners, so refresh
+      // their authoritative ETags before the next save.
+      await refreshFromServer({
+        showLoading: false,
+        resetExpansion: false,
+        errorFallback: copy.deleteErrorFallback,
       });
     } catch (error) {
       setActionError(errorMessage(error, copy.deleteErrorFallback));
@@ -336,7 +326,13 @@ export function BannerManagement() {
       setBusy(null);
       setDeleteTargetId(null);
     }
-  }, [deleteTargetId, busy, etags, copy.deleteErrorFallback]);
+  }, [
+    deleteTargetId,
+    busy,
+    etags,
+    copy.deleteErrorFallback,
+    refreshFromServer,
+  ]);
 
   const handleSave = React.useCallback(() => {
     if (busy !== null || !hasUnsavedChanges) {
