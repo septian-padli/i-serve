@@ -36,6 +36,22 @@ export {
 } from './schemas';
 export { classifyAuthLinkToken, type AuthLinkTokenState } from './token-state';
 export { getAuthCopy, type AuthCopy } from './auth-copy';
+export {
+  CheckEmailPanel,
+  type CheckEmailPanelProps,
+} from './check-email-panel';
+export {
+  ResendVerificationControl,
+  type ResendVerificationControlProps,
+} from './resend-verification';
+export {
+  VerificationRequiredPanel,
+  type VerificationRequiredPanelProps,
+} from './verification-required-panel';
+export {
+  VerifyEmailPanel,
+  type VerifyEmailPanelProps,
+} from './verify-email-panel';
 export type {
   AuthCapabilityAvailability,
   AuthSubmitResult,

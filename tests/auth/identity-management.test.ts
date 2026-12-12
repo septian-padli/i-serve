@@ -11,6 +11,7 @@ import {
   type Profile,
 } from '../../src/contracts/dto';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
+import { markFixtureAccountVerified } from './support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -79,7 +80,15 @@ async function signUpStudent(email: string, name: string) {
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const { response: signInResponse, cookie } = await signInWithApi(
+    email,
+    initialPassword,
+  );
+  expect(signInResponse.status).toBe(200);
+  return cookie;
 }
 
 async function callMeGet(cookie: string) {
@@ -203,7 +212,7 @@ beforeAll(async () => {
   const cookieB = await signUpStudent(studentBEmail, 'Beta 50% Student');
   const meB = await callMeGet(cookieB);
   studentBProfile = profileSchema.parse(await meB.json());
-});
+}, 30_000);
 
 afterAll(async () => {
   try {

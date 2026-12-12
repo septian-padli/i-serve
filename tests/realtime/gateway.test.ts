@@ -20,6 +20,7 @@ import { CONVERSATION_WS_SUBPROTOCOL } from '../../src/realtime/upgrade-auth';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -67,7 +68,16 @@ async function signUpStudent(email: string, name: string) {
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const signInResponse = await auth.getAuth().api.signInEmail({
+    body: { email, password },
+    headers: new Headers({ origin: BASE_URL }),
+    asResponse: true,
+  });
+  expect(signInResponse.status).toBe(200);
+  return cookieHeader(signInResponse);
 }
 
 async function createSessionAndTicket(
@@ -345,7 +355,7 @@ beforeAll(async () => {
     WHERE u.email = ${e1}
   `;
   student1ProfileId = p1.id;
-});
+}, 30_000);
 
 afterAll(async () => {
   await authDb.closeAuthDatabase();

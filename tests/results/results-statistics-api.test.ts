@@ -18,6 +18,7 @@ import {
 } from '../activity/helpers/sealed-activity-fixture';
 import type { SealedConversationFixture } from '../conversation/helpers/sealed-fixture';
 import { createSealedUnit } from '../database/helpers';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -84,12 +85,23 @@ async function signUp(email: string, name: string) {
     }),
   );
   expect(response.status).toBe(200);
+  expect(cookieHeader(response)).toBe('');
   const body = (await response.json()) as { user: { id: string } };
   const [profile] = await sql<{ id: string; slug: string }[]>`
     SELECT id, slug FROM app.user_profiles WHERE auth_user_id = ${body.user.id}
   `;
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const signInResponse = await authRoute.POST(
+    new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { origin: BASE_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }),
+  );
+  expect(signInResponse.status).toBe(200);
   return {
-    cookie: cookieHeader(response),
+    cookie: cookieHeader(signInResponse),
     authUserId: body.user.id,
     profileId: profile.id,
     userSlug: profile.slug,
@@ -348,7 +360,7 @@ afterAll(async () => {
   if (auth) await auth.closeAuth();
   if (sql) await sql.close();
   process.env.DATABASE_URL = originalDevUrl;
-});
+}, 30_000);
 
 describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
   test('enforces unauthenticated 401 and student 403 RBAC across lecturer routes', async () => {

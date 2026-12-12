@@ -1,14 +1,18 @@
 'use client';
 
+import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AuthShell,
+  CheckEmailPanel,
   ForgotPasswordForm,
   getAuthCopy,
   InvitePanel,
   LoginForm,
   RegisterForm,
   ResetPasswordForm,
+  VerificationRequiredPanel,
+  VerifyEmailPanel,
   type AuthSubmitResult,
   type LoginFormValues,
   type RecoveryFormValues,
@@ -22,12 +26,19 @@ import { DocumentLanguage } from './document-language';
 import { localeHref } from './locale';
 
 export type AuthPageMode =
-  'login' | 'register' | 'forgot-password' | 'reset-password' | 'invite';
+  | 'login'
+  | 'register'
+  | 'forgot-password'
+  | 'reset-password'
+  | 'invite'
+  | 'verify-email';
 
 export interface AuthPageProps {
   locale: UiLocale;
   mode: AuthPageMode;
   token?: string | null;
+  result?: string | null;
+  error?: string | null;
 }
 
 const FLOW_PATHS: Record<AuthPageMode, string> = {
@@ -36,6 +47,7 @@ const FLOW_PATHS: Record<AuthPageMode, string> = {
   'forgot-password': '/forgot-password',
   'reset-password': '/reset-password',
   invite: '/invite',
+  'verify-email': '/verify-email',
 };
 
 function flowHref(
@@ -47,29 +59,93 @@ function flowHref(
   return token ? `${base}&token=${encodeURIComponent(token)}` : base;
 }
 
-export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
-  const router = useRouter();
+function verifyEmailHref(
+  locale: UiLocale,
+  params: {
+    token?: string | null;
+    result?: string | null;
+    error?: string | null;
+  },
+): string {
+  const query = new URLSearchParams({ locale });
+  if (params.token) query.set('token', params.token);
+  if (params.result) query.set('result', params.result);
+  if (params.error) query.set('error', params.error);
+  return `/verify-email?${query.toString()}`;
+}
 
-  async function submit(values: LoginFormValues | RegisterFormValues) {
-    const response = await fetch(
-      `/api/auth/${mode === 'register' ? 'sign-up/email' : 'sign-in/email'}`,
-      {
+export function AuthPage({
+  locale,
+  mode,
+  token = null,
+  result = null,
+  error = null,
+}: AuthPageProps) {
+  const router = useRouter();
+  const [checkEmailAddress, setCheckEmailAddress] = React.useState<
+    string | null
+  >(null);
+  const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(
+    null,
+  );
+
+  async function submit(
+    values: LoginFormValues | RegisterFormValues,
+  ): Promise<AuthSubmitResult<'email' | 'password'>> {
+    const normalizedEmail = values.email.trim().toLowerCase();
+
+    if (mode === 'register') {
+      const response = await fetch('/api/auth/sign-up/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
-      },
-    );
+      });
+
+      if (!response.ok) {
+        return {
+          ok: false,
+          error:
+            locale === 'id'
+              ? 'Tidak dapat mendaftar. Periksa isian atau gunakan alamat email lain.'
+              : 'Unable to register. Check your details or use another email address.',
+        };
+      }
+
+      // Sign-up no longer issues a session while verification is required. The
+      // account exists, so show the check-email state instead of navigating.
+      setCheckEmailAddress(normalizedEmail);
+      return;
+    }
+
+    const response = await fetch('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    });
 
     if (!response.ok) {
-      throw new Error(
-        locale === 'id'
-          ? mode === 'login'
+      if (response.status === 403) {
+        const body = await response
+          .clone()
+          .json()
+          .catch(() => null);
+        if (
+          body !== null &&
+          typeof body === 'object' &&
+          'message' in body &&
+          body.message === 'Email not verified'
+        ) {
+          setUnverifiedEmail(normalizedEmail);
+          return { ok: false, error: '' };
+        }
+      }
+      return {
+        ok: false,
+        error:
+          locale === 'id'
             ? 'Tidak dapat masuk. Periksa kredensial dan status akun Anda.'
-            : 'Tidak dapat mendaftar. Periksa isian atau gunakan alamat email lain.'
-          : mode === 'login'
-            ? 'Unable to sign in. Check your credentials and account status.'
-            : 'Unable to register. Check your details or use another email address.',
-      );
+            : 'Unable to sign in. Check your credentials and account status.',
+      };
     }
 
     const current = await fetch('/api/v1/me', { cache: 'no-store' });
@@ -80,11 +156,13 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
         body: '{}',
       }).catch(() => null);
 
-      throw new Error(
-        locale === 'id'
-          ? 'Akun belum dapat diakses. Coba masuk kembali.'
-          : 'Account access is unavailable. Try signing in again.',
-      );
+      return {
+        ok: false,
+        error:
+          locale === 'id'
+            ? 'Akun belum dapat diakses. Coba masuk kembali.'
+            : 'Account access is unavailable. Try signing in again.',
+      };
     }
 
     const profile = profileSchema.parse(await current.json());
@@ -92,16 +170,14 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
     // A sign-in that carries an invitation continuation resumes the invitation
     // flow instead of opening the workspace. The invite panel resolves the
     // context and handles any signed-in account mismatch.
-    if (mode === 'login') {
-      try {
-        await invitationClient.getContext();
-        window.location.assign(
-          localeHref('/invite', profile.preferredLocale ?? locale),
-        );
-        return;
-      } catch {
-        // No usable continuation; keep the normal role-based redirect.
-      }
+    try {
+      await invitationClient.getContext();
+      window.location.assign(
+        localeHref('/invite', profile.preferredLocale ?? locale),
+      );
+      return;
+    } catch {
+      // No usable continuation; keep the normal role-based redirect.
     }
 
     window.location.assign(
@@ -177,17 +253,41 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
 
     return { ok: false, error: copy.common.unexpectedError };
   }
+  const authHrefBuilder = (next: UiLocale): string =>
+    mode === 'verify-email'
+      ? verifyEmailHref(next, { token, result, error })
+      : flowHref(mode, next, token);
 
   return (
     <AuthShell
       locale={locale}
       homeHref={localeHref('/', locale)}
-      onLocaleChange={(next) => router.push(flowHref(mode, next, token))}
-      localeHrefBuilder={(next) => flowHref(mode, next, token)}
+      onLocaleChange={(next) => router.push(authHrefBuilder(next))}
+      localeHrefBuilder={authHrefBuilder}
       illustration={mode === 'register' ? 'registration' : 'auth'}
     >
       <DocumentLanguage locale={locale} />
-      {mode === 'login' ? (
+      {mode === 'verify-email' ? (
+        <VerifyEmailPanel
+          locale={locale}
+          token={token}
+          result={result}
+          error={error}
+          loginHref={localeHref('/login', locale)}
+        />
+      ) : mode === 'register' && checkEmailAddress ? (
+        <CheckEmailPanel
+          locale={locale}
+          email={checkEmailAddress}
+          loginHref={localeHref('/login', locale)}
+        />
+      ) : mode === 'login' && unverifiedEmail ? (
+        <VerificationRequiredPanel
+          locale={locale}
+          email={unverifiedEmail}
+          loginHref={localeHref('/login', locale)}
+        />
+      ) : mode === 'login' ? (
         <LoginForm
           locale={locale}
           onSubmit={submit}

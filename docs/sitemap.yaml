@@ -57,6 +57,12 @@ public:
       layout: authentication
       purpose: Reset a password using valid recovery authorization.
       sections: [password_reset]
+    - id: verify_email
+      path: /verify-email
+      title: Verify Email
+      layout: authentication
+      purpose: Confirm email ownership from the emailed link, or request a new link when it fails.
+      sections: [email_verification]
     - id: invite
       path: /invite
       title: Lecturer Invitation

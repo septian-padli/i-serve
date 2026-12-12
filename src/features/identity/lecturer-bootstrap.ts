@@ -3,11 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Profile } from '../../contracts/dto';
 import { getServerEnvironment } from '../../infrastructure/config/env';
-import {
-  authSessions,
-  userProfiles,
-  users,
-} from '../../infrastructure/database/schema';
+import { userProfiles, users } from '../../infrastructure/database/schema';
 import { getAuth, getAuthDb } from '../../infrastructure/auth';
 import { ensureStudentProfile, findProfileByAuthUserId } from './profile';
 
@@ -78,6 +74,12 @@ export async function bootstrapFirstLecturer(
     createdUserId = authUserId;
 
     const db = getAuthDb();
+    // The operator-provisioned first Lecturer is trusted out of band; mark the
+    // email verified so the mandatory verification gate cannot lock it out.
+    await db
+      .update(users)
+      .set({ emailVerified: true, updatedAt: new Date() })
+      .where(eq(users.id, authUserId));
     const student = await ensureStudentProfile(db, signUp.user);
 
     await db
@@ -97,10 +99,6 @@ export async function bootstrapFirstLecturer(
         'Lecturer profile promotion did not persist',
       );
     }
-
-    // signUpEmail autoSignIn creates a session that no client can use. Remove
-    // it so bootstrap leaves no unused session credential behind.
-    await db.delete(authSessions).where(eq(authSessions.userId, authUserId));
 
     return promoted.profile;
   } catch (error) {

@@ -8,6 +8,7 @@ import {
   verifications,
 } from '../database/schema';
 import { ensureStudentProfile } from '../../features/identity/profile';
+import { sendEmailVerificationEmail } from '../../features/email-verification/mailer';
 import { sendPasswordResetEmail } from '../../features/password-recovery/mailer';
 import { closeAuthDatabase, getAuthDb } from './database';
 
@@ -45,12 +46,26 @@ function createAuth(): AuthService {
     }),
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: false,
+      requireEmailVerification: true,
       disableSignUp: false,
       resetPasswordTokenExpiresIn: 60 * 30,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, token }) => {
         await sendPasswordResetEmail({
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          token,
+        });
+      },
+    },
+    emailVerification: {
+      expiresIn: 60 * 60 * 24,
+      sendOnSignUp: true,
+      sendOnSignIn: false,
+      autoSignInAfterVerification: false,
+      sendVerificationEmail: async ({ user, token }) => {
+        await sendEmailVerificationEmail({
           userId: user.id,
           email: user.email,
           name: user.name,
@@ -77,6 +92,7 @@ function createAuth(): AuthService {
       max: 100,
       customRules: {
         '/ok': { window: 10, max: 2 },
+        '/send-verification-email': { window: 60, max: 5 },
         /**
          * `bun test tests/auth` runs every file in one process, so the library's
          * default `/sign-up` and `/sign-in` rule (3 per 10 seconds) throttles
@@ -89,6 +105,10 @@ function createAuth(): AuthService {
           ? {
               '/sign-up/email': { window: 10, max: 1_000 },
               '/sign-in/email': { window: 10, max: 1_000 },
+              // The resend suite clears its own 60-second cooldown between
+              // tests; the per-path throttle would otherwise accumulate across
+              // files sharing one process. Production keeps 5 per minute.
+              '/send-verification-email': { window: 10, max: 1_000 },
             }
           : {}),
         '/request-password-reset': { window: 60, max: 5 },
