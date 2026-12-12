@@ -18,6 +18,7 @@ import {
   users,
 } from '@/infrastructure/database/schema';
 import { getMailer } from '@/infrastructure/email';
+import { getLogger } from '@/infrastructure/observability/logger';
 import { toProfileDto } from '@/features/identity/profile';
 import {
   parseOffsetPagination,
@@ -332,9 +333,16 @@ export async function createInvitation(
       text: emailContent.text,
       html: emailContent.html,
     });
-  } catch {
+  } catch (error) {
     // No fake success: if delivery fails the row is removed so the caller can
     // retry without leaving an unusable pending invitation behind.
+    getLogger().child({ component: 'invitations' }).error(
+      {
+        err: error,
+        invitationId: invitation.id,
+      },
+      'Invitation email delivery failed',
+    );
     await db
       .delete(lecturerInvitations)
       .where(eq(lecturerInvitations.id, invitation.id));
