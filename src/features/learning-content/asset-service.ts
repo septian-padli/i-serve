@@ -24,7 +24,7 @@ import {
   scenarios,
   vocabReferences,
 } from '../../infrastructure/database/schema';
-import { getAssetStorage } from '../../infrastructure/storage/mock-asset-storage';
+import { getAssetStorage } from '../../infrastructure/storage';
 import { computeEntityEtag, verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
 import { toAssetDto } from './question-bank-service';

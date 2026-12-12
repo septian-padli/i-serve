@@ -114,10 +114,3 @@ export class LocalMockAssetStorage implements AssetStoragePort {
     this.objects.delete(objectKey);
   }
 }
-
-let defaultStorage: AssetStoragePort | null = null;
-
-export function getAssetStorage(): AssetStoragePort {
-  defaultStorage ??= new LocalMockAssetStorage();
-  return defaultStorage;
-}

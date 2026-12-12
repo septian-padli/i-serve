@@ -49,9 +49,20 @@ This document records the **actual, verified** deployment baseline and the remai
 Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `db` with private networking and persistent DB volumes. Staging and production must be isolated (separate data, auth secrets, OAuth config, queue namespaces, storage access, provider usage accounting).
 
 - DB port must never be published publicly; bind `127.0.0.1` only for operator debugging or keep internal-only.
-- Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development uses `LocalMockAssetStorage`, pre-handover staging VPS will run self-hosted **Garage** (S3-compatible, private network) to preserve Cloudflare R2 free-tier quota, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**.
+- Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development runs self-hosted **Garage** through the root `compose.yaml` (`garage-dev`), the pre-handover staging VPS runs its own private Garage instance, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**. `LocalMockAssetStorage` stays the default for tests and CI.
 - `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
+
+### Local Garage (asset storage)
+
+The root `compose.yaml` adds a loopback-only Garage service for local persistent assets. The official Garage image has no shell, so bootstrap is a host script that talks to the running daemon through `docker compose exec`:
+
+```bash
+docker compose up -d garage-dev
+sh deploy/local/garage-bootstrap.sh
+```
+
+Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootstrap is idempotent: it assigns the single-node layout, imports the development key, creates `S3_BUCKET`, and grants read/write/owner access. Tests and CI leave `ASSET_STORAGE_DRIVER` unset so they use `LocalMockAssetStorage`.
 
 ## 5. Operations (baseline)
 
