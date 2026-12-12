@@ -27,7 +27,11 @@ export async function ProtectedPage({
   if (!result.ok) {
     if (result.failure.status === 401) redirect(localeHref('/login', locale));
     return (
-      <ProtectedAccessDenied locale={locale} status={result.failure.status} />
+      <ProtectedAccessDenied
+        locale={locale}
+        status={result.failure.status}
+        code={result.failure.code}
+      />
     );
   }
   return <>{children ?? <ProtectedDashboardRoute />}</>;
