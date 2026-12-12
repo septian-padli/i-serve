@@ -1070,7 +1070,7 @@ The repository's Playwright config manages the Next.js and realtime servers when
 docker compose up -d postgres-dev garage-dev
 sh deploy/local/garage-bootstrap.sh
 set -a; . ./.env; set +a
-export E2E_DATABASE_URL="${DATABASE_URL%/*}/iserve_e2e_test"
+export E2E_DATABASE_URL="${TEST_DATABASE_URL%/*}/iserve_e2e_test"
 unset E2E_BASE_URL
 export BOOTSTRAP_LECTURER_EMAIL="lecturer-qa@example.test"
 export BOOTSTRAP_LECTURER_PASSWORD='QaLecturer!Passw0rd-2026'
@@ -1079,7 +1079,7 @@ bun run build
 bun --bun playwright test
 ```
 
-If `iserve_e2e_test` does not exist, create it from the development database connection before running the suite. The global setup runs migrations, content seeding, Lecturer bootstrap, and browser fixtures.
+If `iserve_e2e_test` does not exist, create it on the test database server (`TEST_DATABASE_URL` host) before running the suite. The global setup runs migrations, content seeding, Lecturer bootstrap, and browser fixtures.
 
 ## Definition of Done
 
