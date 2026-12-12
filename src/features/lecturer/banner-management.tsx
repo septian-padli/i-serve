@@ -567,26 +567,6 @@ export function BannerManagement() {
               <Plus className="size-4" aria-hidden="true" />
               <span>{copy.addBannerAction}</span>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleDiscard}
-              disabled={busy !== null || !hasUnsavedChanges}
-            >
-              {copy.discardChangesAction}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSave}
-              disabled={busy !== null || !hasUnsavedChanges}
-              loading={busy === 'save'}
-              loadingLabel={copy.savingLabel}
-            >
-              <Save className="size-4" aria-hidden="true" />
-              <span>{copy.saveChangesAction}</span>
-            </Button>
           </div>
         }
       />
@@ -653,12 +633,21 @@ export function BannerManagement() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleAddBanner}
-                disabled={addDisabled}
-                title={limitReached ? copy.limitReachedMessage : undefined}
+                onClick={handleDiscard}
+                disabled={busy !== null || !hasUnsavedChanges}
               >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{copy.addBannerAction}</span>
+                {copy.discardChangesAction}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSave}
+                disabled={busy !== null || !hasUnsavedChanges}
+                loading={busy === 'save'}
+                loadingLabel={copy.savingLabel}
+              >
+                <Save className="size-4" aria-hidden="true" />
+                <span>{copy.saveChangesAction}</span>
               </Button>
             </div>
           }
