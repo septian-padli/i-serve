@@ -1008,6 +1008,7 @@ bun run typecheck
 bun run build
 bun run contracts:verify
 bun run db:test
+bun test tests/banners
 bun run test:integration
 ```
 
@@ -1083,7 +1084,7 @@ If `iserve_e2e_test` does not exist, create it from the development database con
 ## Definition of Done
 
 - All Task 0–10 checkboxes are complete.
-- `format:check`, `lint`, `typecheck`, `build`, `contracts:verify`, `db:test`, `test:integration`, and the full Playwright suite pass locally.
+- `format:check`, `lint`, `typecheck`, `build`, `contracts:verify`, `db:test`, `bun test tests/banners`, `test:integration`, and the full Playwright suite pass locally.
 - The banner image is stored in Garage in local manual verification and is served through a presigned GET URL.
 - Deleting a banner deletes its image; replacing an image deletes the previous object; the audit table records create/update/reorder/image/delete events.
 - Only banners are removed from the Student dashboard's mock dependency; statistics, units, and recent attempts remain prototype-backed.

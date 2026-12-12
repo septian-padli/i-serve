@@ -152,7 +152,7 @@ lecturer:
     - id: lecturer_banners
       path: /admin/banners
       title: Student Banners
-      purpose: Manage student dashboard 4:1 banner carousel slides (UI builder; persistence pending).
+      purpose: Manage persisted global student dashboard 4:1 banner carousel slides, including image upload, ordering and active state.
       sections: [banner_preview, banner_repeater]
     - id: lecturer_users
       path: /admin/users

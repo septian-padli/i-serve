@@ -14,6 +14,7 @@ const serverEnv = {
   BETTER_AUTH_URL: BASE_URL,
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
   LOG_LEVEL: 'silent',
+  ASSET_STORAGE_DRIVER: 'mock',
 };
 
 /**
