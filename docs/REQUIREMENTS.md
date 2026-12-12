@@ -56,6 +56,8 @@ Each row contains an implementation requirement and its minimum observable accep
 
 **FR-104 supersession:** The earlier constraint that an invitee "must register as Student first" before being promoted is **SUPERSEDED** by the project lead's decision recorded in [ADR-050](DECISIONS.md). Direct invitation-based Lecturer account creation is now allowed; public registration remains Student-only. Existing eligible Student promotion and the practice-history restriction remain in force.
 
+**FR-106 traceability:** Native password recovery is implemented and recorded in [ADR-052](DECISIONS.md): allowlisted `POST /api/auth/request-password-reset` and `POST /api/auth/reset-password`, a 30-minute single-use token, generic responses that do not reveal whether an address exists, and revocation of every session on reset. `O-09` remains **OPEN** for Google OAuth, account linking and verification policy.
+
 ### M02 — Learning Content & Scenario Management (S1 §4.2, §4.7; S7 Q9–14, Q20)
 
 | ID / status | Requirement | Acceptance criterion |

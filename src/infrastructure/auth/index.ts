@@ -8,6 +8,7 @@ import {
   verifications,
 } from '../database/schema';
 import { ensureStudentProfile } from '../../features/identity/profile';
+import { sendPasswordResetEmail } from '../../features/password-recovery/mailer';
 import { closeAuthDatabase, getAuthDb } from './database';
 
 const SESSION_EXPIRY_SECONDS = 60 * 60 * 24 * 7;
@@ -46,6 +47,16 @@ function createAuth(): AuthService {
       enabled: true,
       requireEmailVerification: false,
       disableSignUp: false,
+      resetPasswordTokenExpiresIn: 60 * 30,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        await sendPasswordResetEmail({
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          token,
+        });
+      },
     },
     user: {
       changeEmail: { enabled: false },
@@ -78,6 +89,20 @@ function createAuth(): AuthService {
           ? {
               '/sign-up/email': { window: 10, max: 1_000 },
               '/sign-in/email': { window: 10, max: 1_000 },
+            }
+          : {}),
+        '/request-password-reset': { window: 60, max: 5 },
+        '/reset-password': { window: 60, max: 10 },
+        /**
+         * Recovery paths share one process-wide per-path bucket across every
+         * test file, so the same `NODE_ENV=test` relaxation keeps the recovery
+         * suite from throttling itself. Production and development keep the
+         * 5/10 per 60 seconds rules above.
+         */
+        ...(process.env.NODE_ENV === 'test'
+          ? {
+              '/request-password-reset': { window: 10, max: 1_000 },
+              '/reset-password': { window: 10, max: 1_000 },
             }
           : {}),
       },

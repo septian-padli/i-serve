@@ -4,12 +4,16 @@ import { useRouter } from 'next/navigation';
 import {
   AuthShell,
   ForgotPasswordForm,
+  getAuthCopy,
   InvitePanel,
   LoginForm,
   RegisterForm,
   ResetPasswordForm,
+  type AuthSubmitResult,
   type LoginFormValues,
+  type RecoveryFormValues,
   type RegisterFormValues,
+  type ResetFormValues,
 } from '@/features/auth-ui';
 import { invitationClient } from '@/features/identity/invitation-client';
 import { profileSchema } from '@/contracts/dto/profile';
@@ -108,6 +112,72 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
     );
   }
 
+  async function submitRecovery(
+    values: RecoveryFormValues,
+  ): Promise<AuthSubmitResult<'email'>> {
+    const copy = getAuthCopy(locale);
+    const response = await fetch('/api/auth/request-password-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: values.email }),
+    });
+
+    if (response.status === 429) {
+      return {
+        ok: false,
+        error: copy.common.cooldownBody,
+        errorCode: 'COOLDOWN',
+      };
+    }
+
+    if (!response.ok) {
+      return { ok: false, error: copy.common.unexpectedError };
+    }
+
+    return { ok: true };
+  }
+
+  async function submitReset(
+    values: ResetFormValues,
+  ): Promise<AuthSubmitResult<'password' | 'confirmPassword'>> {
+    const copy = getAuthCopy(locale);
+    const response = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        newPassword: values.password,
+        token: (token ?? '').trim() || undefined,
+      }),
+    });
+
+    if (response.ok) {
+      return { ok: true };
+    }
+
+    if (response.status === 429) {
+      return {
+        ok: false,
+        error: copy.common.cooldownBody,
+        errorCode: 'COOLDOWN',
+      };
+    }
+
+    if (response.status === 400) {
+      const body = (await response.json().catch(() => null)) as {
+        code?: unknown;
+      } | null;
+      if (body?.code === 'INVALID_TOKEN' || body?.code === 'USER_NOT_FOUND') {
+        return {
+          ok: false,
+          error: copy.reset.invalidBody,
+          errorCode: 'INVALID_TOKEN',
+        };
+      }
+    }
+
+    return { ok: false, error: copy.common.unexpectedError };
+  }
+
   return (
     <AuthShell
       locale={locale}
@@ -135,12 +205,14 @@ export function AuthPage({ locale, mode, token = null }: AuthPageProps) {
       ) : mode === 'forgot-password' ? (
         <ForgotPasswordForm
           locale={locale}
+          onSubmit={submitRecovery}
           loginHref={localeHref('/login', locale)}
         />
       ) : mode === 'reset-password' ? (
         <ResetPasswordForm
           locale={locale}
           token={token}
+          onSubmit={submitReset}
           loginHref={localeHref('/login', locale)}
           forgotPasswordHref={localeHref('/forgot-password', locale)}
         />

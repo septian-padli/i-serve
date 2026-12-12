@@ -22,11 +22,9 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getAuthCopy } from './auth-copy';
-import {
-  createResetPreviewSchema,
-  type ResetPreviewFormValues,
-} from './schemas';
+import { createResetSchema, type ResetFormValues } from './schemas';
 import { classifyAuthLinkToken } from './token-state';
+import type { AuthSubmitResult } from './types';
 
 const HEADING_CLASS_NAME =
   'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
@@ -34,15 +32,27 @@ const HEADING_CLASS_NAME =
 export interface ResetPasswordFormProps {
   locale?: UiLocale;
   token?: string | null;
+  onSubmit: (
+    values: ResetFormValues,
+  ) => Promise<AuthSubmitResult<'password' | 'confirmPassword'>>;
   loginHref?: string;
   forgotPasswordHref?: string;
   headingLevel?: 'h1' | 'h2';
   className?: string;
 }
 
+type ResetOutcome =
+  | { kind: 'success' }
+  | {
+      kind: 'error';
+      message: string;
+      code: 'INVALID_TOKEN' | 'COOLDOWN' | 'TECHNICAL';
+    };
+
 export function ResetPasswordForm({
   locale = 'en',
   token = null,
+  onSubmit,
   loginHref = '/login',
   forgotPasswordHref = '/forgot-password',
   headingLevel = 'h1',
@@ -51,14 +61,10 @@ export function ResetPasswordForm({
   const copy = getAuthCopy(locale);
   const uiCopy = getUiCopy(locale);
   const tokenState = classifyAuthLinkToken(token);
-  const canPreview = tokenState === 'unverifiable';
-  const schema = React.useMemo(
-    () => createResetPreviewSchema(locale),
-    [locale],
-  );
+  const schema = React.useMemo(() => createResetSchema(locale), [locale]);
 
   const resultRef = React.useRef<HTMLDivElement>(null);
-  const [previewed, setPreviewed] = React.useState(false);
+  const [outcome, setOutcome] = React.useState<ResetOutcome | null>(null);
   const [showPassword, setShowPassword] = React.useState(false);
   const passwordId = React.useId();
   const confirmId = React.useId();
@@ -66,8 +72,9 @@ export function ResetPasswordForm({
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm<ResetPreviewFormValues>({
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<ResetFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', confirmPassword: '' },
     mode: 'onSubmit',
@@ -75,11 +82,56 @@ export function ResetPasswordForm({
   });
 
   React.useEffect(() => {
-    if (previewed) {
+    if (outcome) {
       resultRef.current?.focus();
     }
-  }, [previewed]);
+  }, [outcome]);
 
+  const handleValidSubmit = async (values: ResetFormValues) => {
+    if (isSubmitting) {
+      return;
+    }
+    setOutcome(null);
+
+    try {
+      const result = await onSubmit({
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+      });
+
+      if (result && !result.ok) {
+        if (result.fieldErrors?.password) {
+          setError('password', {
+            type: 'server',
+            message: result.fieldErrors.password,
+          });
+        }
+        if (result.fieldErrors?.confirmPassword) {
+          setError('confirmPassword', {
+            type: 'server',
+            message: result.fieldErrors.confirmPassword,
+          });
+        }
+        setOutcome({
+          kind: 'error',
+          message: result.error,
+          code: result.errorCode ?? 'TECHNICAL',
+        });
+        return;
+      }
+
+      setOutcome({ kind: 'success' });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : copy.common.unexpectedError;
+      setOutcome({ kind: 'error', message, code: 'TECHNICAL' });
+    }
+  };
+
+  const succeeded = outcome?.kind === 'success';
+  const formAvailable = tokenState === 'unverifiable' && !succeeded;
   const linkState =
     tokenState === 'missing'
       ? { title: copy.reset.missingTitle, body: copy.reset.missingBody }
@@ -114,95 +166,113 @@ export function ResetPasswordForm({
           <Alert variant="warning" title={linkState.title}>
             {linkState.body}
           </Alert>
-        ) : (
-          <Alert variant="warning" title={copy.reset.unavailableTitle}>
-            {copy.reset.unavailableBody}
-          </Alert>
-        )}
+        ) : null}
 
-        {canPreview ? (
-          <>
-            {previewed ? (
-              <div
-                ref={resultRef}
-                tabIndex={-1}
-                className="scroll-mt-6 outline-none"
-              >
-                <Alert variant="info" title={copy.reset.resultTitle}>
-                  {copy.reset.resultBody}
-                </Alert>
-              </div>
-            ) : null}
+        {outcome ? (
+          <div
+            ref={resultRef}
+            tabIndex={-1}
+            className="scroll-mt-6 outline-none"
+          >
+            {outcome.kind === 'success' ? (
+              <Alert variant="success" title={copy.reset.successTitle}>
+                {copy.reset.successBody}
+              </Alert>
+            ) : outcome.code === 'INVALID_TOKEN' ? (
+              <Alert variant="destructive" title={copy.reset.invalidTitle}>
+                {copy.reset.invalidBody}
+              </Alert>
+            ) : outcome.code === 'COOLDOWN' ? (
+              <Alert variant="warning" title={copy.common.cooldownTitle}>
+                {copy.common.cooldownBody}
+              </Alert>
+            ) : (
+              <Alert variant="destructive" title={copy.reset.errorTitle}>
+                {outcome.message}
+              </Alert>
+            )}
+          </div>
+        ) : null}
 
-            <form
-              noValidate
-              onSubmit={handleSubmit(() => setPreviewed(true))}
-              className="space-y-5"
+        {formAvailable ? (
+          <form
+            noValidate
+            onSubmit={handleSubmit(handleValidSubmit)}
+            aria-busy={isSubmitting || undefined}
+            className="space-y-5"
+          >
+            <FormField
+              id={passwordId}
+              label={copy.reset.passwordLabel}
+              required
+              requiredText={uiCopy.actions.requiredIndicator}
+              description={copy.reset.passwordHelper}
+              error={errors.password?.message}
             >
-              <FormField
-                id={passwordId}
-                label={copy.reset.passwordLabel}
-                required
-                requiredText={uiCopy.actions.requiredIndicator}
-                description={copy.reset.passwordHelper}
-                error={errors.password?.message}
-              >
-                {(fieldProps) => (
-                  <div className="relative flex items-center">
-                    <Input
-                      {...fieldProps}
-                      {...register('password')}
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      enterKeyHint="next"
-                      className="pr-12"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-pressed={showPassword}
-                      aria-label={
-                        showPassword
-                          ? copy.common.hidePassword
-                          : copy.common.showPassword
-                      }
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-0.5 text-muted-foreground hover:text-foreground"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </FormField>
-
-              <FormField
-                id={confirmId}
-                label={copy.reset.confirmLabel}
-                required
-                requiredText={uiCopy.actions.requiredIndicator}
-                error={errors.confirmPassword?.message}
-              >
-                {(fieldProps) => (
+              {(fieldProps) => (
+                <div className="relative flex items-center">
                   <Input
                     {...fieldProps}
-                    {...register('confirmPassword')}
+                    {...register('password')}
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
-                    enterKeyHint="done"
+                    enterKeyHint="next"
+                    disabled={isSubmitting}
+                    className="pr-12"
                   />
-                )}
-              </FormField>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={isSubmitting}
+                    aria-pressed={showPassword}
+                    aria-label={
+                      showPassword
+                        ? copy.common.hidePassword
+                        : copy.common.showPassword
+                    }
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                </div>
+              )}
+            </FormField>
 
-              <Button type="submit" size="lg" className="w-full">
-                {copy.reset.submitLabel}
-              </Button>
-            </form>
-          </>
+            <FormField
+              id={confirmId}
+              label={copy.reset.confirmLabel}
+              required
+              requiredText={uiCopy.actions.requiredIndicator}
+              error={errors.confirmPassword?.message}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  {...register('confirmPassword')}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  enterKeyHint="done"
+                  disabled={isSubmitting}
+                />
+              )}
+            </FormField>
+
+            <Button
+              type="submit"
+              size="lg"
+              loading={isSubmitting}
+              loadingLabel={copy.reset.submittingLabel}
+              className="w-full"
+            >
+              {copy.reset.submitLabel}
+            </Button>
+          </form>
         ) : null}
       </CardContent>
 
@@ -214,7 +284,7 @@ export function ResetPasswordForm({
           <ArrowLeft className="size-4" aria-hidden="true" />
           <span>{copy.reset.returnToLogin}</span>
         </Link>
-        {canPreview ? null : (
+        {succeeded ? null : (
           <Link
             href={forgotPasswordHref}
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
