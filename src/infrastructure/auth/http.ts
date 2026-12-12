@@ -1,4 +1,5 @@
 import { profileSchema } from '../../contracts/dto/profile';
+import { consumeAuthCooldown } from './cooldown';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
@@ -13,6 +14,8 @@ const ALLOWED_POST: Record<string, true> = {
   '/sign-in/email': true,
   '/sign-out': true,
   '/change-password': true,
+  '/request-password-reset': true,
+  '/reset-password': true,
 };
 const MAX_AUTH_BODY_BYTES = 64 * 1024;
 
@@ -188,9 +191,12 @@ function authPath(request: Request): string {
 /**
  * Explicit allowlist for the Better Auth native handler.
  *
- * Identity mutation, linking, deletion, recovery-email and OAuth routes are
- * not exposed in this foundation. Unknown paths are rejected before the
- * library dispatcher runs, and allowed paths keep library CSRF/origin checks.
+ * Registration, sign-in, sign-out, password change and native password
+ * recovery are exposed; identity mutation, linking, deletion, email
+ * verification and OAuth routes are not. Unknown paths are rejected before the
+ * library dispatcher runs. Allowed paths keep library CSRF/origin checks except
+ * the cooldown-suppressed recovery request, which returns the native generic
+ * body without invoking the dispatcher.
  */
 export async function handleAuthRequest(request: Request): Promise<Response> {
   const method = request.method.toUpperCase();
@@ -211,6 +217,43 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   if (method === 'POST') {
     const limited = await enforceAuthBodyLimit(request);
     if (limited) return limited;
+  }
+
+  // Bound repeated reset delivery per normalized address. The response is
+  // identical to the native one, so account existence stays unobservable and
+  // Better Auth is not invoked for a suppressed request. Only an address the
+  // native schema can accept arms the key: padded or malformed values fall
+  // through so an invalid request cannot suppress a legitimate one.
+  if (method === 'POST' && path === '/request-password-reset') {
+    const body = await readSignUpBody(request);
+    const email = body?.email;
+    if (typeof email === 'string') {
+      const trimmed = email.trim();
+      const normalized = trimmed.toLowerCase();
+      const eligible =
+        email === trimmed &&
+        normalized.length <= 254 &&
+        /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized);
+      if (
+        eligible &&
+        !consumeAuthCooldown(`request-password-reset:${normalized}`)
+      ) {
+        return Response.json(
+          {
+            status: true,
+            message:
+              'If this email exists in our system, check your email for the reset link',
+          },
+          {
+            status: 200,
+            headers: {
+              'cache-control': 'no-store',
+              'x-request-id': requestIdFrom(request),
+            },
+          },
+        );
+      }
+    }
   }
 
   if (method === 'POST' && path === SIGN_UP_PATH) {
