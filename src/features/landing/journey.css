@@ -1,0 +1,155 @@
+/*
+ * Learning Journey composition. The night palette, Fraunces display face,
+ * landing-kicker / landing-display--section typography and the section rhythm
+ * come from the shared landing.css / globals.css foundation; this file only
+ * composes the two-column introduction and the three editorial steps.
+ */
+
+.landing-journey .landing-journey__intro {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.landing-journey .landing-journey__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: clamp(0.85rem, 1.8vw, 1.35rem);
+}
+
+.landing-journey .landing-journey__support {
+  max-width: 38ch;
+  text-wrap: pretty;
+}
+
+.landing-journey .landing-journey__art {
+  width: 100%;
+  max-width: 20rem;
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+
+.landing-journey .landing-journey__illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+/* Approved lockup: the accent phrase starts its own line. */
+.landing-journey .landing-journey__title em {
+  display: block;
+}
+
+.landing-journey .landing-journey__steps {
+  display: grid;
+  gap: clamp(1.6rem, 3.5vw, 2.25rem);
+  margin: clamp(2rem, 5vw, 3rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Decorative, index-based accent cycle: not activity semantics. */
+.landing-journey .landing-journey__step {
+  --journey-accent: #c4b5fd;
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-left: clamp(1rem, 3vw, 1.4rem);
+  border-left: 1px solid var(--night-line);
+}
+
+.landing-journey .landing-journey__step[data-accent='mint'] {
+  --journey-accent: #a7f3d0;
+}
+
+.landing-journey .landing-journey__step[data-accent='peach'] {
+  --journey-accent: #fed7aa;
+}
+
+/* Cap the stacked marker row so the icon stays paired with the numeral. */
+.landing-journey .landing-journey__marker {
+  display: flex;
+  max-width: 24rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.landing-journey .landing-journey__number {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 4vw, 4rem);
+  font-weight: 480;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--journey-accent) 62%, var(--night-ink));
+}
+
+.landing-journey .landing-journey__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid color-mix(in srgb, var(--journey-accent) 32%, transparent);
+  border-radius: 0.9rem;
+  background-color: color-mix(
+    in srgb,
+    var(--journey-accent) 10%,
+    var(--night-raised)
+  );
+  color: color-mix(in srgb, var(--journey-accent) 82%, var(--night-ink));
+}
+
+.landing-journey .landing-journey__rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--journey-accent) 48%, var(--night-line)),
+    var(--night-line) 55%,
+    transparent
+  );
+}
+
+.landing-journey .landing-journey__body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.landing-journey .landing-journey__body h3 {
+  color: var(--night-ink);
+}
+
+@media (min-width: 1024px) {
+  .landing-journey .landing-journey__intro {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 3rem;
+  }
+
+  .landing-journey .landing-journey__art {
+    max-width: 24rem;
+    justify-self: center;
+  }
+
+  .landing-journey .landing-journey__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(2rem, 3.5vw, 3.5rem);
+    margin-top: clamp(2rem, 3.5vw, 2.75rem);
+  }
+
+  .landing-journey .landing-journey__step {
+    gap: 0.9rem;
+    padding-top: clamp(1.1rem, 2vw, 1.5rem);
+    padding-left: 0;
+    border-top: 1px solid var(--night-line);
+    border-left: 0;
+  }
+}
