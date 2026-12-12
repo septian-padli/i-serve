@@ -1,3 +1,4 @@
+import { formatEmailTimestamp } from '../../infrastructure/email/format';
 import { EMAIL_THEME } from '../../infrastructure/email/theme';
 import {
   escapeHtml,
@@ -28,7 +29,7 @@ const ENGLISH = {
   cta: 'Verify email address',
   expiryTitle: 'This link expires in 24 hours',
   expiryBody: (when: string) =>
-    `The verification link stops working after 24 hours, on ${when} GMT. Request a new link from the sign-in page if it expires.`,
+    `The verification link stops working after 24 hours, on ${when} UTC. Request a new link from the sign-in page if it expires.`,
   unexpectedTitle: 'Did not request this?',
   unexpectedBody:
     'You can ignore this message. Without confirming the link, the account stays unverified and cannot open protected pages. No role or access change happens automatically.',
@@ -46,7 +47,7 @@ const INDONESIAN = {
   cta: 'Verifikasi alamat email',
   expiryTitle: 'Tautan ini berlaku 24 jam',
   expiryBody: (when: string) =>
-    `Tautan verifikasi berhenti berlaku setelah 24 jam, pada ${when} GMT. Minta tautan baru dari halaman masuk jika sudah kedaluwarsa.`,
+    `Tautan verifikasi berhenti berlaku setelah 24 jam, pada ${when} UTC. Minta tautan baru dari halaman masuk jika sudah kedaluwarsa.`,
   unexpectedTitle: 'Tidak merasa meminta ini?',
   unexpectedBody:
     'Anda dapat mengabaikan pesan ini. Tanpa mengonfirmasi tautan, akun tetap belum terverifikasi dan tidak dapat membuka halaman terlindungi. Tidak ada perubahan peran atau akses yang terjadi otomatis.',
@@ -56,10 +57,6 @@ const INDONESIAN = {
 
 const COLORS = EMAIL_THEME.colors;
 const FONTS = EMAIL_THEME.fonts;
-
-function formatExpiry(expiresAt: Date): string {
-  return expiresAt.toUTCString().replace(/ GMT$/, '');
-}
 
 function paragraph(body: string, muted = false): string {
   return `<p style="margin: 0 0 14px 0; font-family: ${FONTS.body}; font-size: 15px; line-height: 1.6; color: ${muted ? COLORS.inkMuted : COLORS.inkSoft};">${body}</p>`;
@@ -144,7 +141,7 @@ export function buildEmailVerificationEmail(params: {
   verifyUrl: string;
   expiresAt: Date;
 }): EmailVerificationEmail {
-  const when = formatExpiry(params.expiresAt);
+  const when = formatEmailTimestamp(params.expiresAt);
 
   const html = renderEmailDocument({
     title: SUBJECT,

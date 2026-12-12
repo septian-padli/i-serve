@@ -1,3 +1,4 @@
+import { formatEmailTimestamp } from '@/infrastructure/email/format';
 import {
   escapeHtml,
   renderBrandHeader,
@@ -43,7 +44,7 @@ export function buildPasswordResetEmail(params: {
   resetUrl: string;
   expiresAt: Date;
 }): PasswordResetEmail {
-  const expiryStamp = params.expiresAt.toISOString();
+  const expiryStamp = formatEmailTimestamp(params.expiresAt);
   const safeExpiry = escapeHtml(expiryStamp);
 
   const text = [
