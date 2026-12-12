@@ -49,7 +49,11 @@ export type ServiceResult<T> =
 /** Invitations stay usable for seven days after issuance. */
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_PENDING_PER_EMAIL = 1;
-export const MAX_CREATES_PER_HOUR = 5;
+/**
+ * Hourly create allowance per Lecturer. Raised from 5 to 100 by ADR-051; the
+ * count includes revoked and expired rows created in the last hour.
+ */
+export const MAX_CREATES_PER_HOUR = 100;
 
 const IDEMPOTENCY_KEY_MIN_LENGTH = 16;
 const IDEMPOTENCY_KEY_MAX_LENGTH = 200;

@@ -244,24 +244,37 @@ describe('createInvitation', () => {
     expect(rows.filter((row) => row.revokedAt === null)).toHaveLength(1);
   });
 
-  test('rate limits the sixth create within an hour', async () => {
+  test('enforces the hourly create allowance per Lecturer', async () => {
     sentMessages.length = 0;
     const lecturer = await createActor('lecturer', 'limited');
+    const suffix = Date.now().toString(36);
 
-    for (let index = 0; index < MAX_CREATES_PER_HOUR; index += 1) {
-      const result = await createInvitation(db, lecturer, {
-        email: `limit.${index}.${Date.now()}@example.test`,
-      });
-      expect(result.ok).toBe(true);
-    }
+    // Seed the quota directly: creating every row through `createInvitation`
+    // would send 100 emails and slow the suite without adding coverage.
+    await setupSql`
+      INSERT INTO app.lecturer_invitations
+        (issued_by, email, token_hash, expires_at, delivery_state, pending_slot)
+      SELECT ${lecturer.profileId},
+             'quota.' || series || '.' || ${suffix} || '@example.test',
+             md5(series::text || ${suffix} || random()::text),
+             now() + interval '7 days',
+             'delivered',
+             false
+        FROM generate_series(1, ${MAX_CREATES_PER_HOUR - 1}::int) AS series
+    `;
 
-    const sixth = await createInvitation(db, lecturer, {
-      email: `limit.sixth.${Date.now()}@example.test`,
+    const lastAllowed = await createInvitation(db, lecturer, {
+      email: `quota.last.${suffix}@example.test`,
     });
-    expect(sixth.ok).toBe(false);
-    if (sixth.ok) return;
-    expect(sixth.failure.status).toBe(429);
-    expect(sixth.failure.code).toBe('RATE_LIMITED');
+    expect(lastAllowed.ok).toBe(true);
+
+    const overLimit = await createInvitation(db, lecturer, {
+      email: `quota.over.${suffix}@example.test`,
+    });
+    expect(overLimit.ok).toBe(false);
+    if (overLimit.ok) return;
+    expect(overLimit.failure.status).toBe(429);
+    expect(overLimit.failure.code).toBe('RATE_LIMITED');
   });
 
   test('rejects a Student who already has practice history', async () => {
