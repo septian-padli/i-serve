@@ -148,7 +148,7 @@ async function main(): Promise<void> {
   const problemCodes = problemCodeValues(schemas);
 
   // Canonical registry integrity.
-  assert.equal(schemas.size, 138, 'canonical schema count changed');
+  assert.equal(schemas.size, 147, 'canonical schema count changed');
   const registryFiles = [...schemas.values()]
     .map((entry) => entry.relativePath)
     .sort();
@@ -360,8 +360,8 @@ async function main(): Promise<void> {
     }
   }
 
-  assert.equal(normalizedPaths.size, 79, 'HTTP path count changed');
-  assert.equal(operations.size, 95, 'operation count changed');
+  assert.equal(normalizedPaths.size, 83, 'HTTP path count changed');
+  assert.equal(operations.size, 102, 'operation count changed');
   for (const gate of gates) {
     assert.match(
       gate,
@@ -420,9 +420,9 @@ async function main(): Promise<void> {
   const validator = createReferenceValidator(schemas);
   const fixtures = loadFixtures();
   const fixtureSummary = verifyFixtures(fixtures, validator);
-  assert.equal(fixtureSummary.total, 62, 'fixture count changed');
-  assert.equal(fixtureSummary.valid, 31, 'valid fixture count changed');
-  assert.equal(fixtureSummary.invalid, 31, 'invalid fixture count changed');
+  assert.equal(fixtureSummary.total, 72, 'fixture count changed');
+  assert.equal(fixtureSummary.valid, 36, 'valid fixture count changed');
+  assert.equal(fixtureSummary.invalid, 36, 'invalid fixture count changed');
 
   // Requirement traceability must be complete and bidirectional.
   const trace = asObject(
@@ -432,7 +432,7 @@ async function main(): Promise<void> {
   const expectedRequirements = new Set<string>();
   for (const [module, count] of [
     [1, 7],
-    [2, 9],
+    [2, 10],
     [3, 7],
     [4, 5],
     [5, 6],

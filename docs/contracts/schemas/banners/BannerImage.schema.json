@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BannerImage",
+  "title": "BannerImage",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "assetId": { "$ref": "urn:iserve:contract:1:UuidV7" },
+    "url": { "type": "string", "format": "uri" },
+    "width": { "const": 1200 },
+    "height": { "const": 300 },
+    "contentType": { "const": "image/webp" }
+  },
+  "required": ["assetId", "url", "width", "height", "contentType"]
+}

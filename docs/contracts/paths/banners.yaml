@@ -1,0 +1,649 @@
+paths:
+  /api/v1/banners:
+    get:
+      tags:
+      - banners
+      operationId: listBanners
+      summary: List banners visible to the caller
+      description: Students receive active banners in position order. Lecturers receive
+        every banner, including inactive banners, with editorial and audit metadata.
+        Presigned image URLs are short-lived and must not be logged.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_translations
+      - learning_assets
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Active banners for Students; all banners for Lecturers
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: ../schemas/banners/BannerPublicList.schema.json
+                - $ref: ../schemas/banners/BannerAdminList.schema.json
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    post:
+      tags:
+      - banners
+      operationId: createBanner
+      summary: Create an inactive banner
+      description: Creates a banner with empty copy at the end of the ordering. The
+        five-banner limit is enforced under an advisory lock. No automatic retry;
+        reconcile by listing after an ambiguous timeout.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_translations
+      - banner_audit_events
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: no-automatic-retry
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/banners/BannerWrite.schema.json
+      responses:
+        '201':
+          description: Banner created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/banners/BannerAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Banner limit or conflicting state
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '409':
+        - INVALID_TRANSITION
+        '422':
+        - VALIDATION_FAILED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+
+  /api/v1/banners/order:
+    put:
+      tags:
+      - banners
+      operationId: reorderBanners
+      summary: Replace the banner display order
+      description: Accepts the exact current set of banner IDs in display order. Last-write-wins;
+        no publication workflow is implied.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_audit_events
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/banners/BannerOrder.schema.json
+      responses:
+        '200':
+          description: Reordered banners
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/banners/BannerAdminList.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Banner set changed
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '409':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+
+  /api/v1/banners/{bannerId}:
+    put:
+      tags:
+      - banners
+      operationId: updateBanner
+      summary: Replace banner copy, action and active state
+      description: Full replacement of writable banner fields. Image upload is a separate
+        operation. Requires If-Match.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_translations
+      - banner_audit_events
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      parameters:
+      - name: bannerId
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UuidV7.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: '^"[A-Za-z0-9_-]+"$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/banners/BannerWrite.schema.json
+      responses:
+        '200':
+          description: Banner updated
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/banners/BannerAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Conflicting state
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - banners
+      operationId: deleteBanner
+      summary: Delete a banner and its image
+      description: Deletes the banner, its translations and its unreferenced image asset
+        following the existing asset-deletion ordering. Audit rows survive.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_translations
+      - banner_audit_events
+      - learning_assets
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      parameters:
+      - name: bannerId
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UuidV7.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: '^"[A-Za-z0-9_-]+"$'
+      responses:
+        '204':
+          description: Banner deleted
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Referenced asset or conflicting state
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '428':
+        - PRECONDITION_REQUIRED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+
+  /api/v1/banners/{bannerId}/image:
+    put:
+      tags:
+      - banners
+      operationId: replaceBannerImage
+      summary: Upload and normalize a banner image
+      description: Accepts image bytes, validates and normalizes them to a 1200x300 WebP
+        with Bun.Image, stores the object in the private bucket and replaces the banner
+        image. Requires If-Match.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_audit_events
+      - learning_assets
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      parameters:
+      - name: bannerId
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UuidV7.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: '^"[A-Za-z0-9_-]+"$'
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Image replaced
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/banners/BannerAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Conflicting state
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match
+        '413':
+          $ref: ../responses/problem.yaml
+          description: Media too large
+        '415':
+          $ref: ../responses/problem.yaml
+          description: Unsupported media type
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Invalid image dimensions or aspect ratio
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        '412':
+        - STALE_VERSION
+        '413':
+        - PAYLOAD_TOO_LARGE
+        '415':
+        - MEDIA_NOT_SUPPORTED
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+    delete:
+      tags:
+      - banners
+      operationId: removeBannerImage
+      summary: Remove the banner image
+      description: Detaches and deletes the banner image following the existing asset-deletion
+        ordering. Requires If-Match.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-210
+      x-database-tables:
+      - banners
+      - banner_audit_events
+      - learning_assets
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      parameters:
+      - name: bannerId
+        in: path
+        required: true
+        schema:
+          $ref: ../common/UuidV7.schema.json
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: '^"[A-Za-z0-9_-]+"$'
+      responses:
+        '200':
+          description: Image removed
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/banners/BannerAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Referenced asset or conflicting state
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - CONTENT_REFERENCED
+        '412':
+        - STALE_VERSION
+        '428':
+        - PRECONDITION_REQUIRED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

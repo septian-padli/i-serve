@@ -1,0 +1,38 @@
+{
+  "schemaId": "urn:iserve:contract:1:Banner",
+  "expectedValid": true,
+  "note": "Synthetic fixture; structural only. Public banner with route action.",
+  "data": {
+    "id": "01900000-0000-7000-8000-000000000001",
+    "position": 0,
+    "tone": "fuchsia",
+    "action": {
+      "kind": "route",
+      "label": "Open learning catalog",
+      "route": "/app/learning"
+    },
+    "locales": {
+      "en": {
+        "badgeLabel": "Featured",
+        "title": "Practice speaking Beyond the Menu",
+        "description": "Open any published unit.",
+        "actionLabel": "Open learning catalog",
+        "imageAlt": ""
+      },
+      "id": {
+        "badgeLabel": "Sorotan",
+        "title": "Latihan berbicara Beyond the Menu",
+        "description": "Buka unit terbit mana pun.",
+        "actionLabel": "Buka katalog pembelajaran",
+        "imageAlt": ""
+      }
+    },
+    "image": {
+      "assetId": "01900000-0000-7000-8000-000000000002",
+      "url": "https://example.test/banner.webp",
+      "width": 1200,
+      "height": 300,
+      "contentType": "image/webp"
+    }
+  }
+}
