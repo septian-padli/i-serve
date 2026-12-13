@@ -56,6 +56,17 @@ function copyForProblem(error: unknown, copy: SignInMethodsCopy): string {
   }
 }
 
+// Stable callbacks for `useSyncExternalStore`: inline arrows would resubscribe
+// on every render, and the server snapshot must not read `window`.
+function subscribeToNothing(): () => void {
+  return () => {};
+}
+function readLinkRecovery(): boolean {
+  return new URLSearchParams(window.location.search).get('link') === 'failed';
+}
+function readLinkRecoveryOnServer(): boolean {
+  return false;
+}
 export interface SignInMethodsCardProps {
   locale: UiLocale;
   className?: string;
@@ -84,6 +95,11 @@ export function SignInMethodsCard({
   const [pending, setPending] = React.useState<PendingAction | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
+  const linkRecovery = React.useSyncExternalStore(
+    subscribeToNothing,
+    readLinkRecovery,
+    readLinkRecoveryOnServer,
+  );
   const [needsReauth, setNeedsReauth] = React.useState(false);
 
   const [linkPassword, setLinkPassword] = React.useState('');
@@ -126,6 +142,12 @@ export function SignInMethodsCard({
     onMethodsChange?.(methods);
   }, [methods, onMethodsChange]);
 
+  /**
+   * A guided link that could not start lands here with `link=failed`. The
+   * marker stays in the URL for this visit so the notice survives the card's
+   * own re-renders while the methods request settles; the next navigation
+   * leaves it behind.
+   */
   const isPending = pending !== null;
 
   function resetFeedback() {
@@ -276,6 +298,11 @@ export function SignInMethodsCard({
               {copy.retryAction}
             </Button>
           </div>
+        ) : null}
+        {linkRecovery && methods ? (
+          <Alert variant="warning" title={copy.linkRecoveryTitle}>
+            {copy.linkRecoveryBody}
+          </Alert>
         ) : null}
 
         {methods ? (

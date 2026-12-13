@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { SQL } from 'bun';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
-import { uniqueStudentEmail, registerStudent, signIn } from './support/auth';
+import {
+  STUDENT_PASSWORD,
+  uniqueStudentEmail,
+  registerStudent,
+  signIn,
+} from './support/auth';
 import { assertNoHorizontalOverflow } from './support/ui';
 import { LECTURER_EMAIL, LECTURER_PASSWORD } from './support/accounts';
 
@@ -153,5 +158,145 @@ test.describe('Sign-in methods settings', () => {
       page.getByRole('heading', { name: 'Sign-in methods' }),
     ).toBeVisible();
     await assertNoHorizontalOverflow(page);
+  });
+});
+
+test.describe('Guided Google link', () => {
+  test('the collision notice offers a localized guided link', async ({
+    page,
+  }) => {
+    await page.goto('/login?locale=id&oauth=error&error=account_not_linked');
+    const action = page.getByRole('link', {
+      name: 'Masuk untuk menautkan Google',
+    });
+    await expect(action).toBeVisible();
+    await expect(action).toHaveAttribute('href', /locale=id/);
+    await expect(action).toHaveAttribute('href', /link=google/);
+  });
+
+  test('a password sign-in resumes the Google link with the typed password', async ({
+    page,
+  }) => {
+    const email = uniqueStudentEmail();
+    await registerStudent(page, 'Guided Link Student', email);
+    await page.context().clearCookies();
+
+    let capturedBody: unknown = null;
+    await page.route(
+      '**/api/v1/account/sign-in-methods/google/link',
+      async (route) => {
+        capturedBody = route.request().postDataJSON();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            url: 'https://accounts.google.com/o/oauth2/v2/auth?guided=1',
+          }),
+        });
+      },
+    );
+    await page.route('https://accounts.google.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<main>Google stub</main>',
+      });
+    });
+
+    await page.goto('/login?link=google&locale=en');
+    await expect(
+      page.getByText('Connect Google to this account'),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Sign in with the password for this account\./),
+    ).toBeVisible();
+
+    await signIn(page, email, STUDENT_PASSWORD);
+    await expect
+      .poll(() => capturedBody)
+      .toEqual({
+        password: STUDENT_PASSWORD,
+      });
+    await expect(page).toHaveURL(/accounts\.google\.com/);
+    await expect(page.getByRole('main')).toHaveText('Google stub');
+  });
+
+  test('a failed link falls back to the settings page with the session kept', async ({
+    page,
+  }) => {
+    const email = uniqueStudentEmail();
+    await registerStudent(page, 'Guided Fallback Student', email);
+    await page.context().clearCookies();
+
+    await page.route(
+      '**/api/v1/account/sign-in-methods/google/link',
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail: 'Google cannot be linked from this account state',
+          }),
+        });
+      },
+    );
+
+    await page.goto('/login?link=google&locale=en');
+    await expect(
+      page.getByText('Connect Google to this account'),
+    ).toBeVisible();
+    await signIn(page, email, STUDENT_PASSWORD);
+    await expect(page).toHaveURL(/\/app\/settings/);
+    await expect(page).toHaveURL(/link=failed/);
+    await expect(
+      page.getByRole('heading', { name: 'Sign-in methods' }),
+    ).toBeVisible();
+    await expect(page.getByText('Google was not connected')).toBeVisible();
+  });
+
+  test('the link endpoint still rejects an unauthenticated start', async ({
+    request,
+  }) => {
+    const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100';
+    const response = await request.post(
+      '/api/v1/account/sign-in-methods/google/link',
+      {
+        headers: { origin: baseUrl },
+        data: { password: 'not-a-real-password' },
+      },
+    );
+    expect(response.status()).toBe(401);
+    const problem = (await response.json()) as { code?: string };
+    expect(problem.code).toBe('UNAUTHENTICATED');
+  });
+
+  test('an invitation continuation suppresses the guided offer', async ({
+    page,
+  }) => {
+    const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100';
+    await page.context().addCookies([
+      {
+        name: 'iserve_invitation_context',
+        value: 'synthetic-continuation',
+        url: baseUrl,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    await page.goto('/login?link=google&locale=en');
+    await expect(page.getByText('Connect Google to this account')).toHaveCount(
+      0,
+    );
+    await page.goto('/login?locale=en&oauth=error&error=account_not_linked');
+    await expect(
+      page.getByRole('link', { name: 'Sign in to connect Google' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText(/never links to an existing account on its own/i),
+    ).toBeVisible();
   });
 });

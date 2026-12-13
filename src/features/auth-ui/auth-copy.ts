@@ -35,6 +35,9 @@ export interface AuthCopy {
     title: string;
     startFailed: string;
     accountNotLinked: string;
+    accountNotLinkedAction: string;
+    guidedLinkTitle: string;
+    guidedLinkBody: string;
     emailNotVerified: string;
     accessDenied: string;
     invalidRequest: string;
@@ -251,6 +254,10 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Google sign-in could not start. Try again, or use your email and password.',
       accountNotLinked:
         'This email already has an i-serve account, but Google is not connected to it yet. Sign in with the password you already use, then connect Google in Settings. If you no longer have the password, use Forgot password. Google sign-in never links to an existing account on its own.',
+      accountNotLinkedAction: 'Sign in to connect Google',
+      guidedLinkTitle: 'Connect Google to this account',
+      guidedLinkBody:
+        'Sign in with the password for this account. After that, Google opens so you can confirm the connection. Google never links to an existing account on its own.',
       emailNotVerified:
         'Google signed you in, but this email address is not verified for your account yet. Open the verification email we sent, then sign in again.',
       accessDenied:
@@ -534,6 +541,10 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Masuk dengan Google belum dapat dimulai. Coba lagi, atau gunakan email dan kata sandi Anda.',
       accountNotLinked:
         'Email ini sudah memiliki akun i-serve, tetapi Google belum terhubung ke akun tersebut. Masuk dengan kata sandi yang sudah Anda gunakan, lalu hubungkan Google di Pengaturan. Jika kata sandi sudah tidak diingat, gunakan Lupa kata sandi. Masuk dengan Google tidak pernah menautkan akun lama secara otomatis.',
+      accountNotLinkedAction: 'Masuk untuk menautkan Google',
+      guidedLinkTitle: 'Tautkan Google ke akun ini',
+      guidedLinkBody:
+        'Masuk dengan kata sandi akun ini. Setelah itu Google terbuka agar Anda dapat mengonfirmasi tautan. Google tidak pernah menautkan akun lama secara otomatis.',
       emailNotVerified:
         'Anda sudah masuk dengan Google, tetapi alamat email ini belum terverifikasi untuk akun Anda. Buka email verifikasi yang kami kirim, lalu masuk kembali.',
       accessDenied:

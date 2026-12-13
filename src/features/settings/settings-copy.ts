@@ -74,6 +74,8 @@ export interface SignInMethodsCopy {
   disconnectBlockedTitle: string;
   disconnectBlockedBody: string;
   disconnectSuccess: string;
+  linkRecoveryTitle: string;
+  linkRecoveryBody: string;
   setPasswordTitle: string;
   setPasswordDescription: string;
   setPasswordNewLabel: string;
@@ -174,6 +176,9 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
       disconnectBlockedBody:
         'Add a password first. Google is your only way to sign in right now.',
       disconnectSuccess: 'Google disconnected from this account.',
+      linkRecoveryTitle: 'Google was not connected',
+      linkRecoveryBody:
+        'The guided connection did not finish. Nothing changed. Connect Google again below to retry.',
       setPasswordTitle: 'Set a password',
       setPasswordDescription:
         'Add an email and password sign-in to this Google account.',
@@ -285,6 +290,9 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
       disconnectBlockedBody:
         'Tambahkan kata sandi terlebih dahulu. Google adalah satu-satunya cara masuk Anda saat ini.',
       disconnectSuccess: 'Google diputuskan dari akun ini.',
+      linkRecoveryTitle: 'Google belum terhubung',
+      linkRecoveryBody:
+        'Penautan terpandu belum selesai. Tidak ada yang berubah. Tautkan Google lagi di bawah untuk mencoba ulang.',
       setPasswordTitle: 'Atur kata sandi',
       setPasswordDescription:
         'Tambahkan metode masuk email dan kata sandi ke akun Google ini.',

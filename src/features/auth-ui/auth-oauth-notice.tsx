@@ -1,6 +1,8 @@
 'use client';
+import Link from 'next/link';
 import type { UiLocale } from '@/lib/ui/types';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { getAuthCopy, type AuthCopy } from './auth-copy';
 
 export interface AuthOAuthNoticeProps {
@@ -9,6 +11,8 @@ export interface AuthOAuthNoticeProps {
   code?: string | null;
   /** Show the notice only for an OAuth error landing (`?oauth=error`). */
   oauthError?: boolean;
+  /** Collision-recovery link shown only for `account_not_linked`. */
+  guidedLinkHref?: string;
   className?: string;
 }
 type NoticeKey = Exclude<keyof AuthCopy['oauth'], 'title' | 'startFailed'>;
@@ -46,6 +50,7 @@ export function AuthOAuthNotice({
   locale,
   code = null,
   oauthError = false,
+  guidedLinkHref,
   className,
 }: AuthOAuthNoticeProps) {
   const hasCode = Boolean(code && code.trim().length > 0);
@@ -54,12 +59,20 @@ export function AuthOAuthNotice({
   const copy = getAuthCopy(locale);
   const key = resolveNoticeKey(code);
   const body = copy.oauth[key];
+  const showGuidedLink = key === 'accountNotLinked' && Boolean(guidedLinkHref);
 
   return (
     <div className={className}>
       <Alert variant="destructive" title={copy.oauth.title}>
         {body}
       </Alert>
+      {showGuidedLink ? (
+        <Button asChild variant="outline" size="sm" className="mt-3">
+          <Link href={guidedLinkHref as string}>
+            {copy.oauth.accountNotLinkedAction}
+          </Link>
+        </Button>
+      ) : null}
     </div>
   );
 }

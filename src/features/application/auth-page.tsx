@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { Alert } from '@/components/ui/alert';
 import {
   AuthOAuthNotice,
   AuthShell,
@@ -44,6 +45,10 @@ export interface AuthPageProps {
   oauth?: string | null;
   /** Google OAuth provider credentials are configured for this deployment. */
   googleOAuthAvailable?: boolean;
+  /** The guided link is reachable from this page (Google configured, no continuation). */
+  guidedLinkAvailable?: boolean;
+  /** `google` only while the visitor asked to connect Google to an existing account. */
+  linkIntent?: 'google' | null;
 }
 
 const FLOW_PATHS: Record<AuthPageMode, string> = {
@@ -87,7 +92,10 @@ export function AuthPage({
   error = null,
   oauth = null,
   googleOAuthAvailable = false,
+  guidedLinkAvailable = false,
+  linkIntent = null,
 }: AuthPageProps) {
+  const copy = getAuthCopy(locale);
   const router = useRouter();
   const [checkEmailAddress, setCheckEmailAddress] = React.useState<
     string | null
@@ -213,6 +221,39 @@ export function AuthPage({
 
     const profile = profileSchema.parse(await current.json());
 
+    // The guided link establishes the session first, then starts Google
+    // authorization with the same password (reauth). The password is used once
+    // for this request and never stored or logged.
+    if (mode === 'login' && linkIntent === 'google' && 'password' in values) {
+      const linkResponse = await fetch(
+        '/api/v1/account/sign-in-methods/google/link',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: values.password }),
+        },
+      );
+
+      if (linkResponse.ok) {
+        const body = (await linkResponse.json().catch(() => null)) as {
+          url?: unknown;
+        } | null;
+        if (body !== null && typeof body.url === 'string' && body.url !== '') {
+          window.location.assign(body.url);
+          return;
+        }
+      }
+
+      // Session is established but linking did not start; open settings with a
+      // recovery marker so the card explains that nothing changed and retry.
+      const settingsPath = localeHref(
+        profile.role === 'lecturer' ? '/admin/settings' : '/app/settings',
+        profile.preferredLocale ?? locale,
+      );
+      router.replace(`${settingsPath}&link=failed`);
+      return;
+    }
+
     // A sign-in that carries an invitation continuation resumes the invitation
     // flow instead of opening the workspace. The invite panel resolves the
     // context and handles any signed-in account mismatch.
@@ -299,10 +340,16 @@ export function AuthPage({
 
     return { ok: false, error: copy.common.unexpectedError };
   }
-  const authHrefBuilder = (next: UiLocale): string =>
-    mode === 'verify-email'
-      ? verifyEmailHref(next, { token, result, error })
-      : flowHref(mode, next, token);
+  const authHrefBuilder = (next: UiLocale): string => {
+    const href =
+      mode === 'verify-email'
+        ? verifyEmailHref(next, { token, result, error })
+        : flowHref(mode, next, token);
+    // A locale switch keeps the guided link intent while it is still active.
+    return mode === 'login' && linkIntent === 'google'
+      ? `${href}&link=google`
+      : href;
+  };
 
   return (
     <AuthShell
@@ -343,11 +390,23 @@ export function AuthPage({
           capabilities={{ googleOAuthAvailable }}
           onGoogleSignIn={googleOAuthAvailable ? startGoogleSignIn : undefined}
           oauthNotice={
-            <AuthOAuthNotice
-              locale={locale}
-              code={error}
-              oauthError={oauth === 'error'}
-            />
+            <>
+              {linkIntent === 'google' ? (
+                <Alert variant="info" title={copy.oauth.guidedLinkTitle}>
+                  {copy.oauth.guidedLinkBody}
+                </Alert>
+              ) : null}
+              <AuthOAuthNotice
+                locale={locale}
+                code={error}
+                oauthError={oauth === 'error'}
+                guidedLinkHref={
+                  guidedLinkAvailable
+                    ? `${localeHref('/login', locale)}&link=google`
+                    : undefined
+                }
+              />
+            </>
           }
         />
       ) : mode === 'register' ? (

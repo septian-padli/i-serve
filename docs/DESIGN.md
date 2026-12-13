@@ -432,6 +432,15 @@ Preserve actual Better Auth behaviour, server-side role/status checks, first-Lec
 | Reauthentication required | Password confirmation dialog for credential holders; Google-only accounts re-run the Google authorization when the session is older than 300 seconds (`428 PRECONDITION_REQUIRED`). |
 | Outcome | Success refreshes the whole section from the server response; failures render the mapped RFC 9457 `Problem` detail and never expose tokens, hashes or account identifiers. |
 
+**Guided Google link (`ADR-059`):** when a Google sign-in matches an existing, not-yet-linked account, the login page reports `account_not_linked` and offers one guided path instead of a dead end. The order is fixed:
+
+1. **Collision notice:** the localized notice explains that a Google address already belongs to an i-serve account and offers `Sign in to connect Google`, which returns to `/login?link=google` with the current locale kept in the href.
+2. **Password sign-in:** the user authenticates with the password for that account, and the normal credential sign-in establishes the session.
+3. **Automatic link authorization:** the same submit starts the explicit Google link from that authenticated session, so Google opens directly at the provider and the user only confirms the connection there.
+4. **Settings:** when linking does not start, the session is kept and the user lands on `/app/settings` or `/admin/settings`, where a recovery notice states that nothing changed and offers the regular Connect Google action to retry.
+
+Consent alone is not identity proof: the offer never links, merges or authenticates an account by itself, and the password-authenticated session stays the gate that authorizes the link. The guided offer is suppressed while an invitation continuation is active, because that flow owns the next step, and it is not rendered when Google is not configured. The password is used for the link request only and is never stored, logged or prefilled.
+
 ### 11.1 Transactional email presentation
 
 Transactional emails (the Lecturer invitation, the Student email-verification template and the account-security notices for link, disconnect and initial password) follow the **Warm Minimal Editorial** expression in light mode, aligned with the authentication experience:

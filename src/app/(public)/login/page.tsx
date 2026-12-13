@@ -23,10 +23,11 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const locale = resolveLocale(params.locale);
+  const hasContinuation = hasInvitationContinuation(await cookies());
   // The continuation cookie survives sign-in. A signed-in visitor resumes the
   // invitation instead of being sent to their workspace; an anonymous visitor
   // still sees the normal sign-in form.
-  if (hasInvitationContinuation(await cookies())) {
+  if (hasContinuation) {
     await redirectSignedInInvitationVisitor(locale);
   } else {
     await redirectSignedInVisitor(locale);
@@ -37,6 +38,11 @@ export default async function LoginPage({
   // notices above the form, never raw codes.
   const oauth = typeof params.oauth === 'string' ? params.oauth : null;
   const providerError = typeof params.error === 'string' ? params.error : null;
+  // The guided link runs a password sign-in before Google authorization, so it
+  // stays hidden when Google is unavailable or an invitation is in progress.
+  const guidedLinkAvailable = isGoogleOAuthConfigured() && !hasContinuation;
+  const linkIntent =
+    params.link === 'google' && guidedLinkAvailable ? 'google' : null;
   return (
     <AuthPage
       mode="login"
@@ -44,6 +50,8 @@ export default async function LoginPage({
       oauth={oauth}
       error={providerError}
       googleOAuthAvailable={isGoogleOAuthConfigured()}
+      guidedLinkAvailable={guidedLinkAvailable}
+      linkIntent={linkIntent}
     />
   );
 }

@@ -107,6 +107,8 @@ Planned minimum coverage. Live Google consent-screen behaviour is not claimed: t
 | Contract | `contracts:verify` validates the six account operations and the seven identity schemas; DTO parity proves `sign-in-methods.ts` matches the canonical JSON Schemas; `contracts:test` asserts operation counts and authorized path inventory. |
 | Database | `tests/database/accounts-uniqueness.test.ts` proves the `(provider_id, account_id)` unique index rejects a duplicate identity row. |
 
+Guided link (`ADR-059`): the collision notice on `/login?locale=id&oauth=error&error=account_not_linked` renders the localized link action whose href keeps `link=google` and the locale; on `/login?link=google&locale=en` the guided banner shows, the password sign-in sends exactly `{ password }` to the link endpoint, and the browser then navigates to the authorization URL. The authorization URL is controlled: the test intercepts the link endpoint and the `accounts.google.com` navigation and fulfills both with a stub, so no real Google network or consent screen is involved. The fallback case answers the link endpoint with `409`, keeps the session and lands on `/app/settings`, so a refused link never strands the user. The offer is asserted absent while an invitation continuation is active.
+
 ### Contract and Schema Verification Gates
 
 Separate contract verification into four distinct stages so static documentation checks are never conflated with runtime, database or academic validation:
