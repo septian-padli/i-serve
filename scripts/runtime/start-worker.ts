@@ -8,7 +8,7 @@ import {
 import { getServerEnvironment } from '../../src/infrastructure/config/env';
 import { getSharedEvidenceStore } from '../../src/infrastructure/evidence/local-file-evidence-store';
 import { getLogger } from '../../src/infrastructure/observability/logger';
-import { createQueueBoss } from '../../src/infrastructure/queue/boss';
+import { startQueueBoss } from '../../src/infrastructure/queue/boss';
 import { createConversationWorker } from '../../src/worker';
 
 const logger = getLogger().child({ component: 'runtime-worker' });
@@ -17,8 +17,9 @@ async function main() {
   getServerEnvironment();
 
   const db = getAuthDb();
-  const boss = createQueueBoss(getAuthSql());
-  await boss.start();
+  // The worker owns queue registration; startQueueBoss registers them behind
+  // the database advisory lock, and createConversationWorker re-verifies.
+  const boss = await startQueueBoss(getAuthSql());
 
   const worker = createConversationWorker({
     db,
@@ -39,6 +40,20 @@ async function main() {
     logger.info({ signal }, 'Shutting down background worker');
     try {
       await worker.stop();
+    } catch (error) {
+      logger.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        'Background worker did not stop cleanly',
+      );
+    }
+    try {
+      // createConversationWorker.stop() already closes the boss; this keeps the
+      // close guaranteed when that path failed.
+      await boss.stop({ graceful: true, close: false });
+    } catch {
+      // Already stopped.
+    }
+    try {
       await closeAuthDatabase();
     } finally {
       process.exit(0);

@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { getAuthCopy } from './auth-copy';
+import { resendOutcomeForStatus, type ResendOutcome } from './status-mapping';
 
-type ResendStatus = 'idle' | 'pending' | 'sent' | 'cooling' | 'failed';
+type ResendStatus = 'idle' | 'pending' | ResendOutcome;
 
 export interface ResendVerificationControlProps {
   locale?: UiLocale;
@@ -49,9 +50,7 @@ export function ResendVerificationControl({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: normalized }),
       });
-      setStatus(
-        response.status === 429 ? 'cooling' : response.ok ? 'sent' : 'failed',
-      );
+      setStatus(resendOutcomeForStatus(response.status));
     } catch {
       setStatus('failed');
     }
@@ -95,6 +94,9 @@ export function ResendVerificationControl({
         ) : null}
         {status === 'cooling' ? (
           <Alert variant="warning">{copy.resend.cooldown}</Alert>
+        ) : null}
+        {status === 'unavailable' ? (
+          <Alert variant="warning">{copy.resend.serviceUnavailable}</Alert>
         ) : null}
         {status === 'failed' ? (
           <Alert variant="destructive">{copy.resend.failure}</Alert>

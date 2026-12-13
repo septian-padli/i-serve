@@ -46,9 +46,21 @@ services:
 
   garage-dev:
     image: dxflrs/garage:v2.6.0
+    # The image entrypoint is empty and its CMD is `/garage server`. Pin the
+    # binary as the entrypoint so the native bootstrap flags below are appended.
+    # `server --single-node --default-bucket` creates or verifies layout v1, the
+    # access key and the bucket from the GARAGE_DEFAULT_* values on every start
+    # and re-applies read/write/owner on the bucket. A key id bound to a
+    # different secret fails the container with a clear error instead of
+    # silently starting without credentials.
+    entrypoint: ['/garage']
+    command: ['server', '--single-node', '--default-bucket']
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN is required}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
     ports:
       - '127.0.0.1:${GARAGE_S3_PORT:-3900}:3900'
       - '127.0.0.1:${GARAGE_ADMIN_PORT:-3903}:3903'
@@ -57,10 +69,13 @@ services:
       - iserve-garage-meta:/var/lib/garage/meta
       - iserve-garage-data:/var/lib/garage/data
     healthcheck:
-      test: ['CMD', '/garage', '-c', '/etc/garage.toml', 'status']
+      # `health` exits non-zero while the cluster has no quorum or an unassigned
+      # layout; `status` prints the same summary but always exits zero.
+      test: ['CMD', '/garage', '-c', '/etc/garage.toml', 'health']
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 15s
     restart: unless-stopped
 
 volumes:

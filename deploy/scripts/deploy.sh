@@ -92,7 +92,7 @@ echo "Running Drizzle database migrations..."
 docker compose run --rm --no-deps app bun scripts/database/migrate.ts
 
 echo "Starting updated full stack (app, realtime, worker)..."
-docker compose --profile full up -d --wait app realtime worker
+docker compose --profile full up -d --wait garage app realtime worker
 
 echo "Verifying container health endpoints..."
 docker compose exec -T app bun -e "

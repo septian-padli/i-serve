@@ -41,6 +41,11 @@ export {
 export { classifyAuthLinkToken, type AuthLinkTokenState } from './token-state';
 export { getAuthCopy, type AuthCopy } from './auth-copy';
 export {
+  registrationUnavailableError,
+  resendOutcomeForStatus,
+  type ResendOutcome,
+} from './status-mapping';
+export {
   CheckEmailPanel,
   type CheckEmailPanelProps,
 } from './check-email-panel';

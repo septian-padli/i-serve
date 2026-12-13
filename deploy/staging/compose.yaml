@@ -21,6 +21,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -62,6 +64,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -98,8 +102,44 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       disable: true
+    networks:
+      - default
+
+  # Self-hosted S3-compatible storage for persistent assets (ADR-044, ADR-046).
+  # No ports are published: the app reaches it over the internal network and
+  # operators reach it through `docker compose exec garage`. The admin API stays
+  # container-internal. `sh garage-bootstrap.sh` only verifies these settings.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    container_name: iserve-staging-garage
+    restart: unless-stopped
+    # The image entrypoint is empty and its CMD is `/garage server`; the native
+    # bootstrap flags create or verify layout v1, the access key and the bucket
+    # on every start and re-apply read/write/owner on the bucket.
+    entrypoint: ['/garage']
+    command: ['server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN is required}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    healthcheck:
+      # `health` exits non-zero while the cluster has no quorum or an unassigned
+      # layout; `status` prints the same summary but always exits zero.
+      test: ['CMD', '/garage', '-c', '/etc/garage.toml', 'health']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - default
 
@@ -134,3 +174,7 @@ volumes:
     name: iserve-staging-pgdata
   tmp_evidence:
     name: iserve-staging-tmp-evidence
+  garage_meta:
+    name: iserve-staging-garage-meta
+  garage_data:
+    name: iserve-staging-garage-data

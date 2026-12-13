@@ -132,6 +132,7 @@ jobs:
       COMPOSE_SRC: deploy/staging/compose.yaml
       HEALTH_BASE_URL: https://dev.i-serve.web.id
       IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+      EXTRA_DEPLOY_FILES: deploy/staging/garage.toml deploy/staging/garage-bootstrap.sh deploy/staging/stack-up.sh
 
     steps:
       - name: Checkout
@@ -186,6 +187,17 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             deploy/scripts/deploy.sh \
             "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+          for extra in ${EXTRA_DEPLOY_FILES:-}; do
+            scp \
+              -P "$VPS_PORT" \
+              -i ~/.ssh/id_deploy \
+              -o BatchMode=yes \
+              -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "$extra" \
+              "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/$(basename "$extra")"
+          done
 
       - name: Pull image, migrate database, and restart app on VPS
         shell: bash
@@ -311,6 +323,17 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             deploy/scripts/deploy.sh \
             "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+          for extra in ${EXTRA_DEPLOY_FILES:-}; do
+            scp \
+              -P "$VPS_PORT" \
+              -i ~/.ssh/id_deploy \
+              -o BatchMode=yes \
+              -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "$extra" \
+              "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/$(basename "$extra")"
+          done
 
       - name: Pull image, migrate database, and restart app on VPS
         shell: bash

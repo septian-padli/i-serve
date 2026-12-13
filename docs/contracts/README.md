@@ -14,7 +14,7 @@ Follow `../REQUIREMENTS.md`, `../DATABASE.md`, `../ARCHITECTURE.md`, `../AI_ARCH
 |---|---|
 | API-01 | Contract-first OpenAPI 3.1, modular paths, canonical Draft 2020-12 JSON Schema. |
 | API-02 | Zod runtime validation aligned to canonical contracts; structural parity checks, then separate semantic/authorization checks. |
-| API-03 | `/api/v1` application routes; `/api/auth/*` library-owned; `/api/health` and `/api/health/ready` infrastructure exceptions. |
+| API-03 | `/api/v1` application routes; `/api/auth/*` library-owned; `/api/health`, `/api/health/ready` and the token-gated internal `/api/health/capabilities` are infrastructure exceptions. |
 | API-04 | Direct typed success; RFC 9457 `application/problem+json` errors for app HTTP routes; native auth/WS/storage protocols separate. |
 | API-05 | Offset management/catalog pagination; cursor Student history. |
 | API-06 | Lightweight YAML realtime contract + shared JSON Schemas; REST polling with bounded backoff for asynchronous results/statistics. |
