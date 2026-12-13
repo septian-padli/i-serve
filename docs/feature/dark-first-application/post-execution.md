@@ -7,7 +7,7 @@
 - Shared `AppearanceSettings` card in Student and Lecturer settings: native radio group, Dark/Light previews, moon/sun icons, selected badge plus check icon (not colour alone), pending, success and failure feedback.
 - `user_profiles.preferred_theme text NOT NULL DEFAULT 'dark'` with a `dark`/`light` check (`drizzle/0010_strong_silver_surfer.sql`). `Profile`/`ProfilePatch`, JSON Schema sources, fixtures, parity cases, OpenAPI bundle and generated API types include `preferredTheme`; appearance-only patches are supported and unsupported/null values rejected.
 ### Surface migration (child worktrees, merged)
-- Student/Practice (`d76a8f1`): banner gradients now use `--primary-subtle`/`--card` with a `--card` scrim; account chevron uses `text-muted-foreground`; answered-slot border uses `border-success/40`.
+- Student/Practice (`d76a8f1`, banner refined after client feedback): banner gradients use `--accent`/activity-soft to `--card`, the copy column is capped at `max-w-lg`, and from `sm` up the illustration scrim fades out by ~74% of the card so the artwork stays visible; mobile keeps the full-width scrim. Account chevron uses `text-muted-foreground`; answered-slot border uses `border-success/40`.
 - Lecturer/Management (`13b0146`): readiness borders use `border-destructive/40`/`border-warning/40`, banner tone gradients end on `--card` with a `--background` scrim, and shared outline/icon-button boundaries were reviewed. Integration reverted the button token change to `--control-border` and mapped that token in the dark scope, so Light Mode keeps its original borders.
 ## Verification (actually run)
 | Check | Result |
@@ -33,7 +33,7 @@
 - Native subagents inside each child used `9router/ocg/hy4` for surface work and `9router/ocg/deepseek-v4.1-flash:high` for review; peak observed parallelism was 3 active orchestrators plus one review subagent per child (model limits: 1 concurrent native subagent each during the observed window).
 ## Remaining limitations
 - Client visual acceptance is not recorded; this report covers engineering and accessibility verification only.
-- The banner illustration is dimmed by the dark scrim rather than re-authored; a dark-specific illustration set is not authorized.
+- The banner illustration is partly covered by a fading scrim on narrow widths and on mobile; no dark-specific illustration set is authorized. The copy column is narrower so the right side of the artwork stays visible on desktop.
 - Authenticated Light Mode keeps the original tokens, except status borders normalized from fixed palette stops to semantic status tokens (visually close, not pixel-identical).
 - `next-env.d.ts` and `.env` remain local/generated artifacts and are not committed.
 - The bundled contract generator `bun scripts/contracts/bundle.ts --write` emits a single-line YAML in this Bun version; the canonical multi-line bundle was regenerated with `verification/validate_contracts.py --write-bundle`.

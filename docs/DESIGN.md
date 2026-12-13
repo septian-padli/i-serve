@@ -174,7 +174,7 @@ One raw palette and one semantic role layer serve both mappings; raw paper, ink,
 | Muted / border | paper-deep, ink line | white 8% tint, night line 16% |
 | Status | red-600 / green-700 / amber-800 / blue-700 | light tints `#FF9D9D` / `#8FE6C0` / `#F7C873` / `#A9BCFF` |
 | Activity | lavender/mint/peach pastel | the same families re-tinted at 9–16% with lighter inks |
-Dark Mode never follows the operating-system preference; the account preference is authoritative and the server renders it on the first authenticated HTML response. Portals, dialogs, menus, tooltips and toasts inherit the authenticated scope through `body:has([data-appearance])`. Light Mode keeps the original values so unmigrated surfaces render identically.
+Dark Mode never follows the operating-system preference; the account preference is authoritative and the server renders it on the first authenticated HTML response. Portals, dialogs, menus, tooltips and toasts inherit the authenticated scope through `body:has([data-appearance])`. The dashboard illustration banner follows the active appearance, but its copy column is capped at `max-w-lg` and, from the `sm` breakpoint up, the illustration scrim fades out before the last quarter of the card so the artwork stays visible; mobile keeps the full-width scrim so the wrapped copy stays legible. Light Mode keeps the original values everywhere else so surfaces render identically.
 
 ## 4. Typography
 
