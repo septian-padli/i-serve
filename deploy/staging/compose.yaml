@@ -21,6 +21,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -62,6 +64,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -98,8 +102,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage:
+        condition: service_healthy
     healthcheck:
       disable: true
+    networks:
+      - default
+
+  # Self-hosted S3-compatible storage for persistent assets (ADR-044, ADR-046).
+  # No ports are published: the app reaches it over the internal network and
+  # operators reach it through `docker compose exec garage`. The admin API stays
+  # container-internal. Bootstrap once with `sh garage-bootstrap.sh`.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    container_name: iserve-staging-garage
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN is required}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    healthcheck:
+      test: ['CMD', '/garage', '-c', '/etc/garage.toml', 'status']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - default
 
@@ -134,3 +164,7 @@ volumes:
     name: iserve-staging-pgdata
   tmp_evidence:
     name: iserve-staging-tmp-evidence
+  garage_meta:
+    name: iserve-staging-garage-meta
+  garage_data:
+    name: iserve-staging-garage-data

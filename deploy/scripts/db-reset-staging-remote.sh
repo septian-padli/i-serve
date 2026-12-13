@@ -30,6 +30,13 @@ fail() {
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' iserve-staging-db 2>/dev/null)" == "$PROJECT" ]] || fail 'database container is not from the staging Compose project'
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' iserve-staging-db 2>/dev/null)" == 'db' ]] || fail 'staging database container identity is invalid'
 compose up -d --wait db
+# The application services depend on a healthy Garage. Resolve its image before
+# the destructive step so a missing image cannot strand a wiped database.
+garage_image="$(compose config --images | grep -E '(^|/)garage:' | head -n 1 || true)"
+[[ -n "$garage_image" ]] || fail 'garage image is not declared in the staging Compose file'
+if ! docker image inspect "$garage_image" >/dev/null 2>&1; then
+  compose pull garage >/dev/null 2>&1 || fail "could not pull $garage_image"
+fi
 compose run --rm --no-deps app bun -e '
   const target = new URL(process.env.DATABASE_URL ?? "");
   if (process.env.NODE_ENV !== "production" || target.hostname !== "db" || target.port !== "5432" || target.pathname !== "/iserve_staging") {
@@ -80,7 +87,7 @@ on_exit() {
   local status=$?
   unset backup_passphrase
   if [[ $status -ne 0 && $services_stopped -eq 1 ]]; then
-    compose --profile full up -d app realtime worker || true
+    compose --profile full up -d garage app realtime worker || true
   fi
   if [[ $status -ne 0 && -n "$backup_file" && -f "$backup_file" ]]; then
     printf 'Encrypted pre-reset dump retained at %s\n' "$backup_file" >&2
@@ -108,7 +115,7 @@ fi
 compose run --rm --no-deps app bun scripts/database/reset.ts --staging
 compose run --rm --no-deps app bun scripts/database/seed.ts --confirm
 compose run --rm --no-deps app bun scripts/database/seed-accounts.ts --staging
-compose --profile full up -d --wait app realtime worker
+compose --profile full up -d --wait garage app realtime worker
 compose exec -T app bun -e '
   for (const path of ["/api/health", "/api/health/ready"]) {
     const response = await fetch(`http://127.0.0.1:3000${path}`);
@@ -123,4 +130,5 @@ compose exec -T app bun -e '
 printf '\nStaging reset complete: https://dev.i-serve.web.id\n'
 printf 'Lecturer: dosen@example.com / password123\n'
 printf 'Student : mahasiswa@example.com / password123\n'
-printf 'Banner seeding was skipped because staging Garage is not provisioned.\n'
+printf 'Banners stay empty: the banner seed only targets local development.\n'
+printf 'After `sh garage-bootstrap.sh`, a Lecturer uploads banners through the UI.\n'

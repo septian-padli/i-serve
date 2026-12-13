@@ -50,7 +50,7 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 
 - DB port must never be published publicly; bind `127.0.0.1` only for operator debugging or keep internal-only.
 - Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development runs self-hosted **Garage** through the root `compose.yaml` (`garage-dev`), the pre-handover staging VPS runs its own private Garage instance, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**. `LocalMockAssetStorage` stays the default for tests and CI.
-- `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
+- `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `garage` (staging only, internal network, no published ports), `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
 - Email delivery (`SYS-06`, `ADR-047`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Reissue finalization follows the delivery lifecycle in `ADR-050`: a failed send removes only the new row and keeps the previous usable invitation; no exactly-once delivery is claimed. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN), and live Brevo delivery has not been verified from the development workstation.
 
@@ -62,6 +62,25 @@ Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE
 - **Allowlist:** the application server adds two native endpoints: `GET /api/auth/callback/google`, and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice). All other Google interactions are application routes under `/api/v1`.
 - **Fail-closed behaviour:** an incomplete credential pair makes Google sign-in unavailable (`503 PROVIDER_UNAVAILABLE`); email/password authentication keeps working. No environment may simulate a successful Google consent.
 - **Open prerequisites:** consent-screen verification state for the production domain, secret rotation schedule and monitoring of provider error rates remain operator work and are tracked as `O-09` prerequisites.
+
+### Staging Garage (asset storage, pre-handover VPS)
+`deploy/staging/compose.yaml` runs a private Garage v2.6.0 service (`iserve-staging-garage`) on the internal Compose network with the `iserve-staging-garage-meta` / `iserve-staging-garage-data` volumes. `garage.toml`, `garage-bootstrap.sh` and `stack-up.sh` are synced by the deploy workflow (`EXTRA_DEPLOY_FILES`).
+
+Normal lifecycle is plain Compose. `COMPOSE_PROFILES=full` in `.env` keeps `realtime` and `worker` in the cycle, and `depends_on` gates the application services on a healthy Garage:
+
+```bash
+cd /opt/iserve/staging
+docker compose up -d
+docker compose down
+```
+
+The Garage layout, key and bucket live in the `garage_meta` volume, so an ordinary `down` survives a later `up`. After `docker compose down -v`, a volume prune, or on a fresh VPS, recreate them with the idempotent wrapper:
+
+```bash
+sh stack-up.sh
+```
+
+Run the bootstrap before the containers that use storage are recreated: with `ASSET_STORAGE_DRIVER=s3` and no reachable Garage, asset operations fail closed instead of silently storing in memory. The bootstrap is idempotent (single-node layout, imported key, bucket, read/write/owner grant) and reads `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` from `.env`. No Garage port is published; operator access is `docker compose exec garage /garage -c /etc/garage.toml status`.
 
 ### Local Garage (asset storage)
 
@@ -95,7 +114,7 @@ The seed is idempotent: if `app.banners` already has any row it creates nothing.
 
 Staging is a public synthetic demo (`ADR-063`). `make db-reset:staging` resets it in one step over the configured `iserve` SSH alias and still refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds the labelled synthetic content and the repository seed accounts (`dosen@example.com`, `mahasiswa@example.com`, password `password123`), then starts and checks the full staging stack.
 
-The default run keeps no dump because the data is synthetic. `BACKUP=1` asks for a 16-character passphrase, writes one encrypted `pg_dump` under `/opt/iserve/staging/.reset-backups` and refuses a second file until that one is archived off the VPS; the passphrase must be stored separately. This on-host copy is not the off-host backup required by SYS-24. Banner seeding is skipped because staging Garage is not provisioned. The command needs a deployed image containing `scripts/database/reset.ts` and `scripts/database/seed-accounts.ts` with their `--staging` modes.
+The default run keeps no dump because the data is synthetic. `BACKUP=1` asks for a 16-character passphrase, writes one encrypted `pg_dump` under `/opt/iserve/staging/.reset-backups` and refuses a second file until that one is archived off the VPS; the passphrase must be stored separately. This on-host copy is not the off-host backup required by SYS-24. Staging Garage is part of the Compose stack, and the application services depend on a healthy Garage, so the reset pulls the Garage image when it is absent before stopping writers. The banner seed stays local-development only (`seed-banners.ts` accepts `--dev`): after a reset, banners are empty until a Lecturer uploads them through the UI once `garage-bootstrap.sh` has run. The reset drops the `app` schema, so `learning_assets` rows disappear while the uploaded Garage objects remain; there is no orphan-object sweep yet, and a wiped bucket needs a fresh bootstrap. The command needs a deployed image containing `scripts/database/reset.ts` and `scripts/database/seed-accounts.ts` with their `--staging` modes.
 
 ```bash
 make db-reset:staging          # one `yes` confirmation
@@ -130,5 +149,5 @@ BACKUP=1 make db-reset:staging # optional encrypted pre-reset dump
 - DB backup execution to R2 and restore testing (SYS-24).
 - Observability, rate-limit/WAF tuning, and SLO targets.
 - Live end-to-end verification of `realtime` and `worker` (`--profile full`) after next staging rollout.
-- Pre-handover staging **Garage** service provisioning in `deploy/staging/compose.yaml`, bucket/key bootstrap, S3 adapter (`@aws-sdk/client-s3`) wiring behind `AssetStoragePort`, and post-handover cutover checklist to **Cloudflare R2** (`ADR-044`).
+- Staging **Garage** first-time provisioning on the VPS (service and bootstrap script ship in `deploy/staging/`), object backup for the Garage volumes, and post-handover cutover checklist to **Cloudflare R2** (`ADR-044`).
 - Sending-domain **SPF/DKIM/DMARC** records for invitation email in Cloudflare DNS, Brevo relay credential rotation, authorized relay egress IP and a retention policy for expired/revoked invitation rows (`ADR-047`, `ADR-050`); live relay delivery remains unverified.
