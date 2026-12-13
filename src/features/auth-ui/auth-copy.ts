@@ -250,7 +250,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       startFailed:
         'Google sign-in could not start. Try again, or use your email and password.',
       accountNotLinked:
-        'This Google address is not connected to an account yet. Sign in with the method you already use, then connect Google in Settings. Google sign-in never links to an existing account on its own.',
+        'This email already has an i-serve account, but Google is not connected to it yet. Sign in with the password you already use, then connect Google in Settings. If you no longer have the password, use Forgot password. Google sign-in never links to an existing account on its own.',
       emailNotVerified:
         'Google signed you in, but this email address is not verified for your account yet. Open the verification email we sent, then sign in again.',
       accessDenied:
@@ -533,7 +533,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       startFailed:
         'Masuk dengan Google belum dapat dimulai. Coba lagi, atau gunakan email dan kata sandi Anda.',
       accountNotLinked:
-        'Alamat Google ini belum terhubung ke akun mana pun. Masuk dengan metode yang sudah Anda gunakan, lalu hubungkan Google di Pengaturan. Masuk dengan Google tidak pernah menautkan akun lama secara otomatis.',
+        'Email ini sudah memiliki akun i-serve, tetapi Google belum terhubung ke akun tersebut. Masuk dengan kata sandi yang sudah Anda gunakan, lalu hubungkan Google di Pengaturan. Jika kata sandi sudah tidak diingat, gunakan Lupa kata sandi. Masuk dengan Google tidak pernah menautkan akun lama secara otomatis.',
       emailNotVerified:
         'Anda sudah masuk dengan Google, tetapi alamat email ini belum terverifikasi untuk akun Anda. Buka email verifikasi yang kami kirim, lalu masuk kembali.',
       accessDenied:
