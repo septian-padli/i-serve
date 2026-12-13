@@ -153,6 +153,7 @@ export const userProfiles = appSchema.table(
     role: text().notNull(),
     status: text().notNull(),
     preferredLocale: text('preferred_locale'),
+    preferredTheme: text('preferred_theme').notNull().default('dark'),
     statusChangedAt: timestamp('status_changed_at', {
       withTimezone: true,
       mode: 'date',
@@ -190,6 +191,10 @@ export const userProfiles = appSchema.table(
     check(
       'user_profiles_locale_chk',
       sql`${table.preferredLocale} IS NULL OR ${table.preferredLocale} IN ('en', 'id')`,
+    ),
+    check(
+      'user_profiles_theme_chk',
+      oneOf(table.preferredTheme, ['dark', 'light']),
     ),
     check('user_profiles_slug_chk', isUserSlug(table.slug)),
   ],

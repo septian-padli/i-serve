@@ -260,6 +260,7 @@ const validProfile = {
   role: 'student',
   status: 'active',
   preferredLocale: 'id',
+  preferredTheme: 'dark',
   createdAt: '2026-12-09T00:00:00Z',
   updatedAt: '2026-12-09T00:00:00.123Z',
 };
@@ -447,6 +448,30 @@ const authoredCases: DtoParityCase[] = [
   {
     dto: 'profilePatch',
     schemaId: PROFILE_PATCH_SOURCE_ID,
+    data: { preferredTheme: 'light' },
+    expectedValid: true,
+    note: 'ProfilePatch appearance-only update valid',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'profilePatch',
+    schemaId: PROFILE_PATCH_SOURCE_ID,
+    data: { preferredTheme: 'system' },
+    expectedValid: false,
+    note: 'ProfilePatch unsupported appearance theme rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'profilePatch',
+    schemaId: PROFILE_PATCH_SOURCE_ID,
+    data: { preferredTheme: null },
+    expectedValid: false,
+    note: 'ProfilePatch null appearance theme rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'profilePatch',
+    schemaId: PROFILE_PATCH_SOURCE_ID,
     data: {},
     expectedValid: false,
     note: 'ProfilePatch empty object rejected (minProperties: 1)',
@@ -597,6 +622,16 @@ const authoredCases: DtoParityCase[] = [
   profileCase(
     'unknown locale',
     { ...validProfile, preferredLocale: 'fr' },
+    false,
+  ),
+  profileCase(
+    'unknown appearance theme',
+    { ...validProfile, preferredTheme: 'system' },
+    false,
+  ),
+  profileCase(
+    'null appearance theme',
+    { ...validProfile, preferredTheme: null },
     false,
   ),
   profileCase(

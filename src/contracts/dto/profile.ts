@@ -25,6 +25,7 @@ export const profileSchema = z.strictObject({
   role: z.enum(['student', 'lecturer']),
   status: z.enum(['active', 'inactive']),
   preferredLocale: z.enum(['en', 'id']).nullable(),
+  preferredTheme: z.enum(['dark', 'light']),
   createdAt: dateTime(),
   updatedAt: dateTime(),
 });
@@ -35,9 +36,13 @@ export const profilePatchSchema = z
   .strictObject({
     name: z.string().min(1).optional(),
     preferredLocale: z.enum(['en', 'id']).nullable().optional(),
+    preferredTheme: z.enum(['dark', 'light']).optional(),
   })
   .refine(
-    (value) => value.name !== undefined || value.preferredLocale !== undefined,
+    (value) =>
+      value.name !== undefined ||
+      value.preferredLocale !== undefined ||
+      value.preferredTheme !== undefined,
     { message: 'At least one profile field must be provided' },
   );
 

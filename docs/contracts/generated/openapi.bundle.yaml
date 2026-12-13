@@ -11945,6 +11945,11 @@ components:
             - en
             - id
           - type: 'null'
+        preferredTheme:
+          type: string
+          enum:
+          - dark
+          - light
         createdAt:
           type: string
           format: date-time
@@ -11959,6 +11964,7 @@ components:
       - role
       - status
       - preferredLocale
+      - preferredTheme
       - createdAt
       - updatedAt
     ProfilePatch:
@@ -11976,6 +11982,11 @@ components:
             - en
             - id
           - type: 'null'
+        preferredTheme:
+          type: string
+          enum:
+          - dark
+          - light
       required: []
       minProperties: 1
     AccountStatusPatch:

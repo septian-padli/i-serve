@@ -65,9 +65,15 @@
   --activity-peach-ink: #5c340f;
   --night: #16101f;
   --night-raised: #221830;
+  --night-elevated: #1b1126;
+  --night-deep: #120c1a;
   --night-ink: #f8f2e8;
   --night-muted: #c7bad8;
+  --night-soft: #a99cc0;
+  --night-fuchsia: #f0abfc;
+  --night-purple: #a855f7;
   --night-line: rgba(248, 242, 232, 0.16);
+  --night-line-strong: rgba(248, 242, 232, 0.3);
   --line: rgba(33, 23, 48, 0.14);
   --line-strong: rgba(33, 23, 48, 0.34);
   /* Surface-aware control border; night surfaces override it (landing.css). */
@@ -386,6 +392,105 @@
 body:has(.application-surface) {
   font-family: var(--font-sans);
   caret-color: var(--primary);
+}
+
+/*
+ * Authenticated appearance mapping (ADR-057). One canonical foundation keeps
+ * two semantic mappings: light stays on `:root`; `data-appearance="dark"` on an
+ * authenticated shell re-scopes the same semantic roles to the editorial night
+ * palette. `body:has(...)` repeats the scope for portals mounted outside the
+ * shell, and `html:has(...)` keeps native controls and the overscroll gutter in
+ * step. Public routes never carry the attribute, so they keep the light mapping
+ * and the landing's own `.landing-night` environment.
+ */
+html:has([data-appearance='dark']) {
+  color-scheme: dark;
+  background-color: var(--night);
+}
+
+[data-appearance='dark'],
+body:has([data-appearance='dark']) {
+  color-scheme: dark;
+  background-color: var(--night);
+  color: var(--night-ink);
+
+  --background: var(--night);
+  --foreground: var(--night-ink);
+  --card: var(--night-raised);
+  --card-foreground: var(--night-ink);
+  --popover: var(--night-elevated);
+  --popover-foreground: var(--night-ink);
+
+  --primary: var(--night-fuchsia);
+  --primary-foreground: var(--night-deep);
+  --primary-hover: #f5c2ff;
+  --primary-subtle: rgba(240, 171, 252, 0.14);
+
+  --secondary: #a9bcff;
+  --secondary-foreground: #101a3d;
+  --secondary-hover: #c2ceff;
+  --secondary-subtle: rgba(169, 188, 255, 0.14);
+
+  --muted: rgba(248, 242, 232, 0.08);
+  --muted-foreground: var(--night-muted);
+  --accent: rgba(240, 171, 252, 0.14);
+  --accent-foreground: var(--night-fuchsia);
+
+  --border: var(--night-line);
+  --input: rgba(248, 242, 232, 0.42);
+  --ring: var(--night-fuchsia);
+  --line: var(--night-line);
+  --line-strong: var(--night-line-strong);
+
+  --destructive: #ff9d9d;
+  --destructive-foreground: #2b0b0b;
+  --destructive-hover: #ffbcbc;
+  --destructive-subtle: rgba(255, 120, 120, 0.16);
+  --destructive-subtle-foreground: #ffc4c4;
+
+  --success: #8fe6c0;
+  --success-foreground: #062016;
+  --success-subtle: rgba(143, 230, 192, 0.16);
+  --success-subtle-foreground: #b9f2da;
+
+  --warning: #f7c873;
+  --warning-foreground: #2a1a03;
+  --warning-subtle: rgba(247, 200, 115, 0.16);
+  --warning-subtle-foreground: #ffdda4;
+
+  --info: #a9bcff;
+  --info-foreground: #101a3d;
+  --info-subtle: rgba(169, 188, 255, 0.16);
+  --info-subtle-foreground: #c8d4ff;
+
+  --sidebar: var(--night-elevated);
+  --sidebar-foreground: var(--night-ink);
+  --sidebar-accent: rgba(240, 171, 252, 0.14);
+  --sidebar-accent-foreground: var(--night-fuchsia);
+  --sidebar-border: var(--night-line);
+  --sidebar-ring: var(--night-fuchsia);
+
+  /* Activity identities keep their family, re-tinted for the night canvas. */
+  --activity-conversation: rgba(233, 220, 251, 0.14);
+  --activity-conversation-soft: rgba(233, 220, 251, 0.09);
+  --activity-conversation-ink: #e6d6ff;
+  --activity-ai: rgba(220, 242, 230, 0.14);
+  --activity-ai-soft: rgba(220, 242, 230, 0.09);
+  --activity-ai-ink: #bdf0da;
+  --activity-vocab: rgba(255, 227, 194, 0.16);
+  --activity-vocab-soft: rgba(255, 227, 194, 0.1);
+  --activity-vocab-ink: #ffd9ae;
+
+  /* Depth uses neutral darkness on the night canvas, not ink-tinted light. */
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-raised: 0 16px 40px -24px rgba(0, 0, 0, 0.75);
+  --shadow-header: 0 18px 44px -42px rgba(0, 0, 0, 0.9);
+}
+
+[data-appearance='dark'] ::selection,
+body:has([data-appearance='dark']) ::selection {
+  background: var(--night-fuchsia);
+  color: var(--night-deep);
 }
 
 /* App-only preference pass; the global reduce rule still covers landing. */

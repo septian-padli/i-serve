@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { AppearanceSettings } from '@/features/settings/appearance-settings';
 import { getLecturerCopy } from './copy';
 
 export function LecturerSettings() {
@@ -332,7 +333,7 @@ export function LecturerSettings() {
           </div>
         </SectionCard>
       </div>
-
+      <AppearanceSettings />
       <SectionCard
         title={copy.settings.securityTitle}
         description={copy.settings.securityDescription}

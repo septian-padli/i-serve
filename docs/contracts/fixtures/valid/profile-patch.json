@@ -1,9 +1,10 @@
 {
   "schemaId": "urn:iserve:contract:1:ProfilePatch",
   "expectedValid": true,
-  "note": "Synthetic fixture; structural only. Valid shape.",
+  "note": "Synthetic fixture; structural only. Valid shape with appearance preference.",
   "data": {
     "name": "Synthetic Learner",
-    "preferredLocale": "id"
+    "preferredLocale": "id",
+    "preferredTheme": "light"
   }
 }
