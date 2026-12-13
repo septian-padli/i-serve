@@ -37,27 +37,27 @@ const BANNER_TONE_CLASSES: Record<
 > = {
   fuchsia: {
     surface:
-      'bg-[linear-gradient(115deg,var(--brand-fuchsia-wash)_0%,var(--paper-white)_68%)]',
+      'bg-[linear-gradient(115deg,var(--primary-subtle)_0%,var(--card)_68%)]',
     slotBorder: 'border-[var(--brand-fuchsia-line)] text-accent-foreground',
     badgeVariant: 'default',
   },
   conversation: {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-conversation-soft)_0%,var(--paper-white)_68%)]',
+      'bg-[linear-gradient(115deg,var(--activity-conversation-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-conversation-line)] text-[var(--activity-conversation-ink)]',
     badgeVariant: 'conversation',
   },
   'ai-activity': {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-ai-soft)_0%,var(--paper-white)_68%)]',
+      'bg-[linear-gradient(115deg,var(--activity-ai-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-ai-line)] text-[var(--activity-ai-ink)]',
     badgeVariant: 'ai-activity',
   },
   'vocab-focus': {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-vocab-soft)_0%,var(--paper-white)_68%)]',
+      'bg-[linear-gradient(115deg,var(--activity-vocab-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-vocab-line)] text-[var(--activity-vocab-ink)]',
     badgeVariant: 'vocab-focus',
@@ -218,7 +218,7 @@ export function StudentBannerCarousel({
                         />
                         <div
                           aria-hidden="true"
-                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,color-mix(in_srgb,var(--paper)_90%,transparent)_38%,color-mix(in_srgb,var(--paper)_45%,transparent)_70%,transparent_100%)]"
+                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--card)_0%,color-mix(in_srgb,var(--card)_92%,transparent)_42%,color-mix(in_srgb,var(--card)_58%,transparent)_72%,color-mix(in_srgb,var(--card)_22%,transparent)_100%)] [[data-appearance='dark']_&]:bg-[linear-gradient(90deg,var(--card)_0%,color-mix(in_srgb,var(--card)_94%,transparent)_40%,color-mix(in_srgb,var(--card)_88%,transparent)_70%,color-mix(in_srgb,var(--card)_80%,transparent)_100%)]"
                         />
                       </>
                     ) : (
