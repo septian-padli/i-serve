@@ -1,12 +1,12 @@
 import { googleSignInStartSchema } from '@/contracts/dto/sign-in-methods';
 import {
   domainFailureResponse,
-  jsonResponse,
   readJsonObjectBody,
   verifyTrustedOrigin,
   zodIssues,
 } from '@/features/learning-content/http';
 import { startGoogleSignIn } from '@/features/sign-in-methods';
+import { authorizationResponse } from '@/features/sign-in-methods/http';
 import { consumeAuthCooldown } from '@/infrastructure/auth/cooldown';
 import { problemResponse } from '@/infrastructure/auth/problem';
 
@@ -43,5 +43,9 @@ export async function POST(request: Request): Promise<Response> {
   }
   const outcome = await startGoogleSignIn(request.headers, parsed.data);
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
-  return jsonResponse(request, 200, outcome.data);
+  return authorizationResponse(
+    request,
+    { url: outcome.data.url },
+    outcome.data.cookies,
+  );
 }

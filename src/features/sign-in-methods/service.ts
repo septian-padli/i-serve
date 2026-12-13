@@ -2,7 +2,6 @@ import { eq, sql } from 'drizzle-orm';
 import {
   type GoogleLinkRequest,
   type GoogleSignInStart,
-  type GoogleSignInStartResult,
   type SetInitialPasswordRequest,
   type SignInMethods,
   googleSignInStartSchema,
@@ -230,6 +229,42 @@ function providerUnavailable(): DomainFailure {
   };
 }
 
+/** Authorization URL plus the state cookie the browser must return. */
+export interface GoogleAuthorization {
+  url: string;
+  cookies: string[];
+}
+
+/**
+ * Reads a Better Auth social-authorization response without discarding its
+ * signed state cookie. Better Auth binds the database-stored state to that
+ * cookie, so the route must forward it or the provider callback fails.
+ */
+async function readGoogleAuthorization(
+  response: Response,
+): Promise<ServiceResult<GoogleAuthorization>> {
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      code?: string;
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      failure: mapAuthApiFailure({ statusCode: response.status, body }),
+    };
+  }
+  const payload = (await response.json().catch(() => null)) as {
+    url?: string;
+  } | null;
+  if (payload?.url === undefined || payload.url === '') {
+    return { ok: false, failure: providerUnavailable() };
+  }
+  return {
+    ok: true,
+    data: { url: payload.url, cookies: response.headers.getSetCookie() },
+  };
+}
+
 /** Role-scoped settings path; students live under the app shell. */
 export function signInMethodsSettingsPath(
   role: 'student' | 'lecturer',
@@ -309,7 +344,7 @@ export async function linkGoogleAccount(
   headers: Headers,
   identity: CurrentIdentity,
   body: GoogleLinkRequest,
-): Promise<ServiceResult<{ url: string }>> {
+): Promise<ServiceResult<GoogleAuthorization>> {
   if (!isGoogleOAuthConfigured()) {
     return { ok: false, failure: providerUnavailable() };
   }
@@ -346,7 +381,7 @@ export async function linkGoogleAccount(
 
   const locale = resolveLocale(identity);
   try {
-    const result = await getAuth().api.linkSocialAccount({
+    const response = await getAuth().api.linkSocialAccount({
       headers,
       body: {
         provider: 'google',
@@ -356,11 +391,9 @@ export async function linkGoogleAccount(
         errorCallbackURL: absoluteUrl(`/login?locale=${locale}&oauth=error`),
         disableRedirect: true,
       },
+      asResponse: true,
     });
-    if (result.url === undefined || result.url === '') {
-      return { ok: false, failure: providerUnavailable() };
-    }
-    return { ok: true, data: { url: result.url } };
+    return await readGoogleAuthorization(response);
   } catch (error) {
     return { ok: false, failure: mapAuthApiFailure(error) };
   }
@@ -551,12 +584,12 @@ export async function startGoogleReauthentication(
   headers: Headers,
   identity: CurrentIdentity,
   locale: 'en' | 'id',
-): Promise<ServiceResult<{ url: string }>> {
+): Promise<ServiceResult<GoogleAuthorization>> {
   if (!isGoogleOAuthConfigured()) {
     return { ok: false, failure: providerUnavailable() };
   }
   try {
-    const result = await getAuth().api.signInSocial({
+    const response = await getAuth().api.signInSocial({
       headers,
       body: {
         provider: 'google',
@@ -566,11 +599,9 @@ export async function startGoogleReauthentication(
         errorCallbackURL: absoluteUrl(`/login?locale=${locale}&oauth=error`),
         disableRedirect: true,
       },
+      asResponse: true,
     });
-    if (result.url === undefined || result.url === '') {
-      return { ok: false, failure: providerUnavailable() };
-    }
-    return { ok: true, data: { url: result.url } };
+    return await readGoogleAuthorization(response);
   } catch (error) {
     return { ok: false, failure: mapAuthApiFailure(error) };
   }
@@ -584,7 +615,7 @@ export async function startGoogleReauthentication(
 export async function startGoogleSignIn(
   headers: Headers,
   body: GoogleSignInStart,
-): Promise<ServiceResult<GoogleSignInStartResult>> {
+): Promise<ServiceResult<GoogleAuthorization>> {
   const parsed = googleSignInStartSchema.safeParse(body);
   if (!parsed.success) {
     return {
@@ -605,7 +636,7 @@ export async function startGoogleSignIn(
       ? `/invite?locale=${locale}`
       : `/login?locale=${locale}&oauth=complete`;
   try {
-    const result = await getAuth().api.signInSocial({
+    const response = await getAuth().api.signInSocial({
       headers,
       body: {
         provider: 'google',
@@ -613,11 +644,9 @@ export async function startGoogleSignIn(
         errorCallbackURL: absoluteUrl(`/login?locale=${locale}&oauth=error`),
         disableRedirect: true,
       },
+      asResponse: true,
     });
-    if (result.url === undefined || result.url === '') {
-      return { ok: false, failure: providerUnavailable() };
-    }
-    return { ok: true, data: { url: result.url } };
+    return await readGoogleAuthorization(response);
   } catch (error) {
     return { ok: false, failure: mapAuthApiFailure(error) };
   }

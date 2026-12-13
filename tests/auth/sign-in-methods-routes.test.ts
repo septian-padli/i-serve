@@ -281,6 +281,13 @@ describe('explicit Google linking', () => {
       { password },
     );
     expect(response.status).toBe(200);
+    // The database state is bound to a signed cookie; dropping it makes the
+    // provider callback fail with "State not persisted correctly".
+    expect(
+      response.headers
+        .getSetCookie()
+        .some((cookie) => cookie.startsWith('better-auth.state=')),
+    ).toBe(true);
     const { url } = (await response.json()) as { url: string };
     const authorization = new URL(url);
     expect(authorization.host).toBe('accounts.google.com');
@@ -326,6 +333,11 @@ describe('Google start', () => {
       { intent: 'sign_in', locale: 'id' },
     );
     expect(response.status).toBe(200);
+    expect(
+      response.headers
+        .getSetCookie()
+        .some((cookie) => cookie.startsWith('better-auth.state=')),
+    ).toBe(true);
     const { url } = (await response.json()) as { url: string };
     const query = new URL(url).searchParams;
     expect(new URL(query.get('redirect_uri') ?? '').toString()).toBe(

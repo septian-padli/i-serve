@@ -1,13 +1,13 @@
 import { googleReauthRequestSchema } from '@/contracts/dto/sign-in-methods';
 import {
   domainFailureResponse,
-  jsonResponse,
   readJsonObjectBody,
   requireActiveIdentity,
   verifyTrustedOrigin,
   zodIssues,
 } from '@/features/learning-content/http';
 import { startGoogleReauthentication } from '@/features/sign-in-methods';
+import { authorizationResponse } from '@/features/sign-in-methods/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,5 +37,9 @@ export async function POST(request: Request): Promise<Response> {
     parsed.data.locale,
   );
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
-  return jsonResponse(request, 200, outcome.data);
+  return authorizationResponse(
+    request,
+    { url: outcome.data.url },
+    outcome.data.cookies,
+  );
 }
