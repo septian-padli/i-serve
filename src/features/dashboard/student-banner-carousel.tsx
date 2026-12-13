@@ -37,27 +37,27 @@ const BANNER_TONE_CLASSES: Record<
 > = {
   fuchsia: {
     surface:
-      'bg-[linear-gradient(115deg,var(--brand-fuchsia-wash)_0%,var(--paper-white)_68%)]',
+      'bg-card bg-[linear-gradient(115deg,var(--accent)_0%,var(--card)_68%)]',
     slotBorder: 'border-[var(--brand-fuchsia-line)] text-accent-foreground',
     badgeVariant: 'default',
   },
   conversation: {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-conversation-soft)_0%,var(--paper-white)_68%)]',
+      'bg-card bg-[linear-gradient(115deg,var(--activity-conversation-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-conversation-line)] text-[var(--activity-conversation-ink)]',
     badgeVariant: 'conversation',
   },
   'ai-activity': {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-ai-soft)_0%,var(--paper-white)_68%)]',
+      'bg-card bg-[linear-gradient(115deg,var(--activity-ai-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-ai-line)] text-[var(--activity-ai-ink)]',
     badgeVariant: 'ai-activity',
   },
   'vocab-focus': {
     surface:
-      'bg-[linear-gradient(115deg,var(--activity-vocab-soft)_0%,var(--paper-white)_68%)]',
+      'bg-card bg-[linear-gradient(115deg,var(--activity-vocab-soft)_0%,var(--card)_68%)]',
     slotBorder:
       'border-[var(--activity-vocab-line)] text-[var(--activity-vocab-ink)]',
     badgeVariant: 'vocab-focus',
@@ -218,7 +218,7 @@ export function StudentBannerCarousel({
                         />
                         <div
                           aria-hidden="true"
-                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,color-mix(in_srgb,var(--paper)_90%,transparent)_38%,color-mix(in_srgb,var(--paper)_45%,transparent)_70%,transparent_100%)]"
+                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_92%,transparent)_45%,color-mix(in_srgb,var(--background)_78%,transparent)_86%,transparent_100%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_94%,transparent)_46%,color-mix(in_srgb,var(--background)_72%,transparent)_60%,transparent_74%)]"
                         />
                       </>
                     ) : (
@@ -229,7 +229,7 @@ export function StudentBannerCarousel({
                     )}
 
                     <div className="relative flex items-center justify-between gap-6 px-6 pt-5 pb-11 sm:px-14 sm:pt-6 sm:pb-12">
-                      <div className="min-w-0 max-w-2xl space-y-2">
+                      <div className="min-w-0 max-w-lg space-y-2">
                         {slide.badgeLabel?.trim() ? (
                           <Badge variant={toneStyle.badgeVariant} size="sm">
                             {slide.badgeLabel.trim()}

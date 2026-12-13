@@ -153,6 +153,43 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
+  test('Appearance defaults to dark and persists the light choice', async ({
+    page,
+  }) => {
+    await ensureStudent(page);
+    await page.goto('/app');
+    await expect(page.locator('[data-appearance="dark"]')).toHaveCount(1);
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.body).backgroundColor,
+      ),
+    ).toBe('rgb(22, 16, 31)');
+    await page.goto('/app/settings');
+    await page
+      .locator('input[type=radio][value="light"]')
+      .check({ force: true });
+    await expect(page.locator('[data-appearance="light"]')).toHaveCount(1);
+    await expect(page.getByText(/Appearance saved/i)).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-appearance="light"]')).toHaveCount(1);
+    const origin = new URL(page.url()).origin;
+    const publicContext = await page.context().browser()!.newContext();
+    const publicPage = await publicContext.newPage();
+    await publicPage.goto(`${origin}/login`);
+    await expect(publicPage.locator('[data-appearance]')).toHaveCount(0);
+    expect(
+      await publicPage.evaluate(
+        () => getComputedStyle(document.body).backgroundColor,
+      ),
+    ).toBe('rgb(250, 244, 233)');
+    await publicContext.close();
+    await page.goto('/app/settings');
+    await page
+      .locator('input[type=radio][value="dark"]')
+      .check({ force: true });
+    await expect(page.locator('[data-appearance="dark"]')).toHaveCount(1);
+  });
+
   test('Practice exit dialog focuses Stay and Enter does not leave', async ({
     page,
   }) => {

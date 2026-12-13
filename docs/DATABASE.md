@@ -312,13 +312,14 @@ Application identity, permissions and stable opaque route slug. **Ownership: app
 | `role`              | `text`          | NN   | none                      | student or lecturer; server-controlled.                                                                          |
 | `status`            | `text`          | NN   | none                      | active or inactive.                                                                                              |
 | `preferred_locale`  | `text`          | N    | NULL                      | en or id; optional persistence pending O-09.                                                                     |
+| `preferred_theme`   | `text`          | NN   | 'dark'; CHECK dark/light  | Authenticated application appearance; canonical account preference, database-authoritative (ADR-057).             |
 | `status_changed_at` | `timestamptz`   | NN   | now()                     | Last status transition.                                                                                          |
 | `created_at`        | `timestamptz`   | NN   | now()                     | Server creation time.                                                                                            |
 | `updated_at`        | `timestamptz`   | NN   | now()                     | Server-maintained modification time.                                                                             |
 
 **Keys and constraints:** UQ(auth_user_id); UQ(slug).
 
-**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; opaque slug pattern.
+**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; theme IN (dark,light); opaque slug pattern.
 
 **Indexes:** (role,status,id).
 

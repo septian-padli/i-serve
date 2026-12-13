@@ -65,9 +65,34 @@
   --activity-peach-ink: #5c340f;
   --night: #16101f;
   --night-raised: #221830;
+  --night-elevated: #1b1126;
+  --night-deep: #120c1a;
   --night-ink: #f8f2e8;
   --night-muted: #c7bad8;
+  --night-soft: #a99cc0;
+  --night-fuchsia: #f0abfc;
+  --night-purple: #a855f7;
   --night-line: rgba(248, 242, 232, 0.16);
+  --night-line-strong: rgba(248, 242, 232, 0.3);
+  /*
+   * Dark activity palette. Theme-independent raw primitives for the night
+   * mapping of the lavender, mint and peach activity families.
+   */
+  --activity-lavender-dark: #634583;
+  --activity-lavender-dark-soft: #51366e;
+  --activity-lavender-dark-ink: #f4ecfe;
+  --activity-lavender-dark-muted: #e9dcfb;
+  --activity-lavender-dark-line: #a986d4;
+  --activity-mint-dark: #35664f;
+  --activity-mint-dark-soft: #284f3f;
+  --activity-mint-dark-ink: #edf9f2;
+  --activity-mint-dark-muted: #dcf2e6;
+  --activity-mint-dark-line: #78b89b;
+  --activity-peach-dark: #805638;
+  --activity-peach-dark-soft: #63412b;
+  --activity-peach-dark-ink: #fff0dc;
+  --activity-peach-dark-muted: #ffe3c2;
+  --activity-peach-dark-line: #d7a170;
   --line: rgba(33, 23, 48, 0.14);
   --line-strong: rgba(33, 23, 48, 0.34);
   /* Surface-aware control border; night surfaces override it (landing.css). */
@@ -115,12 +140,27 @@
   --activity-conversation: var(--activity-lavender);
   --activity-conversation-soft: var(--activity-lavender-soft);
   --activity-conversation-ink: var(--activity-lavender-ink);
+  --activity-conversation-muted: color-mix(
+    in srgb,
+    var(--activity-lavender-ink) 70%,
+    var(--activity-lavender-soft)
+  );
   --activity-ai: var(--activity-mint);
   --activity-ai-soft: var(--activity-mint-soft);
   --activity-ai-ink: var(--activity-mint-ink);
+  --activity-ai-muted: color-mix(
+    in srgb,
+    var(--activity-mint-ink) 70%,
+    var(--activity-mint-soft)
+  );
   --activity-vocab: var(--activity-peach);
   --activity-vocab-soft: var(--activity-peach-soft);
   --activity-vocab-ink: var(--activity-peach-ink);
+  --activity-vocab-muted: color-mix(
+    in srgb,
+    var(--activity-peach-ink) 70%,
+    var(--activity-peach-soft)
+  );
 
   --activity-conversation-line: color-mix(
     in srgb,
@@ -259,14 +299,17 @@
   --color-activity-conversation: var(--activity-conversation);
   --color-activity-conversation-soft: var(--activity-conversation-soft);
   --color-activity-conversation-ink: var(--activity-conversation-ink);
+  --color-activity-conversation-muted: var(--activity-conversation-muted);
   --color-activity-conversation-line: var(--activity-conversation-line);
   --color-activity-ai: var(--activity-ai);
   --color-activity-ai-soft: var(--activity-ai-soft);
   --color-activity-ai-ink: var(--activity-ai-ink);
+  --color-activity-ai-muted: var(--activity-ai-muted);
   --color-activity-ai-line: var(--activity-ai-line);
   --color-activity-vocab: var(--activity-vocab);
   --color-activity-vocab-soft: var(--activity-vocab-soft);
   --color-activity-vocab-ink: var(--activity-vocab-ink);
+  --color-activity-vocab-muted: var(--activity-vocab-muted);
   --color-activity-vocab-line: var(--activity-vocab-line);
   --color-brand-fuchsia-line: var(--brand-fuchsia-line);
   --color-brand-cobalt-line: var(--brand-cobalt-line);
@@ -386,6 +429,113 @@
 body:has(.application-surface) {
   font-family: var(--font-sans);
   caret-color: var(--primary);
+}
+
+/*
+ * Authenticated appearance mapping (ADR-057). One canonical foundation keeps
+ * two semantic mappings: light stays on `:root`; `data-appearance="dark"` on an
+ * authenticated shell re-scopes the same semantic roles to the editorial night
+ * palette. `body:has(...)` repeats the scope for portals mounted outside the
+ * shell, and `html:has(...)` keeps native controls and the overscroll gutter in
+ * step. Public routes never carry the attribute, so they keep the light mapping
+ * and the landing's own `.landing-night` environment.
+ */
+html:has([data-appearance='dark']) {
+  color-scheme: dark;
+  background-color: var(--night);
+}
+
+[data-appearance='dark'],
+body:has([data-appearance='dark']) {
+  color-scheme: dark;
+  background-color: var(--night);
+  color: var(--night-ink);
+
+  --background: var(--night);
+  --foreground: var(--night-ink);
+  --card: var(--night-raised);
+  --card-foreground: var(--night-ink);
+  --popover: var(--night-elevated);
+  --popover-foreground: var(--night-ink);
+
+  --primary: var(--night-fuchsia);
+  --primary-foreground: var(--night-deep);
+  --primary-hover: #f5c2ff;
+  --primary-subtle: rgba(240, 171, 252, 0.14);
+
+  --secondary: #a9bcff;
+  --secondary-foreground: #101a3d;
+  --secondary-hover: #c2ceff;
+  --secondary-subtle: rgba(169, 188, 255, 0.14);
+
+  --muted: rgba(248, 242, 232, 0.08);
+  --muted-foreground: var(--night-muted);
+  --accent: rgba(240, 171, 252, 0.14);
+  --accent-foreground: var(--night-fuchsia);
+
+  --border: var(--night-line);
+  --input: rgba(248, 242, 232, 0.42);
+  --ring: var(--night-fuchsia);
+  --line: var(--night-line);
+  --line-strong: var(--night-line-strong);
+  /* Control boundaries resolve to a measurable 3:1+ edge on the night canvas. */
+  --control-border: rgba(248, 242, 232, 0.42);
+
+  --destructive: #ff9d9d;
+  --destructive-foreground: #2b0b0b;
+  --destructive-hover: #ffbcbc;
+  --destructive-subtle: rgba(255, 120, 120, 0.16);
+  --destructive-subtle-foreground: #ffc4c4;
+
+  --success: #8fe6c0;
+  --success-foreground: #062016;
+  --success-subtle: rgba(143, 230, 192, 0.16);
+  --success-subtle-foreground: #b9f2da;
+
+  --warning: #f7c873;
+  --warning-foreground: #2a1a03;
+  --warning-subtle: rgba(247, 200, 115, 0.16);
+  --warning-subtle-foreground: #ffdda4;
+
+  --info: #a9bcff;
+  --info-foreground: #101a3d;
+  --info-subtle: rgba(169, 188, 255, 0.16);
+  --info-subtle-foreground: #c8d4ff;
+
+  --sidebar: var(--night-elevated);
+  --sidebar-foreground: var(--night-ink);
+  --sidebar-accent: rgba(240, 171, 252, 0.14);
+  --sidebar-accent-foreground: var(--night-fuchsia);
+  --sidebar-border: var(--night-line);
+  --sidebar-ring: var(--night-fuchsia);
+
+  /* Activity identities keep their family on the night canvas. */
+  --activity-conversation: var(--activity-lavender-dark);
+  --activity-conversation-soft: var(--activity-lavender-dark-soft);
+  --activity-conversation-ink: var(--activity-lavender-dark-ink);
+  --activity-conversation-muted: var(--activity-lavender-dark-muted);
+  --activity-conversation-line: var(--activity-lavender-dark-line);
+  --activity-ai: var(--activity-mint-dark);
+  --activity-ai-soft: var(--activity-mint-dark-soft);
+  --activity-ai-ink: var(--activity-mint-dark-ink);
+  --activity-ai-muted: var(--activity-mint-dark-muted);
+  --activity-ai-line: var(--activity-mint-dark-line);
+  --activity-vocab: var(--activity-peach-dark);
+  --activity-vocab-soft: var(--activity-peach-dark-soft);
+  --activity-vocab-ink: var(--activity-peach-dark-ink);
+  --activity-vocab-muted: var(--activity-peach-dark-muted);
+  --activity-vocab-line: var(--activity-peach-dark-line);
+
+  /* Depth uses neutral darkness on the night canvas, not ink-tinted light. */
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-raised: 0 16px 40px -24px rgba(0, 0, 0, 0.75);
+  --shadow-header: 0 18px 44px -42px rgba(0, 0, 0, 0.9);
+}
+
+[data-appearance='dark'] ::selection,
+body:has([data-appearance='dark']) ::selection {
+  background: var(--night-fuchsia);
+  color: var(--night-deep);
 }
 
 /* App-only preference pass; the global reduce rule still covers landing. */

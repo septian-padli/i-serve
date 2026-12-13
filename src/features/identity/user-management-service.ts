@@ -50,6 +50,7 @@ function buildProfileFromRows(
     role: profileRow.role,
     status: profileRow.status,
     preferredLocale: profileRow.preferredLocale,
+    preferredTheme: profileRow.preferredTheme,
     profileCreatedAt: profileRow.createdAt,
     profileUpdatedAt: profileRow.updatedAt,
     name: userRow.name,
@@ -139,8 +140,11 @@ export async function updateOwnProfile(
     const localeChanged =
       patch.preferredLocale !== undefined &&
       patch.preferredLocale !== profileRow.preferredLocale;
+    const themeChanged =
+      patch.preferredTheme !== undefined &&
+      patch.preferredTheme !== profileRow.preferredTheme;
 
-    if (!nameChanged && !localeChanged) {
+    if (!nameChanged && !localeChanged && !themeChanged) {
       return {
         ok: true,
         data: {
@@ -164,6 +168,9 @@ export async function updateOwnProfile(
         updatedAt: now,
         ...(patch.preferredLocale !== undefined
           ? { preferredLocale: patch.preferredLocale }
+          : {}),
+        ...(patch.preferredTheme !== undefined
+          ? { preferredTheme: patch.preferredTheme }
           : {}),
       })
       .where(eq(userProfiles.id, profileRow.id))
@@ -325,6 +332,7 @@ export async function listUsers(
       role: userProfiles.role,
       status: userProfiles.status,
       preferredLocale: userProfiles.preferredLocale,
+      preferredTheme: userProfiles.preferredTheme,
       profileCreatedAt: userProfiles.createdAt,
       profileUpdatedAt: userProfiles.updatedAt,
       name: users.name,
@@ -364,6 +372,7 @@ export async function getUserBySlug(
       role: userProfiles.role,
       status: userProfiles.status,
       preferredLocale: userProfiles.preferredLocale,
+      preferredTheme: userProfiles.preferredTheme,
       profileCreatedAt: userProfiles.createdAt,
       profileUpdatedAt: userProfiles.updatedAt,
       name: users.name,

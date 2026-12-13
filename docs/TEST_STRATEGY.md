@@ -22,6 +22,7 @@ Verify the six software modules, the three independent assessment pipelines and 
 | TS-04 | Mock AI providers in routine automated tests; real APIs for controlled PoC, integration smoke and evaluation    | INTERNAL |
 | TS-05 | PR: lint, typecheck, build and configured unit/integration checks; staging/release: relevant E2E and regression | INTERNAL |
 | TS-06 | Risk-based manual QA, requirement traceability, critical-flow cases, regression checklist and UAT               | INTERNAL |
+| TS-07 | Dual-theme verification: Dark default and Light alternative on authenticated surfaces, both at 390 px and 1280 px, plus WCAG AA contrast and public/auth/email preservation (ADR-057) | INTERNAL |
 
 The foundation uses Bun's native test runner for its focused checks; this is a scoped implementation choice, not approval of a permanent unit/integration framework. `tests/database` verifies the physical schema against disposable PostgreSQL; `tests/contracts` checks canonical artifacts and implemented DTOs; `tests/auth` exercises Better Auth persistence and role/status/session boundaries; `tests/integration` covers health/readiness, logging redaction, pg-boss/Bun SQL and ws compatibility. Run these groups separately: database/auth groups reset isolated schemas, and integration requires its own isolated database.
 

@@ -1858,6 +1858,8 @@ export interface components {
             /** @enum {string} */
             status: "active" | "inactive";
             preferredLocale: ("en" | "id") | null;
+            /** @enum {string} */
+            preferredTheme: "dark" | "light";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1867,6 +1869,8 @@ export interface components {
         ProfilePatch: {
             name?: string;
             preferredLocale?: ("en" | "id") | null;
+            /** @enum {string} */
+            preferredTheme?: "dark" | "light";
         };
         /** AccountStatusPatch */
         AccountStatusPatch: {
