@@ -16,7 +16,7 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-.PHONY: help db-reset db-reset\:staging db-migrate db-seed db-seed-accounts db-seed-banners garage-up
+.PHONY: help db-reset db-reset\:staging db-migrate db-seed db-seed-accounts db-seed-banners garage-up garage-verify
 
 help: ## Show available database targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -49,6 +49,9 @@ db-seed-accounts: ## Seed synthetic local accounts (dosen@ / mahasiswa@)
 db-seed-banners: garage-up ## Seed the three development banners and upload them to Garage
 	ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
 
-garage-up: ## Start local Garage and bootstrap its layout, key and bucket
-	docker compose up -d garage-dev
+garage-up: ## Start local Garage; native flags create layout, key and bucket
+	docker compose up -d --wait garage-dev
+	sh deploy/local/garage-bootstrap.sh
+
+garage-verify: ## Verify local Garage health and bucket access (no changes)
 	sh deploy/local/garage-bootstrap.sh

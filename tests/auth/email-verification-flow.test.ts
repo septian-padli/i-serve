@@ -10,6 +10,7 @@ import {
   type Mailer,
 } from '../../src/infrastructure/email';
 import { resetAuthCooldowns } from '../../src/infrastructure/auth/cooldown';
+import { problemSchema } from '../../src/contracts/dto';
 import { getLogger } from '../../src/infrastructure/observability/logger';
 
 const BASE_URL = 'http://localhost:3000';
@@ -330,8 +331,10 @@ describe('delivery failure', () => {
       const resend = await callAuth('/send-verification-email', 'POST', {
         body: { email },
       });
-      expect(resend.status).toBe(200);
-      expect(await resend.json()).toEqual({ status: true });
+      expect(resend.status).toBe(503);
+      const problem = problemSchema.parse(await resend.json());
+      expect(problem.code).toBe('TECHNICAL_FAILURE');
+      expect(problem.status).toBe(503);
 
       const logs = warnSpy.mock.calls
         .map((call) => JSON.stringify(call))

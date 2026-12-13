@@ -15,6 +15,7 @@ import {
   ResetPasswordForm,
   VerificationRequiredPanel,
   VerifyEmailPanel,
+  registrationUnavailableError,
   type AuthSubmitResult,
   type LoginFormValues,
   type RecoveryFormValues,
@@ -156,6 +157,11 @@ export function AuthPage({
       });
 
       if (!response.ok) {
+        const unavailable = registrationUnavailableError(
+          response.status,
+          getAuthCopy(locale),
+        );
+        if (unavailable) return { ok: false, error: unavailable };
         return {
           ok: false,
           error:

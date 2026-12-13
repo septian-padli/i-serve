@@ -3,6 +3,7 @@ import { SQL } from 'bun';
 import { eq } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
 import { problemResponse } from '../../src/infrastructure/auth/problem';
+import { setMailer } from '../../src/infrastructure/email';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import {
@@ -224,10 +225,14 @@ beforeAll(async () => {
   guard = await import('../../src/infrastructure/auth/guard');
   authRoute = await import('../../src/app/api/auth/[...all]/route');
   meRoute = await import('../../src/app/api/v1/me/route');
+  // Sign-up queues a verification mail. Keep the suite offline and honest:
+  // the fake accepts delivery so sign-up keeps its 200 contract here.
+  setMailer({ async send() {} });
 });
 
 afterAll(async () => {
   try {
+    setMailer(null);
     await auth.closeAuth();
   } finally {
     try {

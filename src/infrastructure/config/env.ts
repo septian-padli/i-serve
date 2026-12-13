@@ -39,6 +39,19 @@ const serverEnvironmentSchema = z.object({
    */
   GOOGLE_CLIENT_ID: z.string().trim().default(''),
   GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
+  /**
+   * Secret for the internal capability report at
+   * `/api/health/capabilities`. Unset hides the endpoint entirely, so an
+   * environment that does not need operator diagnostics exposes nothing new.
+   */
+  HEALTH_INTERNAL_TOKEN: z.string().trim().default(''),
+  /**
+   * Capabilities whose failure must fail `/api/health/ready`. Comma separated
+   * subset of `database,storage,email`; `database` is always required. Storage
+   * is also required whenever `ASSET_STORAGE_DRIVER=s3`, because then the
+   * application claims a real object store.
+   */
+  ISERVE_REQUIRED_CAPABILITIES: z.string().trim().default(''),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
 export function getServerEnvironment(): ServerEnvironment {

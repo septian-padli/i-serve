@@ -10,6 +10,25 @@ import { buildEmailVerificationEmail } from './email-template';
 
 const EXPIRY_SECONDS = 60 * 60 * 24;
 
+export type EmailDeliveryFailureReason =
+  'EMAIL_NOT_CONFIGURED' | 'DELIVERY_FAILED';
+
+/**
+ * Delivery failure safe to hand back to the auth layer.
+ *
+ * The message and fields deliberately carry no recipient, token, URL or
+ * transport detail: callers answer one generic 503 for every address.
+ */
+export class EmailDeliveryError extends Error {
+  readonly reason: EmailDeliveryFailureReason;
+
+  constructor(reason: EmailDeliveryFailureReason) {
+    super('Email delivery failed');
+    this.name = 'EmailDeliveryError';
+    this.reason = reason;
+  }
+}
+
 /**
  * Points the email at the explicit confirmation page, never at the native
  * `/api/auth/verify-email` endpoint. The page requires a deliberate confirm
@@ -27,9 +46,10 @@ export function buildEmailVerificationUrl(input: {
 /**
  * Delivers one verification email.
  *
- * Delivery failures are swallowed on purpose: sign-up and resend must answer
- * generically so the response never becomes an account oracle. Only the user
- * identifier is logged; the token, URL, body and password never are.
+ * A failed delivery rejects with a typed error and marks the request scope, so
+ * neither sign-up nor resend can report success for a mail that never left the
+ * process. Only the user identifier and a coarse reason are logged; the token,
+ * URL, body and password never are.
  */
 export async function sendEmailVerificationEmail(input: {
   userId: string;
@@ -56,15 +76,14 @@ export async function sendEmailVerificationEmail(input: {
       html: message.html,
     });
   } catch (error) {
+    const reason: EmailDeliveryFailureReason =
+      error instanceof EmailNotConfiguredError
+        ? 'EMAIL_NOT_CONFIGURED'
+        : 'DELIVERY_FAILED';
     getLogger().warn(
-      {
-        userId: input.userId,
-        reason:
-          error instanceof EmailNotConfiguredError
-            ? 'EMAIL_NOT_CONFIGURED'
-            : 'DELIVERY_FAILED',
-      },
+      { userId: input.userId, reason },
       'Email verification delivery failed',
     );
+    throw new EmailDeliveryError(reason);
   }
 }

@@ -18,6 +18,11 @@ export function createSmtpMailer(config: SmtpConfig): Mailer {
     socketTimeout: 15_000,
   });
   return {
+    async verify() {
+      // Nodemailer rejects unless the relay answers the handshake; the caller
+      // bounds this with its own timeout.
+      await transporter.verify();
+    },
     async send(message: EmailMessage) {
       await transporter.sendMail({
         from: { name: config.fromName, address: config.fromAddress },

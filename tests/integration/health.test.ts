@@ -1,12 +1,40 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { GET as capabilities } from '../../src/app/api/health/capabilities/route';
 import { GET as liveness } from '../../src/app/api/health/route';
 import { GET as readiness } from '../../src/app/api/health/ready/route';
+import {
+  closeHealthDatabaseForTests,
+  resetHealthCapabilityCacheForTests,
+} from '../../src/app/api/health/_lib/capabilities';
 import { healthSchema } from '../../src/contracts/dto/health';
 import { problemSchema } from '../../src/contracts/dto/problem';
+import { resetMailerForTests } from '../../src/infrastructure/email';
 import { qaDatabaseUrl } from './helpers';
 
 const ORIGINAL_DATABASE_URL = process.env.DATABASE_URL;
 const ORIGINAL_LOG_LEVEL = process.env.LOG_LEVEL;
+const ORIGINAL_HEALTH_TOKEN = process.env.HEALTH_INTERNAL_TOKEN;
+const ORIGINAL_STORAGE_DRIVER = process.env.ASSET_STORAGE_DRIVER;
+const ORIGINAL_SMTP_HOST = process.env.SMTP_HOST;
+const ORIGINAL_SMTP_USER = process.env.SMTP_USER;
+const ORIGINAL_SMTP_PASSWORD = process.env.SMTP_PASSWORD;
+const ORIGINAL_FROM_NAME = process.env.EMAIL_FROM_NAME;
+const ORIGINAL_FROM_ADDRESS = process.env.EMAIL_FROM_ADDRESS;
+
+function restore(
+  key:
+    | 'HEALTH_INTERNAL_TOKEN'
+    | 'ASSET_STORAGE_DRIVER'
+    | 'SMTP_HOST'
+    | 'SMTP_USER'
+    | 'SMTP_PASSWORD'
+    | 'EMAIL_FROM_NAME'
+    | 'EMAIL_FROM_ADDRESS',
+  value: string | undefined,
+): void {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
 
 function request(headers: Record<string, string> = {}): Request {
   return new Request('http://127.0.0.1/api/health', { headers });
@@ -16,7 +44,7 @@ beforeEach(() => {
   process.env.LOG_LEVEL = 'silent';
 });
 
-afterEach(() => {
+afterEach(async () => {
   if (ORIGINAL_DATABASE_URL === undefined) {
     delete process.env.DATABASE_URL;
   } else {
@@ -27,6 +55,16 @@ afterEach(() => {
   } else {
     process.env.LOG_LEVEL = ORIGINAL_LOG_LEVEL;
   }
+  restore('HEALTH_INTERNAL_TOKEN', ORIGINAL_HEALTH_TOKEN);
+  restore('ASSET_STORAGE_DRIVER', ORIGINAL_STORAGE_DRIVER);
+  restore('SMTP_HOST', ORIGINAL_SMTP_HOST);
+  restore('SMTP_USER', ORIGINAL_SMTP_USER);
+  restore('SMTP_PASSWORD', ORIGINAL_SMTP_PASSWORD);
+  restore('EMAIL_FROM_NAME', ORIGINAL_FROM_NAME);
+  restore('EMAIL_FROM_ADDRESS', ORIGINAL_FROM_ADDRESS);
+  resetMailerForTests();
+  resetHealthCapabilityCacheForTests();
+  await closeHealthDatabaseForTests();
 });
 
 describe('GET /api/health', () => {
@@ -109,5 +147,56 @@ describe('GET /api/health/ready', () => {
     expect(response.status).toBe(503);
     expect(raw).not.toContain('mysql');
     expect(raw).not.toContain('secret');
+  });
+});
+
+describe('GET /api/health/capabilities', () => {
+  test('is hidden while HEALTH_INTERNAL_TOKEN is unset', async () => {
+    delete process.env.HEALTH_INTERNAL_TOKEN;
+    const response = await capabilities(request());
+    expect(response.status).toBe(404);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'RESOURCE_NOT_FOUND',
+    );
+  });
+
+  test('rejects a wrong token without probing anything', async () => {
+    process.env.HEALTH_INTERNAL_TOKEN = 'integration-health-token';
+    const response = await capabilities(
+      request({ 'x-iserve-health-token': 'wrong-token' }),
+    );
+    expect(response.status).toBe(401);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'UNAUTHENTICATED',
+    );
+  });
+
+  test('reports the isolated database and honest config-only states', async () => {
+    process.env.HEALTH_INTERNAL_TOKEN = 'integration-health-token';
+    process.env.DATABASE_URL = qaDatabaseUrl();
+    process.env.ASSET_STORAGE_DRIVER = 'mock';
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASSWORD;
+    delete process.env.EMAIL_FROM_NAME;
+    delete process.env.EMAIL_FROM_ADDRESS;
+    resetMailerForTests();
+    resetHealthCapabilityCacheForTests();
+
+    const response = await capabilities(
+      request({ 'x-iserve-health-token': 'integration-health-token' }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const document = (await response.json()) as {
+      status: string;
+      capabilities: Record<string, { state: string; required: boolean }>;
+    };
+    expect(document.status).toBe('ok');
+    expect(document.capabilities.database.state).toBe('healthy');
+    expect(document.capabilities.storage.state).toBe('mock');
+    expect(document.capabilities.email.state).toBe('not_configured');
+    expect(document.capabilities.realtime.state).toBe('unknown');
+    expect(document.capabilities.worker.state).toBe('unknown');
   });
 });

@@ -19,4 +19,9 @@ export interface EmailMessage {
 
 export interface Mailer {
   send(message: EmailMessage): Promise<void>;
+  /**
+   * Optional transport handshake for capability probes. Fakes omit it;
+   * implementations that can prove the relay accepts them should provide it.
+   */
+  verify?(): Promise<void>;
 }

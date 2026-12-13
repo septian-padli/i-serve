@@ -15,6 +15,20 @@ const serverEnv = {
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
   LOG_LEVEL: 'silent',
   ASSET_STORAGE_DRIVER: 'mock',
+  /**
+   * Registration now fails closed with 503 when no mail can be sent. Provide a
+   * syntactically complete but unreachable relay so sign-up and resend stay
+   * attemptable without delivering mail from the E2E run. Every E2E address is
+   * synthetic (`@example.test`), so an accidental send would reach no inbox.
+   * Real values from the developer shell are kept when present.
+   */
+  SMTP_HOST: process.env.SMTP_HOST || '127.0.0.1',
+  SMTP_PORT: process.env.SMTP_PORT || '1',
+  SMTP_SECURE: process.env.SMTP_SECURE || 'false',
+  SMTP_USER: process.env.SMTP_USER || 'e2e',
+  SMTP_PASSWORD: process.env.SMTP_PASSWORD || 'e2e',
+  EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'i-serve e2e',
+  EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || 'noreply@example.test',
 };
 
 /**
