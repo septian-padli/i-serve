@@ -207,11 +207,17 @@ async function expectThreeSections(page: Page): Promise<void> {
   }
 }
 
-function headerLanguageLink(page: Page, locale: 'en' | 'id') {
-  return page.locator('header').getByRole('link', {
-    name: locale === 'en' ? 'English' : 'Bahasa Indonesia',
-    exact: true,
-  });
+async function selectHeaderLanguage(page: Page, locale: 'en' | 'id') {
+  const trigger = page
+    .locator('header')
+    .getByRole('combobox', { name: /Interface language|Bahasa antarmuka/ });
+  await trigger.click();
+  await page
+    .getByRole('option', {
+      name: locale === 'en' ? 'English' : 'Bahasa Indonesia',
+      exact: true,
+    })
+    .click();
 }
 
 test.describe('public landing and infrastructure health', () => {
@@ -529,13 +535,13 @@ test.describe('public landing and infrastructure health', () => {
     await expect(navSignIn).toBeVisible();
   });
 
-  test('switches the interface to Indonesian and back through the segmented links', async ({
+  test('switches the interface to Indonesian and back through the header language dropdown', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/?locale=en');
 
-    await headerLanguageLink(page, 'id').click();
+    await selectHeaderLanguage(page, 'id');
     await expect(page).toHaveURL(/locale=id/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(ID_HERO);
     await expect(page.locator('[lang="id"]').first()).toBeVisible();
@@ -576,7 +582,7 @@ test.describe('public landing and infrastructure health', () => {
       ).toBeVisible();
     }
 
-    await headerLanguageLink(page, 'en').click();
+    await selectHeaderLanguage(page, 'en');
     await expect(page).toHaveURL(/locale=en/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(EN_HERO);
   });

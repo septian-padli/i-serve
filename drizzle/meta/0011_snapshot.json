@@ -1,6 +1,6 @@
 {
-  "id": "1de2d5b3-fee2-441a-899f-db0aed8c34c6",
-  "prevId": "efcf3fe5-d690-4f9b-a696-51a51c6a8288",
+  "id": "efcf3fe5-d690-4f9b-a696-51a51c6a8288",
+  "prevId": "f6f44940-ad8f-4f24-b3eb-17ce94c2f212",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -120,28 +120,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accounts_user_provider_key": {
-          "name": "accounts_user_provider_key",
-          "columns": [
-            {
-              "expression": "userId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "providerId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"app\".\"accounts\".\"providerId\" IN ('credential', 'google')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6898,6 +6876,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "preferred_theme": {
+          "name": "preferred_theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dark'"
+        },
         "status_changed_at": {
           "name": "status_changed_at",
           "type": "timestamp with time zone",
@@ -7003,6 +6988,10 @@
         "user_profiles_locale_chk": {
           "name": "user_profiles_locale_chk",
           "value": "\"app\".\"user_profiles\".\"preferred_locale\" IS NULL OR \"app\".\"user_profiles\".\"preferred_locale\" IN ('en', 'id')"
+        },
+        "user_profiles_theme_chk": {
+          "name": "user_profiles_theme_chk",
+          "value": "\"app\".\"user_profiles\".\"preferred_theme\" IN ('dark', 'light')"
         },
         "user_profiles_slug_chk": {
           "name": "user_profiles_slug_chk",

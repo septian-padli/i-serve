@@ -38,7 +38,7 @@
   text-wrap: pretty;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .landing-activities .landing-activities__intro {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.72fr);
     column-gap: clamp(2rem, 5vw, 5rem);

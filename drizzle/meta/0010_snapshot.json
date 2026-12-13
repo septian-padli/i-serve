@@ -1,5 +1,5 @@
 {
-  "id": "efcf3fe5-d690-4f9b-a696-51a51c6a8288",
+  "id": "f6f44940-ad8f-4f24-b3eb-17ce94c2f212",
   "prevId": "d95e6e72-b0cd-4588-8dbb-b1540764b8f8",
   "version": "7",
   "dialect": "postgresql",
@@ -99,27 +99,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "accounts_provider_account_key": {
-          "name": "accounts_provider_account_key",
-          "columns": [
-            {
-              "expression": "providerId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "accountId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6876,6 +6855,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "preferred_theme": {
+          "name": "preferred_theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dark'"
+        },
         "status_changed_at": {
           "name": "status_changed_at",
           "type": "timestamp with time zone",
@@ -6981,6 +6967,10 @@
         "user_profiles_locale_chk": {
           "name": "user_profiles_locale_chk",
           "value": "\"app\".\"user_profiles\".\"preferred_locale\" IS NULL OR \"app\".\"user_profiles\".\"preferred_locale\" IN ('en', 'id')"
+        },
+        "user_profiles_theme_chk": {
+          "name": "user_profiles_theme_chk",
+          "value": "\"app\".\"user_profiles\".\"preferred_theme\" IN ('dark', 'light')"
         },
         "user_profiles_slug_chk": {
           "name": "user_profiles_slug_chk",

@@ -1,5 +1,5 @@
 # Google OAuth, Account Linking and Sign-in Methods — Post-Execution Record
-> Version: 1.0 | Recorded: 2026-12-13 | Branch: `feature/auth-google-oauth` | Decision: [ADR-059](../../DECISIONS.md) | Plan: [implementation-plan.md](implementation-plan.md)
+> Version: 1.0 | Recorded: 2026-12-13 | Branch: `feature/auth-google-oauth` | Decision: [ADR-062](../../DECISIONS.md) | Plan: [implementation-plan.md](implementation-plan.md)
 
 ## 1. Delivered artifacts
 
@@ -10,7 +10,7 @@
 | Registry and spec | `docs/contracts/schema-registry.json`, `docs/api-spec.yaml` |
 | Generated | `docs/contracts/generated/openapi.bundle.yaml`, `src/contracts/generated/api-types.ts` |
 | DTO surface | `src/contracts/dto/registry.ts`, `src/contracts/dto/index.ts` (exports only; `sign-in-methods.ts` was the canonical source read, not modified by this record's owner) |
-| Decision | `docs/DECISIONS.md` `ADR-059`, plus duplicate-`ADR-048..051` reconciliation to `ADR-055..058` |
+| Decision | `docs/DECISIONS.md` `ADR-062`, plus duplicate-`ADR-048..051` reconciliation to `ADR-058..061` |
 | Requirements | `docs/REQUIREMENTS.md` `O-09`, FR-102 and FR-106 traceability |
 | Database | `docs/DATABASE.md` `accounts` keys, indexes and lifecycle rules |
 | Architecture and design | `docs/ARCHITECTURE.md` §6, `docs/DESIGN.md` §11 (Sign-in Methods states) |

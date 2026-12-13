@@ -12,6 +12,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { getUiCopy } from '@/lib/ui/i18n';
+import { AppearanceSettings } from '@/features/settings/appearance-settings';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
@@ -455,7 +456,7 @@ export function StudentSettingsView() {
           </div>
         </SectionCard>
       </div>
-
+      <AppearanceSettings />
       <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
         <SectionCard
           title={copy.settings.securityTitle}

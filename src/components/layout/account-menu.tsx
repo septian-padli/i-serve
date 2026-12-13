@@ -55,7 +55,7 @@ export function AccountMenu({
           </span>
           <ChevronDown
             aria-hidden="true"
-            className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-data-[state=open]:-rotate-180"
+            className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:-rotate-180"
           />
         </button>
       </PopoverPrimitive.Trigger>
@@ -84,7 +84,7 @@ export function AccountMenu({
                 {identity.displayName}
               </p>
               {identity.email ? (
-                <p className="truncate text-xs text-ink-muted">
+                <p className="truncate text-xs text-muted-foreground">
                   {identity.email}
                 </p>
               ) : null}

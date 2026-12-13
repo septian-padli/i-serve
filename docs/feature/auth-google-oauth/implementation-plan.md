@@ -1,6 +1,6 @@
 # Google OAuth, Account Linking and Sign-in Methods — Implementation Plan
 > Version: 1.0 | Baseline: 2026-12-13 | Branch: `feature/auth-google-oauth` (from `feature/auth-email-lifecycle` @ `4aaf37f`) | Codename: `i-serve`
-> References: [REQUIREMENTS.md](../../REQUIREMENTS.md) (`FR-102`, `FR-106`, `O-09`), [DECISIONS.md](../../DECISIONS.md) (`ADR-047`, `ADR-053`, `ADR-054`, `ADR-059`), [ARCHITECTURE.md](../../ARCHITECTURE.md) §6, [DATABASE.md](../../DATABASE.md) §4, [DESIGN.md](../../DESIGN.md) §11, [TEST_STRATEGY.md](../../TEST_STRATEGY.md) §4, [DEPLOYMENT.md](../../DEPLOYMENT.md), [contracts/auth-managed.yaml](../../contracts/auth-managed.yaml)
+> References: [REQUIREMENTS.md](../../REQUIREMENTS.md) (`FR-102`, `FR-106`, `O-09`), [DECISIONS.md](../../DECISIONS.md) (`ADR-047`, `ADR-053`, `ADR-054`, `ADR-062`), [ARCHITECTURE.md](../../ARCHITECTURE.md) §6, [DATABASE.md](../../DATABASE.md) §4, [DESIGN.md](../../DESIGN.md) §11, [TEST_STRATEGY.md](../../TEST_STRATEGY.md) §4, [DEPLOYMENT.md](../../DEPLOYMENT.md), [contracts/auth-managed.yaml](../../contracts/auth-managed.yaml)
 
 ## 1. Goal and scope
 
@@ -18,13 +18,13 @@ Out of scope: change-email, account deletion, MFA, implicit linking, offline Goo
 
 ## 2. Approved business and security decisions
 
-Recorded in `ADR-059`. Summarized: Student-only identity creation; explicit-only linking with `disableImplicitLinking`, `allowDifferentEmails: false`, `allowUnlinkingAll: false`; fail-closed `account_not_linked` for a Google address matching an unlinked account; authoritative Google email only for verified hosted-domain or gmail/googlemail addresses; fresh reauthentication before sensitive mutations; last-usable-method invariant; password setup separated from recovery; security notice after commit with swallowed delivery failure; other sessions revoked on disconnect and initial password set; 7-day session lifetime retained.
+Recorded in `ADR-062`. Summarized: Student-only identity creation; explicit-only linking with `disableImplicitLinking`, `allowDifferentEmails: false`, `allowUnlinkingAll: false`; fail-closed `account_not_linked` for a Google address matching an unlinked account; authoritative Google email only for verified hosted-domain or gmail/googlemail addresses; fresh reauthentication before sensitive mutations; last-usable-method invariant; password setup separated from recovery; security notice after commit with swallowed delivery failure; other sessions revoked on disconnect and initial password set; 7-day session lifetime retained.
 
 ## 3. Stages
 
 | Stage | Work | Gate |
 | --- | --- | --- |
-| 1. Policy | Approve the business and security rules; record `ADR-059`; update `O-09` and the FR-102/FR-106 traceability. | Decision record and requirements text agree. |
+| 1. Policy | Approve the business and security rules; record `ADR-062`; update `O-09` and the FR-102/FR-106 traceability. | Decision record and requirements text agree. |
 | 2. Data | Add the `accounts(provider_id, account_id)` unique index and its migration; document the constraint and lifecycle rules. | Uniqueness test proves a duplicate identity row fails. |
 | 3. Provider | Configure `socialProviders.google`, `account.encryptOAuthTokens`, `accountLinking` and the `GET /callback/google` allowlist entry; add the Google identity helpers. | Typecheck and unit coverage of the helpers. |
 | 4. Contract | Add the seven identity schemas, the six account operations, registry entries and DTO exports; regenerate bundle and types. | `contracts:bundle:write`, `contracts:types:write`, `contracts:verify` and `contracts:test` pass. |

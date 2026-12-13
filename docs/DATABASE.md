@@ -248,13 +248,13 @@ Better Auth credential or OAuth identity. **Ownership: Better Auth (illustrative
 | `created_at`               | `timestamptz`   | NN   | library                   | Creation time.                                      |
 | `updated_at`               | `timestamptz`   | NN   | library                   | Modification time.                                  |
 
-**Keys and constraints:** `UQ(provider_id, account_id)` is required and enforced by a database unique index, not only by the library guard, and a partial unique index enforces one `credential` and at most one `google` row per `user_id` ([ADR-059](DECISIONS.md)). Adapter-generated library constraints otherwise apply.
+**Keys and constraints:** `UQ(provider_id, account_id)` is required and enforced by a database unique index, not only by the library guard, and a partial unique index enforces one `credential` and at most one `google` row per `user_id` ([ADR-062](DECISIONS.md)). Adapter-generated library constraints otherwise apply.
 
 **Row checks:** Generated library contract; verify with pinned version.
 
 **Indexes:** `accounts_provider_account_key`, unique on `(provider_id, account_id)`; `accounts_user_provider_key`, partial unique on `(user_id, provider_id) WHERE provider_id IN ('credential','google')`; user_id.
 
-**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow the approved auth configuration ([ADR-059](DECISIONS.md): online access type, scopes `openid email profile`, tokens encrypted at rest). No business service reads credentials. A Google address matching an unlinked existing account is never attached implicitly, and a duplicate `(provider_id, account_id)` insert fails closed; a user can never remove the last usable sign-in method.
+**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow the approved auth configuration ([ADR-062](DECISIONS.md): online access type, scopes `openid email profile`, tokens encrypted at rest). No business service reads credentials. A Google address matching an unlinked existing account is never attached implicitly, and a duplicate `(provider_id, account_id)` insert fails closed; a user can never remove the last usable sign-in method.
 
 #### `sessions`
 
@@ -312,13 +312,14 @@ Application identity, permissions and stable opaque route slug. **Ownership: app
 | `role`              | `text`          | NN   | none                      | student or lecturer; server-controlled.                                                                          |
 | `status`            | `text`          | NN   | none                      | active or inactive.                                                                                              |
 | `preferred_locale`  | `text`          | N    | NULL                      | en or id; optional persistence pending O-09.                                                                     |
+| `preferred_theme`   | `text`          | NN   | 'dark'; CHECK dark/light  | Authenticated application appearance; canonical account preference, database-authoritative (ADR-057).             |
 | `status_changed_at` | `timestamptz`   | NN   | now()                     | Last status transition.                                                                                          |
 | `created_at`        | `timestamptz`   | NN   | now()                     | Server creation time.                                                                                            |
 | `updated_at`        | `timestamptz`   | NN   | now()                     | Server-maintained modification time.                                                                             |
 
 **Keys and constraints:** UQ(auth_user_id); UQ(slug).
 
-**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; opaque slug pattern.
+**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; theme IN (dark,light); opaque slug pattern.
 
 **Indexes:** (role,status,id).
 

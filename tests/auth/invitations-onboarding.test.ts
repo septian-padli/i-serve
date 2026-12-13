@@ -135,6 +135,7 @@ async function profileFor(cookie: string): Promise<Profile> {
     role: profile.role,
     status: profile.status,
     preferredLocale: profile.preferredLocale ?? null,
+    preferredTheme: profile.preferredTheme,
     createdAt: new Date(profile.createdAt).toISOString(),
     updatedAt: new Date(profile.updatedAt).toISOString(),
   });

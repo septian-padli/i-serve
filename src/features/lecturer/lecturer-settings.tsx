@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { AppearanceSettings } from '@/features/settings/appearance-settings';
 import { SignInMethodsCard } from '@/features/settings/sign-in-methods-card';
 import { getSharedSettingsCopy } from '@/features/settings/settings-copy';
 import type { SignInMethods } from '@/contracts/dto/sign-in-methods';
@@ -338,7 +339,7 @@ export function LecturerSettings() {
           </div>
         </SectionCard>
       </div>
-
+      <AppearanceSettings />
       <SectionCard
         title={copy.settings.securityTitle}
         description={copy.settings.securityDescription}

@@ -270,6 +270,7 @@ const PROFILE_SELECTION = {
   role: userProfiles.role,
   status: userProfiles.status,
   preferredLocale: userProfiles.preferredLocale,
+  preferredTheme: userProfiles.preferredTheme,
   profileCreatedAt: userProfiles.createdAt,
   profileUpdatedAt: userProfiles.updatedAt,
   name: users.name,

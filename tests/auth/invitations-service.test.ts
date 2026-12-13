@@ -103,6 +103,7 @@ async function createActor(
     role: row.role,
     status: row.status,
     preferredLocale: row.preferred_locale ?? null,
+    preferredTheme: row.preferred_theme ?? 'dark',
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   });
