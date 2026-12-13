@@ -544,6 +544,7 @@ Record material decisions, their rationale and consequences without duplicating 
 - **Supersedes / superseded by:** Supersedes the `ADR-031` consequence that password-reset email remains unavailable. Amends the `O-09` reset-delivery fragment only; `ADR-047`, `ADR-050` and `ADR-051` are unchanged, and `O-09` stays OPEN for Google OAuth, account linking and verification policy.
 
 ### ADR-054 — Student Email Verification and Access Boundary (`ACCEPTED` / `INTERNAL`)
+
 - **Date / owner:** 2026-12-13; project lead approved in-session (`INTERNAL`).
 - **Context:** Public Student registration previously opened a session immediately, so any syntactically valid address could reach protected learning pages without proving ownership. `ADR-047` supplied a shared Brevo SMTP transport through the `Mailer` adapter, but verification policy remained part of `O-09`. Verification also has to coexist with the invitation flow (`ADR-050`), the operator-provisioned first Lecturer, existing unverified accounts, and link scanners that prefetch URLs without a human click.
 - **Decision:**
@@ -602,6 +603,7 @@ Do not promote the following to accepted ADRs until the appropriate decision own
 ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtime, package manager, database, ORM, Bun native SQL driver, physical schema, API contracts, authentication, supporting UI libraries, AI providers, realtime Conversation transport, background jobs, persistent object storage, coding tooling, browser E2E testing, reverse proxy and Cloudflare proxy mode. ADR-047 resolves the email-delivery transport and Lecturer invitation policy tracked as `SYS-06`; ADR-050 resolves the direct invitation-registration and continuation fragment of `O-09`; ADR-054 resolves the student email-verification fragment while leaving account linking, status transitions, locale persistence and the operational prerequisites above `OPEN`. Genuine unresolved technical, operational and academic dependencies remain `OPEN` or `BLOCKED` above.
 
 ### ADR-057 — Dark-First Authenticated Appearance with Account Preference (`INTERNAL`)
+
 - **Date / owner:** 2026-12-13; joint development team, following the client preference for the historical night atmosphere and the project lead's dark-first direction.
 - **Context:** ADR-050 kept the authenticated application light-only and confined the editorial night palette to the landing's activities/start/footer. The client asked for the dark purple atmosphere inside the authenticated application. The design system already had one raw palette, one semantic role layer and a scoped `.landing-night` override, so a second identity was not needed.
 - **Decision:**
@@ -617,7 +619,6 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [DESIGN.md](DESIGN.md) §§3, 7, 12–14, 19, 22; [REQUIREMENTS.md](REQUIREMENTS.md) NFR/FR profile preference; [src/app/globals.css](../src/app/globals.css); [src/features/application/protected-dashboard.tsx](../src/features/application/protected-dashboard.tsx); [src/features/settings/appearance-settings.tsx](../src/features/settings/appearance-settings.tsx); [docs/contracts/schemas/identity/Profile.schema.json](contracts/schemas/identity/Profile.schema.json); [drizzle/0010_strong_silver_surfer.sql](../drizzle/0010_strong_silver_surfer.sql).
 - **Supersedes / superseded by:** Supersedes only ADR-050's and ADR-049's statements that the authenticated application is light-only and has no theme switcher. The landing's light-arrival/night-learning composition, its tokens and the public/auth/email boundaries remain in force.
 
-
 ### ADR-058 — Guarded Staging Database Reset (`INTERNAL`)
 
 - **Note:** Renumbered from duplicate ADR-048 during register reconciliation.
@@ -627,6 +628,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Rationale / alternatives:** A staging-only command gives an explicit operator path while preserving the stronger local-only defaults and avoiding known local credentials in a shared environment. A manual SQL recipe has weaker target checks and less repeatable recovery evidence.
 - **Consequences:** The encrypted rollback dump remains on the VPS until manually archived and removed; this is not a substitute for encrypted off-host backups or restore testing. The command requires a deployed image containing the staging reset and Lecturer bootstrap scripts. Staging Garage and banner seeding remain deferred.
 - **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging database reset`, [Makefile](../Makefile), [reset-staging.ts](../scripts/database/reset-staging.ts), [db-reset-staging-remote.sh](../deploy/scripts/db-reset-staging-remote.sh).
+- **Supersedes / superseded by:** Superseded by `ADR-063`, which drops the interactive credential ceremony and the mandatory dump in favour of the public-demo policy.
 
 ### ADR-059 — Compact Educational Landing Information Architecture (`INTERNAL`)
 
@@ -687,7 +689,6 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [DESIGN.md](DESIGN.md) §§1, 10, 10.4, 15, 16, 22, 24; [ASSET_REGISTER.md](ASSET_REGISTER.md); [TEST_STRATEGY.md](TEST_STRATEGY.md) §9.4; [src/features/landing/](../src/features/landing/), [landing.test.tsx](../src/features/landing/landing.test.tsx), [e2e/landing.spec.ts](../e2e/landing.spec.ts); [verification/lighthouse/README.md](../verification/lighthouse/README.md); [docs/feature/landing/experimental-editorial-finale/](feature/landing/experimental-editorial-finale/implementation-plan.md); [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) §8.
 - **Supersedes / superseded by:** Narrowly supersedes ADR-059's and ADR-060's prohibitions on decorative illustration and on any orb returning, only as they would forbid feature-local static decorative SVG. ADR-059's three-section information architecture, compact page length, removal of the procedural orb, WebGL, GSAP/ScrollTrigger and interactive previews, dependency removals, retained art direction and performance constraints remain in force. ADR-060's light-arrival/continuous-night contract remains in force. ADR-033, ADR-034, ADR-035, ADR-036, ADR-038 and ADR-041 remain historical records; their removed runtimes are not reinstated. Partially superseded by ADR-052: the static-orb and no-WebGL clauses only; the three-section IA, compact length, removed GSAP/scroll runtime and shared foundation remain in force.
 
-
 ### ADR-062 — Google OAuth, Explicit Account Linking and Sign-in Method Management (`ACCEPTED` / `INTERNAL`)
 
 - **Date / owner:** 2026-12-13; project lead approved the business and security policy in-session (`INTERNAL`).
@@ -708,6 +709,21 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** `O-09` keeps its operational prerequisites open: SPF/DKIM/DMARC records, credential rotation, retention of expired/revoked rows and a shared rate limiter remain team and operations work. `accounts(provider_id, account_id)` uniqueness is a database invariant, not only a library guard, and a partial unique index on `(user_id, provider_id) WHERE provider_id IN ('credential','google')` keeps one credential and at most one Google identity per user. Native Better Auth endpoints grow by exactly two entries (`GET /callback/google`, plus `GET /error`, which is intercepted and redirected to the localized `/login` notice instead of rendering the library page); every other identity mutation stays in the application API surface. Google-only users cannot remove Google without first setting a password, and the UI must state that reason instead of hiding the control. Live Google consent-screen behaviour and delivery of the notification email remain unverified until an authorized test account completes the consent round trip and the relay delivers a real notice.
 - **References:** [REQUIREMENTS.md](REQUIREMENTS.md) `FR-102` / `FR-106` / `O-09`, [ARCHITECTURE.md](ARCHITECTURE.md) §6, [DATABASE.md](DATABASE.md) §4 (`accounts`, `sessions`), [DESIGN.md](DESIGN.md) settings, [TEST_STRATEGY.md](TEST_STRATEGY.md) authentication matrix, [DEPLOYMENT.md](DEPLOYMENT.md) environment mapping, [auth-managed.yaml](contracts/auth-managed.yaml), [implementation-plan.md](feature/auth-google-oauth/implementation-plan.md).
 - **Supersedes / superseded by:** Resolves the Google-authentication and account-linking fragment of `O-09` recorded as open by `ADR-054`; does not resolve account-status transitions, persistent locale or the operational prerequisites. `ADR-047`, `ADR-050`, `ADR-053` and `ADR-054` otherwise stand unchanged.
+
+### ADR-063 — Staging as a Public Synthetic Demo with a One-Step Reset (`INTERNAL`)
+
+- **Date / owner:** 2026-12-13; project lead decision after operating the guarded reset from `ADR-058`.
+- **Context:** `ADR-058` reset staging through seven interactive inputs (confirmation token, Lecturer email/name, password with a 16-character minimum, and a 16-character backup passphrase) plus a mandatory encrypted dump limited to one slot. The staging environment holds only labelled synthetic content and repository seed data, and its `.env` carries no SMTP, Google or object-storage credentials, so it cannot deliver real mail or third-party sign-ins. The ceremony therefore protected synthetic data while turning a routine demo reset into a multi-minute, error-prone operation; the password floor also contradicted the application policy of 8 characters.
+- **Decision:**
+  1. **Staging is a public synthetic demo.** Treat any compromise of staging as demo tampering, not a data incident. The same two accounts as the repository seed are recreated: `dosen@example.com` and `mahasiswa@example.com` with `password123`.
+  2. **One-step reset.** `make db-reset:staging` asks a single `yes` confirmation, or none when `FORCE=1`; no Lecturer bootstrap, no credential prompts, no `ssh -tt` requirement outside interactive confirmation.
+  3. **Backup is opt-in.** No dump is taken by default. `BACKUP=1` restores the encrypted `pg_dump` flow with its passphrase, one-slot rule and passphrase storage requirement.
+  4. **Machine guards unchanged.** Hostname, Compose project/service labels, `.env` mode 600 and the deployed image's `DATABASE_URL` target stay mandatory. `reset.ts --staging` and `seed-accounts.ts --staging` verify `NODE_ENV=production` and the exact `db:5432/iserve_staging` target before any destructive statement.
+  5. **One reset implementation.** `scripts/database/reset.ts` owns both modes; `reset-staging.ts` is removed. Lecturer bootstrap remains available for local E2E and operator provisioning but is no longer part of the staging reset.
+- **Rationale / alternatives:** The pre-reset dump, typed token and unique credential were designed to protect a shared environment from known credentials and irreversible loss. With synthetic data and a public demo mandate, those controls bought no protection and cost minutes per reset plus a failure mode (16-character floor) unrelated to the application. Keeping the machine guards preserves the only consequence that matters: never targeting production. Adding edge authentication (basic auth or Cloudflare Access) was considered and deferred; it is the prerequisite if staging ever carries non-synthetic data.
+- **Consequences:** Staging is reachable by anyone who reads the repository and reseedable at any time, so it must never receive real participant data, invitations, audio or results. Resets leave no rollback copy unless `BACKUP=1`; off-host backup and restore testing (SYS-24/`ADR-024`) remain open and unrelated. `DEPLOYMENT.md` §4 and the staging reset records now describe the simplified flow.
+- **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging database reset`, [Makefile](../Makefile), [reset.ts](../scripts/database/reset.ts), [seed-accounts.ts](../scripts/database/seed-accounts.ts), [db-reset-staging-remote.sh](../deploy/scripts/db-reset-staging-remote.sh), [post-execution.md](chore/staging-db-reset/post-execution.md).
+- **Supersedes / superseded by:** Supersedes `ADR-058`.
 
 ## 4. Future Decision Entry Template
 

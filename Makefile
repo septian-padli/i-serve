@@ -7,6 +7,11 @@
 #
 #   make db-reset           # drop schemas, migrate, seed content and accounts
 #   FORCE=1 make db-reset   # same, without the confirmation prompt
+#
+# `db-reset:staging` resets the public VPS staging demo over SSH. The machine
+# checks are unchanged (host, Compose project, database target), the command
+# asks once unless FORCE=1, seeds the same synthetic accounts as local, and
+# keeps no dump unless BACKUP=1.
 
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
@@ -29,7 +34,7 @@ db-reset: ## Reset local dev database, migrate, seed content/accounts and banner
 	$(MAKE) db-seed-banners
 	@echo 'Done: database reset, migrated, content/accounts seeded, banners uploaded to Garage.'
 
-db-reset\:staging: ## Reset the isolated staging database through the guarded VPS workflow (destructive)
+db-reset\:staging: ## Reset the public staging demo database over SSH (destructive; FORCE=1, BACKUP=1 optional)
 	@deploy/scripts/db-reset-staging.sh
 
 db-migrate: ## Apply committed Drizzle migrations

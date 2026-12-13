@@ -10,17 +10,49 @@ import { runMigrations } from './migrate';
 const RESET_SCHEMAS = ['app', 'drizzle', 'pgboss'] as const;
 
 /**
- * Drops the managed schemas of a local development database and replays every
- * committed migration. Refuses test-named, non-loopback and production
- * targets so it can never be pointed at a shared database by accident.
+ * The staging target is fixed by the deployment contract: the Compose database
+ * service, its internal port and the database name. No environment value can
+ * widen it.
  */
-export async function resetDevelopmentDatabase(
+const STAGING_TARGET = {
+  host: 'db',
+  port: '5432',
+  database: 'iserve_staging',
+} as const;
+
+export type ResetMode = 'development' | 'staging';
+
+/**
+ * Rejects an unsafe reset target before any destructive statement runs.
+ * `development` stays loopback-only; `staging` requires `NODE_ENV=production`
+ * and the exact staging Compose database. `nodeEnv` is injectable so tests can
+ * assert the policy without mutating the process environment.
+ */
+export function assertResetTarget(
   databaseUrl: string,
-): Promise<string[]> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('db-reset refuses to run with NODE_ENV=production');
+  mode: ResetMode,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): void {
+  if (mode === 'staging') {
+    if (nodeEnv !== 'production') {
+      throw new Error('staging db-reset requires NODE_ENV=production');
+    }
+    const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
+    if (
+      target.host !== STAGING_TARGET.host ||
+      target.port !== STAGING_TARGET.port ||
+      target.database !== STAGING_TARGET.database
+    ) {
+      throw new Error(
+        `staging db-reset refuses target ${target.host}:${target.port}/${target.database}`,
+      );
+    }
+    return;
   }
 
+  if (nodeEnv === 'production') {
+    throw new Error('db-reset refuses to run with NODE_ENV=production');
+  }
   const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
   if (!isLoopbackTarget(target)) {
     throw new Error(
@@ -32,6 +64,20 @@ export async function resetDevelopmentDatabase(
       `db-reset refuses test-named database "${target.database}"; use the test harness`,
     );
   }
+}
+
+/**
+ * Drops the managed schemas and replays every committed migration.
+ *
+ * `development` keeps the loopback-only guard so the local command can never be
+ * pointed at a shared database. `staging` requires `NODE_ENV=production` and
+ * the exact `db:5432/iserve_staging` target of the staging Compose project.
+ */
+export async function resetDatabase(
+  databaseUrl: string,
+  mode: ResetMode = 'development',
+): Promise<string[]> {
+  assertResetTarget(databaseUrl, mode);
 
   const sql = new SQL(databaseUrl, { max: 1 });
   try {
@@ -47,6 +93,18 @@ export async function resetDevelopmentDatabase(
 }
 
 if (import.meta.main) {
+  const args = Bun.argv.slice(2);
+  const mode: ResetMode | null =
+    args.length === 0
+      ? 'development'
+      : args.length === 1 && args[0] === '--staging'
+        ? 'staging'
+        : null;
+  if (!mode) {
+    console.error('Usage: bun scripts/database/reset.ts [--staging]');
+    process.exit(1);
+  }
+
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error('DATABASE_URL is required');
@@ -54,7 +112,7 @@ if (import.meta.main) {
   }
 
   try {
-    const schemas = await resetDevelopmentDatabase(databaseUrl);
+    const schemas = await resetDatabase(databaseUrl, mode);
     console.log(`Dropped ${schemas.join(', ')} and applied migrations.`);
   } catch (error) {
     console.error(

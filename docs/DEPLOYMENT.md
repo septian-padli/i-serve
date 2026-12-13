@@ -55,7 +55,8 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Email delivery (`SYS-06`, `ADR-047`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Reissue finalization follows the delivery lifecycle in `ADR-050`: a failed send removes only the new row and keeps the previous usable invitation; no exactly-once delivery is claimed. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN), and live Brevo delivery has not been verified from the development workstation.
 
 ### Google OAuth (`FR-102`, `ADR-062`)
-Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google Cloud OAuth client of type *Web application*. Treat the client secret as a rotatable secret and never commit it. Requested scopes are `openid email profile` with online access only, so no refresh token is stored.
+
+Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google Cloud OAuth client of type _Web application_. Treat the client secret as a rotatable secret and never commit it. Requested scopes are `openid email profile` with online access only, so no refresh token is stored.
 
 - **Callback mapping:** the redirect URI is derived from `BETTER_AUTH_URL`, that is `${BETTER_AUTH_URL}/api/auth/callback/google`. Each environment therefore registers its own authorized redirect URI in the Google console (`https://<staging-host>/api/auth/callback/google`, `https://<production-host>/api/auth/callback/google`). A missing or mismatched URI surfaces as a provider error and the UI shows a localized generic failure.
 - **Allowlist:** the application server adds two native endpoints: `GET /api/auth/callback/google`, and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice). All other Google interactions are application routes under `/api/v1`.
@@ -92,12 +93,14 @@ The seed is idempotent: if `app.banners` already has any row it creates nothing.
 
 ### Staging database reset
 
-Use `make db-reset:staging` for an explicitly confirmed destructive reset of the isolated staging database. The command connects through the configured `iserve` SSH alias and refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, creates and validates one encrypted `pg_dump` on the VPS, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds labeled synthetic content, bootstraps one Lecturer from credentials entered interactively, then starts and checks the full staging stack.
+Staging is a public synthetic demo (`ADR-063`). `make db-reset:staging` resets it in one step over the configured `iserve` SSH alias and still refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds the labelled synthetic content and the repository seed accounts (`dosen@example.com`, `mahasiswa@example.com`, password `password123`), then starts and checks the full staging stack.
 
-The encrypted dump stays under `/opt/iserve/staging/.reset-backups` until an operator archives it securely and removes it. The command allows only one dump in that directory at a time. Keep its passphrase separately; do not treat this temporary on-host copy as the required off-host R2 backup or a restore drill. The command does not seed local default accounts or banners; staging Garage is not provisioned. It can run only after a staging deployment includes `scripts/database/reset-staging.ts` and the Lecturer bootstrap script in the app image.
+The default run keeps no dump because the data is synthetic. `BACKUP=1` asks for a 16-character passphrase, writes one encrypted `pg_dump` under `/opt/iserve/staging/.reset-backups` and refuses a second file until that one is archived off the VPS; the passphrase must be stored separately. This on-host copy is not the off-host backup required by SYS-24. Banner seeding is skipped because staging Garage is not provisioned. The command needs a deployed image containing `scripts/database/reset.ts` and `scripts/database/seed-accounts.ts` with their `--staging` modes.
 
 ```bash
-make 'db-reset:staging'
+make db-reset:staging          # one `yes` confirmation
+FORCE=1 make db-reset:staging  # no prompt
+BACKUP=1 make db-reset:staging # optional encrypted pre-reset dump
 ```
 
 ## 5. Operations (baseline)
