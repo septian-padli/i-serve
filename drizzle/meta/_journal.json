@@ -71,6 +71,20 @@
       "when": 1797081901401,
       "tag": "0009_magical_weapon_omega",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797119084671,
+      "tag": "0010_accounts_provider_account_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797126926492,
+      "tag": "0011_accounts_user_provider_unique",
+      "breakpoints": true
     }
   ]
 }

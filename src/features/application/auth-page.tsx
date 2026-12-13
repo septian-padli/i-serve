@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AuthOAuthNotice,
   AuthShell,
   CheckEmailPanel,
   ForgotPasswordForm,
@@ -39,6 +40,10 @@ export interface AuthPageProps {
   token?: string | null;
   result?: string | null;
   error?: string | null;
+  /** `oauth=complete` is a landing marker; `oauth=error` shows a notice. */
+  oauth?: string | null;
+  /** Google OAuth provider credentials are configured for this deployment. */
+  googleOAuthAvailable?: boolean;
 }
 
 const FLOW_PATHS: Record<AuthPageMode, string> = {
@@ -80,6 +85,8 @@ export function AuthPage({
   token = null,
   result = null,
   error = null,
+  oauth = null,
+  googleOAuthAvailable = false,
 }: AuthPageProps) {
   const router = useRouter();
   const [checkEmailAddress, setCheckEmailAddress] = React.useState<
@@ -89,6 +96,45 @@ export function AuthPage({
     null,
   );
 
+  /**
+   * Starts the server-chosen Google authorization. The API decides the
+   * same-origin return path from the intent; the browser only follows the URL
+   * it receives, so no client URL is ever trusted as a redirect target.
+   */
+  async function startGoogleSignIn(): Promise<AuthSubmitResult<never>> {
+    const copy = getAuthCopy(locale);
+    const intent =
+      mode === 'register'
+        ? 'sign_up'
+        : mode === 'invite'
+          ? 'invite'
+          : 'sign_in';
+
+    try {
+      const response = await fetch('/api/v1/auth/google/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intent, locale }),
+      });
+
+      if (!response.ok) {
+        return { ok: false, error: copy.oauth.startFailed };
+      }
+
+      const body = (await response.json().catch(() => null)) as {
+        url?: unknown;
+      } | null;
+
+      if (body === null || typeof body.url !== 'string' || body.url === '') {
+        return { ok: false, error: copy.oauth.startFailed };
+      }
+
+      window.location.assign(body.url);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: copy.oauth.startFailed };
+    }
+  }
   async function submit(
     values: LoginFormValues | RegisterFormValues,
   ): Promise<AuthSubmitResult<'email' | 'password'>> {
@@ -294,6 +340,15 @@ export function AuthPage({
           registerHref={localeHref('/register', locale)}
           forgotPasswordHref={localeHref('/forgot-password', locale)}
           inviteHref={localeHref('/invite', locale)}
+          capabilities={{ googleOAuthAvailable }}
+          onGoogleSignIn={googleOAuthAvailable ? startGoogleSignIn : undefined}
+          oauthNotice={
+            <AuthOAuthNotice
+              locale={locale}
+              code={error}
+              oauthError={oauth === 'error'}
+            />
+          }
         />
       ) : mode === 'register' ? (
         <RegisterForm
@@ -301,6 +356,8 @@ export function AuthPage({
           onSubmit={submit}
           loginHref={localeHref('/login', locale)}
           inviteHref={localeHref('/invite', locale)}
+          capabilities={{ googleOAuthAvailable }}
+          onGoogleSignIn={googleOAuthAvailable ? startGoogleSignIn : undefined}
         />
       ) : mode === 'forgot-password' ? (
         <ForgotPasswordForm
@@ -322,6 +379,8 @@ export function AuthPage({
           token={token}
           loginHref={localeHref('/login', locale)}
           homeHref={localeHref('/', locale)}
+          googleOAuthAvailable={googleOAuthAvailable}
+          onGoogleSignIn={googleOAuthAvailable ? startGoogleSignIn : undefined}
         />
       )}
     </AuthShell>

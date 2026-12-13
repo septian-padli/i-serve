@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { AuthPage } from '@/features/application/auth-page';
+import { isGoogleOAuthConfigured } from '@/infrastructure/auth/google-identity';
 import {
   resolveLocale,
   type PageSearchParams,
@@ -30,5 +31,19 @@ export default async function LoginPage({
   } else {
     await redirectSignedInVisitor(locale);
   }
-  return <AuthPage mode="login" locale={locale} />;
+  // `oauth=complete` is only a landing marker: a signed-in, active account is
+  // already redirected above. An interrupted sign-in arrives as `oauth=error`
+  // (our callback) or Better Auth's `error=<code>`; both become localized
+  // notices above the form, never raw codes.
+  const oauth = typeof params.oauth === 'string' ? params.oauth : null;
+  const providerError = typeof params.error === 'string' ? params.error : null;
+  return (
+    <AuthPage
+      mode="login"
+      locale={locale}
+      oauth={oauth}
+      error={providerError}
+      googleOAuthAvailable={isGoogleOAuthConfigured()}
+    />
+  );
 }

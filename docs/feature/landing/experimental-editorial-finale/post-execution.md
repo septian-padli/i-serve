@@ -1,7 +1,7 @@
 # Experimental Editorial Finale — Post-Execution Record
 
 > Status: implemented and verified on the working tree; not committed or merged.
-> Decision: [ADR-051](../../../DECISIONS.md), revised by [ADR-052](../../../DECISIONS.md). Plan: [implementation-plan.md](implementation-plan.md). Test changes: [test-change-list.md](test-change-list.md).
+> Decision: [ADR-058](../../../DECISIONS.md), revised by [ADR-052](../../../DECISIONS.md). Plan: [implementation-plan.md](implementation-plan.md). Test changes: [test-change-list.md](test-change-list.md).
 
 ## Delivered artifacts
 
@@ -14,11 +14,11 @@
 | Closing finale    | `src/features/landing/sections/closing-cta.tsx`, `finale.css`, `illustrations/voice-orb-scene.tsx`, `{section-orb,voice-orb-canvas,voice-orb-shaders,orb-director}.ts(x)`, `orb.css` (two-column panel, auth-aware CTA, privacy note, speaking orb) |
 | Copy              | `src/features/landing/landing-copy.ts` (titleLead/titleAccent, closing, step icons; unchanged during this task)                                                                                            |
 | Tests             | `src/features/landing/landing.test.tsx` (10 tests, 297 assertions), `e2e/landing.spec.ts` (16 specs)                                                                                                       |
-| Docs              | `docs/DECISIONS.md` ADR-051; `docs/DESIGN.md` §§1, 10, 10.4, 15; `docs/ASSET_REGISTER.md` ASE-09/ASE-10; `PROJECT_CONTEXT.md` §8; `verification/lighthouse/README.md`; this feature folder                 |
+| Docs              | `docs/DECISIONS.md` ADR-058; `docs/DESIGN.md` §§1, 10, 10.4, 15; `docs/ASSET_REGISTER.md` ASE-09/ASE-10; `PROJECT_CONTEXT.md` §8; `verification/lighthouse/README.md`; this feature folder                 |
 
 ## Key decisions
 
-- The three-section information architecture, the light hero and the single continuous night environment are unchanged (ADR-049, ADR-050). Expression rises inside the existing sections; nothing is added to the page model.
+- The three-section information architecture, the light hero and the single continuous night environment are unchanged (ADR-056, ADR-057). Expression rises inside the existing sections; nothing is added to the page model.
 - Activity cards keep `data-activity`, the canonical lavender/mint/peach tints and the shared `Card`/`ActivityBadge` primitives. Ordinals and accent tints are decorative and never encode status.
 - Learning Journey steps are an ordered list with `aria-hidden` numerals and icon tiles, not per-step cards; `h2` stays `landing-start-title` and each step is an `h3`.
 - The closing Voice Orb is the restored section-local WebGL implementation fixed to the speaking visual (ADR-052): `aria-hidden`, non-focusable, mouse-interactive on fine pointers, no voice-state chips or live semantics, paused offscreen, with a procedural CSS fallback. It is not the removed long-form chapter and does not reinstate GSAP or scroll choreography.

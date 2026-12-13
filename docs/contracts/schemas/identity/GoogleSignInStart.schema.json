@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:GoogleSignInStart",
+  "title": "GoogleSignInStart",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "sign_in",
+        "sign_up",
+        "invite"
+      ]
+    },
+    "locale": {
+      "$ref": "urn:iserve:contract:1:Locale"
+    }
+  },
+  "required": [
+    "intent",
+    "locale"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:GoogleLinkRequest",
+  "title": "GoogleLinkRequest",
+  "description": "Password is required when the account already holds a credential password and ignored otherwise. It is never echoed or logged.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "password": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "required": []
+}

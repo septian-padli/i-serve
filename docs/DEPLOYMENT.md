@@ -54,6 +54,14 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
 - Email delivery (`SYS-06`, `ADR-047`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Reissue finalization follows the delivery lifecycle in `ADR-050`: a failed send removes only the new row and keeps the previous usable invitation; no exactly-once delivery is claimed. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN), and live Brevo delivery has not been verified from the development workstation.
 
+### Google OAuth (`FR-102`, `ADR-059`)
+Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google Cloud OAuth client of type *Web application*. Treat the client secret as a rotatable secret and never commit it. Requested scopes are `openid email profile` with online access only, so no refresh token is stored.
+
+- **Callback mapping:** the redirect URI is derived from `BETTER_AUTH_URL`, that is `${BETTER_AUTH_URL}/api/auth/callback/google`. Each environment therefore registers its own authorized redirect URI in the Google console (`https://<staging-host>/api/auth/callback/google`, `https://<production-host>/api/auth/callback/google`). A missing or mismatched URI surfaces as a provider error and the UI shows a localized generic failure.
+- **Allowlist:** the application server adds two native endpoints: `GET /api/auth/callback/google`, and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice). All other Google interactions are application routes under `/api/v1`.
+- **Fail-closed behaviour:** an incomplete credential pair makes Google sign-in unavailable (`503 PROVIDER_UNAVAILABLE`); email/password authentication keeps working. No environment may simulate a successful Google consent.
+- **Open prerequisites:** consent-screen verification state for the production domain, secret rotation schedule and monitoring of provider error rates remain operator work and are tracked as `O-09` prerequisites.
+
 ### Local Garage (asset storage)
 
 The root `compose.yaml` adds a loopback-only Garage service for local persistent assets. The official Garage image has no shell, so bootstrap is a host script that talks to the running daemon through `docker compose exec`:

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AuthPage } from '@/features/application/auth-page';
+import { isGoogleOAuthConfigured } from '@/infrastructure/auth/google-identity';
 import {
   localeHref,
   resolveLocale,
@@ -29,5 +30,11 @@ export default async function RegisterPage({
     redirect(localeHref('/invite', locale));
   }
   await redirectSignedInVisitor(locale);
-  return <AuthPage mode="register" locale={locale} />;
+  return (
+    <AuthPage
+      mode="register"
+      locale={locale}
+      googleOAuthAvailable={isGoogleOAuthConfigured()}
+    />
+  );
 }

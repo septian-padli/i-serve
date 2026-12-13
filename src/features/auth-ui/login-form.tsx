@@ -45,6 +45,8 @@ export interface LoginFormProps {
   inviteHref?: string;
   capabilities?: AuthCapabilityAvailability;
   onGoogleSignIn?: () => Promise<AuthSubmitResult<never>>;
+  /** Localized OAuth result notice rendered above the form (no raw codes). */
+  oauthNotice?: React.ReactNode;
   headingLevel?: 'h1' | 'h2';
   className?: string;
 }
@@ -59,6 +61,7 @@ export function LoginForm({
   forgotPasswordHref,
   capabilities,
   onGoogleSignIn,
+  oauthNotice,
   headingLevel = 'h1',
   className,
 }: LoginFormProps) {
@@ -182,8 +185,11 @@ export function LoginForm({
           noValidate
           onSubmit={handleSubmit(handleValidSubmit)}
           aria-busy={isBusy || undefined}
-          className="space-y-4"
         >
+          {oauthNotice ? (
+            <div className="scroll-mt-6">{oauthNotice}</div>
+          ) : null}
+
           <FormField
             id={emailId}
             label={copy.common.emailLabel}

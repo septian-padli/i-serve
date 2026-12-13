@@ -23,8 +23,32 @@ import { Input } from '@/components/ui/input';
 import { Heading } from '@/components/ui/typography';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { getAuthCopy } from './auth-copy';
+import { AuthUnavailablePanel } from './auth-unavailable-panel';
 import { createLecturerInvitationSchema } from './schemas';
+import type { AuthCapabilityAvailability } from './types';
 
+/**
+ * Google continuation copy. Local to this form on purpose: the invitation copy
+ * keys are shared and owned elsewhere, and only this screen describes creating
+ * the account with Google before the invitation is accepted.
+ */
+const GOOGLE_INVITE_COPY: Record<
+  UiLocale,
+  { title: string; body: string; genericError: string }
+> = {
+  en: {
+    title: 'Continue with Google',
+    body: 'Use Google with the invited email address to sign in. The invitation is still accepted afterwards, so Lecturer access is never granted by the Google sign-up alone.',
+    genericError:
+      'Google sign-in could not start. Try again, or create the account with a password.',
+  },
+  id: {
+    title: 'Lanjutkan dengan Google',
+    body: 'Buat akun Mahasiswa dengan Google memakai alamat email yang diundang. Undangan tetap harus diterima setelah masuk, jadi akses Dosen tidak pernah diberikan hanya oleh pendaftaran Google.',
+    genericError:
+      'Masuk dengan Google belum dapat dimulai. Coba lagi, atau buat akun dengan kata sandi.',
+  },
+};
 const HEADING_CLASS_NAME =
   'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
 
@@ -46,6 +70,18 @@ export interface LecturerInvitationFormProps {
   disabled?: boolean;
   headingLevel?: 'h1' | 'h2';
   className?: string;
+  /** Google availability; the raw boolean also satisfies the older caller. */
+  capabilities?: AuthCapabilityAvailability;
+  googleOAuthAvailable?: boolean;
+  /**
+   * Starts the server-driven Google authorization for the invitation. The
+   * invited email and the raw token stay out of the OAuth URL: the account is
+   * created as a Student by the auth hook and promoted by invitation
+   * acceptance, never by a separate Google registration endpoint.
+   */
+  onGoogleSignIn?: () => Promise<void>;
+  /** Server message from a failed Google start, rendered beside the action. */
+  googleError?: string | null;
 }
 
 /**
@@ -63,7 +99,14 @@ export function LecturerInvitationForm({
   disabled = false,
   headingLevel = 'h1',
   className,
+  capabilities,
+  googleOAuthAvailable = false,
+  onGoogleSignIn,
+  googleError = null,
 }: LecturerInvitationFormProps) {
+  const googleCopy = GOOGLE_INVITE_COPY[locale];
+  const googleAvailable =
+    capabilities?.googleOAuthAvailable ?? googleOAuthAvailable;
   const copy = getAuthCopy(locale);
   const uiCopy = getUiCopy(locale);
   const schema = React.useMemo(
@@ -316,6 +359,28 @@ export function LecturerInvitationForm({
             {copy.inviteRegistration.submitLabel}
           </Button>
         </form>
+
+        {googleAvailable && onGoogleSignIn ? (
+          <div className="space-y-3">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {googleCopy.body}
+            </p>
+            <AuthUnavailablePanel
+              locale={locale}
+              mode="register"
+              capabilities={{ googleOAuthAvailable: googleAvailable }}
+              onGoogleSignIn={async () => {
+                await onGoogleSignIn();
+              }}
+              disabled={isBusy}
+            />
+            {googleError ? (
+              <Alert variant="destructive" title={googleCopy.title}>
+                {googleError || googleCopy.genericError}
+              </Alert>
+            ) : null}
+          </div>
+        ) : null}
 
         <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
           <Check

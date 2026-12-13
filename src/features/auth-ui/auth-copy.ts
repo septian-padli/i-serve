@@ -31,6 +31,20 @@ export interface AuthCopy {
     confirmPasswordRequired: string;
     passwordMismatch: string;
   };
+  oauth: {
+    title: string;
+    startFailed: string;
+    accountNotLinked: string;
+    emailNotVerified: string;
+    accessDenied: string;
+    invalidRequest: string;
+    profileUnavailable: string;
+    signupDisabled: string;
+    linkedToDifferentUser: string;
+    emailMismatch: string;
+    missingCode: string;
+    generic: string;
+  };
   login: {
     title: string;
     description: string;
@@ -230,6 +244,31 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       passwordMaxLength: 'Password must be 128 characters or fewer.',
       confirmPasswordRequired: 'Confirm your new password.',
       passwordMismatch: 'Passwords do not match.',
+    },
+    oauth: {
+      title: 'Google sign-in did not finish',
+      startFailed:
+        'Google sign-in could not start. Try again, or use your email and password.',
+      accountNotLinked:
+        'This Google address is not connected to an account yet. Sign in with the method you already use, then connect Google in Settings. Google sign-in never links to an existing account on its own.',
+      emailNotVerified:
+        'Google signed you in, but this email address is not verified for your account yet. Open the verification email we sent, then sign in again.',
+      accessDenied:
+        'Google sign-in was cancelled. Nothing changed. You can try again or use your email and password.',
+      invalidRequest:
+        'The Google sign-in request expired or could not be verified. Start again from this page.',
+      profileUnavailable:
+        'Google did not share enough profile information to sign you in. Try again, or use your email and password.',
+      signupDisabled:
+        'New accounts cannot be created with Google right now. Create a Student account with your email and password instead.',
+      linkedToDifferentUser:
+        'This Google address is already connected to a different account. Sign in with the account that used it first.',
+      emailMismatch:
+        'The Google address does not match the account being connected. Use the same email address for both.',
+      missingCode:
+        'Google sign-in returned without completing. Start again from this page.',
+      generic:
+        'Google sign-in did not complete. Try again, or use your email and password.',
     },
     login: {
       title: 'Sign in to i-serve',
@@ -488,6 +527,31 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       passwordMaxLength: 'Kata sandi maksimal 128 karakter.',
       confirmPasswordRequired: 'Konfirmasi kata sandi baru Anda.',
       passwordMismatch: 'Kata sandi tidak cocok.',
+    },
+    oauth: {
+      title: 'Masuk dengan Google belum selesai',
+      startFailed:
+        'Masuk dengan Google belum dapat dimulai. Coba lagi, atau gunakan email dan kata sandi Anda.',
+      accountNotLinked:
+        'Alamat Google ini belum terhubung ke akun mana pun. Masuk dengan metode yang sudah Anda gunakan, lalu hubungkan Google di Pengaturan. Masuk dengan Google tidak pernah menautkan akun lama secara otomatis.',
+      emailNotVerified:
+        'Anda sudah masuk dengan Google, tetapi alamat email ini belum terverifikasi untuk akun Anda. Buka email verifikasi yang kami kirim, lalu masuk kembali.',
+      accessDenied:
+        'Masuk dengan Google dibatalkan. Tidak ada yang berubah. Anda dapat mencoba lagi atau memakai email dan kata sandi.',
+      invalidRequest:
+        'Permintaan masuk dengan Google sudah kedaluwarsa atau tidak dapat diverifikasi. Mulai lagi dari halaman ini.',
+      profileUnavailable:
+        'Google tidak membagikan informasi profil yang cukup untuk masuk. Coba lagi, atau gunakan email dan kata sandi Anda.',
+      signupDisabled:
+        'Akun baru belum dapat dibuat dengan Google saat ini. Buat akun Mahasiswa dengan email dan kata sandi Anda.',
+      linkedToDifferentUser:
+        'Alamat Google ini sudah terhubung ke akun lain. Masuk dengan akun yang memakainya lebih dulu.',
+      emailMismatch:
+        'Alamat Google tidak cocok dengan akun yang sedang dihubungkan. Gunakan alamat email yang sama untuk keduanya.',
+      missingCode:
+        'Masuk dengan Google kembali tanpa selesai. Mulai lagi dari halaman ini.',
+      generic:
+        'Masuk dengan Google belum selesai. Coba lagi, atau gunakan email dan kata sandi Anda.',
     },
     login: {
       title: 'Masuk ke i-serve',

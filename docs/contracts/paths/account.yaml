@@ -1,0 +1,514 @@
+paths:
+  /api/v1/auth/google/start:
+    post:
+      tags:
+      - identity
+      operationId: startGoogleSignIn
+      summary: Begin a Google sign-in or registration
+      description: Public, non-consuming entry point. The server maps the intent to a
+        server-chosen same-origin return path and returns an absolute Google authorization
+        URL built from BETTER_AUTH_URL; client URLs are never trusted. New Google
+        identities are Students only. Missing or incomplete Google credentials answer
+        `503 PROVIDER_UNAVAILABLE`. No role selection and no Lecturer registration exist
+        on this path.
+      security: []
+      x-access: public
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/GoogleSignInStart.schema.json
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/GoogleSignInStartResult.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - PROVIDER_UNAVAILABLE
+        - TECHNICAL_FAILURE
+  /api/v1/account/sign-in-methods:
+    get:
+      tags:
+      - identity
+      operationId: getSignInMethods
+      summary: Read own sign-in methods
+      description: Projected, non-sensitive view of the caller's usable sign-in methods.
+        Never returns account ids, provider tokens, hashes or scopes. Google is `null`
+        when not connected; `canDisconnectGoogle` is true only when another usable
+        method remains.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/SignInMethods.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/account/sign-in-methods/reauth/google:
+    post:
+      tags:
+      - identity
+      operationId: reauthGoogle
+      summary: Start a fresh Google reauthentication
+      description: For Google-only accounts whose current session is older than the
+        300-second reauthentication window. Returns a fresh absolute Google
+        authorization URL; the callback establishes a new session. Credential holders
+        instead verify their password on the sensitive mutation itself and never call
+        this operation.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/GoogleReauthRequest.schema.json
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/GoogleSignInStartResult.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - PROVIDER_UNAVAILABLE
+        - TECHNICAL_FAILURE
+  /api/v1/account/sign-in-methods/google/link:
+    post:
+      tags:
+      - identity
+      operationId: linkGoogle
+      summary: Link a Google identity to the signed-in account
+      description: Explicit-only linking. The returned authorization URL binds state to
+        the current session; implicit linking is disabled and a Google email that
+        matches an existing, not-yet-linked account never auto-links or authenticates
+        (`account_not_linked` at the callback). Requires fresh reauthentication
+        (password for credential holders, session age at most 300 seconds for
+        Google-only accounts) or answers `428 PRECONDITION_REQUIRED`. Sensitive
+        mutation; verifies trusted origin and answers `no-store`.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/GoogleLinkRequest.schema.json
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/GoogleSignInStartResult.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        '409':
+        - INVALID_TRANSITION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - PROVIDER_UNAVAILABLE
+        - TECHNICAL_FAILURE
+  /api/v1/account/sign-in-methods/google/disconnect:
+    post:
+      tags:
+      - identity
+      operationId: disconnectGoogle
+      summary: Disconnect the linked Google identity
+      description: Removes the Google identity when another usable sign-in method
+        remains; removing the last usable method is refused with
+        `409 INVALID_TRANSITION`. Requires fresh reauthentication (password for
+        credential holders) or answers `428 PRECONDITION_REQUIRED`. Revokes other
+        sessions after a successful disconnect and sends a notification email after
+        commit; delivery failure is logged, never rolled back and never reported as
+        delivered. Sensitive mutation; verifies trusted origin and answers `no-store`.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/GoogleDisconnectRequest.schema.json
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/SignInMethods.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        '409':
+        - INVALID_TRANSITION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - PROVIDER_UNAVAILABLE
+        - TECHNICAL_FAILURE
+  /api/v1/account/sign-in-methods/password:
+    post:
+      tags:
+      - identity
+      operationId: setInitialPassword
+      summary: Set the initial credential password for a Google-only account
+      description: Sets the first credential password; a second password is refused
+        with `409 INVALID_TRANSITION`. Password recovery is the separate existing
+        flow. Revokes other sessions after a successful set and sends a notification
+        email after commit; delivery failure is logged, never rolled back and never
+        reported as delivered. Sensitive mutation; verifies trusted origin and answers
+        `no-store`.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-102
+      - FR-106
+      x-database-tables:
+      - accounts
+      - users
+      - sessions
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity/SetInitialPasswordRequest.schema.json
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/SignInMethods.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request / invalid cursor
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / policy gate
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Lifecycle, readiness, reference or idempotency conflict
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        '409':
+        - INVALID_TRANSITION
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - PROVIDER_UNAVAILABLE
+        - TECHNICAL_FAILURE

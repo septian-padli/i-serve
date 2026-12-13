@@ -345,8 +345,6 @@ export interface StudentUiCopy {
     securityTitle: string;
     securityDescription: string;
     authMethodLabel: string;
-    authMethodValue: string;
-    authMethodBadge: string;
     changePasswordTitle: string;
     changePasswordDescription: string;
     currentPasswordLabel: string;
@@ -826,8 +824,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       securityDescription:
         'Update your password or sign out from your current session.',
       authMethodLabel: 'Sign-in method',
-      authMethodValue: 'Email and password',
-      authMethodBadge: 'Active',
       changePasswordTitle: 'Change password',
       changePasswordDescription:
         'Enter your current password to set a new password (minimum 8 characters).',
@@ -1310,8 +1306,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       securityDescription:
         'Perbarui kata sandi atau akhiri sesi masuk Anda saat ini.',
       authMethodLabel: 'Metode masuk',
-      authMethodValue: 'Email dan kata sandi',
-      authMethodBadge: 'Aktif',
       changePasswordTitle: 'Ubah kata sandi',
       changePasswordDescription:
         'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',

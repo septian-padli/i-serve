@@ -59,10 +59,28 @@ operations:
       guard: 'Only own sessions; verify current credentials, verified email and approved policy in getCurrentIdentity/requireRole; /api/v1/me may read the unverified profile shell; never expose session tokens to UI.',
     }
   - {
-      capability: email verification and account linking,
-      libraryClient: pinned version verification/link APIs,
+      capability: email verification,
+      libraryClient: pinned version verification APIs,
       requirements: [FR-102, FR-106],
-      guard: 'Email verification uses POST /api/auth/send-verification-email and GET /api/auth/verify-email, both allowlisted; the email targets the /verify-email confirmation page, which requires an explicit click and issues no session (autoSignInAfterVerification: false). No Google account linking yet; O-09 remains OPEN for linking.',
+      guard: 'Email verification uses POST /api/auth/send-verification-email and GET /api/auth/verify-email, both allowlisted; the email targets the /verify-email confirmation page, which requires an explicit click and issues no session (autoSignInAfterVerification: false).',
+    }
+  - {
+      capability: Google social sign-in,
+      libraryClient: signInSocial (provider google),
+      requirements: [FR-102],
+      guard: 'Server-side openid email profile scopes and accessType online; tokens encrypted at rest by the adapter with encryptOAuthTokens: true and never returned, logged or included in a DTO; new Google identities are Student only; an authoritative Google email requires email_verified with a hosted-domain or gmail/googlemail address, otherwise the ADR-054 verification path applies; inactive accounts stay denied.',
+    }
+  - {
+      capability: Google account linking and unlinking (explicit only),
+      libraryClient: linkSocial / unlinkAccount,
+      requirements: [FR-102, FR-106],
+      guard: 'disableImplicitLinking: true, allowDifferentEmails: false, allowUnlinkingAll: false; a Google address matching an unlinked existing account fails closed as account_not_linked and never authenticates or auto-links; the last usable sign-in method can never be removed; explicit connect and disconnect are application routes that require fresh reauthentication (password, or a session age of at most 300 seconds for Google-only accounts) and revoke other sessions after a disconnect.',
+    }
+  - {
+      capability: initial password set for a Google-only account,
+      libraryClient: setPassword,
+      requirements: [FR-102, FR-106],
+      guard: 'Server-only authenticated call after fresh reauthentication; 8-128 characters with matching confirmation; rejects when a credential password already exists (409 INVALID_TRANSITION); revokes other sessions; sends a security notice after the mutation commits; password recovery remains the ADR-053 native flow and is never first-time password creation.',
     }
 app_boundary:
   - First Lecturer is restricted provisioning, no public bootstrap endpoint.
@@ -72,6 +90,8 @@ app_boundary:
   - Native auth redirects, cookies and errors retain library protocol. App /api/v1 responses use RFC 9457; never pretend native auth errors follow it.
   - At pinned-version implementation, generate/read actual library API contract in restricted development environment, review supported routes, disable unsupported plugins/admin functions and test all allowed flows.
   - Keep generated auth contract separate from application OpenAPI; do not expose development auth API documentation publicly by default.
+  - Native endpoint allowlist adds `GET /api/auth/callback/google` and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice, never rendered). Google sign-in start, reauthentication, link, disconnect and initial password set are authenticated or public application routes under /api/v1 that answer RFC 9457 problems and never expose provider tokens, token hashes or password material.
+  - Provider token retention is limited to what the pinned library stores with encryptOAuthTokens: true; no refresh token is requested (accessType: online) and no application code reads the stored tokens.
 references:
   - https://www.better-auth.com/docs/basic-usage
   - https://www.better-auth.com/docs/plugins/open-api
