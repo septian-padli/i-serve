@@ -412,7 +412,7 @@ export function SignInMethodsCard({
               <form
                 onSubmit={(event) => void handleDisconnectGoogle(event)}
                 noValidate
-                className="space-y-3 rounded-xl border border-border p-4"
+                className="space-y-3 rounded-xl border border-border bg-primary-subtle p-4"
               >
                 <Heading as="h3" role="card">
                   {copy.disconnectAction}
@@ -446,7 +446,7 @@ export function SignInMethodsCard({
                 </FormField>
                 <Button
                   type="submit"
-                  variant="outline"
+                  variant="destructive"
                   size="sm"
                   loading={pending === 'disconnect'}
                   disabled={
