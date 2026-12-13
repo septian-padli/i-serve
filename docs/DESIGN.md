@@ -143,11 +143,11 @@ The semantic layer maps the palette primitives, so a component written with `bg-
 
 ### 3.3 Activity colours
 
-| Activity        | Family        | Surface / ink         | Treatment                                          |
-| --------------- | ------------- | --------------------- | -------------------------------------------------- |
-| AI Conversation | Lavender      | `#E9DCFB` / `#3B2364` | Icon, title and activity label; optional soft tint |
-| AI Activity     | Mint          | `#DCF2E6` / `#14503F` | Icon, title and activity label; optional soft tint |
-| Vocab Focus     | Amber / peach | `#FFE3C2` / `#5C340F` | Icon, title and activity label; optional soft tint |
+| Activity        | Family        | Light surface / ink   | Dark surface / ink (soft, line)                    | Treatment                                          |
+| --------------- | ------------- | --------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| AI Conversation | Lavender      | `#E9DCFB` / `#3B2364` | `#634583` / `#F4ECFE` (soft `#51366E`, line `#A986D4`, muted `#E9DCFB`) | Icon, title and activity label; optional soft tint |
+| AI Activity     | Mint          | `#DCF2E6` / `#14503F` | `#35664F` / `#EDF9F2` (soft `#284F3F`, line `#78B89B`, muted `#DCF2E6`) | Icon, title and activity label; optional soft tint |
+| Vocab Focus     | Amber / peach | `#FFE3C2` / `#5C340F` | `#805638` / `#FFF0DC` (soft `#63412B`, line `#D7A170`, muted `#FFE3C2`) | Icon, title and activity label; optional soft tint |
 
 Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Keep primary actions fuchsia. Never infer success from mint/green or warning from peach/amber. Activity surfaces may be atmospheric on the landing and restrained elsewhere, but the family meaning stays the same.
 

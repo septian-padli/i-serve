@@ -74,6 +74,25 @@
   --night-purple: #a855f7;
   --night-line: rgba(248, 242, 232, 0.16);
   --night-line-strong: rgba(248, 242, 232, 0.3);
+  /*
+   * Dark activity palette. Theme-independent raw primitives for the night
+   * mapping of the lavender, mint and peach activity families.
+   */
+  --activity-lavender-dark: #634583;
+  --activity-lavender-dark-soft: #51366e;
+  --activity-lavender-dark-ink: #f4ecfe;
+  --activity-lavender-dark-muted: #e9dcfb;
+  --activity-lavender-dark-line: #a986d4;
+  --activity-mint-dark: #35664f;
+  --activity-mint-dark-soft: #284f3f;
+  --activity-mint-dark-ink: #edf9f2;
+  --activity-mint-dark-muted: #dcf2e6;
+  --activity-mint-dark-line: #78b89b;
+  --activity-peach-dark: #805638;
+  --activity-peach-dark-soft: #63412b;
+  --activity-peach-dark-ink: #fff0dc;
+  --activity-peach-dark-muted: #ffe3c2;
+  --activity-peach-dark-line: #d7a170;
   --line: rgba(33, 23, 48, 0.14);
   --line-strong: rgba(33, 23, 48, 0.34);
   /* Surface-aware control border; night surfaces override it (landing.css). */
@@ -121,12 +140,27 @@
   --activity-conversation: var(--activity-lavender);
   --activity-conversation-soft: var(--activity-lavender-soft);
   --activity-conversation-ink: var(--activity-lavender-ink);
+  --activity-conversation-muted: color-mix(
+    in srgb,
+    var(--activity-lavender-ink) 70%,
+    var(--activity-lavender-soft)
+  );
   --activity-ai: var(--activity-mint);
   --activity-ai-soft: var(--activity-mint-soft);
   --activity-ai-ink: var(--activity-mint-ink);
+  --activity-ai-muted: color-mix(
+    in srgb,
+    var(--activity-mint-ink) 70%,
+    var(--activity-mint-soft)
+  );
   --activity-vocab: var(--activity-peach);
   --activity-vocab-soft: var(--activity-peach-soft);
   --activity-vocab-ink: var(--activity-peach-ink);
+  --activity-vocab-muted: color-mix(
+    in srgb,
+    var(--activity-peach-ink) 70%,
+    var(--activity-peach-soft)
+  );
 
   --activity-conversation-line: color-mix(
     in srgb,
@@ -265,14 +299,17 @@
   --color-activity-conversation: var(--activity-conversation);
   --color-activity-conversation-soft: var(--activity-conversation-soft);
   --color-activity-conversation-ink: var(--activity-conversation-ink);
+  --color-activity-conversation-muted: var(--activity-conversation-muted);
   --color-activity-conversation-line: var(--activity-conversation-line);
   --color-activity-ai: var(--activity-ai);
   --color-activity-ai-soft: var(--activity-ai-soft);
   --color-activity-ai-ink: var(--activity-ai-ink);
+  --color-activity-ai-muted: var(--activity-ai-muted);
   --color-activity-ai-line: var(--activity-ai-line);
   --color-activity-vocab: var(--activity-vocab);
   --color-activity-vocab-soft: var(--activity-vocab-soft);
   --color-activity-vocab-ink: var(--activity-vocab-ink);
+  --color-activity-vocab-muted: var(--activity-vocab-muted);
   --color-activity-vocab-line: var(--activity-vocab-line);
   --color-brand-fuchsia-line: var(--brand-fuchsia-line);
   --color-brand-cobalt-line: var(--brand-cobalt-line);
@@ -472,16 +509,22 @@ body:has([data-appearance='dark']) {
   --sidebar-border: var(--night-line);
   --sidebar-ring: var(--night-fuchsia);
 
-  /* Activity identities keep their family, re-tinted for the night canvas. */
-  --activity-conversation: rgba(233, 220, 251, 0.14);
-  --activity-conversation-soft: rgba(233, 220, 251, 0.09);
-  --activity-conversation-ink: #e6d6ff;
-  --activity-ai: rgba(220, 242, 230, 0.14);
-  --activity-ai-soft: rgba(220, 242, 230, 0.09);
-  --activity-ai-ink: #bdf0da;
-  --activity-vocab: rgba(255, 227, 194, 0.16);
-  --activity-vocab-soft: rgba(255, 227, 194, 0.1);
-  --activity-vocab-ink: #ffd9ae;
+  /* Activity identities keep their family on the night canvas. */
+  --activity-conversation: var(--activity-lavender-dark);
+  --activity-conversation-soft: var(--activity-lavender-dark-soft);
+  --activity-conversation-ink: var(--activity-lavender-dark-ink);
+  --activity-conversation-muted: var(--activity-lavender-dark-muted);
+  --activity-conversation-line: var(--activity-lavender-dark-line);
+  --activity-ai: var(--activity-mint-dark);
+  --activity-ai-soft: var(--activity-mint-dark-soft);
+  --activity-ai-ink: var(--activity-mint-dark-ink);
+  --activity-ai-muted: var(--activity-mint-dark-muted);
+  --activity-ai-line: var(--activity-mint-dark-line);
+  --activity-vocab: var(--activity-peach-dark);
+  --activity-vocab-soft: var(--activity-peach-dark-soft);
+  --activity-vocab-ink: var(--activity-peach-dark-ink);
+  --activity-vocab-muted: var(--activity-peach-dark-muted);
+  --activity-vocab-line: var(--activity-peach-dark-line);
 
   /* Depth uses neutral darkness on the night canvas, not ink-tinted light. */
   --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);

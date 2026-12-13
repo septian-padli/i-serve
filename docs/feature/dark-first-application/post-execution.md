@@ -2,6 +2,7 @@
 > Version: 1.0 | Date: 2026-12-13 | Branch: `feature/ui-refinement` | Codename: `i-serve`
 ## Delivered
 ### Shared foundation
+- Dark activity palette finalized from the supplied values: lavender `#634583`/soft `#51366E`/ink `#F4ECFE`/muted `#E9DCFB`/line `#A986D4`, mint `#35664F`/`#284F3F`/`#EDF9F2`/`#DCF2E6`/`#78B89B`, peach `#805638`/`#63412B`/`#FFF0DC`/`#FFE3C2`/`#D7A170`; raw primitives live in `:root` and the dark scope aliases them, with light muted roles derived from the family ink and soft surface.
 - `src/app/globals.css` now carries the complete night primitives and one dark semantic mapping scoped to `[data-appearance='dark']`, with `body:has(...)`/`html:has(...)` for portals, native controls and the overscroll gutter. Light stays on `:root`; no raw palette value was redefined globally.
 - `ProtectedDashboard` resolves `profile.preferredTheme`, renders `data-appearance` into the first HTML response for the persistent shell and focused practice routes, persists changes through `PATCH /api/v1/me`, applies them optimistically, retries once on a stale ETag, rolls back with a recoverable message on failure and ignores stale responses. It is keyed by account slug so switching accounts resets appearance state.
 - Shared `AppearanceSettings` card in Student and Lecturer settings: native radio group, Dark/Light previews, moon/sun icons, selected badge plus check icon (not colour alone), pending, success and failure feedback.
