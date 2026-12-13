@@ -1,5 +1,6 @@
 import { SQL } from 'bun';
 import {
+  assertStagingTarget,
   isLoopbackTarget,
   isTestDatabaseName,
   parseDatabaseTarget,
@@ -8,17 +9,6 @@ import { runMigrations } from './migrate';
 
 /** Schemas owned by the application, Drizzle migrations and the job queue. */
 const RESET_SCHEMAS = ['app', 'drizzle', 'pgboss'] as const;
-
-/**
- * The staging target is fixed by the deployment contract: the Compose database
- * service, its internal port and the database name. No environment value can
- * widen it.
- */
-const STAGING_TARGET = {
-  host: 'db',
-  port: '5432',
-  database: 'iserve_staging',
-} as const;
 
 export type ResetMode = 'development' | 'staging';
 
@@ -34,18 +24,11 @@ export function assertResetTarget(
   nodeEnv: string | undefined = process.env.NODE_ENV,
 ): void {
   if (mode === 'staging') {
-    if (nodeEnv !== 'production') {
-      throw new Error('staging db-reset requires NODE_ENV=production');
-    }
-    const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
-    if (
-      target.host !== STAGING_TARGET.host ||
-      target.port !== STAGING_TARGET.port ||
-      target.database !== STAGING_TARGET.database
-    ) {
-      throw new Error(
-        `staging db-reset refuses target ${target.host}:${target.port}/${target.database}`,
-      );
+    try {
+      assertStagingTarget(databaseUrl, nodeEnv);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`staging db-reset refused: ${reason}`);
     }
     return;
   }

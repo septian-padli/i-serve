@@ -14,7 +14,7 @@
 | Shared client     | `src/features/banners/api-client.ts`, `src/features/banners/banner-mappers.ts`                                                                                                              |
 | Lecturer UI       | `src/features/lecturer/banner-management.tsx`, `banner-image-field.tsx`, `banner-repeater-item.tsx`, `banner-copy.ts`, `banner-helpers.ts`                                                  |
 | Student dashboard | `src/features/banners/use-banners.ts`, `src/features/dashboard/student-dashboard.tsx`                                                                                                       |
-| Dev seed          | `scripts/database/seed-banners.ts`, `public/assets/images/banner/seed/*`, `db:seed:banners`                                                                                                 |
+| Banner seed       | `scripts/database/seed-banners.ts` (`--dev` / `--staging`), `public/assets/images/banner/seed/*`, `db:seed:banners`                                                                         |
 | Tests             | `tests/banners/*`, `tests/database/banners.test.ts`, `tests/database/seed-banners.test.ts`, `e2e/banners.spec.ts`, `e2e/support/banners.ts`                                                 |
 | Decisions/docs    | `docs/DECISIONS.md` ADR-046; `docs/ARCHITECTURE.md`; `docs/DEPLOYMENT.md`; `docs/sitemap.yaml`; `.github/workflows/quality.yml`                                                             |
 
@@ -26,7 +26,7 @@
 - Delete/replace images follow the existing `deleteAsset` ordering (restrict while referenced, mark deleting, delete object, delete row).
 - Audit is DB-only in `banner_audit_events`; rows survive banner deletion.
 - Dashboard scope is banners only; statistics, units and recent attempts remain prototype-backed.
-- Seed is development-only; CI and browser E2E use `LocalMockAssetStorage`.
+- Seed runs in development and, since `ADR-065`, in the staging demo reset (`--staging`); production stays unseeded and CI and browser E2E use `LocalMockAssetStorage`.
 - The official Garage image has no shell, so `garage-init` is a host bootstrap script (`deploy/local/garage-bootstrap.sh`), not a Compose one-shot service.
 - `normalizePositions` updates `updated_at` only when a position actually changes; the Lecturer UI refreshes after delete so remaining banners receive fresh ETags.
 
@@ -47,7 +47,7 @@ Run on 2026-12-12 from `/Users/septianpadli/MyData/SoftwareDev/i-serve-banners`:
 | `bun --bun playwright test`                                              | 76 pass, 0 fail                                                               |
 | Garage S3 smoke (`put`/`verify`/presigned `get`/`delete`)                | PASS                                                                          |
 | Dev seed CLI guard (non-loopback / missing `s3`)                         | PASS (rejects)                                                                |
-| `make db-reset` on a scratch loopback database                | PASS (3 banners, 3 ready assets, 3 Garage objects)                              |
+| `make db-reset` on a scratch loopback database                           | PASS (3 banners, 3 ready assets, 3 Garage objects)                            |
 
 Environment notes:
 

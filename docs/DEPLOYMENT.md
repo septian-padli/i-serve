@@ -64,6 +64,7 @@ Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE
 - **Open prerequisites:** consent-screen verification state for the production domain, secret rotation schedule and monitoring of provider error rates remain operator work and are tracked as `O-09` prerequisites.
 
 ### Staging Garage (asset storage, pre-handover VPS)
+
 `deploy/staging/compose.yaml` runs a private Garage v2.6.0 service (`iserve-staging-garage`) on the internal Compose network with the `iserve-staging-garage-meta` / `iserve-staging-garage-data` volumes. `garage.toml`, `garage-bootstrap.sh` and `stack-up.sh` are synced by the deploy workflow (`EXTRA_DEPLOY_FILES`).
 
 Normal lifecycle is plain Compose. `COMPOSE_PROFILES=full` in `.env` keeps `realtime` and `worker` in the cycle, and `depends_on` gates the application services on a healthy Garage:
@@ -108,13 +109,13 @@ make garage-up        # docker compose up -d garage-dev + bootstrap layout/key/b
 make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
 ```
 
-The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
+The seed accepts `--dev` (loopback only) or `--staging` (the staging Compose database in a production process), and it is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
 
 ### Staging database reset
 
-Staging is a public synthetic demo (`ADR-063`). `make db-reset:staging` resets it in one step over the configured `iserve` SSH alias and still refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds the labelled synthetic content and the repository seed accounts (`dosen@example.com`, `mahasiswa@example.com`, password `password123`), then starts and checks the full staging stack.
+Staging is a public synthetic demo (`ADR-063`). `make db-reset:staging` resets it in one step over the configured `iserve` SSH alias and still refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds the labelled synthetic content, the repository seed accounts (`dosen@example.com`, `mahasiswa@example.com`, password `password123`) and the three demonstration banners into staging Garage (`seed-banners.ts --staging`, `ADR-065`), then starts and checks the full staging stack.
 
-The default run keeps no dump because the data is synthetic. `BACKUP=1` asks for a 16-character passphrase, writes one encrypted `pg_dump` under `/opt/iserve/staging/.reset-backups` and refuses a second file until that one is archived off the VPS; the passphrase must be stored separately. This on-host copy is not the off-host backup required by SYS-24. Staging Garage is part of the Compose stack, and the application services depend on a healthy Garage, so the reset pulls the Garage image when it is absent before stopping writers. The banner seed stays local-development only (`seed-banners.ts` accepts `--dev`): after a reset, banners are empty until a Lecturer uploads them through the UI once `garage-bootstrap.sh` has run. The reset drops the `app` schema, so `learning_assets` rows disappear while the uploaded Garage objects remain; there is no orphan-object sweep yet, and a wiped bucket needs a fresh bootstrap. The command needs a deployed image containing `scripts/database/reset.ts` and `scripts/database/seed-accounts.ts` with their `--staging` modes.
+The default run keeps no dump because the data is synthetic. `BACKUP=1` asks for a 16-character passphrase, writes one encrypted `pg_dump` under `/opt/iserve/staging/.reset-backups` and refuses a second file until that one is archived off the VPS; the passphrase must be stored separately. This on-host copy is not the off-host backup required by SYS-24. Staging Garage is part of the Compose stack, and the application services depend on a healthy Garage, so the reset pulls the Garage image when it is absent before stopping writers. The banner seed runs in both fixed modes: `--dev` refuses any non-loopback database, and `--staging` requires `NODE_ENV=production` plus the exact `db:5432/iserve_staging` target through the shared `assertStagingTarget` guard. It is idempotent, so a Lecturer who replaces the demonstration banners keeps them across reruns; only a schema-dropping reset restores the seed set. The reset drops the `app` schema, so `learning_assets` rows disappear while the uploaded Garage objects remain; there is no orphan-object sweep yet, and a wiped bucket needs a fresh bootstrap. The command needs a deployed image containing `scripts/database/reset.ts` and `scripts/database/seed-accounts.ts` with their `--staging` modes.
 
 ```bash
 make db-reset:staging          # one `yes` confirmation
@@ -123,22 +124,31 @@ BACKUP=1 make db-reset:staging # optional encrypted pre-reset dump
 ```
 
 ### Garage bootstrap, credential mismatch and rotation
+
 `docker compose up -d --wait` is the whole startup for local development and staging (`COMPOSE_PROFILES=full` on staging). The Garage service self-provisions: `server --single-node --default-bucket` creates or verifies layout version 1, the access key and the bucket, and re-applies read/write/owner on every start. No manual bootstrap command is part of normal startup, restart or container recreation.
+
 - **Fresh volume:** the container creates layout, key and bucket on first start and reports healthy only after `garage health` succeeds.
 - **Existing metadata:** stored objects, buckets, keys and the layout are untouched; a second start is a no-op.
 - **Credential mismatch:** when `S3_ACCESS_KEY_ID` already exists with a different `S3_SECRET_ACCESS_KEY`, the container exits with `Error: Access key ... is associated with a secret key different than the one given in GARAGE_DEFAULT_SECRET_KEY`. This is deliberate: restore the stored secret in `.env` instead of deleting metadata.
 - **Rotation (explicit operator action):** create a new key, grant it read/write/owner on the bucket, deploy the new `S3_*` values, then retire the old key. Never delete the bucket or the metadata volume to rotate.
 - **Recovery:** `make garage-verify` (local) or `sh garage-bootstrap.sh` (staging) only report health and bucket access; they create nothing. Use them after `down -v`, a volume prune or a fresh VPS to confirm the stack is complete.
 - **Production** keeps Cloudflare R2 (`ADR-044`); no Garage service is added there.
+
 ### Health, readiness and capability checks
+
 - `GET /api/health` is liveness only: it answers `200 {"status":"ok"}` without touching the database or any provider, so a healthcheck separates a dead process from a broken dependency.
 - `GET /api/health/ready` is readiness: it probes the environment's explicit required capabilities and answers one generic `503` problem when any is unhealthy. `ISERVE_REQUIRED_CAPABILITIES` lists `database`, `storage`, `email` and `queue`. `database` is always required, `storage` is also required whenever `ASSET_STORAGE_DRIVER=s3`, and `queue` whenever `ENABLE_QUEUE_DISPATCH=true`. Probes are bounded and cached for five seconds; an optional provider outage never fails readiness.
 - `GET /api/health/capabilities` is internal: set `HEALTH_INTERNAL_TOKEN` and send it as `x-iserve-health-token` to read per-capability states. Without the variable the endpoint answers `404`, so an environment that does not need diagnostics exposes nothing.
 - Operator reading: `storage: mock`, `email: not_configured` and `queue: disabled` are configuration facts, not health. Only `healthy` satisfies a required capability.
+
 ### Queue initialisation and startup order
+
 Every process that needs the queue (app dispatch, realtime producer, worker, and direct `bun run start:*` starts) initialises through `startQueueBoss()`, which serialises `boss.start()` with a PostgreSQL session advisory lock per schema and registers queues duplicate-tolerantly, so container ordering is not required for safety. Order remains: `db` healthy → Garage healthy → Drizzle migrations (`deploy.sh`) → app, `realtime`, `worker`. A failed initialisation exits non-zero with a logged cause; restart is safe and idempotent. The initialisation path reserves one pooled connection, so the queue pool must allow at least two connections.
+
 ### Email delivery failures
+
 Sign-up and an anonymous resend answer one generic `503 TECHNICAL_FAILURE` problem, identical for every address, while SMTP is absent or incomplete; no account is created and no cooldown is consumed. A transport failure on resend is normalised to the same answer. A transport failure after sign-up has committed leaves the account unverified and recoverable through resend, and the response is never converted into a false delivery claim. Staging therefore needs complete `SMTP_*`/`EMAIL_FROM_*` values, or registration answers `503` by design.
+
 ## 5. Operations (baseline)
 
 - SSH: `ssh iserve` (local alias; uses port 8888 key auth). Verify with a non-root session before any SSH config change.

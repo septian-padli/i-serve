@@ -30,7 +30,9 @@ describe('database reset target guards', () => {
   test('staging mode requires a production process', () => {
     expect(() =>
       assertResetTarget(stagingUrl, 'staging', 'development'),
-    ).toThrow('staging db-reset requires NODE_ENV=production');
+    ).toThrow(
+      'staging db-reset refused: Staging operations require NODE_ENV=production',
+    );
   });
 
   test('staging mode accepts only the exact staging target', () => {
@@ -44,7 +46,7 @@ describe('database reset target guards', () => {
       'postgresql://unused:unused@db:5432/iserve_production',
     ]) {
       expect(() => assertResetTarget(url, 'staging', 'production')).toThrow(
-        'staging db-reset refuses target',
+        'staging db-reset refused: Staging operations refuse target',
       );
     }
   });

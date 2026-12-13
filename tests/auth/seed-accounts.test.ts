@@ -160,7 +160,7 @@ test('default accounts reject remote databases and production before connecting'
 test('staging accounts refuse non-production mode and any non-staging target', () => {
   const stagingUrl = 'postgresql://unused:unused@db:5432/iserve_staging';
   expect(() => assertStagingAccountTarget(stagingUrl, 'development')).toThrow(
-    'Staging accounts require NODE_ENV=production',
+    'Staging accounts refused: Staging operations require NODE_ENV=production',
   );
   expect(() => assertStagingAccountTarget(undefined, 'production')).toThrow(
     'DATABASE_URL is required',
@@ -174,7 +174,7 @@ test('staging accounts refuse non-production mode and any non-staging target', (
     'postgresql://unused:unused@db:5433/iserve_staging',
   ]) {
     expect(() => assertStagingAccountTarget(url, 'production')).toThrow(
-      'Staging accounts refuse target',
+      'Staging accounts refused: Staging operations refuse target',
     );
   }
 });
