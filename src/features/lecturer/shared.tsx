@@ -103,8 +103,8 @@ export function ReadinessPanel({
                 className={cn(
                   'flex flex-wrap items-start gap-2 rounded-md border p-3 text-sm',
                   isBlocking
-                    ? 'border-red-200 bg-destructive-subtle text-destructive-subtle-foreground'
-                    : 'border-amber-200 bg-warning-subtle text-warning-subtle-foreground',
+                    ? 'border-destructive/40 bg-destructive-subtle text-destructive-subtle-foreground'
+                    : 'border-warning/40 bg-warning-subtle text-warning-subtle-foreground',
                 )}
               >
                 {isBlocking ? (

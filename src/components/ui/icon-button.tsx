@@ -4,7 +4,7 @@ import { cn } from '@/lib/ui/cn';
 const iconButtonVariants = {
   ghost: 'text-foreground hover:bg-muted active:bg-muted',
   outline:
-    'border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)]',
+    'border border-input bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)]',
   subtle:
     'bg-primary-subtle text-accent-foreground hover:bg-accent active:bg-accent',
   destructive:
