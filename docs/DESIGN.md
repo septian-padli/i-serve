@@ -2,7 +2,7 @@
 
 > **Version:** 3.3 (light arrival, dark learning) | **Status:** project-lead-approved visual identity; unified shared component system implemented; landing light-arrival/night-learning direction implemented and verified; Student Dashboard and Authentication migrated; other surface compositions unmigrated
 > **Date:** 2026-12-12 (WIB) | **Codename:** i-serve | **Product name:** `OPEN`
-> **Languages:** English and Indonesian | **Appearance:** light-only application, with one landing-scoped night environment after the hero
+> **Languages:** English and Indonesian | **Appearance:** dark-first authenticated application (Dark default, Light optional), light arrival landing with one night environment after the hero, light-only authentication and email
 > **Provenance:** adopted from the `i-serve-design` workspace `docs/DESIGN.md` v2.0 (snapshot `b6158514e881372c2d182e3fbc735d075ea2b704`), itself derived from this repository at `cac318f21cf0f7d77b20ece5fec5bb2364a251ff99931b60e795e8aded102f4f`.
 
 ## 0. Authority, status and scope
@@ -26,6 +26,7 @@ This document is the application repository's design baseline. It supersedes the
 - **Landing `/`:** a compact three-section public page expresses the finalized identity ([ADR-038](DECISIONS.md), [ADR-049](DECISIONS.md)) as **Light Arrival, Dark Learning Experience** ([ADR-050](DECISIONS.md)), with the Experimental Editorial finale composition ([ADR-051](DECISIONS.md)): the hero stays warm light, then activities, start/closing finale and footer form one continuous deep editorial night environment. Shared tokens and components adapt through scoped semantic overrides; the finale restores the historical section-local WebGL voice orb as a decorative speaking visual with mouse interaction ([ADR-052](DECISIONS.md)), and the Learning Journey uses the supplied book/microphone WebP; GSAP and scroll choreography remain removed. Independent verification of the finale was recorded on 2026-12-13: format, lint and typecheck clean; landing unit 10/10 (297 assertions); landing E2E 16/16; bundle-boundary 4/4; production build clean; Lighthouse mobile 100/100/100/100 (LCP 0.9 s) and desktop 100/100/100/100 (LCP 0.3 s).
 - **Student Dashboard `/app`:** migrated to the shared component system in this change: `PageHeader`, `Card`/`SectionCard`, `MetricTile`, `ActivityBadge`, pill buttons and shared typography. Remaining page-specific refinement may adjust visuals through the shared primitives without creating separate component identities.
 - **Authentication:** migrated to the shared component system in this change: `AuthShell` now composes an editorial two-column layout with a Fraunces context panel, a 2D illustration and the shared form cards. All authentication routes share that shell; remaining form-level refinement stays inside the shared primitives.
+- **Authenticated appearance (`ADR-057`, 2026-12-13):** Student, Practice and Lecturer surfaces now render the editorial night mapping by default and Light Mode on request. The account preference is stored in `user_profiles.preferred_theme`, resolved server-side in the protected layout and switched from the shared Appearance section in Account Settings; the landing, authentication, public error pages and transactional emails keep their existing light appearance.
 - **Practice surfaces and Lecturer:** they inherit the same token foundation, shared primitives and Fraunces display role, but their compositions have **not** been redesigned or migrated. A token, globals or primitive change is not evidence of migration, and this document does not claim it.
 
 **Scope of this version.** Finalize the implemented landing as the application-wide art direction, consolidate one shared token and component foundation, and define expression levels for future migration. No new route, role, academic rule, assessment behaviour, microphone integration or AI capability is authorized. The 26 route types and two-role model remain unchanged.
@@ -160,7 +161,20 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 - Use semantic variables rather than scattered HEX values. `src/app/globals.css` owns the raw palette, the semantic layer and Tailwind integration; `landing.css` owns editorial composition, the scoped night aliases and responsive editorial work. No orb stylesheet or shader module exists.
 - Do not fork tokens per surface. Expression differences come from composition, density and motion scope, not from alternative palettes.
 - Validate rendered text contrast (4.5:1 normal, 3:1 large), non-text contrast (3:1 where applicable) and focus visibility, including hover, disabled states, gradients and the light-to-night transition.
-- Authentication, Student, Practice and Lecturer UI remain **light-only**. The landing's night environment is one continuous scope from activities through the footer; there is no global dark mode or theme switcher.
+- Authentication, public error pages and transactional emails remain **light-only** and never read the account appearance. The landing's night environment is one continuous scope from activities through the footer.
+- Authenticated Student, Practice and Lecturer surfaces are **dark-first** with an optional Light Mode (ADR-057). There is exactly one theme control, inside Account Settings; it is never shown on the landing, authentication shell, application header, sidebar or mobile navigation.
+### 3.6 Authenticated appearance mapping
+One raw palette and one semantic role layer serve both mappings; raw paper, ink, brand, activity and night primitives never change with the selected theme.
+| Role | Light (`:root`) | Dark (`[data-appearance='dark']`) |
+| --- | --- | --- |
+| Canvas / text | `--paper` / `--ink` | `--night` `#16101F` / `--night-ink` `#F8F2E8` |
+| Card / popover | `--paper-white` | `--night-raised` `#221830` / `--night-elevated` `#1B1126` |
+| Primary | brand fuchsia `#A800B7` | night fuchsia `#F0ABFC` on deep `#120C1A` text |
+| Secondary | brand cobalt `#193CB8` | light cobalt `#A9BCFF` |
+| Muted / border | paper-deep, ink line | white 8% tint, night line 16% |
+| Status | red-600 / green-700 / amber-800 / blue-700 | light tints `#FF9D9D` / `#8FE6C0` / `#F7C873` / `#A9BCFF` |
+| Activity | lavender/mint/peach pastel | the same families re-tinted at 9–16% with lighter inks |
+Dark Mode never follows the operating-system preference; the account preference is authoritative and the server renders it on the first authenticated HTML response. Portals, dialogs, menus, tooltips and toasts inherit the authenticated scope through `body:has([data-appearance])`. Light Mode keeps the original values so unmigrated surfaces render identically.
 
 ## 4. Typography
 

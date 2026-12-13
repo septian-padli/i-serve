@@ -53,6 +53,7 @@ Each row contains an implementation requirement and its minimum observable accep
 | FR-105 C | Support account and status management and enforce Student/Lecturer permissions. | Lecturer can manage accounts/status; restricted users and direct unauthorized requests are denied protected actions. |
 | FR-106 C | Support password reset and secure session management. | Valid reset flow permits password recovery; invalid/expired recovery credentials and invalid sessions do not grant access. |
 | FR-107 I | Support English and Indonesian UI with language switcher. | Both locales are selectable and supported UI labels/messages follow the chosen locale; English exercise content remains unchanged. |
+| FR-108 I | Persist authenticated application appearance (Dark default, Light optional) as an account preference, with one control in Account Settings and no public switcher. | Authenticated Student and Lecturer surfaces render the saved appearance on first paint and after refresh/sign-in on another device; unsupported values are rejected; public landing, authentication pages and transactional emails never change appearance. |
 
 **FR-104 supersession:** The earlier constraint that an invitee "must register as Student first" before being promoted is **SUPERSEDED** by the project lead's decision recorded in [ADR-050](DECISIONS.md). Direct invitation-based Lecturer account creation is now allowed; public registration remains Student-only. Existing eligible Student promotion and the practice-history restriction remain in force.
 
