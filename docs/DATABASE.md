@@ -248,13 +248,13 @@ Better Auth credential or OAuth identity. **Ownership: Better Auth (illustrative
 | `created_at`               | `timestamptz`   | NN   | library                   | Creation time.                                      |
 | `updated_at`               | `timestamptz`   | NN   | library                   | Modification time.                                  |
 
-**Keys and constraints:** Candidate UQ(provider_id, account_id), verify library adapter and linking semantics.
+**Keys and constraints:** `UQ(provider_id, account_id)` is required and enforced by a database unique index, not only by the library guard, and a partial unique index enforces one `credential` and at most one `google` row per `user_id` ([ADR-062](DECISIONS.md)). Adapter-generated library constraints otherwise apply.
 
 **Row checks:** Generated library contract; verify with pinned version.
 
-**Indexes:** user_id; provider/account lookup.
+**Indexes:** `accounts_provider_account_key`, unique on `(provider_id, account_id)`; `accounts_user_provider_key`, partial unique on `(user_id, provider_id) WHERE provider_id IN ('credential','google')`; user_id.
 
-**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow approved auth configuration. No business service reads credentials.
+**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow the approved auth configuration ([ADR-062](DECISIONS.md): online access type, scopes `openid email profile`, tokens encrypted at rest). No business service reads credentials. A Google address matching an unlinked existing account is never attached implicitly, and a duplicate `(provider_id, account_id)` insert fails closed; a user can never remove the last usable sign-in method.
 
 #### `sessions`
 

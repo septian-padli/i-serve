@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { AuthPage } from '@/features/application/auth-page';
+import { isGoogleOAuthConfigured } from '@/infrastructure/auth/google-identity';
 import {
   resolveLocale,
   type PageSearchParams,
@@ -40,5 +41,12 @@ export default async function InvitePage({
   if (!hasToken && !hasContinuation) {
     await redirectSignedInVisitor(locale);
   }
-  return <AuthPage mode="invite" locale={locale} token={token} />;
+  return (
+    <AuthPage
+      mode="invite"
+      locale={locale}
+      token={token}
+      googleOAuthAvailable={isGoogleOAuthConfigured()}
+    />
+  );
 }

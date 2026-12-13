@@ -26,7 +26,9 @@ import {
 } from '@/components/ui/card';
 import { Heading } from '@/components/ui/typography';
 import { getAuthCopy } from './auth-copy';
+import { AuthUnavailablePanel } from './auth-unavailable-panel';
 import { LecturerInvitationForm } from './lecturer-invitation-form';
+import type { AuthCapabilityAvailability, AuthSubmitResult } from './types';
 import type { AuthLinkTokenState } from './token-state';
 import { classifyAuthLinkToken } from './token-state';
 
@@ -135,6 +137,20 @@ export interface InvitePanelProps {
   homeHref?: string;
   headingLevel?: 'h1' | 'h2';
   className?: string;
+  /**
+   * Google availability as published by the auth page. The raw boolean is also
+   * accepted so an older caller keeps working; `capabilities` wins when both
+   * are supplied.
+   */
+  capabilities?: AuthCapabilityAvailability;
+  googleOAuthAvailable?: boolean;
+  /**
+   * Server-driven Google authorization start. The invitation token is never
+   * part of this call: the auth page posts an `invite` intent and the server
+   * returns a same-origin `/invite` return path, so the HttpOnly continuation
+   * cookie is what survives the OAuth round trip.
+   */
+  onGoogleSignIn?: () => Promise<AuthSubmitResult<never>>;
 }
 
 /**
@@ -150,14 +166,20 @@ export function InvitePanel({
   homeHref = '/',
   headingLevel = 'h1',
   className,
+  capabilities,
+  googleOAuthAvailable = false,
+  onGoogleSignIn,
 }: InvitePanelProps) {
   const copy = getAuthCopy(locale);
   const tokenState = classifyAuthLinkToken(token);
+  const googleAvailable =
+    capabilities?.googleOAuthAvailable ?? googleOAuthAvailable;
   const [retryNonce, setRetryNonce] = React.useState(0);
   const [view, setView] = React.useState<InvitationView>({ kind: 'checking' });
   const [acceptFailure, setAcceptFailure] =
     React.useState<AcceptFailure | null>(null);
   const [switchingAccount, setSwitchingAccount] = React.useState(false);
+  const [googleError, setGoogleError] = React.useState<string | null>(null);
   const acceptKeyRef = React.useRef<string | null>(null);
   const registrationRef = React.useRef<RegistrationAttempt | null>(null);
 
@@ -267,6 +289,20 @@ export function InvitePanel({
     window.location.assign(loginHref);
   };
 
+  /**
+   * Continues the invitation with Google. The invitation token never travels in
+   * the OAuth URL; the server-chosen return path is `/invite`, where this panel
+   * resumes from the HttpOnly continuation cookie.
+   */
+  const handleGoogleSignIn = async (): Promise<void> => {
+    if (!onGoogleSignIn) return;
+    setGoogleError(null);
+    const result = await onGoogleSignIn();
+    if (result && result.ok === false) {
+      setGoogleError(result.error);
+    }
+  };
+
   if (view.kind === 'create') {
     return (
       <LecturerInvitationForm
@@ -278,6 +314,10 @@ export function InvitePanel({
         homeHref={homeHref}
         headingLevel={headingLevel}
         className={className}
+        capabilities={capabilities}
+        googleOAuthAvailable={googleAvailable}
+        onGoogleSignIn={handleGoogleSignIn}
+        googleError={googleError}
       />
     );
   }
@@ -365,6 +405,21 @@ export function InvitePanel({
             <Button asChild variant="default">
               <Link href={loginHref}>{copy.invite.signInAction}</Link>
             </Button>
+            {googleAvailable && onGoogleSignIn ? (
+              <div className="space-y-2">
+                <AuthUnavailablePanel
+                  locale={locale}
+                  mode="login"
+                  capabilities={{ googleOAuthAvailable: googleAvailable }}
+                  onGoogleSignIn={handleGoogleSignIn}
+                />
+                {googleError ? (
+                  <Alert variant="destructive" title={copy.oauth.title}>
+                    {googleError}
+                  </Alert>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : view.kind === 'created' ? (
           <Alert variant="success" title={copy.invite.createSuccessTitle}>

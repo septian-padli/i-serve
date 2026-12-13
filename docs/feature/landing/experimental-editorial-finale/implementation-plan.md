@@ -1,9 +1,9 @@
 # Experimental Editorial Finale — Implementation Plan
 
-> Date: 2026-12-13 | Scope: public landing `/` | Status: implemented and verified ([ADR-051](../../../DECISIONS.md), revised by [ADR-052](../../../DECISIONS.md)); proof in [post-execution.md](post-execution.md)
+> Date: 2026-12-13 | Scope: public landing `/` | Status: implemented and verified ([ADR-061](../../../DECISIONS.md), revised by [ADR-052](../../../DECISIONS.md)); proof in [post-execution.md](post-execution.md)
 > Revision: the final owner review replaced the journey SVG with the supplied `book-mic-illustration.webp` and restored the section-local WebGL orb in a fixed speaking visual with mouse interaction and no voice-state controls. Statements below that describe a static SVG orb are superseded by ADR-052; the IA, copy, steps, CTA and privacy contracts are unchanged.
 > Owners: landing implementation owners (composition, sections, illustrations) and the quality gate (tests, docs).
-> Specifications: [DESIGN.md](../../../DESIGN.md) §10, [DECISIONS.md](../../../DECISIONS.md) ADR-049 and ADR-050, [ASSET_REGISTER.md](../../../ASSET_REGISTER.md), [TEST_STRATEGY.md](../../../TEST_STRATEGY.md) §9.4.
+> Specifications: [DESIGN.md](../../../DESIGN.md) §10, [DECISIONS.md](../../../DECISIONS.md) ADR-059 and ADR-060, [ASSET_REGISTER.md](../../../ASSET_REGISTER.md), [TEST_STRATEGY.md](../../../TEST_STRATEGY.md) §9.4.
 
 ## 1. Objective
 
@@ -140,6 +140,6 @@ bun --bun playwright test e2e/landing.spec.ts
 
 ## 10. Status and open gates
 
-- **Implemented and verified** on 2026-12-13 (see [post-execution.md](post-execution.md), [ADR-051](../../../DECISIONS.md) and [ADR-052](../../../DECISIONS.md)): format, lint and typecheck clean; landing unit 10/10 (297 assertions); landing E2E 16/16; bundle-boundary 4/4; production build clean; Lighthouse mobile and desktop 100 in all four categories.
+- **Implemented and verified** on 2026-12-13 (see [post-execution.md](post-execution.md), [ADR-061](../../../DECISIONS.md) and [ADR-052](../../../DECISIONS.md)): format, lint and typecheck clean; landing unit 10/10 (297 assertions); landing E2E 16/16; bundle-boundary 4/4; production build clean; Lighthouse mobile and desktop 100 in all four categories.
 - The decorative orb is one section-local instance of the historical implementation, fixed to the speaking visual with mouse interaction and no controls (ADR-052); the long-form orb chapter, GSAP, scroll choreography and voice-state previews remain removed.
 - Remaining open gates are external to this plan: authorship and licence evidence for ASE-09/ASE-10, and human visual acceptance of the finale composition.

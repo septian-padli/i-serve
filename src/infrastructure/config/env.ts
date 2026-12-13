@@ -32,6 +32,13 @@ const serverEnvironmentSchema = z.object({
     );
   }, 'BETTER_AUTH_URL must use HTTP or HTTPS'),
   ...smtpEnvironmentSchema.shape,
+  /**
+   * Google OAuth is optional. Both values absent keeps email/password
+   * authentication and hides the provider; a partially configured pair is
+   * rejected by `resolveGoogleOAuthConfig` rather than silently disabling it.
+   */
+  GOOGLE_CLIENT_ID: z.string().trim().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
 export function getServerEnvironment(): ServerEnvironment {
@@ -43,6 +50,30 @@ export function getServerEnvironment(): ServerEnvironment {
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
+
+export interface GoogleOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+}
+
+/**
+ * Resolves the Google OAuth credential pair, or `null` when neither value is
+ * set. A partially configured pair throws: sending users to a provider that
+ * cannot complete the exchange would misreport sign-in availability.
+ */
+export function resolveGoogleOAuthConfig(
+  environment: ServerEnvironment,
+): GoogleOAuthConfig | null {
+  const clientId = environment.GOOGLE_CLIENT_ID;
+  const clientSecret = environment.GOOGLE_CLIENT_SECRET;
+  if (clientId === '' && clientSecret === '') return null;
+  if (clientId === '' || clientSecret === '') {
+    throw new Error(
+      'Incomplete Google OAuth configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set',
+    );
+  }
+  return { clientId, clientSecret };
 }
 
 const assetStorageEnvironmentSchema = z.discriminatedUnion('driver', [

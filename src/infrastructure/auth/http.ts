@@ -1,5 +1,9 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { accounts, users, verifications } from '../database/schema';
 import { profileSchema } from '../../contracts/dto/profile';
+import { getServerEnvironment } from '../config/env';
 import { consumeAuthCooldown } from './cooldown';
+import { getAuthDb } from './database';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
@@ -8,6 +12,12 @@ const ALLOWED_GET: Record<string, true> = {
   '/ok': true,
   '/get-session': true,
   '/verify-email': true,
+  // Provider redirect target. State, PKCE and the callback integrity checks are
+  // library-owned; this is the only OAuth path exposed.
+  '/callback/google': true,
+  // Native OAuth error landing. Intercepted below and forwarded to the
+  // localized sign-in notice; the library page is never rendered.
+  '/error': true,
 };
 const SIGN_UP_PATH = '/sign-up/email';
 const SEND_VERIFICATION_PATH = '/send-verification-email';
@@ -144,6 +154,83 @@ function authValidationError(
   );
 }
 
+function genericRecoveryResponse(request: Request): Response {
+  return Response.json(
+    {
+      status: true,
+      message:
+        'If this email exists in our system, check your email for the reset link',
+    },
+    {
+      status: 200,
+      headers: {
+        'cache-control': 'no-store',
+        'x-request-id': requestIdFrom(request),
+      },
+    },
+  );
+}
+
+/**
+ * Google-only accounts must establish their first password through the
+ * authenticated Set Password action, never through public recovery. Recovery
+ * issuance is suppressed with the same generic body as a cooldown so the
+ * response reveals nothing about the account's sign-in methods. A lookup
+ * failure falls through to the library, which still answers generically.
+ */
+async function emailOwnedByPasswordlessAccount(
+  email: string,
+): Promise<boolean> {
+  try {
+    const rows = await getAuthDb()
+      .select({ password: accounts.password })
+      .from(users)
+      .leftJoin(
+        accounts,
+        and(
+          eq(accounts.userId, users.id),
+          eq(accounts.providerId, 'credential'),
+        ),
+      )
+      .where(sql`lower(${users.email}) = ${email}`);
+    if (rows.length === 0) return false;
+    return rows.every((row) => row.password === null);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Consumption-side companion to the issuance gate: a reset token addressed to
+ * an account without a credential password cannot create one, even if such a
+ * token already exists. The error shape matches an invalid token.
+ */
+async function resetTokenTargetsPasswordlessAccount(
+  token: string,
+): Promise<boolean> {
+  try {
+    const [verification] = await getAuthDb()
+      .select({ value: verifications.value })
+      .from(verifications)
+      .where(eq(verifications.identifier, `reset-password:${token}`))
+      .limit(1);
+    if (!verification) return false;
+    const rows = await getAuthDb()
+      .select({ password: accounts.password })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, verification.value),
+          eq(accounts.providerId, 'credential'),
+        ),
+      )
+      .limit(1);
+    return rows.length === 0 || rows.every((row) => row.password === null);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The native sign-up schema accepts any string for `name` and `image`, while
  * the canonical Profile requires a non-empty name and a valid URI image.
@@ -192,6 +279,20 @@ function authPath(request: Request): string {
 }
 
 /**
+ * The library's default OAuth error landing (unparseable or expired state)
+ * carries no trustworthy return URL, so it is mapped to the same localized
+ * sign-in notice used by our own error callback. The code is forwarded only
+ * when it matches a bounded machine-readable shape.
+ */
+function oauthErrorRedirect(request: Request): Response {
+  const target = new URL('/login', getServerEnvironment().BETTER_AUTH_URL);
+  target.searchParams.set('oauth', 'error');
+  const code = new URL(request.url).searchParams.get('error') ?? '';
+  if (/^[a-z0-9_]{1,64}$/.test(code)) target.searchParams.set('error', code);
+  return Response.redirect(target, 302);
+}
+
+/**
  * Explicit allowlist for the Better Auth native handler.
  *
  * Registration, sign-in, sign-out, password change, native password recovery
@@ -217,6 +318,10 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     );
   }
 
+  if (method === 'GET' && path === '/error') {
+    return oauthErrorRedirect(request);
+  }
+
   if (method === 'POST') {
     const limited = await enforceAuthBodyLimit(request);
     if (limited) return limited;
@@ -237,25 +342,34 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         email === trimmed &&
         normalized.length <= 254 &&
         /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized);
-      if (
-        eligible &&
-        !consumeAuthCooldown(`request-password-reset:${normalized}`)
-      ) {
-        return Response.json(
-          {
-            status: true,
-            message:
-              'If this email exists in our system, check your email for the reset link',
-          },
-          {
-            status: 200,
-            headers: {
-              'cache-control': 'no-store',
-              'x-request-id': requestIdFrom(request),
-            },
-          },
-        );
+      if (eligible) {
+        if (!consumeAuthCooldown(`request-password-reset:${normalized}`)) {
+          return genericRecoveryResponse(request);
+        }
+        if (await emailOwnedByPasswordlessAccount(normalized)) {
+          return genericRecoveryResponse(request);
+        }
       }
+    }
+  }
+
+  if (method === 'POST' && path === '/reset-password') {
+    const token = (await readSignUpBody(request))?.token;
+    if (
+      typeof token === 'string' &&
+      token.length > 0 &&
+      (await resetTokenTargetsPasswordlessAccount(token))
+    ) {
+      return Response.json(
+        { message: 'Invalid token', code: 'INVALID_TOKEN' },
+        {
+          status: 400,
+          headers: {
+            'cache-control': 'no-store',
+            'x-request-id': requestIdFrom(request),
+          },
+        },
+      );
     }
   }
 

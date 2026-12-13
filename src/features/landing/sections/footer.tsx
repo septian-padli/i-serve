@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { LandingCopy } from '../landing-copy';
 
 export function LandingFooter({ copy }: { copy: LandingCopy }) {
@@ -9,9 +10,14 @@ export function LandingFooter({ copy }: { copy: LandingCopy }) {
       <div className="landing-wrap landing-footer__main">
         <div className="landing-footer__brand">
           <p className="landing-footer__wordmark">
-            <span aria-hidden="true" className="landing-footer__mark">
-              iS
-            </span>
+            <Image
+              src="/assets/logo/icon-primary.webp"
+              alt=""
+              width={32}
+              height={32}
+              aria-hidden="true"
+              className="landing-footer__mark"
+            />
             i-serve
           </p>
           <p className="landing-footer__tagline">{footer.tagline}</p>

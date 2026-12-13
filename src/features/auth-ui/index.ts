@@ -4,6 +4,10 @@ export {
   type AuthShellProps,
 } from './auth-shell';
 export {
+  AuthOAuthNotice,
+  type AuthOAuthNoticeProps,
+} from './auth-oauth-notice';
+export {
   AuthUnavailablePanel,
   type AuthUnavailablePanelProps,
 } from './auth-unavailable-panel';

@@ -1,6 +1,7 @@
+import { and, eq } from 'drizzle-orm';
 import { betterAuth, type Auth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { getServerEnvironment } from '../config/env';
+import { getServerEnvironment, resolveGoogleOAuthConfig } from '../config/env';
 import {
   accounts,
   authSessions,
@@ -8,9 +9,11 @@ import {
   verifications,
 } from '../database/schema';
 import { ensureStudentProfile } from '../../features/identity/profile';
+import { sendSignInMethodChangeEmail } from '../../features/account-security/mailer';
 import { sendEmailVerificationEmail } from '../../features/email-verification/mailer';
 import { sendPasswordResetEmail } from '../../features/password-recovery/mailer';
 import { closeAuthDatabase, getAuthDb } from './database';
+import { isAuthoritativeGoogleEmail } from './google-identity';
 
 const SESSION_EXPIRY_SECONDS = 60 * 60 * 24 * 7;
 const SESSION_REFRESH_SECONDS = 60 * 60 * 24;
@@ -29,6 +32,7 @@ export function isSecureAuthUrl(value: string): boolean {
 function createAuth(): AuthService {
   const environment = getServerEnvironment();
   const secureCookies = isSecureAuthUrl(environment.BETTER_AUTH_URL);
+  const google = resolveGoogleOAuthConfig(environment);
 
   const options: BetterAuthOptions = {
     baseURL: environment.BETTER_AUTH_URL,
@@ -44,6 +48,28 @@ function createAuth(): AuthService {
         verifications,
       },
     }),
+    socialProviders: google
+      ? {
+          google: {
+            clientId: google.clientId,
+            clientSecret: google.clientSecret,
+            // The provider defaults are exactly the identity scopes
+            // `openid email profile`; no API, Drive, Gmail or offline access.
+            includeGrantedScopes: false,
+            accessType: 'online',
+            // A Google account without authoritative email ownership gets no
+            // session: the local verification email above must be completed and
+            // the user signs in again.
+            requireEmailVerification: true,
+            mapProfileToUser: (profile) => ({
+              emailVerified: isAuthoritativeGoogleEmail(
+                profile.email,
+                profile.hd,
+              ),
+            }),
+          },
+        }
+      : undefined,
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -78,7 +104,18 @@ function createAuth(): AuthService {
       deleteUser: { enabled: false },
     },
     account: {
-      accountLinking: { enabled: false, disableImplicitLinking: true },
+      // Google id/access tokens are retained only because the library stores
+      // them per account; encrypt at rest and request no refresh token
+      // (`accessType: 'online'`). Nothing exposes them to clients.
+      encryptOAuthTokens: true,
+      accountLinking: {
+        enabled: true,
+        // Never link on a matching email during sign-in. Linking requires the
+        // authenticated `link-social` action; a collision fails closed.
+        disableImplicitLinking: true,
+        allowDifferentEmails: false,
+        allowUnlinkingAll: false,
+      },
     },
     session: {
       expiresIn: SESSION_EXPIRY_SECONDS,
@@ -154,6 +191,49 @@ function createAuth(): AuthService {
               name: user.name,
               image: user.image,
             });
+          },
+        },
+      },
+      account: {
+        create: {
+          /**
+           * Explicit Google linking commits when the provider callback creates
+           * the account row, so that is the only reliable success signal. A
+           * brand-new Google registration has no credential account yet and is
+           * not a sign-in method change, so it is skipped.
+           */
+          after: async (account) => {
+            if (account.providerId !== 'google') return;
+            try {
+              const db = getAuthDb();
+              const [credential] = await db
+                .select({ id: accounts.id })
+                .from(accounts)
+                .where(
+                  and(
+                    eq(accounts.userId, account.userId),
+                    eq(accounts.providerId, 'credential'),
+                  ),
+                )
+                .limit(1);
+              if (!credential) return;
+              const [user] = await db
+                .select({ email: users.email, name: users.name })
+                .from(users)
+                .where(eq(users.id, account.userId))
+                .limit(1);
+              if (!user) return;
+              void sendSignInMethodChangeEmail({
+                userId: account.userId,
+                email: user.email,
+                name: user.name,
+                event: 'google_connected',
+                occurredAt: account.createdAt ?? new Date(),
+              });
+            } catch {
+              // Notification delivery is best effort and must never fail the
+              // provider callback or the committed link.
+            }
           },
         },
       },

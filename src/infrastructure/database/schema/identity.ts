@@ -74,6 +74,19 @@ export const accounts = appSchema.table(
   },
   (table) => [
     index('accounts_user_id_idx').on(table.userId),
+    uniqueIndex('accounts_provider_account_key').on(
+      table.providerId,
+      table.accountId,
+    ),
+    /**
+     * One credential account and at most one Google identity per application
+     * user. The provider/account key above stops one identity from attaching to
+     * two users; this partial index stops two identities of the same kind from
+     * attaching to one user, including two concurrent link flows.
+     */
+    uniqueIndex('accounts_user_provider_key')
+      .on(table.userId, table.providerId)
+      .where(sql`${table.providerId} IN ('credential', 'google')`),
     foreignKey({
       name: 'accounts_user_id_fk',
       columns: [table.userId],

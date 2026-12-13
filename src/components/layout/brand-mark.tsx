@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/ui/cn';
 
@@ -18,12 +19,14 @@ export function BrandMark({
 }: BrandMarkProps) {
   const content = (
     <>
-      <span
+      <Image
+        src="/assets/logo/icon-primary.webp"
+        alt=""
+        width={36}
+        height={36}
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold tracking-tight text-primary-foreground"
-      >
-        iS
-      </span>
+        className="size-9 shrink-0 rounded-md object-cover"
+      />
       {!compact ? (
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-base font-bold leading-tight tracking-tight text-foreground">
