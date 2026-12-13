@@ -441,6 +441,8 @@ body:has([data-appearance='dark']) {
   --ring: var(--night-fuchsia);
   --line: var(--night-line);
   --line-strong: var(--night-line-strong);
+  /* Control boundaries resolve to a measurable 3:1+ edge on the night canvas. */
+  --control-border: rgba(248, 242, 232, 0.42);
 
   --destructive: #ff9d9d;
   --destructive-foreground: #2b0b0b;
