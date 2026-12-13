@@ -52,6 +52,15 @@ Per ARCHITECTURE §9 (PROPOSED layout): `proxy`, `app`, `realtime`, `worker`, `d
 - Keep provider keys server-side; separate least-privilege S3/R2 credentials by use. For persistent learning assets and reviewed TTS audio (`SYS-13`, `ADR-044`), local development runs self-hosted **Garage** through the root `compose.yaml` (`garage-dev`), the pre-handover staging VPS runs its own private Garage instance, and production/post-handover switches via environment configuration to client-owned **Cloudflare R2**. `LocalMockAssetStorage` stays the default for tests and CI.
 - `APP_IMAGE` / build source and Compose definitions are repository-managed (`Dockerfile`, `deploy/staging/compose.yaml`, `deploy/production/compose.yaml`), running `db`, `app`, `realtime` (`bun run start:realtime`), and `worker` (`bun run start:worker`) under `--profile full`, with a shared `tmp_evidence` volume mounted at `/var/lib/iserve/tmp-evidence` on `realtime` and `worker` (ADR-040).
 - Runtime `.env` secrets on the VPS (`/opt/iserve/{staging,production}/.env`) and external provider credentials remain operator-managed and outside version control.
+- Email delivery (`SYS-06`, `ADR-047`): both staging and production `.env` files must set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM_NAME` and `EMAIL_FROM_ADDRESS` (Brevo SMTP relay, port `587`, `SMTP_SECURE=false`, STARTTLS). Treat the relay credential as a rotatable secret. A missing or partial SMTP set makes invitation creation fail with `503 TECHNICAL_FAILURE`; it never silently succeeds. Reissue finalization follows the delivery lifecycle in `ADR-050`: a failed send removes only the new row and keeps the previous usable invitation; no exactly-once delivery is claimed. Sender-domain SPF/DKIM/DMARC records remain an outstanding operational prerequisite (OPEN), and live Brevo delivery has not been verified from the development workstation.
+
+### Google OAuth (`FR-102`, `ADR-062`)
+Both staging and production `.env` files must set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google Cloud OAuth client of type *Web application*. Treat the client secret as a rotatable secret and never commit it. Requested scopes are `openid email profile` with online access only, so no refresh token is stored.
+
+- **Callback mapping:** the redirect URI is derived from `BETTER_AUTH_URL`, that is `${BETTER_AUTH_URL}/api/auth/callback/google`. Each environment therefore registers its own authorized redirect URI in the Google console (`https://<staging-host>/api/auth/callback/google`, `https://<production-host>/api/auth/callback/google`). A missing or mismatched URI surfaces as a provider error and the UI shows a localized generic failure.
+- **Allowlist:** the application server adds two native endpoints: `GET /api/auth/callback/google`, and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice). All other Google interactions are application routes under `/api/v1`.
+- **Fail-closed behaviour:** an incomplete credential pair makes Google sign-in unavailable (`503 PROVIDER_UNAVAILABLE`); email/password authentication keeps working. No environment may simulate a successful Google consent.
+- **Open prerequisites:** consent-screen verification state for the production domain, secret rotation schedule and monitoring of provider error rates remain operator work and are tracked as `O-09` prerequisites.
 
 ### Local Garage (asset storage)
 
@@ -81,6 +90,16 @@ make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
 
 The seed is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.
 
+### Staging database reset
+
+Use `make db-reset:staging` for an explicitly confirmed destructive reset of the isolated staging database. The command connects through the configured `iserve` SSH alias and refuses any host, Compose project, database URL or deployed image that does not match staging. It stops staging writers, creates and validates one encrypted `pg_dump` on the VPS, drops only `app`, `drizzle` and `pgboss`, reapplies the deployed image's migrations, seeds labeled synthetic content, bootstraps one Lecturer from credentials entered interactively, then starts and checks the full staging stack.
+
+The encrypted dump stays under `/opt/iserve/staging/.reset-backups` until an operator archives it securely and removes it. The command allows only one dump in that directory at a time. Keep its passphrase separately; do not treat this temporary on-host copy as the required off-host R2 backup or a restore drill. The command does not seed local default accounts or banners; staging Garage is not provisioned. It can run only after a staging deployment includes `scripts/database/reset-staging.ts` and the Lecturer bootstrap script in the app image.
+
+```bash
+make 'db-reset:staging'
+```
+
 ## 5. Operations (baseline)
 
 - SSH: `ssh iserve` (local alias; uses port 8888 key auth). Verify with a non-root session before any SSH config change.
@@ -90,7 +109,7 @@ The seed is idempotent: if `app.banners` already has any row it creates nothing.
 
 ## 6. CI/CD & Container Release
 
-- **Workflows:** [quality.yml](../.github/workflows/quality.yml) runs format, lint, typecheck, contract verification, database/contract/auth/integration tests, production build, and Playwright E2E; [deploy.yml](../.github/workflows/deploy.yml) invokes `quality.yml` as a gate, builds the `linux/amd64` Bun container image via [Dockerfile](../Dockerfile), pushes to GHCR (`ghcr.io/septian-padli/i-serve`), and deploys over SSH using [deploy.sh](../deploy/scripts/deploy.sh).
+- **Workflows:** [quality.yml](../.github/workflows/quality.yml) runs format, lint, typecheck, contract verification, database/contract/auth/integration tests, production build, and Playwright E2E. It runs on pull requests (Markdown-only changes are skipped) and is invoked by [deploy.yml](../.github/workflows/deploy.yml) as the release gate; no push trigger is configured, so the same commit is never verified twice. [deploy.yml](../.github/workflows/deploy.yml) builds the `linux/amd64` Bun container image via [Dockerfile](../Dockerfile), pushes to GHCR (`ghcr.io/septian-padli/i-serve`), and deploys over SSH using [deploy.sh](../deploy/scripts/deploy.sh). Images use zstd-compressed OCI layers and the GHA cache stores only final image layers (`mode=min`), because the VPS `docker pull` dominates deploy time and `mode=max` spent ~150s per build exporting intermediate stages that a later build still had to redo.
 - **Environment mapping:** `staging` branch -> `/opt/iserve/staging` (`https://dev.i-serve.web.id`); `main` branch -> `/opt/iserve/production` (`https://i-serve.web.id`), using GitHub Repository Secrets (`VPS_*`) with optional GitHub Environments if enabled later.
 - **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, `realtime`, and `worker` (`--profile full`), and verify `/api/health`, `/api/health/ready`, `realtime:3001`, and `worker` status internally and over HTTPS.
 - **Details & activation checklist:** See [implementation-plan.md](chore/ci-cd/implementation-plan.md) and [post-execution.md](chore/ci-cd/post-execution.md).
@@ -109,3 +128,4 @@ The seed is idempotent: if `app.banners` already has any row it creates nothing.
 - Observability, rate-limit/WAF tuning, and SLO targets.
 - Live end-to-end verification of `realtime` and `worker` (`--profile full`) after next staging rollout.
 - Pre-handover staging **Garage** service provisioning in `deploy/staging/compose.yaml`, bucket/key bootstrap, S3 adapter (`@aws-sdk/client-s3`) wiring behind `AssetStoragePort`, and post-handover cutover checklist to **Cloudflare R2** (`ADR-044`).
+- Sending-domain **SPF/DKIM/DMARC** records for invitation email in Cloudflare DNS, Brevo relay credential rotation, authorized relay egress IP and a retention policy for expired/revoked invitation rows (`ADR-047`, `ADR-050`); live relay delivery remains unverified.

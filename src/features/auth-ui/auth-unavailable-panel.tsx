@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { UiLocale } from '@/lib/ui/types';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { getAuthCopy } from './auth-copy';
 import type { AuthCapabilityAvailability, AuthSubmitResult } from './types';
@@ -54,6 +55,7 @@ export function AuthUnavailablePanel({
     capabilities?.googleOAuthAvailable && onGoogleSignIn,
   );
   const [googlePending, setGooglePending] = React.useState(false);
+  const [googleError, setGoogleError] = React.useState<string | null>(null);
   const googleNoteId = React.useId();
 
   const handleGoogleClick = async () => {
@@ -61,8 +63,16 @@ export function AuthUnavailablePanel({
       return;
     }
     setGooglePending(true);
+    setGoogleError(null);
     try {
-      await onGoogleSignIn();
+      // A failed start returns a localized message; a successful start
+      // navigates away, so only the failure path renders here.
+      const result = await onGoogleSignIn();
+      if (result && !result.ok) {
+        setGoogleError(result.error);
+      }
+    } catch {
+      setGoogleError(copy.oauth.startFailed);
     } finally {
       setGooglePending(false);
     }
@@ -115,6 +125,12 @@ export function AuthUnavailablePanel({
           </p>
         </div>
       )}
+
+      {googleError ? (
+        <div className="scroll-mt-6" tabIndex={-1}>
+          <Alert variant="destructive">{googleError}</Alert>
+        </div>
+      ) : null}
     </section>
   );
 }

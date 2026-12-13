@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Globe, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { localeHref } from '@/features/application/locale';
 import { getUiCopy } from '@/lib/ui/i18n';
@@ -216,12 +217,15 @@ export function AccountSettingsView({
                   {copy.passwordResetLabel}
                 </dt>
                 <dd className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.passwordResetUnavailable}
+                  {copy.passwordResetDescription}{' '}
+                  <Link
+                    href={localeHref('/forgot-password', locale)}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {copy.passwordResetAction}
+                  </Link>
                 </dd>
               </div>
-              <Badge variant="neutral" className="shrink-0">
-                {copy.adminManagedBadge}
-              </Badge>
             </div>
 
             <div className="flex flex-wrap items-start justify-between gap-3 pt-3.5 pb-4">

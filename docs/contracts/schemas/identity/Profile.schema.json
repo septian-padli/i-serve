@@ -55,6 +55,13 @@
         }
       ]
     },
+    "preferredTheme": {
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time"
@@ -72,6 +79,7 @@
     "role",
     "status",
     "preferredLocale",
+    "preferredTheme",
     "createdAt",
     "updatedAt"
   ]

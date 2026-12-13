@@ -1,0 +1,213 @@
+/*
+ * Closing CTA finale. Owned by the Closing CTA composition; landing.css keeps
+ * the shared night scope, atmosphere and typography contracts. Every selector
+ * is scoped under .landing-finale.
+ */
+
+.landing-finale {
+  --finale-deep: #2a1a3d;
+  --finale-orb-rim: #3b2160;
+  --finale-orb-violet: #7c3aed;
+  --finale-orb-shade: #1d1032;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  margin-top: clamp(1.75rem, 3.5vw, 2.5rem);
+  padding: 1.25rem;
+  border: 1px solid
+    color-mix(in srgb, var(--night-fuchsia) 24%, var(--night-line));
+  border-radius: var(--radius-panel);
+  background-color: color-mix(
+    in srgb,
+    var(--night-raised) 82%,
+    var(--finale-deep)
+  );
+  background-image:
+    radial-gradient(
+      32rem 24rem at 92% -8%,
+      color-mix(in srgb, var(--night-purple) 26%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      20rem 16rem at 62% 120%,
+      color-mix(in srgb, var(--night-fuchsia) 6%, transparent),
+      transparent 72%
+    );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--night-ink) 10%, transparent),
+    0 30px 70px -60px rgba(0, 0, 0, 0.9);
+}
+
+/* Thin orbital hairline, clipped to the panel and behind both columns. */
+.landing-finale::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: auto;
+  bottom: -12rem;
+  right: -9rem;
+  width: 30rem;
+  height: 30rem;
+  border: 1px solid color-mix(in srgb, var(--night-fuchsia) 12%, transparent);
+  border-radius: 50%;
+  transform: rotate(-18deg) scaleY(0.62);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.landing-finale__copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(0.85rem, 1.2vw, 1.15rem);
+}
+
+.landing-finale .landing-finale__title {
+  margin: 0;
+  max-width: 14ch;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 5.8vw, 5.35rem);
+  font-weight: 480;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.landing-finale .landing-finale__title em {
+  display: block;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--night-fuchsia);
+}
+
+.landing-finale .landing-finale__description {
+  max-width: 42ch;
+  text-wrap: pretty;
+}
+
+.landing-finale__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.landing-finale__actions a {
+  min-width: 0;
+  white-space: normal;
+}
+
+/* Keep the shared pill geometry on keyboard focus. */
+
+.landing-finale .landing-finale__privacy {
+  width: 100%;
+  max-width: 56ch;
+  font-size: clamp(0.72rem, 0.78vw, 0.78rem);
+  line-height: 1.6;
+  color: var(--night-muted);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.landing-finale__art {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: min(100%, 15rem);
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
+.landing-finale__orb {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .landing-finale {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    gap: 1.5rem;
+    padding: clamp(1.5rem, 3vw, 2rem);
+  }
+
+  .landing-finale .landing-finale__title {
+    font-size: clamp(3rem, 6.4vw, 4.2rem);
+  }
+
+  .landing-finale__art {
+    width: min(100%, 14rem);
+  }
+
+  .landing-finale::before {
+    top: -9rem;
+    bottom: auto;
+    opacity: 1;
+  }
+}
+
+/* Desktop: balanced copy / orb columns, sized by the copy block. */
+@media (min-width: 1024px) {
+  .landing-finale {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: clamp(1.5rem, 3vw, 2.25rem);
+    padding: clamp(1.5rem, 2.8vw, 3rem);
+  }
+
+  .landing-finale::before {
+    top: -9rem;
+    bottom: auto;
+    right: -7rem;
+    opacity: 1;
+  }
+
+  .landing-finale__art {
+    align-self: center;
+    width: min(100%, 22rem);
+    max-width: 26rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .landing-finale {
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .landing-finale .landing-finale__title {
+    font-size: clamp(2.05rem, 9vw, 2.6rem);
+  }
+
+  .landing-finale__actions {
+    gap: 0.5rem;
+  }
+
+  .landing-finale .landing-finale__privacy {
+    overflow-wrap: anywhere;
+  }
+
+  .landing-finale__art {
+    width: min(100%, 12.5rem);
+  }
+}
+
+/* Phone: the closing lockup scales with the column and drops the measure cap. */
+@media (max-width: 639px) {
+  .landing-finale .landing-finale__title {
+    max-width: none;
+    font-size: max(2.6rem, 13vw);
+  }
+}

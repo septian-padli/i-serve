@@ -4,24 +4,94 @@ owner: Better Auth
 product_roles: [student, lecturer]
 policy: All app endpoints use server-resolved cookie session plus active linked user_profiles row. Do not trust role, identity or scores sent by browser.
 operations:
-  - {capability: student email registration, libraryClient: signUp.email, requirements: [FR-102, FR-103], guard: 'Create Student profile only; no caller-controlled role/status. Auto-activate after successful registration under approved verification policy.'}
-  - {capability: email login, libraryClient: signIn.email, requirements: [FR-102, FR-105], guard: 'Deny inactive or inconsistent profile protected access; generic authentication failure.'}
-  - {capability: Google OAuth, libraryClient: signIn.social, requirements: [FR-102, FR-103, FR-104], guard: 'Google only; state/CSRF, verified redirect allowlist, approved account linking; no automatic Lecturer role.'}
-  - {capability: OAuth callback, libraryClient: library-managed redirect, requirements: [FR-102, FR-103, FR-104], guard: 'Complete server-side state checks and fail-closed profile provisioning; only approved invitation can grant Lecturer.'}
-  - {capability: session lookup, libraryClient: getSession, requirements: [FR-102, FR-105, FR-106], guard: 'Business profile read separately through GET /api/v1/me.'}
-  - {capability: logout, libraryClient: signOut, requirements: [FR-102, FR-106], guard: 'Invalidate current auth session and any gateway access; no stale cookie cache authorization.'}
-  - {capability: password recovery request, libraryClient: pinned version recovery API, requirements: [FR-106], guard: 'Generic response, rate limit, approved email provider and token expiry; no account enumeration.'}
-  - {capability: password reset, libraryClient: pinned version reset API, requirements: [FR-106], guard: 'Single-use valid token; revoke affected sessions per approved policy; no secrets in logs.'}
-  - {capability: password change and session management, libraryClient: pinned version account/session APIs, requirements: [FR-105, FR-106], guard: 'Only own sessions; verify current credentials and approved policy; never expose session tokens to UI.'}
-  - {capability: email verification and account linking, libraryClient: pinned version verification/link APIs, requirements: [FR-102, FR-106], guard: 'O-09 decides whether/how enabled; no automatic unsafe linking or public role selection.'}
+  - {
+      capability: student email registration,
+      libraryClient: signUp.email,
+      requirements: [FR-102, FR-103],
+      guard: 'Create Student profile only; no caller-controlled role/status. Registration returns { token: null, user } with no session cookie and sends a 24-hour signed verification link; protected access waits for verification.',
+    }
+  - {
+      capability: email login,
+      libraryClient: signIn.email,
+      requirements: [FR-102, FR-105],
+      guard: 'Deny inactive or inconsistent profile protected access; an unverified email returns 403 "Email not verified" without a session; other authentication failures stay generic.',
+    }
+  - {
+      capability: Google OAuth,
+      libraryClient: signIn.social,
+      requirements: [FR-102, FR-103, FR-104],
+      guard: 'Google only; state/CSRF, verified redirect allowlist, approved account linking; no automatic Lecturer role.',
+    }
+  - {
+      capability: OAuth callback,
+      libraryClient: library-managed redirect,
+      requirements: [FR-102, FR-103, FR-104],
+      guard: 'Complete server-side state checks and fail-closed profile provisioning; only approved invitation can grant Lecturer.',
+    }
+  - {
+      capability: session lookup,
+      libraryClient: getSession,
+      requirements: [FR-102, FR-105, FR-106],
+      guard: 'Business profile read separately through GET /api/v1/me.',
+    }
+  - {
+      capability: logout,
+      libraryClient: signOut,
+      requirements: [FR-102, FR-106],
+      guard: 'Invalidate current auth session and any gateway access; no stale cookie cache authorization.',
+    }
+  - {
+      capability: password recovery request,
+      libraryClient: requestPasswordReset,
+      requirements: [FR-106],
+      guard: 'Generic 200 for known and unknown addresses; 60-second per-address in-memory cooldown plus native per-path rate limit; Brevo delivery through the shared Mailer; 30-minute single-use token; no secrets in logs.',
+    }
+  - {
+      capability: password reset,
+      libraryClient: resetPassword,
+      requirements: [FR-106],
+      guard: 'Generic response; native per-path rate limit; 30-minute single-use token consumed once; revoke every session for the user; inactive account stays inactive; no secrets in logs.',
+    }
+  - {
+      capability: password change and session management,
+      libraryClient: pinned version account/session APIs,
+      requirements: [FR-105, FR-106],
+      guard: 'Only own sessions; verify current credentials, verified email and approved policy in getCurrentIdentity/requireRole; /api/v1/me may read the unverified profile shell; never expose session tokens to UI.',
+    }
+  - {
+      capability: email verification,
+      libraryClient: pinned version verification APIs,
+      requirements: [FR-102, FR-106],
+      guard: 'Email verification uses POST /api/auth/send-verification-email and GET /api/auth/verify-email, both allowlisted; the email targets the /verify-email confirmation page, which requires an explicit click and issues no session (autoSignInAfterVerification: false).',
+    }
+  - {
+      capability: Google social sign-in,
+      libraryClient: signInSocial (provider google),
+      requirements: [FR-102],
+      guard: 'Server-side openid email profile scopes and accessType online; tokens encrypted at rest by the adapter with encryptOAuthTokens: true and never returned, logged or included in a DTO; new Google identities are Student only; an authoritative Google email requires email_verified with a hosted-domain or gmail/googlemail address, otherwise the ADR-054 verification path applies; inactive accounts stay denied.',
+    }
+  - {
+      capability: Google account linking and unlinking (explicit only),
+      libraryClient: linkSocial / unlinkAccount,
+      requirements: [FR-102, FR-106],
+      guard: 'disableImplicitLinking: true, allowDifferentEmails: false, allowUnlinkingAll: false; a Google address matching an unlinked existing account fails closed as account_not_linked and never authenticates or auto-links; the last usable sign-in method can never be removed; explicit connect and disconnect are application routes that require fresh reauthentication (password, or a session age of at most 300 seconds for Google-only accounts) and revoke other sessions after a disconnect.',
+    }
+  - {
+      capability: initial password set for a Google-only account,
+      libraryClient: setPassword,
+      requirements: [FR-102, FR-106],
+      guard: 'Server-only authenticated call after fresh reauthentication; 8-128 characters with matching confirmation; rejects when a credential password already exists (409 INVALID_TRANSITION); revokes other sessions; sends a security notice after the mutation commits; password recovery remains the ADR-053 native flow and is never first-time password creation.',
+    }
 app_boundary:
   - First Lecturer is restricted provisioning, no public bootstrap endpoint.
   - Invite preview does not grant privilege; acceptance requires authorized, verified matching identity, single-use atomic grant and invitation validity.
-  - Invitation-assisted registration handshake and eligible role transitions are O-09 implementation gates. Reject any existing student promotion with research data until authorized.
+  - Direct invitation-assisted Lecturer registration and eligible Student promotion are implemented by ADR-050 with server-side email locking, transactional provisioning and durable idempotency. Reject any existing Student with practice history.
   - Better Auth manages auth schema, credentials and cookie/session formats. No duplicate custom auth session/password tables or bespoke auth API.
   - Native auth redirects, cookies and errors retain library protocol. App /api/v1 responses use RFC 9457; never pretend native auth errors follow it.
   - At pinned-version implementation, generate/read actual library API contract in restricted development environment, review supported routes, disable unsupported plugins/admin functions and test all allowed flows.
   - Keep generated auth contract separate from application OpenAPI; do not expose development auth API documentation publicly by default.
+  - Native endpoint allowlist adds `GET /api/auth/callback/google` and `GET /api/auth/error` (intercepted and redirected to the localized `/login` notice, never rendered). Google sign-in start, reauthentication, link, disconnect and initial password set are authenticated or public application routes under /api/v1 that answer RFC 9457 problems and never expose provider tokens, token hashes or password material.
+  - Provider token retention is limited to what the pinned library stores with encryptOAuthTokens: true; no refresh token is requested (accessType: online) and no application code reads the stored tokens.
 references:
   - https://www.better-auth.com/docs/basic-usage
   - https://www.better-auth.com/docs/plugins/open-api

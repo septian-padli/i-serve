@@ -8,7 +8,10 @@
  */
 export type AuthLinkTokenState = 'missing' | 'malformed' | 'unverifiable';
 
-const LINK_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{16,256}$/;
+// Signed verification JWTs carry the address and user id, so a long address
+// produces a token well past 256 characters; the bound only rejects strings
+// that cannot be a link token.
+const LINK_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{16,1024}$/;
 
 export function classifyAuthLinkToken(
   token: string | null | undefined,

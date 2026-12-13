@@ -18,14 +18,14 @@ The application provides contextual speaking practice, rubric-based assessment, 
 | M05 Vocab Focus & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
 | M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and authorized CSV export. |
 
-Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). One shared component system (pill controls, 12px inputs, 16px cards, 24px panels, Fraunces display/page/section roles, lavender/mint/peach activity identity) is implemented in `src/components/` (ADR-041). The landing and Student Dashboard are migrated reference implementations; Authentication, practice surfaces and Lecturer adopt the shared primitives with their existing compositions. Night environments remain landing-local. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
+Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). One shared component system (pill controls, 12px inputs, 16px cards, 24px panels, Fraunces display/page/section roles, lavender/mint/peach activity identity) is implemented in `src/components/` (ADR-041). The landing and Student Dashboard are migrated reference implementations; Authentication, practice surfaces and Lecturer adopt the shared primitives with their existing compositions. The public landing is a compact three-section page (hero, activity overview, start) with a CSS-only entrance and no orb, WebGL, GSAP or scroll choreography (ADR-059); landing E2E, bundle-boundary and Lighthouse evidence are recorded in `verification/lighthouse/`. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
 
 ## 2. User Roles
 
 - **Student:** self-register, access published learning content, complete voice activities and review personal results.
 - **Lecturer:** manage accounts, content and activity availability; monitor pilot participants and export authorized research results.
 
-The first Lecturer is provisioned through a restricted bootstrap. Invited Lecturers are added through the approved invitation flow; ordinary registration cannot grant Lecturer access. The researcher owns academic content, rubrics, scoring rules and research data requirements.
+The first Lecturer is provisioned through a restricted bootstrap. Later Lecturers join through the approved invitation flow: a valid link either creates the Lecturer account directly or promotes an eligible existing Student after sign-in and explicit acceptance (ADR-050). Ordinary public registration remains Student-only and cannot grant Lecturer access. The researcher owns academic content, rubrics, scoring rules and research data requirements.
 
 ## 3. Technology Stack
 
@@ -36,7 +36,7 @@ The first Lecturer is provisioned through a restricted bootstrap. Invited Lectur
 | Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (45 tables). |
 | Authentication | Self-hosted Better Auth (`/api/auth/*`). |
 | API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway. |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. Landing-local rendering libraries: `gsap`, `three`, React Three Fiber, isolated to `src/features/landing/`. |
+| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. The landing uses CSS-only motion; `gsap`, `three` and React Three Fiber are removed from the landing (ADR-059). |
 | AI providers | Gemini Live/LLM/TTS and Azure Speech, behind server-side adapters and deterministic scoring. |
 | Storage / operations | Cloudflare R2, Pino, Docker Compose on a single VPS, GitHub Actions. |
 
@@ -108,7 +108,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two
 
 ### Accounts and Test Databases
 
-`bun run db:seed:accounts --dev` creates synthetic local accounts `mahasiswa@example.com` (Student) and `dosen@example.com` (Lecturer), both with the intentionally weak local-only password `password123`. It refuses production and non-loopback targets and never changes existing accounts. Never use these credentials in staging, production or research sessions.
+`bun run db:seed:accounts --dev` creates synthetic local accounts `mahasiswa@example.com` (Student) and `dosen@example.com` (Lecturer), both with the intentionally weak local-only password `password123`. It refuses production and non-loopback targets and keeps every rerun idempotent: existing accounts are marked verified but their credentials, roles and status are never changed. Never use these credentials in staging, production or research sessions.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 

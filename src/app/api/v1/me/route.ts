@@ -26,7 +26,9 @@ function matchesEtag(header: string | null, etag: string): boolean {
 
 /** Canonical current-user profile projection (`getMe`). */
 export async function GET(request: Request): Promise<Response> {
-  const result = await getCurrentIdentity(request.headers);
+  const result = await getCurrentIdentity(request.headers, {
+    allowUnverified: true,
+  });
   if (!result.ok) {
     return problemResponse(
       request,

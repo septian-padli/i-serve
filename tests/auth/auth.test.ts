@@ -11,6 +11,7 @@ import {
   type Profile,
 } from '../../src/contracts/dto';
 import type { LecturerBootstrapError as LecturerBootstrapErrorInstance } from '../../src/features/identity/lecturer-bootstrap';
+import { markFixtureAccountVerified } from './support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const SESSION_EXPIRY_SECONDS = 604800;
@@ -22,7 +23,6 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
-process.env.DATABASE_URL = testUrl;
 
 type AuthModule = typeof import('../../src/infrastructure/auth');
 type SchemaModule = typeof import('../../src/infrastructure/database/schema');
@@ -205,6 +205,9 @@ function countingJsonStream(email: string) {
 }
 
 beforeAll(async () => {
+  // Mutate only at run time: module evaluation is shared with sibling files,
+  // which compare DATABASE_URL against TEST_DATABASE_URL for isolation.
+  process.env.DATABASE_URL = testUrl;
   setupSql = new SQL(testUrl, { max: 2 });
   await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -230,7 +233,10 @@ afterAll(async () => {
     try {
       await setupSql.close();
     } finally {
-      process.env.DATABASE_URL = originalDevUrl;
+      // Other test files in the same Bun process still compare DATABASE_URL
+      // against TEST_DATABASE_URL for isolation; hand the dev URL back.
+      if (originalDevUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = originalDevUrl;
     }
   }
 });
@@ -242,6 +248,16 @@ describe('auth configuration', () => {
     expect(options.session?.updateAge).toBe(SESSION_REFRESH_SECONDS);
     expect(options.session?.cookieCache?.enabled).toBe(false);
     expect(options.rateLimit?.enabled).toBe(true);
+    expect(options.emailAndPassword?.requireEmailVerification).toBe(true);
+    expect(options.emailVerification?.expiresIn).toBe(60 * 60 * 24);
+    expect(options.emailVerification?.sendOnSignUp).toBe(true);
+    expect(options.emailVerification?.sendOnSignIn).toBe(false);
+    expect(options.emailVerification?.autoSignInAfterVerification).toBe(false);
+    // Production keeps the native 5-per-minute path rule; the test runtime
+    // relaxes it so files sharing one process do not throttle each other.
+    expect(
+      options.rateLimit?.customRules?.['/send-verification-email'],
+    ).toBeDefined();
   });
 
   test('derives the secure cookie flag from the parsed URL scheme', () => {
@@ -464,12 +480,9 @@ describe('student registration and canonical profile', () => {
       },
     });
     expect(response.status).toBe(200);
-    studentCookie = cookieHeader(response);
-    expect(studentCookie.length).toBeGreaterThan(0);
-
-    const setCookie = response.headers.getSetCookie().join('\n');
-    expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
+    // Verification gate: registration must not issue a session, because the
+    // address is unproven until the emailed link is confirmed.
+    expect(cookieHeader(response)).toBe('');
 
     const db = auth.getAuthDb();
     const [user] = await db
@@ -477,6 +490,7 @@ describe('student registration and canonical profile', () => {
       .from(schema.users)
       .where(eq(schema.users.email, studentEmail));
     expect(user).toBeDefined();
+    expect(user.emailVerified).toBe(false);
 
     const profile = await profileForAuthUser(user.id);
     expect(profile).toBeDefined();
@@ -494,7 +508,18 @@ describe('student registration and canonical profile', () => {
       .from(schema.userProfiles)
       .where(eq(schema.userProfiles.authUserId, user.id));
     expect(profilesForUser).toHaveLength(1);
-  });
+
+    // Later tests exercise the verified path. The token flow itself lives in
+    // `email-verification-flow.test.ts`; here the fixture verifies directly.
+    await markFixtureAccountVerified(db, studentEmail);
+    const login = await signInWithApi(studentEmail);
+    expect(login.response.status).toBe(200);
+    studentCookie = login.cookie;
+    expect(studentCookie.length).toBeGreaterThan(0);
+    const setCookie = login.response.headers.getSetCookie().join('\n');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+  }, 20_000);
 
   test('rejects duplicate email without a second profile', async () => {
     const response = await callAuth('/sign-up/email', 'POST', {
@@ -504,7 +529,15 @@ describe('student registration and canonical profile', () => {
         name: 'Duplicate Student',
       },
     });
-    expect(response.status).not.toBe(200);
+    // With verification required, a duplicate sign-up answers with a synthetic
+    // user and no session token, so the response cannot enumerate accounts.
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      token?: string | null;
+      user?: { email?: string };
+    };
+    expect(body.token).toBeNull();
+    expect(body.user?.email).toBe(studentEmail);
 
     const db = auth.getAuthDb();
     const users = await db
@@ -600,7 +633,11 @@ describe('student registration and canonical profile', () => {
       },
     });
     expect(response.status).toBe(200);
-    const cookie = cookieHeader(response);
+    const db = auth.getAuthDb();
+    await markFixtureAccountVerified(db, email);
+    const login = await signInWithApi(email);
+    expect(login.response.status).toBe(200);
+    const cookie = login.cookie;
     expect(cookie.length).toBeGreaterThan(0);
 
     const profileResponse = await callMe(cookie);

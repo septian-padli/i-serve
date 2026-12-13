@@ -45,12 +45,28 @@ paths:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users~1{userSlug}
   /api/v1/users/{userSlug}/status:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users~1{userSlug}~1status
+  /api/v1/auth/google/start:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1auth~1google~1start
+  /api/v1/account/sign-in-methods:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1account~1sign-in-methods
+  /api/v1/account/sign-in-methods/reauth/google:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1account~1sign-in-methods~1reauth~1google
+  /api/v1/account/sign-in-methods/google/link:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1account~1sign-in-methods~1google~1link
+  /api/v1/account/sign-in-methods/google/disconnect:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1account~1sign-in-methods~1google~1disconnect
+  /api/v1/account/sign-in-methods/password:
+    $ref: ./contracts/paths/account.yaml#/paths/~1api~1v1~1account~1sign-in-methods~1password
   /api/v1/invitations:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations
   /api/v1/invitations/preview:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1preview
   /api/v1/invitations/accept:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1accept
+  /api/v1/invitations/context:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1context
+  /api/v1/invitations/register:
+    $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1register
   /api/v1/invitations/{invitationId}/revoke:
     $ref: ./contracts/paths/invitations.yaml#/paths/~1api~1v1~1invitations~1{invitationId}~1revoke
   /api/v1/learning/units:

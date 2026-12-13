@@ -1,0 +1,2 @@
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM "app"."accounts" WHERE "providerId" IN ('credential', 'google') GROUP BY "userId", "providerId" HAVING count(*) > 1) THEN RAISE EXCEPTION 'accounts(userId, providerId) duplicates for credential/google must be resolved before migration 0012'; END IF; END $$;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "accounts_user_provider_key" ON "app"."accounts" USING btree ("userId","providerId") WHERE "app"."accounts"."providerId" IN ('credential', 'google');

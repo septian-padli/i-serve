@@ -11,6 +11,7 @@ import {
   type Profile,
 } from '../../src/contracts/dto';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
+import { markFixtureAccountVerified } from './support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -79,7 +80,15 @@ async function signUpStudent(email: string, name: string) {
     asResponse: true,
   });
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  const { response: signInResponse, cookie } = await signInWithApi(
+    email,
+    initialPassword,
+  );
+  expect(signInResponse.status).toBe(200);
+  return cookie;
 }
 
 async function callMeGet(cookie: string) {
@@ -203,7 +212,7 @@ beforeAll(async () => {
   const cookieB = await signUpStudent(studentBEmail, 'Beta 50% Student');
   const meB = await callMeGet(cookieB);
   studentBProfile = profileSchema.parse(await meB.json());
-});
+}, 30_000);
 
 afterAll(async () => {
   try {
@@ -327,6 +336,39 @@ describe('PATCH /api/v1/me profile & preference updates', () => {
     const verifyBody = profileSchema.parse(await verify.json());
     expect(verifyBody.name).toBe('Alpha Renamed');
     expect(verifyBody.preferredLocale).toBeNull();
+  });
+  test('persists appearance-only updates and rejects unsupported themes', async () => {
+    const current = await callMeGet(studentACookie);
+    const currentEtag = current.headers.get('etag') ?? '';
+    const currentProfile = profileSchema.parse(await current.json());
+    expect(currentProfile.preferredTheme).toBe('dark');
+    const light = await callMePatch(
+      studentACookie,
+      { preferredTheme: 'light' },
+      { ifMatch: currentEtag },
+    );
+    expect(light.status).toBe(200);
+    const lightBody = profileSchema.parse(await light.json());
+    expect(lightBody.preferredTheme).toBe('light');
+    expect(lightBody.name).toBe(currentProfile.name);
+    expect(lightBody.preferredLocale).toBe(currentProfile.preferredLocale);
+    const lightEtag = light.headers.get('etag') ?? '';
+    const unsupported = await callMePatch(
+      studentACookie,
+      { preferredTheme: 'system' },
+      { ifMatch: lightEtag },
+    );
+    expect(unsupported.status).toBe(422);
+    const nullish = await callMePatch(
+      studentACookie,
+      { preferredTheme: null },
+      { ifMatch: lightEtag },
+    );
+    expect(nullish.status).toBe(422);
+    const persisted = profileSchema.parse(
+      await (await callMeGet(studentACookie)).json(),
+    );
+    expect(persisted.preferredTheme).toBe('light');
   });
 });
 

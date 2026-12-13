@@ -1,4 +1,9 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { accounts, users, verifications } from '../database/schema';
 import { profileSchema } from '../../contracts/dto/profile';
+import { getServerEnvironment } from '../config/env';
+import { consumeAuthCooldown } from './cooldown';
+import { getAuthDb } from './database';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
@@ -6,13 +11,24 @@ import { problemResponse, requestIdFrom } from './problem';
 const ALLOWED_GET: Record<string, true> = {
   '/ok': true,
   '/get-session': true,
+  '/verify-email': true,
+  // Provider redirect target. State, PKCE and the callback integrity checks are
+  // library-owned; this is the only OAuth path exposed.
+  '/callback/google': true,
+  // Native OAuth error landing. Intercepted below and forwarded to the
+  // localized sign-in notice; the library page is never rendered.
+  '/error': true,
 };
 const SIGN_UP_PATH = '/sign-up/email';
+const SEND_VERIFICATION_PATH = '/send-verification-email';
 const ALLOWED_POST: Record<string, true> = {
   '/sign-up/email': true,
   '/sign-in/email': true,
   '/sign-out': true,
   '/change-password': true,
+  '/request-password-reset': true,
+  '/reset-password': true,
+  '/send-verification-email': true,
 };
 const MAX_AUTH_BODY_BYTES = 64 * 1024;
 
@@ -138,6 +154,83 @@ function authValidationError(
   );
 }
 
+function genericRecoveryResponse(request: Request): Response {
+  return Response.json(
+    {
+      status: true,
+      message:
+        'If this email exists in our system, check your email for the reset link',
+    },
+    {
+      status: 200,
+      headers: {
+        'cache-control': 'no-store',
+        'x-request-id': requestIdFrom(request),
+      },
+    },
+  );
+}
+
+/**
+ * Google-only accounts must establish their first password through the
+ * authenticated Set Password action, never through public recovery. Recovery
+ * issuance is suppressed with the same generic body as a cooldown so the
+ * response reveals nothing about the account's sign-in methods. A lookup
+ * failure falls through to the library, which still answers generically.
+ */
+async function emailOwnedByPasswordlessAccount(
+  email: string,
+): Promise<boolean> {
+  try {
+    const rows = await getAuthDb()
+      .select({ password: accounts.password })
+      .from(users)
+      .leftJoin(
+        accounts,
+        and(
+          eq(accounts.userId, users.id),
+          eq(accounts.providerId, 'credential'),
+        ),
+      )
+      .where(sql`lower(${users.email}) = ${email}`);
+    if (rows.length === 0) return false;
+    return rows.every((row) => row.password === null);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Consumption-side companion to the issuance gate: a reset token addressed to
+ * an account without a credential password cannot create one, even if such a
+ * token already exists. The error shape matches an invalid token.
+ */
+async function resetTokenTargetsPasswordlessAccount(
+  token: string,
+): Promise<boolean> {
+  try {
+    const [verification] = await getAuthDb()
+      .select({ value: verifications.value })
+      .from(verifications)
+      .where(eq(verifications.identifier, `reset-password:${token}`))
+      .limit(1);
+    if (!verification) return false;
+    const rows = await getAuthDb()
+      .select({ password: accounts.password })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, verification.value),
+          eq(accounts.providerId, 'credential'),
+        ),
+      )
+      .limit(1);
+    return rows.length === 0 || rows.every((row) => row.password === null);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The native sign-up schema accepts any string for `name` and `image`, while
  * the canonical Profile requires a non-empty name and a valid URI image.
@@ -186,11 +279,28 @@ function authPath(request: Request): string {
 }
 
 /**
+ * The library's default OAuth error landing (unparseable or expired state)
+ * carries no trustworthy return URL, so it is mapped to the same localized
+ * sign-in notice used by our own error callback. The code is forwarded only
+ * when it matches a bounded machine-readable shape.
+ */
+function oauthErrorRedirect(request: Request): Response {
+  const target = new URL('/login', getServerEnvironment().BETTER_AUTH_URL);
+  target.searchParams.set('oauth', 'error');
+  const code = new URL(request.url).searchParams.get('error') ?? '';
+  if (/^[a-z0-9_]{1,64}$/.test(code)) target.searchParams.set('error', code);
+  return Response.redirect(target, 302);
+}
+
+/**
  * Explicit allowlist for the Better Auth native handler.
  *
- * Identity mutation, linking, deletion, recovery-email and OAuth routes are
- * not exposed in this foundation. Unknown paths are rejected before the
- * library dispatcher runs, and allowed paths keep library CSRF/origin checks.
+ * Registration, sign-in, sign-out, password change, native password recovery
+ * and email verification are exposed; identity mutation, linking, deletion,
+ * session administration and OAuth routes are not. Unknown paths are rejected
+ * before the library dispatcher runs. Allowed paths keep library CSRF/origin
+ * checks except the cooldown-suppressed recovery and resend requests, which
+ * answer with the native generic body without invoking the dispatcher.
  */
 export async function handleAuthRequest(request: Request): Promise<Response> {
   const method = request.method.toUpperCase();
@@ -208,9 +318,59 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     );
   }
 
+  if (method === 'GET' && path === '/error') {
+    return oauthErrorRedirect(request);
+  }
+
   if (method === 'POST') {
     const limited = await enforceAuthBodyLimit(request);
     if (limited) return limited;
+  }
+
+  // Bound repeated reset delivery per normalized address. The response is
+  // identical to the native one, so account existence stays unobservable and
+  // Better Auth is not invoked for a suppressed request. Only an address the
+  // native schema can accept arms the key: padded or malformed values fall
+  // through so an invalid request cannot suppress a legitimate one.
+  if (method === 'POST' && path === '/request-password-reset') {
+    const body = await readSignUpBody(request);
+    const email = body?.email;
+    if (typeof email === 'string') {
+      const trimmed = email.trim();
+      const normalized = trimmed.toLowerCase();
+      const eligible =
+        email === trimmed &&
+        normalized.length <= 254 &&
+        /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized);
+      if (eligible) {
+        if (!consumeAuthCooldown(`request-password-reset:${normalized}`)) {
+          return genericRecoveryResponse(request);
+        }
+        if (await emailOwnedByPasswordlessAccount(normalized)) {
+          return genericRecoveryResponse(request);
+        }
+      }
+    }
+  }
+
+  if (method === 'POST' && path === '/reset-password') {
+    const token = (await readSignUpBody(request))?.token;
+    if (
+      typeof token === 'string' &&
+      token.length > 0 &&
+      (await resetTokenTargetsPasswordlessAccount(token))
+    ) {
+      return Response.json(
+        { message: 'Invalid token', code: 'INVALID_TOKEN' },
+        {
+          status: 400,
+          headers: {
+            'cache-control': 'no-store',
+            'x-request-id': requestIdFrom(request),
+          },
+        },
+      );
+    }
   }
 
   if (method === 'POST' && path === SIGN_UP_PATH) {
@@ -230,6 +390,30 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         identity.failure.code,
         identity.failure.detail,
       );
+    }
+  }
+
+  if (method === 'POST' && path === SEND_VERIFICATION_PATH) {
+    const email = (await readSignUpBody(request))?.email;
+    if (typeof email === 'string') {
+      const normalized = email.trim().toLowerCase();
+      if (
+        normalized.length > 0 &&
+        !consumeAuthCooldown(`send-verification-email:${normalized}`, 60_000)
+      ) {
+        // A suppressed resend still answers generically so the response never
+        // reveals whether the address exists or is already verified.
+        return Response.json(
+          { status: true },
+          {
+            status: 200,
+            headers: {
+              'cache-control': 'no-store',
+              'x-request-id': requestIdFrom(request),
+            },
+          },
+        );
+      }
     }
   }
 

@@ -88,6 +88,126 @@ export interface paths {
         patch: operations["setUserStatus"];
         trace?: never;
     };
+    "/api/v1/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin a Google sign-in or registration
+         * @description Public, non-consuming entry point. The server maps the intent to a server-chosen same-origin return path and returns an absolute Google authorization URL built from BETTER_AUTH_URL; client URLs are never trusted. New Google identities are Students only. Missing or incomplete Google credentials answer `503 PROVIDER_UNAVAILABLE`. No role selection and no Lecturer registration exist on this path.
+         */
+        post: operations["startGoogleSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read own sign-in methods
+         * @description Projected, non-sensitive view of the caller's usable sign-in methods. Never returns account ids, provider tokens, hashes or scopes. Google is `null` when not connected; `canDisconnectGoogle` is true only when another usable method remains.
+         */
+        get: operations["getSignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods/reauth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a fresh Google reauthentication
+         * @description For Google-only accounts whose current session is older than the 300-second reauthentication window. Returns a fresh absolute Google authorization URL; the callback establishes a new session. Credential holders instead verify their password on the sensitive mutation itself and never call this operation.
+         */
+        post: operations["reauthGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods/google/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a Google identity to the signed-in account
+         * @description Explicit-only linking. The returned authorization URL binds state to the current session; implicit linking is disabled and a Google email that matches an existing, not-yet-linked account never auto-links or authenticates (`account_not_linked` at the callback). Requires fresh reauthentication (password for credential holders, session age at most 300 seconds for Google-only accounts) or answers `428 PRECONDITION_REQUIRED`. Sensitive mutation; verifies trusted origin and answers `no-store`.
+         */
+        post: operations["linkGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods/google/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect the linked Google identity
+         * @description Removes the Google identity when another usable sign-in method remains; removing the last usable method is refused with `409 INVALID_TRANSITION`. Requires fresh reauthentication (password for credential holders) or answers `428 PRECONDITION_REQUIRED`. Revokes other sessions after a successful disconnect and sends a notification email after commit; delivery failure is logged, never rolled back and never reported as delivered. Sensitive mutation; verifies trusted origin and answers `no-store`.
+         */
+        post: operations["disconnectGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the initial credential password for a Google-only account
+         * @description Sets the first credential password; a second password is refused with `409 INVALID_TRANSITION`. Password recovery is the separate existing flow. Revokes other sessions after a successful set and sends a notification email after commit; delivery failure is logged, never rolled back and never reported as delivered. Sensitive mutation; verifies trusted origin and answers `no-store`.
+         */
+        post: operations["setInitialPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations": {
         parameters: {
             query?: never;
@@ -97,13 +217,13 @@ export interface paths {
         };
         /**
          * List Lecturer invitations
-         * @description Resolve authorized resource server-side.
+         * @description Resolve authorized resource server-side. Only delivered rows are listed; internal `pending_delivery` rows are never exposed. Public statuses remain `pending`, `accepted`, `revoked` and `expired`.
          */
         get: operations["listInvitations"];
         put?: never;
         /**
          * Issue Lecturer invitation
-         * @description Email delivery and expiry policy required; server creates hash, delivers secret out of band. No raw token in response. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout re-list/reconcile, never blindly repeat. Any stronger guarantee requires approved schema change.
+         * @description Email delivery and expiry policy required; server creates hash, delivers secret out of band. No raw token in response. A new row starts `pending_delivery`; only after the relay accepts the message does finalization revoke older delivered pending rows, release expired slots and mark the row `delivered` with `pending_slot = true`. On relay failure the new row is deleted and the previous usable invitation remains untouched (`503 TECHNICAL_FAILURE`). Exactly-once email delivery is not claimed. No durable generic creation-key ledger exists in DATABASE.md; on ambiguous timeout re-list/reconcile, never blindly repeat.
          */
         post: operations["createInvitation"];
         delete?: never;
@@ -123,7 +243,7 @@ export interface paths {
         put?: never;
         /**
          * Check invitation without consumption
-         * @description Generic invalid/expired response; no email or issuer returned; rate limited. Token only in body, no logs.
+         * @description Public, non-consuming and rate limited. A valid token returns `status`, `expiresAt`, the invited `email` and `onboarding` (`create` when no account exists, `sign_in` for an existing eligible account), and sets the HttpOnly continuation cookie used by later onboarding requests. Missing, malformed, unknown, expired, revoked or consumed tokens return one uniform 404; an invalid token reveals no email or issuer. The raw token is accepted only in this body and is never logged, returned or stored raw; responses are `no-store` with a `no-referrer` referrer policy. Preview does not consume the invitation.
          */
         post: operations["previewInvitation"];
         delete?: never;
@@ -143,9 +263,53 @@ export interface paths {
         put?: never;
         /**
          * Accept invitation for verified identity
-         * @description Authenticated email ownership, issuer authority and matching token under lock; consume once atomically with Lecturer grant. No public role picker. Do not allow existing student with research history to change role without approved policy. Invite-assisted registration/bootstrap handshake O-09 gate. Exact same verified consumed invitation can return its accepted profile; changed intent rejects. Token hash is the durable consumption identity; no generic idempotency ledger.
+         * @description Requires an active identity and resolves the invitation from the HttpOnly continuation cookie or an optional `{ token }` body. Authenticated email must match the invited email (`403 PERMISSION_DENIED`); an ineligible role or a Student with practice history is `409 INVITATION_INVALID`; missing, malformed, unknown, expired, revoked or consumed tokens return one uniform 404. Under row lock, consume once atomically with the in-place Lecturer promotion and set `emailVerified`. No public role picker. For durable replay, the same identity and `Idempotency-Key` returns the stored profile, a different key is `409 IDEMPOTENCY_CONFLICT`, and any other caller gets an opaque 404. `sha256(Idempotency-Key)` is stored in `idempotency_hash`; no process-local or generic idempotency ledger.
          */
         post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume invitation continuation context
+         * @description Public read of the HttpOnly continuation cookie issued by preview. Returns the same `InvitationPreview` without a token and never consumes the invitation; a missing, malformed, expired or unknown continuation returns one uniform 404. The raw continuation secret is never returned, logged or persisted; the server stores only its SHA-256 hash. Responses are `no-store`.
+         */
+        get: operations["getInvitationContext"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear invitation continuation context
+         * @description Public, no content. Clears the HttpOnly continuation cookie; the invitation itself is neither consumed nor revoked. Repeating the call is harmless. Responses are `no-store`.
+         */
+        delete: operations["deleteInvitationContext"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the Lecturer account from an invitation
+         * @description Public direct invitation-based registration. Requires the HttpOnly continuation cookie and an `Idempotency-Key`; the strict body accepts only `{ name, password }`. The email and Lecturer role come exclusively from the invitation record; ordinary public registration stays Student-only. In one PostgreSQL transaction, using Better Auth internals, the verified auth user, credential account, Lecturer profile and invitation consumption commit together; a session is issued after commit when possible. Returns `{ profile, sessionEstablished }`; a false `sessionEstablished` means the account exists but the Lecturer must sign in normally. A conflicting existing account is `409 INVITATION_INVALID`; a reused key with different intent is `409 IDEMPOTENCY_CONFLICT`; a missing or expired continuation is a uniform 404. Exact replay with the same key returns the stored outcome; `sha256(Idempotency-Key)` is stored in `idempotency_hash`. Responses are `no-store`.
+         */
+        post: operations["registerInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,7 +327,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke unused invitation
-         * @description Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation is naturally idempotent by invitation identity.
+         * @description Lock invite; reject accepted invite; repeat revoke returns current revoked state. Revocation is naturally idempotent by invitation identity. Only delivered rows are addressable; internal `pending_delivery` rows are never exposed.
          */
         post: operations["revokeInvitation"];
         delete?: never;
@@ -1778,7 +1942,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "CONTENT_NOT_AVAILABLE" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "EMAIL_NOT_VERIFIED" | "CONTENT_NOT_AVAILABLE" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
@@ -1814,6 +1978,8 @@ export interface components {
             /** @enum {string} */
             status: "active" | "inactive";
             preferredLocale: ("en" | "id") | null;
+            /** @enum {string} */
+            preferredTheme: "dark" | "light";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1823,6 +1989,8 @@ export interface components {
         ProfilePatch: {
             name?: string;
             preferredLocale?: ("en" | "id") | null;
+            /** @enum {string} */
+            preferredTheme?: "dark" | "light";
         };
         /** AccountStatusPatch */
         AccountStatusPatch: {
@@ -1869,10 +2037,81 @@ export interface components {
             status: "valid";
             /** Format: date-time */
             expiresAt: string;
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            onboarding: "create" | "sign_in";
         };
         /** InvitationAcceptance */
         InvitationAcceptance: {
-            token: string;
+            token?: string;
+        };
+        /** InvitationRegistration */
+        InvitationRegistration: {
+            name: string;
+            password: string;
+        };
+        /** InvitationRegistrationResult */
+        InvitationRegistrationResult: {
+            profile: components["schemas"]["Profile"];
+            sessionEstablished: boolean;
+        };
+        /** SignInMethods */
+        SignInMethods: {
+            hasPassword: boolean;
+            google: {
+                connected: boolean;
+                email: string | null;
+                linkedAt: string | null;
+            } | null;
+            canSetPassword: boolean;
+            canChangePassword: boolean;
+            canDisconnectGoogle: boolean;
+            reauth: {
+                /** @enum {string} */
+                method: "password" | "google";
+                maxSessionAgeSeconds: number;
+            };
+        };
+        /** GoogleSignInStart */
+        GoogleSignInStart: {
+            /** @enum {string} */
+            intent: "sign_in" | "sign_up" | "invite";
+            locale: components["schemas"]["Locale"];
+        };
+        /**
+         * GoogleSignInStartResult
+         * @description Authorization URL the client must navigate to. Never carries provider tokens.
+         */
+        GoogleSignInStartResult: {
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * GoogleLinkRequest
+         * @description Password is required when the account already holds a credential password and ignored otherwise. It is never echoed or logged.
+         */
+        GoogleLinkRequest: {
+            password?: string;
+        };
+        /**
+         * GoogleDisconnectRequest
+         * @description Password is required when the account holds a credential password. It is never echoed or logged.
+         */
+        GoogleDisconnectRequest: {
+            password?: string;
+        };
+        /**
+         * SetInitialPasswordRequest
+         * @description Both fields must match; the equality rule is enforced by the server because JSON Schema cannot compare sibling values.
+         */
+        SetInitialPasswordRequest: {
+            newPassword: string;
+            confirmPassword: string;
+        };
+        /** GoogleReauthRequest */
+        GoogleReauthRequest: {
+            locale: components["schemas"]["Locale"];
         };
         /**
          * RichTextNode
@@ -3283,6 +3522,246 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    startGoogleSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSignInStart"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleSignInStartResult"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / policy gate */
+            403: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    reauthGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleReauthRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleSignInStartResult"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / policy gate */
+            403: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    linkGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleSignInStartResult"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / policy gate */
+            403: components["responses"]["Problem"];
+            /** @description Lifecycle, readiness, reference or idempotency conflict */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    disconnectGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDisconnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / policy gate */
+            403: components["responses"]["Problem"];
+            /** @description Lifecycle, readiness, reference or idempotency conflict */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    setInitialPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInitialPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            /** @description Malformed request / invalid cursor */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / policy gate */
+            403: components["responses"]["Problem"];
+            /** @description Lifecycle, readiness, reference or idempotency conflict */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
     listInvitations: {
         parameters: {
             query?: {
@@ -3383,7 +3862,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful response */
+            /** @description Successful response; sets the HttpOnly continuation cookie */
             200: {
                 headers: {
                     "X-Request-Id"?: string;
@@ -3394,10 +3873,10 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationPreview"];
                 };
             };
-            /** @description Malformed request / invalid cursor */
+            /** @description Malformed request */
             400: components["responses"]["Problem"];
-            /** @description Lifecycle, readiness, reference or idempotency conflict */
-            409: components["responses"]["Problem"];
+            /** @description Uniform invalid/expired/revoked/consumed invitation */
+            404: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
             /** @description Rate limited */
@@ -3412,7 +3891,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Stable intent key. Exact replay returns authoritative current outcome; changed intent is 409. */
+                /** @description Stable intent key. Exact replay returns the stored profile; changed intent is 409. */
                 "Idempotency-Key": string;
             };
             path?: never;
@@ -3439,11 +3918,11 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Authentication missing or invalid */
             401: components["responses"]["Problem"];
-            /** @description Forbidden / inactive / policy gate */
+            /** @description Email mismatch / inactive / policy gate */
             403: components["responses"]["Problem"];
-            /** @description Resource absent or hidden from caller */
+            /** @description Uniform invalid/expired/revoked/consumed invitation or hidden replay */
             404: components["responses"]["Problem"];
-            /** @description Lifecycle, readiness, reference or idempotency conflict */
+            /** @description Ineligible role/history or changed idempotency intent */
             409: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
@@ -3452,6 +3931,105 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getInvitationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            /** @description Uniform invalid or absent continuation */
+            404: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteInvitationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Continuation cookie cleared */
+            204: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    registerInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable intent key. Exact replay returns the stored outcome; changed intent is 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful response; continuation cleared and session issued when possible */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationRegistrationResult"];
+                };
+            };
+            /** @description Malformed request or missing Idempotency-Key */
+            400: components["responses"]["Problem"];
+            /** @description Uniform invalid or expired continuation */
+            404: components["responses"]["Problem"];
+            /** @description Conflicting account or changed idempotency intent */
+            409: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Technical failure / dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

@@ -16,6 +16,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { AppearanceSettings } from '@/features/settings/appearance-settings';
+import { SignInMethodsCard } from '@/features/settings/sign-in-methods-card';
+import { getSharedSettingsCopy } from '@/features/settings/settings-copy';
+import type { SignInMethods } from '@/contracts/dto/sign-in-methods';
 import { getLecturerCopy } from './copy';
 
 export function LecturerSettings() {
@@ -24,6 +28,9 @@ export function LecturerSettings() {
   const copy = getLecturerCopy(locale);
 
   const etagRef = React.useRef<string | null>(null);
+  const [signInMethods, setSignInMethods] =
+    React.useState<SignInMethods | null>(null);
+  const sharedCopy = getSharedSettingsCopy(locale).signInMethods;
 
   const [displayName, setDisplayName] = React.useState(profile.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
@@ -332,7 +339,7 @@ export function LecturerSettings() {
           </div>
         </SectionCard>
       </div>
-
+      <AppearanceSettings />
       <SectionCard
         title={copy.settings.securityTitle}
         description={copy.settings.securityDescription}
@@ -392,110 +399,123 @@ export function LecturerSettings() {
             </Button>
           </form>
 
-          <form
-            onSubmit={(event) => void handleChangePassword(event)}
-            noValidate
-            className="space-y-4 rounded-xl border border-border p-4"
-          >
-            <div className="flex items-start gap-2">
-              <KeyRound
-                className="mt-0.5 size-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <div className="space-y-0.5">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {copy.settings.changePasswordTitle}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {copy.settings.changePasswordDescription}
-                </p>
-              </div>
+          {signInMethods && !signInMethods.hasPassword ? (
+            <div className="space-y-1 rounded-xl border border-border p-4">
+              <p className="text-sm font-semibold text-foreground">
+                {sharedCopy.changePasswordUnavailableTitle}
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {sharedCopy.changePasswordUnavailableBody}
+              </p>
             </div>
-
-            <div className="grid gap-3">
-              <FormField
-                id="settings-current-password"
-                label={copy.settings.currentPasswordLabel}
-              >
-                {(fieldProps) => (
-                  <Input
-                    {...fieldProps}
-                    type="password"
-                    autoComplete="current-password"
-                    disabled={passwordPending}
-                    value={currentPassword}
-                    onChange={(event) => {
-                      setCurrentPassword(event.target.value);
-                      setPasswordError(null);
-                      setPasswordFeedback(null);
-                    }}
-                  />
-                )}
-              </FormField>
-
-              <FormField
-                id="settings-new-password"
-                label={copy.settings.newPasswordLabel}
-              >
-                {(fieldProps) => (
-                  <Input
-                    {...fieldProps}
-                    type="password"
-                    autoComplete="new-password"
-                    disabled={passwordPending}
-                    value={newPassword}
-                    onChange={(event) => {
-                      setNewPassword(event.target.value);
-                      setPasswordError(null);
-                      setPasswordFeedback(null);
-                    }}
-                  />
-                )}
-              </FormField>
-
-              <FormField
-                id="settings-confirm-password"
-                label={copy.settings.confirmPasswordLabel}
-              >
-                {(fieldProps) => (
-                  <Input
-                    {...fieldProps}
-                    type="password"
-                    autoComplete="new-password"
-                    disabled={passwordPending}
-                    value={confirmPassword}
-                    onChange={(event) => {
-                      setConfirmPassword(event.target.value);
-                      setPasswordError(null);
-                      setPasswordFeedback(null);
-                    }}
-                  />
-                )}
-              </FormField>
-            </div>
-
-            {passwordFeedback ? (
-              <Alert variant="success">{passwordFeedback}</Alert>
-            ) : null}
-            {passwordError ? (
-              <Alert variant="destructive">{passwordError}</Alert>
-            ) : null}
-
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              loading={passwordPending}
+          ) : (
+            <form
+              onSubmit={(event) => void handleChangePassword(event)}
+              noValidate
+              className="space-y-4 rounded-xl border border-border p-4"
             >
-              {copy.settings.savePasswordAction}
-            </Button>
-          </form>
+              <div className="flex items-start gap-2">
+                <KeyRound
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {copy.settings.changePasswordTitle}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {copy.settings.changePasswordDescription}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-3">
+                <FormField
+                  id="settings-current-password"
+                  label={copy.settings.currentPasswordLabel}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="current-password"
+                      disabled={passwordPending}
+                      value={currentPassword}
+                      onChange={(event) => {
+                        setCurrentPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="settings-new-password"
+                  label={copy.settings.newPasswordLabel}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="new-password"
+                      disabled={passwordPending}
+                      value={newPassword}
+                      onChange={(event) => {
+                        setNewPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="settings-confirm-password"
+                  label={copy.settings.confirmPasswordLabel}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      type="password"
+                      autoComplete="new-password"
+                      disabled={passwordPending}
+                      value={confirmPassword}
+                      onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        setPasswordError(null);
+                        setPasswordFeedback(null);
+                      }}
+                    />
+                  )}
+                </FormField>
+              </div>
+
+              {passwordFeedback ? (
+                <Alert variant="success">{passwordFeedback}</Alert>
+              ) : null}
+              {passwordError ? (
+                <Alert variant="destructive">{passwordError}</Alert>
+              ) : null}
+
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                loading={passwordPending}
+              >
+                {copy.settings.savePasswordAction}
+              </Button>
+            </form>
+          )}
         </div>
 
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
           {copy.settings.signOutNote}
         </p>
       </SectionCard>
+
+      <SignInMethodsCard locale={locale} onMethodsChange={setSignInMethods} />
     </div>
   );
 }

@@ -9,6 +9,13 @@ export interface RegisterFormValues {
   password: string;
 }
 
+/**
+ * Machine-readable failure kind for flows that render more than one alert.
+ * `COOLDOWN` marks a throttled retry; `INVALID_TOKEN` marks an unusable reset
+ * link. Every other failure stays a technical error.
+ */
+export type AuthSubmitErrorCode = 'COOLDOWN' | 'INVALID_TOKEN' | 'TECHNICAL';
+
 export type AuthSubmitResult<FieldName extends string = string> =
   | void
   | {
@@ -18,6 +25,7 @@ export type AuthSubmitResult<FieldName extends string = string> =
   | {
       ok: false;
       error: string;
+      errorCode?: AuthSubmitErrorCode;
       fieldErrors?: Partial<Record<FieldName, string>>;
     };
 

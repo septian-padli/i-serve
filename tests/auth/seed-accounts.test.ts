@@ -31,10 +31,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await closeAuth();
-  await sql.close();
   if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = originalDatabaseUrl;
+  await closeAuth();
+  await sql.close();
 });
 
 test('local seed creates usable role accounts and preserves existing credentials and status on rerun', async () => {
@@ -51,6 +51,11 @@ test('local seed creates usable role accounts and preserves existing credentials
     const login = await getAuth().api.signInEmail({
       body: { email, password: 'password123' },
     });
+    const [account] = await db
+      .select({ emailVerified: users.emailVerified })
+      .from(users)
+      .where(eq(users.email, email));
+    expect(account.emailVerified).toBe(true);
     const [profile] = await db
       .select()
       .from(userProfiles)

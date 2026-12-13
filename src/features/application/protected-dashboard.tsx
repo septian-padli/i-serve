@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -15,14 +17,25 @@ import type {
   PrototypeStateExtension,
 } from '@/features/prototype/store';
 import type { Profile } from '@/contracts/dto/profile';
+import {
+  identityClient,
+  ApiProblemError,
+} from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
+
+export type AppearanceTheme = Profile['preferredTheme'];
 
 interface ProtectedSessionValue {
   readonly profile: Profile;
   readonly locale: UiLocale;
   readonly updateProfile: (next: Profile) => void;
+  readonly appearance: AppearanceTheme;
+  readonly setAppearance: (next: AppearanceTheme) => void;
+  readonly appearancePending: boolean;
+  readonly appearanceError: string | null;
+  readonly appearanceSaved: boolean;
 }
 
 const ProtectedSessionContext = createContext<ProtectedSessionValue | null>(
@@ -75,6 +88,40 @@ export function useProtectedDashboardView(): ProtectedDashboardView {
   return view;
 }
 
+/**
+ * Persists the account appearance through the canonical profile operation.
+ * A stale ETag (another tab edited the profile) refetches once and retries, so
+ * concurrent language, display-name and appearance updates never overwrite each
+ * other silently.
+ */
+async function persistAppearance(next: AppearanceTheme): Promise<Profile> {
+  const current = await identityClient.getMe();
+  if (!current.etag) throw new Error('Profile precondition header missing');
+  try {
+    const saved = await identityClient.updateMe(
+      { preferredTheme: next },
+      current.etag,
+    );
+    return saved.data;
+  } catch (error) {
+    if (!(error instanceof ApiProblemError) || error.status !== 412)
+      throw error;
+    const refreshed = await identityClient.getMe();
+    if (!refreshed.etag) throw error;
+    const retried = await identityClient.updateMe(
+      { preferredTheme: next },
+      refreshed.etag,
+    );
+    return retried.data;
+  }
+}
+
+function appearanceErrorCopy(locale: UiLocale): string {
+  return locale === 'id'
+    ? 'Tampilan belum tersimpan. Coba lagi.'
+    : 'Appearance was not saved. Try again.';
+}
+
 /** Focused practice routes own their header, main landmark and exit controls. */
 const FOCUSED_PRACTICE_ROUTE =
   /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation|activity|vocab-focus)$/;
@@ -84,17 +131,7 @@ const FOCUSED_PRACTICE_ROUTE =
  * segment layouts so in-memory drafts survive client navigation. A full page
  * load, sign-out or account change mounts a new provider and resets the state.
  */
-export function ProtectedDashboard({
-  profile,
-  preferredLocale,
-  initialStateExtension,
-  lecturerHandler,
-  Shell,
-  Dashboard,
-  availableRoutes,
-  focusedPractice = false,
-  children,
-}: {
+export interface ProtectedDashboardProps {
   profile: Profile;
   preferredLocale: UiLocale | null;
   initialStateExtension?: PrototypeStateExtension;
@@ -104,11 +141,35 @@ export function ProtectedDashboard({
   availableRoutes: readonly string[];
   focusedPractice?: boolean;
   children: ReactNode;
-}) {
+}
+
+export function ProtectedDashboard(props: ProtectedDashboardProps) {
+  // Keying by account makes switching accounts reset every appearance and
+  // session state, so a previous user's preference can never leak.
+  return <ProtectedDashboardSession key={props.profile.slug} {...props} />;
+}
+
+function ProtectedDashboardSession({
+  profile,
+  preferredLocale,
+  initialStateExtension,
+  lecturerHandler,
+  Shell,
+  Dashboard,
+  availableRoutes,
+  focusedPractice = false,
+  children,
+}: ProtectedDashboardProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overrideProfile, setOverrideProfile] = useState<Profile | null>(null);
-
+  const [appearance, setAppearance] = useState<AppearanceTheme>(
+    profile.preferredTheme,
+  );
+  const [appearancePending, setAppearancePending] = useState(false);
+  const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const [appearanceSaved, setAppearanceSaved] = useState(false);
+  const appearanceRequest = useRef(0);
   const currentProfile =
     overrideProfile &&
     overrideProfile.slug === profile.slug &&
@@ -152,13 +213,57 @@ export function ProtectedDashboard({
       setPending(false);
     }
   }
+  const changeAppearance = useCallback(
+    async (next: AppearanceTheme) => {
+      if (next === appearance) return;
+      const previous = appearance;
+      const request = ++appearanceRequest.current;
+      setAppearance(next);
+      setAppearancePending(true);
+      setAppearanceError(null);
+      setAppearanceSaved(false);
+      try {
+        const saved = await persistAppearance(next);
+        if (request !== appearanceRequest.current) return;
+        setAppearance(saved.preferredTheme);
+        setAppearanceSaved(true);
+        setOverrideProfile((current) =>
+          current &&
+          current.slug === saved.slug &&
+          current.updatedAt > saved.updatedAt
+            ? current
+            : saved,
+        );
+      } catch {
+        if (request !== appearanceRequest.current) return;
+        setAppearance(previous);
+        setAppearanceError(appearanceErrorCopy(locale));
+      } finally {
+        if (request === appearanceRequest.current) setAppearancePending(false);
+      }
+    },
+    [appearance, locale],
+  );
   const session = useMemo(
     () => ({
       profile: currentProfile,
       locale,
       updateProfile: setOverrideProfile,
+      appearance,
+      setAppearance: changeAppearance,
+      appearancePending,
+      appearanceError,
+      appearanceSaved,
     }),
-    [currentProfile, locale],
+    [
+      currentProfile,
+      locale,
+      appearance,
+      changeAppearance,
+      appearancePending,
+      appearanceError,
+      appearanceSaved,
+    ],
   );
   const identity: UiIdentity = {
     displayName: currentProfile.name,
@@ -174,32 +279,34 @@ export function ProtectedDashboard({
     >
       <ProtectedDashboardViewContext.Provider value={Dashboard}>
         <ProtectedSessionContext.Provider value={session}>
-          {focused ? (
-            <>
-              <DocumentLanguage locale={locale} />
-              {children}
-            </>
-          ) : (
-            <Shell
-              locale={locale}
-              identity={identity}
-              availableRoutes={availableRoutes}
-              localeHrefBuilder={localeHrefBuilder}
-              onSignOut={signOut}
-              signOutLoading={pending}
-            >
-              <DocumentLanguage locale={locale} />
-              {error ? (
-                <p
-                  role="alert"
-                  className="mb-4 rounded-md border border-destructive p-3 text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-              {children}
-            </Shell>
-          )}
+          <div data-appearance={appearance} className="contents">
+            {focused ? (
+              <>
+                <DocumentLanguage locale={locale} />
+                {children}
+              </>
+            ) : (
+              <Shell
+                locale={locale}
+                identity={identity}
+                availableRoutes={availableRoutes}
+                localeHrefBuilder={localeHrefBuilder}
+                onSignOut={signOut}
+                signOutLoading={pending}
+              >
+                <DocumentLanguage locale={locale} />
+                {error ? (
+                  <p
+                    role="alert"
+                    className="mb-4 rounded-md border border-destructive p-3 text-destructive"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+                {children}
+              </Shell>
+            )}
+          </div>
         </ProtectedSessionContext.Provider>
       </ProtectedDashboardViewContext.Provider>
     </PrototypeProvider>

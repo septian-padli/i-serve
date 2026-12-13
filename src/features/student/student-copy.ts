@@ -345,8 +345,6 @@ export interface StudentUiCopy {
     securityTitle: string;
     securityDescription: string;
     authMethodLabel: string;
-    authMethodValue: string;
-    authMethodBadge: string;
     changePasswordTitle: string;
     changePasswordDescription: string;
     currentPasswordLabel: string;
@@ -361,7 +359,8 @@ export interface StudentUiCopy {
     passwordChangeInvalidCurrent: string;
     passwordChangeError: string;
     passwordResetLabel: string;
-    passwordResetUnavailable: string;
+    passwordResetDescription: string;
+    passwordResetAction: string;
     signOutTitle: string;
     signOutDescription: string;
     signOutAction: string;
@@ -825,8 +824,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       securityDescription:
         'Update your password or sign out from your current session.',
       authMethodLabel: 'Sign-in method',
-      authMethodValue: 'Email and password',
-      authMethodBadge: 'Active',
       changePasswordTitle: 'Change password',
       changePasswordDescription:
         'Enter your current password to set a new password (minimum 8 characters).',
@@ -843,8 +840,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangeInvalidCurrent: 'Your current password is incorrect.',
       passwordChangeError: 'Unable to update password. Please try again.',
       passwordResetLabel: 'Forgot password',
-      passwordResetUnavailable:
-        'Email password recovery is not available yet. Contact your lecturer or administrator if you forget your password.',
+      passwordResetDescription:
+        'Send a reset link to your email address. The link expires after 30 minutes.',
+      passwordResetAction: 'Send reset link',
       signOutTitle: 'Active session',
       signOutDescription:
         'Signing out ends your current authentication session.',
@@ -1308,8 +1306,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       securityDescription:
         'Perbarui kata sandi atau akhiri sesi masuk Anda saat ini.',
       authMethodLabel: 'Metode masuk',
-      authMethodValue: 'Email dan kata sandi',
-      authMethodBadge: 'Aktif',
       changePasswordTitle: 'Ubah kata sandi',
       changePasswordDescription:
         'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
@@ -1327,8 +1323,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passwordChangeError:
         'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
       passwordResetLabel: 'Lupa kata sandi',
-      passwordResetUnavailable:
-        'Reset kata sandi melalui email belum tersedia. Hubungi dosen atau administrator jika Anda lupa kata sandi.',
+      passwordResetDescription:
+        'Kirim tautan reset ke alamat email Anda. Tautan berlaku 30 menit.',
+      passwordResetAction: 'Kirim tautan reset',
       signOutTitle: 'Sesi aktif',
       signOutDescription:
         'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',

@@ -658,7 +658,7 @@ export function ActivityPractice({
                         selected
                           ? 'border-primary bg-primary-subtle text-accent-foreground'
                           : answered
-                            ? 'border-green-200 bg-success-subtle text-success-subtle-foreground'
+                            ? 'border-success/40 bg-success-subtle text-success-subtle-foreground'
                             : 'border-border bg-card text-foreground hover:bg-muted',
                       )}
                     >

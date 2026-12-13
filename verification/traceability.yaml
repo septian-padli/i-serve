@@ -6,8 +6,15 @@ FR-101:
 FR-102:
   operations:
   - getMe
+  - startGoogleSignIn
+  - reauthGoogle
+  - getSignInMethods
+  - linkGoogle
+  - disconnectGoogle
+  - setInitialPassword
   other_contracts:
   - 'auth-managed.yaml: email/Google registration/login/logout'
+  - 'auth-managed.yaml: Google link/unlink and initial credential password'
   status: mapped; implementation/academic acceptance not verified
 FR-103:
   operations: []
@@ -20,6 +27,9 @@ FR-104:
   - createInvitation
   - previewInvitation
   - acceptInvitation
+  - getInvitationContext
+  - deleteInvitationContext
+  - registerInvitation
   - revokeInvitation
   other_contracts:
   - 'auth-managed.yaml: restricted bootstrap and invite-assisted onboarding'
@@ -34,7 +44,13 @@ FR-105:
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-106:
-  operations: []
+  operations:
+  - startGoogleSignIn
+  - reauthGoogle
+  - getSignInMethods
+  - linkGoogle
+  - disconnectGoogle
+  - setInitialPassword
   other_contracts:
   - 'auth-managed.yaml: recovery and secure sessions'
   status: mapped; implementation/academic acceptance not verified

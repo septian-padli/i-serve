@@ -1,0 +1,1 @@
+ALTER TABLE "app"."lecturer_invitations" ADD CONSTRAINT "lecturer_invitations_idempotency_hash_key" UNIQUE("idempotency_hash");

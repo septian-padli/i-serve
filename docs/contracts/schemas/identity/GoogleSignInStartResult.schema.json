@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:GoogleSignInStartResult",
+  "title": "GoogleSignInStartResult",
+  "description": "Authorization URL the client must navigate to. Never carries provider tokens.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "url"
+  ]
+}

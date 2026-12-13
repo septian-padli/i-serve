@@ -1,7 +1,11 @@
 # Local development database services for the i-serve application foundation.
 # Separate Compose project, loopback-only ports, no fixed container names, so
 # unrelated local Docker projects and volumes are never touched.
-name: iserve-foundation
+#
+# A secondary checkout can run its own isolated stack by setting
+# COMPOSE_PROJECT_NAME (prefixes the volumes and containers), POSTGRES_DEV_PORT,
+# POSTGRES_TEST_PORT, GARAGE_S3_PORT and GARAGE_ADMIN_PORT in its local .env.
+name: ${COMPOSE_PROJECT_NAME:-iserve-foundation}
 
 services:
   postgres-dev:
@@ -46,8 +50,8 @@ services:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN is required}
     ports:
-      - '127.0.0.1:3900:3900'
-      - '127.0.0.1:3903:3903'
+      - '127.0.0.1:${GARAGE_S3_PORT:-3900}:3900'
+      - '127.0.0.1:${GARAGE_ADMIN_PORT:-3903}:3903'
     volumes:
       - ./deploy/local/garage.toml:/etc/garage.toml:ro
       - iserve-garage-meta:/var/lib/garage/meta
@@ -61,10 +65,10 @@ services:
 
 volumes:
   iserve-pgdata-dev:
-    name: iserve-foundation-pgdata-dev
+    name: ${COMPOSE_PROJECT_NAME:-iserve-foundation}-pgdata-dev
   iserve-pgdata-test:
-    name: iserve-foundation-pgdata-test
+    name: ${COMPOSE_PROJECT_NAME:-iserve-foundation}-pgdata-test
   iserve-garage-meta:
-    name: iserve-foundation-garage-meta
+    name: ${COMPOSE_PROJECT_NAME:-iserve-foundation}-garage-meta
   iserve-garage-data:
-    name: iserve-foundation-garage-data
+    name: ${COMPOSE_PROJECT_NAME:-iserve-foundation}-garage-data

@@ -16,6 +16,7 @@ import {
   createPublishedConversationFixture,
   type SealedConversationFixture,
 } from './helpers/sealed-fixture';
+import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
@@ -89,7 +90,10 @@ async function signUpStudent(email: string, name: string) {
     }),
   );
   expect(response.status).toBe(200);
-  return cookieHeader(response);
+  expect(cookieHeader(response)).toBe('');
+  await markFixtureAccountVerified(auth.getAuthDb(), email);
+  // Registration issues no session until the address is verified.
+  return signInUser(email);
 }
 
 async function signInUser(email: string) {
@@ -187,7 +191,7 @@ beforeAll(async () => {
     publishUnit: true,
     initiator: 'ai',
   });
-});
+}, 30_000);
 
 afterAll(async () => {
   await auth.closeAuth();

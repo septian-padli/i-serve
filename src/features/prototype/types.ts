@@ -120,6 +120,7 @@ export interface PrototypeUser {
   readonly role: Schemas['Profile']['role'];
   readonly status: Schemas['Profile']['status'];
   readonly preferredLocale: Schemas['Profile']['preferredLocale'];
+  readonly preferredTheme: Schemas['Profile']['preferredTheme'];
   readonly createdAt: string;
   readonly updatedAt: string;
 }

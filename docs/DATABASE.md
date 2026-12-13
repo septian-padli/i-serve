@@ -189,6 +189,11 @@ erDiagram
         uuid accepted_by FK
         text email
         text token_hash UK
+        text delivery_state
+        boolean pending_slot
+        text idempotency_hash UK
+        text continuation_hash UK
+        timestamptz continuation_expires_at
         timestamptz expires_at
         timestamptz accepted_at
         timestamptz revoked_at
@@ -243,13 +248,13 @@ Better Auth credential or OAuth identity. **Ownership: Better Auth (illustrative
 | `created_at`               | `timestamptz`   | NN   | library                   | Creation time.                                      |
 | `updated_at`               | `timestamptz`   | NN   | library                   | Modification time.                                  |
 
-**Keys and constraints:** Candidate UQ(provider_id, account_id), verify library adapter and linking semantics.
+**Keys and constraints:** `UQ(provider_id, account_id)` is required and enforced by a database unique index, not only by the library guard, and a partial unique index enforces one `credential` and at most one `google` row per `user_id` ([ADR-062](DECISIONS.md)). Adapter-generated library constraints otherwise apply.
 
 **Row checks:** Generated library contract; verify with pinned version.
 
-**Indexes:** user_id; provider/account lookup.
+**Indexes:** `accounts_provider_account_key`, unique on `(provider_id, account_id)`; `accounts_user_provider_key`, partial unique on `(user_id, provider_id) WHERE provider_id IN ('credential','google')`; user_id.
 
-**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow approved auth configuration. No business service reads credentials.
+**Cross-row / lifecycle rules:** Managed; OAuth token retention and encryption follow the approved auth configuration ([ADR-062](DECISIONS.md): online access type, scopes `openid email profile`, tokens encrypted at rest). No business service reads credentials. A Google address matching an unlinked existing account is never attached implicitly, and a duplicate `(provider_id, account_id)` insert fails closed; a user can never remove the last usable sign-in method.
 
 #### `sessions`
 
@@ -293,7 +298,7 @@ Better Auth verification/reset challenges. **Ownership: Better Auth (illustrativ
 
 **Indexes:** identifier; expires_at, per generator.
 
-**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library.
+**Cross-row / lifecycle rules:** Managed; no invented FK to user since identifier can exist before account creation. Expired/single-use behavior via pinned library. Student email verification (`ADR-054`) does not write this table: it uses a 24-hour signed JWT with no stored row. Password reset/recovery tokens keep using `verifications`; verification adds no migration.
 
 #### `user_profiles`
 
@@ -307,13 +312,14 @@ Application identity, permissions and stable opaque route slug. **Ownership: app
 | `role`              | `text`          | NN   | none                      | student or lecturer; server-controlled.                                                                          |
 | `status`            | `text`          | NN   | none                      | active or inactive.                                                                                              |
 | `preferred_locale`  | `text`          | N    | NULL                      | en or id; optional persistence pending O-09.                                                                     |
+| `preferred_theme`   | `text`          | NN   | 'dark'; CHECK dark/light  | Authenticated application appearance; canonical account preference, database-authoritative (ADR-057).             |
 | `status_changed_at` | `timestamptz`   | NN   | now()                     | Last status transition.                                                                                          |
 | `created_at`        | `timestamptz`   | NN   | now()                     | Server creation time.                                                                                            |
 | `updated_at`        | `timestamptz`   | NN   | now()                     | Server-maintained modification time.                                                                             |
 
 **Keys and constraints:** UQ(auth_user_id); UQ(slug).
 
-**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; opaque slug pattern.
+**Row checks:** role IN (student, lecturer); status IN (active,inactive); active implies auth_user_id IS NOT NULL; locale NULL or en/id; theme IN (dark,light); opaque slug pattern.
 
 **Indexes:** (role,status,id).
 
@@ -323,25 +329,30 @@ Application identity, permissions and stable opaque route slug. **Ownership: app
 
 Single-use authorized Lecturer invitation. **Ownership: application.**
 
-| Column        | PostgreSQL type | Null | Default / key / reference      | Meaning                                       |
-| ------------- | --------------- | ---- | ------------------------------ | --------------------------------------------- |
-| `id`          | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                   |
-| `issued_by`   | `uuid`          | NN   | FK user_profiles.id / RESTRICT | Authorizing Lecturer.                         |
-| `accepted_by` | `uuid`          | N    | FK user_profiles.id / SET NULL | Accepting Lecturer, if retained.              |
-| `email`       | `text`          | NN   | none                           | Intended canonical email; restricted PII.     |
-| `token_hash`  | `text`          | NN   | UQ                             | Hash of high-entropy secret, never raw token. |
-| `expires_at`  | `timestamptz`   | NN   | none                           | Expiry per approved policy.                   |
-| `accepted_at` | `timestamptz`   | N    | NULL                           | Consumption timestamp.                        |
-| `revoked_at`  | `timestamptz`   | N    | NULL                           | Revocation timestamp.                         |
-| `created_at`  | `timestamptz`   | NN   | now()                          | Server creation time.                         |
+| Column                    | PostgreSQL type | Null | Default / key / reference      | Meaning                                                         |
+| ------------------------- | --------------- | ---- | ------------------------------ | --------------------------------------------------------------- |
+| `id`                      | `uuid`          | NN   | PK; UUIDv7                     | Stable internal identifier.                                     |
+| `issued_by`               | `uuid`          | NN   | FK user_profiles.id / RESTRICT | Authorizing Lecturer.                                           |
+| `accepted_by`             | `uuid`          | N    | FK user_profiles.id / SET NULL | Accepting Lecturer, if retained.                                |
+| `email`                   | `text`          | NN   | none                           | Intended canonical email; restricted PII.                       |
+| `token_hash`              | `text`          | NN   | UQ                             | SHA-256 of high-entropy secret, never raw token.                |
+| `delivery_state`          | `text`          | NN   | 'delivered'                    | `pending_delivery` or `delivered`; only delivered rows are usable. |
+| `pending_slot`            | `boolean`       | NN   | false                          | Marks the single usable pending row per normalized email.       |
+| `idempotency_hash`        | `text`          | N    | UQ                             | SHA-256 of the consuming `Idempotency-Key`; globally unique.    |
+| `continuation_hash`       | `text`          | N    | UQ                             | SHA-256 of the opaque browser continuation secret, never raw.   |
+| `continuation_expires_at` | `timestamptz`   | N    | NULL                           | 30-minute continuation expiry.                                  |
+| `expires_at`              | `timestamptz`   | NN   | none                           | 7-day token expiry per approved policy (ADR-047).               |
+| `accepted_at`             | `timestamptz`   | N    | NULL                           | Consumption timestamp.                                          |
+| `revoked_at`              | `timestamptz`   | N    | NULL                           | Revocation timestamp.                                           |
+| `created_at`              | `timestamptz`   | NN   | now()                          | Server creation time.                                           |
 
-**Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
+**Keys and constraints:** Primary key, column-level unique/FK constraints as listed above, and `lecturer_invitations_one_pending_email_key`, a partial unique index on `lower(email) WHERE pending_slot = true`. The `token_hash`, `idempotency_hash` and `continuation_hash` unique constraints keep secrets hash-only and make an idempotency key usable for one consumption only. Added by `drizzle/0007_flaky_stone_men.sql` (delivery, slot, continuation, delivery/continuation checks, index), `drizzle/0008_silky_caretaker.sql` (idempotency hash unique constraint) and `drizzle/0009_magical_weapon_omega.sql` (pending-slot consistency check); 0007 backfills the newest usable delivered pending row per normalized email into the slot.
 
-**Row checks:** expires_at > created_at; accepted_at and revoked_at mutually exclusive; timestamps >= created_at; accepted_by nonnull implies accepted_at nonnull.
+**Row checks:** `expires_at > created_at`; `accepted_at` and `revoked_at` mutually exclusive; timestamps >= `created_at`; `accepted_by` nonnull implies `accepted_at` nonnull; `delivery_state IN ('pending_delivery','delivered')`; `(continuation_hash IS NULL) = (continuation_expires_at IS NULL)`; `pending_slot = false OR (accepted_at IS NULL AND revoked_at IS NULL AND delivery_state = 'delivered')`.
 
-**Indexes:** (email,expires_at); expires_at; issued_by; accepted_by.
+**Indexes:** (email,expires_at); expires_at; issued_by; accepted_by; partial unique lower(email) WHERE pending_slot; unique token_hash, idempotency_hash and continuation_hash.
 
-**Cross-row / lifecycle rules:** Lock invitation, verify hash/expiry/email ownership/issuer authority and consume atomically with role grant. Accepted_at remains consumption marker if accepted_by later cleared. No public Lecturer role picker. Expiry/resend/linking policy OPEN; cleanup of expired PII subject to policy.
+**Cross-row / lifecycle rules:** A new row starts `pending_delivery` and is never usable or listed. When the SMTP relay accepts the message, finalization takes an email-scoped advisory lock, releases expired slots, revokes older delivered pending rows and sets `delivery_state = 'delivered'`, `pending_slot = true`. A failed send deletes only the new row, leaving the previous usable invitation untouched; concurrent reissues may deliver two emails but the partial unique index permits only one usable link. Expiry is not a write, so the slot is released explicitly during a later issue. Only a `delivered` row participates in preview, continuation, registration, acceptance, revocation or management lists. A valid preview stores `continuation_hash` and `continuation_expires_at` without consuming the row; registration and acceptance resolve the invitation from the hash of the continuation secret (or the token hash) and consume it under `FOR UPDATE` lock. The browser continuation cookie is cleared on success, while the bounded 30-minute hash remains on the consumed row only so a same-key replay can be told apart from a conflicting-key replay; the hash cannot preview or re-consume the invitation. The first consuming request stores `sha256(Idempotency-Key)` in `idempotency_hash`; exact replay by the same identity returns the stored outcome, a different key is a conflict and any other caller receives an opaque invalid response. Direct provisioning creates auth user, credential account, Lecturer profile and consumption in one transaction; existing-Student promotion locks both invitation and profile and rejects practice history inside the same transaction. `accepted_at` remains the consumption marker if `accepted_by` later cleared. No public Lecturer role picker; public management statuses remain `pending`, `accepted`, `revoked`, `expired`. Retention of expired/revoked rows and sending-domain records remain OPEN (ADR-050); cleanup of expired PII is subject to policy.
 
 ### 02. Learning Content & Assets
 
@@ -2066,7 +2077,7 @@ Do not implement cross-table queries inside CHECK constraints. Use FKs and UNIQU
 | ID     | Invariant                                                                                                            | Enforcement                                                                                                                                                                                                                                                                                                                                                  |
 | ------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | INV-01 | Profile has at most one auth identity; active requires linked account; only Student self-registration                | FK/UQ/CHECK; auth/service transaction or fail-closed recoverable profile provisioning; authorization on every access.                                                                                                                                                                                                                                        |
-| INV-02 | Only authorized Lecturer invites Lecturer; no duplicate consumption                                                  | Token hash unique; lock invite + issuer; validate verified intended identity, expiry and role; consume once atomically with grant. No public role update.                                                                                                                                                                                                    |
+| INV-02 | Only authorized Lecturer invites Lecturer; no duplicate consumption                                                  | Token hash unique; partial UQ `lower(email) WHERE pending_slot`; email-scoped advisory lock at delivery finalization; lock invite + issuer/profile; validate verified intended identity, expiry and role; store `sha256(Idempotency-Key)` and consume once atomically with grant. Only delivered rows usable. No public role update.                                |
 | INV-03 | Content identity and first-published slug stable                                                                     | UQ and immutable identity/slug lock trigger; server collision handling; no moving scenario between units.                                                                                                                                                                                                                                                    |
 | INV-04 | Published pointer refers to same identity and sealed version                                                         | Composite FK + pointer update trigger validates sealed_at; lock parent and version. NULL pointer unpublishes without deleting version.                                                                                                                                                                                                                       |
 | INV-05 | A sealed version and children cannot be edited/deleted through ordinary DML                                          | BEFORE UPDATE/DELETE guards on versions and owned children; allow draft→sealed once; asset membership and question/vocab rows locked by seal. Controlled, audited privacy removal only through separately privileged approved path.                                                                                                                          |
@@ -2245,15 +2256,17 @@ No global `deleted_at`, archive state or Trash feature. Deactivation is access c
 
 ### 10.1 Better Auth
 
-Core user/account/session/verification contracts are documented in §4 as illustrative mapped names/fields. Generate schema using pinned Better Auth configuration and Drizzle adapter; reconcile actual physical names, nullability, defaults, ID type, FK actions, indexes and plugin tables. App profile UUIDv7 decouples library ID from business identity. Do not manually redesign tokens/password schema or impose UUIDv7 on library IDs unless supported/tested. App profile role/status is authoritative, avoid duplicate Better Auth role/status additional fields unless required by approved adapter/plugin with a single source of truth. Use restricted migration role; safe idempotent profile creation, fail closed until consistent. No Redis secondary storage. Email transport, OAuth linking/verification/session/expiry and invitation policy OPEN. Managed fields listed are a version-independent baseline, not a promise that future plugin schemas contain no extra fields.
+Core user/account/session/verification contracts are documented in §4 as illustrative mapped names/fields. Generate schema using pinned Better Auth configuration and Drizzle adapter; reconcile actual physical names, nullability, defaults, ID type, FK actions, indexes and plugin tables. App profile UUIDv7 decouples library ID from business identity. Do not manually redesign tokens/password schema or impose UUIDv7 on library IDs unless supported/tested. App profile role/status is authoritative, avoid duplicate Better Auth role/status additional fields unless required by approved adapter/plugin with a single source of truth. Use restricted migration role; safe idempotent profile creation, fail closed until consistent. No Redis secondary storage. Email transport and invitation policy are decided by ADR-047/ADR-050; direct provisioning uses the pinned library's own `$context`, `drizzleAdapter(tx)`, internal adapter and password hasher inside one application transaction, with session issuance after commit. OAuth linking/verification and production session expiry remain OPEN. Managed fields listed are a version-independent baseline, not a promise that future plugin schemas contain no extra fields.
 
 Local foundation reconciliation: Better Auth **1.7.30**, Drizzle ORM **0.45.4**, and `usePlural: true` produce `app.users`, `app.accounts`, `app.sessions`, and `app.verifications`. Managed physical columns retain library camelCase names (`userId`, `createdAt`, `emailVerified`, etc.), unlike the illustrative snake_case dictionary above. Verification timestamps are non-null in the pinned core. Generated-schema parity is covered by the database tests. Application profile fields remain snake_case; no duplicate auth email/name/password or plugin role store is introduced.
+
+Student email verification (`ADR-054`) adds no table, column or migration. It relies on the library's signed 24-hour JWT and the existing `users.emailVerified` flag. Password reset/recovery remains the consumer of the existing `verifications` table.
 
 ### 10.2 Drizzle and Bun native SQL
 
 Use selected Bun runtime and Drizzle Bun SQL integration. Verify pinned stable/compatible versions, UUIDv7 generator, transaction rollback, savepoints if needed, numeric precision/BigInt and timestamp encoding, `jsonb` shape round trips (no double encoding), partial unique indexes, composite FKs, deferrable constraint triggers and connection pooling. PostgreSQL 18 supports native uuidv7 but release remains OPEN. Application UUIDv7 generation is an alternative if release lacks native function; no silent v4 fallback. All runtime processes (Next, realtime, worker) have bounded pools; total connections plus queue/migration/admin reserve must fit DB capacity, exact budget based on PoC. No automatic Node switch on compatibility failure; report to team.
 
-Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Six reviewed migrations cover the 45 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
+Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Six reviewed migrations cover the 45 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. `drizzle/0007_flaky_stone_men.sql` and `drizzle/0008_silky_caretaker.sql` add the invitation delivery/continuation/idempotency columns, checks, unique constraints and single-pending partial unique index described in §4, including the backfill of existing usable pending rows; fresh replay and constraint checks for these migrations remain part of the database gate. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
 
 ### 10.3 pg-boss
 

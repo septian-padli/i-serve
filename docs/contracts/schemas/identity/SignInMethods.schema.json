@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:SignInMethods",
+  "title": "SignInMethods",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "hasPassword": {
+      "type": "boolean"
+    },
+    "google": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "connected": {
+              "type": "boolean"
+            },
+            "email": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "email"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "linkedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "connected",
+            "email",
+            "linkedAt"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "canSetPassword": {
+      "type": "boolean"
+    },
+    "canChangePassword": {
+      "type": "boolean"
+    },
+    "canDisconnectGoogle": {
+      "type": "boolean"
+    },
+    "reauth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "password",
+            "google"
+          ]
+        },
+        "maxSessionAgeSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "method",
+        "maxSessionAgeSeconds"
+      ]
+    }
+  },
+  "required": [
+    "hasPassword",
+    "google",
+    "canSetPassword",
+    "canChangePassword",
+    "canDisconnectGoogle",
+    "reauth"
+  ]
+}
