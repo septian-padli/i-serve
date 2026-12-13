@@ -2,7 +2,11 @@ import { eq } from 'drizzle-orm';
 import { bootstrapFirstLecturer } from '../../src/features/identity/lecturer-bootstrap';
 import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
 import { users } from '../../src/infrastructure/database/schema';
-import { isLoopbackTarget, parseDatabaseTarget } from './guard';
+import {
+  assertStagingTarget,
+  isLoopbackTarget,
+  parseDatabaseTarget,
+} from './guard';
 
 const LOCAL_ACCOUNTS = [
   { email: 'dosen@example.com', name: 'Dewi Lestari', role: 'lecturer' },
@@ -13,13 +17,6 @@ const LOCAL_ACCOUNTS = [
   },
 ] as const;
 const LOCAL_PASSWORD = 'password123';
-
-/** Staging is a public synthetic demo, so it reuses these exact accounts. */
-const STAGING_TARGET = {
-  host: 'db',
-  port: '5432',
-  database: 'iserve_staging',
-} as const;
 
 export interface SeededAccount {
   email: string;
@@ -87,24 +84,13 @@ export function assertStagingAccountTarget(
   databaseUrl: string | undefined,
   nodeEnv: string | undefined = process.env.NODE_ENV,
 ): void {
-  if (nodeEnv !== 'production') {
-    throw new Error('Staging accounts require NODE_ENV=production');
-  }
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is required');
-  }
-  const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
-  if (
-    target.host !== STAGING_TARGET.host ||
-    target.port !== STAGING_TARGET.port ||
-    target.database !== STAGING_TARGET.database
-  ) {
-    throw new Error(
-      `Staging accounts refuse target ${target.host}:${target.port}/${target.database}`,
-    );
+  try {
+    assertStagingTarget(databaseUrl, nodeEnv);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Staging accounts refused: ${reason}`);
   }
 }
-
 /** Seeds the synthetic accounts into the verified staging demo database. */
 export async function seedStagingAccounts(): Promise<SeededAccount[]> {
   assertStagingAccountTarget(process.env.DATABASE_URL);

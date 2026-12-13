@@ -115,6 +115,9 @@ fi
 compose run --rm --no-deps app bun scripts/database/reset.ts --staging
 compose run --rm --no-deps app bun scripts/database/seed.ts --confirm
 compose run --rm --no-deps app bun scripts/database/seed-accounts.ts --staging
+# The demonstration banners are part of the synthetic demo: seed them after the
+# accounts (the earliest active Lecturer owns them) and upload to staging Garage.
+compose run --rm --no-deps app bun scripts/database/seed-banners.ts --staging
 compose --profile full up -d --wait garage app realtime worker
 compose exec -T app bun -e '
   for (const path of ["/api/health", "/api/health/ready"]) {
@@ -130,5 +133,4 @@ compose exec -T app bun -e '
 printf '\nStaging reset complete: https://dev.i-serve.web.id\n'
 printf 'Lecturer: dosen@example.com / password123\n'
 printf 'Student : mahasiswa@example.com / password123\n'
-printf 'Banners stay empty: the banner seed only targets local development.\n'
-printf 'Once the stack is up, a Lecturer uploads banners through the UI.\n'
+printf 'Three demonstration banners were seeded into staging Garage.\n'

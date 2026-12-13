@@ -4,6 +4,7 @@ import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { LocalMockAssetStorage } from '../../src/infrastructure/storage/mock-asset-storage';
 import {
   assertDevTarget,
+  assertStagingBannerTarget,
   seedBanners,
 } from '../../scripts/database/seed-banners';
 import {
@@ -177,5 +178,37 @@ describe('development banner seed', () => {
     expect(() =>
       assertDevTarget('postgresql://user:pass@127.0.0.1:5434/iserve'),
     ).not.toThrow();
+  });
+});
+
+describe('staging banner seed guard', () => {
+  const stagingUrl = 'postgresql://unused:unused@db:5432/iserve_staging';
+
+  test('accepts only the staging demo database in a production process', () => {
+    expect(() =>
+      assertStagingBannerTarget(stagingUrl, 'production'),
+    ).not.toThrow();
+    expect(() => assertStagingBannerTarget(stagingUrl, 'development')).toThrow(
+      'Staging banners refused: Staging operations require NODE_ENV=production',
+    );
+    expect(() => assertStagingBannerTarget(undefined, 'production')).toThrow(
+      'DATABASE_URL is required',
+    );
+    for (const url of [
+      'postgresql://unused:unused@other:5432/iserve_staging',
+      'postgresql://unused:unused@db:5433/iserve_staging',
+      'postgresql://unused:unused@db:5432/iserve',
+      'postgresql://unused:unused@db:5432/iserve_staging_test',
+    ]) {
+      expect(() => assertStagingBannerTarget(url, 'production')).toThrow(
+        'Staging banners refused: Staging operations refuse target',
+      );
+    }
+  });
+
+  test('--dev keeps refusing the staging target', () => {
+    expect(() => assertDevTarget(stagingUrl)).toThrow(
+      '--dev targets a loopback development database only',
+    );
   });
 });

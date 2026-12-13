@@ -19,6 +19,7 @@ import {
 import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-storage';
 import { getAssetStorage } from '../../src/infrastructure/storage';
 import {
+  assertStagingTarget,
   isLoopbackTarget,
   isTestDatabaseName,
   parseDatabaseTarget,
@@ -33,7 +34,9 @@ const SEED_ASSET_DIR = new URL(
   import.meta.url,
 );
 
-const USAGE = 'Usage: bun scripts/database/seed-banners.ts --dev';
+const USAGE = 'Usage: bun scripts/database/seed-banners.ts --dev | --staging';
+/** Fixed seed mode: development keeps loopback-only, staging pins the demo database. */
+export type SeedBannersMode = 'development' | 'staging';
 
 /**
  * Stable UUIDv7 identities keep a re-seed deterministic when the banner table
@@ -72,6 +75,22 @@ export function assertDevTarget(databaseUrl: string): void {
   }
   if (isTestDatabaseName(target.database)) {
     throw new Error('--dev refuses a test-named database; use --test');
+  }
+}
+/**
+ * Refuses every banner seed that is not the staging demo database. `--staging`
+ * requires a production process and the exact staging Compose target, so the
+ * demonstration banners can never reach another host or database.
+ */
+export function assertStagingBannerTarget(
+  databaseUrl: string | undefined,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): void {
+  try {
+    assertStagingTarget(databaseUrl, nodeEnv);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Staging banners refused: ${reason}`);
   }
 }
 
@@ -246,31 +265,38 @@ export async function seedBanners(input: {
 
 if (import.meta.main) {
   const flags = Bun.argv.slice(2);
-  if (flags.length !== 1 || flags[0] !== '--dev') {
+  const mode: SeedBannersMode | undefined =
+    flags.length === 1
+      ? flags[0] === '--dev'
+        ? 'development'
+        : flags[0] === '--staging'
+          ? 'staging'
+          : undefined
+      : undefined;
+  if (!mode) {
     console.error(USAGE);
     process.exit(1);
   }
-
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error('DATABASE_URL is required');
     process.exit(1);
   }
-
   try {
-    assertDevTarget(databaseUrl);
+    if (mode === 'staging') assertStagingBannerTarget(databaseUrl);
+    else assertDevTarget(databaseUrl);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
-
   if (process.env.ASSET_STORAGE_DRIVER?.trim() !== 's3') {
     console.error(
-      'ASSET_STORAGE_DRIVER=s3 is required; start Garage and set it in .env',
+      mode === 'staging'
+        ? 'ASSET_STORAGE_DRIVER=s3 is required; staging uploads the banners to its Garage'
+        : 'ASSET_STORAGE_DRIVER=s3 is required; start Garage and set it in .env',
     );
     process.exit(1);
   }
-
   const client = createDatabaseClient(databaseUrl);
   try {
     const [lecturer] = await client.db
@@ -285,9 +311,10 @@ if (import.meta.main) {
       .orderBy(asc(userProfiles.createdAt), asc(userProfiles.id))
       .limit(1);
     if (!lecturer) {
-      throw new Error('No active Lecturer profile exists to own the banners');
+      throw new Error(
+        'No active Lecturer profile exists to own the banners; seed the accounts first',
+      );
     }
-
     const report = await seedBanners({
       db: client.db,
       storage: getAssetStorage(),

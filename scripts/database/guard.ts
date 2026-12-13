@@ -59,6 +59,44 @@ export function isTestDatabaseName(database: string): boolean {
 export function isLoopbackTarget(target: DatabaseTarget): boolean {
   return target.host === 'loopback';
 }
+/**
+ * The staging target is fixed by the deployment contract: the Compose database
+ * service, its internal port and the database name. No environment value can
+ * widen it.
+ */
+export const STAGING_DATABASE_TARGET: DatabaseTarget = {
+  host: 'db',
+  port: '5432',
+  database: 'iserve_staging',
+};
+/**
+ * Rejects any operation that is not aimed at the staging Compose database.
+ * `nodeEnv` is injectable so tests can assert the policy without mutating the
+ * process environment.
+ */
+export function assertStagingTarget(
+  databaseUrl: string | undefined,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): DatabaseTarget {
+  if (nodeEnv !== 'production') {
+    throw new Error('Staging operations require NODE_ENV=production');
+  }
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is required');
+  }
+  const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
+  const expected = STAGING_DATABASE_TARGET;
+  if (
+    target.host !== expected.host ||
+    target.port !== expected.port ||
+    target.database !== expected.database
+  ) {
+    throw new Error(
+      `Staging operations refuse target ${target.host}:${target.port}/${target.database}`,
+    );
+  }
+  return target;
+}
 
 export interface RemoteTestDatabasePolicy {
   allowRemote: boolean;
