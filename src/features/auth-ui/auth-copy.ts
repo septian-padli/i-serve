@@ -81,6 +81,7 @@ export interface AuthCopy {
     expiryNote: string;
     wrongEmailNote: string;
     signInAction: string;
+    serviceUnavailable: string;
   };
   resend: {
     emailLabel: string;
@@ -90,6 +91,7 @@ export interface AuthCopy {
     genericSuccess: string;
     cooldown: string;
     failure: string;
+    serviceUnavailable: string;
   };
   verifyEmail: {
     tokenTitle: string;
@@ -321,6 +323,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       wrongEmailNote:
         'Used the wrong address? Sign in and update your account once email changes are enabled, or contact the project administrator.',
       signInAction: 'Go to sign in',
+      serviceUnavailable:
+        'The email service is temporarily unavailable. Please try again later.',
     },
     resend: {
       emailLabel: 'Account email',
@@ -331,6 +335,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       cooldown:
         'A link was requested recently. Wait a minute before requesting another.',
       failure: 'The request could not be completed. Try again in a moment.',
+      serviceUnavailable:
+        'The email service is temporarily unavailable. Please try again later.',
     },
     verifyEmail: {
       tokenTitle: 'Confirm your email address.',
@@ -608,6 +614,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       wrongEmailNote:
         'Salah alamat? Masuk lalu perbarui akun Anda setelah perubahan email diaktifkan, atau hubungi administrator proyek.',
       signInAction: 'Ke halaman masuk',
+      serviceUnavailable:
+        'Layanan email sedang tidak tersedia. Silakan coba kembali beberapa saat lagi.',
     },
     resend: {
       emailLabel: 'Email akun',
@@ -619,6 +627,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       cooldown:
         'Tautan baru saja diminta. Tunggu satu menit sebelum meminta lagi.',
       failure: 'Permintaan belum dapat diselesaikan. Coba lagi sebentar lagi.',
+      serviceUnavailable:
+        'Layanan email sedang tidak tersedia. Silakan coba kembali beberapa saat lagi.',
     },
     verifyEmail: {
       tokenTitle: 'Konfirmasi alamat email Anda.',

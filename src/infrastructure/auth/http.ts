@@ -7,6 +7,7 @@ import { getAuthDb } from './database';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
 import { problemResponse, requestIdFrom } from './problem';
+import { resolveEmailCapability } from '../email/index';
 
 const ALLOWED_GET: Record<string, true> = {
   '/ok': true,
@@ -172,6 +173,32 @@ function genericRecoveryResponse(request: Request): Response {
 }
 
 /**
+ * One generic answer for every verification-mail request while delivery is
+ * impossible. It is returned before any library call, so no user row is
+ * created and no cooldown is consumed, and it never varies by address.
+ */
+function emailUnavailableResponse(request: Request): Response {
+  return problemResponse(
+    request,
+    503,
+    'TECHNICAL_FAILURE',
+    'Email delivery is temporarily unavailable.',
+  );
+}
+
+/**
+ * A signed-in resend request owns its address, so it keeps the library's
+ * specific errors (`Email is already verified`, `EMAIL_MISMATCH`) instead of
+ * the anonymous generic gate. This only looks for the presence of the session
+ * cookie; the library still validates it.
+ */
+function hasAuthSessionCookie(request: Request): boolean {
+  const cookie = request.headers.get('cookie');
+  if (!cookie) return false;
+  return /(?:^|;\s*)(?:__Secure-)?better-auth[.-]session_token=/.test(cookie);
+}
+
+/**
  * Google-only accounts must establish their first password through the
  * authenticated Set Password action, never through public recovery. Recovery
  * issuance is suppressed with the same generic body as a cooldown so the
@@ -327,6 +354,18 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     if (limited) return limited;
   }
 
+  // Sign-up cannot deliver its verification mail without complete SMTP values.
+  // Answer one generic 503 before the library is invoked, so no user row is
+  // created and new and existing addresses look identical. Resend keeps its
+  // cooldown-suppression order below.
+  if (
+    method === 'POST' &&
+    path === SIGN_UP_PATH &&
+    resolveEmailCapability().state !== 'healthy'
+  ) {
+    return emailUnavailableResponse(request);
+  }
+
   // Bound repeated reset delivery per normalized address. The response is
   // identical to the native one, so account existence stays unobservable and
   // Better Auth is not invoked for a suppressed request. Only an address the
@@ -415,7 +454,28 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         );
       }
     }
+    // Anonymous callers get one generic answer while no mail can be sent.
+    // Signed-in callers keep the library's specific errors below.
+    if (
+      !hasAuthSessionCookie(request) &&
+      resolveEmailCapability().state !== 'healthy'
+    ) {
+      return emailUnavailableResponse(request);
+    }
   }
 
-  return getAuth().handler(request);
+  // Sign-up swallows a failed verification send after commit (Better Auth
+  // reports 2xx), and resend surfaces a plain 500. Only the resend path can be
+  // honest here: normalise its transport failure to the same generic 503. A
+  // committed sign-up stays 200 with an unverified account, which remains
+  // recoverable through resend once delivery works.
+  const response = await getAuth().handler(request);
+  if (
+    method === 'POST' &&
+    path === SEND_VERIFICATION_PATH &&
+    response.status >= 500
+  ) {
+    return emailUnavailableResponse(request);
+  }
+  return response;
 }

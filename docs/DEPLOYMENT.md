@@ -122,6 +122,23 @@ FORCE=1 make db-reset:staging  # no prompt
 BACKUP=1 make db-reset:staging # optional encrypted pre-reset dump
 ```
 
+### Garage bootstrap, credential mismatch and rotation
+`docker compose up -d --wait` is the whole startup for local development and staging (`COMPOSE_PROFILES=full` on staging). The Garage service self-provisions: `server --single-node --default-bucket` creates or verifies layout version 1, the access key and the bucket, and re-applies read/write/owner on every start. No manual bootstrap command is part of normal startup, restart or container recreation.
+- **Fresh volume:** the container creates layout, key and bucket on first start and reports healthy only after `garage health` succeeds.
+- **Existing metadata:** stored objects, buckets, keys and the layout are untouched; a second start is a no-op.
+- **Credential mismatch:** when `S3_ACCESS_KEY_ID` already exists with a different `S3_SECRET_ACCESS_KEY`, the container exits with `Error: Access key ... is associated with a secret key different than the one given in GARAGE_DEFAULT_SECRET_KEY`. This is deliberate: restore the stored secret in `.env` instead of deleting metadata.
+- **Rotation (explicit operator action):** create a new key, grant it read/write/owner on the bucket, deploy the new `S3_*` values, then retire the old key. Never delete the bucket or the metadata volume to rotate.
+- **Recovery:** `make garage-verify` (local) or `sh garage-bootstrap.sh` (staging) only report health and bucket access; they create nothing. Use them after `down -v`, a volume prune or a fresh VPS to confirm the stack is complete.
+- **Production** keeps Cloudflare R2 (`ADR-044`); no Garage service is added there.
+### Health, readiness and capability checks
+- `GET /api/health` is liveness only: it answers `200 {"status":"ok"}` without touching the database or any provider, so a healthcheck separates a dead process from a broken dependency.
+- `GET /api/health/ready` is readiness: it probes the environment's explicit required capabilities and answers one generic `503` problem when any is unhealthy. `ISERVE_REQUIRED_CAPABILITIES` lists `database`, `storage`, `email` and `queue`. `database` is always required, `storage` is also required whenever `ASSET_STORAGE_DRIVER=s3`, and `queue` whenever `ENABLE_QUEUE_DISPATCH=true`. Probes are bounded and cached for five seconds; an optional provider outage never fails readiness.
+- `GET /api/health/capabilities` is internal: set `HEALTH_INTERNAL_TOKEN` and send it as `x-iserve-health-token` to read per-capability states. Without the variable the endpoint answers `404`, so an environment that does not need diagnostics exposes nothing.
+- Operator reading: `storage: mock`, `email: not_configured` and `queue: disabled` are configuration facts, not health. Only `healthy` satisfies a required capability.
+### Queue initialisation and startup order
+Every process that needs the queue (app dispatch, realtime producer, worker, and direct `bun run start:*` starts) initialises through `startQueueBoss()`, which serialises `boss.start()` with a PostgreSQL session advisory lock per schema and registers queues duplicate-tolerantly, so container ordering is not required for safety. Order remains: `db` healthy → Garage healthy → Drizzle migrations (`deploy.sh`) → app, `realtime`, `worker`. A failed initialisation exits non-zero with a logged cause; restart is safe and idempotent. The initialisation path reserves one pooled connection, so the queue pool must allow at least two connections.
+### Email delivery failures
+Sign-up and an anonymous resend answer one generic `503 TECHNICAL_FAILURE` problem, identical for every address, while SMTP is absent or incomplete; no account is created and no cooldown is consumed. A transport failure on resend is normalised to the same answer. A transport failure after sign-up has committed leaves the account unverified and recoverable through resend, and the response is never converted into a false delivery claim. Staging therefore needs complete `SMTP_*`/`EMAIL_FROM_*` values, or registration answers `503` by design.
 ## 5. Operations (baseline)
 
 - SSH: `ssh iserve` (local alias; uses port 8888 key auth). Verify with a non-root session before any SSH config change.

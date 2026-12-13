@@ -8,9 +8,8 @@ import { getServerEnvironment } from '../../src/infrastructure/config/env';
 import { getSharedEvidenceStore } from '../../src/infrastructure/evidence/local-file-evidence-store';
 import { getLogger } from '../../src/infrastructure/observability/logger';
 import {
-  createQueueBoss,
-  enqueueAssessConversation,
-  ensureConversationQueues,
+  enqueueAssessConversationEnsuringQueue,
+  startQueueBoss,
 } from '../../src/infrastructure/queue/boss';
 import { PostgresTicketStore } from '../../src/features/conversation/ticket-service';
 import { createConversationGateway } from '../../src/realtime/server';
@@ -42,12 +41,13 @@ async function main() {
   const evidenceStore = getSharedEvidenceStore();
   const liveAdapter = new MockLiveAdapter();
 
+  // Realtime only produces jobs. Initialise the database-owned queue schema
+  // here, but leave queue registration to the worker/app init path; the enqueue
+  // helper registers the queues on first use when realtime runs alone.
   const dispatchEnabled = process.env.ENABLE_QUEUE_DISPATCH !== 'false';
-  const boss = dispatchEnabled ? createQueueBoss(getAuthSql()) : null;
-  if (boss) {
-    await boss.start();
-    await ensureConversationQueues(boss);
-  }
+  const boss = dispatchEnabled
+    ? await startQueueBoss(getAuthSql(), { registerQueues: false })
+    : null;
 
   const gateway = await createConversationGateway({
     db,
@@ -60,7 +60,7 @@ async function main() {
     enableTranscriptDelta: process.env.ENABLE_TRANSCRIPT_DELTA === 'true',
     onAssessmentDispatch: boss
       ? async (sessionId) => {
-          await enqueueAssessConversation(boss, { sessionId });
+          await enqueueAssessConversationEnsuringQueue(boss, { sessionId });
         }
       : undefined,
   });
