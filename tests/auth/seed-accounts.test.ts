@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { hashPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
-import { seedLocalAccounts } from '../../scripts/database/seed-accounts';
+import {
+  assertStagingAccountTarget,
+  seedLocalAccounts,
+} from '../../scripts/database/seed-accounts';
 import { runMigrations } from '../../scripts/database/migrate';
 import { bootstrapFirstLecturer } from '../../src/features/identity/lecturer-bootstrap';
 import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
@@ -151,5 +154,27 @@ test('default accounts reject remote databases and production before connecting'
     process.env.DATABASE_URL = url;
     if (nodeEnv === undefined) delete environment.NODE_ENV;
     else environment.NODE_ENV = nodeEnv;
+  }
+});
+
+test('staging accounts refuse non-production mode and any non-staging target', () => {
+  const stagingUrl = 'postgresql://unused:unused@db:5432/iserve_staging';
+  expect(() => assertStagingAccountTarget(stagingUrl, 'development')).toThrow(
+    'Staging accounts require NODE_ENV=production',
+  );
+  expect(() => assertStagingAccountTarget(undefined, 'production')).toThrow(
+    'DATABASE_URL is required',
+  );
+  expect(() =>
+    assertStagingAccountTarget(stagingUrl, 'production'),
+  ).not.toThrow();
+  for (const url of [
+    'postgresql://unused:unused@db:5432/iserve',
+    'postgresql://unused:unused@other:5432/iserve_staging',
+    'postgresql://unused:unused@db:5433/iserve_staging',
+  ]) {
+    expect(() => assertStagingAccountTarget(url, 'production')).toThrow(
+      'Staging accounts refuse target',
+    );
   }
 });
