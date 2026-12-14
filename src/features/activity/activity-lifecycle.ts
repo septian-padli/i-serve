@@ -21,6 +21,7 @@ import {
   scenarioVersions,
   scenarios,
   spokenActivityConfigurations,
+  temporaryEvidenceRefs,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
@@ -48,6 +49,11 @@ import { signScopedAudioAccessToken } from '../learning-content/asset-service';
 import { loadQuestionPool } from '../learning-content/question-eligibility';
 import { findQualifyingConversation } from './conversation-prerequisite';
 import { selectCategorizedQuestionPackage } from './question-selection';
+import {
+  isWavMimeType,
+  parsePcmWavBytes,
+  type VerifiedPcmWav,
+} from './audio-validation';
 import { getAssetStorage } from '../../infrastructure/storage';
 import { upsertTemporaryEvidenceRef } from '../../infrastructure/evidence/evidence-refs';
 import type { TemporaryEvidenceStore } from '../../infrastructure/evidence/types';
@@ -111,40 +117,6 @@ function toAnswerSubmissionDto(
     failureCode: row.failureCode,
     stateRevision: String(stateRevision),
   });
-}
-
-/**
- * Reads the authoritative duration of a PCM WAV upload from its RIFF header.
- * Other browser codecs are not normalized here, so their duration is unknown
- * and the configured academic duration limit cannot be enforced from bytes.
- */
-function parseWavDurationMs(bytes: Uint8Array): number | null {
-  if (bytes.byteLength < 44) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const tag = (offset: number) =>
-    String.fromCharCode(
-      bytes[offset],
-      bytes[offset + 1],
-      bytes[offset + 2],
-      bytes[offset + 3],
-    );
-  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
-  let offset = 12;
-  let byteRate = 0;
-  let dataSize = 0;
-  while (offset + 8 <= bytes.byteLength) {
-    const chunkId = tag(offset);
-    const chunkSize = view.getUint32(offset + 4, true);
-    if (chunkId === 'fmt ' && offset + 16 <= bytes.byteLength) {
-      byteRate = view.getUint32(offset + 16, true);
-    } else if (chunkId === 'data') {
-      dataSize = Math.min(chunkSize, bytes.byteLength - offset - 8);
-      break;
-    }
-    offset += 8 + chunkSize + (chunkSize % 2);
-  }
-  if (byteRate <= 0 || dataSize <= 0) return null;
-  return Math.round((dataSize / byteRate) * 1000);
 }
 
 export async function loadActivitySessionDetail(
@@ -1079,7 +1051,6 @@ export async function submitActivityAnswer(
     idempotencyKey: string | null;
     audioFile: File | null;
     booleanAnswer: boolean | null;
-    clientDurationMs: number | null;
     evidenceStore: TemporaryEvidenceStore;
   },
 ): Promise<SubmitAnswerResult> {
@@ -1207,6 +1178,86 @@ export async function submitActivityAnswer(
         };
       }
 
+      // The pinned question decides the modality; the client cannot claim one.
+      const isBooleanSlot = slot.questionType === 'true_false';
+      if (isBooleanSlot && params.booleanAnswer === null) {
+        return {
+          ok: false,
+          failure: {
+            status: 415,
+            code: 'MEDIA_NOT_SUPPORTED',
+            detail:
+              'True/False slots require a JSON boolean answer; audio is not accepted',
+          },
+        };
+      }
+      if (!isBooleanSlot && params.booleanAnswer !== null) {
+        return {
+          ok: false,
+          failure: {
+            status: 415,
+            code: 'MEDIA_NOT_SUPPORTED',
+            detail:
+              'Spoken slots require audio; a boolean answer is not accepted',
+          },
+        };
+      }
+
+      let audioBytes: Uint8Array | null = null;
+      let normalizedMime: string | null = null;
+      let verifiedAudio: VerifiedPcmWav | null = null;
+      if (!isBooleanSlot) {
+        const file = params.audioFile;
+        if (!file || file.size <= 0) {
+          return {
+            ok: false,
+            failure: {
+              status: 422,
+              code: 'VALIDATION_FAILED',
+              detail:
+                'Non-empty multipart audio file field "audio" is required for spoken slots',
+            },
+          };
+        }
+        if (file.size > MAX_AUDIO_BYTES) {
+          return {
+            ok: false,
+            failure: {
+              status: 413,
+              code: 'PAYLOAD_TOO_LARGE',
+              detail: 'Audio upload exceeds maximum allowed byte size',
+            },
+          };
+        }
+        normalizedMime = (file.type || 'application/octet-stream')
+          .split(';', 1)[0]
+          .trim()
+          .toLowerCase();
+        if (!isWavMimeType(normalizedMime)) {
+          return {
+            ok: false,
+            failure: {
+              status: 415,
+              code: 'MEDIA_NOT_SUPPORTED',
+              detail: `Unsupported audio media type: ${normalizedMime}; PCM WAV is required`,
+            },
+          };
+        }
+        audioBytes = new Uint8Array(await file.arrayBuffer());
+        const parsedWav = parsePcmWavBytes(audioBytes);
+        if (!parsedWav.ok) {
+          return {
+            ok: false,
+            failure: {
+              status: 415,
+              code: 'MEDIA_NOT_SUPPORTED',
+              detail: `Invalid PCM WAV audio: ${parsedWav.reason}`,
+            },
+          };
+        }
+        verifiedAudio = parsedWav;
+      }
+
       const [existingByKey] = await tx
         .select()
         .from(activityAnswers)
@@ -1219,6 +1270,50 @@ export async function submitActivityAnswer(
         .limit(1);
 
       if (existingByKey) {
+        if (isBooleanSlot) {
+          if (
+            existingByKey.answerType !== 'boolean' ||
+            existingByKey.booleanValue !== params.booleanAnswer
+          ) {
+            return {
+              ok: false,
+              failure: {
+                status: 409,
+                code: 'IDEMPOTENCY_CONFLICT',
+                detail:
+                  'Idempotency-Key was already used with a different answer value',
+              },
+            };
+          }
+        } else {
+          const [evidenceRef] = await tx
+            .select({
+              byteSize: temporaryEvidenceRefs.byteSize,
+              contentType: temporaryEvidenceRefs.contentType,
+            })
+            .from(temporaryEvidenceRefs)
+            .where(eq(temporaryEvidenceRefs.activityAnswerId, existingByKey.id))
+            .limit(1);
+          const verified = verifiedAudio;
+          const differs =
+            verified === null ||
+            existingByKey.answerType !== 'audio' ||
+            !evidenceRef ||
+            evidenceRef.byteSize !== audioBytes!.byteLength ||
+            evidenceRef.contentType !== normalizedMime ||
+            existingByKey.durationMs !== verified.durationMs;
+          if (differs) {
+            return {
+              ok: false,
+              failure: {
+                status: 409,
+                code: 'IDEMPOTENCY_CONFLICT',
+                detail:
+                  'Idempotency-Key was already used with a different audio payload',
+              },
+            };
+          }
+        }
         return {
           ok: true,
           sessionId: current.id,
@@ -1272,82 +1367,9 @@ export async function submitActivityAnswer(
         )
         .limit(1);
 
-      // The pinned question decides the modality; the client cannot claim one.
-      const isBooleanSlot = slot.questionType === 'true_false';
-      if (isBooleanSlot && params.booleanAnswer === null) {
-        return {
-          ok: false,
-          failure: {
-            status: 415,
-            code: 'MEDIA_NOT_SUPPORTED',
-            detail:
-              'True/False slots require a JSON boolean answer; audio is not accepted',
-          },
-        };
-      }
-      if (!isBooleanSlot && params.booleanAnswer !== null) {
-        return {
-          ok: false,
-          failure: {
-            status: 415,
-            code: 'MEDIA_NOT_SUPPORTED',
-            detail:
-              'Spoken slots require audio; a boolean answer is not accepted',
-          },
-        };
-      }
-
-      let audioBytes: Uint8Array | null = null;
-      let normalizedMime: string | null = null;
-      let durationMs: number | null = null;
-      if (!isBooleanSlot) {
-        const file = params.audioFile;
-        if (!file || file.size <= 0) {
-          return {
-            ok: false,
-            failure: {
-              status: 422,
-              code: 'VALIDATION_FAILED',
-              detail:
-                'Non-empty multipart audio file field "audio" is required for spoken slots',
-            },
-          };
-        }
-        if (file.size > MAX_AUDIO_BYTES) {
-          return {
-            ok: false,
-            failure: {
-              status: 413,
-              code: 'PAYLOAD_TOO_LARGE',
-              detail: 'Audio upload exceeds maximum allowed byte size',
-            },
-          };
-        }
-        normalizedMime = (file.type || 'application/octet-stream')
-          .split(';', 1)[0]
-          .trim()
-          .toLowerCase();
-        if (
-          !normalizedMime.startsWith('audio/') &&
-          normalizedMime !== 'application/octet-stream'
-        ) {
-          return {
-            ok: false,
-            failure: {
-              status: 415,
-              code: 'MEDIA_NOT_SUPPORTED',
-              detail: `Unsupported audio media type: ${normalizedMime}`,
-            },
-          };
-        }
-        audioBytes = new Uint8Array(await file.arrayBuffer());
-        durationMs = parseWavDurationMs(audioBytes) ?? params.clientDurationMs;
+      if (verifiedAudio) {
         const maxDuration = spokenConfig?.maxAnswerDurationMs ?? null;
-        if (
-          maxDuration !== null &&
-          durationMs !== null &&
-          durationMs > maxDuration
-        ) {
+        if (maxDuration !== null && verifiedAudio.durationMs > maxDuration) {
           return {
             ok: false,
             failure: {
@@ -1406,20 +1428,24 @@ export async function submitActivityAnswer(
           status: 'accepted',
           submittedAt: now,
           acceptedAt: now,
-          durationMs,
+          durationMs: verifiedAudio ? verifiedAudio.durationMs : null,
         })
         .returning();
 
-      if (audioBytes !== null && normalizedMime !== null) {
+      if (
+        audioBytes !== null &&
+        normalizedMime !== null &&
+        verifiedAudio !== null
+      ) {
         const stored = await params.evidenceStore.appendStudentAudio(
           current.id,
           params.position,
           audioBytes,
           {
             startMs: 0,
-            endMs: durationMs ?? 0,
-            sampleRateHz: 16000,
-            channels: 1,
+            endMs: verifiedAudio.durationMs,
+            sampleRateHz: verifiedAudio.sampleRateHz,
+            channels: verifiedAudio.channels,
             ttlMs: EVIDENCE_TTL_MS,
           },
         );

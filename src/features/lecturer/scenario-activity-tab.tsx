@@ -14,7 +14,10 @@ import {
   type QuestionAudioSummary,
   type QuestionBatchWrite,
 } from '@/contracts/dto';
-import { m02Client } from '@/features/learning-content/api-client';
+import {
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
 import {
   ConfirmDialog,
@@ -37,6 +40,14 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
+import {
+  activitySettingsFromConfig,
+  isActivitySettingsDirty,
+  validateActivitySettings,
+  type ActivitySettingsErrors,
+  type ActivitySettingsForm,
+  type QuestionTextSetting,
+} from './activity-settings';
 import {
   QUESTION_CATEGORIES,
   applyQuestionBatchResult,
@@ -124,6 +135,22 @@ export function ScenarioActivityTab({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const copy = getLecturerCopy(locale);
+  const activeConfig: ActivityConfig =
+    (configManagement?.draft?.content.activityType === 'activity'
+      ? configManagement.draft.content.configuration
+      : configManagement?.published?.content.activityType === 'activity'
+        ? configManagement.published.content.configuration
+        : null) ?? DEFAULT_ACTIVITY_CONFIG;
+  const activeConfigKey = JSON.stringify(activeConfig);
+
+  const [settings, setSettings] = React.useState<ActivitySettingsForm>(() =>
+    activitySettingsFromConfig(activeConfig),
+  );
+  const [settingsBaseline, setSettingsBaseline] =
+    React.useState<ActivityConfig>(activeConfig);
+  const [settingsErrors, setSettingsErrors] =
+    React.useState<ActivitySettingsErrors>({});
+  const settingsBaselineRef = React.useRef<ActivityConfig>(activeConfig);
 
   const [questions, setQuestions] =
     React.useState<Question[]>(initialQuestions);
@@ -146,7 +173,14 @@ export function ScenarioActivityTab({
     null,
   );
   const [busyAction, setBusyAction] = React.useState<
-    'add' | 'save' | 'delete' | 'generate-all' | 'approve-all' | 'row' | null
+    | 'add'
+    | 'save'
+    | 'settings'
+    | 'delete'
+    | 'generate-all'
+    | 'approve-all'
+    | 'row'
+    | null
   >(null);
   const [progress, setProgress] = React.useState<string | null>(null);
   const [lastResult, setLastResult] = React.useState<string | null>(null);
@@ -158,6 +192,21 @@ export function ScenarioActivityTab({
     [baseline, questions],
   );
   const hasDirty = dirtyKeys.size > 0;
+  const settingsDirty = isActivitySettingsDirty(settings, settingsBaseline);
+  const hasUnsavedChanges = hasDirty || settingsDirty;
+
+  React.useEffect(() => {
+    const previous = settingsBaselineRef.current;
+    if (JSON.stringify(previous) === activeConfigKey) return;
+    setSettings((current) =>
+      isActivitySettingsDirty(current, previous)
+        ? current
+        : activitySettingsFromConfig(activeConfig),
+    );
+    settingsBaselineRef.current = activeConfig;
+    setSettingsBaseline(activeConfig);
+    setSettingsErrors({});
+  }, [activeConfigKey, activeConfig]);
 
   if (syncedInitial !== initialQuestions) {
     setSyncedInitial(initialQuestions);
@@ -168,18 +217,18 @@ export function ScenarioActivityTab({
   }
 
   React.useEffect(() => {
-    onDirtyChange?.(hasDirty);
-  }, [hasDirty, onDirtyChange]);
+    onDirtyChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onDirtyChange]);
 
   React.useEffect(() => {
-    if (!hasDirty) return;
+    if (!hasUnsavedChanges) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [hasDirty]);
+  }, [hasUnsavedChanges]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -208,13 +257,6 @@ export function ScenarioActivityTab({
     };
   }, [configEtag, scenarioSlug, unitSlug]);
 
-  const activeConfig: ActivityConfig =
-    (configManagement?.draft?.content.activityType === 'activity'
-      ? configManagement.draft.content.configuration
-      : configManagement?.published?.content.activityType === 'activity'
-        ? configManagement.published.content.configuration
-        : null) ?? DEFAULT_ACTIVITY_CONFIG;
-
   const eligibleByCategory = React.useMemo(
     () => computeEligibleCategoryCounts(questions),
     [questions],
@@ -232,10 +274,10 @@ export function ScenarioActivityTab({
         QUESTION_CATEGORY_QUORUM[category],
     );
   const canOperate = Boolean(configManagement && configEtag);
-  const audioOpsLocked = hasDirty || busy || !canOperate;
+  const audioOpsLocked = hasUnsavedChanges || busy || !canOperate;
   const publishState = resolveActivityPublishState({
     view: activityReadiness,
-    hasDirty,
+    hasDirty: hasUnsavedChanges,
     busy,
     hasDraft: Boolean(configManagement?.draft && configEtag),
   });
@@ -294,7 +336,14 @@ export function ScenarioActivityTab({
       : `Generated: ${generated}. Approved: ${approved}. Skipped: ${skipped}. Failed: ${failed}.`;
   };
 
+  const blockQuestionBankMutation = (): boolean => {
+    if (!settingsDirty) return false;
+    onError(copy.scenarioDetail.activity.settingsUnsavedNotice);
+    return true;
+  };
+
   const handleAddQuestion = async () => {
+    if (blockQuestionBankMutation()) return;
     const trimmed = newText.trim();
     const draftError = validateNewQuestionDraft({
       questionText: trimmed,
@@ -351,8 +400,50 @@ export function ScenarioActivityTab({
     }
   };
 
+  const questionsDirtyGuard = (): boolean => {
+    if (!hasDirty) return false;
+    onError(copy.scenarioDetail.activity.questionsUnsavedNotice);
+    return true;
+  };
+
+  const handleSaveSettings = async () => {
+    if (questionsDirtyGuard()) return;
+    const validated = validateActivitySettings(settings);
+    if (!validated.ok) {
+      setSettingsErrors(validated.errors);
+      return;
+    }
+    setSettingsErrors({});
+    setBusyAction('settings');
+    setLastResult(null);
+    try {
+      const precondition =
+        configManagement && configEtag
+          ? ({ kind: 'update', etag: configEtag } as const)
+          : ({ kind: 'create' } as const);
+      await m02Client.putActivityConfig(
+        unitSlug,
+        scenarioSlug,
+        'activity',
+        precondition,
+        { activityType: 'activity', configuration: validated.config },
+      );
+      await onRefresh();
+      onSuccess(copy.common.savedFeedback);
+    } catch (err) {
+      if (err instanceof ApiProblemError && err.code === 'STALE_VERSION') {
+        await onRefresh();
+        onError(copy.scenarioDetail.activity.settingsStaleConflict);
+      } else {
+        reportError(err);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleSaveDraft = async () => {
-    if (!configEtag || !hasDirty) return;
+    if (!configEtag || !hasDirty || blockQuestionBankMutation()) return;
     const changed = questions.filter((question) =>
       dirtyKeys.has(question.questionKey),
     );
@@ -387,12 +478,17 @@ export function ScenarioActivityTab({
   const handleDiscardChanges = async () => {
     setBaseline(initialQuestions);
     setQuestions(initialQuestions);
+    const nextSettings = activitySettingsFromConfig(activeConfig);
+    settingsBaselineRef.current = activeConfig;
+    setSettingsBaseline(activeConfig);
+    setSettings(nextSettings);
+    setSettingsErrors({});
     setLastResult(null);
     await onRefresh();
   };
 
   const handleDeleteQuestion = async (questionKey: string) => {
-    if (!configEtag) return;
+    if (!configEtag || blockQuestionBankMutation()) return;
     setBusyAction('delete');
     try {
       await m02Client.deleteQuestion(
@@ -411,7 +507,7 @@ export function ScenarioActivityTab({
   };
 
   const handleRegenerateAudio = async (questionKey: string) => {
-    if (!configEtag) return;
+    if (!configEtag || blockQuestionBankMutation()) return;
     setBusyAction('row');
     try {
       await m02Client.generateQuestionAudio(
@@ -434,6 +530,7 @@ export function ScenarioActivityTab({
   };
 
   const handleReviewAudio = async (assetId: string) => {
+    if (blockQuestionBankMutation()) return;
     setBusyAction('row');
     try {
       const latest = await m02Client.getAsset(assetId);
@@ -454,7 +551,7 @@ export function ScenarioActivityTab({
   };
 
   const handleGenerateAll = async () => {
-    if (!configEtag) return;
+    if (!configEtag || blockQuestionBankMutation()) return;
     const candidates = summary?.notGenerated ?? 0;
     setBusyAction('generate-all');
     setLastResult(null);
@@ -484,7 +581,7 @@ export function ScenarioActivityTab({
 
   const handleApproveAll = async () => {
     setApproveConfirmOpen(false);
-    if (!configEtag) return;
+    if (!configEtag || blockQuestionBankMutation()) return;
     const candidates = summary?.awaitingApproval ?? 0;
     setBusyAction('approve-all');
     setLastResult(null);
@@ -513,7 +610,7 @@ export function ScenarioActivityTab({
   };
 
   const handlePublishActivity = async () => {
-    if (!configEtag || hasDirty) return;
+    if (!configEtag || hasUnsavedChanges) return;
     setBusyAction('row');
     try {
       await m02Client.publishActivityConfig(
@@ -828,17 +925,19 @@ export function ScenarioActivityTab({
             <Checkbox
               label={copy.scenarioDetail.activity.eligibleCheckboxLabel}
               checked={newEligible}
-              disabled={busy || hasDirty}
+              disabled={busy || hasDirty || settingsDirty}
               onChange={(event) => setNewEligible(event.target.checked)}
             />
             <Button
               type="button"
-              disabled={busy || hasDirty}
+              disabled={busy || hasDirty || settingsDirty}
               className="w-full sm:w-auto"
               title={
                 hasDirty
                   ? copy.scenarioDetail.activity.unsavedNotice
-                  : undefined
+                  : settingsDirty
+                    ? copy.scenarioDetail.activity.settingsUnsavedNotice
+                    : undefined
               }
               onClick={() => void handleAddQuestion()}
             >
@@ -857,7 +956,12 @@ export function ScenarioActivityTab({
             <Button
               type="button"
               size="sm"
-              disabled={!hasDirty || busy || !canOperate}
+              disabled={!hasDirty || busy || !canOperate || settingsDirty}
+              title={
+                settingsDirty
+                  ? copy.scenarioDetail.activity.settingsUnsavedNotice
+                  : undefined
+              }
               onClick={() => void handleSaveDraft()}
             >
               <Save className="size-4" aria-hidden="true" />
@@ -903,10 +1007,12 @@ export function ScenarioActivityTab({
           </div>
         }
       >
-        {hasDirty ? (
+        {hasUnsavedChanges ? (
           <div className="mb-4 flex flex-col gap-2 rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">
-              {copy.scenarioDetail.activity.unsavedNotice}
+              {hasDirty
+                ? copy.scenarioDetail.activity.unsavedNotice
+                : copy.scenarioDetail.activity.settingsUnsavedNotice}
             </p>
             <Button
               type="button"
@@ -1255,38 +1361,153 @@ export function ScenarioActivityTab({
         )}
       </SectionCard>
 
-      <SectionCard title={copy.scenarioDetail.activity.unresolvedPolicyTitle}>
-        <MetricGrid
-          columns={4}
-          items={[
-            {
-              label: copy.scenarioDetail.activity.replayLimitLabel,
-              value: activeConfig.replayLimit,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.activity.showQuestionTextLabel,
-              value:
-                activeConfig.showQuestionText === null
-                  ? copy.scenarioDetail.activity.policyUnresolvedValue
-                  : String(activeConfig.showQuestionText),
-              emptyValueLabel: '',
-            },
-            {
-              label: copy.scenarioDetail.activity.maxAnswerDurationLabel,
-              value: activeConfig.maxAnswerDurationMs,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.activity.maxSubmissionsLabel,
-              value: activeConfig.maxAnswerSubmissions,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-          ]}
-        />
+      <SectionCard
+        title={copy.scenarioDetail.activity.settingsTitle}
+        description={copy.scenarioDetail.activity.settingsDescription}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            disabled={
+              busy || hasDirty || (Boolean(configManagement) && !settingsDirty)
+            }
+            title={
+              hasDirty
+                ? copy.scenarioDetail.activity.questionsUnsavedNotice
+                : undefined
+            }
+            loading={busyAction === 'settings'}
+            loadingLabel={copy.scenarioDetail.activity.saveSettingsAction}
+            onClick={() => void handleSaveSettings()}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            <span>{copy.scenarioDetail.activity.saveSettingsAction}</span>
+          </Button>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="act-settings-replay"
+            label={copy.scenarioDetail.activity.replayLimitFieldLabel}
+            error={
+              settingsErrors.replayLimit
+                ? copy.scenarioDetail.activity.replayLimitInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={settings.replayLimit}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    replayLimit: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-submissions"
+            label={copy.scenarioDetail.activity.maxAnswerSubmissionsFieldLabel}
+            error={
+              settingsErrors.maxAnswerSubmissions
+                ? copy.scenarioDetail.activity.submissionsInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={settings.maxAnswerSubmissions}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    maxAnswerSubmissions: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-duration"
+            label={copy.scenarioDetail.activity.maxAnswerDurationSecondsLabel}
+            error={
+              settingsErrors.maxAnswerDurationSeconds
+                ? copy.scenarioDetail.activity.durationInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={0.001}
+                step={0.1}
+                inputMode="decimal"
+                value={settings.maxAnswerDurationSeconds}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    maxAnswerDurationSeconds: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-show-text"
+            label={copy.scenarioDetail.activity.showQuestionTextFieldLabel}
+          >
+            {(fieldProps) => (
+              <Select
+                value={settings.showQuestionText}
+                onValueChange={(value: string) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    showQuestionText: value as QuestionTextSetting,
+                  }));
+                  setSettingsErrors({});
+                }}
+              >
+                <SelectTrigger
+                  id={fieldProps.id}
+                  aria-describedby={fieldProps['aria-describedby']}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="unconfigured">
+                      {
+                        copy.scenarioDetail.activity
+                          .showQuestionTextUnconfiguredOption
+                      }
+                    </SelectItem>
+                    <SelectItem value="true">
+                      {copy.scenarioDetail.activity.showQuestionTextTrueOption}
+                    </SelectItem>
+                    <SelectItem value="false">
+                      {copy.scenarioDetail.activity.showQuestionTextFalseOption}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        </div>
       </SectionCard>
 
       <ConfirmDialog

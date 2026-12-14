@@ -55,7 +55,6 @@ export async function POST(
 
   let audioFile: File | null = null;
   let booleanAnswer: boolean | null = null;
-  let clientDurationMs: number | null = null;
 
   if (isJson) {
     let payload: unknown;
@@ -91,13 +90,6 @@ export async function POST(
 
     const audioEntry = formData.get('audio');
     audioFile = audioEntry instanceof File ? audioEntry : null;
-    const durationEntry = formData.get('durationMs');
-    if (
-      typeof durationEntry === 'string' &&
-      /^[0-9]{1,7}$/.test(durationEntry)
-    ) {
-      clientDurationMs = Number(durationEntry);
-    }
   }
 
   const outcome = await submitActivityAnswer(getAuthDb(), {
@@ -108,7 +100,6 @@ export async function POST(
     idempotencyKey: request.headers.get('idempotency-key'),
     audioFile,
     booleanAnswer,
-    clientDurationMs,
     evidenceStore: getSharedEvidenceStore(),
   });
 

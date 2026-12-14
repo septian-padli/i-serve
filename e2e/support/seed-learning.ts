@@ -82,6 +82,35 @@ const E2E_UNITS: readonly SeedUnitSpec[] = [
       brief: 'Recommend daily specials and address guest dietary questions.',
     },
   },
+  {
+    slug: 'catch-the-point',
+    title: 'Catch the Point Lab',
+    summary:
+      'Synthetic categorized question bank for Catch the Point browser verification.',
+    objectives: [
+      {
+        key: 'answer-categories',
+        text: 'Answer True/False, short answer, completion, and case study prompts.',
+      },
+    ],
+    materialText:
+      'Synthetic categorized Catch the Point reference material for E2E verification.',
+    scenario: {
+      slug: 'categorized-activity',
+      title: 'Categorized Activity Lab',
+      summary:
+        'A synthetic hospitality scenario used to verify categorized Catch the Point delivery.',
+      objectives: [
+        {
+          key: 'complete-five',
+          text: 'Complete five categorized questions with spoken and boolean responses.',
+        },
+      ],
+      setting: 'Synthetic hotel service desk',
+      studentRole: 'Guest Relations Agent',
+      brief: 'Handle guest requests using clear spoken English responses.',
+    },
+  },
 ];
 
 /**

@@ -265,6 +265,8 @@ describe('B04 Catch the Point student UI', () => {
         locale: locale as UiLocale,
         isBusy: false,
         isRecording: false,
+        isStartingRecording: false,
+        allowResubmit: false,
         audioUrl: null,
         previewUrl: null,
         selectedBoolean: null as boolean | null,
@@ -315,6 +317,8 @@ describe('B04 Catch the Point student UI', () => {
         locale="en"
         isBusy={false}
         isRecording={false}
+        isStartingRecording={false}
+        allowResubmit={false}
         audioUrl={null}
         previewUrl={null}
         selectedBoolean={false}
@@ -354,6 +358,8 @@ describe('B04 Catch the Point student UI', () => {
         locale="en"
         isBusy={false}
         isRecording={false}
+        isStartingRecording={false}
+        allowResubmit={false}
         audioUrl={null}
         previewUrl={null}
         selectedBoolean={slot.acceptedValue}
@@ -394,6 +400,10 @@ describe('B04 Catch the Point student UI', () => {
       'emptyRecordingBody',
       'uploadErrorBody',
       'resumeNoticeTitle',
+      'recoveryErrorTitle',
+      'recoveryRetryAction',
+      'staleSessionBody',
+      'retryNotAllowedBody',
     ] as const;
     for (const key of textKeys) {
       expect(en[key].length).toBeGreaterThan(0);
@@ -413,11 +423,14 @@ describe('B04 Catch the Point student UI', () => {
     expect(source).toContain('m04Client.getActivitySession');
     expect(source).toContain('m04Client.submitBooleanAnswer');
     expect(source).toContain('m04Client.submitAnswer');
+    expect(source).toContain('m04Client.lookupAnswer');
+    expect(source).toContain('m04Client.listOwnHistory');
     expect(source).toContain('new BrowserAudioRecorder()');
     expect(source).toContain('recorder.lastDurationMs');
     expect(source).toContain('CONVERSATION_PREREQUISITE_REQUIRED');
-    expect(source).toContain('writeStoredSlug(storageKey, null)');
+    expect(source).toContain('writeStoredValue(storageKey, null)');
     expect(source).toContain('RESUMABLE_INTERACTION_STATUSES');
+    expect(source).toContain('makeIdempotencyKey');
     expect(source).not.toContain('createSyntheticWavBlob');
     expect(source).not.toContain('Simulate spoken answer');
   });

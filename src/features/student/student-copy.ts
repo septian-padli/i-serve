@@ -242,6 +242,12 @@ export interface StudentUiCopy {
     duplicateSubmitBody: string;
     resumeNoticeTitle: string;
     resumeNoticeBody: string;
+    recoveryCheckingLabel: string;
+    recoveryErrorTitle: string;
+    recoveryErrorBody: string;
+    recoveryRetryAction: string;
+    staleSessionBody: string;
+    retryNotAllowedBody: string;
   };
   vocab: {
     title: string;
@@ -741,6 +747,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       resumeNoticeTitle: 'Session resumed',
       resumeNoticeBody:
         'Your existing practice session was restored. Continue from the current question.',
+      recoveryCheckingLabel: 'Checking for an existing activity attempt...',
+      recoveryErrorTitle: 'Unable to restore your session',
+      recoveryErrorBody:
+        'An existing attempt could not be checked because of a network problem. Your session reference was kept. Retry before starting a new attempt.',
+      recoveryRetryAction: 'Retry recovery',
+      staleSessionBody:
+        'Session state changed. Latest progress was loaded; review it before submitting again.',
+      retryNotAllowedBody:
+        'Maximum answer submissions reached for this question.',
     },
     vocab: {
       title: 'Vocab Focus',
@@ -1280,6 +1295,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       resumeNoticeTitle: 'Sesi dilanjutkan',
       resumeNoticeBody:
         'Sesi latihan Anda dipulihkan. Lanjutkan dari soal saat ini.',
+      recoveryCheckingLabel: 'Memeriksa sesi Activity yang masih berjalan...',
+      recoveryErrorTitle: 'Sesi tidak dapat dipulihkan',
+      recoveryErrorBody:
+        'Sesi yang ada tidak dapat diperiksa karena masalah jaringan. Referensi sesi Anda tetap disimpan. Coba lagi sebelum memulai percobaan baru.',
+      recoveryRetryAction: 'Coba pulihkan lagi',
+      staleSessionBody:
+        'Status sesi berubah. Progres terbaru sudah dimuat; tinjau sebelum mengirim lagi.',
+      retryNotAllowedBody:
+        'Batas pengiriman jawaban untuk soal ini sudah tercapai.',
     },
     vocab: {
       title: 'Vocab Focus',

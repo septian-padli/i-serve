@@ -41,6 +41,20 @@ These are development decisions authorized for the MVP, not researcher approval.
 9. **Student UI.** Modal-aware slot panel, True/False buttons, microphone recording/preview/submission, prerequisite explanation with Conversation navigation, resume of accepted choices, bilingual copy.
 10. **Verification.** Contract scripts, typecheck, lint, focused database/API/worker/Student tests, build, and an end-to-end synthetic flow with isolated test data.
 
+## 3.1 Final remediation pass (2026-12-15)
+
+| ID | Correction |
+| --- | --- |
+| R01 | Lecturer Activity Settings become an editable form (nullable controls, duration seconds → milliseconds) saved through the versioned configuration API with ETag/stale handling and conflicting Question Bank mutation guards. |
+| R02 | Selection validates the complete five-question package in a read-only planning pass before persisting cycles; write failures throw so the creation transaction rolls back all related rows. |
+| R03 | Browser recordings convert to PCM WAV; the server strictly validates WAV structure and enforces/records server-measured duration, ignoring client-reported duration. |
+| R04 | Session creation and answer submissions keep stable idempotency keys across retries, reconcile through lookup/session detail, and reject conflicting same-key payloads. |
+| R05 | Recording lifecycle guards/cleanup, pinned-duration auto-stop, preview/Record Again and authorized playback retry were verified in Chromium E2E with fake media devices. |
+| R06 | Activity resume uses the authorized own-history endpoint as source of truth with a session-scoped cache fallback; temporary network failures preserve recovery identity. |
+| R07 | Regression tests, browser verification, `ADR-072` and the updated post-execution record cover R01–R07. |
+
+No schema, migration, OpenAPI shape or academic-policy change was introduced by the remediation pass.
+
 ## 4. Scope boundaries
 
 Not implemented: real Gemini TTS, B02 storage hardening, adaptive/AI-generated questions, transcript-based rewriting, final B06 scoring, CEFR formula changes, Azure integration, Vocab Focus flow, dashboards, research export, real-participant UAT, deployment.

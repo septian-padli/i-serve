@@ -298,12 +298,22 @@ export interface LecturerCopy {
       approveAllConfirmTitle: string;
       approveAllConfirmDescription: string;
       loadingAudioStatus: string;
-      unresolvedPolicyTitle: string;
-      replayLimitLabel: string;
-      showQuestionTextLabel: string;
-      maxAnswerDurationLabel: string;
-      maxSubmissionsLabel: string;
-      policyUnresolvedValue: string;
+      settingsTitle: string;
+      settingsDescription: string;
+      saveSettingsAction: string;
+      replayLimitFieldLabel: string;
+      showQuestionTextFieldLabel: string;
+      maxAnswerDurationSecondsLabel: string;
+      maxAnswerSubmissionsFieldLabel: string;
+      showQuestionTextUnconfiguredOption: string;
+      showQuestionTextTrueOption: string;
+      showQuestionTextFalseOption: string;
+      replayLimitInvalid: string;
+      durationInvalid: string;
+      submissionsInvalid: string;
+      settingsStaleConflict: string;
+      settingsUnsavedNotice: string;
+      questionsUnsavedNotice: string;
     };
     vocab: {
       title: string;
@@ -920,12 +930,27 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         approveAllConfirmDescription:
           'This will approve all generated question audio awaiting review in this Question Bank. Confirm that you have reviewed the audio and consider it suitable for publication.',
         loadingAudioStatus: 'Loading audio status',
-        unresolvedPolicyTitle: 'Activity interaction policies (O-05)',
-        replayLimitLabel: 'Question replay limit',
-        showQuestionTextLabel: 'Question text visibility',
-        maxAnswerDurationLabel: 'Maximum answer duration',
-        maxSubmissionsLabel: 'Re-recording allowance',
-        policyUnresolvedValue: 'Unresolved (null, O-05)',
+        settingsTitle: 'Activity settings',
+        settingsDescription:
+          'Configure replay, question text visibility, answer duration, and re-recording limits. Leave a field empty to keep it unconfigured (null); saving creates or updates a draft without publishing.',
+        saveSettingsAction: 'Save Settings',
+        replayLimitFieldLabel: 'Audio replay limit',
+        showQuestionTextFieldLabel: 'Show question text',
+        maxAnswerDurationSecondsLabel: 'Maximum answer duration (seconds)',
+        maxAnswerSubmissionsFieldLabel: 'Maximum answer submissions',
+        showQuestionTextUnconfiguredOption: 'Unconfigured (null)',
+        showQuestionTextTrueOption: 'Show question text',
+        showQuestionTextFalseOption: 'Hide question text',
+        replayLimitInvalid: 'Enter a non-negative whole number or leave empty.',
+        durationInvalid:
+          'Enter a positive duration in seconds with up to three decimal places or leave empty.',
+        submissionsInvalid: 'Enter a positive whole number or leave empty.',
+        settingsStaleConflict:
+          'Activity configuration changed on the server. Latest configuration refreshed; review your edits and save again.',
+        settingsUnsavedNotice:
+          'Save or discard Activity settings before changing Question Bank content.',
+        questionsUnsavedNotice:
+          'Save or discard Question Bank edits before changing Activity settings.',
       },
       vocab: {
         title: 'Vocab Focus reference pool',
@@ -1577,12 +1602,28 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         approveAllConfirmDescription:
           'Tindakan ini menyetujui semua audio soal hasil pembuatan yang menunggu tinjauan di Bank Soal ini. Pastikan Anda sudah meninjau audio dan menilainya layak untuk diterbitkan.',
         loadingAudioStatus: 'Memuat status audio',
-        unresolvedPolicyTitle: 'Kebijakan interaksi Activity (O-05)',
-        replayLimitLabel: 'Batas putar ulang soal',
-        showQuestionTextLabel: 'Visibilitas teks soal',
-        maxAnswerDurationLabel: 'Durasi maksimal jawaban',
-        maxSubmissionsLabel: 'Izin rekam ulang',
-        policyUnresolvedValue: 'Belum ditetapkan (null, O-05)',
+        settingsTitle: 'Pengaturan Activity',
+        settingsDescription:
+          'Atur batas putar ulang, visibilitas teks soal, durasi jawaban, dan izin kirim ulang. Kosongkan kolom untuk membiarkannya belum ditetapkan (null); menyimpan membuat atau memperbarui draf tanpa menerbitkan.',
+        saveSettingsAction: 'Simpan Pengaturan',
+        replayLimitFieldLabel: 'Batas putar ulang audio',
+        showQuestionTextFieldLabel: 'Tampilkan teks soal',
+        maxAnswerDurationSecondsLabel: 'Durasi maksimal jawaban (detik)',
+        maxAnswerSubmissionsFieldLabel: 'Batas pengiriman jawaban',
+        showQuestionTextUnconfiguredOption: 'Belum ditetapkan (null)',
+        showQuestionTextTrueOption: 'Tampilkan teks soal',
+        showQuestionTextFalseOption: 'Sembunyikan teks soal',
+        replayLimitInvalid:
+          'Masukkan bilangan bulat tidak negatif atau kosongkan.',
+        durationInvalid:
+          'Masukkan durasi positif dalam detik dengan maksimal tiga angka desimal atau kosongkan.',
+        submissionsInvalid: 'Masukkan bilangan bulat positif atau kosongkan.',
+        settingsStaleConflict:
+          'Konfigurasi Activity berubah di server. Konfigurasi terbaru sudah dimuat ulang; tinjau perubahan Anda lalu simpan lagi.',
+        settingsUnsavedNotice:
+          'Simpan atau buang pengaturan Activity sebelum mengubah isi Bank Soal.',
+        questionsUnsavedNotice:
+          'Simpan atau buang perubahan Bank Soal sebelum mengubah pengaturan Activity.',
       },
       vocab: {
         title: 'Kumpulan referensi Vocab Focus',

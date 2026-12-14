@@ -84,7 +84,31 @@ async function signUpStudent(email: string, name: string) {
 }
 
 function makeAudioFile(size = 640, type = 'audio/wav') {
-  return new File([new Uint8Array(size).fill(42)], 'answer.wav', { type });
+  const sampleRate = 16_000;
+  const frames = Math.max(1, Math.floor((Math.max(size, 46) - 44) / 2));
+  const dataSize = frames * 2;
+  const bytes = new Uint8Array(44 + dataSize);
+  const view = new DataView(bytes.buffer);
+  const write = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) {
+      view.setUint8(offset + i, text.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  bytes.fill(42, 44);
+  return new File([bytes.buffer as ArrayBuffer], 'answer.wav', { type });
 }
 
 beforeAll(async () => {

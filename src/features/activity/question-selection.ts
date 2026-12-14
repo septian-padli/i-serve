@@ -36,6 +36,22 @@ export type RandomIndex = (maxExclusive: number) => number;
 
 const defaultRandom: RandomIndex = (maxExclusive) => randomInt(0, maxExclusive);
 
+interface ActiveCycle {
+  id: string;
+  cycleNo: number;
+}
+
+interface CategorySelectionPlan {
+  questionType: QuestionType;
+  activeCycle: ActiveCycle | null;
+  renewal: boolean;
+  /** Keys consumed from the open cycle (or the new cycle 1 when none exists). */
+  currentCycleKeys: string[];
+  /** Keys written into the renewed cycle when the open cycle is exhausted. */
+  renewalCycleKeys: string[];
+  picked: QuestionPoolRow[];
+}
+
 function shuffle<T>(items: readonly T[], random: RandomIndex): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -60,10 +76,10 @@ function candidatesByKey(
   return [...byKey.values()];
 }
 
-async function loadOrCreateActiveCycle(
+async function loadActiveCycle(
   tx: Tx,
   scope: { studentId: string; scenarioId: string; questionType: QuestionType },
-) {
+): Promise<ActiveCycle | null> {
   const [active] = await tx
     .select({
       id: activitySelectionCycles.id,
@@ -80,15 +96,7 @@ async function loadOrCreateActiveCycle(
     .orderBy(desc(activitySelectionCycles.cycleNo))
     .limit(1)
     .for('update');
-  if (active) return active;
-  const [created] = await tx
-    .insert(activitySelectionCycles)
-    .values({ ...scope, cycleNo: 1 })
-    .returning({
-      id: activitySelectionCycles.id,
-      cycleNo: activitySelectionCycles.cycleNo,
-    });
-  return created;
+  return active ?? null;
 }
 
 async function loadUsedKeys(tx: Tx, cycleId: string): Promise<Set<string>> {
@@ -122,26 +130,24 @@ function insufficientCategoryFailure(
 }
 
 /**
- * Selects one compliant five-question package for a categorized bank.
- *
- * Per category: consume unused pool questions first, then start a fresh cycle
- * for that category only and fill the remaining slots from the renewed pool.
- * Usage is keyed by the version-independent `questionKey`, scoped to the
- * Student and logical Scenario, and persisted in the same transaction as the
- * session slots. A failed transaction consumes nothing.
+ * Read-only planning pass: validates every category, loads cycle history and
+ * computes the complete five-slot package before any write happens.
  */
-export async function selectCategorizedQuestionPackage(
+async function planCategorizedQuestionPackage(
   tx: Tx,
   params: {
     studentId: string;
     scenarioId: string;
     pool: QuestionPoolRow[];
-    random?: RandomIndex;
+    random: RandomIndex;
   },
-): Promise<SelectQuestionPackageResult> {
-  const random = params.random ?? defaultRandom;
+): Promise<
+  | { ok: true; slots: SelectedQuestionSlot[]; plans: CategorySelectionPlan[] }
+  | { ok: false; failure: DomainFailure }
+> {
   const selectedKeys = new Set<string>();
   const slots: SelectedQuestionSlot[] = [];
+  const plans: CategorySelectionPlan[] = [];
 
   for (const questionType of CATEGORY_ORDER) {
     const requiredCount = QUESTION_CATEGORY_QUORUM[questionType];
@@ -156,68 +162,30 @@ export async function selectCategorizedQuestionPackage(
       );
     }
 
-    const active = await loadOrCreateActiveCycle(tx, {
+    const activeCycle = await loadActiveCycle(tx, {
       studentId: params.studentId,
       scenarioId: params.scenarioId,
       questionType,
     });
-    const used = await loadUsedKeys(tx, active.id);
+    const used = activeCycle
+      ? await loadUsedKeys(tx, activeCycle.id)
+      : new Set<string>();
     const unused = shuffle(
       candidates.filter((row) => !used.has(row.questionKey)),
-      random,
+      params.random,
     );
     const picked = unused.slice(0, requiredCount);
-
-    if (picked.length > 0) {
-      // Keys taken from the still-open cycle were unused, so they join that
-      // cycle's history before any renewal starts.
-      await tx
-        .insert(activitySelectionCycleQuestions)
-        .values(
-          picked.map((row) => ({
-            cycleId: active.id,
-            questionKey: row.questionKey,
-          })),
+    const renewal = picked.length < requiredCount;
+    const remainingPool = candidates.filter(
+      (row) => !picked.some((chosen) => chosen.questionKey === row.questionKey),
+    );
+    const renewalPicks = renewal
+      ? shuffle(remainingPool, params.random).slice(
+          0,
+          requiredCount - picked.length,
         )
-        .onConflictDoNothing();
-    }
-
-    if (picked.length < requiredCount) {
-      const remainingPool = candidates.filter(
-        (row) =>
-          !picked.some((chosen) => chosen.questionKey === row.questionKey),
-      );
-      const [nextCycle] = await tx
-        .insert(activitySelectionCycles)
-        .values({
-          studentId: params.studentId,
-          scenarioId: params.scenarioId,
-          questionType,
-          cycleNo: active.cycleNo + 1,
-        })
-        .returning({
-          id: activitySelectionCycles.id,
-          cycleNo: activitySelectionCycles.cycleNo,
-        });
-      const refill = shuffle(remainingPool, random).slice(
-        0,
-        requiredCount - picked.length,
-      );
-      if (refill.length > 0) {
-        await tx
-          .insert(activitySelectionCycleQuestions)
-          .values(
-            refill.map((row) => ({
-              cycleId: nextCycle.id,
-              questionKey: row.questionKey,
-            })),
-          )
-          .onConflictDoNothing();
-      }
-      picked.push(...refill);
-    }
-
-    if (picked.length !== requiredCount) {
+      : [];
+    if (picked.length + renewalPicks.length !== requiredCount) {
       return {
         ok: false,
         failure: {
@@ -228,7 +196,16 @@ export async function selectCategorizedQuestionPackage(
       };
     }
 
-    for (const row of picked) {
+    const fullPicked = [...picked, ...renewalPicks];
+    plans.push({
+      questionType,
+      activeCycle,
+      renewal,
+      currentCycleKeys: picked.map((row) => row.questionKey),
+      renewalCycleKeys: renewalPicks.map((row) => row.questionKey),
+      picked: fullPicked,
+    });
+    for (const row of fullPicked) {
       selectedKeys.add(row.questionKey);
       slots.push({
         position: slots.length + 1,
@@ -239,5 +216,102 @@ export async function selectCategorizedQuestionPackage(
     }
   }
 
-  return { ok: true, slots };
+  return { ok: true, slots, plans };
+}
+
+async function createCycle(
+  tx: Tx,
+  scope: {
+    studentId: string;
+    scenarioId: string;
+    questionType: QuestionType;
+    cycleNo: number;
+  },
+): Promise<ActiveCycle> {
+  const [created] = await tx
+    .insert(activitySelectionCycles)
+    .values(scope)
+    .returning({
+      id: activitySelectionCycles.id,
+      cycleNo: activitySelectionCycles.cycleNo,
+    });
+  return created;
+}
+
+async function recordCycleKeys(
+  tx: Tx,
+  cycleId: string,
+  keys: string[],
+): Promise<void> {
+  if (keys.length === 0) return;
+  await tx
+    .insert(activitySelectionCycleQuestions)
+    .values(keys.map((questionKey) => ({ cycleId, questionKey })))
+    .onConflictDoNothing();
+}
+
+/**
+ * Persists a fully validated selection plan. Any database error thrown here is
+ * intentionally propagated so the caller's transaction rolls back all writes.
+ */
+async function applySelectionPlan(
+  tx: Tx,
+  scope: { studentId: string; scenarioId: string },
+  plans: CategorySelectionPlan[],
+): Promise<void> {
+  for (const plan of plans) {
+    let currentCycle = plan.activeCycle;
+    if (currentCycle === null) {
+      currentCycle = await createCycle(tx, {
+        ...scope,
+        questionType: plan.questionType,
+        cycleNo: 1,
+      });
+    }
+    await recordCycleKeys(tx, currentCycle.id, plan.currentCycleKeys);
+    if (plan.renewal) {
+      const nextCycle = await createCycle(tx, {
+        ...scope,
+        questionType: plan.questionType,
+        cycleNo: currentCycle.cycleNo + 1,
+      });
+      await recordCycleKeys(tx, nextCycle.id, plan.renewalCycleKeys);
+    }
+  }
+}
+
+/**
+ * Selects one compliant five-question package for a categorized bank.
+ *
+ * Per category: consume unused pool questions first, then start a fresh cycle
+ * for that category only and fill the remaining slots from the renewed pool.
+ * Usage is keyed by the version-independent `questionKey`, scoped to the
+ * Student and logical Scenario, and persisted in the same transaction as the
+ * session slots. Every category is validated before the first write; any
+ * write failure throws so the caller's transaction rolls back completely.
+ */
+export async function selectCategorizedQuestionPackage(
+  tx: Tx,
+  params: {
+    studentId: string;
+    scenarioId: string;
+    pool: QuestionPoolRow[];
+    random?: RandomIndex;
+  },
+): Promise<SelectQuestionPackageResult> {
+  const random = params.random ?? defaultRandom;
+  const planned = await planCategorizedQuestionPackage(tx, {
+    studentId: params.studentId,
+    scenarioId: params.scenarioId,
+    pool: params.pool,
+    random,
+  });
+  if (!planned.ok) return planned;
+
+  await applySelectionPlan(
+    tx,
+    { studentId: params.studentId, scenarioId: params.scenarioId },
+    planned.plans,
+  );
+  return { ok: true, slots: planned.slots };
 }

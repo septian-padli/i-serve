@@ -19,6 +19,8 @@ export interface ActivityQuestionPanelProps {
   locale: UiLocale;
   isBusy: boolean;
   isRecording: boolean;
+  isStartingRecording: boolean;
+  allowResubmit: boolean;
   audioUrl: string | null;
   previewUrl: string | null;
   selectedBoolean: boolean | null;
@@ -43,6 +45,8 @@ export function ActivityQuestionPanel({
   locale,
   isBusy,
   isRecording,
+  isStartingRecording,
+  allowResubmit,
   audioUrl,
   previewUrl,
   selectedBoolean,
@@ -66,6 +70,8 @@ export function ActivityQuestionPanel({
     ? activity.questionCategoryLabels[slot.questionType]
     : activity.unclassifiedCategoryLabel;
   const showQuestionText = slot.questionText !== null;
+  const canEditAnswer = !accepted || allowResubmit;
+  const controlsBusy = isBusy || isStartingRecording;
 
   return (
     <SectionCard
@@ -86,7 +92,7 @@ export function ActivityQuestionPanel({
           <Button
             type="button"
             variant="outline"
-            disabled={isBusy || isRecording}
+            disabled={controlsBusy || isRecording}
             className="w-full sm:w-auto"
             onClick={onPlayAudio}
           >
@@ -101,7 +107,12 @@ export function ActivityQuestionPanel({
           {isBoolean ? (
             <Button
               type="button"
-              disabled={isBusy || accepted || selectedBoolean === null}
+              disabled={
+                controlsBusy ||
+                !canEditAnswer ||
+                selectedBoolean === null ||
+                (accepted && selectedBoolean === slot.acceptedValue)
+              }
               className="w-full sm:w-auto"
               onClick={onSubmitBoolean}
             >
@@ -114,18 +125,29 @@ export function ActivityQuestionPanel({
                 <Button
                   type="button"
                   variant="destructive"
-                  disabled={isBusy}
+                  disabled={controlsBusy}
                   className="w-full sm:w-auto"
                   onClick={onStopRecording}
                 >
                   <Square className="size-4" aria-hidden="true" />
                   <span>{activity.stopRecordingAction}</span>
                 </Button>
+              ) : previewUrl !== null || accepted ? (
+                <Button
+                  type="button"
+                  variant={previewUrl !== null ? 'secondary' : 'outline'}
+                  disabled={controlsBusy || !canEditAnswer}
+                  className="w-full sm:w-auto"
+                  onClick={onRecordAgain}
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                  <span>{activity.recordAgainAction}</span>
+                </Button>
               ) : (
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isBusy || accepted || previewUrl !== null}
+                  disabled={controlsBusy || !canEditAnswer}
                   className="w-full sm:w-auto"
                   onClick={onStartRecording}
                 >
@@ -134,23 +156,13 @@ export function ActivityQuestionPanel({
                 </Button>
               )}
 
-              {previewUrl !== null && !isRecording ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={isBusy || accepted}
-                  className="w-full sm:w-auto"
-                  onClick={onRecordAgain}
-                >
-                  <Mic className="size-4" aria-hidden="true" />
-                  <span>{activity.recordAgainAction}</span>
-                </Button>
-              ) : null}
-
               <Button
                 type="button"
                 disabled={
-                  isBusy || isRecording || accepted || previewUrl === null
+                  controlsBusy ||
+                  isRecording ||
+                  !canEditAnswer ||
+                  previewUrl === null
                 }
                 className="w-full sm:w-auto"
                 onClick={onSubmitAudio}
@@ -200,7 +212,7 @@ export function ActivityQuestionPanel({
 
         {isBoolean ? (
           <fieldset
-            disabled={isBusy || accepted}
+            disabled={controlsBusy || !canEditAnswer}
             className={cn(cardVariants({ variant: 'subtle' }), 'p-4')}
           >
             <legend className="px-1 text-sm font-semibold text-foreground">
@@ -213,7 +225,7 @@ export function ActivityQuestionPanel({
                   type="button"
                   variant={selectedBoolean === value ? 'default' : 'outline'}
                   aria-pressed={selectedBoolean === value}
-                  disabled={isBusy || accepted}
+                  disabled={controlsBusy || !canEditAnswer}
                   onClick={() => onSelectBoolean(value)}
                 >
                   <span>

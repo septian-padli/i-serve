@@ -304,6 +304,117 @@ async function seedActivity(db: Db, target: PracticeSeedTarget): Promise<void> {
   await publishConfiguration(db, configuration.configurationId, version!.id);
 }
 
+async function ensureActivityConfigurationRow(
+  db: Db,
+  scenarioId: string,
+  activityType: ActivityType,
+): Promise<string> {
+  const existing = await db`
+    SELECT id
+      FROM app.activity_configurations
+     WHERE scenario_id = ${scenarioId}
+       AND activity_type = ${activityType}
+     LIMIT 1
+  `;
+  if (existing.length > 0) return existing[0]!.id as string;
+  const [created] = await db`
+    INSERT INTO app.activity_configurations (scenario_id, activity_type)
+    VALUES (${scenarioId}, ${activityType})
+    RETURNING id
+  `;
+  return created!.id as string;
+}
+
+async function seedCategorizedActivityDraft(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configurationId = await ensureActivityConfigurationRow(
+    db,
+    target.scenarioId,
+    'activity',
+  );
+  await db`
+    UPDATE app.activity_configurations
+       SET enabled = true
+     WHERE id = ${configurationId}
+  `;
+  const drafts = (await db`
+    SELECT id
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+       AND sealed_at IS NULL
+  `) as Array<{ id: string }>;
+  for (const draft of drafts) {
+    await db`
+      DELETE FROM app.activity_questions
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.spoken_activity_configurations
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.activity_configuration_versions
+       WHERE id = ${draft.id}
+    `;
+  }
+  const [latest] = (await db`
+    SELECT COALESCE(max(version_no), 0)::int AS version_no
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+  `) as Array<{ version_no: number }>;
+  const versionNo = (latest?.version_no ?? 0) + 1;
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'activity',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configurationId},
+      ${versionNo},
+      'activity',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+  const versionId = version!.id as string;
+  await db`
+    INSERT INTO app.spoken_activity_configurations
+      (configuration_version_id, replay_limit, show_question_text,
+       max_answer_submissions, max_answer_duration_ms, question_bank_mode)
+    VALUES (${versionId}, null, null, null, null, 'categorized')
+  `;
+  const categories = [
+    'true_false',
+    'true_false',
+    'short_answer',
+    'short_answer',
+    'sentence_completion',
+    'sentence_completion',
+    'case_study',
+    'case_study',
+  ] as const;
+  for (const [index, category] of categories.entries()) {
+    await db`
+      INSERT INTO app.activity_questions (
+        configuration_version_id, position, question_text, question_type,
+        source_key, eligible
+      )
+      VALUES (
+        ${versionId},
+        ${index + 1},
+        ${`[SYNTHETIC] E2E ${category} question ${index + 1}`},
+        ${category},
+        ${`E2E-B04-${versionNo}-${index + 1}`},
+        true
+      )
+    `;
+  }
+}
+
 async function seedVocabFocus(
   db: Db,
   target: PracticeSeedTarget,
@@ -379,5 +490,13 @@ export async function seedE2ePracticeConfigurations(
     target.scenarioSlug === 'menu-explanation'
   ) {
     await seedVocabFocus(db, target);
+  }
+
+  if (
+    target.unitSlug === 'catch-the-point' &&
+    target.scenarioSlug === 'categorized-activity'
+  ) {
+    await seedConversation(db, target);
+    await seedCategorizedActivityDraft(db, target);
   }
 }
