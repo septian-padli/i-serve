@@ -14,6 +14,9 @@
     "versions": {
       "$ref": "urn:iserve:contract:1:VersionPins"
     },
+    "limits": {
+      "$ref": "urn:iserve:contract:1:ActivityLimits"
+    },
     "progress": {
       "$ref": "urn:iserve:contract:1:ActivityProgress"
     }
@@ -22,6 +25,7 @@
     "activityType",
     "summary",
     "versions",
+    "limits",
     "progress"
   ]
 }

@@ -891,7 +891,7 @@ AI Activity subtype. **Ownership: application.**
 
 **Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
 
-**Cross-row / lifecycle rules:** Subtype matches activity. Exactly five distinct eligible questions per session, fixed system rule not editable count. At publication at least five eligible questions with reviewed playable audio. Recording/replay/re-record/timing remain O-05 and AI PoC.
+**Cross-row / lifecycle rules:** Subtype matches activity. A session always has exactly five distinct eligible questions: a `categorized` bank uses the fixed composition `true_false`, `short_answer`, `sentence_completion`, `case_study`, `case_study` and requires one completed same-Scenario Conversation, while a `legacy` bank keeps the unconstrained selector. At publication a categorized bank needs the documented inventory and per-category ready, reviewed audio; a legacy bank keeps the five-question reviewed-audio minimum. Recording/replay/re-record/timing remain O-05 and AI PoC.
 
 #### `vocab_configurations`
 
@@ -1005,6 +1005,7 @@ erDiagram
     activity_sessions {
         uuid session_id PK, FK
         uuid configuration_version_id FK
+        uuid prerequisite_conversation_session_id FK
         timestamptz selection_completed_at
     }
     activity_session_questions {
@@ -1023,11 +1024,27 @@ erDiagram
         text submission_key
         integer submission_no
         text status
+        text answer_type
+        boolean boolean_value
         timestamptz submitted_at
         timestamptz accepted_at
         bigint duration_ms
         text failure_code
         timestamptz updated_at
+    }
+    activity_selection_cycles {
+        uuid id PK
+        uuid student_id FK
+        uuid scenario_id FK
+        text question_type
+        integer cycle_no
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    activity_selection_cycle_questions {
+        uuid cycle_id PK, FK
+        uuid question_key PK
+        timestamptz created_at
     }
     vocab_sessions {
         uuid session_id PK, FK
@@ -1145,15 +1162,16 @@ AI Activity session subtype, binds exact bank version. **Ownership: application.
 | -------------------------- | --------------- | ---- | --------------------------------------------------------------------- | ------------------------------------------------ |
 | `session_id`               | `uuid`          | NN   | PK; FK practice_sessions.id / CASCADE                                 | Shared session identifier.                       |
 | `configuration_version_id` | `uuid`          | NN   | FK spoken_activity_configurations.configuration_version_id / RESTRICT | Referenced record.                               |
+| `prerequisite_conversation_session_id` | `uuid` | N | FK practice_sessions.id / RESTRICT | Qualifying completed AI Conversation; NULL for legacy banks. |
 | `selection_completed_at`   | `timestamptz`   | NN   | none                                                                  | Server-selected question set sealed at creation. |
 
 **Keys and constraints:** UQ(session_id,configuration_version_id); composite FK (session_id,configuration_version_id) → practice_sessions(id,activity_configuration_version_id), CASCADE/RESTRICT.
 
-**Row checks:** Global type, nullability and identifier rules apply; no extra row-specific CHECK.
+**Row checks:** Global type, nullability and identifier rules apply; no extra row-specific CHECK. The prerequisite reference is validated in the service: same Student, same logical Scenario and the same sealed Scenario version.
 
-**Indexes:** PK/UQ and FK left-prefix baseline; `activity_sessions_config_idx` on `configuration_version_id`; no other additional index required initially.
+**Indexes:** PK/UQ and FK left-prefix baseline; `activity_sessions_config_idx` on `configuration_version_id`; `activity_sessions_prerequisite_idx` on `prerequisite_conversation_session_id`.
 
-**Cross-row / lifecycle rules:** Subtype must match activity. Exactly five distinct eligible question rows selected randomly before activation; no per-session AI-generated question. Selection fixed thereafter. Progress derived from accepted answer slots, not a mutable duplicated counter.
+**Cross-row / lifecycle rules:** Subtype must match activity. For a `categorized` bank the backend selects one compliant package in the fixed order `true_false`, `short_answer`, `sentence_completion`, `case_study`, `case_study`, requiring a completed same-Scenario AI Conversation first; legacy banks keep the unconstrained five-question selector and need no prerequisite. No per-session AI-generated question. Selection fixed thereafter. Progress derived from accepted answer slots, not a mutable duplicated counter. The prerequisite is written once at creation and never rebound on resume.
 
 #### `activity_session_questions`
 
@@ -1189,6 +1207,8 @@ Answer submissions per selected slot; supports approved re-recording without dup
 | `submission_key`      | `text`          | NN   | none                                       | Idempotency key for one intended submission.               |
 | `submission_no`       | `integer`       | NN   | none                                       | Technical submission sequence within question.             |
 | `status`              | `text`          | NN   | pending                                    | pending, accepted, superseded, rejected, technical_failed. |
+| `answer_type`         | `text`          | NN   | `'audio'`                                  | audio (spoken evidence) or boolean (True/False choice).    |
+| `boolean_value`       | `boolean`       | N    | NULL                                       | Actual True/False choice; NULL for audio answers.          |
 | `submitted_at`        | `timestamptz`   | NN   | now()                                      | Server accepted submission envelope time.                  |
 | `accepted_at`         | `timestamptz`   | N    | NULL                                       | When valid response accepted for final assessment.         |
 | `duration_ms`         | `bigint`        | N    | NULL                                       | Observed audio duration; not academic fluency score.       |
@@ -1197,11 +1217,49 @@ Answer submissions per selected slot; supports approved re-recording without dup
 
 **Keys and constraints:** UQ(session_question_id,submission_key); UQ(session_question_id,submission_no); partial UQ(session_question_id) WHERE status = accepted.
 
-**Row checks:** submission_no >0; duration NULL or >=0; status allowed; accepted/superseded require accepted_at; pending/rejected/technical_failed require accepted_at NULL; accepted_at NULL or >= submitted_at; failure_code only for rejected/technical_failed.
+**Row checks:** submission_no >0; duration NULL or >=0; status allowed; accepted/superseded require accepted_at; pending/rejected/technical_failed require accepted_at NULL; accepted_at NULL or >= submitted_at; failure_code only for rejected/technical_failed; answer_type in `audio`/`boolean`; boolean_value present exactly when answer_type is `boolean`; duration only on audio answers.
 
 **Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
 
-**Cross-row / lifecycle rules:** Lock slot and session on submit/re-record; acceptance replaces prior accepted row only when approved re-recording permitted and before finalization. Technical failures do not silently consume academic limits. No permanent transcript or audio column. Before finished/assessment, all five slots each have one valid accepted answer; freeze chosen answers. Preserve authorized evidence per accepted answer; no partial academic final score. An accepted answer records a validated response, not a correct academic answer; a poor but usable response can be accepted and assessed.
+**Cross-row / lifecycle rules:** Lock slot and session on submit/re-record; acceptance replaces prior accepted row only when approved re-recording permitted and before finalization. Technical failures do not silently consume academic limits. No permanent transcript or audio column. Before finished/assessment, all five slots each have one valid accepted answer; freeze chosen answers. The pinned question category decides the modality: `true_false` accepts only a boolean JSON payload and never creates audio evidence; spoken categories accept only multipart audio. Preserve authorized evidence per audio answer; no partial academic final score. An accepted answer records a validated response, not a correct academic answer; a poor but usable response can be accepted and assessed. An accepted boolean answer carries no speech evidence, so the audio-only CEFR assessment is withheld (`scoreDetails.withheldReason = mixed_modality_pending_b06`) until B06 defines mixed-modality scoring.
+
+#### `activity_selection_cycles`
+
+Durable category randomization history. **Ownership: application.**
+
+| Column          | PostgreSQL type | Null | Default / key / reference              | Meaning                                        |
+| --------------- | --------------- | ---- | --------------------------------------- | ---------------------------------------------- |
+| `id`            | `uuid`          | NN   | PK; UUIDv7                             | Stable cycle identifier.                       |
+| `student_id`    | `uuid`          | NN   | FK user_profiles.id / RESTRICT         | Owning Student; history never shared.          |
+| `scenario_id`   | `uuid`          | NN   | FK scenarios.id / RESTRICT             | Logical Scenario scope.                        |
+| `question_type` | `text`          | NN   | none                                   | One of the four Catch the Point categories.    |
+| `cycle_no`      | `integer`       | NN   | 1                                      | Active cycle sequence for this scope.          |
+| `created_at`    | `timestamptz`   | NN   | now()                                  | Server creation time.                          |
+| `updated_at`    | `timestamptz`   | NN   | now()                                  | Server-maintained modification time.           |
+
+**Keys and constraints:** PK; UQ(student_id,scenario_id,question_type,cycle_no).
+
+**Row checks:** question_type in the documented categories; cycle_no > 0.
+
+**Indexes:** `activity_selection_cycles_lookup_idx` on (student_id,scenario_id,question_type).
+
+**Cross-row / lifecycle rules:** One cycle per Student, logical Scenario and category. Questions are consumed from the current eligible pool by stable `questionKey`; a cycle ends only for that category when its unused pool is exhausted, and the next attempt opens a new cycle for that category. Existing cycle rows are never rewritten when the content version changes: keys no longer in the pool cannot block exhaustion and newly eligible keys count as unused. Creation runs under a transaction advisory lock per Student and Scenario.
+
+#### `activity_selection_cycle_questions`
+
+Questions already assigned inside one durable cycle. **Ownership: application.**
+
+| Column         | PostgreSQL type | Null | Default / key / reference                     | Meaning                       |
+| -------------- | --------------- | ---- | --------------------------------------------- | ----------------------------- |
+| `cycle_id`     | `uuid`          | NN   | PK (part); FK activity_selection_cycles.id / CASCADE | Owning cycle.          |
+| `question_key` | `uuid`          | NN   | PK (part); UUIDv7 identity                    | Version-independent question identity. |
+| `created_at`   | `timestamptz`   | NN   | now()                                         | Assignment time.              |
+
+**Keys and constraints:** PK(cycle_id,question_key).
+
+**Row checks:** question_key is UUIDv7.
+
+**Cross-row / lifecycle rules:** Written in the same transaction as the selected session slots; a failed or replayed creation consumes nothing. Version-owned question row IDs are never used as history identity.
 
 #### `vocab_sessions`
 
@@ -2273,7 +2331,7 @@ Student email verification (`ADR-054`) adds no table, column or migration. It re
 
 Use selected Bun runtime and Drizzle Bun SQL integration. Verify pinned stable/compatible versions, UUIDv7 generator, transaction rollback, savepoints if needed, numeric precision/BigInt and timestamp encoding, `jsonb` shape round trips (no double encoding), partial unique indexes, composite FKs, deferrable constraint triggers and connection pooling. PostgreSQL 18 supports native uuidv7 but release remains OPEN. Application UUIDv7 generation is an alternative if release lacks native function; no silent v4 fallback. All runtime processes (Next, realtime, worker) have bounded pools; total connections plus queue/migration/admin reserve must fit DB capacity, exact budget based on PoC. No automatic Node switch on compatibility failure; report to team.
 
-Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. Six reviewed migrations cover the 45 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. `drizzle/0007_flaky_stone_men.sql` and `drizzle/0008_silky_caretaker.sql` add the invitation delivery/continuation/idempotency columns, checks, unique constraints and single-pending partial unique index described in §4, including the backfill of existing usable pending rows; fresh replay and constraint checks for these migrations remain part of the database gate. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
+Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. The reviewed migration chain covers the 47 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. `drizzle/0007_flaky_stone_men.sql` and `drizzle/0008_silky_caretaker.sql` add the invitation delivery/continuation/idempotency columns, checks, unique constraints and single-pending partial unique index described in §4, including the backfill of existing usable pending rows; fresh replay and constraint checks for these migrations remain part of the database gate. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
 
 ### 10.3 pg-boss
 

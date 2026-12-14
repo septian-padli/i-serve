@@ -25,6 +25,10 @@ export async function createPublishedActivityFixture(
     replayLimit?: number | null;
     showQuestionText?: boolean | null;
     maxAnswerSubmissions?: number | null;
+    maxAnswerDurationMs?: number | null;
+    /** Optional per-position academic category; omit for a legacy bank. */
+    questionTypes?: ReadonlyArray<string | null>;
+    questionBankMode?: 'legacy' | 'categorized';
     lecturerProfileId: string;
   },
 ): Promise<SealedActivityFixture> {
@@ -32,6 +36,8 @@ export async function createPublishedActivityFixture(
   const replayLimit = options.replayLimit ?? null;
   const showQuestionText = options.showQuestionText ?? false;
   const maxAnswerSubmissions = options.maxAnswerSubmissions ?? null;
+  const maxAnswerDurationMs = options.maxAnswerDurationMs ?? null;
+  const questionBankMode = options.questionBankMode ?? 'legacy';
   const suffix = randomSuffix();
 
   const unitSlug = `synthetic-act-unit-${suffix}`;
@@ -133,9 +139,13 @@ export async function createPublishedActivityFixture(
 
   await sql`
     INSERT INTO app.spoken_activity_configurations (
-      configuration_version_id, replay_limit, show_question_text, max_answer_submissions
+      configuration_version_id, replay_limit, show_question_text,
+      max_answer_submissions, max_answer_duration_ms, question_bank_mode
     )
-    VALUES (${configVersion.id}, ${replayLimit}, ${showQuestionText}, ${maxAnswerSubmissions})
+    VALUES (
+      ${configVersion.id}, ${replayLimit}, ${showQuestionText},
+      ${maxAnswerSubmissions}, ${maxAnswerDurationMs}, ${questionBankMode}
+    )
   `;
 
   const storage = getAssetStorage();
@@ -195,12 +205,15 @@ export async function createPublishedActivityFixture(
 
     const [insertedQ] = await sql`
       INSERT INTO app.activity_questions (
-        configuration_version_id, position, question_text, audio_asset_id, eligible
+        configuration_version_id, position, question_text, question_type,
+        source_key, audio_asset_id, eligible
       )
       VALUES (
         ${configVersion.id},
         ${i},
         ${`[SYNTHETIC] Question ${i}: How may I assist your table?`},
+        ${options.questionTypes?.[i - 1] ?? null},
+        ${`ACT-${suffix}-${i}`},
         ${asset.id},
         true
       )

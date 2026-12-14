@@ -115,8 +115,9 @@ async function createPublishedCategorizedBank(
     RETURNING id
   `;
   await sql`
-    INSERT INTO app.spoken_activity_configurations (configuration_version_id)
-    VALUES (${version.id})
+    INSERT INTO app.spoken_activity_configurations
+      (configuration_version_id, question_bank_mode)
+    VALUES (${version.id}, 'categorized')
   `;
   const types = [
     'true_false',
@@ -668,7 +669,7 @@ describe('question academic metadata', () => {
       (issue) => issue.code,
     );
     expect(legacyCodes).toContain('INSUFFICIENT_QUESTIONS');
-    expect(legacyCodes).not.toContain('CATEGORY_SELECTION_PENDING');
+    expect(legacyCodes).not.toContain('INSUFFICIENT_CATEGORY_AUDIO');
     expect(legacyReadiness.readiness.activities[0]?.questionBankMode).toBe(
       'legacy',
     );
@@ -726,7 +727,7 @@ describe('question academic metadata', () => {
       'categorized',
     );
     expect(upgraded.readiness.issues.map((issue) => issue.code)).toContain(
-      'CATEGORY_SELECTION_PENDING',
+      'INSUFFICIENT_CATEGORY_AUDIO',
     );
 
     // Deleting every question cannot downgrade the durable classification.
@@ -750,7 +751,7 @@ describe('question academic metadata', () => {
       'categorized',
     );
     expect(afterDelete.readiness.issues.map((issue) => issue.code)).toContain(
-      'CATEGORY_SELECTION_PENDING',
+      'INSUFFICIENT_CATEGORY_AUDIO',
     );
 
     const bank = await createDraftBank('b03-ready-unit', 'b03-ready');
@@ -781,7 +782,7 @@ describe('question academic metadata', () => {
     expect(complete.ok).toBe(true);
     if (!complete.ok) return;
     const completeCodes = complete.readiness.issues.map((issue) => issue.code);
-    expect(completeCodes).toContain('CATEGORY_SELECTION_PENDING');
+    expect(completeCodes).toContain('INSUFFICIENT_CATEGORY_AUDIO');
     expect(completeCodes).not.toContain('INSUFFICIENT_QUESTION_CATEGORIES');
     expect(completeCodes).not.toContain('UNCLASSIFIED_QUESTIONS');
 
@@ -797,7 +798,7 @@ describe('question academic metadata', () => {
     expect(publishRes.failure.code).toBe('READINESS_FAILED');
     expect(
       publishRes.failure.issues?.map((issue) => issue.code) ?? [],
-    ).toContain('CATEGORY_SELECTION_PENDING');
+    ).toContain('INSUFFICIENT_CATEGORY_AUDIO');
 
     const page = await listQuestions(
       client.db,
@@ -948,6 +949,69 @@ describe('question academic metadata', () => {
     );
     const codes = readiness.readiness.issues.map((issue) => issue.code);
     expect(codes).toContain('UNCLASSIFIED_QUESTIONS');
-    expect(codes).toContain('CATEGORY_SELECTION_PENDING');
+    expect(codes).toContain('INSUFFICIENT_CATEGORY_AUDIO');
+  });
+  test('configuration update draft fork inherits the categorized bank mode', async () => {
+    const published = await createPublishedCategorizedBank(
+      'b03-putfork-unit',
+      'b03-putfork',
+    );
+    const before = await getActivityConfig(
+      client.db,
+      'b03-putfork-unit',
+      'b03-putfork',
+      'activity',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+
+    const forked = await putActivityConfig(
+      client.db,
+      'b03-putfork-unit',
+      'b03-putfork',
+      'activity',
+      null,
+      before.etag,
+      {
+        activityType: 'activity',
+        configuration: { ...CONFIG, replayLimit: 3 },
+      },
+    );
+    expect(forked.ok).toBe(true);
+    if (!forked.ok) return;
+
+    const rows = (await sql`
+      SELECT v.id, v.sealed_at, s.question_bank_mode
+        FROM app.activity_configuration_versions v
+        JOIN app.spoken_activity_configurations s
+          ON s.configuration_version_id = v.id
+       WHERE v.configuration_id = (
+         SELECT id FROM app.activity_configurations
+          WHERE scenario_id = ${published.scenarioId}
+            AND activity_type = 'activity'
+       )
+       ORDER BY v.version_no
+    `) as Array<{
+      id: string;
+      sealed_at: Date | null;
+      question_bank_mode: string;
+    }>;
+    expect(rows).toHaveLength(2);
+    const sealed = rows.find((row) => row.sealed_at !== null);
+    const draft = rows.find((row) => row.sealed_at === null);
+    expect(sealed?.question_bank_mode).toBe('categorized');
+    expect(draft?.question_bank_mode).toBe('categorized');
+
+    const readiness = await checkActivityReadiness(
+      client.db,
+      'b03-putfork-unit',
+      'b03-putfork',
+      'activity',
+    );
+    expect(readiness.ok).toBe(true);
+    if (!readiness.ok) return;
+    expect(readiness.readiness.activities[0]?.questionBankMode).toBe(
+      'categorized',
+    );
   });
 });

@@ -9,9 +9,7 @@ import {
 import {
   activityConfigurations,
   activityConfigurationVersions,
-  activityQuestions,
   conversationConfigurations,
-  learningAssets,
   learningUnits,
   learningUnitVersions,
   scenarios,
@@ -20,6 +18,11 @@ import {
   vocabConfigurations,
   vocabReferences,
 } from '../../infrastructure/database/schema';
+import {
+  CATEGORY_ORDER,
+  hasReviewedQuestionAudio,
+  loadQuestionPool,
+} from './question-eligibility';
 import { findUnreadyLinkedAssetIds } from './rich-text';
 import type { ActivityType } from './synthetic-ai-config';
 
@@ -172,30 +175,11 @@ export async function evaluateActivityConfigReadiness(
       });
     }
 
-    const questions = await db
-      .select({
-        eligible: activityQuestions.eligible,
-        questionType: activityQuestions.questionType,
-        audioAssetId: activityQuestions.audioAssetId,
-        assetKind: learningAssets.kind,
-        assetState: learningAssets.state,
-        assetReviewedAt: learningAssets.reviewedAt,
-      })
-      .from(activityQuestions)
-      .leftJoin(
-        learningAssets,
-        eq(learningAssets.id, activityQuestions.audioAssetId),
-      )
-      .where(eq(activityQuestions.configurationVersionId, targetVersionId));
+    const questions = await loadQuestionPool(db, targetVersionId);
 
     const eligibleTotal = questions.filter((q) => q.eligible).length;
     const eligibleReviewedAudio = questions.filter(
-      (q) =>
-        q.eligible &&
-        q.audioAssetId !== null &&
-        q.assetKind === 'activity_question_audio' &&
-        q.assetState === 'ready' &&
-        q.assetReviewedAt !== null,
+      (q) => q.eligible && hasReviewedQuestionAudio(q),
     ).length;
 
     if (eligibleTotal < 5) {
@@ -263,16 +247,29 @@ export async function evaluateActivityConfigReadiness(
         });
       }
 
-      // The current session selector takes any five eligible questions. A
-      // categorized bank therefore stays a draft until B04 adds the
-      // category-aware selection; otherwise it could be served in violation of
-      // the documented composition.
-      issues.push({
-        code: 'CATEGORY_SELECTION_PENDING',
-        path: 'questions',
-        message:
-          'Categorized question banks cannot be published until category-aware session selection (B04) is implemented',
-      });
+      // The runtime selector draws one compliant package per category, so each
+      // category needs its own quorum of ready, reviewed audio. Aggregate audio
+      // readiness must never satisfy a categorized bank on its own.
+      const missingAudio: string[] = [];
+      for (const questionType of CATEGORY_ORDER) {
+        const reviewedAudio = eligibleQuestions.filter(
+          (question) =>
+            question.questionType === questionType &&
+            hasReviewedQuestionAudio(question),
+        ).length;
+        if (reviewedAudio < QUESTION_CATEGORY_QUORUM[questionType]) {
+          missingAudio.push(
+            `${questionType} (${reviewedAudio}/${QUESTION_CATEGORY_QUORUM[questionType]})`,
+          );
+        }
+      }
+      if (missingAudio.length > 0) {
+        issues.push({
+          code: 'INSUFFICIENT_CATEGORY_AUDIO',
+          path: 'questions',
+          message: `Each category needs ready, reviewed TTS audio; insufficient: ${missingAudio.join(', ')}`,
+        });
+      }
     }
   } else if (activityType === 'vocab_focus') {
     const [vocab] = await db

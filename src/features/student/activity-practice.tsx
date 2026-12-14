@@ -1,6 +1,5 @@
 'use client';
 
-import { cardVariants } from '@/components/ui/card';
 import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
@@ -12,12 +11,12 @@ import {
   Mic,
   PhoneOff,
   Play,
-  Radio,
-  Square,
   Volume2,
 } from 'lucide-react';
 import type {
+  ActivityLimits,
   ActivitySession,
+  QuestionSlot,
   ScenarioPublic,
   SessionStatus,
   UnitPublic,
@@ -31,7 +30,6 @@ import {
 } from '@/features/learning-content/api-client';
 import {
   BrowserAudioRecorder,
-  createSyntheticWavBlob,
   m04Client,
 } from '@/features/activity/api-client';
 import {
@@ -40,13 +38,14 @@ import {
   LoadingState,
   PracticeFrame,
   SectionCard,
-  StatusBadge,
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PracticeUnavailableState } from './practice-unavailable-state';
-import { getStudentUiCopy } from './student-copy';
+import { ActivityQuestionPanel } from './activity-question-panel';
+import { activityHref } from './student-helpers';
+import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
 
 type ActivityPhase =
   | 'ready'
@@ -55,6 +54,64 @@ type ActivityPhase =
   | 'assessment-pending'
   | 'completed'
   | 'cancelled';
+
+const TERMINAL_INTERACTION_STATUSES = new Set([
+  'finished',
+  'failed',
+  'cancelled',
+]);
+const RESUMABLE_INTERACTION_STATUSES = new Set([
+  'created',
+  'active',
+  'interrupted',
+]);
+const STORAGE_KEY_PREFIX = 'iserve.student.activity.session';
+
+function sessionStorageKey(unitSlug: string, scenarioSlug: string): string {
+  return `${STORAGE_KEY_PREFIX}:${unitSlug}:${scenarioSlug}`;
+}
+
+function readStoredSlug(key: string): string | null {
+  try {
+    return globalThis.sessionStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSlug(key: string, slug: string | null): void {
+  try {
+    if (slug === null) globalThis.sessionStorage?.removeItem(key);
+    else globalThis.sessionStorage?.setItem(key, slug);
+  } catch {
+    // Storage may be unavailable; the session still works within this page.
+  }
+}
+
+function limitLabelLines(
+  limits: ActivityLimits | null,
+  copy: StudentUiCopy,
+): string[] {
+  if (!limits) return [];
+  const lines: string[] = [];
+  if (limits.replayLimit !== null) {
+    lines.push(copy.activity.replayLimitLabel(limits.replayLimit));
+  }
+  if (limits.maxAnswerDurationMs !== null) {
+    lines.push(
+      copy.activity.maxDurationLabel(
+        Math.round(limits.maxAnswerDurationMs / 1000),
+      ),
+    );
+  }
+  if (limits.maxAnswerSubmissions !== null) {
+    lines.push(copy.activity.maxSubmissionsLabel(limits.maxAnswerSubmissions));
+  }
+  if (limits.showQuestionText === true) {
+    lines.push(copy.activity.showQuestionTextLabel);
+  }
+  return lines;
+}
 
 export function ActivityPractice({
   unitSlug,
@@ -70,6 +127,7 @@ export function ActivityPractice({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
     initialUnit ?? null,
@@ -95,15 +153,26 @@ export function ActivityPractice({
     React.useState<SessionStatus | null>(null);
   const [activeSlot, setActiveSlot] = React.useState<number>(1);
   const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [isRecording, setIsRecording] = React.useState(false);
   const [isBusy, setIsBusy] = React.useState(false);
+  const [resumeNotice, setResumeNotice] = React.useState(false);
+  const [prerequisiteRequired, setPrerequisiteRequired] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
-  const [micNote, setMicNote] = React.useState<string | null>(null);
+  const [inlineError, setInlineError] = React.useState<string | null>(null);
+  const [playbackError, setPlaybackError] = React.useState<string | null>(null);
+  const [selectedBoolean, setSelectedBoolean] = React.useState<boolean | null>(
+    null,
+  );
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
 
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
+  const recordedBlobRef = React.useRef<Blob | null>(null);
+  const recordedDurationRef = React.useRef<number | null>(null);
+  const previewUrlRef = React.useRef<string | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const inFlightRef = React.useRef(false);
   const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRunRef = React.useRef(0);
 
@@ -115,10 +184,24 @@ export function ActivityPractice({
     }
   }, []);
 
-  React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) {
-      return;
+  const releasePreview = React.useCallback(() => {
+    if (previewUrlRef.current !== null) {
+      globalThis.URL?.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+      recordedBlobRef.current = null;
+      recordedDurationRef.current = null;
+      setPreviewUrl(null);
     }
+  }, []);
+
+  const stopRecorder = React.useCallback(() => {
+    recorderRef.current?.cleanup();
+    recorderRef.current = null;
+    setIsRecording(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (initialUnit !== undefined && initialScenario !== undefined) return;
 
     let cancelled = false;
     async function loadContent() {
@@ -154,12 +237,53 @@ export function ActivityPractice({
   }, [unitSlug, scenarioSlug, reloadNonce, initialUnit, initialScenario]);
 
   React.useEffect(() => {
+    let cancelled = false;
+    const storedSlug = readStoredSlug(storageKey);
+    if (!storedSlug) return;
+
+    void (async () => {
+      try {
+        const { data, etag } = await m04Client.getActivitySession(storedSlug);
+        if (cancelled) return;
+        if (
+          !RESUMABLE_INTERACTION_STATUSES.has(
+            data.summary.status.interactionStatus,
+          )
+        ) {
+          writeStoredSlug(storageKey, null);
+          return;
+        }
+        etagRef.current = etag;
+        setSessionData(data);
+        setSessionStatus(data.summary.status);
+        const position = data.progress.currentPosition ?? 1;
+        setActiveSlot(position);
+        setSelectedBoolean(
+          data.progress.questions.find((slot) => slot.position === position)
+            ?.acceptedValue ?? null,
+        );
+        setPhase('active');
+        setResumeNotice(true);
+      } catch {
+        if (!cancelled) writeStoredSlug(storageKey, null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey]);
+
+  React.useEffect(() => {
     return () => {
       clearPollTimer();
-      recorderRef.current?.cleanup();
-      recorderRef.current = null;
+      stopRecorder();
+      if (previewUrlRef.current !== null) {
+        globalThis.URL?.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
     };
-  }, [clearPollTimer]);
+  }, [clearPollTimer, stopRecorder]);
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
@@ -187,6 +311,7 @@ export function ActivityPractice({
               data.interactionStatus === 'failed' ||
               data.interactionStatus === 'cancelled'
             ) {
+              writeStoredSlug(storageKey, null);
               setPhase(
                 data.interactionStatus === 'cancelled'
                   ? 'cancelled'
@@ -202,7 +327,7 @@ export function ActivityPractice({
         }
       })();
     },
-    [clearPollTimer],
+    [clearPollTimer, storageKey],
   );
 
   if (loadState === 'loading') {
@@ -264,12 +389,17 @@ export function ActivityPractice({
     );
   }
 
-  const slots = sessionData?.progress.questions ?? [];
+  const slots: QuestionSlot[] = sessionData?.progress.questions ?? [];
   const acceptedCount = sessionData?.progress.acceptedCount ?? 0;
   const activeSlotObj = slots.find((s) => s.position === activeSlot) ?? null;
   const isSlotPlayed = (activeSlotObj?.playedCount ?? 0) > 0;
   const isSlotAccepted = activeSlotObj?.accepted ?? false;
   const sessionSlug = sessionData?.summary.status.sessionSlug ?? null;
+  const constraints = limitLabelLines(sessionData?.limits ?? null, copy);
+  const conversationHref = localeHref(
+    activityHref(publicUnit.slug, publicScenario.slug, 'conversation'),
+    locale,
+  );
 
   const voiceState: PracticeVoiceState = (() => {
     switch (phase) {
@@ -322,13 +452,26 @@ export function ActivityPractice({
     if (etag) etagRef.current = etag;
     setSessionData(data);
     setSessionStatus(data.summary.status);
+    if (
+      TERMINAL_INTERACTION_STATUSES.has(data.summary.status.interactionStatus)
+    ) {
+      writeStoredSlug(storageKey, null);
+    }
   };
 
   const handleStart = async () => {
+    if (inFlightRef.current) {
+      setActionError(copy.activity.duplicateSubmitBody);
+      return;
+    }
+    inFlightRef.current = true;
     clearPollTimer();
     setActionError(null);
-    setMicNote(null);
+    setInlineError(null);
+    setPrerequisiteRequired(false);
+    setResumeNotice(false);
     setAudioUrl(null);
+    setPlaybackError(null);
     setIsBusy(true);
     try {
       const { data, etag } = await m04Client.createActivitySession({
@@ -339,19 +482,36 @@ export function ActivityPractice({
       setSessionData(data);
       setSessionStatus(data.summary.status);
       setActiveSlot(data.progress.currentPosition ?? 1);
+      setSelectedBoolean(null);
+      writeStoredSlug(storageKey, data.summary.status.sessionSlug);
       setPhase('active');
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
-      );
+      if (
+        err instanceof ApiProblemError &&
+        err.code === 'CONVERSATION_PREREQUISITE_REQUIRED'
+      ) {
+        setPrerequisiteRequired(true);
+        setActionError(null);
+      } else {
+        setActionError(
+          err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+        );
+      }
     } finally {
+      inFlightRef.current = false;
       setIsBusy(false);
     }
   };
 
   const handlePlayAudio = async () => {
     if (!sessionSlug || !etagRef.current) return;
+    if (inFlightRef.current) {
+      setActionError(copy.activity.duplicateSubmitBody);
+      return;
+    }
+    inFlightRef.current = true;
     setActionError(null);
+    setPlaybackError(null);
     setIsBusy(true);
     try {
       const { data, etag } = await m04Client.playQuestionAudio(
@@ -365,7 +525,7 @@ export function ActivityPractice({
       if (audioRef.current) {
         audioRef.current.src = data.url;
         void audioRef.current.play().catch(() => {
-          // Autoplay may be blocked in headless browsers; user can press native play control.
+          setPlaybackError(copy.activity.playbackErrorBody);
         });
       }
     } catch (err) {
@@ -373,34 +533,76 @@ export function ActivityPractice({
         err instanceof Error ? err.message : copy.practice.stateErrorTitle,
       );
     } finally {
+      inFlightRef.current = false;
       setIsBusy(false);
     }
   };
 
-  const submitBlobForActiveSlot = async (blob: Blob) => {
+  const handlePlaybackError = () => {
+    setPlaybackError(copy.activity.playbackErrorBody);
+  };
+
+  const handleRetryPlayback = () => {
+    setPlaybackError(null);
+    if (audioRef.current && audioUrl) {
+      audioRef.current.src = audioUrl;
+      void audioRef.current.play().catch(() => {
+        setPlaybackError(copy.activity.playbackErrorBody);
+      });
+    } else {
+      void handlePlayAudio();
+    }
+  };
+
+  const submitAnswerForActiveSlot = async (
+    submit: (slug: string, etag: string) => Promise<{ etag: string | null }>,
+  ) => {
     if (!sessionSlug || !etagRef.current) return;
+    if (inFlightRef.current) {
+      setInlineError(copy.activity.duplicateSubmitBody);
+      return;
+    }
+    inFlightRef.current = true;
+    setActionError(null);
+    setInlineError(null);
     setIsBusy(true);
     try {
-      const { etag } = await m04Client.submitAnswer(
-        sessionSlug,
-        activeSlot,
-        etagRef.current,
-        blob,
-      );
+      const { etag } = await submit(sessionSlug, etagRef.current);
       if (etag) etagRef.current = etag;
       await refreshSession(sessionSlug);
+      releasePreview();
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
-      );
+      const message =
+        err instanceof ApiProblemError && err.code === 'MEDIA_NOT_SUPPORTED'
+          ? copy.activity.unsupportedFormatBody
+          : copy.activity.uploadErrorBody;
+      setInlineError(message);
+      setActionError(err instanceof Error ? err.message : message);
     } finally {
+      inFlightRef.current = false;
       setIsBusy(false);
     }
+  };
+
+  const handleSelectBoolean = (value: boolean) => {
+    if (inFlightRef.current || isSlotAccepted) return;
+    setSelectedBoolean(value);
+  };
+
+  const handleSubmitBoolean = () => {
+    if (selectedBoolean === null || inFlightRef.current || isSlotAccepted)
+      return;
+    const value = selectedBoolean;
+    void submitAnswerForActiveSlot((slug, etag) =>
+      m04Client.submitBooleanAnswer(slug, activeSlot, etag, value),
+    );
   };
 
   const handleStartRecording = async () => {
+    if (inFlightRef.current || isSlotAccepted) return;
     setActionError(null);
-    setMicNote(null);
+    setInlineError(null);
+    releasePreview();
     const recorder = new BrowserAudioRecorder();
     recorderRef.current = recorder;
     const res = await recorder.start();
@@ -408,26 +610,55 @@ export function ActivityPractice({
       setIsRecording(true);
       return;
     }
-    setMicNote(
-      locale === 'id'
-        ? `Mikrofon tidak aktif (${res.reason}). Gunakan tombol simulasi jawaban di bawah.`
-        : `Microphone unavailable (${res.reason}). Use the simulated response button below.`,
-    );
+    stopRecorder();
+    setInlineError(`${copy.activity.micErrorBody} (${res.reason})`);
   };
 
-  const handleStopAndSubmitRecording = async () => {
+  const handleStopRecording = async () => {
     setActionError(null);
+    setInlineError(null);
     const recorder = recorderRef.current;
     setIsRecording(false);
     if (!recorder) return;
     const blob = await recorder.stop();
-    await submitBlobForActiveSlot(blob);
+    recorderRef.current = null;
+    recordedDurationRef.current = recorder.lastDurationMs;
+    if (blob.size === 0) {
+      setInlineError(copy.activity.emptyRecordingBody);
+      return;
+    }
+    recordedBlobRef.current = blob;
+    if (previewUrlRef.current !== null) {
+      globalThis.URL?.revokeObjectURL(previewUrlRef.current);
+    }
+    const url = globalThis.URL?.createObjectURL(blob) ?? null;
+    previewUrlRef.current = url;
+    setPreviewUrl(url);
   };
 
-  const handleSimulatedAnswer = async () => {
-    setActionError(null);
-    const blob = createSyntheticWavBlob();
-    await submitBlobForActiveSlot(blob);
+  const handleRecordAgain = () => {
+    releasePreview();
+    setInlineError(null);
+    void handleStartRecording();
+  };
+
+  const handleSubmitAudio = () => {
+    const blob = recordedBlobRef.current;
+    if (!blob || blob.size === 0) {
+      setInlineError(copy.activity.emptyRecordingBody);
+      return;
+    }
+    const durationMs = recordedDurationRef.current;
+    void submitAnswerForActiveSlot((slug, etag) =>
+      m04Client.submitAnswer(
+        slug,
+        activeSlot,
+        etag,
+        blob,
+        undefined,
+        durationMs,
+      ),
+    );
   };
 
   const handleFinishAll = async () => {
@@ -455,8 +686,9 @@ export function ActivityPractice({
     clearPollTimer();
     setCancelDialogOpen(false);
     setActionError(null);
-    recorderRef.current?.cleanup();
-    setIsRecording(false);
+    setInlineError(null);
+    stopRecorder();
+    releasePreview();
     if (sessionSlug && etagRef.current) {
       try {
         const { data, etag } = await m04Client.cancelSession(
@@ -469,13 +701,27 @@ export function ActivityPractice({
         // Best-effort cancel.
       }
     }
+    writeStoredSlug(storageKey, null);
     setPhase('cancelled');
   };
 
   const handleExit = () => {
     clearPollTimer();
-    recorderRef.current?.cleanup();
+    stopRecorder();
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
+  };
+
+  const changeSlot = (position: number) => {
+    setAudioUrl(null);
+    setPlaybackError(null);
+    setActionError(null);
+    setInlineError(null);
+    stopRecorder();
+    releasePreview();
+    setSelectedBoolean(
+      slots.find((slot) => slot.position === position)?.acceptedValue ?? null,
+    );
+    setActiveSlot(position);
   };
 
   const scenarioSummary =
@@ -515,10 +761,7 @@ export function ActivityPractice({
                   variant="outline"
                   size="sm"
                   disabled={activeSlot <= 1 || isRecording}
-                  onClick={() => {
-                    setAudioUrl(null);
-                    setActiveSlot((prev) => Math.max(1, prev - 1));
-                  }}
+                  onClick={() => changeSlot(Math.max(1, activeSlot - 1))}
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   <span>{copy.activity.previousSlot}</span>
@@ -528,10 +771,7 @@ export function ActivityPractice({
                   variant="outline"
                   size="sm"
                   disabled={activeSlot >= 5 || isRecording}
-                  onClick={() => {
-                    setAudioUrl(null);
-                    setActiveSlot((prev) => Math.min(5, prev + 1));
-                  }}
+                  onClick={() => changeSlot(Math.min(5, activeSlot + 1))}
                 >
                   <span>{copy.activity.nextSlot}</span>
                   <ChevronRight className="size-4" aria-hidden="true" />
@@ -609,26 +849,62 @@ export function ActivityPractice({
         </Alert>
       ) : null}
 
-      {micNote ? (
-        <Alert
-          variant="info"
-          title={
-            locale === 'id' ? 'Mode audio fallback' : 'Audio fallback mode'
-          }
-        >
-          <p>{micNote}</p>
+      {prerequisiteRequired ? (
+        <Alert variant="warning" title={copy.activity.prerequisiteTitle}>
+          <p>{copy.activity.prerequisiteBody}</p>
+          <Button asChild variant="outline" size="sm" className="mt-2">
+            <Link href={conversationHref}>
+              {copy.activity.prerequisiteAction}
+            </Link>
+          </Button>
+        </Alert>
+      ) : null}
+
+      {resumeNotice && phase === 'active' ? (
+        <Alert variant="info" title={copy.activity.resumeNoticeTitle}>
+          <p>{copy.activity.resumeNoticeBody}</p>
         </Alert>
       ) : null}
 
       {phase === 'ready' ? (
-        <SectionCard
-          title={copy.activity.title}
-          description={scenarioSummary || undefined}
-        >
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {copy.activity.audioPromptDescription}
-          </p>
-        </SectionCard>
+        <div className="space-y-4">
+          <SectionCard
+            title={copy.activity.introTitle}
+            description={scenarioSummary || undefined}
+          >
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {copy.activity.introBody}
+              </p>
+              <p
+                lang="en"
+                className="rounded-lg border border-border bg-card p-3.5 text-sm font-medium text-foreground"
+              >
+                {copy.activity.referenceSentence}
+              </p>
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  {copy.activity.structureTitle}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  {copy.activity.structureBody}
+                </p>
+              </div>
+              {constraints.length > 0 ? (
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {copy.activity.constraintsTitle}
+                  </p>
+                  <ul className="mt-1 space-y-1 text-sm leading-relaxed text-muted-foreground">
+                    {constraints.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          </SectionCard>
+        </div>
       ) : null}
 
       {phase === 'active' && sessionData ? (
@@ -638,7 +914,7 @@ export function ActivityPractice({
             className="rounded-xl bg-muted/60 p-2 sm:p-3"
           >
             <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
-              {sessionData.progress.questions.map((slot) => {
+              {slots.map((slot) => {
                 const answered = slot.accepted;
                 const played = slot.playedCount > 0;
                 const selected = activeSlot === slot.position;
@@ -648,10 +924,7 @@ export function ActivityPractice({
                       type="button"
                       aria-current={selected ? 'step' : undefined}
                       disabled={isRecording}
-                      onClick={() => {
-                        setAudioUrl(null);
-                        setActiveSlot(slot.position);
-                      }}
+                      onClick={() => changeSlot(slot.position)}
                       className={cn(
                         'flex h-full min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-center transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -695,119 +968,41 @@ export function ActivityPractice({
             </ol>
           </nav>
 
-          <SectionCard
-            title={copy.activity.slotHeading(activeSlot)}
-            badge={
-              <StatusBadge
-                status={isSlotAccepted ? 'completed' : 'pending'}
-                label={
-                  isSlotAccepted
-                    ? copy.activity.answerRecordedBadge
-                    : copy.activity.answerPendingBadge
-                }
-                locale={locale}
-              />
-            }
-            footer={
-              <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy || isRecording}
-                  className="w-full sm:w-auto"
-                  onClick={() => void handlePlayAudio()}
-                >
-                  <Volume2 className="size-4" aria-hidden="true" />
-                  <span>
-                    {isSlotPlayed
-                      ? copy.activity.replayAudioAction
-                      : copy.activity.playAudioAction}
-                  </span>
-                </Button>
+          {constraints.length > 0 ? (
+            <SectionCard title={copy.activity.constraintsTitle}>
+              <ul className="space-y-1 text-sm leading-relaxed text-muted-foreground">
+                {constraints.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </SectionCard>
+          ) : null}
 
-                {isRecording ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={isBusy}
-                    className="w-full sm:w-auto"
-                    onClick={() => void handleStopAndSubmitRecording()}
-                  >
-                    <Square className="size-4" aria-hidden="true" />
-                    <span>
-                      {locale === 'id'
-                        ? 'Hentikan & kirim jawaban'
-                        : 'Stop & submit answer'}
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    disabled={isBusy}
-                    className="w-full sm:w-auto"
-                    onClick={() => void handleStartRecording()}
-                  >
-                    <Mic className="size-4" aria-hidden="true" />
-                    <span>{copy.activity.submitAnswerAction}</span>
-                  </Button>
-                )}
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={isBusy || isRecording}
-                  className="w-full sm:w-auto"
-                  onClick={() => void handleSimulatedAnswer()}
-                >
-                  <Radio className="size-4" aria-hidden="true" />
-                  <span>
-                    {locale === 'id'
-                      ? 'Simulasikan jawaban suara'
-                      : 'Simulate spoken answer'}
-                  </span>
-                </Button>
-              </div>
-            }
-          >
-            <div className="space-y-4">
-              {activeSlotObj?.questionText ? (
-                <p
-                  lang="en"
-                  className="rounded-lg border border-border bg-card p-3.5 text-sm font-medium text-foreground"
-                >
-                  {activeSlotObj.questionText}
-                </p>
-              ) : null}
-
-              <div className={cn(cardVariants({ variant: 'subtle' }), 'p-4')}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">
-                    {copy.activity.audioPromptTitle}
-                  </p>
-                  <StatusBadge
-                    status={isSlotPlayed ? 'ready' : 'pending'}
-                    label={
-                      isSlotPlayed
-                        ? copy.activity.audioPlayedBadge
-                        : copy.activity.audioNotPlayedBadge
-                    }
-                    locale={locale}
-                  />
-                </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  {copy.activity.audioPromptDescription}
-                </p>
-                {audioUrl ? (
-                  <audio
-                    ref={audioRef}
-                    controls
-                    src={audioUrl}
-                    className="mt-3 w-full"
-                  />
-                ) : null}
-              </div>
-            </div>
-          </SectionCard>
+          {activeSlotObj ? (
+            <ActivityQuestionPanel
+              slot={activeSlotObj}
+              activeSlot={activeSlot}
+              copy={copy}
+              locale={locale}
+              isBusy={isBusy}
+              isRecording={isRecording}
+              audioUrl={audioUrl}
+              previewUrl={previewUrl}
+              selectedBoolean={selectedBoolean}
+              playbackError={playbackError}
+              inlineError={inlineError}
+              onSelectBoolean={handleSelectBoolean}
+              onSubmitBoolean={handleSubmitBoolean}
+              onPlayAudio={() => void handlePlayAudio()}
+              onPlaybackError={handlePlaybackError}
+              onRetryPlayback={handleRetryPlayback}
+              onStartRecording={() => void handleStartRecording()}
+              onStopRecording={() => void handleStopRecording()}
+              onRecordAgain={handleRecordAgain}
+              onSubmitAudio={handleSubmitAudio}
+              audioRef={audioRef}
+            />
+          ) : null}
         </div>
       ) : null}
 

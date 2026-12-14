@@ -2006,7 +2006,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "EMAIL_NOT_VERIFIED" | "CONTENT_NOT_AVAILABLE" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "EMAIL_NOT_VERIFIED" | "CONTENT_NOT_AVAILABLE" | "CONVERSATION_PREREQUISITE_REQUIRED" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
@@ -2725,9 +2725,13 @@ export interface components {
         /** QuestionSlot */
         QuestionSlot: {
             position: number;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            /** @enum {string} */
+            answerType: "audio" | "boolean";
             questionText: string | null;
             playedCount: number;
             accepted: boolean;
+            acceptedValue: boolean | null;
         };
         /** ActivityProgress */
         ActivityProgress: {
@@ -2766,7 +2770,16 @@ export interface components {
             activityType: "activity";
             summary: components["schemas"]["SessionSummary"];
             versions: components["schemas"]["VersionPins"];
+            limits: components["schemas"]["ActivityLimits"];
             progress: components["schemas"]["ActivityProgress"];
+        };
+        /** ActivityLimits */
+        ActivityLimits: {
+            /** @description Lecturer-configured additional replays; NULL means unconfigured. */
+            replayLimit: number | null;
+            maxAnswerDurationMs: number | null;
+            maxAnswerSubmissions: number | null;
+            showQuestionText: boolean | null;
         };
         /** VocabSession */
         VocabSession: {
@@ -2802,10 +2815,23 @@ export interface components {
             submissionNo: number;
             position: number;
             /** @enum {string} */
+            answerType: "audio" | "boolean";
+            booleanValue: boolean | null;
+            /** @enum {string} */
             status: "pending" | "accepted" | "superseded" | "rejected" | "technical_failed";
             acceptedAt: string | null;
             failureCode: string | null;
             stateRevision: string;
+        };
+        /**
+         * AnswerType
+         * @enum {string}
+         */
+        AnswerType: "audio" | "boolean";
+        /** BooleanAnswer */
+        BooleanAnswer: {
+            /** @description Student's True/False choice for a true_false question slot. False is a real answer and must be preserved. */
+            value: boolean;
         };
         /** PhonemeMetric */
         PhonemeMetric: {
@@ -7697,9 +7723,11 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description The payload must match the pinned slot modality. A `true_false` slot accepts only the JSON boolean choice; spoken categories accept only non-empty multipart audio. Cross-modality payloads are rejected and no audio evidence is synthesized for a boolean answer. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["AudioUpload"];
+                "application/json": components["schemas"]["BooleanAnswer"];
             };
         };
         responses: {

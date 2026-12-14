@@ -45,6 +45,9 @@ import {
 } from '../conversation/session-etag';
 import { buildSessionStatus } from '../conversation/session-read';
 import { signScopedAudioAccessToken } from '../learning-content/asset-service';
+import { loadQuestionPool } from '../learning-content/question-eligibility';
+import { findQualifyingConversation } from './conversation-prerequisite';
+import { selectCategorizedQuestionPackage } from './question-selection';
 import { getAssetStorage } from '../../infrastructure/storage';
 import { upsertTemporaryEvidenceRef } from '../../infrastructure/evidence/evidence-refs';
 import type { TemporaryEvidenceStore } from '../../infrastructure/evidence/types';
@@ -101,11 +104,47 @@ function toAnswerSubmissionDto(
   return answerSubmissionSchema.parse({
     submissionNo: row.submissionNo,
     position,
+    answerType: row.answerType,
+    booleanValue: row.booleanValue,
     status: row.status,
     acceptedAt: row.acceptedAt ? row.acceptedAt.toISOString() : null,
     failureCode: row.failureCode,
     stateRevision: String(stateRevision),
   });
+}
+
+/**
+ * Reads the authoritative duration of a PCM WAV upload from its RIFF header.
+ * Other browser codecs are not normalized here, so their duration is unknown
+ * and the configured academic duration limit cannot be enforced from bytes.
+ */
+function parseWavDurationMs(bytes: Uint8Array): number | null {
+  if (bytes.byteLength < 44) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (offset: number) =>
+    String.fromCharCode(
+      bytes[offset],
+      bytes[offset + 1],
+      bytes[offset + 2],
+      bytes[offset + 3],
+    );
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  let offset = 12;
+  let byteRate = 0;
+  let dataSize = 0;
+  while (offset + 8 <= bytes.byteLength) {
+    const chunkId = tag(offset);
+    const chunkSize = view.getUint32(offset + 4, true);
+    if (chunkId === 'fmt ' && offset + 16 <= bytes.byteLength) {
+      byteRate = view.getUint32(offset + 16, true);
+    } else if (chunkId === 'data') {
+      dataSize = Math.min(chunkSize, bytes.byteLength - offset - 8);
+      break;
+    }
+    offset += 8 + chunkSize + (chunkSize % 2);
+  }
+  if (byteRate <= 0 || dataSize <= 0) return null;
+  return Math.round((dataSize / byteRate) * 1000);
 }
 
 export async function loadActivitySessionDetail(
@@ -135,6 +174,9 @@ export async function loadActivitySessionDetail(
       aiConfigurationVersionId: practiceSessions.aiConfigurationVersionId,
       rubricVersionId: aiConfigurationVersions.rubricVersionId,
       showQuestionText: spokenActivityConfigurations.showQuestionText,
+      replayLimit: spokenActivityConfigurations.replayLimit,
+      maxAnswerDurationMs: spokenActivityConfigurations.maxAnswerDurationMs,
+      maxAnswerSubmissions: spokenActivityConfigurations.maxAnswerSubmissions,
       assessmentStatus: assessmentResults.status,
       feedbackStatus: assessmentResults.feedbackStatus,
       finalScore: assessmentResults.finalScore,
@@ -219,6 +261,7 @@ export async function loadActivitySessionDetail(
       position: activitySessionQuestions.position,
       playedCount: activitySessionQuestions.playedCount,
       questionText: activityQuestions.questionText,
+      questionType: activityQuestions.questionType,
     })
     .from(activitySessionQuestions)
     .innerJoin(
@@ -231,6 +274,7 @@ export async function loadActivitySessionDetail(
   const acceptedRows = await db
     .select({
       sessionQuestionId: activityAnswers.sessionQuestionId,
+      booleanValue: activityAnswers.booleanValue,
     })
     .from(activityAnswers)
     .innerJoin(
@@ -244,15 +288,31 @@ export async function loadActivitySessionDetail(
       ),
     );
 
-  const acceptedSet = new Set(acceptedRows.map((r) => r.sessionQuestionId));
+  const acceptedBySlot = new Map(
+    acceptedRows.map((accepted) => [
+      accepted.sessionQuestionId,
+      accepted.booleanValue,
+    ]),
+  );
   const revealText = row.showQuestionText === true;
 
-  const questionSlots = slots.map((slot) => ({
-    position: slot.position,
-    questionText: revealText ? slot.questionText : null,
-    playedCount: slot.playedCount,
-    accepted: acceptedSet.has(slot.slotId),
-  }));
+  const questionSlots = slots.map((slot) => {
+    const accepted = acceptedBySlot.has(slot.slotId);
+    return {
+      position: slot.position,
+      questionType: slot.questionType,
+      answerType:
+        slot.questionType === 'true_false'
+          ? ('boolean' as const)
+          : ('audio' as const),
+      questionText: revealText ? slot.questionText : null,
+      playedCount: slot.playedCount,
+      accepted,
+      acceptedValue: accepted
+        ? (acceptedBySlot.get(slot.slotId) ?? null)
+        : null,
+    };
+  });
 
   const acceptedCount = questionSlots.filter((s) => s.accepted).length;
   const firstPending = questionSlots.find((s) => !s.accepted);
@@ -287,6 +347,12 @@ export async function loadActivitySessionDetail(
       configurationVersion: row.configurationVersion,
       aiConfigurationVersionId: row.aiConfigurationVersionId,
       rubricVersionId: row.rubricVersionId,
+    },
+    limits: {
+      replayLimit: row.replayLimit,
+      maxAnswerDurationMs: row.maxAnswerDurationMs,
+      maxAnswerSubmissions: row.maxAnswerSubmissions,
+      showQuestionText: row.showQuestionText,
     },
     progress: {
       questions: questionSlots,
@@ -363,6 +429,12 @@ export async function createActivitySession(
       | { kind: 'replay'; sessionSlug: string }
       | { kind: 'failure'; failure: DomainFailure }
     > => {
+      // Same-key requests serialize before the lookup so a concurrent replay
+      // observes the first attempt instead of hitting the unique key.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${params.studentId}), hashtext(${creationKey}))`,
+      );
+
       const [existing] = await tx
         .select({
           slug: practiceSessions.slug,
@@ -553,6 +625,7 @@ export async function createActivitySession(
           sealedAt: activityConfigurationVersions.sealedAt,
           aiConfigurationVersionId:
             activityConfigurationVersions.aiConfigurationVersionId,
+          questionBankMode: spokenActivityConfigurations.questionBankMode,
         })
         .from(activityConfigurationVersions)
         .innerJoin(
@@ -643,37 +716,76 @@ export async function createActivitySession(
         return { kind: 'failure', failure: policyCheck.failure };
       }
 
-      const eligibleCandidates = await tx
-        .select({
-          id: activityQuestions.id,
-          questionKey: activityQuestions.questionKey,
-        })
-        .from(activityQuestions)
-        .innerJoin(
-          learningAssets,
-          eq(learningAssets.id, activityQuestions.audioAssetId),
-        )
-        .where(
-          and(
-            eq(activityQuestions.configurationVersionId, configVersion.id),
-            eq(activityQuestions.eligible, true),
-            isNotNull(activityQuestions.audioAssetId),
-            eq(learningAssets.state, 'ready'),
-            isNotNull(learningAssets.reviewedAt),
-          ),
-        );
+      // Serialize concurrent creation for this Student and logical Scenario so
+      // two attempts cannot both consume the same unused candidates or race on
+      // cycle bookkeeping.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${params.studentId}), hashtext(${scenario.id}))`,
+      );
 
-      const selected = selectFiveDistinctQuestions(eligibleCandidates);
-      if (selected.length !== 5) {
-        return {
-          kind: 'failure',
-          failure: {
-            status: 409,
-            code: 'READINESS_FAILED',
-            detail:
-              'AI Activity requires at least five distinct eligible questions with reviewed audio',
-          },
-        };
+      let selected: Array<{ id: string }>;
+      let prerequisiteConversationSessionId: string | null = null;
+
+      if (configVersion.questionBankMode === 'categorized') {
+        const conversation = await findQualifyingConversation(tx, {
+          studentId: params.studentId,
+          scenarioVersionId: scenarioVersion.id,
+        });
+        if (!conversation) {
+          return {
+            kind: 'failure',
+            failure: {
+              status: 409,
+              code: 'CONVERSATION_PREREQUISITE_REQUIRED',
+              detail:
+                'Complete the AI Conversation for this scenario before starting Catch the Point',
+            },
+          };
+        }
+        prerequisiteConversationSessionId = conversation.sessionId;
+
+        const pool = await loadQuestionPool(tx, configVersion.id);
+        const selection = await selectCategorizedQuestionPackage(tx, {
+          studentId: params.studentId,
+          scenarioId: scenario.id,
+          pool,
+        });
+        if (!selection.ok) {
+          return { kind: 'failure', failure: selection.failure };
+        }
+        selected = selection.slots.map((slot) => ({ id: slot.questionId }));
+      } else {
+        const eligibleCandidates = await tx
+          .select({
+            id: activityQuestions.id,
+            questionKey: activityQuestions.questionKey,
+          })
+          .from(activityQuestions)
+          .innerJoin(
+            learningAssets,
+            eq(learningAssets.id, activityQuestions.audioAssetId),
+          )
+          .where(
+            and(
+              eq(activityQuestions.configurationVersionId, configVersion.id),
+              eq(activityQuestions.eligible, true),
+              isNotNull(activityQuestions.audioAssetId),
+              eq(learningAssets.state, 'ready'),
+              isNotNull(learningAssets.reviewedAt),
+            ),
+          );
+        selected = selectFiveDistinctQuestions(eligibleCandidates);
+        if (selected.length !== 5) {
+          return {
+            kind: 'failure',
+            failure: {
+              status: 409,
+              code: 'READINESS_FAILED',
+              detail:
+                'AI Activity requires at least five distinct eligible questions with reviewed audio',
+            },
+          };
+        }
       }
 
       const now = new Date();
@@ -698,6 +810,7 @@ export async function createActivitySession(
       await tx.insert(activitySessions).values({
         sessionId: created.id,
         configurationVersionId: configVersion.id,
+        prerequisiteConversationSessionId,
         selectionCompletedAt: now,
       });
 
@@ -965,6 +1078,8 @@ export async function submitActivityAnswer(
     ifMatchHeader: string | null;
     idempotencyKey: string | null;
     audioFile: File | null;
+    booleanAnswer: boolean | null;
+    clientDurationMs: number | null;
     evidenceStore: TemporaryEvidenceStore;
   },
 ): Promise<SubmitAnswerResult> {
@@ -988,46 +1103,28 @@ export async function submitActivityAnswer(
     return { ok: false, failure: precondition.failure };
   }
 
-  const file = params.audioFile;
-  if (!file || file.size <= 0) {
+  if (params.audioFile === null && params.booleanAnswer === null) {
     return {
       ok: false,
       failure: {
         status: 422,
         code: 'VALIDATION_FAILED',
-        detail: 'Non-empty multipart audio file field "audio" is required',
+        detail:
+          'A boolean JSON answer or a non-empty multipart audio file field "audio" is required',
       },
     };
   }
-  if (file.size > MAX_AUDIO_BYTES) {
+  if (params.audioFile !== null && params.booleanAnswer !== null) {
     return {
       ok: false,
       failure: {
-        status: 413,
-        code: 'PAYLOAD_TOO_LARGE',
-        detail: 'Audio upload exceeds maximum allowed byte size',
-      },
-    };
-  }
-  const normalizedMime = (file.type || 'application/octet-stream')
-    .split(';', 1)[0]
-    .trim()
-    .toLowerCase();
-  if (
-    !normalizedMime.startsWith('audio/') &&
-    normalizedMime !== 'application/octet-stream'
-  ) {
-    return {
-      ok: false,
-      failure: {
-        status: 415,
-        code: 'MEDIA_NOT_SUPPORTED',
-        detail: `Unsupported audio media type: ${normalizedMime}`,
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'Submit either a boolean answer or audio, not both',
       },
     };
   }
 
-  const audioBytes = new Uint8Array(await file.arrayBuffer());
   const submissionKey = params.idempotencyKey;
 
   const txOutcome = await db.transaction(
@@ -1082,8 +1179,15 @@ export async function submitActivityAnswer(
       }
 
       const [slot] = await tx
-        .select({ id: activitySessionQuestions.id })
+        .select({
+          id: activitySessionQuestions.id,
+          questionType: activityQuestions.questionType,
+        })
         .from(activitySessionQuestions)
+        .innerJoin(
+          activityQuestions,
+          eq(activityQuestions.id, activitySessionQuestions.questionId),
+        )
         .where(
           and(
             eq(activitySessionQuestions.sessionId, current.id),
@@ -1157,6 +1261,7 @@ export async function submitActivityAnswer(
         .select({
           maxAnswerSubmissions:
             spokenActivityConfigurations.maxAnswerSubmissions,
+          maxAnswerDurationMs: spokenActivityConfigurations.maxAnswerDurationMs,
         })
         .from(spokenActivityConfigurations)
         .where(
@@ -1166,6 +1271,93 @@ export async function submitActivityAnswer(
           ),
         )
         .limit(1);
+
+      // The pinned question decides the modality; the client cannot claim one.
+      const isBooleanSlot = slot.questionType === 'true_false';
+      if (isBooleanSlot && params.booleanAnswer === null) {
+        return {
+          ok: false,
+          failure: {
+            status: 415,
+            code: 'MEDIA_NOT_SUPPORTED',
+            detail:
+              'True/False slots require a JSON boolean answer; audio is not accepted',
+          },
+        };
+      }
+      if (!isBooleanSlot && params.booleanAnswer !== null) {
+        return {
+          ok: false,
+          failure: {
+            status: 415,
+            code: 'MEDIA_NOT_SUPPORTED',
+            detail:
+              'Spoken slots require audio; a boolean answer is not accepted',
+          },
+        };
+      }
+
+      let audioBytes: Uint8Array | null = null;
+      let normalizedMime: string | null = null;
+      let durationMs: number | null = null;
+      if (!isBooleanSlot) {
+        const file = params.audioFile;
+        if (!file || file.size <= 0) {
+          return {
+            ok: false,
+            failure: {
+              status: 422,
+              code: 'VALIDATION_FAILED',
+              detail:
+                'Non-empty multipart audio file field "audio" is required for spoken slots',
+            },
+          };
+        }
+        if (file.size > MAX_AUDIO_BYTES) {
+          return {
+            ok: false,
+            failure: {
+              status: 413,
+              code: 'PAYLOAD_TOO_LARGE',
+              detail: 'Audio upload exceeds maximum allowed byte size',
+            },
+          };
+        }
+        normalizedMime = (file.type || 'application/octet-stream')
+          .split(';', 1)[0]
+          .trim()
+          .toLowerCase();
+        if (
+          !normalizedMime.startsWith('audio/') &&
+          normalizedMime !== 'application/octet-stream'
+        ) {
+          return {
+            ok: false,
+            failure: {
+              status: 415,
+              code: 'MEDIA_NOT_SUPPORTED',
+              detail: `Unsupported audio media type: ${normalizedMime}`,
+            },
+          };
+        }
+        audioBytes = new Uint8Array(await file.arrayBuffer());
+        durationMs = parseWavDurationMs(audioBytes) ?? params.clientDurationMs;
+        const maxDuration = spokenConfig?.maxAnswerDurationMs ?? null;
+        if (
+          maxDuration !== null &&
+          durationMs !== null &&
+          durationMs > maxDuration
+        ) {
+          return {
+            ok: false,
+            failure: {
+              status: 422,
+              code: 'VALIDATION_FAILED',
+              detail: `Answer duration exceeds the configured ${maxDuration}ms limit`,
+            },
+          };
+        }
+      }
 
       const priorAnswers = await tx
         .select({
@@ -1209,34 +1401,39 @@ export async function submitActivityAnswer(
           sessionQuestionId: slot.id,
           submissionKey,
           submissionNo: nextSubmissionNo,
+          answerType: isBooleanSlot ? 'boolean' : 'audio',
+          booleanValue: isBooleanSlot ? params.booleanAnswer : null,
           status: 'accepted',
           submittedAt: now,
           acceptedAt: now,
+          durationMs,
         })
         .returning();
 
-      const stored = await params.evidenceStore.appendStudentAudio(
-        current.id,
-        params.position,
-        audioBytes,
-        {
-          startMs: 0,
-          endMs: 0,
-          sampleRateHz: 16000,
-          channels: 1,
-          ttlMs: EVIDENCE_TTL_MS,
-        },
-      );
+      if (audioBytes !== null && normalizedMime !== null) {
+        const stored = await params.evidenceStore.appendStudentAudio(
+          current.id,
+          params.position,
+          audioBytes,
+          {
+            startMs: 0,
+            endMs: durationMs ?? 0,
+            sampleRateHz: 16000,
+            channels: 1,
+            ttlMs: EVIDENCE_TTL_MS,
+          },
+        );
 
-      await upsertTemporaryEvidenceRef(tx, {
-        sessionId: current.id,
-        activityAnswerId: inserted.id,
-        kind: 'student_audio',
-        locator: `${stored.locator}#slot-${params.position}-sub-${nextSubmissionNo}`,
-        byteSize: audioBytes.byteLength,
-        contentType: normalizedMime,
-        expiresAt: stored.expiresAt,
-      });
+        await upsertTemporaryEvidenceRef(tx, {
+          sessionId: current.id,
+          activityAnswerId: inserted.id,
+          kind: 'student_audio',
+          locator: `${stored.locator}#slot-${params.position}-sub-${nextSubmissionNo}`,
+          byteSize: audioBytes.byteLength,
+          contentType: normalizedMime,
+          expiresAt: stored.expiresAt,
+        });
+      }
 
       const nextRevision = currentRevision + 1;
       await tx

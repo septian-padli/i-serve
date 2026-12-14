@@ -10,6 +10,29 @@
       "minimum": 1,
       "maximum": 5
     },
+    "questionType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "true_false",
+            "short_answer",
+            "sentence_completion",
+            "case_study"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answerType": {
+      "type": "string",
+      "enum": [
+        "audio",
+        "boolean"
+      ]
+    },
     "questionText": {
       "anyOf": [
         {
@@ -26,12 +49,25 @@
     },
     "accepted": {
       "type": "boolean"
+    },
+    "acceptedValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "position",
+    "questionType",
+    "answerType",
     "questionText",
     "playedCount",
-    "accepted"
+    "accepted",
+    "acceptedValue"
   ]
 }

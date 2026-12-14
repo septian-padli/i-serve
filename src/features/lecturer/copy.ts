@@ -868,7 +868,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activityReadinessBlocked:
           'Publication is blocked by the backend readiness report.',
         categoryInventoryCompleteNotice:
-          'Category inventory is sufficient, but publication stays blocked until category-aware session selection (B04) is implemented.',
+          'Category inventory is complete. Publication also requires ready, reviewed TTS audio for every required category.',
         categoryRequiredForNew:
           'Select a question category before adding a new question.',
         questionTextRequired: 'Question text is required.',
@@ -881,8 +881,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
             'Every eligible question must carry an academic category.',
           INSUFFICIENT_QUESTION_CATEGORIES:
             'Add the missing categories needed for one five-question package.',
-          CATEGORY_SELECTION_PENDING:
-            'Categorized banks cannot be published until category-aware session selection (B04) exists.',
+          INSUFFICIENT_CATEGORY_AUDIO:
+            'Every category needs enough eligible questions with ready, reviewed TTS audio.',
           VERSION_MISSING: 'Create a configuration draft first.',
           CONFIG_MISSING: 'Create the activity configuration first.',
           SUBTYPE_MISSING: 'Save the activity configuration first.',
@@ -1525,7 +1525,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activityReadinessBlocked:
           'Publikasi diblokir oleh laporan kesiapan backend.',
         categoryInventoryCompleteNotice:
-          'Komposisi kategori sudah memadai, tetapi publikasi tetap diblokir sampai pemilihan soal berbasis kategori (B04) tersedia.',
+          'Komposisi kategori sudah lengkap. Publikasi juga memerlukan audio TTS siap dan sudah ditinjau untuk setiap kategori yang wajib.',
         categoryRequiredForNew:
           'Pilih kategori soal sebelum menambahkan soal baru.',
         questionTextRequired: 'Teks soal wajib diisi.',
@@ -1538,8 +1538,8 @@ const COPY: Record<UiLocale, LecturerCopy> = {
             'Setiap soal yang memenuhi syarat harus memiliki kategori akademik.',
           INSUFFICIENT_QUESTION_CATEGORIES:
             'Tambahkan kategori yang kurang untuk satu paket lima soal.',
-          CATEGORY_SELECTION_PENDING:
-            'Bank soal berkategori belum dapat diterbitkan sampai pemilihan berbasis kategori (B04) tersedia.',
+          INSUFFICIENT_CATEGORY_AUDIO:
+            'Setiap kategori memerlukan cukup soal yang memenuhi syarat dengan audio TTS siap dan sudah ditinjau.',
           VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
           CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
           SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',

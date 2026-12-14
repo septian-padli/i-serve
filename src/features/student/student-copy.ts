@@ -198,6 +198,50 @@ export interface StudentUiCopy {
     completedEarlyTitle: string;
     completedEarlyBody: (answered: number) => string;
     cancelledBody: string;
+    introTitle: string;
+    introBody: string;
+    referenceSentence: string;
+    structureTitle: string;
+    structureBody: string;
+    constraintsTitle: string;
+    replayLimitLabel: (limit: number) => string;
+    maxDurationLabel: (seconds: number) => string;
+    maxSubmissionsLabel: (count: number) => string;
+    showQuestionTextLabel: string;
+    prerequisiteTitle: string;
+    prerequisiteBody: string;
+    prerequisiteAction: string;
+    questionCategoryLabels: {
+      true_false: string;
+      short_answer: string;
+      sentence_completion: string;
+      case_study: string;
+    };
+    unclassifiedCategoryLabel: string;
+    answerTypeLabels: { boolean: string; audio: string };
+    playedCountLabel: (count: number) => string;
+    trueLabel: string;
+    falseLabel: string;
+    booleanChoiceLabel: string;
+    booleanSubmitAction: string;
+    booleanAcceptedBody: string;
+    audioAcceptedBody: string;
+    startRecordingAction: string;
+    stopRecordingAction: string;
+    recordedPreviewLabel: string;
+    recordAgainAction: string;
+    submitAudioAction: string;
+    playbackErrorTitle: string;
+    playbackErrorBody: string;
+    playbackRetryAction: string;
+    micErrorTitle: string;
+    micErrorBody: string;
+    unsupportedFormatBody: string;
+    emptyRecordingBody: string;
+    uploadErrorBody: string;
+    duplicateSubmitBody: string;
+    resumeNoticeTitle: string;
+    resumeNoticeBody: string;
   };
   vocab: {
     title: string;
@@ -639,6 +683,64 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Session ended manually with ${answered} of 5 responses recorded. It is kept distinct from a complete 5-answer attempt.`,
       cancelledBody:
         'Activity cancelled by student. No responses are evaluated.',
+      introTitle: 'Catch the Point',
+      introBody:
+        'Answer five questions based on the reference scenario. Read the scenario details before you start.',
+      referenceSentence:
+        'Answer the following questions based on the reference scenario.',
+      structureTitle: 'Five-question structure',
+      structureBody:
+        'This session selects exactly five unique eligible questions. Each question has its own category and answer mode.',
+      constraintsTitle: 'Session constraints',
+      replayLimitLabel: (limit) => `Question replays allowed: ${limit}`,
+      maxDurationLabel: (seconds) => `Maximum answer duration: ${seconds} s`,
+      maxSubmissionsLabel: (count) => `Answer submissions allowed: ${count}`,
+      showQuestionTextLabel: 'Question text is shown for this session',
+      prerequisiteTitle: 'AI Conversation required first',
+      prerequisiteBody:
+        'This categorized Catch the Point session requires a completed AI Conversation for this scenario. Complete the conversation, then return here to start.',
+      prerequisiteAction: 'Open AI Conversation',
+      questionCategoryLabels: {
+        true_false: 'True/False',
+        short_answer: 'Short Answer',
+        sentence_completion: 'Sentence Completion',
+        case_study: 'Case Study',
+      },
+      unclassifiedCategoryLabel: 'Unclassified',
+      answerTypeLabels: {
+        boolean: 'True/False choice',
+        audio: 'Spoken response',
+      },
+      playedCountLabel: (count) => `Plays: ${count}`,
+      trueLabel: 'True',
+      falseLabel: 'False',
+      booleanChoiceLabel: 'Select your answer',
+      booleanSubmitAction: 'Submit answer',
+      booleanAcceptedBody: 'Your choice was recorded for this question.',
+      audioAcceptedBody: 'Your spoken response was recorded for this question.',
+      startRecordingAction: 'Start recording',
+      stopRecordingAction: 'Stop recording',
+      recordedPreviewLabel: 'Recorded answer preview',
+      recordAgainAction: 'Record again',
+      submitAudioAction: 'Submit answer',
+      playbackErrorTitle: 'Audio playback failed',
+      playbackErrorBody:
+        'The question audio could not play. Try playing it again using the replay button.',
+      playbackRetryAction: 'Retry playback',
+      micErrorTitle: 'Microphone unavailable',
+      micErrorBody:
+        'Microphone permission was denied or no recording device is available. Check your browser permissions and try again.',
+      unsupportedFormatBody:
+        'The recorded audio format is not supported. Record again with an available microphone.',
+      emptyRecordingBody:
+        'No audio was recorded. Start recording and speak before stopping.',
+      uploadErrorBody:
+        'The answer could not be uploaded. Check your connection and submit again.',
+      duplicateSubmitBody:
+        'A submission is already in progress. Wait for it to finish.',
+      resumeNoticeTitle: 'Session resumed',
+      resumeNoticeBody:
+        'Your existing practice session was restored. Continue from the current question.',
     },
     vocab: {
       title: 'Vocab Focus',
@@ -1120,6 +1222,64 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Sesi diakhiri manual dengan ${answered} dari 5 respons tercatat. Status ini dipisahkan dari penyelesaian penuh 5 soal.`,
       cancelledBody:
         'Activity dibatalkan oleh mahasiswa. Tidak ada jawaban yang dinilai.',
+      introTitle: 'Catch the Point',
+      introBody:
+        'Jawab lima pertanyaan berdasarkan skenario referensi. Bacalah detail skenario sebelum memulai.',
+      referenceSentence:
+        'Answer the following questions based on the reference scenario.',
+      structureTitle: 'Struktur lima soal',
+      structureBody:
+        'Sesi ini memilih tepat lima soal unik yang memenuhi syarat. Setiap soal memiliki kategori dan mode jawaban sendiri.',
+      constraintsTitle: 'Batasan sesi',
+      replayLimitLabel: (limit) => `Putar ulang soal diizinkan: ${limit}`,
+      maxDurationLabel: (seconds) => `Durasi maksimal jawaban: ${seconds} dtk`,
+      maxSubmissionsLabel: (count) => `Pengiriman jawaban diizinkan: ${count}`,
+      showQuestionTextLabel: 'Teks soal ditampilkan pada sesi ini',
+      prerequisiteTitle: 'AI Conversation harus diselesaikan dulu',
+      prerequisiteBody:
+        'Sesi Catch the Point terkategori ini memerlukan AI Conversation yang selesai untuk skenario ini. Selesaikan percakapan, lalu kembali ke sini untuk memulai.',
+      prerequisiteAction: 'Buka AI Conversation',
+      questionCategoryLabels: {
+        true_false: 'Benar/Salah',
+        short_answer: 'Jawaban Singkat',
+        sentence_completion: 'Melengkapi Kalimat',
+        case_study: 'Studi Kasus',
+      },
+      unclassifiedCategoryLabel: 'Belum terklasifikasi',
+      answerTypeLabels: {
+        boolean: 'Pilihan Benar/Salah',
+        audio: 'Jawaban lisan',
+      },
+      playedCountLabel: (count) => `Pemutaran: ${count}`,
+      trueLabel: 'Benar',
+      falseLabel: 'Salah',
+      booleanChoiceLabel: 'Pilih jawaban Anda',
+      booleanSubmitAction: 'Kirim jawaban',
+      booleanAcceptedBody: 'Pilihan Anda tercatat untuk soal ini.',
+      audioAcceptedBody: 'Jawaban lisan Anda tercatat untuk soal ini.',
+      startRecordingAction: 'Mulai merekam',
+      stopRecordingAction: 'Hentikan rekaman',
+      recordedPreviewLabel: 'Pratinjau jawaban terekam',
+      recordAgainAction: 'Rekam ulang',
+      submitAudioAction: 'Kirim jawaban',
+      playbackErrorTitle: 'Pemutaran audio gagal',
+      playbackErrorBody:
+        'Audio soal tidak dapat diputar. Coba putar lagi melalui tombol putar ulang.',
+      playbackRetryAction: 'Coba putar lagi',
+      micErrorTitle: 'Mikrofon tidak tersedia',
+      micErrorBody:
+        'Izin mikrofon ditolak atau tidak ada perangkat perekam. Periksa izin peramban lalu coba lagi.',
+      unsupportedFormatBody:
+        'Format audio rekaman tidak didukung. Rekam ulang dengan mikrofon yang tersedia.',
+      emptyRecordingBody:
+        'Tidak ada audio terekam. Mulai rekaman dan bicaralah sebelum menghentikan.',
+      uploadErrorBody:
+        'Jawaban gagal diunggah. Periksa koneksi lalu kirim lagi.',
+      duplicateSubmitBody:
+        'Pengiriman masih berlangsung. Tunggu hingga selesai.',
+      resumeNoticeTitle: 'Sesi dilanjutkan',
+      resumeNoticeBody:
+        'Sesi latihan Anda dipulihkan. Lanjutkan dari soal saat ini.',
     },
     vocab: {
       title: 'Vocab Focus',

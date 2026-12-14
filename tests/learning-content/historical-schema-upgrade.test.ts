@@ -375,7 +375,7 @@ describe('historical pre-B03 schema upgrade', () => {
     if (!readiness.ok) return;
     expect(readiness.readiness.activities[0]?.questionBankMode).toBe('legacy');
     expect(readiness.readiness.issues.map((issue) => issue.code)).not.toContain(
-      'CATEGORY_SELECTION_PENDING',
+      'INSUFFICIENT_CATEGORY_AUDIO',
     );
 
     // Normal post-upgrade operation: edit forks a draft that inherits the mode.

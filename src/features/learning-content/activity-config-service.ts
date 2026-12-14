@@ -53,6 +53,8 @@ export type DbExecutor = Pick<
   'select' | 'insert' | 'update' | 'delete' | 'execute'
 >;
 
+type QuestionBankMode = 'legacy' | 'categorized';
+
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
   'activity',
@@ -476,6 +478,7 @@ async function insertSubtypeRow(
   tx: DbExecutor,
   versionId: string,
   write: ConfigWrite,
+  questionBankMode: QuestionBankMode = 'legacy',
 ): Promise<void> {
   if (write.activityType === 'conversation') {
     const c = write.configuration;
@@ -501,6 +504,9 @@ async function insertSubtypeRow(
     const c = write.configuration;
     await tx.insert(spokenActivityConfigurations).values({
       configurationVersionId: versionId,
+      // A configuration fork inherits the durable classification from the
+      // version it forked from; only a brand-new bank starts as `legacy`.
+      questionBankMode,
       replayLimit: c.replayLimit,
       showQuestionText: c.showQuestionText,
       maxAnswerDurationMs:
@@ -968,7 +974,26 @@ export async function putActivityConfig(
           schemaVersion: 1,
         });
 
-        await insertSubtypeRow(tx, newVersionId, parsed.data);
+        let forkedBankMode: QuestionBankMode = 'legacy';
+        if (activityType === 'activity') {
+          const [sourceSpoken] = await tx
+            .select({
+              questionBankMode: spokenActivityConfigurations.questionBankMode,
+            })
+            .from(spokenActivityConfigurations)
+            .where(
+              eq(
+                spokenActivityConfigurations.configurationVersionId,
+                latest.id,
+              ),
+            )
+            .limit(1);
+          forkedBankMode =
+            sourceSpoken?.questionBankMode === 'categorized'
+              ? 'categorized'
+              : 'legacy';
+        }
+        await insertSubtypeRow(tx, newVersionId, parsed.data, forkedBankMode);
 
         // Preserve question bank / vocab references across fork
         if (activityType === 'activity') {

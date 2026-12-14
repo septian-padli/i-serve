@@ -56,6 +56,9 @@ export class BrowserAudioRecorder {
   private stream: MediaStream | null = null;
   private recorder: MediaRecorder | null = null;
   private chunks: BlobPart[] = [];
+  private startedAtMs: number | null = null;
+  /** Measured wall-clock duration of the last completed recording. */
+  lastDurationMs: number | null = null;
 
   async start(): Promise<{ ok: true } | { ok: false; reason: string }> {
     if (
@@ -81,6 +84,7 @@ export class BrowserAudioRecorder {
         }
       };
       recorder.start();
+      this.startedAtMs = Date.now();
       return { ok: true };
     } catch (err) {
       this.cleanup();
@@ -98,14 +102,20 @@ export class BrowserAudioRecorder {
     const recorder = this.recorder;
     if (!recorder || recorder.state === 'inactive') {
       this.cleanup();
-      return createSyntheticWavBlob();
+      // An empty blob is rejected by the server; microphone input is never
+      // silently replaced with a generated fixture in the normal workflow.
+      return new Blob([], { type: 'audio/webm' });
     }
+
+    this.lastDurationMs =
+      this.startedAtMs === null
+        ? null
+        : Math.max(0, Date.now() - this.startedAtMs);
 
     const mimeType = recorder.mimeType || 'audio/webm';
     const blob = await new Promise<Blob>((resolve) => {
       recorder.onstop = () => {
-        const result = new Blob(this.chunks, { type: mimeType });
-        resolve(result.size > 0 ? result : createSyntheticWavBlob());
+        resolve(new Blob(this.chunks, { type: mimeType }));
       };
       recorder.stop();
     });
@@ -122,6 +132,7 @@ export class BrowserAudioRecorder {
     }
     this.recorder = null;
     this.chunks = [];
+    this.startedAtMs = null;
   }
 }
 
@@ -165,9 +176,20 @@ export const m04Client = {
     etag: string,
     audioBlob: Blob,
     idempotencyKey = makeIdempotencyKey('ans'),
+    durationMs: number | null = null,
   ): Promise<EtagResult<AnswerSubmission>> {
+    const extension = audioBlob.type.includes('wav')
+      ? 'wav'
+      : audioBlob.type.includes('ogg')
+        ? 'ogg'
+        : audioBlob.type.includes('mp4')
+          ? 'm4a'
+          : 'webm';
     const formData = new FormData();
-    formData.append('audio', audioBlob, `slot-${position}.wav`);
+    formData.append('audio', audioBlob, `slot-${position}.${extension}`);
+    if (durationMs !== null) {
+      formData.append('durationMs', String(Math.round(durationMs)));
+    }
 
     const response = await fetch(
       `/api/v1/sessions/${encodeURIComponent(sessionSlug)}/activity/questions/${position}/answers`,
@@ -202,6 +224,27 @@ export const m04Client = {
       data,
       etag: response.headers.get('etag'),
     };
+  },
+
+  async submitBooleanAnswer(
+    sessionSlug: string,
+    position: number,
+    etag: string,
+    value: boolean,
+    idempotencyKey = makeIdempotencyKey('bool'),
+  ): Promise<EtagResult<AnswerSubmission>> {
+    return requestJson<AnswerSubmission>(
+      `/api/v1/sessions/${encodeURIComponent(sessionSlug)}/activity/questions/${position}/answers`,
+      {
+        method: 'POST',
+        headers: {
+          'if-match': etag,
+          'idempotency-key': idempotencyKey,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ value }),
+      },
+    );
   },
 
   async getAnswer(

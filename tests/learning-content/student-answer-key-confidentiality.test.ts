@@ -23,8 +23,6 @@ const ANSWER_KEY_KEYS = [
   'reference_answer',
   'expectedPoints',
   'expected_points',
-  'questionType',
-  'question_type',
   'sourceKey',
   'source_key',
   'answerKey',
@@ -207,9 +205,14 @@ describe('student answer-key confidentiality', () => {
     expectNoAnswerKey(session, createdBody);
     for (const slot of session.progress.questions) {
       expect(slot.questionText).toBeNull();
+      // B04 exposes the pinned category and modality so the Student can render
+      // the right interaction, but never the assessor-facing answer key.
+      expect(slot.questionType).toBeNull();
+      expect(slot.answerType).toBe('audio');
+      expect(slot.acceptedValue).toBeNull();
       expect(slot).not.toHaveProperty('referenceAnswer');
       expect(slot).not.toHaveProperty('expectedPoints');
-      expect(slot).not.toHaveProperty('questionType');
+      expect(slot).not.toHaveProperty('maxPoints');
       expect(slot).not.toHaveProperty('sourceKey');
     }
 

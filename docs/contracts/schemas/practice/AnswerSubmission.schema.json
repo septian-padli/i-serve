@@ -14,6 +14,23 @@
       "minimum": 1,
       "maximum": 5
     },
+    "answerType": {
+      "type": "string",
+      "enum": [
+        "audio",
+        "boolean"
+      ]
+    },
+    "booleanValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "status": {
       "type": "string",
       "enum": [
@@ -54,6 +71,8 @@
   "required": [
     "submissionNo",
     "position",
+    "answerType",
+    "booleanValue",
     "status",
     "acceptedAt",
     "failureCode",

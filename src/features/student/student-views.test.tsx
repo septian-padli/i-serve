@@ -417,10 +417,9 @@ describe('student routes SSR rendering and boundaries', () => {
     }
   });
 
-  test('student components never touch storage, mic, audio, or learning APIs and contain no em dashes', () => {
+  test('student components only use storage where session resume is owned and contain no em dashes', () => {
     const forbidden = [
       /localStorage/,
-      /sessionStorage/,
       /indexedDB/,
       /document\.cookie/,
       /new WebSocket/,
@@ -439,6 +438,7 @@ describe('student routes SSR rendering and boundaries', () => {
       'learning-catalog.tsx',
       'unit-detail-view.tsx',
     ]);
+    const resumeWiredFiles = new Set(['activity-practice.tsx']);
     for (const file of files) {
       const source = readFileSync(join(sourceDir, file), 'utf8');
       for (const pattern of forbidden) {
@@ -448,6 +448,12 @@ describe('student routes SSR rendering and boundaries', () => {
         expect(
           pattern.test(source),
           `${file} matched forbidden pattern ${String(pattern)}`,
+        ).toBe(false);
+      }
+      if (!resumeWiredFiles.has(file)) {
+        expect(
+          /sessionStorage/.test(source),
+          `${file} used sessionStorage`,
         ).toBe(false);
       }
       expect(source.includes('\u2014')).toBe(false);

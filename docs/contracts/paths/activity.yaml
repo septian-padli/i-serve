@@ -255,6 +255,12 @@ paths:
           multipart/form-data:
             schema:
               $ref: ../schemas/practice/AudioUpload.schema.json
+          application/json:
+            schema:
+              $ref: ../schemas/practice/BooleanAnswer.schema.json
+        description: The payload must match the pinned slot modality. A `true_false` slot accepts only the JSON
+          boolean choice; spoken categories accept only non-empty multipart audio. Cross-modality payloads are rejected
+          and no audio evidence is synthesized for a boolean answer.
       x-error-codes:
         '400':
         - VALIDATION_FAILED

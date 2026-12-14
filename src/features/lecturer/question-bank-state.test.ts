@@ -188,9 +188,9 @@ describe('question bank authoring state', () => {
           ready: false,
           issues: [
             {
-              code: 'CATEGORY_SELECTION_PENDING',
+              code: 'INSUFFICIENT_CATEGORY_AUDIO',
               path: 'questions',
-              message: 'Category-aware selection is pending',
+              message: 'A required category lacks reviewed audio',
             },
           ],
         }),

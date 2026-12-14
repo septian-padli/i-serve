@@ -286,14 +286,29 @@ describe('M04 AI Activity REST lifecycle', () => {
     etag = audioRes.headers.get('etag')!;
     const access = audioAccessSchema.parse(await audioRes.json());
 
-    // Fetch scoped audio stream using returned signed URL
-    const parsedUrl = new URL(access.url);
-    const assetId = parsedUrl.pathname.split('/')[4];
-    const streamOk = await mockContentRoute.GET(
-      new Request(access.url, { headers: { cookie: student1Cookie } }),
-      { params: Promise.resolve({ assetId }) },
-    );
-    expect(streamOk.status).toBe(200);
+    // Fetch the pinned slot asset through the returned authorized URL. The
+    // local mock driver streams through `/mock-content`; a configured object
+    // store returns a presigned URL that is fetched directly. Both must serve
+    // the same ready asset without exposing an unrestricted storage URL.
+    const [slotAsset] = (await sql`
+      SELECT a.audio_asset_id
+        FROM app.activity_session_questions q
+        JOIN app.activity_questions a ON a.id = q.question_id
+        JOIN app.practice_sessions p ON p.id = q.session_id
+       WHERE p.slug = ${slug} AND q.position = 1
+    `) as Array<{ audio_asset_id: string }>;
+    const assetId = slotAsset.audio_asset_id;
+    if (access.url.includes('/mock-content')) {
+      const streamOk = await mockContentRoute.GET(
+        new Request(access.url, { headers: { cookie: student1Cookie } }),
+        { params: Promise.resolve({ assetId }) },
+      );
+      expect(streamOk.status).toBe(200);
+    } else {
+      const streamOk = await fetch(access.url);
+      expect(streamOk.status).toBe(200);
+      expect((await streamOk.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    }
 
     // Unscoped direct access by student must still be 403
     const streamForbidden = await mockContentRoute.GET(

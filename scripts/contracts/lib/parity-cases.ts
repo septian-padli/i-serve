@@ -47,10 +47,13 @@ import {
   SIGN_IN_METHODS_SOURCE_ID,
   activityConfigSchema,
   activityConfigWriteSchema,
+  activityLimitsSchema,
   activityProgressSchema,
   activitySessionSchema,
   aggregateSchema,
   answerSubmissionSchema,
+  answerTypeSchema,
+  booleanAnswerSchema,
   assessmentSchema,
   assetAccessSchema,
   assetPageSchema,
@@ -154,7 +157,10 @@ import {
 } from '../../../src/contracts/dto';
 import type { DtoName } from '../../../src/contracts/dto';
 import type { ZodType } from 'zod';
-import { activityAuthoredCases } from './activity-parity-cases';
+import {
+  activityAuthoredCases,
+  activityLimitsParityCases,
+} from './activity-parity-cases';
 import { learningAuthoredCases } from './learning-parity-cases';
 import { resultsStatsAuthoredCases } from './results-stats-parity-cases';
 import { vocabAuthoredCases } from './vocab-parity-cases';
@@ -190,12 +196,15 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   questionSlot: questionSlotSchema,
   activityProgress: activityProgressSchema,
   activitySession: activitySessionSchema,
+  activityLimits: activityLimitsSchema,
   vocabSlot: vocabSlotSchema,
   vocabProgress: vocabProgressSchema,
   vocabSession: vocabSessionSchema,
   vocabAttempt: vocabAttemptSchema,
   audioAccess: audioAccessSchema,
   answerSubmission: answerSubmissionSchema,
+  answerType: answerTypeSchema,
+  booleanAnswer: booleanAnswerSchema,
   sessionFinish: sessionFinishSchema,
   historyPage: historyPageSchema,
   connectionTicket: connectionTicketSchema,
@@ -1536,6 +1545,7 @@ export function loadDtoParityCases(): DtoParityCase[] {
     ...signInMethodsAuthoredCases,
     ...learningAuthoredCases,
     ...activityAuthoredCases,
+    ...activityLimitsParityCases,
     ...vocabAuthoredCases,
     ...resultsStatsAuthoredCases,
     ...canonical,

@@ -148,7 +148,7 @@ async function main(): Promise<void> {
   const problemCodes = problemCodeValues(schemas);
 
   // Canonical registry integrity.
-  assert.equal(schemas.size, 160, 'canonical schema count changed');
+  assert.equal(schemas.size, 163, 'canonical schema count changed');
   const registryFiles = [...schemas.values()]
     .map((entry) => entry.relativePath)
     .sort();

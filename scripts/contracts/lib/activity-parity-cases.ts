@@ -1,8 +1,11 @@
 import {
+  ACTIVITY_LIMITS_SOURCE_ID,
   ACTIVITY_PROGRESS_SOURCE_ID,
   ACTIVITY_SESSION_SOURCE_ID,
   ANSWER_SUBMISSION_SOURCE_ID,
+  ANSWER_TYPE_SOURCE_ID,
   AUDIO_ACCESS_SOURCE_ID,
+  BOOLEAN_ANSWER_SOURCE_ID,
   QUESTION_SLOT_SOURCE_ID,
 } from '../../../src/contracts/dto';
 import type { DtoParityCase } from './parity-cases';
@@ -10,12 +13,51 @@ import type { DtoParityCase } from './parity-cases';
 const UUID_1 = '019b0000-0000-7000-8000-000000000001';
 const UUID_2 = '019b0000-0000-7000-8000-000000000002';
 const SESSION_SLUG = 'ses-0123456789abcdefghijkl';
+export const activityLimitsParityCases: DtoParityCase[] = [
+  {
+    dto: 'activityLimits',
+    schemaId: ACTIVITY_LIMITS_SOURCE_ID,
+    data: {
+      replayLimit: 0,
+      maxAnswerDurationMs: 30_000,
+      maxAnswerSubmissions: 3,
+      showQuestionText: false,
+    },
+    expectedValid: true,
+    note: 'configured limits and null-free shape',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'activityLimits',
+    schemaId: ACTIVITY_LIMITS_SOURCE_ID,
+    data: {
+      replayLimit: -1,
+      maxAnswerDurationMs: null,
+      maxAnswerSubmissions: null,
+      showQuestionText: null,
+    },
+    expectedValid: false,
+    note: 'negative replay limit rejected',
+    origin: 'tests/contracts authored case',
+  },
+];
+
+const SLOT_QUESTION_TYPES = [
+  'true_false',
+  'short_answer',
+  'sentence_completion',
+  'case_study',
+  'case_study',
+] as const;
 
 const validSlots = [1, 2, 3, 4, 5].map((position) => ({
   position,
+  questionType: SLOT_QUESTION_TYPES[position - 1],
+  answerType: position === 1 ? 'boolean' : 'audio',
   questionText: position === 1 ? 'May I have your name, please?' : null,
   playedCount: position === 1 ? 1 : 0,
   accepted: position === 1,
+  acceptedValue: position === 1 ? false : null,
 }));
 
 export const activityAuthoredCases: DtoParityCase[] = [
@@ -91,6 +133,12 @@ export const activityAuthoredCases: DtoParityCase[] = [
         configurationVersion: 1,
         aiConfigurationVersionId: UUID_1,
         rubricVersionId: UUID_2,
+      },
+      limits: {
+        replayLimit: 1,
+        maxAnswerDurationMs: 30_000,
+        maxAnswerSubmissions: 2,
+        showQuestionText: true,
       },
       progress: {
         questions: validSlots,
@@ -177,6 +225,8 @@ export const activityAuthoredCases: DtoParityCase[] = [
     data: {
       submissionNo: 1,
       position: 1,
+      answerType: 'boolean',
+      booleanValue: false,
       status: 'accepted',
       acceptedAt: '2026-12-11T00:01:00Z',
       failureCode: null,
@@ -192,6 +242,8 @@ export const activityAuthoredCases: DtoParityCase[] = [
     data: {
       submissionNo: 1,
       position: 6,
+      answerType: 'audio',
+      booleanValue: null,
       status: 'accepted',
       acceptedAt: '2026-12-11T00:01:00Z',
       failureCode: null,
@@ -199,6 +251,38 @@ export const activityAuthoredCases: DtoParityCase[] = [
     },
     expectedValid: false,
     note: 'out-of-range position rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'answerType',
+    schemaId: ANSWER_TYPE_SOURCE_ID,
+    data: 'boolean',
+    expectedValid: true,
+    note: 'boolean is a supported answer modality',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'answerType',
+    schemaId: ANSWER_TYPE_SOURCE_ID,
+    data: 'video',
+    expectedValid: false,
+    note: 'unsupported answer modality rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'booleanAnswer',
+    schemaId: BOOLEAN_ANSWER_SOURCE_ID,
+    data: { value: false },
+    expectedValid: true,
+    note: 'false is preserved as a real True/False answer',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'booleanAnswer',
+    schemaId: BOOLEAN_ANSWER_SOURCE_ID,
+    data: { value: 'false' },
+    expectedValid: false,
+    note: 'string boolean value rejected',
     origin: 'tests/contracts authored case',
   },
 ];
