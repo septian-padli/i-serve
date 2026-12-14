@@ -161,22 +161,31 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ).toBeVisible();
     }
 
-    for (let index = 0; index < 5; index += 1) {
-      const ttsBtn = page
-        .getByRole('button', { name: 'Generate TTS' })
-        .nth(index);
-      await expect(ttsBtn).toBeEnabled();
-      await ttsBtn.click();
-      const approveBtn = page
-        .getByRole('button', { name: 'Approve Audio' })
-        .first();
-      await expect(approveBtn).toBeVisible();
-      await expect(approveBtn).toBeEnabled();
-      await approveBtn.click();
-      await expect(page.getByText('Reviewed', { exact: true })).toHaveCount(
-        index + 1,
-      );
-    }
+    const generateAll = page.getByRole('button', {
+      name: 'Generate All TTS',
+    });
+    await expect(generateAll).toBeEnabled();
+    await generateAll.click();
+    await expect(
+      page
+        .getByText('Generated: 5. Approved: 0. Skipped: 0. Failed: 0.', {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Approve All Audio' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Confirm' })
+      .click();
+    await expect(
+      page
+        .getByText('Generated: 0. Approved: 5. Skipped: 0. Failed: 0.', {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible();
 
     const actPublish = page
       .getByRole('tabpanel')
