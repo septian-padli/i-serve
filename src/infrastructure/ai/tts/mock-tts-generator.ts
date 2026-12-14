@@ -9,6 +9,19 @@ function sha256Hex(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
+export const DEFAULT_TTS_VOICE_KEY = 'synthetic-en-us-neutral';
+
+/** Canonical digest binding an asset to the exact text and generator intent. */
+export function computeTtsSourceDigest(input: TtsSynthesisInput): string {
+  return sha256Hex(
+    JSON.stringify({
+      text: input.text,
+      kind: input.kind,
+      voiceKey: input.voiceKey ?? DEFAULT_TTS_VOICE_KEY,
+    }),
+  );
+}
+
 /** Builds a valid deterministic 16kHz 16-bit mono PCM WAV buffer. */
 function buildDeterministicWav(seedText: string): Uint8Array {
   const sampleRate = 16_000;
@@ -52,13 +65,13 @@ function buildDeterministicWav(seedText: string): Uint8Array {
  */
 export class MockTtsGenerator implements TtsGeneratorPort {
   async synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult> {
-    const voiceKey = input.voiceKey ?? 'synthetic-en-us-neutral';
+    const voiceKey = input.voiceKey ?? DEFAULT_TTS_VOICE_KEY;
     const canonicalSource = JSON.stringify({
       text: input.text,
       kind: input.kind,
       voiceKey,
     });
-    const sourceDigest = sha256Hex(canonicalSource);
+    const sourceDigest = computeTtsSourceDigest(input);
     const audioBytes = buildDeterministicWav(canonicalSource);
     const sha256 = sha256Hex(audioBytes);
 

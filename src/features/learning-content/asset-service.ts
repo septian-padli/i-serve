@@ -28,7 +28,7 @@ import {
 import { getAssetStorage } from '../../infrastructure/storage';
 import { computeEntityEtag, verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { toAssetDto } from './question-bank-service';
+import { toAssetDto } from './asset-dto';
 
 function computeAssetEtag(row: typeof learningAssets.$inferSelect): string {
   return computeEntityEtag('asset:v1', [

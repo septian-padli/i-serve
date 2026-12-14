@@ -111,6 +111,9 @@ export function ScenarioDetail({
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [activityDirty, setActivityDirty] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState('overview');
+  const [pendingTab, setPendingTab] = React.useState<string | null>(null);
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
@@ -681,7 +684,7 @@ export function ScenarioDetail({
                                   : 'Publish configuration before enabling.'))
                         }
                         checked={isAvailable}
-                        disabled={busy || !isPublishedCfg}
+                        disabled={busy || activityDirty || !isPublishedCfg}
                         onCheckedChange={(checked) =>
                           void handleToggleAvailability(activityType, checked)
                         }
@@ -738,7 +741,7 @@ export function ScenarioDetail({
       ),
       content: (
         <ScenarioActivityTab
-          key={`act-${configsByType.activity.etag ?? 'none'}`}
+          key="act"
           unitSlug={unitSlug}
           scenarioSlug={scenarioSlug}
           configManagement={configsByType.activity.config}
@@ -754,6 +757,7 @@ export function ScenarioDetail({
             setFeedback(null);
             setActionError(msg);
           }}
+          onDirtyChange={setActivityDirty}
         />
       ),
     },
@@ -824,7 +828,14 @@ export function ScenarioDetail({
               <Button
                 type="button"
                 size="sm"
-                disabled={busy || !readiness.ready}
+                disabled={busy || !readiness.ready || activityDirty}
+                title={
+                  activityDirty
+                    ? locale === 'id'
+                      ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
+                      : 'Save or discard Question Bank edits before publishing.'
+                    : undefined
+                }
                 onClick={() => setStatusConfirm('published')}
               >
                 {copy.common.publishSynthetic}
@@ -873,10 +884,46 @@ export function ScenarioDetail({
 
       <Tabs
         items={tabItems}
-        defaultValue="overview"
+        value={activeTab}
+        onValueChange={(nextTab) => {
+          if (
+            activityDirty &&
+            activeTab === 'activity' &&
+            nextTab !== 'activity'
+          ) {
+            setPendingTab(nextTab);
+            return;
+          }
+          setActiveTab(nextTab);
+        }}
         ariaLabel={copy.scenarioDetail.tabsLabel}
         className="space-y-5 sm:space-y-6"
         panelClassName="min-w-0"
+      />
+
+      <ConfirmDialog
+        open={pendingTab !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingTab(null);
+        }}
+        title={
+          locale === 'id'
+            ? 'Perubahan soal belum disimpan'
+            : 'Unsaved question edits'
+        }
+        description={
+          locale === 'id'
+            ? 'Berpindah tab akan membuang perubahan soal yang belum disimpan.'
+            : 'Switching tabs will discard unsaved Question Bank edits.'
+        }
+        variant="destructive"
+        locale={locale}
+        onConfirm={() => {
+          const nextTab = pendingTab;
+          setPendingTab(null);
+          setActivityDirty(false);
+          if (nextTab) setActiveTab(nextTab);
+        }}
       />
 
       <ConfirmDialog

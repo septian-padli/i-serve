@@ -255,6 +255,22 @@ export interface LecturerCopy {
         ready: string;
         failed: string;
       };
+      generateAllTts: string;
+      approveAllAudio: string;
+      regenerateAudio: string;
+      approveAudio: string;
+      audioCountsLabel: string;
+      totalQuestionsLabel: string;
+      notGeneratedCountLabel: string;
+      awaitingApprovalCountLabel: string;
+      approvedCountLabel: string;
+      unprocessedCountLabel: string;
+      unsavedLabel: string;
+      discardChangesAction: string;
+      unsavedNotice: string;
+      approveAllConfirmTitle: string;
+      approveAllConfirmDescription: string;
+      loadingAudioStatus: string;
       unresolvedPolicyTitle: string;
       replayLimitLabel: string;
       showQuestionTextLabel: string;
@@ -810,6 +826,24 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           ready: 'Ready',
           failed: 'Failed',
         },
+        generateAllTts: 'Generate All TTS',
+        approveAllAudio: 'Approve All Audio',
+        regenerateAudio: 'Regenerate',
+        approveAudio: 'Approve Audio',
+        audioCountsLabel: 'Question audio status',
+        totalQuestionsLabel: 'Questions',
+        notGeneratedCountLabel: 'No audio',
+        awaitingApprovalCountLabel: 'Awaiting approval',
+        approvedCountLabel: 'Approved',
+        unprocessedCountLabel: 'Needs attention',
+        unsavedLabel: 'Unsaved',
+        discardChangesAction: 'Discard changes',
+        unsavedNotice:
+          'Save or discard question edits before generating or approving audio. Add, remove, and publish stay disabled while edits are unsaved.',
+        approveAllConfirmTitle: 'Approve all pending audio?',
+        approveAllConfirmDescription:
+          'This will approve all generated question audio awaiting review in this Question Bank. Confirm that you have reviewed the audio and consider it suitable for publication.',
+        loadingAudioStatus: 'Loading audio status',
         unresolvedPolicyTitle: 'Activity interaction policies (O-05)',
         replayLimitLabel: 'Question replay limit',
         showQuestionTextLabel: 'Question text visibility',
@@ -1400,6 +1434,24 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           ready: 'Siap',
           failed: 'Gagal',
         },
+        generateAllTts: 'Buat Semua Audio TTS',
+        approveAllAudio: 'Setujui Semua Audio',
+        regenerateAudio: 'Buat Ulang',
+        approveAudio: 'Setujui Audio',
+        audioCountsLabel: 'Status audio soal',
+        totalQuestionsLabel: 'Soal',
+        notGeneratedCountLabel: 'Belum ada audio',
+        awaitingApprovalCountLabel: 'Menunggu persetujuan',
+        approvedCountLabel: 'Disetujui',
+        unprocessedCountLabel: 'Perlu perhatian',
+        unsavedLabel: 'Belum disimpan',
+        discardChangesAction: 'Buang perubahan',
+        unsavedNotice:
+          'Simpan atau buang perubahan soal sebelum membuat atau menyetujui audio. Tambah, hapus, dan terbitkan tetap nonaktif selama perubahan belum disimpan.',
+        approveAllConfirmTitle: 'Setujui semua audio yang menunggu?',
+        approveAllConfirmDescription:
+          'Tindakan ini menyetujui semua audio soal hasil pembuatan yang menunggu tinjauan di Bank Soal ini. Pastikan Anda sudah meninjau audio dan menilainya layak untuk diterbitkan.',
+        loadingAudioStatus: 'Memuat status audio',
         unresolvedPolicyTitle: 'Kebijakan interaksi Activity (O-05)',
         replayLimitLabel: 'Batas putar ulang soal',
         showQuestionTextLabel: 'Visibilitas teks soal',

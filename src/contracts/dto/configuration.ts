@@ -302,6 +302,80 @@ export const vocabReferencePageSchema = z.strictObject({
 
 export type VocabReferencePage = z.infer<typeof vocabReferencePageSchema>;
 
+/** Canonical source: urn:iserve:contract:1:QuestionBatchWrite (docs/contracts/schemas/learning/QuestionBatchWrite.schema.json). */
+export const QUESTION_BATCH_WRITE_SOURCE_ID =
+  'urn:iserve:contract:1:QuestionBatchWrite';
+
+export const questionBatchItemSchema = z.strictObject({
+  questionKey: uuidV7Schema,
+  questionText: z.string().min(1),
+  referenceAnswer: z.string().nullable(),
+  expectedPoints: z.array(z.string().min(1)),
+  eligible: z.boolean(),
+  position: z.number().int().min(1),
+});
+
+export const questionBatchWriteSchema = z.strictObject({
+  updates: z.array(questionBatchItemSchema).min(1).max(500),
+});
+
+export type QuestionBatchItem = z.infer<typeof questionBatchItemSchema>;
+export type QuestionBatchWrite = z.infer<typeof questionBatchWriteSchema>;
+
+/** Canonical source: urn:iserve:contract:1:QuestionBatchUpdate (docs/contracts/schemas/learning/QuestionBatchUpdate.schema.json). */
+export const QUESTION_BATCH_UPDATE_SOURCE_ID =
+  'urn:iserve:contract:1:QuestionBatchUpdate';
+
+export const questionBatchUpdateSchema = z.strictObject({
+  items: z.array(questionSchema),
+});
+
+export type QuestionBatchUpdate = z.infer<typeof questionBatchUpdateSchema>;
+
+/** Canonical source: urn:iserve:contract:1:QuestionAudioSummary (docs/contracts/schemas/learning/QuestionAudioSummary.schema.json). */
+export const QUESTION_AUDIO_SUMMARY_SOURCE_ID =
+  'urn:iserve:contract:1:QuestionAudioSummary';
+
+export const questionAudioSummarySchema = z.strictObject({
+  total: z.number().int().min(0),
+  notGenerated: z.number().int().min(0),
+  awaitingApproval: z.number().int().min(0),
+  approved: z.number().int().min(0),
+  unprocessed: z.number().int().min(0),
+});
+
+export type QuestionAudioSummary = z.infer<typeof questionAudioSummarySchema>;
+
+/** Canonical source: urn:iserve:contract:1:QuestionAudioBatchResult (docs/contracts/schemas/learning/QuestionAudioBatchResult.schema.json). */
+export const QUESTION_AUDIO_BATCH_RESULT_SOURCE_ID =
+  'urn:iserve:contract:1:QuestionAudioBatchResult';
+
+export const questionAudioBatchStatusSchema = z.enum([
+  'generated',
+  'approved',
+  'skipped',
+  'failed',
+]);
+
+export const questionAudioBatchItemSchema = z.strictObject({
+  questionKey: uuidV7Schema,
+  status: questionAudioBatchStatusSchema,
+  assetId: uuidV7Schema.nullable(),
+  detail: z.string().nullable(),
+});
+
+export const questionAudioBatchResultSchema = z.strictObject({
+  results: z.array(questionAudioBatchItemSchema),
+  summary: questionAudioSummarySchema,
+});
+
+export type QuestionAudioBatchItem = z.infer<
+  typeof questionAudioBatchItemSchema
+>;
+export type QuestionAudioBatchResult = z.infer<
+  typeof questionAudioBatchResultSchema
+>;
+
 /** Canonical source: urn:iserve:contract:1:TtsRequest (docs/contracts/schemas/learning/TtsRequest.schema.json). */
 export const TTS_REQUEST_SOURCE_ID = 'urn:iserve:contract:1:TtsRequest';
 

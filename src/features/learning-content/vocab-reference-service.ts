@@ -23,7 +23,7 @@ import {
   loadActivityConfigAggregate,
 } from './activity-config-service';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { toAssetDto } from './question-bank-service';
+import { toAssetDto } from './asset-dto';
 import { resolveOrEnsureSyntheticAiConfig } from './synthetic-ai-config';
 
 function toVocabReferenceDto(

@@ -109,6 +109,10 @@ FR-203:
   - createQuestion
   - updateQuestion
   - deleteQuestion
+  - saveQuestionBatch
+  - getQuestionAudioSummary
+  - generateMissingQuestionAudio
+  - approveQuestionBankAudio
   - listActivityConfigs
   - generateQuestionAudio
   other_contracts: []
@@ -181,6 +185,10 @@ FR-207:
   - createQuestion
   - updateQuestion
   - deleteQuestion
+  - saveQuestionBatch
+  - getQuestionAudioSummary
+  - generateMissingQuestionAudio
+  - approveQuestionBankAudio
   - generateQuestionAudio
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
@@ -267,6 +275,10 @@ FR-402:
   - listAssets
   - getAsset
   - reviewAsset
+  - saveQuestionBatch
+  - getQuestionAudioSummary
+  - generateMissingQuestionAudio
+  - approveQuestionBankAudio
   - accessAsset
   - playQuestionAudio
   - submitAnswer

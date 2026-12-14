@@ -6,6 +6,9 @@ import {
   assetSchema,
   assetUploadSchema,
   configManagementSchema,
+  questionAudioBatchResultSchema,
+  questionAudioSummarySchema,
+  questionBatchUpdateSchema,
   questionPageSchema,
   questionSchema,
   vocabReferencePageSchema,
@@ -35,6 +38,9 @@ let activityAvailRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/sce
 let questionsRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/route');
 let questionKeyRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/route');
 let questionGenAudioRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/generate-audio/route');
+let questionSummaryRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/audio-summary/route');
+let questionBulkGenRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/generate-missing-audio/route');
+let questionBulkApproveRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/approve-audio/route');
 let vocabRefsRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/route');
 let vocabGenAudioRoute: typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/[referenceKey]/generate-audio/route');
 let assetsUploadRoute: typeof import('../../src/app/api/v1/assets/uploads/route');
@@ -105,6 +111,12 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/route');
   questionGenAudioRoute =
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/generate-audio/route');
+  questionSummaryRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/audio-summary/route');
+  questionBulkGenRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/generate-missing-audio/route');
+  questionBulkApproveRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/approve-audio/route');
   vocabRefsRoute =
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/route');
   vocabGenAudioRoute =
@@ -808,5 +820,585 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
       },
     );
     expect(enableVocab.status).toBe(200);
+  });
+
+  test('question bank bulk save, missing-only TTS generation, bulk approval, and text invalidation', async () => {
+    const unitSlug = 'bulk-bank';
+    const scenarioSlug = 'bulk-dinner';
+
+    const createUnitRes = await unitsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: unitSlug,
+          title: '[SYNTHETIC] Bulk Bank',
+          summary: 'Bulk question bank coverage.',
+          objectives: [{ key: 'serve', text: 'Serve dinner politely.' }],
+          materials: { type: 'doc', content: [] },
+        }),
+      }),
+    );
+    expect(createUnitRes.status).toBe(201);
+    const unitEtag = createUnitRes.headers.get('etag')!;
+    const pubUnit = await unitPublishRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units/${unitSlug}/publish`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': unitEtag,
+        },
+      }),
+      { params: Promise.resolve({ unitSlug }) },
+    );
+    expect(pubUnit.status).toBe(200);
+
+    const scRes = await scenariosRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units/${unitSlug}/scenarios`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: scenarioSlug,
+          title: '[SYNTHETIC] Bulk Dinner',
+          summary: 'Bulk operations scenario.',
+          objectives: [{ key: 'order', text: 'Take the order.' }],
+          context: {
+            publicContext: { setting: 'Dining room', studentRole: 'Server' },
+            facts: [],
+            notes: null,
+          },
+          materials: null,
+        }),
+      }),
+      { params: Promise.resolve({ unitSlug }) },
+    );
+    expect(scRes.status).toBe(201);
+    const scEtag = scRes.headers.get('etag')!;
+    const pubSc = await scenarioPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': scEtag,
+          },
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(pubSc.status).toBe(200);
+
+    const putAct = await activityTypeRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-none-match': '*',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            activityType: 'activity',
+            configuration: {
+              replayLimit: 2,
+              showQuestionText: true,
+              maxAnswerDurationMs: '30000',
+              maxAnswerSubmissions: 2,
+            },
+          }),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug,
+          scenarioSlug,
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(putAct.status).toBe(200);
+    let bankEtag = putAct.headers.get('etag')!;
+    const questionKeys: string[] = [];
+
+    for (let index = 1; index <= 20; index += 1) {
+      const qRes = await questionsRoute.POST(
+        new Request(
+          `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+          {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: lecturerCookie,
+              'if-match': bankEtag,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({
+              questionText: `Bulk question ${index}: could I take your order?`,
+              referenceAnswer: 'Yes, please.',
+              expectedPoints: ['offer menu'],
+              eligible: index <= 18,
+              position: index,
+              audioAssetId: null,
+            }),
+          },
+        ),
+        { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+      );
+      expect(qRes.status).toBe(201);
+      bankEtag = qRes.headers.get('etag')!;
+      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
+    }
+
+    const initialAudioAssetIds: string[] = [];
+    for (let index = 12; index < 20; index += 1) {
+      const qKey = questionKeys[index]!;
+      const genRes = await questionGenAudioRoute.POST(
+        new Request(
+          `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/${qKey}/generate-audio`,
+          {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: lecturerCookie,
+              'if-match': bankEtag,
+              'idempotency-key': `bulk-initial-gen-key-${index}`,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({}),
+          },
+        ),
+        {
+          params: Promise.resolve({
+            unitSlug,
+            scenarioSlug,
+            questionKey: qKey,
+          }),
+        },
+      );
+      expect(genRes.status).toBe(202);
+      bankEtag = genRes.headers.get('etag')!;
+      initialAudioAssetIds.push(assetSchema.parse(await genRes.json()).assetId);
+    }
+
+    for (const assetId of initialAudioAssetIds.slice(0, 3)) {
+      const getAssetRes = await assetIdRoute.GET(
+        new Request(`${BASE_URL}/api/v1/assets/${assetId}`, {
+          headers: { cookie: lecturerCookie },
+        }),
+        { params: Promise.resolve({ assetId }) },
+      );
+      const revRes = await assetReviewRoute.POST(
+        new Request(`${BASE_URL}/api/v1/assets/${assetId}/review`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': getAssetRes.headers.get('etag')!,
+          },
+        }),
+        { params: Promise.resolve({ assetId }) },
+      );
+      expect(revRes.status).toBe(200);
+    }
+
+    const summaryBefore = await questionSummaryRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/audio-summary`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(summaryBefore.status).toBe(200);
+    expect(
+      questionAudioSummarySchema.parse(await summaryBefore.json()),
+    ).toEqual({
+      total: 20,
+      notGenerated: 12,
+      awaitingApproval: 5,
+      approved: 3,
+      unprocessed: 0,
+    });
+
+    const listBefore = await questionsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions?pageSize=100`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(listBefore.status).toBe(200);
+    const beforeItems = questionPageSchema.parse(await listBefore.json()).items;
+    const beforeAudio = new Map(
+      beforeItems.map((item) => [item.questionKey, item.audioAssetId]),
+    );
+
+    const genAll = await questionBulkGenRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/generate-missing-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'idempotency-key': 'bulk-missing-audio-key-0001',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(genAll.status).toBe(202);
+    bankEtag = genAll.headers.get('etag')!;
+    const genResult = questionAudioBatchResultSchema.parse(await genAll.json());
+    expect(
+      genResult.results.filter((item) => item.status === 'generated'),
+    ).toHaveLength(12);
+    expect(genResult.summary).toEqual({
+      total: 20,
+      notGenerated: 0,
+      awaitingApproval: 17,
+      approved: 3,
+      unprocessed: 0,
+    });
+
+    const listAfter = await questionsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions?pageSize=100`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    const afterItems = questionPageSchema.parse(await listAfter.json()).items;
+    const afterAudio = new Map(
+      afterItems.map((item) => [item.questionKey, item.audioAssetId]),
+    );
+    for (let index = 12; index < 20; index += 1) {
+      const qKey = questionKeys[index]!;
+      expect(afterAudio.get(qKey)).toBe(beforeAudio.get(qKey));
+    }
+
+    const genAgain = await questionBulkGenRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/generate-missing-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'idempotency-key': 'bulk-missing-audio-key-0002',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(genAgain.status).toBe(202);
+    bankEtag = genAgain.headers.get('etag')!;
+    const genAgainResult = questionAudioBatchResultSchema.parse(
+      await genAgain.json(),
+    );
+    expect(
+      genAgainResult.results.filter((item) => item.status === 'generated'),
+    ).toHaveLength(0);
+    expect(genAgainResult.summary.awaitingApproval).toBe(17);
+
+    const approveAll = await questionBulkApproveRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/approve-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(approveAll.status).toBe(200);
+    const approveResult = questionAudioBatchResultSchema.parse(
+      await approveAll.json(),
+    );
+    expect(
+      approveResult.results.filter((item) => item.status === 'approved'),
+    ).toHaveLength(17);
+    expect(approveResult.summary).toEqual({
+      total: 20,
+      notGenerated: 0,
+      awaitingApproval: 0,
+      approved: 20,
+      unprocessed: 0,
+    });
+
+    const approveAgain = await questionBulkApproveRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/approve-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(approveAgain.status).toBe(200);
+    expect(
+      questionAudioBatchResultSchema.parse(await approveAgain.json()).results,
+    ).toHaveLength(0);
+
+    const staleEtag = bankEtag;
+    const editedTextKey = questionKeys[12]!;
+    const editedReferenceKey = questionKeys[13]!;
+    const preservedAudio = afterAudio.get(editedReferenceKey);
+    const batchSave = await questionsRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            updates: [
+              {
+                questionKey: editedTextKey,
+                questionText:
+                  'Changed bulk question text that needs new audio.',
+                referenceAnswer: 'Yes, please.',
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 13,
+              },
+              {
+                questionKey: editedReferenceKey,
+                questionText: beforeItems[13]!.questionText,
+                referenceAnswer: 'Updated reference answer only.',
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 14,
+              },
+            ],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(batchSave.status).toBe(200);
+    bankEtag = batchSave.headers.get('etag')!;
+    const batchItems = questionBatchUpdateSchema.parse(
+      await batchSave.json(),
+    ).items;
+    const byKey = new Map(batchItems.map((item) => [item.questionKey, item]));
+    expect(byKey.get(editedTextKey)?.audioAssetId).toBeNull();
+    expect(byKey.get(editedReferenceKey)?.audioAssetId).toBe(preservedAudio);
+
+    const staleSave = await questionsRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': staleEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            updates: [
+              {
+                questionKey: editedReferenceKey,
+                questionText: 'Stale overwrite attempt.',
+                referenceAnswer: null,
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 14,
+              },
+            ],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(staleSave.status).toBe(412);
+
+    const duplicateKeys = await questionsRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            updates: [
+              {
+                questionKey: editedReferenceKey,
+                questionText: 'Duplicate one.',
+                referenceAnswer: null,
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 14,
+              },
+              {
+                questionKey: editedReferenceKey,
+                questionText: 'Duplicate two.',
+                referenceAnswer: null,
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 14,
+              },
+            ],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(duplicateKeys.status).toBe(422);
+
+    const unknownKey = await questionsRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            updates: [
+              {
+                questionKey: '019b0000-0000-7000-8000-0000000000ff',
+                questionText: 'Foreign question.',
+                referenceAnswer: null,
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 21,
+              },
+            ],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(unknownKey.status).toBe(422);
+
+    const positionCollision = await questionsRoute.PUT(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            updates: [
+              {
+                questionKey: questionKeys[0],
+                questionText: beforeItems[0]!.questionText,
+                referenceAnswer: 'Yes, please.',
+                expectedPoints: ['offer menu'],
+                eligible: true,
+                position: 2,
+              },
+            ],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(positionCollision.status).toBe(409);
+
+    const regenTargetKey = questionKeys[19]!;
+    const oldAssetId = afterAudio.get(regenTargetKey)!;
+    const regen = await questionGenAudioRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/${regenTargetKey}/generate-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': bankEtag,
+            'idempotency-key': 'bulk-regenerate-key-0001',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug,
+          scenarioSlug,
+          questionKey: regenTargetKey,
+        }),
+      },
+    );
+    expect(regen.status).toBe(202);
+    bankEtag = regen.headers.get('etag')!;
+    const newAsset = assetSchema.parse(await regen.json());
+    expect(newAsset.assetId).not.toBe(oldAssetId);
+    expect(newAsset.reviewedAt).toBeNull();
+    const oldAssetStillThere = await assetIdRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${oldAssetId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId: oldAssetId }) },
+    );
+    expect(oldAssetStillThere.status).toBe(200);
+
+    const studentAttempt = await questionBulkGenRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions/generate-missing-audio`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: studentCookie,
+            'if-match': bankEtag,
+            'idempotency-key': 'student-bulk-attempt-key-0001',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        },
+      ),
+      { params: Promise.resolve({ unitSlug, scenarioSlug }) },
+    );
+    expect(studentAttempt.status).toBe(403);
   });
 });

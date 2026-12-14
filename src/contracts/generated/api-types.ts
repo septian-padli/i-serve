@@ -900,12 +900,76 @@ export interface paths {
          * @description Return current editable draft if present, otherwise published; explicit version query selects historical read-only rows.
          */
         get: operations["listQuestions"];
-        put?: never;
+        /**
+         * Save a set of Question Bank edits atomically
+         * @description Validate every referenced question belongs to the current editable draft, reject duplicate keys and position collisions, then apply all edits in one transaction. Question text changes invalidate the draft audio association; other edits preserve it. Unchanged questions stay untouched. No audio generation, approval or publication occurs.
+         */
+        put: operations["saveQuestionBatch"];
         /**
          * Add draft Question
          * @description If only sealed version exists, copy-on-write first. Parent configuration ETag used for all child edits. Allocate stable logical key; reindex positions atomically if needed.
          */
         post: operations["createQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/audio-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Question Bank audio status counts
+         * @description Counts cover the entire active editable Question Bank, not one page. Not generated means no audio association; needs attention covers broken or unready associations.
+         */
+        get: operations["getQuestionAudioSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/generate-missing-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate TTS only for questions without audio
+         * @description Rechecks missing-audio eligibility per question under the scenario lock. Existing associations are never replaced. Every successful generation commits on its own; failures are reported per question and already generated audio is preserved. The request configuration ETag must match before and during the run; a stale ETag stops further processing. A repeated Idempotency-Key replays the same per-question intent.
+         */
+        post: operations["generateMissingQuestionAudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/approve-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve ready, unreviewed Question Bank audio
+         * @description Approves only activity_question_audio assets belonging to the active Question Bank that are ready, unreviewed and carry verified generation provenance. Does not generate audio, publish content or change already approved assets.
+         */
+        post: operations["approveQuestionBankAudio"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2466,6 +2530,42 @@ export interface components {
         QuestionPage: {
             items: components["schemas"]["Question"][];
             pagination: components["schemas"]["OffsetMeta"];
+        };
+        /** QuestionBatchWrite */
+        QuestionBatchWrite: {
+            updates: {
+                /** Format: uuid */
+                questionKey: string;
+                questionText: string;
+                referenceAnswer: string | null;
+                expectedPoints: string[];
+                eligible: boolean;
+                position: number;
+            }[];
+        };
+        /** QuestionBatchUpdate */
+        QuestionBatchUpdate: {
+            items: components["schemas"]["Question"][];
+        };
+        /** QuestionAudioSummary */
+        QuestionAudioSummary: {
+            total: number;
+            notGenerated: number;
+            awaitingApproval: number;
+            approved: number;
+            unprocessed: number;
+        };
+        /** QuestionAudioBatchResult */
+        QuestionAudioBatchResult: {
+            results: {
+                /** Format: uuid */
+                questionKey: string;
+                /** @enum {string} */
+                status: "generated" | "approved" | "skipped" | "failed";
+                assetId: string | null;
+                detail: string | null;
+            }[];
+            summary: components["schemas"]["QuestionAudioSummary"];
         };
         /** VocabReferencePage */
         VocabReferencePage: {
@@ -5729,6 +5829,60 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    saveQuestionBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag from the current configuration or bank list. */
+                "If-Match": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionBatchWrite"];
+            };
+        };
+        responses: {
+            /** @description All requested edits applied */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    /** @description Current configuration validator. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionBatchUpdate"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Duplicate final position */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+        };
+    };
     createQuestion: {
         parameters: {
             query?: never;
@@ -5783,6 +5937,148 @@ export interface operations {
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
             503: components["responses"]["Problem"];
+        };
+    };
+    getQuestionAudioSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioSummary"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+        };
+    };
+    generateMissingQuestionAudio: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; per-question outcomes returned */
+            202: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    "Retry-After"?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioBatchResult"];
+                };
+            };
+            /** @description Missing or malformed Idempotency-Key */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Idempotency conflict */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    approveQuestionBankAudio: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-question approval outcomes */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioBatchResult"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
         };
     };
     updateQuestion: {

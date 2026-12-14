@@ -3,16 +3,20 @@
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
-import { Check, Plus, Save, Trash2, Volume2 } from 'lucide-react';
+import { Check, Plus, Save, Trash2, Volume2, RotateCcw } from 'lucide-react';
 import type {
   ActivityConfig,
   Asset,
   ConfigManagement,
   Question,
+  QuestionAudioBatchResult,
+  QuestionAudioSummary,
+  QuestionBatchWrite,
 } from '@/contracts/dto';
 import { m02Client } from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
 import {
+  ConfirmDialog,
   EmptyState,
   MetricGrid,
   SectionCard,
@@ -32,6 +36,66 @@ const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   maxAnswerSubmissions: null,
 };
 
+function editableSnapshot(question: Question) {
+  return JSON.stringify({
+    questionText: question.questionText,
+    referenceAnswer: question.referenceAnswer ?? null,
+    expectedPoints: question.expectedPoints,
+    eligible: question.eligible,
+    position: question.position,
+  });
+}
+
+function toBatchItem(question: Question) {
+  return {
+    questionKey: question.questionKey,
+    questionText: question.questionText,
+    referenceAnswer: question.referenceAnswer,
+    expectedPoints: question.expectedPoints,
+    eligible: question.eligible,
+    position: question.position,
+  };
+}
+
+async function loadQuestionAssets(questions: Question[]): Promise<{
+  assets: Record<string, Asset>;
+  urls: Record<string, string>;
+}> {
+  const assetIds = [
+    ...new Set(
+      questions
+        .map((question) => question.audioAssetId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const entries = await Promise.all(
+    assetIds.map(async (id) => {
+      try {
+        const res = await m02Client.getAsset(id);
+        let url: string | null = null;
+        if (res.data.state === 'ready') {
+          try {
+            url = (await m02Client.accessAsset(id)).url;
+          } catch {
+            url = null;
+          }
+        }
+        return { id, asset: res.data, url };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const assets: Record<string, Asset> = {};
+  const urls: Record<string, string> = {};
+  for (const entry of entries) {
+    if (!entry) continue;
+    assets[entry.id] = entry.asset;
+    if (entry.url) urls[entry.id] = entry.url;
+  }
+  return { assets, urls };
+}
+
 export function ScenarioActivityTab({
   unitSlug,
   scenarioSlug,
@@ -42,6 +106,7 @@ export function ScenarioActivityTab({
   onRefresh,
   onSuccess,
   onError,
+  onDirtyChange,
 }: {
   unitSlug: string;
   scenarioSlug: string;
@@ -52,47 +117,100 @@ export function ScenarioActivityTab({
   onRefresh: () => Promise<void>;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const copy = getLecturerCopy(locale);
 
   const [questions, setQuestions] =
     React.useState<Question[]>(initialQuestions);
+  const [baseline, setBaseline] = React.useState<Question[]>(initialQuestions);
+  const [syncedInitial, setSyncedInitial] = React.useState(initialQuestions);
   const [assetMap, setAssetMap] = React.useState<Record<string, Asset>>({});
+  const [audioUrls, setAudioUrls] = React.useState<Record<string, string>>({});
+  const [summary, setSummary] = React.useState<QuestionAudioSummary | null>(
+    null,
+  );
   const [newText, setNewText] = React.useState('');
   const [newReferenceAnswer, setNewReferenceAnswer] = React.useState('');
   const [newExpectedPoints, setNewExpectedPoints] = React.useState('');
   const [newEligible, setNewEligible] = React.useState(true);
   const [newError, setNewError] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  const [busyAction, setBusyAction] = React.useState<
+    'add' | 'save' | 'delete' | 'generate-all' | 'approve-all' | 'row' | null
+  >(null);
+  const [progress, setProgress] = React.useState<string | null>(null);
+  const [lastResult, setLastResult] = React.useState<string | null>(null);
+  const [approveConfirmOpen, setApproveConfirmOpen] = React.useState(false);
+  const busy = busyAction !== null;
+
+  const baselineByKey = React.useMemo(
+    () => new Map(baseline.map((question) => [question.questionKey, question])),
+    [baseline],
+  );
+  const dirtyKeys = React.useMemo(
+    () =>
+      new Set(
+        questions
+          .filter((question) => {
+            const saved = baselineByKey.get(question.questionKey);
+            return (
+              !saved || editableSnapshot(saved) !== editableSnapshot(question)
+            );
+          })
+          .map((question) => question.questionKey),
+      ),
+    [baselineByKey, questions],
+  );
+  const hasDirty = dirtyKeys.size > 0;
+
+  if (syncedInitial !== initialQuestions) {
+    setSyncedInitial(initialQuestions);
+    if (dirtyKeys.size === 0) {
+      setBaseline(initialQuestions);
+      setQuestions(initialQuestions);
+    }
+  }
 
   React.useEffect(() => {
-    const assetIds = initialQuestions
-      .map((q) => q.audioAssetId)
-      .filter((id): id is string => Boolean(id));
-    if (assetIds.length === 0) return;
+    onDirtyChange?.(hasDirty);
+  }, [hasDirty, onDirtyChange]);
 
+  React.useEffect(() => {
+    if (!hasDirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasDirty]);
+
+  React.useEffect(() => {
     let cancelled = false;
-    void Promise.all(
-      [...new Set(assetIds)].map(async (id) => {
-        try {
-          const res = await m02Client.getAsset(id);
-          return [id, res.data] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((entries) => {
+    void loadQuestionAssets(initialQuestions).then((result) => {
       if (cancelled) return;
-      const next: Record<string, Asset> = {};
-      for (const e of entries) {
-        if (e) next[e[0]] = e[1];
-      }
-      setAssetMap(next);
+      setAssetMap(result.assets);
+      setAudioUrls(result.urls);
     });
     return () => {
       cancelled = true;
     };
   }, [initialQuestions]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void m02Client
+      .getQuestionAudioSummary(unitSlug, scenarioSlug)
+      .then((res) => {
+        if (!cancelled) setSummary(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [configEtag, scenarioSlug, unitSlug]);
 
   const activeConfig: ActivityConfig =
     (configManagement?.draft?.content.activityType === 'activity'
@@ -103,6 +221,8 @@ export function ScenarioActivityTab({
 
   const eligibleCount = questions.filter((q) => q.eligible).length;
   const hasFiveEligible = eligibleCount >= 5;
+  const canOperate = Boolean(configManagement && configEtag);
+  const audioOpsLocked = hasDirty || busy || !canOperate;
 
   const ensureConfigEtag = async (): Promise<string> => {
     if (configManagement && configEtag) return configEtag;
@@ -119,6 +239,32 @@ export function ScenarioActivityTab({
     return created.etag ?? '';
   };
 
+  const reportError = (err: unknown) => {
+    onError(
+      err instanceof Error
+        ? `${copy.common.errorPrefix}: ${err.message}`
+        : copy.common.errorPrefix,
+    );
+  };
+
+  const describeBatch = (result: QuestionAudioBatchResult) => {
+    const generated = result.results.filter(
+      (item) => item.status === 'generated',
+    ).length;
+    const approved = result.results.filter(
+      (item) => item.status === 'approved',
+    ).length;
+    const skipped = result.results.filter(
+      (item) => item.status === 'skipped',
+    ).length;
+    const failed = result.results.filter(
+      (item) => item.status === 'failed',
+    ).length;
+    return locale === 'id'
+      ? `Dibuat: ${generated}. Disetujui: ${approved}. Dilewati: ${skipped}. Gagal: ${failed}.`
+      : `Generated: ${generated}. Approved: ${approved}. Skipped: ${skipped}. Failed: ${failed}.`;
+  };
+
   const handleAddQuestion = async () => {
     const trimmed = newText.trim();
     if (!trimmed) {
@@ -130,7 +276,7 @@ export function ScenarioActivityTab({
       return;
     }
     setNewError(null);
-    setBusy(true);
+    setBusyAction('add');
     try {
       const etag = await ensureConfigEtag();
       const nextPosition =
@@ -156,50 +302,57 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
-  const handleSaveQuestion = async (item: Question) => {
-    if (!configEtag) return;
-    setBusy(true);
+  const handleSaveDraft = async () => {
+    if (!configEtag || !hasDirty) return;
+    const changed = questions.filter((question) =>
+      dirtyKeys.has(question.questionKey),
+    );
+    const body: QuestionBatchWrite = {
+      updates: changed.map(toBatchItem),
+    };
+    setBusyAction('save');
+    setLastResult(null);
     try {
-      await m02Client.updateQuestion(
+      const res = await m02Client.saveQuestionBatch(
         unitSlug,
         scenarioSlug,
-        item.questionKey,
         configEtag,
-        {
-          questionText: item.questionText,
-          referenceAnswer: item.referenceAnswer,
-          expectedPoints: item.expectedPoints,
-          eligible: item.eligible,
-          position: item.position,
-          audioAssetId: item.audioAssetId,
-        },
+        body,
+      );
+      const byKey = new Map(
+        res.data.items.map((question) => [question.questionKey, question]),
+      );
+      setBaseline((prev) =>
+        prev.map((question) => byKey.get(question.questionKey) ?? question),
+      );
+      setQuestions((prev) =>
+        prev.map((question) => byKey.get(question.questionKey) ?? question),
       );
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
+  };
+
+  const handleDiscardChanges = async () => {
+    setBaseline(initialQuestions);
+    setQuestions(initialQuestions);
+    setLastResult(null);
+    await onRefresh();
   };
 
   const handleDeleteQuestion = async (questionKey: string) => {
     if (!configEtag) return;
-    setBusy(true);
+    setBusyAction('delete');
     try {
       await m02Client.deleteQuestion(
         unitSlug,
@@ -210,19 +363,15 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(copy.common.deletedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
-  const handleGenerateAudio = async (questionKey: string) => {
+  const handleRegenerateAudio = async (questionKey: string) => {
     if (!configEtag) return;
-    setBusy(true);
+    setBusyAction('row');
     try {
       await m02Client.generateQuestionAudio(
         unitSlug,
@@ -233,22 +382,18 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(
         locale === 'id'
-          ? 'Audio TTS berhasil dibuat. Tinjau sebelum menerbitkan.'
-          : 'TTS audio generated. Review to approve before publishing.',
+          ? 'Audio TTS baru dibuat. Tinjau sebelum menerbitkan.'
+          : 'New TTS audio generated. Review to approve before publishing.',
       );
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const handleReviewAudio = async (assetId: string) => {
-    setBusy(true);
+    setBusyAction('row');
     try {
       const latest = await m02Client.getAsset(assetId);
       if (latest.etag) {
@@ -261,19 +406,74 @@ export function ScenarioActivityTab({
           : 'Audio approved for publication.',
       );
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
+    }
+  };
+
+  const handleGenerateAll = async () => {
+    if (!configEtag) return;
+    const candidates = summary?.notGenerated ?? 0;
+    setBusyAction('generate-all');
+    setLastResult(null);
+    setProgress(
+      locale === 'id'
+        ? `Membuat audio untuk ${candidates} soal...`
+        : `Generating audio for ${candidates} question(s)...`,
+    );
+    try {
+      const res = await m02Client.generateMissingQuestionAudio(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+      );
+      setSummary(res.data.summary);
+      const message = describeBatch(res.data);
+      setLastResult(message);
+      await onRefresh();
+      onSuccess(message);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setProgress(null);
+      setBusyAction(null);
+    }
+  };
+
+  const handleApproveAll = async () => {
+    setApproveConfirmOpen(false);
+    if (!configEtag) return;
+    const candidates = summary?.awaitingApproval ?? 0;
+    setBusyAction('approve-all');
+    setLastResult(null);
+    setProgress(
+      locale === 'id'
+        ? `Menyetujui ${candidates} audio...`
+        : `Approving ${candidates} audio asset(s)...`,
+    );
+    try {
+      const res = await m02Client.approveQuestionBankAudio(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+      );
+      setSummary(res.data.summary);
+      const message = describeBatch(res.data);
+      setLastResult(message);
+      await onRefresh();
+      onSuccess(message);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setProgress(null);
+      setBusyAction(null);
     }
   };
 
   const handlePublishActivity = async () => {
-    if (!configEtag) return;
-    setBusy(true);
+    if (!configEtag || hasDirty) return;
+    setBusyAction('row');
     try {
       await m02Client.publishActivityConfig(
         unitSlug,
@@ -284,15 +484,14 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(copy.common.statusUpdatedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
+
+  const summaryValue = (value: number | undefined) =>
+    summary ? String(value ?? 0) : '—';
 
   return (
     <div className="space-y-6">
@@ -311,7 +510,12 @@ export function ScenarioActivityTab({
             <Button
               type="button"
               size="sm"
-              disabled={busy}
+              disabled={busy || hasDirty}
+              title={
+                hasDirty
+                  ? copy.scenarioDetail.activity.unsavedNotice
+                  : undefined
+              }
               onClick={() => void handlePublishActivity()}
             >
               {copy.common.publishSynthetic}
@@ -319,13 +523,54 @@ export function ScenarioActivityTab({
           ) : null
         }
       >
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {copy.scenarioDetail.activity.audioPreviewNotice}
-        </p>
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {copy.scenarioDetail.activity.audioPreviewNotice}
+          </p>
+          <MetricGrid
+            columns={6}
+            ariaLabel={copy.scenarioDetail.activity.audioCountsLabel}
+            items={[
+              {
+                label: copy.scenarioDetail.activity.totalQuestionsLabel,
+                value: summaryValue(summary?.total),
+              },
+              {
+                label: copy.scenarioDetail.activity.notGeneratedCountLabel,
+                value: summaryValue(summary?.notGenerated),
+              },
+              {
+                label: copy.scenarioDetail.activity.awaitingApprovalCountLabel,
+                value: summaryValue(summary?.awaitingApproval),
+              },
+              {
+                label: copy.scenarioDetail.activity.approvedCountLabel,
+                value: summaryValue(summary?.approved),
+              },
+              {
+                label: copy.scenarioDetail.activity.unprocessedCountLabel,
+                value: summaryValue(summary?.unprocessed),
+              },
+            ]}
+          />
+          {!summary ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              {copy.scenarioDetail.activity.loadingAudioStatus}
+            </p>
+          ) : null}
+        </div>
       </SectionCard>
 
       <SectionCard title={copy.scenarioDetail.activity.addQuestionTitle}>
         <div className="space-y-4">
+          {hasDirty ? (
+            <p
+              role="status"
+              className="rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+            >
+              {copy.scenarioDetail.activity.unsavedNotice}
+            </p>
+          ) : null}
           <FormField
             id="act-new-question"
             label={copy.scenarioDetail.activity.questionTextLabel}
@@ -390,12 +635,18 @@ export function ScenarioActivityTab({
             <Checkbox
               label={copy.scenarioDetail.activity.eligibleCheckboxLabel}
               checked={newEligible}
+              disabled={busy || hasDirty}
               onChange={(event) => setNewEligible(event.target.checked)}
             />
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || hasDirty}
               className="w-full sm:w-auto"
+              title={
+                hasDirty
+                  ? copy.scenarioDetail.activity.unsavedNotice
+                  : undefined
+              }
               onClick={() => void handleAddQuestion()}
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -408,7 +659,85 @@ export function ScenarioActivityTab({
       <SectionCard
         title={copy.scenarioDetail.activity.title}
         description={copy.scenarioDetail.activity.description}
+        actions={
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!hasDirty || busy || !canOperate}
+              onClick={() => void handleSaveDraft()}
+            >
+              <Save className="size-4" aria-hidden="true" />
+              <span>
+                {copy.common.saveDraft}
+                {hasDirty ? ` (${dirtyKeys.size})` : ''}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                audioOpsLocked ||
+                !summary ||
+                summary.notGenerated === 0 ||
+                busyAction === 'generate-all'
+              }
+              loading={busyAction === 'generate-all'}
+              loadingLabel={copy.scenarioDetail.activity.generateAllTts}
+              onClick={() => void handleGenerateAll()}
+            >
+              <Volume2 className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.generateAllTts}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                audioOpsLocked ||
+                !summary ||
+                summary.awaitingApproval === 0 ||
+                busyAction === 'approve-all'
+              }
+              loading={busyAction === 'approve-all'}
+              loadingLabel={copy.scenarioDetail.activity.approveAllAudio}
+              onClick={() => setApproveConfirmOpen(true)}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.approveAllAudio}</span>
+            </Button>
+          </div>
+        }
       >
+        {hasDirty ? (
+          <div className="mb-4 flex flex-col gap-2 rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.scenarioDetail.activity.unsavedNotice}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={handleDiscardChanges}
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.discardChangesAction}</span>
+            </Button>
+          </div>
+        ) : null}
+
+        {progress || lastResult ? (
+          <div
+            className="mb-4 space-y-1 text-xs text-muted-foreground"
+            role="status"
+          >
+            {progress ? <p>{progress}</p> : null}
+            {lastResult ? <p>{lastResult}</p> : null}
+          </div>
+        ) : null}
+
         {questions.length === 0 ? (
           <EmptyState
             title={copy.scenarioDetail.activity.bankEmptyTitle}
@@ -425,15 +754,26 @@ export function ScenarioActivityTab({
               const asset = item.audioAssetId
                 ? assetMap[item.audioAssetId]
                 : undefined;
-              const audioLabel = !item.audioAssetId
+              const hasAudio = Boolean(item.audioAssetId);
+              const awaitingApproval = Boolean(
+                hasAudio && asset?.state === 'ready' && !asset.reviewedAt,
+              );
+              const approved = Boolean(asset?.reviewedAt);
+              const audioLabel = !hasAudio
                 ? copy.scenarioDetail.activity.audioStatuses.not_generated
-                : asset?.reviewedAt
-                  ? locale === 'id'
-                    ? 'Disetujui'
-                    : 'Reviewed'
-                  : copy.scenarioDetail.activity.audioStatuses[
-                      asset?.state === 'ready' ? 'ready' : 'pending'
-                    ];
+                : approved
+                  ? copy.scenarioDetail.activity.approvedCountLabel
+                  : asset?.state === 'ready'
+                    ? copy.scenarioDetail.activity.awaitingApprovalCountLabel
+                    : asset
+                      ? copy.scenarioDetail.activity.audioStatuses[
+                          asset.state === 'failed' ? 'failed' : 'pending'
+                        ]
+                      : copy.scenarioDetail.activity.loadingAudioStatus;
+              const rowDirty = dirtyKeys.has(item.questionKey);
+              const audioUrl = item.audioAssetId
+                ? audioUrls[item.audioAssetId]
+                : undefined;
 
               return (
                 <div key={item.questionKey} className="space-y-3 p-3.5 sm:p-4">
@@ -448,48 +788,55 @@ export function ScenarioActivityTab({
                       />
                       <StatusBadge
                         status={
-                          item.audioAssetId
-                            ? asset?.state === 'ready'
-                              ? 'ready'
-                              : 'pending'
-                            : 'unavailable'
+                          approved
+                            ? 'ready'
+                            : hasAudio
+                              ? awaitingApproval
+                                ? 'pending'
+                                : 'unavailable'
+                              : 'unavailable'
                         }
                         label={audioLabel}
                         locale={locale}
                       />
+                      {rowDirty ? (
+                        <StatusBadge
+                          status="draft"
+                          label={copy.scenarioDetail.activity.unsavedLabel}
+                          locale={locale}
+                        />
+                      ) : null}
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void handleGenerateAudio(item.questionKey)
-                        }
-                      >
-                        <Volume2 className="size-4" aria-hidden="true" />
-                        <span>
-                          {locale === 'id' ? 'Buat Audio TTS' : 'Generate TTS'}
-                        </span>
-                      </Button>
-                      {item.audioAssetId &&
-                      asset?.state === 'ready' &&
-                      !asset.reviewedAt ? (
+                      {hasAudio ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={busy}
+                          disabled={audioOpsLocked}
+                          onClick={() =>
+                            void handleRegenerateAudio(item.questionKey)
+                          }
+                        >
+                          <Volume2 className="size-4" aria-hidden="true" />
+                          <span>
+                            {copy.scenarioDetail.activity.regenerateAudio}
+                          </span>
+                        </Button>
+                      ) : null}
+                      {awaitingApproval ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={audioOpsLocked}
                           onClick={() =>
                             void handleReviewAudio(item.audioAssetId!)
                           }
                         >
                           <Check className="size-4" aria-hidden="true" />
                           <span>
-                            {locale === 'id'
-                              ? 'Setujui Audio'
-                              : 'Approve Audio'}
+                            {copy.scenarioDetail.activity.approveAudio}
                           </span>
                         </Button>
                       ) : null}
@@ -497,17 +844,12 @@ export function ScenarioActivityTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={busy}
-                        onClick={() => void handleSaveQuestion(item)}
-                      >
-                        <Save className="size-4" aria-hidden="true" />
-                        <span>{copy.common.saveDraft}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
+                        disabled={busy || hasDirty}
+                        title={
+                          hasDirty
+                            ? copy.scenarioDetail.activity.unsavedNotice
+                            : undefined
+                        }
                         onClick={() =>
                           void handleDeleteQuestion(item.questionKey)
                         }
@@ -518,12 +860,12 @@ export function ScenarioActivityTab({
                     </div>
                   </div>
 
-                  {item.audioAssetId ? (
+                  {audioUrl ? (
                     <audio
                       controls
                       preload="none"
                       className="h-8 w-full max-w-sm"
-                      src={`/api/v1/assets/${item.audioAssetId}/mock-content`}
+                      src={audioUrl}
                     />
                   ) : null}
 
@@ -592,8 +934,8 @@ export function ScenarioActivityTab({
                                       ...q,
                                       expectedPoints: event.target.value
                                         .split('\n')
-                                        .map((l) => l.trim())
-                                        .filter((l) => l.length > 0),
+                                        .map((line) => line.trim())
+                                        .filter((line) => line.length > 0),
                                     }
                                   : q,
                               ),
@@ -659,6 +1001,22 @@ export function ScenarioActivityTab({
           ]}
         />
       </SectionCard>
+
+      <ConfirmDialog
+        open={approveConfirmOpen}
+        onOpenChange={setApproveConfirmOpen}
+        title={copy.scenarioDetail.activity.approveAllConfirmTitle}
+        description={copy.scenarioDetail.activity.approveAllConfirmDescription}
+        locale={locale}
+        loading={busyAction === 'approve-all'}
+        onConfirm={() => void handleApproveAll()}
+      >
+        <p className="text-sm font-medium tabular-nums text-foreground">
+          {locale === 'id'
+            ? `${summary?.awaitingApproval ?? 0} audio menunggu persetujuan.`
+            : `${summary?.awaitingApproval ?? 0} audio asset(s) awaiting approval.`}
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }
