@@ -101,11 +101,11 @@ export interface SeedQuestion {
 /**
  * Catch the Point source item.
  *
- * `sourceKey` is the fixture-level stable identifier from the question bank
- * (for example `U2-C1-01`). It is **not** the database identity: persisted rows
- * still receive a UUIDv7 `question_key`. `questionType` and `maxPoints` are
- * source metadata only — `activity_questions` has no column for either, so they
- * stay in the fixture until the approved B04/B06 schema work lands.
+ * `sourceKey` is the stable academic identifier from the question bank (for
+ * example `U2-C1-01`). It is **not** the database identity: persisted rows still
+ * receive a UUIDv7 `questionKey`. `questionType` and `sourceKey` are persisted on
+ * `activity_questions`; `maxPoints` stays fixture metadata because the API
+ * derives it from the category (case study 2, everything else 1).
  */
 export interface AcademicSeedQuestion extends SeedQuestion {
   sourceKey: string;

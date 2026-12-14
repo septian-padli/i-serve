@@ -22,6 +22,35 @@
             "type": "string",
             "minLength": 1
           },
+          "questionType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "true_false",
+                  "short_answer",
+                  "sentence_completion",
+                  "case_study"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "referenceAnswer": {
             "anyOf": [
               {
@@ -50,6 +79,8 @@
         "required": [
           "questionKey",
           "questionText",
+          "questionType",
+          "sourceKey",
           "referenceAnswer",
           "expectedPoints",
           "eligible",
@@ -58,7 +89,5 @@
       }
     }
   },
-  "required": [
-    "updates"
-  ]
+  "required": ["updates"]
 }

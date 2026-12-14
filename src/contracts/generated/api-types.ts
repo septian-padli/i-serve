@@ -2489,6 +2489,8 @@ export interface components {
         /** QuestionWrite */
         QuestionWrite: {
             questionText: string;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            sourceKey: string | null;
             referenceAnswer: string | null;
             expectedPoints: string[];
             eligible: boolean;
@@ -2500,6 +2502,9 @@ export interface components {
             /** Format: uuid */
             questionKey: string;
             questionText: string;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            sourceKey: string | null;
+            maxPoints: number | null;
             referenceAnswer: string | null;
             expectedPoints: string[];
             eligible: boolean;
@@ -2537,6 +2542,8 @@ export interface components {
                 /** Format: uuid */
                 questionKey: string;
                 questionText: string;
+                questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+                sourceKey: string | null;
                 referenceAnswer: string | null;
                 expectedPoints: string[];
                 eligible: boolean;

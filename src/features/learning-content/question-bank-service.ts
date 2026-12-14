@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  QUESTION_MAX_POINTS,
   questionAudioSummarySchema,
   questionBatchWriteSchema,
   questionWriteSchema,
@@ -9,6 +10,7 @@ import {
   type QuestionAudioBatchItem,
   type QuestionAudioSummary,
   type QuestionPage,
+  type QuestionType,
 } from '../../contracts/dto';
 import {
   computeTtsSourceDigest,
@@ -48,10 +50,19 @@ class BankMutationFailure extends Error {
   }
 }
 
+/** Maximum points are derived from the category so the two can never disagree. */
+function deriveMaxPoints(questionType: string | null): 1 | 2 | null {
+  if (!questionType) return null;
+  return QUESTION_MAX_POINTS[questionType as QuestionType] ?? null;
+}
+
 function toQuestionDto(row: typeof activityQuestions.$inferSelect): Question {
   return {
     questionKey: row.questionKey,
     questionText: row.questionText,
+    questionType: (row.questionType as QuestionType | null) ?? null,
+    sourceKey: row.sourceKey,
+    maxPoints: deriveMaxPoints(row.questionType),
     referenceAnswer: row.referenceAnswer,
     expectedPoints: (Array.isArray(row.expectedPoints)
       ? row.expectedPoints
@@ -60,6 +71,31 @@ function toQuestionDto(row: typeof activityQuestions.$inferSelect): Question {
     position: row.position,
     audioAssetId: row.audioAssetId,
   };
+}
+
+/**
+ * Source identifiers are unique inside one configuration version. The check is
+ * scoped to the version the mutation targets, so a forged cross-scenario key
+ * can never collide with (or reveal) another bank.
+ */
+async function findSourceKeyHolder(
+  tx: DbExecutor,
+  configurationVersionId: string,
+  sourceKey: string,
+  exceptQuestionId: string | null,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: activityQuestions.id })
+    .from(activityQuestions)
+    .where(
+      and(
+        eq(activityQuestions.configurationVersionId, configurationVersionId),
+        eq(activityQuestions.sourceKey, sourceKey),
+      ),
+    )
+    .limit(1);
+  if (!row || row.id === exceptQuestionId) return null;
+  return row.id;
 }
 
 async function validateQuestionAudioAsset(
@@ -375,6 +411,25 @@ export async function createQuestion(
       };
     }
 
+    if (parsed.data.sourceKey) {
+      const holder = await findSourceKeyHolder(
+        tx,
+        draftRes.draftVersionId,
+        parsed.data.sourceKey,
+        null,
+      );
+      if (holder) {
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail: `Source key ${parsed.data.sourceKey} already belongs to another question in this draft`,
+          },
+        };
+      }
+    }
+
     const questionKey = Bun.randomUUIDv7();
     const [inserted] = await tx
       .insert(activityQuestions)
@@ -383,6 +438,8 @@ export async function createQuestion(
         configurationVersionId: draftRes.draftVersionId,
         questionKey,
         questionText: parsed.data.questionText,
+        questionType: parsed.data.questionType,
+        sourceKey: parsed.data.sourceKey,
         referenceAnswer: parsed.data.referenceAnswer,
         expectedPoints: parsed.data.expectedPoints,
         eligible: parsed.data.eligible,
@@ -461,6 +518,25 @@ export async function updateQuestion(
       };
     }
 
+    if (parsed.data.sourceKey) {
+      const holder = await findSourceKeyHolder(
+        tx,
+        draftRes.draftVersionId,
+        parsed.data.sourceKey,
+        existing.id,
+      );
+      if (holder) {
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail: `Source key ${parsed.data.sourceKey} already belongs to another question in this draft`,
+          },
+        };
+      }
+    }
+
     const nextAudioAssetId = await resolveAudioAssociationForText(
       tx,
       existing.audioAssetId,
@@ -497,6 +573,8 @@ export async function updateQuestion(
       .update(activityQuestions)
       .set({
         questionText: parsed.data.questionText,
+        questionType: parsed.data.questionType,
+        sourceKey: parsed.data.sourceKey,
         referenceAnswer: parsed.data.referenceAnswer,
         expectedPoints: parsed.data.expectedPoints,
         eligible: parsed.data.eligible,
@@ -588,6 +666,7 @@ export async function batchUpdateQuestions(
         parsed.data.updates.map((update) => [update.questionKey, update]),
       );
       const finalPositions = new Map<number, string>();
+      const finalSourceKeys = new Map<string, string>();
       for (const row of rows) {
         const position =
           pendingByKey.get(row.questionKey)?.position ?? row.position;
@@ -600,6 +679,31 @@ export async function batchUpdateQuestions(
           });
         }
         finalPositions.set(position, row.questionKey);
+
+        const pending = pendingByKey.get(row.questionKey);
+        const sourceKey = pending ? pending.sourceKey : row.sourceKey;
+        if (sourceKey) {
+          const holder = finalSourceKeys.get(sourceKey);
+          if (holder) {
+            throw new BankMutationFailure({
+              status: 409,
+              code: 'INVALID_TRANSITION',
+              detail: `Source key ${sourceKey} would be assigned to both ${holder} and ${row.questionKey}`,
+            });
+          }
+          finalSourceKeys.set(sourceKey, row.questionKey);
+        }
+      }
+
+      // Source keys are a non-deferrable unique index: an intra-batch swap
+      // would collide half-way through. Release every touched key first, then
+      // write the final values inside the same transaction.
+      for (const update of parsed.data.updates) {
+        const current = byKey.get(update.questionKey)!;
+        await tx
+          .update(activityQuestions)
+          .set({ sourceKey: null })
+          .where(eq(activityQuestions.id, current.id));
       }
 
       const items: Question[] = [];
@@ -614,6 +718,8 @@ export async function batchUpdateQuestions(
           .update(activityQuestions)
           .set({
             questionText: update.questionText,
+            questionType: update.questionType,
+            sourceKey: update.sourceKey,
             referenceAnswer: update.referenceAnswer,
             expectedPoints: update.expectedPoints,
             eligible: update.eligible,

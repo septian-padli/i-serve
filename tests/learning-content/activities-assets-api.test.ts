@@ -401,6 +401,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
             },
             body: JSON.stringify({
               questionText: `Question ${i}: Would you like a starter?`,
+              questionType: null,
+              sourceKey: null,
               referenceAnswer: 'Yes, I would like the soup.',
               expectedPoints: ['offer starter'],
               eligible: true,
@@ -624,6 +626,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
           },
           body: JSON.stringify({
             questionText: 'Question 1 updated: May I offer an appetizer?',
+            questionType: null,
+            sourceKey: null,
             referenceAnswer: 'Yes, soup please.',
             expectedPoints: ['offer appetizer'],
             eligible: true,
@@ -947,6 +951,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
             },
             body: JSON.stringify({
               questionText: `Bulk question ${index}: could I take your order?`,
+              questionType: null,
+              sourceKey: null,
               referenceAnswer: 'Yes, please.',
               expectedPoints: ['offer menu'],
               eligible: index <= 18,
@@ -1192,6 +1198,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
                 questionKey: editedTextKey,
                 questionText:
                   'Changed bulk question text that needs new audio.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Yes, please.',
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1200,6 +1208,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: beforeItems[13]!.questionText,
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Updated reference answer only.',
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1236,6 +1246,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Stale overwrite attempt.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1265,6 +1277,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Duplicate one.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1273,6 +1287,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Duplicate two.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1302,6 +1318,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: '019b0000-0000-7000-8000-0000000000ff',
                 questionText: 'Foreign question.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1331,6 +1349,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: questionKeys[0],
                 questionText: beforeItems[0]!.questionText,
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Yes, please.',
                 expectedPoints: ['offer menu'],
                 eligible: true,

@@ -215,6 +215,8 @@ async function seedScenario(
           spec.activity!.questions.map((question, index) => ({
             configurationVersionId,
             questionText: question.questionText,
+            questionType: question.questionType,
+            sourceKey: question.sourceKey,
             referenceAnswer: question.referenceAnswer,
             expectedPoints: question.expectedPoints,
             eligible: true,

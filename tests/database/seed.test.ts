@@ -173,6 +173,53 @@ describe('development content seed', () => {
     expect(total).toBe(80);
   });
 
+  test('persists the academic category and source key of every question', async () => {
+    const rows = await sql`
+      SELECT s.slug,
+             count(*)::int AS questions,
+             count(*) FILTER (WHERE q.question_type = 'true_false')::int AS true_false,
+             count(*) FILTER (WHERE q.question_type = 'short_answer')::int AS short_answer,
+             count(*) FILTER (WHERE q.question_type = 'sentence_completion')::int AS sentence_completion,
+             count(*) FILTER (WHERE q.question_type = 'case_study')::int AS case_study,
+             count(*) FILTER (WHERE q.source_key IS NULL)::int AS without_source,
+             count(DISTINCT q.source_key)::int AS distinct_sources
+        FROM app.activity_configurations ac
+        JOIN app.activity_configuration_versions acv
+          ON acv.configuration_id = ac.id
+        JOIN app.scenarios s ON s.id = ac.scenario_id
+        LEFT JOIN app.activity_questions q
+          ON q.configuration_version_id = acv.id
+       WHERE ac.activity_type = 'activity'
+       GROUP BY s.slug
+       ORDER BY s.slug
+    `;
+
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      expect(row.questions).toBe(20);
+      expect(row.true_false).toBe(5);
+      expect(row.short_answer).toBe(5);
+      expect(row.sentence_completion).toBe(5);
+      expect(row.case_study).toBe(5);
+      expect(row.without_source).toBe(0);
+      expect(row.distinct_sources).toBe(20);
+    }
+
+    // Persisted metadata matches the fixture inventory one-for-one.
+    const persisted = await sql`
+      SELECT q.source_key, q.question_type
+        FROM app.activity_questions q
+       ORDER BY q.source_key
+    `;
+    const fixtureByKey = new Map(
+      banks.map((question) => [question.sourceKey, question.questionType]),
+    );
+    expect(persisted).toHaveLength(80);
+    for (const row of persisted) {
+      expect(fixtureByKey.get(row.source_key)).toBe(row.question_type);
+    }
+  });
+
   test('persists one vocabulary reference row per scenario reference', async () => {
     const rows = await sql`
       SELECT s.slug, count(vr.id)::int AS references

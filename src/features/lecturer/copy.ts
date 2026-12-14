@@ -243,6 +243,23 @@ export interface LecturerCopy {
       expectedPointsLabel: string;
       expectedPointsPlaceholder: string;
       eligibleCheckboxLabel: string;
+      categoryLabel: string;
+      categoryLabels: {
+        true_false: string;
+        short_answer: string;
+        sentence_completion: string;
+        case_study: string;
+      };
+      unclassifiedCategoryLabel: string;
+      sourceKeyLabel: string;
+      sourceKeyPlaceholder: string;
+      sourceKeyHint: string;
+      categoryCountsLabel: string;
+      categoryRequiredNote: string;
+      categoryReadyLabel: string;
+      categoryIncompleteLabel: string;
+      legacyCategoryHint: string;
+      maxPointsUnit: string;
       addQuestionAction: string;
       bankEmptyTitle: string;
       bankEmptyDescription: string;
@@ -812,6 +829,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         expectedPointsPlaceholder:
           'Acknowledge guest request\nConfirm time or item politely',
         eligibleCheckboxLabel: 'Eligible for random session selection',
+        categoryLabel: 'Catch the Point category',
+        categoryLabels: {
+          true_false: 'True/False',
+          short_answer: 'Short Answer',
+          sentence_completion: 'Sentence Completion',
+          case_study: 'Case Study',
+        },
+        unclassifiedCategoryLabel: 'Unclassified (legacy)',
+        sourceKeyLabel: 'Source identifier (optional)',
+        sourceKeyPlaceholder: 'U2-C1-01',
+        sourceKeyHint:
+          'Stable academic identifier from the source question bank. It must stay unique inside this bank draft; the database question key is assigned separately.',
+        categoryCountsLabel: 'Eligible questions per category',
+        categoryRequiredNote:
+          'A five-question package needs 2 Case Study, 1 True/False, 1 Sentence Completion, and 1 Short Answer. Categorized banks stay drafts until category-aware session selection (B04) is implemented.',
+        categoryReadyLabel: 'Category composition complete',
+        categoryIncompleteLabel: 'Category composition incomplete',
+        legacyCategoryHint:
+          'This bank was authored before Catch the Point categories existed. Classify its questions here when you revise the draft.',
+        maxPointsUnit: 'points',
         addQuestionAction: 'Add question to bank',
         bankEmptyTitle: 'No questions in this bank yet',
         bankEmptyDescription:
@@ -1420,6 +1457,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         expectedPointsPlaceholder:
           'Sapa tamu dengan sopan\nKonfirmasi waktu atau pesanan',
         eligibleCheckboxLabel: 'Memenuhi syarat untuk pemilihan acak sesi',
+        categoryLabel: 'Kategori Catch the Point',
+        categoryLabels: {
+          true_false: 'Benar/Salah',
+          short_answer: 'Jawaban Singkat',
+          sentence_completion: 'Melengkapi Kalimat',
+          case_study: 'Studi Kasus',
+        },
+        unclassifiedCategoryLabel: 'Belum terklasifikasi (legacy)',
+        sourceKeyLabel: 'Identitas sumber (opsional)',
+        sourceKeyPlaceholder: 'U2-C1-01',
+        sourceKeyHint:
+          'Identitas akademik tetap dari bank soal sumber. Nilainya harus unik di dalam draf bank ini; kunci soal di basis data dibuat terpisah.',
+        categoryCountsLabel: 'Soal memenuhi syarat per kategori',
+        categoryRequiredNote:
+          'Satu paket lima soal memerlukan 2 Studi Kasus, 1 Benar/Salah, 1 Melengkapi Kalimat, dan 1 Jawaban Singkat. Bank berkategori tetap berstatus draf sampai pemilihan sesi berbasis kategori (B04) tersedia.',
+        categoryReadyLabel: 'Komposisi kategori lengkap',
+        categoryIncompleteLabel: 'Komposisi kategori belum lengkap',
+        legacyCategoryHint:
+          'Bank ini dibuat sebelum kategori Catch the Point ada. Klasifikasikan soalnya di sini saat Anda merevisi draf.',
+        maxPointsUnit: 'poin',
         addQuestionAction: 'Tambah soal ke bank',
         bankEmptyTitle: 'Belum ada soal di bank ini',
         bankEmptyDescription:

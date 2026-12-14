@@ -4,14 +4,15 @@ import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Check, Plus, Save, Trash2, Volume2, RotateCcw } from 'lucide-react';
-import type {
-  ActivityConfig,
-  Asset,
-  ConfigManagement,
-  Question,
-  QuestionAudioBatchResult,
-  QuestionAudioSummary,
-  QuestionBatchWrite,
+import {
+  QUESTION_CATEGORY_QUORUM,
+  type ActivityConfig,
+  type Asset,
+  type ConfigManagement,
+  type Question,
+  type QuestionAudioBatchResult,
+  type QuestionAudioSummary,
+  type QuestionBatchWrite,
 } from '@/contracts/dto';
 import { m02Client } from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
@@ -26,8 +27,33 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
+
+type QuestionCategory = NonNullable<Question['questionType']>;
+
+const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
+  'true_false',
+  'short_answer',
+  'sentence_completion',
+  'case_study',
+];
+
+const UNCLASSIFIED_CATEGORY = 'unclassified';
+
+/** Matches the documented scheme: case studies carry 2 points, the rest 1. */
+function categoryMaxPoints(category: QuestionCategory | null): 1 | 2 | null {
+  if (!category) return null;
+  return category === 'case_study' ? 2 : 1;
+}
 
 const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   replayLimit: null,
@@ -39,6 +65,8 @@ const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
 function editableSnapshot(question: Question) {
   return JSON.stringify({
     questionText: question.questionText,
+    questionType: question.questionType,
+    sourceKey: question.sourceKey?.trim() || null,
     referenceAnswer: question.referenceAnswer ?? null,
     expectedPoints: question.expectedPoints,
     eligible: question.eligible,
@@ -50,6 +78,8 @@ function toBatchItem(question: Question) {
   return {
     questionKey: question.questionKey,
     questionText: question.questionText,
+    questionType: question.questionType,
+    sourceKey: question.sourceKey?.trim() || null,
     referenceAnswer: question.referenceAnswer,
     expectedPoints: question.expectedPoints,
     eligible: question.eligible,
@@ -131,6 +161,9 @@ export function ScenarioActivityTab({
     null,
   );
   const [newText, setNewText] = React.useState('');
+  const [newQuestionType, setNewQuestionType] =
+    React.useState<QuestionCategory | null>(null);
+  const [newSourceKey, setNewSourceKey] = React.useState('');
   const [newReferenceAnswer, setNewReferenceAnswer] = React.useState('');
   const [newExpectedPoints, setNewExpectedPoints] = React.useState('');
   const [newEligible, setNewEligible] = React.useState(true);
@@ -221,6 +254,31 @@ export function ScenarioActivityTab({
 
   const eligibleCount = questions.filter((q) => q.eligible).length;
   const hasFiveEligible = eligibleCount >= 5;
+  const eligibleByCategory = React.useMemo(() => {
+    const counts: Record<QuestionCategory, number> = {
+      true_false: 0,
+      short_answer: 0,
+      sentence_completion: 0,
+      case_study: 0,
+    };
+    let unclassified = 0;
+    for (const question of questions) {
+      if (!question.eligible) continue;
+      if (question.questionType) counts[question.questionType] += 1;
+      else unclassified += 1;
+    }
+    return { counts, unclassified };
+  }, [questions]);
+  const hasCategorizedQuestions = questions.some(
+    (question) => question.eligible && question.questionType !== null,
+  );
+  const categoryCompositionReady =
+    eligibleByCategory.unclassified === 0 &&
+    QUESTION_CATEGORIES.every(
+      (category) =>
+        eligibleByCategory.counts[category] >=
+        QUESTION_CATEGORY_QUORUM[category],
+    );
   const canOperate = Boolean(configManagement && configEtag);
   const audioOpsLocked = hasDirty || busy || !canOperate;
 
@@ -288,6 +346,8 @@ export function ScenarioActivityTab({
 
       await m02Client.createQuestion(unitSlug, scenarioSlug, etag, {
         questionText: trimmed,
+        questionType: newQuestionType,
+        sourceKey: newSourceKey.trim() || null,
         referenceAnswer: newReferenceAnswer.trim() || null,
         expectedPoints: points,
         eligible: newEligible,
@@ -296,6 +356,8 @@ export function ScenarioActivityTab({
       });
 
       setNewText('');
+      setNewQuestionType(null);
+      setNewSourceKey('');
       setNewReferenceAnswer('');
       setNewExpectedPoints('');
       setNewEligible(true);
@@ -558,6 +620,59 @@ export function ScenarioActivityTab({
               {copy.scenarioDetail.activity.loadingAudioStatus}
             </p>
           ) : null}
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryCountsLabel}
+            </p>
+            <MetricGrid
+              columns={6}
+              ariaLabel={copy.scenarioDetail.activity.categoryCountsLabel}
+              items={[
+                {
+                  label: copy.scenarioDetail.activity.categoryLabels.case_study,
+                  value: eligibleByCategory.counts.case_study,
+                },
+                {
+                  label: copy.scenarioDetail.activity.categoryLabels.true_false,
+                  value: eligibleByCategory.counts.true_false,
+                },
+                {
+                  label:
+                    copy.scenarioDetail.activity.categoryLabels
+                      .sentence_completion,
+                  value: eligibleByCategory.counts.sentence_completion,
+                },
+                {
+                  label:
+                    copy.scenarioDetail.activity.categoryLabels.short_answer,
+                  value: eligibleByCategory.counts.short_answer,
+                },
+                {
+                  label: copy.scenarioDetail.activity.unclassifiedCategoryLabel,
+                  value: eligibleByCategory.unclassified,
+                },
+              ]}
+            />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryRequiredNote}
+            </p>
+            {hasCategorizedQuestions ? (
+              <StatusBadge
+                status={categoryCompositionReady ? 'ready' : 'pending'}
+                label={
+                  categoryCompositionReady
+                    ? copy.scenarioDetail.activity.categoryReadyLabel
+                    : copy.scenarioDetail.activity.categoryIncompleteLabel
+                }
+                locale={locale}
+              />
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.scenarioDetail.activity.legacyCategoryHint}
+              </p>
+            )}
+          </div>
         </div>
       </SectionCard>
 
@@ -592,6 +707,69 @@ export function ScenarioActivityTab({
               />
             )}
           </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="act-new-category"
+              label={copy.scenarioDetail.activity.categoryLabel}
+            >
+              {(fieldProps) => (
+                <Select
+                  value={newQuestionType ?? UNCLASSIFIED_CATEGORY}
+                  onValueChange={(value: string) =>
+                    setNewQuestionType(
+                      value === UNCLASSIFIED_CATEGORY
+                        ? null
+                        : (value as QuestionCategory),
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    id={fieldProps.id}
+                    aria-describedby={fieldProps['aria-describedby']}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value={UNCLASSIFIED_CATEGORY}>
+                        {copy.scenarioDetail.activity.unclassifiedCategoryLabel}
+                      </SelectItem>
+                      {QUESTION_CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {
+                            copy.scenarioDetail.activity.categoryLabels[
+                              category
+                            ]
+                          }
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+
+            <FormField
+              id="act-new-source-key"
+              label={copy.scenarioDetail.activity.sourceKeyLabel}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={newSourceKey}
+                  onChange={(event) => setNewSourceKey(event.target.value)}
+                  placeholder={
+                    copy.scenarioDetail.activity.sourceKeyPlaceholder
+                  }
+                />
+              )}
+            </FormField>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {copy.scenarioDetail.activity.sourceKeyHint}
+          </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
@@ -806,6 +984,17 @@ export function ScenarioActivityTab({
                           locale={locale}
                         />
                       ) : null}
+                      <span className="text-xs text-muted-foreground">
+                        {item.questionType
+                          ? copy.scenarioDetail.activity.categoryLabels[
+                              item.questionType
+                            ]
+                          : copy.scenarioDetail.activity
+                              .unclassifiedCategoryLabel}
+                        {item.maxPoints
+                          ? ` · ${item.maxPoints} ${copy.scenarioDetail.activity.maxPointsUnit}`
+                          : ''}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                       {hasAudio ? (
@@ -868,6 +1057,89 @@ export function ScenarioActivityTab({
                       src={audioUrl}
                     />
                   ) : null}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField
+                      id={`q-category-${item.questionKey}`}
+                      label={copy.scenarioDetail.activity.categoryLabel}
+                    >
+                      {(fieldProps) => (
+                        <Select
+                          value={item.questionType ?? UNCLASSIFIED_CATEGORY}
+                          onValueChange={(value: string) => {
+                            const nextType =
+                              value === UNCLASSIFIED_CATEGORY
+                                ? null
+                                : (value as QuestionCategory);
+                            setQuestions((prev) =>
+                              prev.map((q) =>
+                                q.questionKey === item.questionKey
+                                  ? {
+                                      ...q,
+                                      questionType: nextType,
+                                      maxPoints: categoryMaxPoints(nextType),
+                                    }
+                                  : q,
+                              ),
+                            );
+                          }}
+                        >
+                          <SelectTrigger
+                            id={fieldProps.id}
+                            aria-describedby={fieldProps['aria-describedby']}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value={UNCLASSIFIED_CATEGORY}>
+                                {
+                                  copy.scenarioDetail.activity
+                                    .unclassifiedCategoryLabel
+                                }
+                              </SelectItem>
+                              {QUESTION_CATEGORIES.map((category) => (
+                                <SelectItem key={category} value={category}>
+                                  {
+                                    copy.scenarioDetail.activity.categoryLabels[
+                                      category
+                                    ]
+                                  }
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </FormField>
+
+                    <FormField
+                      id={`q-source-key-${item.questionKey}`}
+                      label={copy.scenarioDetail.activity.sourceKeyLabel}
+                    >
+                      {(fieldProps) => (
+                        <Input
+                          {...fieldProps}
+                          value={item.sourceKey ?? ''}
+                          onChange={(event) =>
+                            setQuestions((prev) =>
+                              prev.map((q) =>
+                                q.questionKey === item.questionKey
+                                  ? {
+                                      ...q,
+                                      sourceKey: event.target.value || null,
+                                    }
+                                  : q,
+                              ),
+                            )
+                          }
+                          placeholder={
+                            copy.scenarioDetail.activity.sourceKeyPlaceholder
+                          }
+                        />
+                      )}
+                    </FormField>
+                  </div>
 
                   <FormField
                     id={`q-text-${item.questionKey}`}

@@ -1,4 +1,4 @@
-import type { Readiness } from '../../contracts/dto';
+import { QUESTION_CATEGORY_QUORUM, type Readiness } from '../../contracts/dto';
 import {
   and,
   desc,
@@ -165,6 +165,7 @@ export async function evaluateActivityConfigReadiness(
     const questions = await db
       .select({
         eligible: activityQuestions.eligible,
+        questionType: activityQuestions.questionType,
         audioAssetId: activityQuestions.audioAssetId,
         assetKind: learningAssets.kind,
         assetState: learningAssets.state,
@@ -198,6 +199,65 @@ export async function evaluateActivityConfigReadiness(
         code: 'UNREVIEWED_QUESTION_AUDIO',
         path: 'questions',
         message: `At least 5 eligible questions must have ready, reviewed TTS audio (found ${eligibleReviewedAudio})`,
+      });
+    }
+
+    // Category rules apply only to banks that carry academic categories. A
+    // legacy bank with no category anywhere keeps its pre-B03 readiness gate;
+    // no historical question is classified or unclassified by guesswork.
+    const eligibleQuestions = questions.filter((q) => q.eligible);
+    // Only the eligible set decides whether this is a categorized bank. A
+    // classification on an ineligible row must not flip a legacy bank into the
+    // category gate, because that row can never be selected for a session.
+    const categorized = eligibleQuestions.some((q) => q.questionType !== null);
+    if (categorized) {
+      const unclassified = eligibleQuestions.filter(
+        (q) => q.questionType === null,
+      ).length;
+      if (unclassified > 0) {
+        issues.push({
+          code: 'UNCLASSIFIED_QUESTIONS',
+          path: 'questions',
+          message: `${unclassified} eligible question(s) have no category; classify them in the draft before publication`,
+        });
+      }
+
+      const counts: Record<string, number> = {
+        true_false: 0,
+        short_answer: 0,
+        sentence_completion: 0,
+        case_study: 0,
+      };
+      for (const question of eligibleQuestions) {
+        if (question.questionType && question.questionType in counts) {
+          counts[question.questionType] += 1;
+        }
+      }
+      const missing: string[] = [];
+      for (const [category, quorum] of Object.entries(
+        QUESTION_CATEGORY_QUORUM,
+      )) {
+        if (counts[category] < quorum) {
+          missing.push(`${category} (${quorum})`);
+        }
+      }
+      if (missing.length > 0) {
+        issues.push({
+          code: 'INSUFFICIENT_QUESTION_CATEGORIES',
+          path: 'questions',
+          message: `A five-question package needs at least ${missing.join(', ')}; add or reclassify eligible questions`,
+        });
+      }
+
+      // The current session selector takes any five eligible questions. A
+      // categorized bank therefore stays a draft until B04 adds the
+      // category-aware selection; otherwise it could be served in violation of
+      // the documented composition.
+      issues.push({
+        code: 'CATEGORY_SELECTION_PENDING',
+        path: 'questions',
+        message:
+          'Categorized question banks cannot be published until category-aware session selection (B04) is implemented',
       });
     }
   } else if (activityType === 'vocab_focus') {

@@ -924,6 +924,8 @@ Question rows owned by one immutable Activity configuration version. **Ownership
 | `configuration_version_id` | `uuid`          | NN   | FK spoken_activity_configurations.configuration_version_id / CASCADE | Referenced record.                                                                          |
 | `question_key`             | `uuid`          | NN   | UUIDv7 generated on first creation                                   | Stable logical key copied to successor configuration versions, scoped to activity identity. |
 | `question_text`            | `text`          | NN   | none                                                                 | Exact English prompt.                                                                       |
+| `question_type`            | `text`          | N    | NULL; allowed list below                                             | Catch the Point category. NULL means historical/unclassified, never inferred.                |
+| `source_key`               | `text`          | N    | NULL; pattern below                                                  | Stable academic source identifier (for example `U2-C1-01`), never the database identity.     |
 | `reference_answer`         | `text`          | N    | NULL                                                                 | Example answer, not verbatim pronunciation reference.                                       |
 | `expected_points`          | `jsonb`         | NN   | []                                                                   | Approved expected answer points.                                                            |
 | `eligible`                 | `boolean`       | NN   | true                                                                 | Whether offered in this version.                                                            |
@@ -931,11 +933,13 @@ Question rows owned by one immutable Activity configuration version. **Ownership
 | `audio_asset_id`           | `uuid`          | N    | FK learning_assets.id / RESTRICT                                     | Reviewed Gemini TTS audio.                                                                  |
 | `created_at`               | `timestamptz`   | NN   | now()                                                                | Server creation time.                                                                       |
 
-**Keys and constraints:** UQ(configuration_version_id,question_key); UQ(configuration_version_id,position); UQ(configuration_version_id,id).
+**Keys and constraints:** UQ(configuration_version_id,question_key); UQ(configuration_version_id,position); UQ(configuration_version_id,id); partial UQ(configuration_version_id,source_key) where source_key is not null.
 
-**Row checks:** position >0; nonempty question_text; expected_points array; source key UUIDv7.
+**Row checks:** position >0; nonempty question_text; expected_points array; question_key UUIDv7; question_type NULL or one of `true_false`, `short_answer`, `sentence_completion`, `case_study`; source_key NULL or matching `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`.
 
-**Indexes:** (configuration_version_id,eligible); audio_asset_id.
+**Indexes:** (configuration_version_id,eligible); audio_asset_id; partial unique (configuration_version_id,source_key).
+
+**Academic metadata policy (B03):** Maximum points are derived from the category and never stored a second time: `case_study` = 2, the other categories = 1, unclassified = NULL. The category and source key are copied into a forked draft and never rewritten on a sealed version. The API validates source-key uniqueness inside the target version, so a forged cross-scenario key cannot attach to another bank. `drizzle/0013_question_academic_metadata.sql` adds both nullable columns, the checks and the partial unique index; existing rows keep NULL and therefore keep the pre-B03 readiness gate.
 
 **Cross-row / lifecycle rules:** The seal trigger enforces the >=5 eligible-question count and related structural checks only; it does not enforce per-row ready/approved TTS or source-digest matching. Per-row TTS eligibility and audio requirements remain OPEN/BLOCKED service and selection requirements, verified outside the count-only trigger. No reuse by reference to mutable question. Copy unchanged logical keys across versions; generate new IDs per row. Distinct session questions use source rows from one configuration; prohibit duplicate logical keys. Draft edit can invalidate audio link.
 
