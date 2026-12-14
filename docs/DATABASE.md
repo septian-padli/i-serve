@@ -877,6 +877,7 @@ AI Activity subtype. **Ownership: application.**
 | Column                     | PostgreSQL type | Null | Default / key / reference                           | Meaning                                    |
 | -------------------------- | --------------- | ---- | --------------------------------------------------- | ------------------------------------------ |
 | `configuration_version_id` | `uuid`          | NN   | PK; FK activity_configuration_versions.id / CASCADE | Shared version identity.                   |
+| `question_bank_mode`       | `text`          | NN   | `'legacy'`                                          | Durable bank classification.               |
 | `replay_limit`             | `integer`       | N    | NULL                                                | Approved replay count, NULL unresolved.    |
 | `show_question_text`       | `boolean`       | N    | NULL                                                | Approved text visibility, NULL unresolved. |
 | `max_answer_duration_ms`   | `bigint`        | N    | NULL                                                | Approved time limit.                       |
@@ -884,7 +885,9 @@ AI Activity subtype. **Ownership: application.**
 
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
-**Row checks:** replay_limit NULL or >=0; answer duration/submissions NULL or >0.
+**Row checks:** question_bank_mode in `legacy`/`categorized`; replay_limit NULL or >=0; answer duration/submissions NULL or >0.
+
+**Question-bank mode policy (B03 remediation):** `legacy` is the compatibility state for banks authored before Catch the Point categories existed. The first deliberate categorized write (`POST` question or category change) promotes the version to `categorized`; the mode is sticky and never returns to `legacy`. Deleting, clearing or making categorized questions ineligible therefore cannot bypass the category readiness gate, and the mode is copied by draft forks and included in the ETag revision hint. `drizzle/0014_question_bank_mode.sql` adds the column and backfills `categorized` for versions that already hold a classified question.
 
 **Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
 
@@ -939,7 +942,7 @@ Question rows owned by one immutable Activity configuration version. **Ownership
 
 **Indexes:** (configuration_version_id,eligible); audio_asset_id; partial unique (configuration_version_id,source_key).
 
-**Academic metadata policy (B03):** Maximum points are derived from the category and never stored a second time: `case_study` = 2, the other categories = 1, unclassified = NULL. The category and source key are copied into a forked draft and never rewritten on a sealed version. The API validates source-key uniqueness inside the target version, so a forged cross-scenario key cannot attach to another bank. `drizzle/0013_question_academic_metadata.sql` adds both nullable columns, the checks and the partial unique index; existing rows keep NULL and therefore keep the pre-B03 readiness gate.
+**Academic metadata policy (B03):** Maximum points are derived from the category and never stored a second time: `case_study` = 2, the other categories = 1, unclassified = NULL. The category and source key are copied into a forked draft and never rewritten on a sealed version. The API validates source-key uniqueness inside the target version, so a forged cross-scenario key cannot attach to another bank. `drizzle/0013_question_academic_metadata.sql` adds both nullable columns, the checks and the partial unique index. New questions require an explicit category; historical rows keep NULL, and the durable mode in `spoken_activity_configurations` keeps a promoted bank categorized. A five-question package needs 2 case studies, 1 true/false, 1 sentence completion and 1 short answer; categorized banks still report `CATEGORY_SELECTION_PENDING` until B04 implements category-aware selection.
 
 **Cross-row / lifecycle rules:** The seal trigger enforces the >=5 eligible-question count and related structural checks only; it does not enforce per-row ready/approved TTS or source-digest matching. Per-row TTS eligibility and audio requirements remain OPEN/BLOCKED service and selection requirements, verified outside the count-only trigger. No reuse by reference to mutable question. Copy unchanged logical keys across versions; generate new IDs per row. Distinct session questions use source rows from one configuration; prohibit duplicate logical keys. Draft edit can invalidate audio link.
 

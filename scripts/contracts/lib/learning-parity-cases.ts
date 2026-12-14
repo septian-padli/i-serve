@@ -119,7 +119,14 @@ const scenarioPublic = {
 const readiness = {
   ready: true,
   issues: [],
-  activities: [{ activityType: 'conversation', ready: true, issues: [] }],
+  activities: [
+    {
+      activityType: 'conversation',
+      ready: true,
+      issues: [],
+      questionBankMode: null,
+    },
+  ],
 };
 const unitContent = {
   title: 'Unit 1',

@@ -54,15 +54,46 @@
           "issues": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "code",
+                "path",
+                "message"
+              ]
             }
+          },
+          "questionBankMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "legacy",
+              "categorized",
+              null
+            ]
           }
         },
         "required": [
           "activityType",
           "ready",
-          "issues"
+          "issues",
+          "questionBankMode"
         ]
       },
       "maxItems": 3

@@ -2401,7 +2401,13 @@ export interface components {
                 /** @enum {string} */
                 activityType: "conversation" | "activity" | "vocab_focus";
                 ready: boolean;
-                issues: string[];
+                issues: {
+                    code: string;
+                    path: string;
+                    message: string;
+                }[];
+                /** @enum {string|null} */
+                questionBankMode: "legacy" | "categorized" | null;
             }[];
         };
         /** ConversationConfig */

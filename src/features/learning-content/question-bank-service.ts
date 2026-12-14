@@ -27,6 +27,7 @@ import {
   activityQuestions,
   aiUsageRecords,
   learningAssets,
+  spokenActivityConfigurations,
 } from '../../infrastructure/database/schema';
 import { getAssetStorage } from '../../infrastructure/storage';
 import {
@@ -50,6 +51,28 @@ class BankMutationFailure extends Error {
   }
 }
 
+/**
+ * Records the deliberate academic classification of a bank exactly once. A
+ * categorized bank never falls back to the legacy gate: deleting, clearing or
+ * unclassifying questions leaves the durable mode `categorized`.
+ */
+async function markBankCategorized(
+  db: DbExecutor,
+  configurationVersionId: string,
+): Promise<void> {
+  await db
+    .update(spokenActivityConfigurations)
+    .set({ questionBankMode: 'categorized' })
+    .where(
+      and(
+        eq(
+          spokenActivityConfigurations.configurationVersionId,
+          configurationVersionId,
+        ),
+        eq(spokenActivityConfigurations.questionBankMode, 'legacy'),
+      ),
+    );
+}
 /** Maximum points are derived from the category so the two can never disagree. */
 function deriveMaxPoints(questionType: string | null): 1 | 2 | null {
   if (!questionType) return null;
@@ -372,6 +395,23 @@ export async function createQuestion(
       },
     };
   }
+  if (parsed.data.questionType === null) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'New academic questions require an explicit question category',
+        issues: [
+          {
+            code: 'CATEGORY_REQUIRED',
+            path: 'questionType',
+            message: 'Select a supported question category',
+          },
+        ],
+      },
+    };
+  }
 
   return db.transaction(async (tx) => {
     const draftRes = await ensureMutableDraftForBankMutation(
@@ -447,6 +487,8 @@ export async function createQuestion(
         audioAssetId: parsed.data.audioAssetId,
       })
       .returning();
+
+    await markBankCategorized(tx, draftRes.draftVersionId);
 
     const refreshed = await loadActivityConfigAggregate(
       tx,
@@ -583,6 +625,10 @@ export async function updateQuestion(
       })
       .where(eq(activityQuestions.id, existing.id))
       .returning();
+
+    if (parsed.data.questionType !== null) {
+      await markBankCategorized(tx, draftRes.draftVersionId);
+    }
 
     const refreshed = await loadActivityConfigAggregate(
       tx,
@@ -729,6 +775,10 @@ export async function batchUpdateQuestions(
           .where(eq(activityQuestions.id, current.id))
           .returning();
         items.push(toQuestionDto(updated));
+      }
+
+      if (parsed.data.updates.some((update) => update.questionType !== null)) {
+        await markBankCategorized(tx, draftRes.draftVersionId);
       }
 
       const refreshed = await loadActivityConfigAggregate(

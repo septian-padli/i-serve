@@ -326,18 +326,19 @@ describe('development content seed', () => {
       reference_audio_replay_limit: null,
     });
 
-    const [spoken] = await sql`
-      SELECT replay_limit, show_question_text, max_answer_duration_ms,
-             max_answer_submissions
+    const spokenRows = await sql`
+      SELECT question_bank_mode, replay_limit, show_question_text,
+             max_answer_duration_ms, max_answer_submissions
         FROM app.spoken_activity_configurations
-       LIMIT 1
     `;
-    expect(spoken).toEqual({
-      replay_limit: null,
-      show_question_text: null,
-      max_answer_duration_ms: null,
-      max_answer_submissions: null,
-    });
+    expect(spokenRows).toHaveLength(4);
+    for (const spoken of spokenRows) {
+      expect(spoken.question_bank_mode).toBe('categorized');
+      expect(spoken.replay_limit).toBeNull();
+      expect(spoken.show_question_text).toBeNull();
+      expect(spoken.max_answer_duration_ms).toBeNull();
+      expect(spoken.max_answer_submissions).toBeNull();
+    }
 
     // The suggested scenario durations never become enforced limits.
     const [conversation] = await sql`

@@ -37,23 +37,20 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
-
-type QuestionCategory = NonNullable<Question['questionType']>;
-
-const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
-  'true_false',
-  'short_answer',
-  'sentence_completion',
-  'case_study',
-];
+import {
+  QUESTION_CATEGORIES,
+  applyQuestionBatchResult,
+  categoryMaxPoints,
+  computeDirtyQuestionKeys,
+  computeEligibleCategoryCounts,
+  resolveActivityPublishState,
+  toQuestionBatchItem,
+  validateNewQuestionDraft,
+  type ActivityReadinessView,
+  type QuestionCategory,
+} from './question-bank-state';
 
 const UNCLASSIFIED_CATEGORY = 'unclassified';
-
-/** Matches the documented scheme: case studies carry 2 points, the rest 1. */
-function categoryMaxPoints(category: QuestionCategory | null): 1 | 2 | null {
-  if (!category) return null;
-  return category === 'case_study' ? 2 : 1;
-}
 
 const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   replayLimit: null,
@@ -61,31 +58,6 @@ const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   maxAnswerDurationMs: null,
   maxAnswerSubmissions: null,
 };
-
-function editableSnapshot(question: Question) {
-  return JSON.stringify({
-    questionText: question.questionText,
-    questionType: question.questionType,
-    sourceKey: question.sourceKey?.trim() || null,
-    referenceAnswer: question.referenceAnswer ?? null,
-    expectedPoints: question.expectedPoints,
-    eligible: question.eligible,
-    position: question.position,
-  });
-}
-
-function toBatchItem(question: Question) {
-  return {
-    questionKey: question.questionKey,
-    questionText: question.questionText,
-    questionType: question.questionType,
-    sourceKey: question.sourceKey?.trim() || null,
-    referenceAnswer: question.referenceAnswer,
-    expectedPoints: question.expectedPoints,
-    eligible: question.eligible,
-    position: question.position,
-  };
-}
 
 async function loadQuestionAssets(questions: Question[]): Promise<{
   assets: Record<string, Asset>;
@@ -132,6 +104,7 @@ export function ScenarioActivityTab({
   configManagement,
   configEtag,
   initialQuestions,
+  activityReadiness,
   locale,
   onRefresh,
   onSuccess,
@@ -143,6 +116,7 @@ export function ScenarioActivityTab({
   configManagement: ConfigManagement | null;
   configEtag: string | null;
   initialQuestions: Question[];
+  activityReadiness: ActivityReadinessView;
   locale: UiLocale;
   onRefresh: () => Promise<void>;
   onSuccess: (message: string) => void;
@@ -168,6 +142,9 @@ export function ScenarioActivityTab({
   const [newExpectedPoints, setNewExpectedPoints] = React.useState('');
   const [newEligible, setNewEligible] = React.useState(true);
   const [newError, setNewError] = React.useState<string | null>(null);
+  const [newCategoryError, setNewCategoryError] = React.useState<string | null>(
+    null,
+  );
   const [busyAction, setBusyAction] = React.useState<
     'add' | 'save' | 'delete' | 'generate-all' | 'approve-all' | 'row' | null
   >(null);
@@ -176,23 +153,9 @@ export function ScenarioActivityTab({
   const [approveConfirmOpen, setApproveConfirmOpen] = React.useState(false);
   const busy = busyAction !== null;
 
-  const baselineByKey = React.useMemo(
-    () => new Map(baseline.map((question) => [question.questionKey, question])),
-    [baseline],
-  );
   const dirtyKeys = React.useMemo(
-    () =>
-      new Set(
-        questions
-          .filter((question) => {
-            const saved = baselineByKey.get(question.questionKey);
-            return (
-              !saved || editableSnapshot(saved) !== editableSnapshot(question)
-            );
-          })
-          .map((question) => question.questionKey),
-      ),
-    [baselineByKey, questions],
+    () => computeDirtyQuestionKeys(baseline, questions),
+    [baseline, questions],
   );
   const hasDirty = dirtyKeys.size > 0;
 
@@ -252,26 +215,15 @@ export function ScenarioActivityTab({
         ? configManagement.published.content.configuration
         : null) ?? DEFAULT_ACTIVITY_CONFIG;
 
-  const eligibleCount = questions.filter((q) => q.eligible).length;
-  const hasFiveEligible = eligibleCount >= 5;
-  const eligibleByCategory = React.useMemo(() => {
-    const counts: Record<QuestionCategory, number> = {
-      true_false: 0,
-      short_answer: 0,
-      sentence_completion: 0,
-      case_study: 0,
-    };
-    let unclassified = 0;
-    for (const question of questions) {
-      if (!question.eligible) continue;
-      if (question.questionType) counts[question.questionType] += 1;
-      else unclassified += 1;
-    }
-    return { counts, unclassified };
-  }, [questions]);
-  const hasCategorizedQuestions = questions.some(
-    (question) => question.eligible && question.questionType !== null,
+  const eligibleByCategory = React.useMemo(
+    () => computeEligibleCategoryCounts(questions),
+    [questions],
   );
+  const hasCategorizedQuestions =
+    activityReadiness.readiness?.questionBankMode === 'categorized' ||
+    questions.some(
+      (question) => question.eligible && question.questionType !== null,
+    );
   const categoryCompositionReady =
     eligibleByCategory.unclassified === 0 &&
     QUESTION_CATEGORIES.every(
@@ -281,6 +233,25 @@ export function ScenarioActivityTab({
     );
   const canOperate = Boolean(configManagement && configEtag);
   const audioOpsLocked = hasDirty || busy || !canOperate;
+  const publishState = resolveActivityPublishState({
+    view: activityReadiness,
+    hasDirty,
+    busy,
+    hasDraft: Boolean(configManagement?.draft && configEtag),
+  });
+  const publishBlockedMessage =
+    publishState.reason === 'loading'
+      ? copy.scenarioDetail.activity.activityReadinessLoading
+      : publishState.reason === 'unverified'
+        ? copy.scenarioDetail.activity.activityReadinessError
+        : publishState.reason === 'unsaved'
+          ? copy.scenarioDetail.activity.unsavedNotice
+          : publishState.reason === 'not_ready'
+            ? copy.scenarioDetail.activity.activityReadinessBlocked
+            : undefined;
+  const activityIssues = activityReadiness.readiness?.issues ?? [];
+  const issueLabel = (issueCode: string, fallback: string) =>
+    copy.scenarioDetail.activity.activityIssueLabels[issueCode] ?? fallback;
 
   const ensureConfigEtag = async (): Promise<string> => {
     if (configManagement && configEtag) return configEtag;
@@ -325,15 +296,24 @@ export function ScenarioActivityTab({
 
   const handleAddQuestion = async () => {
     const trimmed = newText.trim();
-    if (!trimmed) {
-      setNewError(
-        locale === 'id'
-          ? 'Teks soal wajib diisi.'
-          : 'Question text is required.',
-      );
+    const draftError = validateNewQuestionDraft({
+      questionText: trimmed,
+      questionType: newQuestionType,
+    });
+    if (draftError) {
+      if (draftError === 'missing_category') {
+        setNewCategoryError(
+          copy.scenarioDetail.activity.categoryRequiredForNew,
+        );
+        setNewError(null);
+      } else {
+        setNewError(copy.scenarioDetail.activity.questionTextRequired);
+      }
       return;
     }
+    if (!newQuestionType) return;
     setNewError(null);
+    setNewCategoryError(null);
     setBusyAction('add');
     try {
       const etag = await ensureConfigEtag();
@@ -357,6 +337,7 @@ export function ScenarioActivityTab({
 
       setNewText('');
       setNewQuestionType(null);
+      setNewCategoryError(null);
       setNewSourceKey('');
       setNewReferenceAnswer('');
       setNewExpectedPoints('');
@@ -376,7 +357,7 @@ export function ScenarioActivityTab({
       dirtyKeys.has(question.questionKey),
     );
     const body: QuestionBatchWrite = {
-      updates: changed.map(toBatchItem),
+      updates: changed.map(toQuestionBatchItem),
     };
     setBusyAction('save');
     setLastResult(null);
@@ -387,15 +368,13 @@ export function ScenarioActivityTab({
         configEtag,
         body,
       );
-      const byKey = new Map(
-        res.data.items.map((question) => [question.questionKey, question]),
+      const applied = applyQuestionBatchResult(
+        baseline,
+        questions,
+        res.data.items,
       );
-      setBaseline((prev) =>
-        prev.map((question) => byKey.get(question.questionKey) ?? question),
-      );
-      setQuestions((prev) =>
-        prev.map((question) => byKey.get(question.questionKey) ?? question),
-      );
+      setBaseline(applied.baseline);
+      setQuestions(applied.questions);
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
@@ -562,8 +541,20 @@ export function ScenarioActivityTab({
         description={copy.scenarioDetail.activity.minimumRequiredNote}
         badge={
           <StatusBadge
-            status={hasFiveEligible ? 'ready' : 'ineligible'}
-            label={`${eligibleCount} / 5`}
+            status={
+              activityReadiness.state === 'loading'
+                ? 'pending'
+                : activityReadiness.readiness?.ready
+                  ? 'ready'
+                  : 'ineligible'
+            }
+            label={
+              activityReadiness.state === 'loading'
+                ? copy.scenarioDetail.activity.activityReadinessLoadingLabel
+                : activityReadiness.readiness?.ready
+                  ? copy.scenarioDetail.activity.activityReadinessReadyLabel
+                  : copy.scenarioDetail.activity.activityReadinessBlockedLabel
+            }
             locale={locale}
           />
         }
@@ -572,12 +563,8 @@ export function ScenarioActivityTab({
             <Button
               type="button"
               size="sm"
-              disabled={busy || hasDirty}
-              title={
-                hasDirty
-                  ? copy.scenarioDetail.activity.unsavedNotice
-                  : undefined
-              }
+              disabled={!publishState.canPublish}
+              title={publishBlockedMessage}
               onClick={() => void handlePublishActivity()}
             >
               {copy.common.publishSynthetic}
@@ -586,6 +573,37 @@ export function ScenarioActivityTab({
         }
       >
         <div className="space-y-4">
+          {activityReadiness.state === 'loading' ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              {copy.scenarioDetail.activity.activityReadinessLoading}
+            </p>
+          ) : activityReadiness.state === 'error' ||
+            !activityReadiness.readiness ? (
+            <p className="text-xs text-destructive" role="alert">
+              {copy.scenarioDetail.activity.activityReadinessError}
+            </p>
+          ) : activityIssues.length > 0 ? (
+            <ul className="space-y-1" aria-label={copy.common.readinessTitle}>
+              {activityIssues.map((issue) => (
+                <li
+                  key={`${issue.code}:${issue.path}`}
+                  className="text-xs leading-relaxed text-muted-foreground"
+                >
+                  • {issueLabel(issue.code, issue.message)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-success-subtle-foreground">
+              {copy.common.readinessReady}
+            </p>
+          )}
+          {activityReadiness.readiness?.questionBankMode === 'categorized' &&
+          categoryCompositionReady ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryInventoryCompleteNotice}
+            </p>
+          ) : null}
           <p className="text-sm leading-relaxed text-muted-foreground">
             {copy.scenarioDetail.activity.audioPreviewNotice}
           </p>
@@ -712,17 +730,17 @@ export function ScenarioActivityTab({
             <FormField
               id="act-new-category"
               label={copy.scenarioDetail.activity.categoryLabel}
+              required
+              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+              error={newCategoryError}
             >
               {(fieldProps) => (
                 <Select
-                  value={newQuestionType ?? UNCLASSIFIED_CATEGORY}
-                  onValueChange={(value: string) =>
-                    setNewQuestionType(
-                      value === UNCLASSIFIED_CATEGORY
-                        ? null
-                        : (value as QuestionCategory),
-                    )
-                  }
+                  value={newQuestionType ?? ''}
+                  onValueChange={(value: string) => {
+                    setNewQuestionType(value as QuestionCategory);
+                    setNewCategoryError(null);
+                  }}
                 >
                   <SelectTrigger
                     id={fieldProps.id}
@@ -732,9 +750,6 @@ export function ScenarioActivityTab({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value={UNCLASSIFIED_CATEGORY}>
-                        {copy.scenarioDetail.activity.unclassifiedCategoryLabel}
-                      </SelectItem>
                       {QUESTION_CATEGORIES.map((category) => (
                         <SelectItem key={category} value={category}>
                           {

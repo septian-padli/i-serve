@@ -346,6 +346,13 @@ async function computeBankRevisionHint(
 ): Promise<string> {
   if (!versionId) return 'none';
   if (activityType === 'activity') {
+    const [spoken] = await db
+      .select({
+        questionBankMode: spokenActivityConfigurations.questionBankMode,
+      })
+      .from(spokenActivityConfigurations)
+      .where(eq(spokenActivityConfigurations.configurationVersionId, versionId))
+      .limit(1);
     const rows = await db
       .select({
         id: activityQuestions.id,
@@ -359,7 +366,10 @@ async function computeBankRevisionHint(
       .from(activityQuestions)
       .where(eq(activityQuestions.configurationVersionId, versionId))
       .orderBy(asc(activityQuestions.position));
-    return JSON.stringify(rows);
+    return JSON.stringify({
+      questionBankMode: spoken?.questionBankMode ?? 'legacy',
+      rows,
+    });
   }
   if (activityType === 'vocab_focus') {
     const rows = await db
@@ -557,6 +567,9 @@ async function copySubtypeAndChildren(
     if (src) {
       await tx.insert(spokenActivityConfigurations).values({
         configurationVersionId: toVersionId,
+        // The draft inherits the durable classification; a categorical bank
+        // cannot become legacy by cloning, editing or deleting questions.
+        questionBankMode: src.questionBankMode,
         replayLimit: src.replayLimit,
         showQuestionText: src.showQuestionText,
         maxAnswerDurationMs: src.maxAnswerDurationMs,
@@ -1355,7 +1368,8 @@ export async function checkActivityReadiness(
         {
           activityType,
           ready: res.ready,
-          issues: res.issues.map((i) => i.message),
+          issues: res.issues,
+          questionBankMode: res.questionBankMode,
         },
       ],
     },

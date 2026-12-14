@@ -25,6 +25,8 @@ import type { ActivityType } from './synthetic-ai-config';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
+type QuestionBankMode = 'legacy' | 'categorized';
+
 function normalizeConversationFacts(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
   if (raw && typeof raw === 'object') {
@@ -46,6 +48,7 @@ export async function evaluateActivityConfigReadiness(
 ): Promise<{
   ready: boolean;
   issues: Array<{ code: string; path: string; message: string }>;
+  questionBankMode: QuestionBankMode | null;
 }> {
   const [cfg] = await db
     .select()
@@ -61,6 +64,7 @@ export async function evaluateActivityConfigReadiness(
   if (!cfg) {
     return {
       ready: false,
+      questionBankMode: null,
       issues: [
         {
           code: 'CONFIG_MISSING',
@@ -87,6 +91,7 @@ export async function evaluateActivityConfigReadiness(
   if (!targetVersionId) {
     return {
       ready: false,
+      questionBankMode: null,
       issues: [
         {
           code: 'VERSION_MISSING',
@@ -98,6 +103,7 @@ export async function evaluateActivityConfigReadiness(
   }
 
   const issues: Array<{ code: string; path: string; message: string }> = [];
+  let bankMode: QuestionBankMode | null = null;
 
   if (activityType === 'conversation') {
     const [conv] = await db
@@ -144,7 +150,11 @@ export async function evaluateActivityConfigReadiness(
     }
   } else if (activityType === 'activity') {
     const [spoken] = await db
-      .select()
+      .select({
+        configurationVersionId:
+          spokenActivityConfigurations.configurationVersionId,
+        questionBankMode: spokenActivityConfigurations.questionBankMode,
+      })
       .from(spokenActivityConfigurations)
       .where(
         eq(
@@ -202,14 +212,18 @@ export async function evaluateActivityConfigReadiness(
       });
     }
 
-    // Category rules apply only to banks that carry academic categories. A
-    // legacy bank with no category anywhere keeps its pre-B03 readiness gate;
-    // no historical question is classified or unclassified by guesswork.
+    // Category rules apply only to banks that carry academic categories. The
+    // durable version-level mode is authoritative: once an author deliberately
+    // classifies a question the bank stays categorized even if every current
+    // question is deleted, cleared or marked ineligible. A stray category on a
+    // legacy row still triggers the gate so the classification cannot be lost.
     const eligibleQuestions = questions.filter((q) => q.eligible);
-    // Only the eligible set decides whether this is a categorized bank. A
-    // classification on an ineligible row must not flip a legacy bank into the
-    // category gate, because that row can never be selected for a session.
-    const categorized = eligibleQuestions.some((q) => q.questionType !== null);
+    const durableMode: QuestionBankMode =
+      spoken?.questionBankMode === 'categorized' ? 'categorized' : 'legacy';
+    const categorized =
+      durableMode === 'categorized' ||
+      eligibleQuestions.some((q) => q.questionType !== null);
+    bankMode = categorized ? 'categorized' : 'legacy';
     if (categorized) {
       const unclassified = eligibleQuestions.filter(
         (q) => q.questionType === null,
@@ -293,6 +307,7 @@ export async function evaluateActivityConfigReadiness(
   return {
     ready: issues.length === 0,
     issues,
+    questionBankMode: bankMode,
   };
 }
 
@@ -389,7 +404,8 @@ export async function evaluateScenarioReadiness(
     activities.push({
       activityType,
       ready: res.ready,
-      issues: res.issues.map((i) => i.message),
+      issues: res.issues,
+      questionBankMode: res.questionBankMode,
     });
   }
 

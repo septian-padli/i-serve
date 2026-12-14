@@ -678,7 +678,7 @@ export function ScenarioDetail({
                             ? copy.scenarioDetail.availabilityEnabled
                             : isPublishedCfg
                               ? copy.scenarioDetail.availabilityDisabled
-                              : (actReadiness?.issues[0] ??
+                              : (actReadiness?.issues[0]?.message ??
                                 (locale === 'id'
                                   ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
                                   : 'Publish configuration before enabling.'))
@@ -733,7 +733,13 @@ export function ScenarioDetail({
       label: copy.scenarioDetail.tabs.activity,
       badge: (
         <StatusBadge
-          status={eligibleQuestionCount >= 5 ? 'ready' : 'ineligible'}
+          status={
+            readiness.activities.find(
+              (activity) => activity.activityType === 'activity',
+            )?.ready
+              ? 'ready'
+              : 'ineligible'
+          }
           label={`${eligibleQuestionCount}/5`}
           locale={locale}
           showIcon={false}
@@ -747,6 +753,13 @@ export function ScenarioDetail({
           configManagement={configsByType.activity.config}
           configEtag={configsByType.activity.etag}
           initialQuestions={questions}
+          activityReadiness={{
+            state: 'ready',
+            readiness:
+              readiness.activities.find(
+                (activity) => activity.activityType === 'activity',
+              ) ?? null,
+          }}
           locale={locale}
           onRefresh={refreshAll}
           onSuccess={(msg) => {

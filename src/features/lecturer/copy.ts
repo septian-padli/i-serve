@@ -259,6 +259,16 @@ export interface LecturerCopy {
       categoryReadyLabel: string;
       categoryIncompleteLabel: string;
       legacyCategoryHint: string;
+      activityReadinessReadyLabel: string;
+      activityReadinessBlockedLabel: string;
+      activityReadinessLoadingLabel: string;
+      activityReadinessLoading: string;
+      activityReadinessError: string;
+      activityReadinessBlocked: string;
+      categoryInventoryCompleteNotice: string;
+      categoryRequiredForNew: string;
+      questionTextRequired: string;
+      activityIssueLabels: Record<string, string>;
       maxPointsUnit: string;
       addQuestionAction: string;
       bankEmptyTitle: string;
@@ -848,6 +858,35 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         categoryIncompleteLabel: 'Category composition incomplete',
         legacyCategoryHint:
           'This bank was authored before Catch the Point categories existed. Classify its questions here when you revise the draft.',
+        activityReadinessReadyLabel: 'Publication ready',
+        activityReadinessBlockedLabel: 'Publication blocked',
+        activityReadinessLoadingLabel: 'Checking readiness',
+        activityReadinessLoading:
+          'Checking the authoritative publication readiness...',
+        activityReadinessError:
+          'Publication readiness could not be verified. Publishing stays disabled until the backend report loads.',
+        activityReadinessBlocked:
+          'Publication is blocked by the backend readiness report.',
+        categoryInventoryCompleteNotice:
+          'Category inventory is sufficient, but publication stays blocked until category-aware session selection (B04) is implemented.',
+        categoryRequiredForNew:
+          'Select a question category before adding a new question.',
+        questionTextRequired: 'Question text is required.',
+        activityIssueLabels: {
+          INSUFFICIENT_QUESTIONS:
+            'At least 5 distinct eligible questions are required.',
+          UNREVIEWED_QUESTION_AUDIO:
+            'At least 5 eligible questions need ready, reviewed TTS audio.',
+          UNCLASSIFIED_QUESTIONS:
+            'Every eligible question must carry an academic category.',
+          INSUFFICIENT_QUESTION_CATEGORIES:
+            'Add the missing categories needed for one five-question package.',
+          CATEGORY_SELECTION_PENDING:
+            'Categorized banks cannot be published until category-aware session selection (B04) exists.',
+          VERSION_MISSING: 'Create a configuration draft first.',
+          CONFIG_MISSING: 'Create the activity configuration first.',
+          SUBTYPE_MISSING: 'Save the activity configuration first.',
+        },
         maxPointsUnit: 'points',
         addQuestionAction: 'Add question to bank',
         bankEmptyTitle: 'No questions in this bank yet',
@@ -1476,6 +1515,35 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         categoryIncompleteLabel: 'Komposisi kategori belum lengkap',
         legacyCategoryHint:
           'Bank ini dibuat sebelum kategori Catch the Point ada. Klasifikasikan soalnya di sini saat Anda merevisi draf.',
+        activityReadinessReadyLabel: 'Siap terbit',
+        activityReadinessBlockedLabel: 'Terbit diblokir',
+        activityReadinessLoadingLabel: 'Memeriksa kesiapan',
+        activityReadinessLoading:
+          'Memeriksa kesiapan publikasi yang otoritatif...',
+        activityReadinessError:
+          'Kesiapan publikasi tidak dapat diverifikasi. Publikasi tetap nonaktif sampai laporan backend berhasil dimuat.',
+        activityReadinessBlocked:
+          'Publikasi diblokir oleh laporan kesiapan backend.',
+        categoryInventoryCompleteNotice:
+          'Komposisi kategori sudah memadai, tetapi publikasi tetap diblokir sampai pemilihan soal berbasis kategori (B04) tersedia.',
+        categoryRequiredForNew:
+          'Pilih kategori soal sebelum menambahkan soal baru.',
+        questionTextRequired: 'Teks soal wajib diisi.',
+        activityIssueLabels: {
+          INSUFFICIENT_QUESTIONS:
+            'Minimal 5 soal unik yang memenuhi syarat diperlukan.',
+          UNREVIEWED_QUESTION_AUDIO:
+            'Minimal 5 soal yang memenuhi syarat harus memiliki audio TTS siap dan sudah ditinjau.',
+          UNCLASSIFIED_QUESTIONS:
+            'Setiap soal yang memenuhi syarat harus memiliki kategori akademik.',
+          INSUFFICIENT_QUESTION_CATEGORIES:
+            'Tambahkan kategori yang kurang untuk satu paket lima soal.',
+          CATEGORY_SELECTION_PENDING:
+            'Bank soal berkategori belum dapat diterbitkan sampai pemilihan berbasis kategori (B04) tersedia.',
+          VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
+          CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
+          SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
+        },
         maxPointsUnit: 'poin',
         addQuestionAction: 'Tambah soal ke bank',
         bankEmptyTitle: 'Belum ada soal di bank ini',

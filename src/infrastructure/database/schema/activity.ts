@@ -245,6 +245,13 @@ export const spokenActivityConfigurations = appSchema.table(
   'spoken_activity_configurations',
   {
     configurationVersionId: uuid('configuration_version_id').primaryKey(),
+    /**
+     * Durable question-bank classification. A historical bank stays `legacy`
+     * until an author deliberately classifies a question; from then on it is
+     * `categorized` and never silently reverts, even when its current question
+     * inventory is emptied, deleted or made ineligible.
+     */
+    questionBankMode: text('question_bank_mode').notNull().default('legacy'),
     replayLimit: integer('replay_limit'),
     showQuestionText: boolean('show_question_text'),
     maxAnswerDurationMs: bigint('max_answer_duration_ms', { mode: 'number' }),
@@ -269,6 +276,10 @@ export const spokenActivityConfigurations = appSchema.table(
     check(
       'spoken_activity_configurations_submissions_chk',
       sql`${table.maxAnswerSubmissions} IS NULL OR ${table.maxAnswerSubmissions} > 0`,
+    ),
+    check(
+      'spoken_activity_configurations_bank_mode_chk',
+      oneOf(table.questionBankMode, ['legacy', 'categorized']),
     ),
   ],
 );

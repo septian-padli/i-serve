@@ -10,7 +10,6 @@ import {
   questionAudioSummarySchema,
   questionBatchUpdateSchema,
   questionPageSchema,
-  questionSchema,
   vocabReferencePageSchema,
   vocabReferenceSchema,
 } from '../../src/contracts/dto';
@@ -81,6 +80,64 @@ async function provisionUserCookie(
   });
   expect(res.status).toBe(200);
   return cookieHeader(res);
+}
+
+/**
+ * Simulates pre-B03 writer rows: historical banks receive unclassified
+ * questions through the historical schema path, never through the post-B03
+ * create endpoint, which requires an explicit academic category.
+ */
+async function insertLegacyQuestions(
+  unitSlug: string,
+  scenarioSlug: string,
+  specs: Array<{
+    questionText: string;
+    referenceAnswer: string;
+    expectedPoints: string[];
+    eligible: boolean;
+    position: number;
+  }>,
+): Promise<{ questionKeys: string[]; etag: string }> {
+  const [version] = await sql`
+    SELECT acv.id
+      FROM app.activity_configuration_versions acv
+      JOIN app.activity_configurations ac ON ac.id = acv.configuration_id
+      JOIN app.scenarios s ON s.id = ac.scenario_id
+      JOIN app.learning_units u ON u.id = s.unit_id
+     WHERE u.slug = ${unitSlug}
+       AND s.slug = ${scenarioSlug}
+       AND acv.sealed_at IS NULL
+     LIMIT 1
+  `;
+  const questionKeys: string[] = [];
+  for (const spec of specs) {
+    const [row] = await sql`
+      INSERT INTO app.activity_questions
+        (configuration_version_id, question_text, reference_answer,
+         expected_points, eligible, position)
+      VALUES (
+        ${version.id}, ${spec.questionText}, ${spec.referenceAnswer},
+        ${spec.expectedPoints}, ${spec.eligible}, ${spec.position}
+      )
+      RETURNING question_key
+    `;
+    questionKeys.push(row.question_key);
+  }
+  const readRes = await activityTypeRoute.GET(
+    new Request(
+      `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity`,
+      { headers: { cookie: lecturerCookie } },
+    ),
+    {
+      params: Promise.resolve({
+        unitSlug,
+        scenarioSlug,
+        activityType: 'activity',
+      }),
+    },
+  );
+  expect(readRes.status).toBe(200);
+  return { questionKeys, etag: readRes.headers.get('etag')! };
 }
 
 beforeAll(async () => {
@@ -385,43 +442,20 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(enableBeforePub.status).toBe(409);
 
-    // Add 5 eligible questions
-    const questionKeys: string[] = [];
-    for (let i = 1; i <= 5; i += 1) {
-      const qRes = await questionsRoute.POST(
-        new Request(
-          `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions`,
-          {
-            method: 'POST',
-            headers: {
-              origin: BASE_URL,
-              cookie: lecturerCookie,
-              'if-match': actEtag,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({
-              questionText: `Question ${i}: Would you like a starter?`,
-              questionType: null,
-              sourceKey: null,
-              referenceAnswer: 'Yes, I would like the soup.',
-              expectedPoints: ['offer starter'],
-              eligible: true,
-              position: i,
-              audioAssetId: null,
-            }),
-          },
-        ),
-        {
-          params: Promise.resolve({
-            unitSlug: 'menu-talk',
-            scenarioSlug: 'order-taking',
-          }),
-        },
-      );
-      expect(qRes.status).toBe(201);
-      actEtag = qRes.headers.get('etag')!;
-      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
-    }
+    // Add 5 eligible historical (unclassified) questions.
+    const legacyBank = await insertLegacyQuestions(
+      'menu-talk',
+      'order-taking',
+      Array.from({ length: 5 }, (_, index) => ({
+        questionText: `Question ${index + 1}: Would you like a starter?`,
+        referenceAnswer: 'Yes, I would like the soup.',
+        expectedPoints: ['offer starter'],
+        eligible: true,
+        position: index + 1,
+      })),
+    );
+    const questionKeys = legacyBank.questionKeys;
+    actEtag = legacyBank.etag;
 
     // Publish fails before TTS audio is generated & reviewed (FR-207)
     const pubWithoutAudio = await activityPublishRoute.POST(
@@ -935,38 +969,19 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(putAct.status).toBe(200);
     let bankEtag = putAct.headers.get('etag')!;
-    const questionKeys: string[] = [];
-
-    for (let index = 1; index <= 20; index += 1) {
-      const qRes = await questionsRoute.POST(
-        new Request(
-          `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
-          {
-            method: 'POST',
-            headers: {
-              origin: BASE_URL,
-              cookie: lecturerCookie,
-              'if-match': bankEtag,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({
-              questionText: `Bulk question ${index}: could I take your order?`,
-              questionType: null,
-              sourceKey: null,
-              referenceAnswer: 'Yes, please.',
-              expectedPoints: ['offer menu'],
-              eligible: index <= 18,
-              position: index,
-              audioAssetId: null,
-            }),
-          },
-        ),
-        { params: Promise.resolve({ unitSlug, scenarioSlug }) },
-      );
-      expect(qRes.status).toBe(201);
-      bankEtag = qRes.headers.get('etag')!;
-      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
-    }
+    const legacyBank = await insertLegacyQuestions(
+      unitSlug,
+      scenarioSlug,
+      Array.from({ length: 20 }, (_, index) => ({
+        questionText: `Bulk question ${index + 1}: could I take your order?`,
+        referenceAnswer: 'Yes, please.',
+        expectedPoints: ['offer menu'],
+        eligible: index + 1 <= 18,
+        position: index + 1,
+      })),
+    );
+    const questionKeys = legacyBank.questionKeys;
+    bankEtag = legacyBank.etag;
 
     const initialAudioAssetIds: string[] = [];
     for (let index = 12; index < 20; index += 1) {

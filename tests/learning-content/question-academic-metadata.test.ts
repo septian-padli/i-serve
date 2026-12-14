@@ -9,6 +9,7 @@ import {
 import {
   batchUpdateQuestions,
   createQuestion,
+  deleteQuestion,
   listQuestions,
   updateQuestion,
 } from '../../src/features/learning-content/question-bank-service';
@@ -600,6 +601,12 @@ describe('question academic metadata', () => {
     expect(second.question_text).toBe('A revised published question?');
     expect(second.question_type).toBe(target.question_type);
     expect(second.source_key).toBe(target.source_key);
+    const [draftMode] = await sql`
+      SELECT question_bank_mode
+        FROM app.spoken_activity_configurations
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    expect(draftMode.question_bank_mode).toBe('categorized');
 
     // The sealed version still owns its own values.
     const [sealed] = await sql`
@@ -647,8 +654,48 @@ describe('question academic metadata', () => {
     }
   });
 
-  test('readiness keeps the legacy gate and adds category rules', async () => {
+  test('readiness keeps the legacy gate for unclassified banks and adds category rules', async () => {
     const legacyBank = await createDraftBank('b03-ready-legacy', 'b03-legacy');
+    const legacyReadiness = await checkActivityReadiness(
+      client.db,
+      'b03-ready-legacy',
+      'b03-legacy',
+      'activity',
+    );
+    expect(legacyReadiness.ok).toBe(true);
+    if (!legacyReadiness.ok) return;
+    const legacyCodes = legacyReadiness.readiness.issues.map(
+      (issue) => issue.code,
+    );
+    expect(legacyCodes).toContain('INSUFFICIENT_QUESTIONS');
+    expect(legacyCodes).not.toContain('CATEGORY_SELECTION_PENDING');
+    expect(legacyReadiness.readiness.activities[0]?.questionBankMode).toBe(
+      'legacy',
+    );
+
+    // The server rejects a new unclassified question outright.
+    const unclassifiedCreate = await createQuestion(
+      client.db,
+      'b03-ready-legacy',
+      'b03-legacy',
+      legacyBank.etag,
+      {
+        questionText: 'An unclassified new question?',
+        questionType: null,
+        sourceKey: null,
+        referenceAnswer: null,
+        expectedPoints: ['point'],
+        eligible: true,
+        position: 1,
+        audioAssetId: null,
+      },
+    );
+    expect(unclassifiedCreate.ok).toBe(false);
+    if (unclassifiedCreate.ok) return;
+    expect(unclassifiedCreate.failure.status).toBe(422);
+    expect(unclassifiedCreate.failure.code).toBe('VALIDATION_FAILED');
+
+    // Classifying even an ineligible question deliberately upgrades the bank.
     const ineligibleClassified = await createQuestion(
       client.db,
       'b03-ready-legacy',
@@ -666,19 +713,45 @@ describe('question academic metadata', () => {
       },
     );
     expect(ineligibleClassified.ok).toBe(true);
-    const legacyReadiness = await checkActivityReadiness(
+    if (!ineligibleClassified.ok) return;
+    const upgraded = await checkActivityReadiness(
       client.db,
       'b03-ready-legacy',
       'b03-legacy',
       'activity',
     );
-    expect(legacyReadiness.ok).toBe(true);
-    if (!legacyReadiness.ok) return;
-    const legacyCodes = legacyReadiness.readiness.issues.map(
-      (issue) => issue.code,
+    expect(upgraded.ok).toBe(true);
+    if (!upgraded.ok) return;
+    expect(upgraded.readiness.activities[0]?.questionBankMode).toBe(
+      'categorized',
     );
-    expect(legacyCodes).toContain('INSUFFICIENT_QUESTIONS');
-    expect(legacyCodes).not.toContain('CATEGORY_SELECTION_PENDING');
+    expect(upgraded.readiness.issues.map((issue) => issue.code)).toContain(
+      'CATEGORY_SELECTION_PENDING',
+    );
+
+    // Deleting every question cannot downgrade the durable classification.
+    const deleted = await deleteQuestion(
+      client.db,
+      'b03-ready-legacy',
+      'b03-legacy',
+      ineligibleClassified.question.questionKey,
+      ineligibleClassified.etag,
+    );
+    expect(deleted.ok).toBe(true);
+    const afterDelete = await checkActivityReadiness(
+      client.db,
+      'b03-ready-legacy',
+      'b03-legacy',
+      'activity',
+    );
+    expect(afterDelete.ok).toBe(true);
+    if (!afterDelete.ok) return;
+    expect(afterDelete.readiness.activities[0]?.questionBankMode).toBe(
+      'categorized',
+    );
+    expect(afterDelete.readiness.issues.map((issue) => issue.code)).toContain(
+      'CATEGORY_SELECTION_PENDING',
+    );
 
     const bank = await createDraftBank('b03-ready-unit', 'b03-ready');
     let etag = bank.etag;
@@ -815,5 +888,66 @@ describe('question academic metadata', () => {
     expect(
       mixedReadiness.readiness.issues.map((issue) => issue.code),
     ).toContain('UNCLASSIFIED_QUESTIONS');
+  });
+  test('clearing every category never downgrades a categorized bank', async () => {
+    const bank = await createDraftBank('b03-mode-unit', 'b03-mode');
+    let etag = bank.etag;
+    const composition = [
+      ['true_false', 'U9-C1-01'],
+      ['short_answer', 'U9-C1-02'],
+      ['sentence_completion', 'U9-C1-03'],
+      ['case_study', 'U9-C1-04'],
+      ['case_study', 'U9-C1-05'],
+    ] as const;
+    for (const [index, [questionType, sourceKey]] of composition.entries()) {
+      const created = await createCategorizedQuestion(
+        'b03-mode-unit',
+        'b03-mode',
+        etag,
+        { position: index + 1, questionType, sourceKey },
+      );
+      etag = created.etag;
+    }
+    const page = await listQuestions(
+      client.db,
+      'b03-mode-unit',
+      'b03-mode',
+      new URLSearchParams(),
+    );
+    expect(page.ok).toBe(true);
+    if (!page.ok) return;
+    const cleared = await batchUpdateQuestions(
+      client.db,
+      'b03-mode-unit',
+      'b03-mode',
+      etag,
+      {
+        updates: page.page.items.map((question) => ({
+          questionKey: question.questionKey,
+          questionText: question.questionText,
+          questionType: null,
+          sourceKey: question.sourceKey,
+          referenceAnswer: question.referenceAnswer,
+          expectedPoints: question.expectedPoints,
+          eligible: question.eligible,
+          position: question.position,
+        })),
+      },
+    );
+    expect(cleared.ok).toBe(true);
+    const readiness = await checkActivityReadiness(
+      client.db,
+      'b03-mode-unit',
+      'b03-mode',
+      'activity',
+    );
+    expect(readiness.ok).toBe(true);
+    if (!readiness.ok) return;
+    expect(readiness.readiness.activities[0]?.questionBankMode).toBe(
+      'categorized',
+    );
+    const codes = readiness.readiness.issues.map((issue) => issue.code);
+    expect(codes).toContain('UNCLASSIFIED_QUESTIONS');
+    expect(codes).toContain('CATEGORY_SELECTION_PENDING');
   });
 });
