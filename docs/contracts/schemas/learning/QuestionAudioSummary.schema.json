@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:QuestionAudioSummary",
+  "title": "QuestionAudioSummary",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "notGenerated": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "awaitingApproval": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "approved": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unprocessed": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "total",
+    "notGenerated",
+    "awaitingApproval",
+    "approved",
+    "unprocessed"
+  ]
+}
