@@ -29,7 +29,7 @@
 
 | Issue | Status | Note |
 | --- | --- | --- |
-| B01 Gemini TTS | BLOCKED (external) | No implementation artifact exists; mock TTS remains in use; live provider not verified. |
+| B01 Gemini TTS | Technical implementation complete; academic approval pending | Gemini provider implemented behind `TtsGeneratorPort`; mock remains default; offline and 2-request live verification complete (see §5a); PR #55 unmerged. |
 | B02 Persistent audio | Technical MVP complete | Shared pipeline, Garage persistence, digests, review/playback, orphan locking/reconciliation and new writer-pool hardening verified. |
 | B03 Academic content | Technical implementation complete | Academic metadata, Question Bank/Vocab references, draft/publication readiness preserved. |
 | B04 Catch the Point | Mock-based MVP complete | Five fixed questions, non-repetition, boolean/spoken answers, SHA-256 idempotency, recovery and withholding preserved; B06 final scoring pending. |
@@ -79,9 +79,18 @@ Limitations: real Gemini TTS/Azure/LLM providers were not called; mock audio doe
 - Existing `deploy.yml` triggers only on pushes to `staging`/`main`; no deployment is triggered by this feature branch or pull request.
 - A documentation-only follow-up commit records this result; the final PR head is reported with the pull-request state and check rollup in the handoff report.
 
+## 5a. B01 Gemini TTS status update (2026-12-15)
+
+- **Implemented.** `GeminiTtsGenerator` now implements `TtsGeneratorPort` behind explicit `TTS_PROVIDER=mock|gemini` selection (mock remains default; Gemini fails closed without `GEMINI_API_KEY`). Provider identity is `google`; model/voice are recorded in `generation_metadata`; one attempt, no retries; WAV/`l16` normalization; bounded request/response sizes; process-local fail-fast quota gate; pipeline failure mapping before upload; provenance invariant enforced. No migration, API contract change or new dependency.
+- **Offline verified.** `typecheck`, `eslint`, `prettier --check`, `contracts:verify`, `build`, `git diff --check` pass; 54 pass in `tests/infrastructure/ai/tts` + `tests/infrastructure/config`; 84 pass in `tests/learning-content` + `tests/activity` + `tests/vocab-focus`.
+- **Live verified.** Exactly 2 of 2 budgeted Gemini requests consumed, 0 failed: Catch the Point question asset `01a27902-77d6-7000-9b76-616c5241b00c` (87,920 bytes, sha256 `d10eca6d23efc63921b106509af6eef65ea92c2041a64feed0cba6b9ce325645`) and Vocab Focus reference asset `01a27902-d9e3-7000-9a40-0fef51da8b45` (46,640 bytes, sha256 `24f6a0a59d1e8de6d3cddcbaa6dca9a15de4f0a63b3906f6df6e94e142bc98f7`), both `audio/wav`, 24 kHz mono 16-bit, provider `google`, model `gemini-3.8-flash-lite-tts`, voice `Kore`, `synthetic:false`, reviewed, with one succeeded `ai_usage_records` row each. Human-perceived pronunciation quality and live persistent-storage restart were not verified.
+- **Review.** Independent review complete: final pass reported 0 Critical/High/Medium blocking findings after remediation of initial and follow-up findings. Details in `docs/feature/learning-content/b01-gemini-tts/post-execution.md`.
+- **Not closed.** Academic approval of voice/pace/TTS content is PENDING. A01/A04/A07/A08/A09, B06/B07, B10/B11 final acceptance, release readiness, PR #55 merge and deployment remain outside this completion. PR #55 is still unmerged; changes remain uncommitted in the working tree.
+- **Historical entries.** This updates the B01 row and dependency list below; F1 and F8 stand as historical records and are not retroactively marked satisfied or reclassified.
+
 ## 6. Remaining dependencies
 
-- B01 live Gemini TTS adapter delivery and live-provider verification.
+- B01 academic approval of voice/pace/TTS content (provider implemented and live-verified; see §5a).
 - A01 shared-provider integration where applicable, A04 live Azure Speech.
 - A07/A08 assessment dependencies, B06 Catch the Point scoring, A09/B07 Vocab assessment and results.
 - C05/C09 academic audio approval, C10/C12 research export/statistics approval.
