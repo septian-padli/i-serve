@@ -39,6 +39,11 @@
   capability guard refuses sign-up before the mailer is invoked. Installed the
   same offline fake mailer used by `tests/auth/auth.test.ts` in `beforeAll` and
   restored it in `afterAll`. No production code changed.
+- Third Quality run (`49527661082`) then reached 403 "Invalid origin:
+  http://localhost:3000" in the same suite: the workflow's global
+  `BETTER_AUTH_URL` is `http://127.0.0.1:3100`, while these API suites post to
+  `http://localhost:3000`. Applied the same `BETTER_AUTH_URL` override already
+  used by the Authentication tests step to the Conversation and Realtime steps.
 
 ## Remaining gates
 

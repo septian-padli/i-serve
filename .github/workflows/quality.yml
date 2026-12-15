@@ -130,12 +130,16 @@ jobs:
         run: bun test src
 
       - name: Conversation tests
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
         run: bun test tests/conversation
 
       - name: Infrastructure tests
         run: bun test tests/infrastructure
 
       - name: Realtime tests
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
         run: bun test tests/realtime
 
       - name: Storage purge guard tests
