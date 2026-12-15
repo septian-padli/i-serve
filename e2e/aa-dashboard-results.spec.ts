@@ -1,0 +1,488 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  LECTURER_EMAIL,
+  LECTURER_PASSWORD,
+  requireEnv,
+} from './support/accounts';
+import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import { readDashboardFixtures } from './support/dashboard-fixtures';
+import {
+  createFixtureBanner,
+  deleteFixtureBannerByCurrentState,
+  lecturerCookie,
+} from './support/banners';
+
+interface StoredCookie {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires: number;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'Strict' | 'Lax' | 'None';
+}
+
+let studentACookies: StoredCookie[] = [];
+let lecturerCookies: StoredCookie[] = [];
+
+async function signInStudent(
+  page: Page,
+  account: { email: string; password: string },
+): Promise<void> {
+  await page.goto('/login');
+  await signIn(page, account.email, account.password);
+  await expect(page).toHaveURL(/\/app(\?|$)/);
+}
+
+async function ensureStudentA(page: Page): Promise<void> {
+  if (studentACookies.length > 0) {
+    await page.context().addCookies(studentACookies);
+    return;
+  }
+  const fixtures = readDashboardFixtures();
+  await signInStudent(page, fixtures.studentA);
+  studentACookies = (await page.context().storageState()).cookies;
+}
+
+async function ensureLecturer(page: Page): Promise<void> {
+  if (lecturerCookies.length > 0) {
+    await page.context().addCookies(lecturerCookies);
+    return;
+  }
+  await page.goto('/login');
+  await signIn(
+    page,
+    requireEnv(LECTURER_EMAIL, 'BOOTSTRAP_LECTURER_EMAIL'),
+    requireEnv(LECTURER_PASSWORD, 'BOOTSTRAP_LECTURER_PASSWORD'),
+  );
+  await expect(page).toHaveURL(/\/admin(\?|$)/);
+  lecturerCookies = (await page.context().storageState()).cookies;
+}
+
+async function selectFilter(
+  page: Page,
+  label: string,
+  optionName: string,
+): Promise<void> {
+  const trigger = page.getByRole('combobox', { name: label });
+  await trigger.click();
+  await page.getByRole('option', { name: optionName }).click();
+}
+
+test.describe.serial('B08/B09 persisted dashboard integration', () => {
+  test('Student dashboard shows persisted progress, unit coverage, latest attempt and banner', async ({
+    page,
+  }) => {
+    const bannerTitle = `E2E Dashboard Banner ${Date.now()}`;
+    const bannerCookie = await lecturerCookie();
+    const banner = await createFixtureBanner(bannerCookie, bannerTitle, true);
+    try {
+      await ensureStudentA(page);
+      await page.goto('/app');
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: 'Welcome, QA Dashboard Student A',
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('4 of 4 available activities completed', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText('(100%)', { exact: true })).toBeVisible();
+      await expect(
+        page
+          .getByText('[SYNTHETIC] Telephone Courtesy', { exact: true })
+          .first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText('[SYNTHETIC] Menu Talk', { exact: true }).first(),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByText('[SYNTHETIC] Catch the Point Lab', { exact: true })
+          .first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText('2 / 2 activities completed', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('1 / 1 activities completed', { exact: true }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText('dashboard-unpublished-unit', { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText('dashboard-unpublished-scenario', { exact: true }),
+      ).toHaveCount(0);
+      // The newest Telephone Courtesy conversation attempt is pending and must
+      // not show the older score as if it belonged to the latest attempt.
+      const recentSection = page.locator('section').filter({
+        has: page.getByRole('heading', { name: 'Recent practice attempts' }),
+      });
+      const recentCards = recentSection.locator('div.group');
+      await expect(recentCards.first()).toContainText('Assessment pending');
+      await expect(recentCards.first()).toContainText('No score recorded');
+      await expect(recentCards.first()).not.toContainText('84.5');
+      await expect(recentCards.last()).toContainText('84.5');
+      // Banner carousel remains independent of dashboard data loading.
+      await expect(
+        page.getByRole('region', { name: 'Featured learning banners' }),
+      ).toBeVisible();
+      await expect(page.getByText(bannerTitle).first()).toBeVisible();
+
+      await page.goto('/app?locale=id');
+      await expect(
+        page.getByText('4 dari 4 aktivitas tersedia selesai', {
+          exact: true,
+        }),
+      ).toBeVisible();
+    } finally {
+      await deleteFixtureBannerByCurrentState(bannerCookie, banner.id);
+    }
+  });
+
+  test('Student history keeps repeated attempts and protects another student record', async ({
+    page,
+  }) => {
+    const fixtures = readDashboardFixtures();
+    await ensureStudentA(page);
+    await page.goto('/app/history');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Learning History' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+
+    await page.goto(
+      `/app/history/${fixtures.studentASessionSlugs.conversationLatestPending}`,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Taking a Reservation by Phone' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Assessment is pending or still processing. No score has been computed.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('84.5', { exact: true })).toHaveCount(0);
+
+    await page.goto(
+      `/app/history/${fixtures.studentASessionSlugs.conversationOld}`,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Taking a Reservation by Phone' }),
+    ).toBeVisible();
+    await expect(page.getByText('84.5', { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByText('CEFR estimate', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText('B2', { exact: true }).first()).toBeVisible();
+
+    await page.goto(
+      `/app/history/${fixtures.studentASessionSlugs.activityWithheld}`,
+    );
+    await expect(
+      page.getByText(
+        'Assessment is withheld because there is not enough evidence for a reliable score.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Withheld (NE)', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Numeric 0 is an assessed result and remains distinct from withheld, pending, or failed outcomes.',
+        {
+          exact: true,
+        },
+      ),
+    ).toHaveCount(0);
+
+    await page.goto(
+      `/app/history/${fixtures.studentASessionSlugs.conversationCancelled}`,
+    );
+    await expect(
+      page.getByText(
+        'This session was cancelled before completion and is not academically scored.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+
+    const foreignApi = await page.request.get(
+      `/api/v1/sessions/${fixtures.studentBSessionSlugs.conversationCompleted}`,
+    );
+    expect(foreignApi.status()).not.toBe(200);
+    await page.goto(
+      `/app/history/${fixtures.studentBSessionSlugs.conversationCompleted}`,
+    );
+    await expect(
+      page.getByText('Session or result not found', { exact: true }).first(),
+    ).toBeVisible();
+  });
+
+  test('new Student dashboard shows truthful empty progress in both locales', async ({
+    page,
+  }) => {
+    await page.goto('/register');
+    await registerStudent(
+      page,
+      'QA Empty Dashboard Student',
+      uniqueStudentEmail(),
+    );
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /Welcome, QA Empty Dashboard Student/,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('0 of 4 available activities completed', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('(0%)', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('No attempts recorded yet', { exact: true }),
+    ).toBeVisible();
+    await page.goto('/app?locale=id');
+    await expect(
+      page.getByText('0 dari 4 aktivitas tersedia selesai', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Belum ada percobaan tercatat', { exact: true }),
+    ).toBeVisible();
+  });
+
+  test('Lecturer dashboard renders persisted metrics and keeps score series separate', async ({
+    page,
+  }) => {
+    await ensureLecturer(page);
+    await page.goto('/admin');
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Signed in as/ }),
+    ).toBeVisible();
+    await expect(page.getByText('Alya Putri', { exact: true })).toHaveCount(0);
+
+    const resultsRes = await page.request.get('/api/v1/results?pageSize=100');
+    expect(resultsRes.ok()).toBe(true);
+    const results = (await resultsRes.json()) as {
+      items: Array<{
+        studentSlug: string;
+        session: {
+          status: {
+            interactionStatus: string;
+            endReason: string | null;
+          };
+        };
+      }>;
+      pagination: { total: string };
+    };
+    const distinctParticipants = new Set(
+      results.items.map((row) => row.studentSlug),
+    ).size;
+    const completedInteractions = results.items.filter(
+      (row) =>
+        row.session.status.interactionStatus === 'finished' &&
+        row.session.status.endReason !== null &&
+        !['cancelled', 'technical_failure', 'inactivity'].includes(
+          row.session.status.endReason,
+        ),
+    ).length;
+    const overall = page
+      .locator('[aria-labelledby]')
+      .filter({
+        has: page.getByRole('heading', { name: 'Pilot session volume' }),
+      })
+      .first();
+    await expect(overall).toContainText('Participating students');
+    await expect(overall).toContainText(
+      new RegExp(`Participating students\\s*${distinctParticipants}`),
+    );
+    await expect(overall).toContainText(
+      new RegExp(`Total sessions\\s*${results.pagination.total}`),
+    );
+    await expect(overall).toContainText(
+      new RegExp(`Completed interactions\\s*${completedInteractions}`),
+    );
+    await expect(overall).toContainText('Calculated at');
+
+    const activitySection = page
+      .locator('[aria-labelledby]')
+      .filter({
+        has: page.getByRole('heading', {
+          name: 'Independent activity statistics',
+        }),
+      })
+      .first();
+    await expect(activitySection).toContainText('AI Conversation');
+    await expect(activitySection).toContainText('AI Activity');
+    await expect(activitySection).toContainText('Vocab Focus');
+    await expect(activitySection).toContainText(
+      'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100:synthetic',
+    );
+    await expect(activitySection).toContainText(
+      'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10:synthetic',
+    );
+    await expect(activitySection).toContainText('Synthetic series');
+
+    const statsRes = await page.request.get('/api/v1/statistics');
+    expect(statsRes.ok()).toBe(true);
+    const stats = (await statsRes.json()) as {
+      activities: Array<{
+        activityType: string;
+        statistics: {
+          aggregate: {
+            definitionVersion: string;
+            scoredSessionCount: string;
+            scoreSeries: Array<{
+              comparisonKey: string;
+              averageScore: string;
+              eligibleCount: string;
+              synthetic: boolean;
+            }>;
+          } | null;
+        };
+      }>;
+    };
+    const activityAggregate = stats.activities.find(
+      (entry) => entry.activityType === 'activity',
+    )?.statistics.aggregate;
+    expect(activityAggregate?.definitionVersion).toBe('synthetic-v1');
+    expect(activityAggregate?.scoredSessionCount).toBe('2');
+    const v1Series = activityAggregate?.scoreSeries.find((series) =>
+      series.comparisonKey.includes('e2e-synthetic-activity-rubric:v1'),
+    );
+    const v2Series = activityAggregate?.scoreSeries.find((series) =>
+      series.comparisonKey.includes('e2e-synthetic-activity-rubric:v2'),
+    );
+    expect(v1Series?.averageScore).toBe('0');
+    expect(v2Series?.averageScore).toBe('6');
+    expect(v1Series?.synthetic).toBe(true);
+    expect(v2Series?.comparisonKey).not.toBe(v1Series?.comparisonKey);
+    const conversationAggregate = stats.activities.find(
+      (entry) => entry.activityType === 'conversation',
+    )?.statistics.aggregate;
+    const conversationSeries = conversationAggregate?.scoreSeries.find(
+      (series) =>
+        series.comparisonKey.includes('e2e-synthetic-conversation-rubric:v1'),
+    );
+    expect(conversationSeries?.averageScore).toBe('78.5');
+    expect(conversationSeries?.eligibleCount).toBe('2');
+    const vocabAggregate = stats.activities.find(
+      (entry) => entry.activityType === 'vocab_focus',
+    )?.statistics.aggregate;
+    expect(vocabAggregate?.scoredSessionCount).toBe('0');
+    expect(vocabAggregate?.scoreSeries).toEqual([]);
+  });
+
+  test('Lecturer results filters, date boundaries, pagination and detail use persisted data', async ({
+    page,
+  }) => {
+    const fixtures = readDashboardFixtures();
+    await ensureLecturer(page);
+    await page.goto('/admin/results');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Learning Results' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Counts reflect matching sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    // All-time default shows all seeded sessions and stable pagination.
+    await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+
+    await selectFilter(page, 'Student', fixtures.studentB.name);
+    await expect(
+      page.getByRole('link', { name: fixtures.studentB.name }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: fixtures.studentA.name }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+
+    await selectFilter(page, 'Unit', '[SYNTHETIC] Telephone Courtesy');
+    await selectFilter(page, 'Scenario', 'Taking a Reservation by Phone');
+    await selectFilter(page, 'Activity', 'AI Activity');
+    await expect(
+      page.getByRole('link', { name: fixtures.studentB.name }).first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+
+    await selectFilter(page, 'Interaction status', 'Cancelled');
+    await expect(
+      page.getByRole('link', { name: fixtures.studentA.name }).first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+
+    await selectFilter(page, 'Assessment status', 'Withheld (NE)');
+    await expect(
+      page.getByRole('link', { name: fixtures.studentA.name }).first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+
+    await page.getByLabel('From date (UTC)').fill('2026-12-10');
+    await page.getByLabel('To date (UTC, inclusive)').fill('2026-12-11');
+    await expect(page.getByText('Page 1 of 1')).toBeVisible();
+    await expect(page.getByText('(2 items)')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: fixtures.studentA.name }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: fixtures.studentB.name }).first(),
+    ).toBeVisible();
+    await page.getByLabel('From date (UTC)').fill('2030-01-01');
+    await page.getByLabel('To date (UTC, inclusive)').fill('2030-01-01');
+    await expect(
+      page.getByText('No results match these filters', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+
+    await selectFilter(page, 'Student', fixtures.studentB.name);
+    await page
+      .getByRole('link', { name: 'Inspect', exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Taking a Reservation by Phone' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('QA Dashboard Student B', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Final score', { exact: true }).first(),
+    ).toBeVisible();
+
+    await page.goto(
+      `/admin/results/${fixtures.studentASessionSlugs.activityWithheld}`,
+    );
+    await expect(
+      page.getByText('Withheld', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText('No score recorded', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText('null', { exact: true })).toHaveCount(0);
+
+    // Student role cannot read lecturer results through the API or UI.
+    await page.context().clearCookies();
+    await ensureStudentA(page);
+    const forbidden = await page.request.get('/api/v1/results');
+    expect(forbidden.status()).toBe(403);
+    await page.goto('/admin/results');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Learning Results' }),
+    ).toHaveCount(0);
+  });
+});

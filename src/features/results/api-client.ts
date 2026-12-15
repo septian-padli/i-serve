@@ -76,6 +76,14 @@ export const m06Client = {
     const { data } = await requestJson<StatisticsView>('/api/v1/me/statistics');
     return data;
   },
+  async getMyActivityStatistics(
+    activityType: ActivityType,
+  ): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/me/statistics/activities/${encodeURIComponent(activityType)}`,
+    );
+    return data;
+  },
 
   async exportResultsCsv(
     query: Omit<

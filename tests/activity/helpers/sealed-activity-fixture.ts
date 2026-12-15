@@ -30,6 +30,16 @@ export async function createPublishedActivityFixture(
     questionTypes?: ReadonlyArray<string | null>;
     questionBankMode?: 'legacy' | 'categorized';
     lecturerProfileId: string;
+    unitTitle?: string;
+    rubricKey?: string;
+    rubricVersionNo?: number;
+    rubricLabel?: string;
+    sourceReference?: string;
+    scoreMin?: string | null;
+    scoreMax?: string | null;
+    formulaKey?: string | null;
+    approvedAt?: string | null;
+    approvalReference?: string | null;
   },
 ): Promise<SealedActivityFixture> {
   const questionCount = options.questionCount ?? 7;
@@ -42,7 +52,7 @@ export async function createPublishedActivityFixture(
 
   const unitSlug = `synthetic-act-unit-${suffix}`;
   const scenarioSlug = `act-scenario-${suffix}`;
-  const unitTitle = `[SYNTHETIC] Activity Unit ${suffix}`;
+  const unitTitle = options.unitTitle ?? `[SYNTHETIC] Activity Unit ${suffix}`;
 
   const [unit] = await sql`
     INSERT INTO app.learning_units (slug) VALUES (${unitSlug}) RETURNING id
@@ -88,8 +98,29 @@ export async function createPublishedActivityFixture(
   `;
 
   const [rubricVersion] = await sql`
-    INSERT INTO app.rubric_versions (activity_type, rubric_key, version_no, label, source_reference)
-    VALUES ('activity', ${`synthetic-act-rubric-${suffix}`}, 1, '[SYNTHETIC] Activity Rubric', 'synthetic-activity-fixture')
+    INSERT INTO app.rubric_versions
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key, approved_at, approval_reference)
+    VALUES (
+      'activity',
+      ${options.rubricKey ?? `synthetic-act-rubric-${suffix}`},
+      ${options.rubricVersionNo ?? 1},
+      ${options.rubricLabel ?? '[SYNTHETIC] Activity Rubric'},
+      ${
+        options.sourceReference === undefined
+          ? 'synthetic-activity-fixture'
+          : options.sourceReference
+      },
+      ${options.scoreMin === undefined ? '0' : options.scoreMin},
+      ${options.scoreMax === undefined ? '100' : options.scoreMax},
+      ${
+        options.formulaKey === undefined
+          ? 'cefr-weighted-v1'
+          : options.formulaKey
+      },
+      NULL,
+      NULL
+    )
     RETURNING id
   `;
   for (let i = 0; i < SUPPLIED_CEFR_CRITERIA.length; i += 1) {
@@ -102,7 +133,11 @@ export async function createPublishedActivityFixture(
     `;
   }
   await sql`
-    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubricVersion.id}
+    UPDATE app.rubric_versions
+       SET sealed_at = now(),
+           approved_at = ${options.approvedAt ? new Date(options.approvedAt) : null},
+           approval_reference = ${options.approvalReference ?? null}
+     WHERE id = ${rubricVersion.id}
   `;
 
   const [aiBundle] = await sql`

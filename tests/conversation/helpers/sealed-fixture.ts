@@ -127,13 +127,17 @@ export async function createPublishedConversationFixture(
   // Insert rubric + 6 criteria BEFORE sealing the rubric version.
   const [rubric] = await sql`
     INSERT INTO app.rubric_versions
-      (activity_type, rubric_key, version_no, label, source_reference)
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key)
     VALUES (
       'conversation',
       ${`conv-rubric-${suffix}`},
       1,
       ${synthetic ? '[SYNTHETIC] Conversation Rubric' : 'Unapproved Rubric'},
-      ${sourceRef}
+      ${sourceRef},
+      '0',
+      '100',
+      'cefr-weighted-v1'
     )
     RETURNING id
   `;

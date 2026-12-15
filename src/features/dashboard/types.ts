@@ -9,6 +9,8 @@ export type LecturerResultSummary =
 export type StatisticsView = components['schemas']['StatisticsView'];
 export type PilotStatistics = components['schemas']['PilotStatistics'];
 export type ScoreSeries = components['schemas']['ScoreSeries'];
+export type StatusCounts = components['schemas']['StatusCounts'];
+export type ActivityBreakdown = components['schemas']['ActivityBreakdown'];
 
 export const SYNTHETIC_FIXTURE_SOURCE = 'synthetic_fixture' as const;
 
@@ -37,21 +39,12 @@ export interface SyntheticFixtureMeta {
   readonly note: string;
 }
 
-export interface SyntheticContinueLearningItem {
-  readonly isSynthetic: true;
-  unitSlug: string;
-  unitTitle: string;
-  scenarioSlug: string;
-  scenarioTitle: string;
-  contextSummary: string;
-  enabledActivities: readonly ActivityType[];
-  href: string;
-}
-
-export interface SyntheticStudentActivitySummary {
+export interface StudentActivitySummary {
   activityType: ActivityType;
   statistics: StatisticsView;
 }
+
+export type SyntheticStudentActivitySummary = StudentActivitySummary;
 
 export type StudentBannerTone =
   'fuchsia' | 'conversation' | 'ai-activity' | 'vocab-focus';
@@ -147,18 +140,74 @@ export interface StudentBannerDraft {
   readonly locales: Record<'en' | 'id', LocalizedBannerText>;
 }
 
-export interface StudentDashboardData {
-  fixtureMeta: SyntheticFixtureMeta;
-  overallStatistics: StatisticsView;
-  activityStatistics: readonly SyntheticStudentActivitySummary[];
-  continueLearning: readonly SyntheticContinueLearningItem[];
-  recentActivities: readonly SessionSummary[];
+export type DashboardResourceState = 'ready' | 'loading' | 'error';
+
+export interface StudentProgressSummary {
+  status: 'ready' | 'empty' | 'unavailable';
+  completedActivities: number | null;
+  totalActivities: number | null;
+  percent: number | null;
+  byUnit: Readonly<
+    Record<
+      string,
+      {
+        status: 'ready' | 'empty' | 'unavailable';
+        completedActivities: number | null;
+        totalActivities: number | null;
+        percent: number | null;
+      }
+    >
+  >;
 }
 
-export interface SyntheticLecturerStudentStat {
-  readonly isSynthetic: true;
+export interface StudentLearningUnitView {
+  unitSlug: string;
+  unitTitle: string;
+  unitSummary: string | null;
+  scenarioCount: number;
+  objectivesCount: number;
+  enabledActivities: readonly ActivityType[];
+  href: string;
+}
+
+export interface StudentAttemptSummary {
+  sessionCount: number;
+  scoredCount: number;
+  withoutScoreCount: number;
+  pendingCount: number;
+  withheldCount: number;
+  pendingOrWithheldCount: number;
+  failedOrCancelledCount: number;
+}
+
+export interface StudentDashboardData {
+  progress: StudentProgressSummary;
+  learningUnits: readonly StudentLearningUnitView[];
+  activityStatistics: readonly StudentActivitySummary[];
+  recentActivities: readonly SessionSummary[];
+  attemptSummary: StudentAttemptSummary | null;
+  sectionStates: {
+    learning: DashboardResourceState;
+    history: DashboardResourceState;
+    statistics: DashboardResourceState;
+  };
+}
+
+export interface LecturerDashboardSummary {
+  calculatedAt: string;
+  participantCount: number;
+  totalSessions: number;
+  completedInteractionCount: number;
+  scoredSessionCount: number;
+  statusCounts: StatusCounts;
+  activityBreakdown: readonly ActivityBreakdown[];
+}
+
+export interface LecturerStudentStat {
   studentSlug: string;
   studentLabel: string;
+  sessionCount: number;
+  completedInteractionCount: number;
   conversationSessions: number;
   activitySessions: number;
   vocabFocusSessions: number;
@@ -166,12 +215,12 @@ export interface SyntheticLecturerStudentStat {
   lastActivityAt: string;
 }
 
-export interface SyntheticLecturerUnitStat {
-  readonly isSynthetic: true;
+export interface LecturerUnitStat {
   unitSlug: string;
   unitTitle: string;
-  publicationStatus: 'draft' | 'published';
-  scenarioCount: number;
+  publicationStatus: 'draft' | 'published' | 'unavailable';
+  scenarioCount: number | null;
+  sessionCount: number;
   conversationSessions: number;
   activitySessions: number;
   vocabFocusSessions: number;
@@ -179,10 +228,10 @@ export interface SyntheticLecturerUnitStat {
 }
 
 export interface LecturerDashboardData {
-  fixtureMeta: SyntheticFixtureMeta;
-  overallStatistics: StatisticsView;
+  calculatedAt: string;
+  summary: LecturerDashboardSummary;
   activityStatistics: PilotStatistics;
-  unitStatistics: readonly SyntheticLecturerUnitStat[];
-  studentStatistics: readonly SyntheticLecturerStudentStat[];
+  unitStatistics: readonly LecturerUnitStat[];
+  studentStatistics: readonly LecturerStudentStat[];
   recentActivities: readonly LecturerResultSummary[];
 }

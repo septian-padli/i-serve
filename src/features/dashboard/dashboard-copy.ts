@@ -10,6 +10,7 @@ export interface DashboardCommonCopy {
   scoreScaleLabel: string;
   averageSampleLabel: string;
   eligibleCountLabel: string;
+  syntheticSeriesLabel: string;
   totalSessionsLabel: string;
   scoredSessionsLabel: string;
   nonScoredSessionsLabel: string;
@@ -45,6 +46,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     scoreScaleLabel: 'Scale',
     averageSampleLabel: 'Mean',
     eligibleCountLabel: 'Scored records',
+    syntheticSeriesLabel: 'Synthetic series',
     totalSessionsLabel: 'Total sessions',
     scoredSessionsLabel: 'Scored sessions',
     nonScoredSessionsLabel: 'Without final score',
@@ -91,6 +93,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     scoreScaleLabel: 'Skala',
     averageSampleLabel: 'Rata-rata',
     eligibleCountLabel: 'Sesi ternilai',
+    syntheticSeriesLabel: 'Seri sintetis',
     totalSessionsLabel: 'Total sesi',
     scoredSessionsLabel: 'Sesi berskor',
     nonScoredSessionsLabel: 'Tanpa skor akhir',

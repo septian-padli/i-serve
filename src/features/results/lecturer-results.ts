@@ -226,6 +226,20 @@ export function parseResultFilters(
   if (!fromParsed.ok) return fromParsed;
   const toParsed = parseOptionalDateTime(searchParams.get('to'), 'to');
   if (!toParsed.ok) return toParsed;
+  if (
+    fromParsed.value &&
+    toParsed.value &&
+    fromParsed.value.getTime() >= toParsed.value.getTime()
+  ) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'from timestamp must be strictly before to timestamp',
+      },
+    };
+  }
 
   const rawInteraction = searchParams.get('interactionStatus');
   let interactionStatus: ParsedResultFilters['interactionStatus'] = null;

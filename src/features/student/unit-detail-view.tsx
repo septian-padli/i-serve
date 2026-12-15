@@ -30,15 +30,19 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { usePrototype, type PrototypeSession } from '@/features/prototype';
-import { getStudentUiCopy } from './student-copy';
+import type { ActivityType, SessionSummary } from '@/features/dashboard/types';
 import {
-  activityHref,
-  getOwnSessions,
-  summarizeSessions,
-} from './student-helpers';
-
-type ActivityType = PrototypeSession['activityType'];
+  activityIdentityKey,
+  summarizeSessionOutcomes,
+} from '@/features/dashboard/semantics';
+import { getStudentUiCopy } from './student-copy';
+import { activityHref } from './student-helpers';
+import {
+  computeStudentLearningProgress,
+  fetchAllStudentHistory,
+  selectLatestAttempts,
+  unavailableStudentProgress,
+} from './student-data';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -70,7 +74,6 @@ export function UnitDetailView({
 }) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state } = usePrototype();
   const scenariosHeadingId = React.useId();
 
   const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
@@ -86,6 +89,28 @@ export function UnitDetailView({
         : 'ready',
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const [history, setHistory] = React.useState<{
+    state: 'loading' | 'ready' | 'error';
+    sessions: SessionSummary[];
+  }>({ state: 'loading', sessions: [] });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadHistory() {
+      try {
+        const sessions = await fetchAllStudentHistory();
+        if (cancelled) return;
+        setHistory({ state: 'ready', sessions });
+      } catch {
+        if (cancelled) return;
+        setHistory({ state: 'error', sessions: [] });
+      }
+    }
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadNonce, unitSlug]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -117,14 +142,22 @@ export function UnitDetailView({
   }, [unitSlug, reloadNonce, initialUnit]);
 
   const unitSessions = React.useMemo(
-    () =>
-      getOwnSessions(state.sessions, state.activeUserSlug).filter(
-        (session) => session.unitSlug === unitSlug,
-      ),
-    [state.activeUserSlug, state.sessions, unitSlug],
+    () => history.sessions.filter((session) => session.unitSlug === unitSlug),
+    [history.sessions, unitSlug],
   );
   const unitStats = React.useMemo(
-    () => summarizeSessions(unitSessions),
+    () => summarizeSessionOutcomes(unitSessions),
+    [unitSessions],
+  );
+  const unitProgress = React.useMemo(
+    () =>
+      publicUnit && history.state === 'ready'
+        ? computeStudentLearningProgress([publicUnit], history.sessions)
+        : unavailableStudentProgress(),
+    [history.sessions, history.state, publicUnit],
+  );
+  const latestAttempts = React.useMemo(
+    () => selectLatestAttempts(unitSessions),
     [unitSessions],
   );
 
@@ -215,10 +248,28 @@ export function UnitDetailView({
           <span className="inline-flex items-center gap-1.5">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {copy.learning.attemptsSummary(unitStats.total, unitStats.scored)}
+              {history.state === 'ready'
+                ? copy.learning.attemptsSummary(
+                    unitStats.total,
+                    unitStats.scored,
+                  )
+                : copy.unitDetail.progressUnavailable}
             </span>
           </span>
-          {unitStats.total > 0 ? (
+          <span aria-hidden="true">·</span>
+          <span>
+            {unitProgress.status === 'ready' &&
+            unitProgress.completedActivities !== null &&
+            unitProgress.totalActivities !== null
+              ? `${copy.unitDetail.progressTitle}: ${copy.unitDetail.progressSummary(
+                  unitProgress.completedActivities,
+                  unitProgress.totalActivities,
+                )}`
+              : unitProgress.status === 'empty'
+                ? copy.unitDetail.progressEmpty
+                : copy.unitDetail.progressUnavailable}
+          </span>
+          {history.state === 'ready' && unitStats.total > 0 ? (
             <>
               <span aria-hidden="true">·</span>
               <Link
@@ -232,6 +283,11 @@ export function UnitDetailView({
         </div>
         <p className="leading-relaxed">{copy.common.noCombinedScore}</p>
       </div>
+      {history.state === 'error' ? (
+        <p role="alert" className="text-xs leading-relaxed text-destructive">
+          {copy.unitDetail.historyLoadError}
+        </p>
+      ) : null}
 
       <Card
         role="region"
@@ -371,6 +427,13 @@ export function UnitDetailView({
                               locale,
                             );
                             const Icon = ACTIVITY_ICON[activityType];
+                            const latestAttempt = latestAttempts.get(
+                              activityIdentityKey(
+                                publicUnit.slug,
+                                scenario.slug,
+                                activityType,
+                              ),
+                            );
 
                             return (
                               <Card
@@ -400,6 +463,86 @@ export function UnitDetailView({
                                         ]
                                       }
                                     </p>
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+                                      <span className="font-medium">
+                                        {copy.unitDetail.latestAttemptLabel}:
+                                      </span>
+                                      {latestAttempt ? (
+                                        <>
+                                          <Badge
+                                            variant={
+                                              latestAttempt.status
+                                                .interactionStatus ===
+                                              'finished'
+                                                ? 'success'
+                                                : latestAttempt.status
+                                                      .interactionStatus ===
+                                                    'failed'
+                                                  ? 'destructive'
+                                                  : latestAttempt.status
+                                                        .interactionStatus ===
+                                                        'cancelled' ||
+                                                      latestAttempt.status
+                                                        .interactionStatus ===
+                                                        'interrupted'
+                                                    ? 'warning'
+                                                    : 'neutral'
+                                            }
+                                            size="sm"
+                                          >
+                                            {
+                                              copy.common.interactionStatuses[
+                                                latestAttempt.status
+                                                  .interactionStatus
+                                              ]
+                                            }
+                                          </Badge>
+                                          {latestAttempt.status
+                                            .assessmentStatus ? (
+                                            <Badge
+                                              variant={
+                                                latestAttempt.status
+                                                  .assessmentStatus ===
+                                                'completed'
+                                                  ? 'success'
+                                                  : latestAttempt.status
+                                                        .assessmentStatus ===
+                                                      'failed'
+                                                    ? 'destructive'
+                                                    : latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'withheld' ||
+                                                        latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'pending' ||
+                                                        latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'processing'
+                                                      ? 'warning'
+                                                      : 'neutral'
+                                              }
+                                              size="sm"
+                                            >
+                                              {
+                                                copy.common.assessmentStatuses[
+                                                  latestAttempt.status
+                                                    .assessmentStatus
+                                                ]
+                                              }
+                                            </Badge>
+                                          ) : null}
+                                          {latestAttempt.finalScore !== null ? (
+                                            <span className="font-semibold tabular-nums text-foreground">
+                                              {latestAttempt.finalScore}
+                                            </span>
+                                          ) : null}
+                                        </>
+                                      ) : (
+                                        <span>
+                                          {copy.unitDetail.noAttemptsYet}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
 

@@ -71,6 +71,7 @@ const scoreSeriesSample = {
   scoreScale: { minimum: '0', maximum: '100' },
   eligibleCount: '2',
   averageScore: '82.5',
+  synthetic: true,
 };
 
 const aggregateSample = {

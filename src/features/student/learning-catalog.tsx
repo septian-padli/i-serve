@@ -40,11 +40,13 @@ import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
-import { usePrototype, type PrototypeSession } from '@/features/prototype';
+import type { ActivityType, SessionSummary } from '@/features/dashboard/types';
+import {
+  summarizeSessionOutcomes,
+  type SessionOutcomeCounts,
+} from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
-import { getOwnSessions, summarizeSessions } from './student-helpers';
-
-type ActivityType = PrototypeSession['activityType'];
+import { fetchAllStudentHistory } from './student-data';
 
 const PAGE_SIZE = 6;
 const MAX_CARD_OBJECTIVES = 3;
@@ -83,7 +85,6 @@ export function LearningCatalog({
 }) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state } = usePrototype();
   const searchInputId = React.useId();
 
   const [search, setSearch] = React.useState('');
@@ -100,6 +101,28 @@ export function LearningCatalog({
     initialUnits ? 'ready' : 'loading',
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const [history, setHistory] = React.useState<{
+    state: 'loading' | 'ready' | 'error';
+    sessions: SessionSummary[];
+  }>({ state: 'loading', sessions: [] });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadHistory() {
+      try {
+        const sessions = await fetchAllStudentHistory();
+        if (cancelled) return;
+        setHistory({ state: 'ready', sessions });
+      } catch {
+        if (cancelled) return;
+        setHistory({ state: 'error', sessions: [] });
+      }
+    }
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadNonce]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -132,14 +155,9 @@ export function LearningCatalog({
     };
   }, [page, search, reloadNonce, units.length]);
 
-  const ownSessions = React.useMemo(
-    () => getOwnSessions(state.sessions, state.activeUserSlug),
-    [state.activeUserSlug, state.sessions],
-  );
-
   const unitSessionStats = React.useMemo(() => {
-    const grouped = new Map<string, PrototypeSession[]>();
-    for (const session of ownSessions) {
+    const grouped = new Map<string, SessionSummary[]>();
+    for (const session of history.sessions) {
       const existing = grouped.get(session.unitSlug);
       if (existing) {
         existing.push(session);
@@ -147,12 +165,12 @@ export function LearningCatalog({
         grouped.set(session.unitSlug, [session]);
       }
     }
-    const statsByUnit = new Map<string, ReturnType<typeof summarizeSessions>>();
+    const statsByUnit = new Map<string, SessionOutcomeCounts>();
     for (const [unitSlug, sessions] of grouped) {
-      statsByUnit.set(unitSlug, summarizeSessions(sessions));
+      statsByUnit.set(unitSlug, summarizeSessionOutcomes(sessions));
     }
     return statsByUnit;
-  }, [ownSessions]);
+  }, [history.sessions]);
 
   const filteredUnits = React.useMemo(() => {
     if (activityFilter === 'all') return units;
@@ -328,10 +346,7 @@ export function LearningCatalog({
                     `/app/learning/${publicUnit.slug}`,
                     locale,
                   );
-                  const unitStats = unitSessionStats.get(publicUnit.slug) ?? {
-                    total: 0,
-                    scored: 0,
-                  };
+                  const unitStats = unitSessionStats.get(publicUnit.slug);
                   const availableActivities =
                     availableActivitiesForUnit(publicUnit);
                   const publishedScenarioCount = publicUnit.scenarios.length;
@@ -450,10 +465,12 @@ export function LearningCatalog({
                               aria-hidden="true"
                             />
                             <span>
-                              {copy.learning.attemptsSummary(
-                                unitStats.total,
-                                unitStats.scored,
-                              )}
+                              {history.state === 'ready' && unitStats
+                                ? copy.learning.attemptsSummary(
+                                    unitStats.total,
+                                    unitStats.scored,
+                                  )
+                                : copy.common.academicOpenShort}
                             </span>
                           </span>
                         </div>
