@@ -44,6 +44,11 @@
   `BETTER_AUTH_URL` is `http://127.0.0.1:3100`, while these API suites post to
   `http://localhost:3000`. Applied the same `BETTER_AUTH_URL` override already
   used by the Authentication tests step to the Conversation and Realtime steps.
+- Fourth Quality run (`49528421950`) passed Conversation tests, then failed in
+  Infrastructure tests: `queue-boss.test.ts` asks `qaDatabaseUrl()` for a
+  `TEST_DATABASE_URL` whose name contains `qa`. Applied the same
+  `TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}` override used by the QA
+  integration step.
 
 ## Remaining gates
 
