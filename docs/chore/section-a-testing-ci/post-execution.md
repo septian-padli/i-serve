@@ -49,6 +49,11 @@
   `TEST_DATABASE_URL` whose name contains `qa`. Applied the same
   `TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}` override used by the QA
   integration step.
+- Fifth Quality run (`49528936458`) passed every new suite and the production
+  build, then failed before Playwright tests started: the E2E web server uses
+  `NODE_ENV=production`, so A01 refused its default mock AI capabilities.
+  Added the explicit `AI_ALLOW_SYNTHETIC_IN_PRODUCTION=true` opt-in to the E2E
+  server environment only; synthetic fixtures remain the only E2E input.
 
 ## Remaining gates
 
