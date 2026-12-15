@@ -69,8 +69,15 @@
   Playwright suite (108 passed). This is the first green authoritative run for
   PR #56.
 - A13 extension: added the remaining test directories to the same quality gate
-  and a CI-only synthetic SMTP relay. Its result is recorded by the next Quality
-  run on this pull request.
+  and a CI-only synthetic SMTP relay.
+- Eighth Quality run (`49533090298`) passed the new activity, learning-content,
+  results, vocab-focus and worker suites, then failed in Health tests: the S3
+  probe test set only `ASSET_STORAGE_DRIVER` and `S3_ENDPOINT`, so CI's absent
+  bucket/credentials made the environment invalid and the capability reported
+  `not_configured` instead of `unavailable`. Local runs inherited complete S3
+  variables, masking the gap. The test now sets all S3 fields to synthetic
+  values and includes them in its environment save/restore list. SMTP was not
+  the cause; the job-level relay remains.
 
 ## Remaining gates
 
