@@ -60,8 +60,8 @@ function buildDeterministicWav(seedText: string): Uint8Array {
 }
 
 /**
- * Deterministic mock TTS generator producing valid WAV bytes and provenance
- * metadata until Gemini TTS (`O-11`) is approved and configured.
+ * Deterministic mock TTS generator producing valid WAV bytes and explicit
+ * synthetic provenance. Selected by `TTS_PROVIDER=mock` (the default).
  */
 export class MockTtsGenerator implements TtsGeneratorPort {
   async synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult> {
@@ -90,15 +90,4 @@ export class MockTtsGenerator implements TtsGeneratorPort {
       },
     };
   }
-}
-
-let defaultTtsGenerator: TtsGeneratorPort | null = null;
-export function getTtsGenerator(): TtsGeneratorPort {
-  defaultTtsGenerator ??= new MockTtsGenerator();
-  return defaultTtsGenerator;
-}
-export function setTtsGeneratorForTest(
-  generator: TtsGeneratorPort | null,
-): void {
-  defaultTtsGenerator = generator;
 }

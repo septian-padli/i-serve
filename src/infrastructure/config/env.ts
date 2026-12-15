@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
+  DEFAULT_GEMINI_TTS_MODEL,
+  DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE,
+  DEFAULT_GEMINI_TTS_TIMEOUT_MS,
+  DEFAULT_GEMINI_TTS_VOICE,
+} from '../ai/tts/types';
 /**
  * SMTP delivery is optional at parse time so local development and the test
  * suite run without credentials. A caller that needs to send mail must read the
@@ -75,6 +82,41 @@ const serverEnvironmentSchema = z.object({
     .min(1)
     .max(500)
     .default(100),
+  /**
+   * Speech synthesis provider. `mock` keeps deterministic synthetic audio for
+   * tests, CI and the synthetic demo; `gemini` calls the Google Gemini TTS
+   * API. Selection is explicit so a failing provider never degrades silently
+   * into mock audio.
+   */
+  TTS_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
+  GEMINI_API_KEY: z.string().trim().default(''),
+  GEMINI_TTS_MODEL: z.string().trim().min(1).default(DEFAULT_GEMINI_TTS_MODEL),
+  GEMINI_TTS_VOICE: z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Za-z][A-Za-z0-9 _-]{0,63}$/,
+      'GEMINI_TTS_VOICE must be a prebuilt voice name',
+    )
+    .default(DEFAULT_GEMINI_TTS_VOICE),
+  GEMINI_TTS_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(60_000)
+    .default(DEFAULT_GEMINI_TTS_TIMEOUT_MS),
+  GEMINI_TTS_REQUESTS_PER_MINUTE: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(60)
+    .default(DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE),
+  GEMINI_TTS_MAX_QUEUE_WAIT_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(15_000)
+    .default(DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
 export function getServerEnvironment(): ServerEnvironment {
@@ -161,6 +203,43 @@ export function getAssetStorageEnvironment(): AssetStorageEnvironment {
     throw new Error(`Invalid S3 storage configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
+
+export type TtsProviderConfig =
+  | { provider: 'mock' }
+  | {
+      provider: 'gemini';
+      apiKey: string;
+      model: string;
+      voice: string;
+      timeoutMs: number;
+      requestsPerMinute: number;
+      maxQueueWaitMs: number;
+    };
+
+/**
+ * Resolves the speech synthesis provider. Gemini mode fails closed without
+ * `GEMINI_API_KEY`: a misconfigured deployment must report speech synthesis as
+ * unavailable rather than publish mock audio as real speech.
+ */
+export function resolveTtsProviderConfig(
+  environment: ServerEnvironment,
+): TtsProviderConfig {
+  if (environment.TTS_PROVIDER === 'mock') return { provider: 'mock' };
+  if (environment.GEMINI_API_KEY === '') {
+    throw new Error(
+      'Invalid TTS configuration: GEMINI_API_KEY is required when TTS_PROVIDER=gemini',
+    );
+  }
+  return {
+    provider: 'gemini',
+    apiKey: environment.GEMINI_API_KEY,
+    model: environment.GEMINI_TTS_MODEL,
+    voice: environment.GEMINI_TTS_VOICE,
+    timeoutMs: environment.GEMINI_TTS_TIMEOUT_MS,
+    requestsPerMinute: environment.GEMINI_TTS_REQUESTS_PER_MINUTE,
+    maxQueueWaitMs: environment.GEMINI_TTS_MAX_QUEUE_WAIT_MS,
+  };
 }
 
 export interface SmtpConfig {
