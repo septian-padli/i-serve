@@ -16,6 +16,11 @@ Next's duplicate build-time `tsc` invocation stalls under Bun locally.
 2. Carry the uncommitted Section A work (A00, A01, A11, display-name sync,
    academic index and the new tests) from `dev` onto a `feature/a-*` branch and
    open a pull request to `dev` so the quality gate executes it.
+3. Complete the A13 incremental goal of invoking all feature suites in CI:
+   `tests/activity`, `tests/learning-content`, `tests/results`,
+   `tests/vocab-focus`, `tests/worker`, `tests/health`, and `tests/garage`.
+   Use an unreachable synthetic SMTP relay at job level so HTTP sign-up suites
+   can run without delivering mail.
 
 ## Non-goals
 

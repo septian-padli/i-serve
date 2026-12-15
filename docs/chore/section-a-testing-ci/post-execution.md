@@ -2,11 +2,15 @@
 
 ## Delivered
 
-- `.github/workflows/quality.yml`: added five steps after the QA integration
-  tests — `bun test src`, `bun test tests/conversation`,
-  `bun test tests/infrastructure`, `bun test tests/realtime`, and
-  `bun test tests/storage`. Existing steps (format, lint, typecheck, contracts,
-  database, banners, auth, integration, build, Playwright) are unchanged.
+- `.github/workflows/quality.yml`: added the suites that previously ran only on
+  developer machines. The first five are `bun test src`,
+  `bun test tests/conversation`, `bun test tests/infrastructure`,
+  `bun test tests/realtime`, and `bun test tests/storage`. A13 completion then
+  added `tests/activity`, `tests/learning-content`, `tests/results`,
+  `tests/vocab-focus`, `tests/worker`, `tests/health`, and `tests/garage`, plus a
+  job-level unreachable synthetic SMTP relay for HTTP sign-up suites. Existing
+  steps (format, lint, typecheck, contracts, database, banners, auth,
+  integration, build, Playwright) are unchanged.
 - The uncommitted Section A work was carried from `dev` onto
   `feature/a-section-a-testing-ci` and submitted as a pull request to `dev`.
 - `docs/chore/section-a-testing-ci/implementation-plan.md` and this record.
@@ -17,6 +21,9 @@
   No `push` trigger was added, so the same commit is not checked twice.
 - The suites already present in CI were not duplicated. Only locally-only
   suites were added.
+- SMTP values are CI-only and point at an unreachable port. They let feature
+  suites exercise the real sign-up contract without delivering mail; suites
+  that need an absent-mailer state still delete or override the variables.
 - No local build or full-suite run was attempted: the recorded local stall was
   in Next's duplicate build-time type-check, not in types or lint.
 
@@ -58,9 +65,17 @@
   on a stale copy assertion. Section A renamed the user-facing Vocab Focus copy
   to Language Boost, but `student-journeys.spec.ts` still expected the old
   policy message. Updated the E2E assertion (and its test title) to the new copy.
+- Seventh Quality run (`49531379369`) passed every step, including the full
+  Playwright suite (108 passed). This is the first green authoritative run for
+  PR #56.
+- A13 extension: added the remaining test directories to the same quality gate
+  and a CI-only synthetic SMTP relay. Its result is recorded by the next Quality
+  run on this pull request.
 
 ## Remaining gates
 
-- The Quality workflow run on the pull request is the authoritative test
-  result; it had not completed when this record was written.
+- The latest Quality workflow run on the pull request is the authoritative test
+  result for the A13 extension.
 - Review and merge into `dev` remain with the team.
+- A13 final closure still waits for the implementation deliverables listed in
+  issue #37; this change only completes its incremental CI invocation scope.
