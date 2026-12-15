@@ -12,6 +12,7 @@ import {
   and,
   asc,
   eq,
+  getDedicatedWriterDb,
   lte,
   sql,
   type DatabaseClient,
@@ -102,8 +103,9 @@ function isOwnedGeneratedObjectKey(objectKey: string): boolean {
 
 /**
  * Registers an orphan-cleanup candidate before uploading bytes. Because this
- * uses the pool connection rather than the caller's transaction, a rollback or
- * crash after upload cannot erase the cleanup record.
+ * uses a dedicated autocommit writer connection rather than the caller's
+ * transaction, a rollback or crash after upload cannot erase the cleanup
+ * record without consuming a second connection from the saturated main pool.
  */
 export async function registerPendingGeneratedObject(
   db: DatabaseClient['db'],
@@ -521,7 +523,7 @@ export async function generateAudioAssetInTransaction(
       detail: 'Could not acquire generated audio coordination lock',
     });
   }
-  await registerPendingGeneratedObject(db, {
+  await registerPendingGeneratedObject(getDedicatedWriterDb(db), {
     objectKey,
     assetId,
     kind: input.kind,

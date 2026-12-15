@@ -100,9 +100,14 @@ export interface StudentUiCopy {
     progressSummary: (completed: number, total: number) => string;
     progressEmpty: string;
     progressUnavailable: string;
+    progressLoading: string;
     latestAttemptLabel: string;
+    latestAttemptLoading: string;
+    latestAttemptUnavailable: string;
+    latestAttemptIncomplete: string;
     noAttemptsYet: string;
     historyLoadError: string;
+    historyTruncatedNotice: string;
     scenariosTitle: string;
     scenariosDescription: string;
     scenarioBriefLabel: string;
@@ -585,9 +590,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `${completed} of ${total} available ${total === 1 ? 'activity' : 'activities'} completed`,
       progressEmpty: 'No available activities in this unit',
       progressUnavailable: 'Progress unavailable',
+      progressLoading: 'Loading progress...',
       latestAttemptLabel: 'Latest attempt',
+      latestAttemptLoading: 'Loading latest attempt...',
+      latestAttemptUnavailable: 'Latest attempt unavailable',
+      latestAttemptIncomplete: 'Attempt history limited',
       noAttemptsYet: 'No attempts yet',
       historyLoadError: 'Your attempt history could not be loaded.',
+      historyTruncatedNotice:
+        'Your attempt history summary is limited. Some latest-attempt details may be unavailable.',
       scenariosTitle: 'Scenarios and practice activities',
       scenariosDescription:
         'Choose a scenario below and open any available practice mode in any order.',
@@ -1167,9 +1178,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `${completed} dari ${total} aktivitas tersedia selesai`,
       progressEmpty: 'Belum ada aktivitas tersedia di unit ini',
       progressUnavailable: 'Progres tidak tersedia',
+      progressLoading: 'Memuat progres...',
       latestAttemptLabel: 'Percobaan terbaru',
+      latestAttemptLoading: 'Memuat percobaan terbaru...',
+      latestAttemptUnavailable: 'Percobaan terbaru tidak tersedia',
+      latestAttemptIncomplete: 'Riwayat percobaan dibatasi',
       noAttemptsYet: 'Belum ada percobaan',
       historyLoadError: 'Riwayat percobaan Anda tidak dapat dimuat.',
+      historyTruncatedNotice:
+        'Ringkasan riwayat percobaan Anda dibatasi. Sebagian detail percobaan terbaru mungkin tidak tersedia.',
       scenariosTitle: 'Skenario dan mode latihan',
       scenariosDescription:
         'Pilih skenario di bawah ini dan buka mode latihan yang tersedia secara bebas.',

@@ -562,7 +562,7 @@ export async function exportLecturerResultsCsv(
 
   const rows = await db
     .select({
-      sessionSlug: practiceSessions.slug,
+      sessionId: practiceSessions.id,
       studentId: practiceSessions.studentId,
       unitSlug: learningUnits.slug,
       unitVersion: learningUnitVersions.versionNo,
@@ -653,7 +653,7 @@ export async function exportLecturerResultsCsv(
 
   const lines = rows.map((row) =>
     [
-      row.sessionSlug,
+      pseudonymizer.recordReference(row.sessionId),
       pseudonymizer.participantReference(row.studentId),
       row.unitSlug,
       row.unitVersion,

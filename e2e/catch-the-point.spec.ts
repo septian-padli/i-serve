@@ -98,8 +98,10 @@ async function selectSlot(page: Page, position: number): Promise<void> {
 
 async function recordAndSubmit(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start recording' }).click();
+  const stopRecording = page.getByRole('button', { name: 'Stop recording' });
+  await expect(stopRecording).toBeVisible();
   await page.waitForTimeout(650);
-  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await stopRecording.click();
   await expect(
     page.getByText('Recorded answer preview', { exact: true }),
   ).toBeVisible();
@@ -291,8 +293,12 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       page.getByRole('button', { name: 'Stop recording' }),
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Record again' }).click();
+    const stopAfterRetry = page.getByRole('button', {
+      name: 'Stop recording',
+    });
+    await expect(stopAfterRetry).toBeVisible();
     await page.waitForTimeout(650);
-    await page.getByRole('button', { name: 'Stop recording' }).click();
+    await stopAfterRetry.click();
     await expect(
       page.getByText('Recorded answer preview', { exact: true }),
     ).toBeVisible();

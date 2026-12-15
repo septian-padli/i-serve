@@ -41,3 +41,7 @@ Direct identifiers (name, email, auth identifier, student slug), raw recordings,
 - Approved research columns, granularity, retention and real-participant policy require C10/C12 and client/researcher approval.
 - Real-participant export remains blocked; this record does not close B10.
 - The column set is a proposed technical synthetic schema, not an approved research dataset.
+## Final integration addendum (2026-12-15)
+- `record_id` now emits an opaque per-export `rec_` reference instead of the original session slug. Participant (`prt_`) and record (`rec_`) references use domain-separated HMAC-SHA256 over a shared fresh random per-export key; no cross-export linkage or mapping table exists.
+- Updated `tests/results/export-security.test.ts` and `tests/results/results-statistics-api.test.ts` verify opaque record references, uniqueness, domain separation, and absence of session slugs in the CSV.
+- No contract schema, migration, or real-participant policy change was introduced.

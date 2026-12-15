@@ -41,6 +41,31 @@ export function nextAudioStatus(
   return AUDIO_CYCLE[(idx + 1) % AUDIO_CYCLE.length] ?? 'not_generated';
 }
 
+/**
+ * Runs async work with a fixed concurrency cap and preserves input order.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await mapper(items[index]!);
+    }
+  };
+  const workers = Array.from(
+    { length: Math.min(Math.max(1, limit), items.length) },
+    () => worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
 export function slugifyTitle(title: string): string {
   return title
     .toLowerCase()

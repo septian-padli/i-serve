@@ -64,3 +64,8 @@ Measured against the persisted 121-session fixture (S01 test database):
 - No production academic fallback was introduced.
 - The initial combined browser run had one media-recording flake in `student-journeys`; the isolated rerun passed 7/7. No audio/TTS files were modified.
 - B11 remains PARTIAL until upstream integration and final application-wide acceptance are satisfied.
+## Final integration addendum (2026-12-15)
+- Unit Detail now distinguishes projection loading, API failure, truncated history, confirmed absence, and present latest attempt; it never renders `No attempts yet` while history is loading, failed, or truncated. Projection and unit snapshots are keyed by unit slug and reload nonce so stale responses cannot display another unit during navigation.
+- Focused tests in `src/features/student/unit-detail-view.test.tsx` cover stale snapshot rejection, each latest-attempt state, and truthful loading markup.
+- Lecturer Unit Management scenario-count and session-statistics fan-out is capped at four concurrent requests per page via `mapWithConcurrency` in `src/features/lecturer/shared.tsx`.
+- Browser recording helpers wait for the recording-active control before the timed stop window, removing the fixed-delay start race without retries or weakened assertions.

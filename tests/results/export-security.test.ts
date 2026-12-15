@@ -326,6 +326,15 @@ describe('CSV serialization hardening', () => {
     expect(refA).not.toContain(studentProfileId);
     expect(refA).not.toContain(studentSlug);
     expect(() => a.participantReference('')).toThrow();
+    const recordRef = a.recordReference(zeroSlug);
+    expect(recordRef).toMatch(/^rec_[0-9a-f]{24}$/);
+    expect(a.recordReference(zeroSlug)).toBe(recordRef);
+    expect(b.recordReference(zeroSlug)).not.toBe(recordRef);
+    expect(recordRef).not.toContain(zeroSlug);
+    expect(a.recordReference(zeroSlug)).not.toBe(
+      a.participantReference(zeroSlug),
+    );
+    expect(() => a.recordReference('')).toThrow();
     expect(() => createExportPseudonymizer(new Uint8Array(8))).toThrow();
   });
 });
@@ -384,23 +393,33 @@ describe('B10 synthetic-only export policy', () => {
       'created_at',
       'assessed_at',
     ]);
-    const records = new Map(
-      rows
-        .slice(1)
-        .map((row) => [
-          row[0],
-          Object.fromEntries(header.map((key, index) => [key, row[index]])),
-        ]),
-    );
-    expect(records.has(zeroSlug)).toBe(true);
-    expect(records.has(pendingSlug)).toBe(true);
-    expect(records.has(realSlug)).toBe(false);
-    expect(records.get(zeroSlug)?.final_score).toBe('0');
-    expect(records.get(pendingSlug)?.final_score).toBe('');
-    for (const row of [...records.values()]) {
+    const records = rows
+      .slice(1)
+      .map((row) =>
+        Object.fromEntries(header.map((key, index) => [key, row[index]])),
+      );
+    expect(records).toHaveLength(2);
+    const recordIds = records.map((row) => row.record_id);
+    expect(new Set(recordIds).size).toBe(records.length);
+    expect(
+      records.every((row) => /^rec_[0-9a-f]{24}$/.test(row.record_id)),
+    ).toBe(true);
+    expect(records.some((row) => row.record_id === zeroSlug)).toBe(false);
+    expect(records.some((row) => row.record_id === pendingSlug)).toBe(false);
+    expect(records.some((row) => row.record_id === realSlug)).toBe(false);
+    expect(
+      records.find((row) => row.final_score === '0')?.assessment_status,
+    ).toBe('completed');
+    const pendingRecord = records.find((row) => row.final_score === '');
+    expect(pendingRecord?.assessment_status).toBe('');
+    expect(pendingRecord?.assessed_at).toBe('');
+    for (const row of records) {
       expect(row.synthetic).toBe('true');
       expect(row.participant_ref).toMatch(/^prt_[0-9a-f]{24}$/);
     }
+    expect(body).not.toContain(zeroSlug);
+    expect(body).not.toContain(pendingSlug);
+    expect(body).not.toContain(realSlug);
     expect(body).not.toContain(studentSlug);
     expect(body).not.toContain('Export Student');
     expect(body).not.toContain('export.student.');
@@ -417,13 +436,27 @@ describe('B10 synthetic-only export policy', () => {
     );
     expect(narrowed.status).toBe(200);
     const narrowedRows = parseCsv(await narrowed.text());
-    expect(narrowedRows.slice(1).map((row) => row[0])).toEqual([zeroSlug]);
+    expect(narrowedRows).toHaveLength(2);
+    const narrowedRecord = Object.fromEntries(
+      narrowedRows[0].map((key, index) => [key, narrowedRows[1][index]]),
+    );
+    expect(narrowedRecord.record_id).toMatch(/^rec_[0-9a-f]{24}$/);
+    expect(narrowedRecord.record_id).not.toBe(zeroSlug);
+    expect(narrowedRecord.final_score).toBe('0');
+    expect(narrowedRecord.created_at).toBe('2026-12-10T10:00:00.000Z');
 
     const byStudent = await exportCsv(`?studentSlug=${studentSlug}`);
     expect(byStudent.status).toBe(200);
-    const studentRows = parseCsv(await byStudent.text());
-    expect(studentRows.slice(1).map((row) => row[0])).not.toContain(realSlug);
-    expect(studentRows.slice(1).map((row) => row[0])).toContain(zeroSlug);
+    const byStudentBody = await byStudent.text();
+    const byStudentRows = parseCsv(byStudentBody);
+    expect(byStudentRows).toHaveLength(3);
+    expect(
+      byStudentRows.slice(1).every((row) => /^rec_[0-9a-f]{24}$/.test(row[0])),
+    ).toBe(true);
+    expect(byStudentRows.slice(1).some((row) => row[0] === realSlug)).toBe(
+      false,
+    );
+    expect(byStudentBody).not.toContain(realSlug);
 
     const unrelatedActivity = await exportCsv('?activityType=vocab_focus');
     expect(unrelatedActivity.status).toBe(200);

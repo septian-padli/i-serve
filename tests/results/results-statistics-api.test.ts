@@ -549,8 +549,9 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       expect(csvBody).toContain(
         '"record_id","participant_ref","unit_slug","unit_version"',
       );
-      expect(csvBody).toContain(convSessionSlug);
-      expect(csvBody).toContain(actSessionSlug);
+      expect(csvBody).toMatch(/"rec_[0-9a-f]{24}"/);
+      expect(csvBody).not.toContain(convSessionSlug);
+      expect(csvBody).not.toContain(actSessionSlug);
       // Direct identifiers must never appear in the synthetic export.
       expect(csvBody).not.toContain('student_slug');
       expect(csvBody).not.toContain('student_name');

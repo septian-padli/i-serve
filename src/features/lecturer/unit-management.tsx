@@ -27,8 +27,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-
+import { mapWithConcurrency } from './shared';
 const PAGE_SIZE = 10;
+const MAX_UNIT_REQUEST_CONCURRENCY = 4;
 
 function unitDisplayContent(unit: UnitManagementDto) {
   return (
@@ -116,8 +117,10 @@ export function UnitManagement() {
           status: statusFilter === 'all' ? undefined : statusFilter,
           search: debouncedSearch || undefined,
         });
-        const counts = await Promise.all(
-          res.items.map(async (u) => {
+        const counts = await mapWithConcurrency(
+          res.items,
+          MAX_UNIT_REQUEST_CONCURRENCY,
+          async (u) => {
             try {
               const sc = await m02Client.listScenarios(u.slug, {
                 page: 1,
@@ -127,7 +130,7 @@ export function UnitManagement() {
             } catch {
               return [u.slug, 0] as const;
             }
-          }),
+          },
         );
         if (cancelled) return;
         setUnits(res.items);
@@ -154,8 +157,10 @@ export function UnitManagement() {
     }
     let cancelled = false;
     async function loadStatistics() {
-      const entries = await Promise.all(
-        units.map(async (unit) => {
+      const entries = await mapWithConcurrency(
+        units,
+        MAX_UNIT_REQUEST_CONCURRENCY,
+        async (unit) => {
           try {
             const view = await m06Client.getUnitStatistics(unit.slug);
             const aggregate = view.status === 'ready' ? view.aggregate : null;
@@ -166,7 +171,7 @@ export function UnitManagement() {
           } catch {
             return [unit.slug, null] as const;
           }
-        }),
+        },
       );
       if (cancelled) return;
       setSessionCounts(Object.fromEntries(entries));

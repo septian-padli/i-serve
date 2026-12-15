@@ -37,8 +37,10 @@ function referenceRow(page: Page, text: string) {
 
 async function recordPronunciation(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Record pronunciation' }).click();
+  const stopRecording = page.getByRole('button', { name: 'Stop recording' });
+  await expect(stopRecording).toBeVisible();
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await stopRecording.click();
   await expect(
     page.getByText('Recording preview', { exact: true }),
   ).toBeVisible();

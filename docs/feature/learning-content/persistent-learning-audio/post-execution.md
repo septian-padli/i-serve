@@ -59,3 +59,7 @@
 - B12 operational activation: positive `AUDIO_ORPHAN_RECONCILE_INTERVAL_MS` must be configured per environment before scheduled maintenance runs.
 - Production storage provisioning/backup and deployment policy.
 - A04 real Azure Speech and A09 final scoring policy.
+## Final integration addendum (2026-12-15)
+- Durable orphan registration now uses a lazily created single-connection writer pool owned by `createDatabaseClient` (`getDedicatedWriterDb`). A generation transaction no longer waits on a second connection from the main pool it is saturating; the per-object advisory lock ordering and durable orphan evidence are unchanged.
+- Added deterministic tests in `tests/learning-content/audio-generation-pipeline.test.ts` for a single-connection main pool and three concurrent gated-provider generations under a two-connection main pool; both complete without wall-clock timers.
+- `B01` Gemini TTS adapter remains absent from every local and remote branch/worktree at audit time; B02 continues to use the mock TTS port.

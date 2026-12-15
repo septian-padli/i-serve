@@ -41,8 +41,12 @@ async function ensureStudent(page: Page) {
 test.describe('Student practice journeys', () => {
   async function recordActivityAnswer(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Start recording' }).click();
+    const stopRecording = page.getByRole('button', {
+      name: 'Stop recording',
+    });
+    await expect(stopRecording).toBeVisible();
     await page.waitForTimeout(500);
-    await page.getByRole('button', { name: 'Stop recording' }).click();
+    await stopRecording.click();
     await expect(
       page.getByText('Recorded answer preview', { exact: true }),
     ).toBeVisible();

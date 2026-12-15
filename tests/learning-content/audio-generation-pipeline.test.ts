@@ -41,6 +41,7 @@ import {
 import { evaluateActivityConfigReadiness } from '../../src/features/learning-content/readiness';
 import {
   computeTtsSourceDigest,
+  MockTtsGenerator,
   setTtsGeneratorForTest,
 } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 import { computeAudioSha256Hex } from '../../src/features/activity/audio-validation';
@@ -926,6 +927,89 @@ describe('B02 shared audio generation and persistence pipeline', () => {
     expect(asset?.sha256).toBeTruthy();
     expect(storedAfter?.sha256).toBe(asset.sha256);
   });
+
+  test('generation completes when the main pool has a single connection', async () => {
+    const limited = createDatabaseClient(testUrl, { max: 1 });
+    try {
+      const draft = await createVocabDraft();
+      const ref = await createReference(
+        draft.unitSlug,
+        draft.scenarioSlug,
+        draft.etag,
+        'Single connection pool',
+      );
+      const outcome = await generateVocabReferenceAudio(limited.db, {
+        unitSlug: draft.unitSlug,
+        scenarioSlug: draft.scenarioSlug,
+        referenceKey: ref.reference.referenceKey,
+        lecturerProfileId: lecturerId,
+        idempotencyKey: `b02-pool-single-${crypto.randomUUID()}`,
+        ifMatchHeader: ref.etag,
+        rawBody: {},
+      });
+      expect(outcome.ok).toBe(true);
+    } finally {
+      await limited.close();
+    }
+  }, 15_000);
+
+  test('concurrent delayed generations finish under a near-capacity pool', async () => {
+    const limited = createDatabaseClient(testUrl, { max: 2 });
+    const baseGenerator = new MockTtsGenerator();
+    const gate = Promise.withResolvers<void>();
+    let entered = 0;
+    const gatedGenerator = {
+      async synthesize(input: Parameters<typeof baseGenerator.synthesize>[0]) {
+        entered += 1;
+        if (entered === 2) gate.resolve();
+        // Hold both main-pool transactions inside the provider call so the
+        // pool is saturated when orphan registration runs after synthesis.
+        if (entered <= 2) await gate.promise;
+        return baseGenerator.synthesize(input);
+      },
+    };
+    try {
+      const warmup = await runAudioGenerationTransaction(
+        limited.db,
+        (tx, tracker) =>
+          generateAudioAssetInTransaction(tx, limited.db, tracker, {
+            activityType: 'vocab_focus',
+            kind: 'vocab_example_audio',
+            operationKey: `b02-pool-warm-${crypto.randomUUID()}`,
+            intent: {
+              configId: 'pool-config',
+              itemKey: 'pool-warm',
+              text: 'Warmup',
+            },
+            lecturerProfileId: lecturerId,
+            associate: async () => {},
+          }),
+      );
+      expect(warmup.ok).toBe(true);
+      setTtsGeneratorForTest(gatedGenerator);
+      const generations = [1, 2, 3].map((index) =>
+        runAudioGenerationTransaction(limited.db, (tx, tracker) =>
+          generateAudioAssetInTransaction(tx, limited.db, tracker, {
+            activityType: 'vocab_focus',
+            kind: 'vocab_example_audio',
+            operationKey: `b02-pool-${index}-${crypto.randomUUID()}`,
+            intent: {
+              configId: 'pool-config',
+              itemKey: `pool-item-${index}`,
+              text: `Pool item ${index}`,
+            },
+            lecturerProfileId: lecturerId,
+            associate: async () => {},
+          }),
+        ),
+      );
+      const outcomes = await Promise.all(generations);
+      expect(outcomes.every((result) => result.ok)).toBe(true);
+    } finally {
+      setTtsGeneratorForTest(null);
+      await limited.close();
+    }
+  }, 20_000);
 
   test('failed generation removes uploaded bytes and repeated cleanup is idempotent', async () => {
     const uploadedGate = Promise.withResolvers<void>();
