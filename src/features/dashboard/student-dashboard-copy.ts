@@ -109,7 +109,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         badgeLabel: 'Featured',
         title: 'Practice speaking Beyond the Menu',
         description:
-          'Open any published unit and move through conversation, AI activity, and vocab focus at your own pace.',
+          'Open any published unit and move through Meet the Guest, Catch the Point, and Language Boost at your own pace.',
         action: {
           kind: 'route',
           label: 'Open learning catalog',
@@ -130,7 +130,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         id: 'banner-vocab',
         tone: 'vocab-focus',
         badgeLabel: 'Vocabulary',
-        title: 'Vocab focus with reference pronunciation',
+        title: 'Language Boost with reference pronunciation',
         description:
           'Listen to the reference text, repeat it, and retry until your pronunciation matches.',
         image: { ...BANNER_MEDIA.vocab, alt: '' },
@@ -138,7 +138,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     ],
     emptyRecentTitle: 'No attempts recorded yet',
     emptyRecentDescription:
-      'Open a published unit to run a conversation, five-question activity, or vocab focus session.',
+      'Open a published unit to start Meet the Guest, Catch the Point, or Language Boost.',
     emptyTitle: 'No practice activity yet',
     emptyDescription:
       'Your learning summary and recent attempts will appear here once units are published and you complete a practice session.',
@@ -186,7 +186,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         badgeLabel: 'Sorotan',
         title: 'Latihan berbicara Beyond the Menu',
         description:
-          'Buka unit terbit mana pun dan jalani percakapan, aktivitas AI, serta vocab focus sesuai ritme Anda.',
+          'Buka unit terbit mana pun dan jalani Meet the Guest, Catch the Point, serta Language Boost sesuai ritme Anda.',
         action: {
           kind: 'route',
           label: 'Buka katalog pembelajaran',
@@ -207,7 +207,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         id: 'banner-vocab',
         tone: 'vocab-focus',
         badgeLabel: 'Kosakata',
-        title: 'Vocab focus dengan pelafalan acuan',
+        title: 'Language Boost dengan pelafalan acuan',
         description:
           'Dengarkan teks acuan, ulangi, dan coba lagi sampai pelafalan Anda sesuai.',
         image: { ...BANNER_MEDIA.vocab, alt: '' },

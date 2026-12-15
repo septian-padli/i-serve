@@ -15,7 +15,7 @@ function parsePositiveInt(raw: string): number | null {
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
-/** Inspect authoritative Vocab Focus attempt outcome (`getVocabAttempt`). */
+/** Inspect authoritative Language Boost attempt outcome (`getVocabAttempt`). */
 export async function GET(
   request: Request,
   context: {

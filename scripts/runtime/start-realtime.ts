@@ -1,4 +1,4 @@
-import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
+import { getAiAdapters } from '../../src/infrastructure/ai/runtime';
 import {
   closeAuthDatabase,
   getAuthDb,
@@ -39,14 +39,17 @@ async function main() {
   const db = getAuthDb();
   const ticketStore = new PostgresTicketStore(db);
   const evidenceStore = getSharedEvidenceStore();
-  const liveAdapter = new MockLiveAdapter();
+  const liveAdapter = getAiAdapters().live;
 
   // Realtime only produces jobs. Initialise the database-owned queue schema
   // here, but leave queue registration to the worker/app init path; the enqueue
   // helper registers the queues on first use when realtime runs alone.
   const dispatchEnabled = process.env.ENABLE_QUEUE_DISPATCH !== 'false';
   const boss = dispatchEnabled
-    ? await startQueueBoss(getAuthSql(), { registerQueues: false })
+    ? await startQueueBoss(getAuthSql(), {
+        registerQueues: false,
+        startupTimeoutMs: env.QUEUE_BOSS_STARTUP_TIMEOUT_MS,
+      })
     : null;
 
   const gateway = await createConversationGateway({

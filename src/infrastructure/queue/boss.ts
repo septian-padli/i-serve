@@ -2,6 +2,7 @@ import type { SQL } from 'bun';
 import { PgBoss, fromBunSql } from 'pg-boss';
 import type { Queue } from 'pg-boss';
 import { getAuthSql } from '../auth/database';
+import { getServerEnvironment } from '../config/env';
 
 export const ASSESS_CONVERSATION_QUEUE = 'assess-conversation';
 export const ASSESS_ACTIVITY_QUEUE = 'assess-activity';
@@ -23,6 +24,46 @@ export interface StartQueueBossOptions extends CreateQueueBossOptions {
    * realtime producer can disable it because it registers on first `send`.
    */
   registerQueues?: boolean;
+  /**
+   * Bounded bootstrap budget. A hung migration or lock wait must fail the
+   * process instead of leaving a runtime that reports ready without a queue.
+   */
+  startupTimeoutMs?: number;
+}
+
+export const DEFAULT_QUEUE_BOSS_STARTUP_TIMEOUT_MS = 15_000;
+
+/** Raised when pg-boss bootstrap exceeds its budget; always fail-closed. */
+export class QueueBossStartupTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Queue bootstrap timed out after ${timeoutMs}ms`);
+    this.name = 'QueueBossStartupTimeoutError';
+  }
+}
+
+/**
+ * Races bootstrap against a hard deadline. The losing bootstrap promise keeps
+ * its handlers attached, so a late rejection never becomes unhandled.
+ */
+export function withQueueBossStartupTimeout<T>(
+  work: Promise<T>,
+  timeoutMs: number,
+): Promise<T> {
+  const { promise, resolve, reject } = Promise.withResolvers<T>();
+  const timer = setTimeout(() => {
+    reject(new QueueBossStartupTimeoutError(timeoutMs));
+  }, timeoutMs);
+  work.then(
+    (value) => {
+      clearTimeout(timer);
+      resolve(value);
+    },
+    (error: unknown) => {
+      clearTimeout(timer);
+      reject(error);
+    },
+  );
+  return promise;
 }
 
 export function createQueueBoss(
@@ -85,36 +126,60 @@ function runSerializedInit<T>(
  * default is ten). In-process callers queue on `runSerializedInit` first. Both
  * are released in every path.
  */
+/**
+ * Reserves one pool connection, takes the cross-process advisory lock, and
+ * installs the pg-boss schema/queues. The caller owns the timeout; this helper
+ * always unlocks and releases the reserved connection on every settled path.
+ */
+async function bootstrapQueueBoss(
+  sql: SQL,
+  schemaName: string,
+  bossOptions: CreateQueueBossOptions,
+  registerQueues: boolean,
+): Promise<PgBoss> {
+  const lockConnection = await sql.reserve();
+  try {
+    await lockConnection`SELECT pg_advisory_lock(hashtextextended(${`iserve:pgboss:bootstrap:${schemaName}`}, 0))`;
+    const boss = createQueueBoss(sql, bossOptions);
+    try {
+      await boss.start();
+      if (registerQueues) {
+        await ensureConversationQueues(boss);
+      }
+      return boss;
+    } catch (error) {
+      await boss.stop({ graceful: false, close: false }).catch(() => undefined);
+      throw error;
+    }
+  } finally {
+    await lockConnection`SELECT pg_advisory_unlock(hashtextextended(${`iserve:pgboss:bootstrap:${schemaName}`}, 0))`.catch(
+      () => undefined,
+    );
+    await lockConnection.release();
+  }
+}
+
 export function startQueueBoss(
   sql: SQL,
   options: StartQueueBossOptions = {},
 ): Promise<PgBoss> {
-  const { registerQueues = true, ...bossOptions } = options;
+  const {
+    registerQueues = true,
+    startupTimeoutMs = DEFAULT_QUEUE_BOSS_STARTUP_TIMEOUT_MS,
+    ...bossOptions
+  } = options;
+  if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs <= 0) {
+    throw new Error(
+      `Queue bootstrap timeout must be a positive integer, received ${startupTimeoutMs}`,
+    );
+  }
   const schemaName = bossOptions.schema ?? 'pgboss';
-  return runSerializedInit(sql, schemaName, async () => {
-    const lockConnection = await sql.reserve();
-    try {
-      await lockConnection`SELECT pg_advisory_lock(hashtextextended(${`iserve:pgboss:bootstrap:${schemaName}`}, 0))`;
-      const boss = createQueueBoss(sql, bossOptions);
-      try {
-        await boss.start();
-        if (registerQueues) {
-          await ensureConversationQueues(boss);
-        }
-        return boss;
-      } catch (error) {
-        await boss
-          .stop({ graceful: false, close: false })
-          .catch(() => undefined);
-        throw error;
-      }
-    } finally {
-      await lockConnection`SELECT pg_advisory_unlock(hashtextextended(${`iserve:pgboss:bootstrap:${schemaName}`}, 0))`.catch(
-        () => undefined,
-      );
-      await lockConnection.release();
-    }
-  });
+  return runSerializedInit(sql, schemaName, () =>
+    withQueueBossStartupTimeout(
+      bootstrapQueueBoss(sql, schemaName, bossOptions, registerQueues),
+      startupTimeoutMs,
+    ),
+  );
 }
 
 const DUPLICATE_QUEUE_SQLSTATES: Record<string, true> = {
@@ -265,7 +330,9 @@ let lazyDispatchBossPromise: Promise<PgBoss> | null = null;
 
 async function getStartedDispatchBoss(): Promise<PgBoss> {
   if (!lazyDispatchBossPromise) {
-    lazyDispatchBossPromise = startQueueBoss(getAuthSql()).catch((error) => {
+    lazyDispatchBossPromise = startQueueBoss(getAuthSql(), {
+      startupTimeoutMs: getServerEnvironment().QUEUE_BOSS_STARTUP_TIMEOUT_MS,
+    }).catch((error) => {
       // One failed start must not poison the process: the next dispatch retries.
       lazyDispatchBossPromise = null;
       throw error;

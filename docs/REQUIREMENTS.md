@@ -29,7 +29,7 @@ flowchart TD
     U --> M[Learning material]
     S --> C[Conversation - optional]
     S --> A[Activity - optional]
-    S --> V[Vocab Focus - optional]
+    S --> V[Language Boost - optional]
     C --> T[Practice session / attempt]
     A --> T
     V --> T
@@ -77,7 +77,7 @@ Each row contains an implementation requirement and its minimum observable accep
 | FR-209 C | Support addition of units/scenarios via management features beyond the two initial implementations. | A Lecturer can add a new valid unit/scenario using existing activity types without a code change specific to that content. |
 | FR-210 P | Manage global Student dashboard banners. | Authorized Lecturer can create, edit, order, activate and delete up to five banners; the Student dashboard shows only active banners and hides the carousel when none are active. |
 
-### M03 — AI Conversation & Role-Play (S1 §4.3; S7 Q15–19)
+### M03 — Meet the Guest & Role-Play (S1 §4.3; S7 Q15–19)
 
 | ID / status | Requirement | Acceptance criterion |
 |---|---|---|
@@ -91,7 +91,7 @@ Each row contains an implementation requirement and its minimum observable accep
 
 Conversation uses natural full-duplex voice interaction, Student interruption of AI speech (barge-in), scenario-configurable initiator, a backend WebSocket proxy with a dedicated realtime gateway, and asynchronous post-session assessment (`INTERNAL` per [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) CON-01–04/12 and [ARCHITECTURE.md](ARCHITECTURE.md) SYS-11). Transcript visibility, transcript persistence, exact inactivity/maximum-duration limits, objective validation details and incomplete-session assessment policy remain `OPEN`.
 
-### M04 — AI Activity & Spoken Response Assessment (S1 §4.4; S7 Q20–22)
+### M04 — Catch the Point & Spoken Response Assessment (S1 §4.4; S7 Q20–22)
 
 | ID / status | Requirement | Acceptance criterion |
 |---|---|---|
@@ -103,7 +103,7 @@ Conversation uses natural full-duplex voice interaction, Student interruption of
 
 Replay and re-recording policies, answer time limits and incomplete-attempt behavior require researcher confirmation. Technical failures are distinct from academic attempts and must not silently consume academic retries.
 
-### M05 — Vocab Focus & Pronunciation Practice (S1 §4.5; S7 Q23–24)
+### M05 — Language Boost & Pronunciation Practice (S1 §4.5; S7 Q23–24)
 
 | ID / status | Requirement | Acceptance criterion |
 |---|---|---|
@@ -111,10 +111,12 @@ Replay and re-recording policies, answer time limits and incomplete-attempt beha
 | FR-502 C | Capture Student reading audio and assess pronunciation against the reference text. | Valid audio is assessed against the selected reference; result and feedback are displayed for the item. |
 | FR-503 C | Check approved minimum standard and allow re-reading when below it. | Below-threshold reading follows the approved retry rule; meeting threshold follows the approved progression rule. |
 | FR-504 C+I | Support configured item count and retry rules; Lecturer can manage permitted training parameters while scoring formula remains system-configured. | Valid authorized parameter changes affect new sessions; unapproved scoring formula changes are not possible through the Lecturer UI. |
-| FR-505 C | Calculate Vocab Focus score according to the approved rule. | Session score matches the approved aggregation for the recorded item outcomes and retries. |
+| FR-505 C | Calculate Language Boost score according to the approved rule. | Session score matches the approved aggregation for the recorded item outcomes and retries. |
 | FR-506 C | Permit repeat sessions with content variation when the pool allows. | Repeated sessions select from valid reference texts and allow variation when sufficient content exists. |
 
 Item count, assessment aspects, minimum score, retry limit, exhaustion behavior and aggregation are not invented by developers. Final validation of FR-503–505 is blocked until approved rules are available.
+
+> Activity display names follow `ADR-071`: **Meet the Guest**, **Catch the Point** and **Language Boost**. Technical identifiers (`conversation`, `activity`, `vocab_focus`), routes, slugs and stored enum values are unchanged; those identifiers remain the authoritative contract.
 
 ### M06 — Learning Results & Research Monitoring (S1 §4.6; S7 Q7, Q26–30)
 
@@ -138,7 +140,7 @@ Item count, assessment aspects, minimum score, retry limit, exhaustion behavior 
 | BR-002 C+I | Scoring follows researcher-approved criteria, aspects, weights and rules; rubrics are system configuration rather than a complex rubric builder. Validate with approved examples. |
 | BR-003 C | Conversation and Activity final assessment occur after session completion; Vocab evaluates readings and computes a separate session score. Verify timing and score independence. |
 | BR-004 I | Completed historical results retain their assessment context; updates affect new attempts rather than silently rewriting old results. Verify after content/rubric change. |
-| BR-005 I | The backend validates provider assessment evidence and judgments against the applicable approved rubric and output constraints. Deterministic score calculations, weighting, aggregation, classification and threshold rules are computed by application logic according to researcher-approved formulas; provider outputs and client-supplied scores are not accepted as authoritative final academic results. Verify that invalid provider output cannot produce a valid final score, approved formulas produce deterministic results, Conversation `NE` withholds overall score and CEFR estimate when required evidence is insufficient, Vocab Focus Gemini feedback cannot alter calculated scores, and results remain independent across activities. |
+| BR-005 I | The backend validates provider assessment evidence and judgments against the applicable approved rubric and output constraints. Deterministic score calculations, weighting, aggregation, classification and threshold rules are computed by application logic according to researcher-approved formulas; provider outputs and client-supplied scores are not accepted as authoritative final academic results. Verify that invalid provider output cannot produce a valid final score, approved formulas produce deterministic results, Conversation `NE` withholds overall score and CEFR estimate when required evidence is insufficient, Language Boost Gemini feedback cannot alter calculated scores, and results remain independent across activities. |
 | BR-006 C+I | No permanent voice recordings; transcript persistence requires approval. Verify raw audio is excluded from permanent results, logs and backups. |
 
 ## 5. Non-Functional Requirements

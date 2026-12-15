@@ -29,6 +29,10 @@ fail() {
 [[ "$(stat -c '%a' "$ENV_FILE")" == "600" ]] || fail 'staging .env must have mode 600'
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' iserve-staging-db 2>/dev/null)" == "$PROJECT" ]] || fail 'database container is not from the staging Compose project'
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' iserve-staging-db 2>/dev/null)" == 'db' ]] || fail 'staging database container identity is invalid'
+# A hard kill or lost SSH session can leave an old wrapper copy in /tmp. The
+# wrapper removes its own file on normal exit, so a copy older than a day is
+# stale. Only files matching this reset's prefix are touched.
+find /tmp -maxdepth 1 -type f -name 'iserve-db-reset-staging-*.sh' -mtime +0 -delete 2>/dev/null || true
 compose up -d --wait db
 # The application services depend on a healthy Garage. Resolve its image before
 # the destructive step so a missing image cannot strand a wiped database.
@@ -43,7 +47,7 @@ compose run --rm --no-deps app bun -e '
     console.error("Staging reset refused: app database target is not db:5432/iserve_staging");
     process.exit(1);
   }
-  for (const file of ["scripts/database/reset.ts", "scripts/database/seed.ts", "scripts/database/seed-accounts.ts"]) {
+  for (const file of ["scripts/database/reset.ts", "scripts/database/seed.ts", "scripts/database/seed-accounts.ts", "scripts/storage/purge-staging-bucket.ts"]) {
     if (!Bun.file(file).size) {
       console.error(`Staging reset requires ${file} in the deployed app image`);
       process.exit(1);
@@ -111,6 +115,24 @@ if [[ -n "$backup_file" ]]; then
   unset backup_passphrase
   printf 'Encrypted and readable database dump: %s\n' "$backup_file"
 fi
+
+# A reset orphans every temporary evidence file and stored asset because the
+# rows that referenced them are deleted. Purge both before reseeding so the
+# fresh demo cannot inherit objects from the previous dataset. Encrypted
+# backups are never deleted here: the BACKUP_DIR guard above requires an
+# operator to archive them outside the VPS before creating another one.
+compose run --rm --no-deps app sh -c '
+  dir="${TEMPORARY_EVIDENCE_DIR:-}"
+  case "$dir" in
+    /var/lib/iserve/*) ;;
+    *) echo "Staging reset refused: unexpected evidence dir: $dir" >&2; exit 1 ;;
+  esac
+  if [ -d "$dir" ]; then
+    find "$dir" -mindepth 1 -delete
+  fi
+'
+compose run --rm --no-deps -e ISERVE_STAGING_STORAGE_PURGE=1 \
+  app bun scripts/storage/purge-staging-bucket.ts
 
 compose run --rm --no-deps app bun scripts/database/reset.ts --staging
 compose run --rm --no-deps app bun scripts/database/seed.ts --confirm

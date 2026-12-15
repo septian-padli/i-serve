@@ -29,6 +29,12 @@ const serverEnv = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || 'e2e',
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'i-serve e2e',
   EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || 'noreply@example.test',
+  /**
+   * The E2E server runs with NODE_ENV=production but only exercises synthetic
+   * fixtures. Opt into mock AI explicitly here so A01's production guard does
+   * not stop startup; no real participant data is processed by these runs.
+   */
+  AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
 };
 
 /**

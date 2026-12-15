@@ -195,18 +195,18 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       value: unitSessions.filter((s) => s.finalScore !== null).length,
     },
     {
-      label: 'AI Conversation',
+      label: 'Meet the Guest',
       value: unitSessions.filter((s) => s.activityType === 'conversation')
         .length,
       tone: 'primary',
     },
     {
-      label: 'AI Activity',
+      label: 'Catch the Point',
       value: unitSessions.filter((s) => s.activityType === 'activity').length,
       tone: 'secondary',
     },
     {
-      label: 'Vocab Focus',
+      label: 'Language Boost',
       value: unitSessions.filter((s) => s.activityType === 'vocab_focus')
         .length,
       tone: 'muted',

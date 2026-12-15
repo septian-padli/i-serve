@@ -281,17 +281,17 @@ export function ScenarioDetail({
       value: scenarioSessions.filter((s) => s.finalScore !== null).length,
     },
     {
-      label: 'AI Conversation',
+      label: 'Meet the Guest',
       value: scenarioSessions.filter((s) => s.activityType === 'conversation')
         .length,
     },
     {
-      label: 'AI Activity',
+      label: 'Catch the Point',
       value: scenarioSessions.filter((s) => s.activityType === 'activity')
         .length,
     },
     {
-      label: 'Vocab Focus',
+      label: 'Language Boost',
       value: scenarioSessions.filter((s) => s.activityType === 'vocab_focus')
         .length,
     },

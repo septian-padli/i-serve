@@ -394,7 +394,7 @@ export async function processAssessVocabJob(
         status: finalScore !== null ? 'completed' : 'withheld',
         finalScore,
       },
-      'Vocab Focus assessment committed',
+      'Language Boost assessment committed',
     );
   }
 

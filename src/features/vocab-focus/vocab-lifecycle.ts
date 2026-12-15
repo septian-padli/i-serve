@@ -277,7 +277,7 @@ export async function loadVocabSessionDetail(
       failure: {
         status: 409,
         code: 'INVALID_TRANSITION',
-        detail: 'Session is not a Vocab Focus session',
+        detail: 'Session is not a Language Boost session',
       },
     };
   }
@@ -424,7 +424,7 @@ export async function createVocabSession(
       failure: {
         status: 422,
         code: 'VALIDATION_FAILED',
-        detail: 'Invalid Vocab Focus session creation request',
+        detail: 'Invalid Language Boost session creation request',
       },
     };
   }
@@ -598,7 +598,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'CONTENT_NOT_AVAILABLE',
-            detail: 'Vocab Focus is not published or enabled',
+            detail: 'Language Boost is not published or enabled',
           },
         };
       }
@@ -640,7 +640,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'Vocab Focus configuration is not sealed with AI bundle',
+            detail: 'Language Boost configuration is not sealed with AI bundle',
           },
         };
       }
@@ -724,7 +724,7 @@ export async function createVocabSession(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Approved Vocab Focus item_count is required before non-synthetic session creation',
+              'Approved Language Boost item_count is required before non-synthetic session creation',
           },
         };
       }
@@ -735,7 +735,8 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'Vocab Focus requires at least one eligible reference text',
+            detail:
+              'Language Boost requires at least one eligible reference text',
           },
         };
       }
@@ -761,7 +762,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: `Vocab Focus requires at least ${targetItemCount} distinct eligible reference items`,
+            detail: `Language Boost requires at least ${targetItemCount} distinct eligible reference items`,
           },
         };
       }
@@ -873,7 +874,7 @@ export async function authorizeReferenceAudioPlayback(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Reference audio playback is valid only for Vocab Focus',
+            detail: 'Reference audio playback is valid only for Language Boost',
           },
         };
       }
@@ -1167,7 +1168,7 @@ export async function submitVocabAttempt(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Vocab attempt submission is valid only for Vocab Focus',
+            detail: 'Vocab attempt submission is valid only for Language Boost',
           },
         };
       }
@@ -1296,7 +1297,7 @@ export async function submitVocabAttempt(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+              'Language Boost requires configured minimumScore and maxAcademicAttempts before assessment',
           },
         };
       }
@@ -1824,7 +1825,7 @@ export async function finishVocabSession(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Session is not a Vocab Focus session',
+            detail: 'Session is not a Language Boost session',
           },
         };
       }
@@ -1907,7 +1908,7 @@ export async function finishVocabSession(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail:
-              'All Vocab Focus items must reach a resolved state before finishing',
+              'All Language Boost items must reach a resolved state before finishing',
           },
         };
       }

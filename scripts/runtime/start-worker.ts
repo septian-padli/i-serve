@@ -1,5 +1,4 @@
-import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
-import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { getAiAdapters } from '../../src/infrastructure/ai/runtime';
 import {
   closeAuthDatabase,
   getAuthDb,
@@ -14,19 +13,22 @@ import { createConversationWorker } from '../../src/worker';
 const logger = getLogger().child({ component: 'runtime-worker' });
 
 async function main() {
-  getServerEnvironment();
+  const environment = getServerEnvironment();
 
   const db = getAuthDb();
   // The worker owns queue registration; startQueueBoss registers them behind
   // the database advisory lock, and createConversationWorker re-verifies.
-  const boss = await startQueueBoss(getAuthSql());
+  const boss = await startQueueBoss(getAuthSql(), {
+    startupTimeoutMs: environment.QUEUE_BOSS_STARTUP_TIMEOUT_MS,
+  });
 
+  const adapters = getAiAdapters();
   const worker = createConversationWorker({
     db,
     boss,
     evidenceStore: getSharedEvidenceStore(),
-    speechAdapter: new MockAzureSpeechAdapter(),
-    evaluatorAdapter: new MockGeminiEvaluatorAdapter(),
+    speechAdapter: adapters.speech,
+    evaluatorAdapter: adapters.evaluator,
     orphanSweepIntervalMs: 60_000,
   });
 

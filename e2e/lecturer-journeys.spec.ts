@@ -140,11 +140,13 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ),
     );
 
-    const activitySwitch = page.getByRole('switch', { name: 'AI Activity' });
+    const activitySwitch = page.getByRole('switch', {
+      name: 'Catch the Point',
+    });
     await expect(activitySwitch).toBeDisabled();
     await expect(activitySwitch).not.toBeChecked();
 
-    await page.getByRole('tab', { name: /AI Activity/ }).click();
+    await page.getByRole('tab', { name: /Catch the Point/ }).click();
     for (let index = 1; index <= 5; index += 1) {
       await page
         .locator('#act-new-question')
@@ -194,7 +196,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await actPublish.click();
     await expect(actPublish).toBeHidden();
 
-    await page.getByRole('tab', { name: /Vocab Focus/ }).click();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
     await page.locator('#vocab-new-text').fill('complimentary appetizer');
     await page.getByRole('button', { name: 'Add to vocabulary pool' }).click();
     const vocabPublish = page
@@ -213,7 +215,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await vocabPublish.click();
     await expect(vocabPublish).toBeHidden();
 
-    await page.getByRole('tab', { name: /AI Conversation/ }).click();
+    await page.getByRole('tab', { name: /Meet the Guest/ }).click();
     await page
       .getByRole('textbox', { name: 'Virtual Guest label' })
       .fill('Virtual Guest (QA)');
@@ -244,13 +246,13 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(activitySwitch).toBeEnabled();
     await activitySwitch.click();
     await expect(activitySwitch).toBeChecked();
-    await page.getByRole('switch', { name: 'Vocab Focus' }).click();
+    await page.getByRole('switch', { name: 'Language Boost' }).click();
     await expect(
-      page.getByRole('switch', { name: 'Vocab Focus' }),
+      page.getByRole('switch', { name: 'Language Boost' }),
     ).toBeChecked();
-    await page.getByRole('switch', { name: 'AI Conversation' }).click();
+    await page.getByRole('switch', { name: 'Meet the Guest' }).click();
     await expect(
-      page.getByRole('switch', { name: 'AI Conversation' }),
+      page.getByRole('switch', { name: 'Meet the Guest' }),
     ).toBeChecked();
     await expect(
       page.getByText('Ready to publish', { exact: true }).first(),

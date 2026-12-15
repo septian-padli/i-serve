@@ -15,7 +15,7 @@ function parsePositiveInt(raw: string): number | null {
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
-/** Recover Vocab Focus attempt outcome by scoped Idempotency-Key (`lookupVocabAttempt`). */
+/** Recover Language Boost attempt outcome by scoped Idempotency-Key (`lookupVocabAttempt`). */
 export async function GET(
   request: Request,
   context: { params: Promise<{ sessionSlug: string; position: string }> },

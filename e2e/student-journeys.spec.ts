@@ -101,7 +101,7 @@ test.describe('Student practice journeys', () => {
     );
     await page.goto(`/app/history/${slug}`);
     await expect(
-      page.getByRole('heading', { name: 'AI Activity question slots' }),
+      page.getByRole('heading', { name: 'Catch the Point question slots' }),
     ).toBeVisible();
     await expect(
       page.getByText('Question text is not displayed for this attempt', {
@@ -141,18 +141,18 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/history');
     await expect(
       page.getByText(
-        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        'Meet the Guest, Catch the Point, and Language Boost remain independent. No combined score is computed.',
         { exact: true },
       ),
     ).toBeVisible();
   });
 
-  test('Vocab Focus exposes the honest academic-policy block without inventing a score', async ({
+  test('Language Boost exposes the honest academic-policy block without inventing a score', async ({
     page,
   }) => {
     await ensureStudent(page);
     await page.goto('/app/learning/menu-talk/menu-explanation/vocab-focus');
-    await page.getByRole('button', { name: 'Start Vocab Focus' }).click();
+    await page.getByRole('button', { name: 'Start Language Boost' }).click();
     await expect(
       page.getByText('Item 1 of 3', { exact: true }).first(),
     ).toBeVisible();
@@ -161,12 +161,12 @@ test.describe('Student practice journeys', () => {
       .click();
     await expect(
       page.getByText(
-        'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+        'Language Boost requires configured minimumScore and maxAcademicAttempts before assessment',
         { exact: true },
       ),
     ).toBeVisible();
     await expect(
-      page.getByText('Finish Vocab Focus', { exact: true }),
+      page.getByText('Finish Language Boost', { exact: true }),
     ).toHaveCount(0);
   });
 

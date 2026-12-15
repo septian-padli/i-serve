@@ -9,7 +9,7 @@ import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
 const EN_HERO = 'Go beyond the menu.';
 const ID_HERO = 'Melampaui sekadar menu.';
 const ID_ACTIVITIES = 'Dengarkan. Jawab. Dipahami.';
-const ACTIVITY_NAMES = ['AI Conversation', 'AI Activity', 'Vocab Focus'];
+const ACTIVITY_NAMES = ['Meet the Guest', 'Catch the Point', 'Language Boost'];
 const EN_START = 'Your journey starts here.';
 const EN_STEPS = [
   'Get connected.',

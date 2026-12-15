@@ -1,3 +1,4 @@
+import { getAiAdapters } from '../runtime';
 import type {
   SpeechAssessmentAdapter,
   SpeechAssessmentCallResult,
@@ -178,14 +179,19 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
   }
 }
 
-let sharedSpeechAdapter: SpeechAssessmentAdapter = new MockAzureSpeechAdapter();
+let sharedSpeechAdapterOverride: SpeechAssessmentAdapter | null = null;
 
+/**
+ * Shared speech adapter for flows that do not receive one explicitly. It comes
+ * from the process-wide AI runtime, so `AI_SPEECH_MODE` applies consistently to
+ * the app, worker and realtime processes.
+ */
 export function getSharedSpeechAssessmentAdapter(): SpeechAssessmentAdapter {
-  return sharedSpeechAdapter;
+  return sharedSpeechAdapterOverride ?? getAiAdapters().speech;
 }
 
 export function setSharedSpeechAssessmentAdapterForTest(
   adapter: SpeechAssessmentAdapter | null,
 ): void {
-  sharedSpeechAdapter = adapter ?? new MockAzureSpeechAdapter();
+  sharedSpeechAdapterOverride = adapter;
 }

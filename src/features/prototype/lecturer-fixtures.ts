@@ -166,7 +166,7 @@ export function createInitialLecturerScenarioConfigs(): Readonly<
         },
       ]),
       notes: materialDoc(
-        'Lecturer notes: published Menu Talk scenario enabling Vocab Focus.',
+        'Lecturer notes: published Menu Talk scenario enabling Language Boost.',
       ),
       conversation: {
         initiator: 'ai',

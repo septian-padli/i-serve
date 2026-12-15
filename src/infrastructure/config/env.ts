@@ -31,6 +31,13 @@ const serverEnvironmentSchema = z.object({
       ['http:', 'https:'].includes(new URL(value).protocol)
     );
   }, 'BETTER_AUTH_URL must use HTTP or HTTPS'),
+  /**
+   * Forwarded client address used for auth rate limiting. Empty ignores every
+   * forwarded header and keeps the coarse shared limiter. `cf-connecting-ip`
+   * is only safe when the application port is reachable exclusively through
+   * the Cloudflare -> Caddy ingress; the value is validated as an IP address.
+   */
+  TRUSTED_CLIENT_IP_HEADER: z.enum(['', 'cf-connecting-ip']).default(''),
   ...smtpEnvironmentSchema.shape,
   /**
    * Google OAuth is optional. Both values absent keeps email/password
@@ -52,10 +59,57 @@ const serverEnvironmentSchema = z.object({
    * application claims a real object store.
    */
   ISERVE_REQUIRED_CAPABILITIES: z.string().trim().default(''),
+  /**
+   * Hard budget for pg-boss schema bootstrap and queue registration. A hung
+   * migration or advisory-lock wait must terminate startup instead of serving
+   * traffic without a usable queue.
+   */
+  QUEUE_BOSS_STARTUP_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(300_000)
+    .default(15_000),
+  /**
+   * AI provider selection. `mock` is the deterministic synthetic implementation
+   * used by tests, CI and the staging demo; `real` requires the matching
+   * provider credentials and model IDs. Per-capability overrides
+   * (`AI_<CAPABILITY>_MODE`) fall back to `AI_PROVIDER_MODE`.
+   */
+  AI_PROVIDER_MODE: z.enum(['mock', 'real']).default('mock'),
+  AI_LIVE_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
+  AI_EVALUATOR_MODE: z
+    .union([z.enum(['mock', 'real']), z.literal('')])
+    .default(''),
+  AI_SPEECH_MODE: z
+    .union([z.enum(['mock', 'real']), z.literal('')])
+    .default(''),
+  AI_TTS_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
+  /**
+   * Refuses synthetic AI in production unless this is set explicitly. Only the
+   * public staging demo may opt in; a deployment that processes real
+   * participant data must keep it unset so mock results can never be recorded
+   * as participant performance.
+   */
+  AI_ALLOW_SYNTHETIC_IN_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  GEMINI_API_KEY: z.string().trim().default(''),
+  GEMINI_LIVE_MODEL: z.string().trim().default(''),
+  GEMINI_EVALUATOR_MODEL: z.string().trim().default(''),
+  GEMINI_TTS_MODEL: z.string().trim().default(''),
+  AZURE_SPEECH_KEY: z.string().trim().default(''),
+  AZURE_SPEECH_REGION: z.string().trim().default(''),
+  AZURE_SPEECH_ENDPOINT: z.union([z.url(), z.literal('')]).default(''),
+  AZURE_SPEECH_LOCALE: z.string().trim().default('en-US'),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
-export function getServerEnvironment(): ServerEnvironment {
-  const result = serverEnvironmentSchema.safeParse(process.env);
+/** Parses a complete server environment; used by tests with an isolated map. */
+export function parseServerEnvironment(
+  source: NodeJS.ProcessEnv = process.env,
+): ServerEnvironment {
+  const result = serverEnvironmentSchema.safeParse(source);
   if (!result.success) {
     const keys = [
       ...new Set(result.error.issues.map((issue) => issue.path[0])),
@@ -63,6 +117,9 @@ export function getServerEnvironment(): ServerEnvironment {
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
+export function getServerEnvironment(): ServerEnvironment {
+  return parseServerEnvironment();
 }
 
 export interface GoogleOAuthConfig {

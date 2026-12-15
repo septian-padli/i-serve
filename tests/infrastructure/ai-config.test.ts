@@ -1,0 +1,172 @@
+import { describe, expect, test } from 'bun:test';
+import { parseServerEnvironment } from '../../src/infrastructure/config/env';
+import {
+  AiConfigurationError,
+  resolveAiProviderConfig,
+} from '../../src/infrastructure/ai/config';
+import { resolveAiAdapters } from '../../src/infrastructure/ai/runtime';
+import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
+import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { MockTtsGenerator } from '../../src/infrastructure/ai/tts/mock-tts-generator';
+
+const BASE_ENV = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgresql://iserve:secret@127.0.0.1:5434/iserve',
+  BETTER_AUTH_SECRET: 'a'.repeat(32),
+  BETTER_AUTH_URL: 'http://localhost:3000',
+} satisfies NodeJS.ProcessEnv;
+
+const REAL_CREDENTIALS = {
+  GEMINI_API_KEY: 'gemini-test-key',
+  GEMINI_LIVE_MODEL: 'gemini-live-test',
+  GEMINI_EVALUATOR_MODEL: 'gemini-evaluator-test',
+  GEMINI_TTS_MODEL: 'gemini-tts-test',
+  AZURE_SPEECH_KEY: 'azure-test-key',
+  AZURE_SPEECH_REGION: 'southeastasia',
+} satisfies Record<string, string>;
+
+function environment(overrides: Record<string, string>) {
+  return parseServerEnvironment({ ...BASE_ENV, ...overrides });
+}
+
+describe('resolveAiProviderConfig', () => {
+  test('defaults every capability to the deterministic mock', () => {
+    const config = resolveAiProviderConfig(environment({}), 'test');
+    expect(config.live).toEqual({
+      mode: 'mock',
+      apiKey: null,
+      model: '',
+    });
+    expect(config.evaluator.mode).toBe('mock');
+    expect(config.speech.mode).toBe('mock');
+    expect(config.speech.locale).toBe('en-US');
+    expect(config.tts.mode).toBe('mock');
+  });
+
+  test('resolves complete real credentials without exposing them in errors', () => {
+    const config = resolveAiProviderConfig(
+      environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),
+      'test',
+    );
+    expect(config.live).toEqual({
+      mode: 'real',
+      apiKey: REAL_CREDENTIALS.GEMINI_API_KEY,
+      model: REAL_CREDENTIALS.GEMINI_LIVE_MODEL,
+    });
+    expect(config.speech).toEqual({
+      mode: 'real',
+      key: REAL_CREDENTIALS.AZURE_SPEECH_KEY,
+      region: REAL_CREDENTIALS.AZURE_SPEECH_REGION,
+      endpoint: null,
+      locale: 'en-US',
+    });
+  });
+
+  test('supports a per-capability real override over a mock default', () => {
+    const config = resolveAiProviderConfig(
+      environment({
+        AI_PROVIDER_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'real',
+        GEMINI_API_KEY: REAL_CREDENTIALS.GEMINI_API_KEY,
+        GEMINI_EVALUATOR_MODEL: REAL_CREDENTIALS.GEMINI_EVALUATOR_MODEL,
+      }),
+      'test',
+    );
+    expect(config.evaluator.mode).toBe('real');
+    expect(config.live.mode).toBe('mock');
+    expect(config.speech.mode).toBe('mock');
+    expect(config.tts.mode).toBe('mock');
+  });
+
+  test('fails closed when a real capability lacks its API key', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({ AI_PROVIDER_MODE: 'real' }),
+        'test',
+      ),
+    ).toThrow(/GEMINI_API_KEY is required for real live mode/);
+  });
+
+  test('fails closed when a real capability lacks its model ID', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          AI_PROVIDER_MODE: 'mock',
+          AI_LIVE_MODE: 'real',
+          GEMINI_API_KEY: REAL_CREDENTIALS.GEMINI_API_KEY,
+        }),
+        'test',
+      ),
+    ).toThrow(/GEMINI_LIVE_MODEL is required for real live mode/);
+  });
+
+  test('fails closed on an incomplete Azure speech configuration', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          AI_PROVIDER_MODE: 'mock',
+          AI_SPEECH_MODE: 'real',
+          AZURE_SPEECH_KEY: 'azure-test-key',
+        }),
+        'test',
+      ),
+    ).toThrow(/AZURE_SPEECH_REGION is required for real speech mode/);
+  });
+
+  test('rejects synthetic providers in production without the explicit opt-in', () => {
+    expect(() =>
+      resolveAiProviderConfig(environment({}), 'production'),
+    ).toThrow(/Synthetic AI is refused in production for live/);
+  });
+
+  test('accepts synthetic providers in production only with the opt-in', () => {
+    const config = resolveAiProviderConfig(
+      environment({ AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true' }),
+      'production',
+    );
+    expect(config.live.mode).toBe('mock');
+  });
+
+  test('accepts a fully real production configuration', () => {
+    const config = resolveAiProviderConfig(
+      environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),
+      'production',
+    );
+    expect(config.speech.mode).toBe('real');
+  });
+
+  test('rejects an unknown provider mode at parse time', () => {
+    expect(() =>
+      parseServerEnvironment({ ...BASE_ENV, AI_PROVIDER_MODE: 'automatic' }),
+    ).toThrow(/Invalid server configuration/);
+  });
+
+  test('rejects an invalid Azure endpoint URL', () => {
+    expect(() =>
+      parseServerEnvironment({
+        ...BASE_ENV,
+        AZURE_SPEECH_ENDPOINT: 'not a url',
+      }),
+    ).toThrow(/Invalid server configuration/);
+  });
+});
+
+describe('resolveAiAdapters', () => {
+  test('builds only mock adapters for the mock matrix', () => {
+    const adapters = resolveAiAdapters(environment({}), 'test');
+    expect(adapters.live).toBeInstanceOf(MockLiveAdapter);
+    expect(adapters.evaluator).toBeInstanceOf(MockGeminiEvaluatorAdapter);
+    expect(adapters.speech).toBeInstanceOf(MockAzureSpeechAdapter);
+    expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
+  });
+
+  test('never falls back to a mock when a real adapter is selected', () => {
+    expect(() =>
+      resolveAiAdapters(
+        environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),
+        'test',
+      ),
+    ).toThrow(AiConfigurationError);
+  });
+});
