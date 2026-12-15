@@ -78,11 +78,14 @@
   variables, masking the gap. The test now sets all S3 fields to synthetic
   values and includes them in its environment save/restore list. SMTP was not
   the cause; the job-level relay remains.
+- Ninth Quality run (`49533840459`) passed every step, including the new health
+  and garage suites, the production build and the full Playwright suite. This is
+  the authoritative green run for the completed CI extension.
 
 ## Remaining gates
 
-- The latest Quality workflow run on the pull request is the authoritative test
-  result for the A13 extension.
+- Review and merge into `dev` remain with the team; no local typecheck/build was
+  attempted for this CI-only follow-up.
 - Review and merge into `dev` remain with the team.
 - A13 final closure still waits for the implementation deliverables listed in
   issue #37; this change only completes its incremental CI invocation scope.
