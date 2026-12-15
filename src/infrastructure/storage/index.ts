@@ -21,3 +21,8 @@ export function getAssetStorage(): AssetStoragePort {
 export function resetAssetStorageForTests(): void {
   defaultStorage = null;
 }
+export function setAssetStorageForTests(
+  storage: AssetStoragePort | null,
+): void {
+  defaultStorage = storage;
+}

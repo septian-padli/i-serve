@@ -28,6 +28,7 @@ import {
 import { createConversationSessionFixture } from './helpers/conversation-fixture';
 import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 import { loadQuestionPool } from '../../src/features/learning-content/question-eligibility';
+import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 import { selectCategorizedQuestionPackage } from '../../src/features/activity/question-selection';
 
 const BASE_URL = 'http://localhost:3000';
@@ -1003,6 +1004,27 @@ describe('B04 Catch the Point categorized flow', () => {
          AND v.sealed_at IS NULL
        LIMIT 1
     `) as Array<{ id: string }>;
+    const extraQuestionText = '[SYNTHETIC] Question: additional case study';
+    const extraAssetId = Bun.randomUUIDv7();
+    await sql`
+      INSERT INTO app.learning_assets (
+        id, object_key, kind, content_type, byte_size, sha256, state,
+        verified_at, source_digest, ai_configuration_version_id,
+        generation_metadata, created_by, reviewed_by, reviewed_at
+      )
+      SELECT
+        ${extraAssetId},
+        ${`synthetic/questions/extra-${crypto.randomUUID()}.wav`},
+        kind, content_type, byte_size, sha256, 'ready',
+        now(), ${computeTtsSourceDigest({
+          text: extraQuestionText,
+          kind: 'activity_question_audio',
+        })},
+        ai_configuration_version_id, generation_metadata, created_by,
+        ${lecturerProfileId}, now()
+      FROM app.learning_assets
+      WHERE id = ${caseStudy.audio_asset_id}
+    `;
     await sql`
       INSERT INTO app.activity_questions (
         configuration_version_id, position, question_text, question_type,
@@ -1011,10 +1033,10 @@ describe('B04 Catch the Point categorized flow', () => {
       VALUES (
         ${draftVersion.id},
         ${caseStudy.position + 10},
-        '[SYNTHETIC] Question: additional case study',
+        ${extraQuestionText},
         'case_study',
         ${`ACT-EXTRA-${crypto.randomUUID()}`},
-        ${caseStudy.audio_asset_id},
+        ${extraAssetId},
         true
       )
     `;
@@ -1231,6 +1253,106 @@ describe('B04 Catch the Point categorized flow', () => {
     expect(problemSchema.parse(await overLimit.json()).code).toBe(
       'RETRY_NOT_ALLOWED',
     );
+  });
+  test('distinguishes metadata-identical audio payloads by content digest and keeps historical answers readable', async () => {
+    const fixture = await categoryFixture(2, { maxAnswerSubmissions: 2 });
+    await completeConversation(fixture);
+    const { response } = await createSession(
+      fixture.unitSlug,
+      fixture.scenarioSlug,
+    );
+    const created = activitySessionSchema.parse(await response.json());
+    const slug = created.summary.status.sessionSlug;
+    let etag = response.headers.get('etag')!;
+    const audioKey = `audio-digest-${crypto.randomUUID()}`;
+    const firstBytes = makeWav(400);
+    const alternateBytes = firstBytes.slice();
+    alternateBytes[44] = (alternateBytes[44] ?? 0) ^ 0x7f;
+
+    const first = await submitAudio(slug, 2, etag, student1Cookie, 400, {
+      idempotencyKey: audioKey,
+      bytes: firstBytes,
+    });
+    expect(first.status).toBe(201);
+    const firstBody = answerSubmissionSchema.parse(await first.json());
+    etag = first.headers.get('etag')!;
+    const dbo = (await sql`
+      SELECT a.audio_sha256, a.duration_ms, r.byte_size, r.content_type
+        FROM app.activity_answers a
+        JOIN app.activity_session_questions q ON q.id = a.session_question_id
+        JOIN app.practice_sessions p ON p.id = q.session_id
+        LEFT JOIN app.temporary_evidence_refs r ON r.activity_answer_id = a.id
+       WHERE p.slug = ${slug} AND q.position = 2
+       ORDER BY a.submission_no DESC LIMIT 1
+    `) as Array<{
+      audio_sha256: string;
+      duration_ms: number;
+      byte_size: number;
+      content_type: string;
+    }>;
+    expect(dbo[0]?.audio_sha256).toMatch(/^[0-9a-f]{64}$/);
+
+    const replay = await submitAudio(slug, 2, etag, student1Cookie, 400, {
+      idempotencyKey: audioKey,
+      bytes: firstBytes,
+    });
+    expect(replay.status).toBe(201);
+    expect(answerSubmissionSchema.parse(await replay.json()).submissionNo).toBe(
+      firstBody.submissionNo,
+    );
+    const sameMetadataDifferentBytes = await submitAudio(
+      slug,
+      2,
+      etag,
+      student1Cookie,
+      400,
+      {
+        idempotencyKey: audioKey,
+        bytes: alternateBytes,
+      },
+    );
+    expect(sameMetadataDifferentBytes.status).toBe(409);
+    const conflictProblem = problemSchema.parse(
+      await sameMetadataDifferentBytes.json(),
+    );
+    expect(conflictProblem.code).toBe('IDEMPOTENCY_CONFLICT');
+    const [counts] = (await sql`
+      SELECT
+        (SELECT count(*)::int FROM app.activity_answers a
+          JOIN app.activity_session_questions q ON q.id = a.session_question_id
+          JOIN app.practice_sessions p ON p.id = q.session_id
+         WHERE p.slug = ${slug} AND q.position = 2) AS answers,
+        (SELECT count(*)::int FROM app.temporary_evidence_refs r
+          JOIN app.practice_sessions p ON p.id = r.session_id
+         WHERE p.slug = ${slug}) AS evidence
+    `) as Array<{ answers: number; evidence: number }>;
+    expect(counts).toEqual({ answers: 1, evidence: 1 });
+
+    // Historical rows without a digest remain readable and replay through the
+    // documented metadata compatibility path.
+    await sql`
+      UPDATE app.activity_answers a
+         SET audio_sha256 = NULL
+        FROM app.activity_session_questions q, app.practice_sessions p
+       WHERE q.id = a.session_question_id AND p.id = q.session_id
+         AND p.slug = ${slug} AND q.position = 2
+    `;
+    const detail = await sessionDetailRoute.GET(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}`, {
+        headers: { cookie: student1Cookie },
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(detail.status).toBe(200);
+    expect(
+      activitySessionSchema.parse(await detail.json()).summary.status
+        .sessionSlug,
+    ).toBe(slug);
+    const legacyReplay = await submitAudio(slug, 2, etag, student1Cookie, 400, {
+      idempotencyKey: audioKey,
+      bytes: firstBytes,
+    });
+    expect(legacyReplay.status).toBe(201);
   });
   test('serializes concurrent duplicate submissions under the same idempotency key', async () => {
     const fixture = await categoryFixture(2);

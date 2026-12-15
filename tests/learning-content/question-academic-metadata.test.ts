@@ -127,16 +127,18 @@ async function createPublishedCategorizedBank(
     'case_study',
   ] as const;
   for (const [index, questionType] of types.entries()) {
+    const questionText = `Published question ${index + 1}?`;
     const assetId = await createReadyAudioAsset(
       sql,
       lecturer.profileId,
       ai.aiConfigurationVersionId,
+      questionText,
     );
     await sql`
       INSERT INTO app.activity_questions
         (configuration_version_id, question_text, question_type, source_key,
          reference_answer, expected_points, position, audio_asset_id)
-      VALUES (${version.id}, ${`Published question ${index + 1}?`},
+      VALUES (${version.id}, ${questionText},
               ${questionType}, ${`U2-C1-0${index + 1}`}, 'Reference.',
               ${['point']}::jsonb, ${index + 1}, ${assetId})
     `;

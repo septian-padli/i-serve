@@ -7,6 +7,7 @@ import {
   QUESTION_CATEGORY_QUORUM,
   type QuestionType,
 } from '../../contracts/dto';
+import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
@@ -19,12 +20,14 @@ export interface QuestionPoolRow {
   id: string;
   questionKey: string;
   questionType: string | null;
+  questionText: string;
   position: number;
   eligible: boolean;
   audioAssetId: string | null;
   assetKind: string | null;
   assetState: string | null;
   assetReviewedAt: Date | null;
+  assetSourceDigest: string | null;
 }
 
 /**
@@ -63,12 +66,14 @@ export async function loadQuestionPool(
       id: activityQuestions.id,
       questionKey: activityQuestions.questionKey,
       questionType: activityQuestions.questionType,
+      questionText: activityQuestions.questionText,
       position: activityQuestions.position,
       eligible: activityQuestions.eligible,
       audioAssetId: activityQuestions.audioAssetId,
       assetKind: learningAssets.kind,
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
+      assetSourceDigest: learningAssets.sourceDigest,
     })
     .from(activityQuestions)
     .leftJoin(
@@ -80,13 +85,18 @@ export async function loadQuestionPool(
     );
 }
 
-/** Ready, reviewed question audio of the documented asset kind. */
+/** Ready, reviewed, source-matching question audio of the documented kind. */
 export function hasReviewedQuestionAudio(row: QuestionPoolRow): boolean {
   return (
     row.audioAssetId !== null &&
     row.assetKind === 'activity_question_audio' &&
     row.assetState === 'ready' &&
-    row.assetReviewedAt !== null
+    row.assetReviewedAt !== null &&
+    row.assetSourceDigest ===
+      computeTtsSourceDigest({
+        text: row.questionText,
+        kind: 'activity_question_audio',
+      })
   );
 }
 

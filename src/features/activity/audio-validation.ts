@@ -1,3 +1,9 @@
+import { createHash } from 'node:crypto';
+
+export function computeAudioSha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
 /**
  * Strict server-side validation for PCM WAV evidence. The browser records
  * through MediaRecorder and converts its output to PCM WAV before upload, so

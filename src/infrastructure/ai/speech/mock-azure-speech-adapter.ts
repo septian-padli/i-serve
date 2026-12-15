@@ -21,6 +21,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
   private readonly defaultPronunciationScore: number | undefined;
   private readonly modeQueue: MockAzureSpeechMode[] = [];
   private readonly scoreQueue: number[] = [];
+  private readonly e2eReferenceCalls = new Map<string, number>();
   readonly recordedCalls: Array<{
     sessionId: string;
     segmentNo: number;
@@ -51,10 +52,12 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       segmentNo: input.segmentNo,
       byteLength: input.pcmBytes.byteLength,
     });
-
-    const mode = this.modeQueue.shift() ?? this.defaultMode;
+    const e2eResponse = this.e2eFixtureResponse(input);
+    const mode =
+      e2eResponse?.mode ?? this.modeQueue.shift() ?? this.defaultMode;
     const queuedScore = this.scoreQueue.shift();
-    const overrideScore = queuedScore ?? this.defaultPronunciationScore;
+    const overrideScore =
+      e2eResponse?.score ?? queuedScore ?? this.defaultPronunciationScore;
     const assessmentMode = input.assessmentMode ?? 'unscripted';
     const durationMs = Math.max(
       1,
@@ -175,6 +178,37 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       actualModel: this.actualModel,
       usageMetrics: { audioDurationMs: durationMs, billed: true },
     };
+  }
+  /**
+   * E2E-only deterministic response script. Disabled unless the E2E server
+   * explicitly sets ISERVE_E2E_SPEECH_FIXTURES=true. Sequences are keyed by
+   * the synthetic reference text marker so item randomization cannot change
+   * which scenario is exercised. Never used for real provider verification.
+   */
+  private e2eFixtureResponse(
+    input: SpeechSegmentInput,
+  ): { mode: MockAzureSpeechMode; score?: number } | null {
+    if (process.env.ISERVE_E2E_SPEECH_FIXTURES !== 'true') return null;
+    const text = input.referenceText ?? '';
+    const callIndex = this.e2eReferenceCalls.get(text) ?? 0;
+    this.e2eReferenceCalls.set(text, callIndex + 1);
+    if (text.includes('[E2E-TECH]')) {
+      const sequence: Array<{ mode: MockAzureSpeechMode; score?: number }> = [
+        { mode: 'technical_failed' },
+        { mode: 'valid', score: 65 },
+        { mode: 'valid', score: 92 },
+      ];
+      return sequence[Math.min(callIndex, sequence.length - 1)] ?? null;
+    }
+    if (text.includes('[E2E-EXHAUST]')) {
+      const sequence: Array<{ mode: MockAzureSpeechMode; score?: number }> = [
+        { mode: 'valid', score: 65 },
+        { mode: 'valid', score: 70 },
+        { mode: 'valid', score: 92 },
+      ];
+      return sequence[Math.min(callIndex, sequence.length - 1)] ?? null;
+    }
+    return { mode: 'valid', score: 90 };
   }
 }
 

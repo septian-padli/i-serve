@@ -110,7 +110,7 @@ export const aiUsageRecords = appSchema.table(
     ),
     check(
       'ai_usage_records_provider_chk',
-      oneOf(table.provider, ['google', 'azure']),
+      oneOf(table.provider, ['google', 'azure', 'mock-tts']),
     ),
     check(
       'ai_usage_records_status_chk',
@@ -245,8 +245,54 @@ export const temporaryEvidenceRefs = appSchema.table(
   ],
 );
 
+/**
+ * Durable cleanup ledger for generated learning-audio objects. A row is written
+ * before the object upload so a crash or database rollback leaves a discoverable
+ * orphan candidate. Reconciliation is scoped to generated TTS object keys.
+ */
+export const audioOrphanObjects = appSchema.table(
+  'audio_orphan_objects',
+  {
+    id: uuidPk(),
+    objectKey: text('object_key').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    kind: text().notNull(),
+    state: text().notNull().default('pending'),
+    cleanupAttempts: integer('cleanup_attempts').notNull().default(0),
+    lastError: text('last_error'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'date' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('audio_orphan_objects_object_key_key').on(table.objectKey),
+    index('audio_orphan_objects_state_created_idx').on(
+      table.state,
+      table.createdAt,
+    ),
+    check('audio_orphan_objects_id_uuidv7_chk', isUuidV7(table.id)),
+    check('audio_orphan_objects_asset_uuidv7_chk', isUuidV7(table.assetId)),
+    check(
+      'audio_orphan_objects_kind_chk',
+      oneOf(table.kind, ['activity_question_audio', 'vocab_example_audio']),
+    ),
+    check(
+      'audio_orphan_objects_state_chk',
+      oneOf(table.state, ['pending', 'cleaned']),
+    ),
+    check(
+      'audio_orphan_objects_scope_chk',
+      sql`${table.objectKey} LIKE 'tts/questions/%' OR ${table.objectKey} LIKE 'tts/vocab/%'`,
+    ),
+    check(
+      'audio_orphan_objects_attempts_chk',
+      sql`${table.cleanupAttempts} >= 0`,
+    ),
+  ],
+);
 export type AiUsageRecord = typeof aiUsageRecords.$inferSelect;
 export type TemporaryEvidenceRef = typeof temporaryEvidenceRefs.$inferSelect;
+export type AudioOrphanObject = typeof audioOrphanObjects.$inferSelect;
 
 /** Single-use WebSocket connection tickets shared across web and realtime processes. */
 export const realtimeConnectionTickets = appSchema.table(

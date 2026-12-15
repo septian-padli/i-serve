@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import {
@@ -712,7 +713,7 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
           body: JSON.stringify({
             activityType: 'vocab_focus',
             configuration: {
-              itemCount: 3,
+              itemCount: 1,
               minimumScore: '70',
               maxAcademicAttempts: 3,
               selectionPolicy: null,
@@ -792,6 +793,46 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(genVocabAudio.status).toBe(202);
     vocabEtag = genVocabAudio.headers.get('etag')!;
+    const generatedVocabAsset = assetSchema.parse(await genVocabAudio.json());
+    const [storedVocabAsset] = await sql`
+      SELECT source_digest, sha256, byte_size, generation_metadata
+        FROM app.learning_assets
+       WHERE id = ${generatedVocabAsset.assetId}
+    `;
+    expect(storedVocabAsset.source_digest).toBe(
+      computeTtsSourceDigest({
+        text: 'chef special',
+        kind: 'vocab_example_audio',
+      }),
+    );
+    expect(storedVocabAsset.sha256).toBe(generatedVocabAsset.sha256);
+    expect(Number(storedVocabAsset.byte_size)).toBeGreaterThan(44);
+    const vocabAssetGet = await assetIdRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${generatedVocabAsset.assetId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId: generatedVocabAsset.assetId }) },
+    );
+    expect(vocabAssetGet.status).toBe(200);
+    const vocabAssetEtag = vocabAssetGet.headers.get('etag')!;
+    const vocabAssetReview = await assetReviewRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/assets/${generatedVocabAsset.assetId}/review`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabAssetEtag,
+          },
+        },
+      ),
+      { params: Promise.resolve({ assetId: generatedVocabAsset.assetId }) },
+    );
+    expect(vocabAssetReview.status).toBe(200);
+    expect(
+      assetSchema.parse(await vocabAssetReview.json()).reviewedAt,
+    ).toBeTruthy();
 
     const listVocab = await vocabRefsRoute.GET(
       new Request(

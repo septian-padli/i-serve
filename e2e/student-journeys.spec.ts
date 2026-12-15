@@ -26,6 +26,21 @@ async function ensureStudent(page: Page) {
 }
 
 test.describe('Student practice journeys', () => {
+  async function recordActivityAnswer(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Start recording' }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Stop recording' }).click();
+    await expect(
+      page.getByText('Recorded answer preview', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Submit answer' }).click();
+    await expect(
+      page.getByText('Your spoken response was recorded for this question.', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
   test('AI Activity selects exactly five unique questions and keeps the result unscored', async ({
     page,
   }) => {
@@ -36,6 +51,7 @@ test.describe('Student practice journeys', () => {
     await page
       .getByRole('button', { name: 'Start 5-question Activity' })
       .click();
+    await page.context().grantPermissions(['microphone']);
 
     const questionAudio: string[] = [];
     for (let position = 1; position <= 5; position += 1) {
@@ -51,9 +67,7 @@ test.describe('Student practice journeys', () => {
       const source = await audio.getAttribute('src');
       expect(source, `question audio at slot ${position}`).toBeTruthy();
       questionAudio.push(source ?? '');
-      await page
-        .getByRole('button', { name: 'Simulate spoken answer' })
-        .click();
+      await recordActivityAnswer(page);
     }
     expect(questionAudio).toHaveLength(5);
     expect(new Set(questionAudio).size).toBe(5);
@@ -154,14 +168,8 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/learning/menu-talk/menu-explanation/vocab-focus');
     await page.getByRole('button', { name: 'Start Vocab Focus' }).click();
     await expect(
-      page.getByText('Item 1 of 3', { exact: true }).first(),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Simulate reading', exact: true })
-      .click();
-    await expect(
       page.getByText(
-        'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+        'Vocab Focus itemCount must be configured before session start',
         { exact: true },
       ),
     ).toBeVisible();
@@ -253,7 +261,7 @@ test.describe('Student practice journeys', () => {
     }
   });
 
-  test('practice causes no microphone, audio, WebSocket, storage or backend requests', async ({
+  test('practice page load causes no microphone, WebSocket or storage writes and uses same-origin APIs', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -272,25 +280,8 @@ test.describe('Student practice journeys', () => {
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/activity',
     );
-    await page
-      .getByRole('button', { name: 'Start 5-question Activity' })
-      .click();
-    for (let position = 1; position <= 5; position += 1) {
-      await page
-        .locator('main nav')
-        .first()
-        .getByRole('button')
-        .nth(position - 1)
-        .click();
-      await page
-        .getByRole('button', { name: 'Simulate spoken answer' })
-        .click();
-    }
-    await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
     await expect(
-      page
-        .getByText('Post-session assessment pending', { exact: true })
-        .first(),
+      page.getByRole('button', { name: 'Start 5-question Activity' }),
     ).toBeVisible();
     const effects = await readPracticeEffects(page);
     expect(effects).toEqual({

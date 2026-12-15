@@ -1,5 +1,6 @@
 import type { SQL } from 'bun';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
+import { computeTtsSourceDigest } from '../../../src/infrastructure/ai/tts/mock-tts-generator';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
 import { randomSuffix } from '../../database/helpers';
 
@@ -28,6 +29,7 @@ export async function createPublishedActivityFixture(
     maxAnswerDurationMs?: number | null;
     /** Optional per-position academic category; omit for a legacy bank. */
     questionTypes?: ReadonlyArray<string | null>;
+    questionTexts?: ReadonlyArray<string>;
     questionBankMode?: 'legacy' | 'categorized';
     lecturerProfileId: string;
   },
@@ -192,7 +194,12 @@ export async function createPublishedActivityFixture(
         ${stored.sha256},
         'ready',
         now(),
-        ${stored.sha256},
+        ${computeTtsSourceDigest({
+          text:
+            options.questionTexts?.[i - 1] ??
+            `[SYNTHETIC] Question ${i}: How may I assist your table?`,
+          kind: 'activity_question_audio',
+        })},
         ${aiBundle.id},
         '{"provider":"mock","synthetic":true}'::jsonb,
         ${options.lecturerProfileId},
@@ -211,7 +218,10 @@ export async function createPublishedActivityFixture(
       VALUES (
         ${configVersion.id},
         ${i},
-        ${`[SYNTHETIC] Question ${i}: How may I assist your table?`},
+        ${
+          options.questionTexts?.[i - 1] ??
+          `[SYNTHETIC] Question ${i}: How may I assist your table?`
+        },
         ${options.questionTypes?.[i - 1] ?? null},
         ${`ACT-${suffix}-${i}`},
         ${asset.id},

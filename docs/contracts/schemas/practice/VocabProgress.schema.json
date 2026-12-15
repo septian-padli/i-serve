@@ -25,11 +25,23 @@
           "type": "null"
         }
       ]
+    },
+    "audioReplayLimit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "targetItemCount",
     "items",
-    "currentPosition"
+    "currentPosition",
+    "audioReplayLimit"
   ]
 }

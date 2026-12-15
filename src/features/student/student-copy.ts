@@ -259,8 +259,26 @@ export interface StudentUiCopy {
     textKindLabels: Record<'word' | 'phrase' | 'sentence', string>;
     referenceLabel: string;
     attemptCounter: (count: number) => string;
-    simulatePassAction: string;
-    simulateRetryAction: string;
+    audioPlayAction: string;
+    audioPlayedCount: (count: number) => string;
+    audioLimitReached: string;
+    recordAction: string;
+    stopRecordingAction: string;
+    submitRecordingAction: string;
+    recordAgainAction: string;
+    previewLabel: string;
+    recordingUnavailable: string;
+    recordingFailed: string;
+    recordingEmpty: string;
+    submissionRetryAction: string;
+    technicalFailureTitle: string;
+    technicalFailureBody: string;
+    insufficientTitle: string;
+    insufficientBody: string;
+    exhaustedTitle: string;
+    exhaustedBody: string;
+    retryAvailableTitle: string;
+    retryAvailableBody: string;
     retryPromptTitle: string;
     retryPromptBody: string;
     passMarkerTitle: string;
@@ -771,13 +789,39 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         sentence: 'Sentence',
       },
       referenceLabel: 'Reference text',
-      attemptCounter: (count) => `Readings: ${count}`,
-      simulatePassAction: 'Mark reading as clear',
-      simulateRetryAction: 'Mark reading for retry',
+      attemptCounter: (count) => `Academic attempts used: ${count}`,
+      audioPlayAction: 'Play reference pronunciation',
+      audioPlayedCount: (count) => `Reference plays: ${count}`,
+      audioLimitReached:
+        'The configured reference playback allowance for this item is exhausted.',
+      recordAction: 'Record pronunciation',
+      stopRecordingAction: 'Stop recording',
+      submitRecordingAction: 'Submit pronunciation',
+      recordAgainAction: 'Record again',
+      previewLabel: 'Recording preview',
+      recordingUnavailable:
+        'Microphone access is unavailable or was denied. Allow microphone access and try again.',
+      recordingFailed:
+        'The recording could not be prepared as supported audio. Please record again.',
+      recordingEmpty: 'No audio was captured. Please record again.',
+      submissionRetryAction: 'Retry pronunciation submission',
+      technicalFailureTitle: 'Temporary assessment failure',
+      technicalFailureBody:
+        'The pronunciation service failed technically. This did not consume an academic attempt; you can submit again.',
+      insufficientTitle: 'Additional speech evidence needed',
+      insufficientBody:
+        'The recording did not contain enough clear speech to assess pronunciation. Please record again.',
+      exhaustedTitle: 'Academic attempts exhausted',
+      exhaustedBody:
+        'The final valid attempt was below the configured threshold. This item is exhausted and is not marked as passed.',
+      retryAvailableTitle: 'Another attempt is available',
+      retryAvailableBody:
+        'This attempt did not meet the configured threshold. Record another pronunciation attempt if attempts remain.',
       retryPromptTitle: 'Retry needed',
       retryPromptBody: 'This reading needs another attempt before you move on.',
       passMarkerTitle: 'Reading passed',
-      passMarkerBody: 'Your reading has been recorded for this item.',
+      passMarkerBody:
+        'This reading met the configured threshold and the item is resolved.',
       nextItemAction: 'Next item',
       previousItemAction: 'Previous item',
       finishAction: 'Finish Vocab Focus',
@@ -1319,13 +1363,39 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         sentence: 'Kalimat',
       },
       referenceLabel: 'Teks referensi',
-      attemptCounter: (count) => `Bacaan: ${count}`,
-      simulatePassAction: 'Tandai bacaan sudah jelas',
-      simulateRetryAction: 'Tandai bacaan perlu ulang',
+      attemptCounter: (count) => `Percobaan akademik terpakai: ${count}`,
+      audioPlayAction: 'Putar pelafalan referensi',
+      audioPlayedCount: (count) => `Pemutaran referensi: ${count}`,
+      audioLimitReached:
+        'Batas pemutaran audio referensi untuk item ini sudah tercapai.',
+      recordAction: 'Rekam pelafalan',
+      stopRecordingAction: 'Hentikan rekaman',
+      submitRecordingAction: 'Kirim pelafalan',
+      recordAgainAction: 'Rekam ulang',
+      previewLabel: 'Pratinjau rekaman',
+      recordingUnavailable:
+        'Akses mikrofon tidak tersedia atau ditolak. Izinkan akses mikrofon lalu coba lagi.',
+      recordingFailed:
+        'Rekaman tidak dapat disiapkan sebagai audio yang didukung. Silakan rekam ulang.',
+      recordingEmpty: 'Tidak ada audio yang direkam. Silakan rekam ulang.',
+      submissionRetryAction: 'Coba kirim pelafalan lagi',
+      technicalFailureTitle: 'Kegagalan penilaian sementara',
+      technicalFailureBody:
+        'Layanan pelafalan mengalami kegagalan teknis. Percobaan akademik tidak terpakai; Anda dapat mengirim lagi.',
+      insufficientTitle: 'Bukti suara belum cukup',
+      insufficientBody:
+        'Rekaman tidak memuat suara yang cukup jelas untuk menilai pelafalan. Silakan rekam ulang.',
+      exhaustedTitle: 'Percobaan akademik habis',
+      exhaustedBody:
+        'Percobaan valid terakhir berada di bawah ambang yang dikonfigurasi. Item ini habis dan tidak ditandai lulus.',
+      retryAvailableTitle: 'Masih ada percobaan',
+      retryAvailableBody:
+        'Percobaan ini belum memenuhi ambang yang dikonfigurasi. Rekam pelafalan lagi jika percobaan masih tersedia.',
       retryPromptTitle: 'Perlu percobaan ulang',
       retryPromptBody: 'Bacaan ini perlu diulang sebelum melanjutkan.',
       passMarkerTitle: 'Bacaan lulus',
-      passMarkerBody: 'Bacaan Anda telah dicatat untuk item ini.',
+      passMarkerBody:
+        'Bacaan ini memenuhi ambang yang dikonfigurasi dan item telah diselesaikan.',
       nextItemAction: 'Item berikutnya',
       previousItemAction: 'Item sebelumnya',
       finishAction: 'Selesaikan Vocab Focus',

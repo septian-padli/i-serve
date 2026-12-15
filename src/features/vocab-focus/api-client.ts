@@ -1,10 +1,12 @@
 import type {
   AudioAccess,
+  HistoryPage,
   Problem,
   SessionCreate,
   VocabAttempt,
   VocabSession,
 } from '@/contracts/dto';
+import type { HistoryQueryParams } from '@/features/conversation/api-client';
 import {
   BrowserAudioRecorder,
   createSyntheticWavBlob,
@@ -129,4 +131,7 @@ export const m05Client = {
   getSessionStatus: m03Client.getSessionStatus,
   finishSession: m03Client.finishSession,
   cancelSession: m03Client.cancelSession,
+  listOwnHistory(params?: HistoryQueryParams): Promise<HistoryPage> {
+    return m03Client.listHistory(params);
+  },
 };

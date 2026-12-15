@@ -1,5 +1,6 @@
 import type { SQL } from 'bun';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
+import { expectedVocabAudioSourceDigest } from '../../../src/features/learning-content/vocab-eligibility';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
 import { randomSuffix } from '../../database/helpers';
 
@@ -159,6 +160,8 @@ export async function createPublishedVocabFixture(
   ];
 
   for (let i = 1; i <= referenceCount; i += 1) {
+    const sample = sampleTexts[(i - 1) % sampleTexts.length];
+    const referenceText = `[SYNTHETIC] ${sample.text} #${i}`;
     let audioAssetId: string | null = null;
     if (withAudioAssets) {
       const objectKey = `synthetic/vocab/${suffix}-v${i}.wav`;
@@ -200,7 +203,7 @@ export async function createPublishedVocabFixture(
           ${stored.sha256},
           'ready',
           now(),
-          ${stored.sha256},
+          ${expectedVocabAudioSourceDigest(referenceText)},
           ${aiBundle.id},
           '{"provider":"mock","synthetic":true}'::jsonb,
           ${options.lecturerProfileId},
@@ -213,7 +216,6 @@ export async function createPublishedVocabFixture(
       audioAssetIds.push(asset.id);
     }
 
-    const sample = sampleTexts[(i - 1) % sampleTexts.length];
     const [insertedRef] = await sql`
       INSERT INTO app.vocab_references (
         configuration_version_id, position, reference_text, text_kind, audio_asset_id, eligible
@@ -221,7 +223,7 @@ export async function createPublishedVocabFixture(
       VALUES (
         ${configVersion.id},
         ${i},
-        ${`[SYNTHETIC] ${sample.text} #${i}`},
+        ${referenceText},
         ${sample.kind},
         ${audioAssetId},
         true

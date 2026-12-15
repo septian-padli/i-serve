@@ -62,6 +62,7 @@ interface ClaimedVocabContext {
   sessionId: string;
   processingRevision: number;
   aiConfigurationVersionId: string;
+  synthetic: boolean;
 }
 
 function formatDecimalScore(value: number): string {
@@ -124,11 +125,13 @@ async function claimVocabAssessmentJob(
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      synthetic: boolean;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
              ps.interaction_status,
              ps.ai_configuration_version_id,
+             ps.synthetic,
              ar.id AS result_id,
              ar.status AS assessment_status,
              ar.assessed_at,
@@ -183,6 +186,7 @@ async function claimVocabAssessmentJob(
         sessionId: row.session_id,
         processingRevision: nextRevision,
         aiConfigurationVersionId: row.ai_configuration_version_id,
+        synthetic: row.synthetic,
       },
     };
   });
@@ -275,8 +279,12 @@ export async function processAssessVocabJob(
     });
   }
 
+  // A09 owns the final aggregation policy. Until it is approved, only
+  // explicitly synthetic sessions receive the provisional mock aggregation;
+  // real-content sessions remain withheld rather than presenting an invented
+  // final score as academically valid.
   const finalScore =
-    scorableValues.length > 0
+    claimed.synthetic && scorableValues.length > 0
       ? formatDecimalScore(
           scorableValues.reduce((acc, v) => acc + v, 0) / scorableValues.length,
         )

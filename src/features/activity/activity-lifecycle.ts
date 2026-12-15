@@ -50,6 +50,7 @@ import { loadQuestionPool } from '../learning-content/question-eligibility';
 import { findQualifyingConversation } from './conversation-prerequisite';
 import { selectCategorizedQuestionPackage } from './question-selection';
 import {
+  computeAudioSha256Hex,
   isWavMimeType,
   parsePcmWavBytes,
   type VerifiedPcmWav,
@@ -1206,6 +1207,7 @@ export async function submitActivityAnswer(
       let audioBytes: Uint8Array | null = null;
       let normalizedMime: string | null = null;
       let verifiedAudio: VerifiedPcmWav | null = null;
+      let audioSha256: string | null = null;
       if (!isBooleanSlot) {
         const file = params.audioFile;
         if (!file || file.size <= 0) {
@@ -1256,8 +1258,8 @@ export async function submitActivityAnswer(
           };
         }
         verifiedAudio = parsedWav;
+        audioSha256 = computeAudioSha256Hex(audioBytes);
       }
-
       const [existingByKey] = await tx
         .select()
         .from(activityAnswers)
@@ -1295,13 +1297,21 @@ export async function submitActivityAnswer(
             .where(eq(temporaryEvidenceRefs.activityAnswerId, existingByKey.id))
             .limit(1);
           const verified = verifiedAudio;
+          const digestDiffers =
+            existingByKey.audioSha256 !== null
+              ? existingByKey.audioSha256 !== audioSha256
+              : false;
+          const legacyMetadataDiffers =
+            existingByKey.audioSha256 === null &&
+            (existingByKey.durationMs !== verified?.durationMs ||
+              !evidenceRef ||
+              evidenceRef.byteSize !== audioBytes!.byteLength ||
+              evidenceRef.contentType !== normalizedMime);
           const differs =
             verified === null ||
             existingByKey.answerType !== 'audio' ||
-            !evidenceRef ||
-            evidenceRef.byteSize !== audioBytes!.byteLength ||
-            evidenceRef.contentType !== normalizedMime ||
-            existingByKey.durationMs !== verified.durationMs;
+            digestDiffers ||
+            legacyMetadataDiffers;
           if (differs) {
             return {
               ok: false,
@@ -1429,6 +1439,7 @@ export async function submitActivityAnswer(
           submittedAt: now,
           acceptedAt: now,
           durationMs: verifiedAudio ? verifiedAudio.durationMs : null,
+          audioSha256,
         })
         .returning();
 

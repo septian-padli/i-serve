@@ -340,6 +340,20 @@ export interface LecturerCopy {
       audioReplayLabel: string;
       scoringFormulaLabel: string;
       scoringFormulaValue: string;
+      settingsTitle: string;
+      settingsDescription: string;
+      saveSettingsAction: string;
+      savingSettingsAction: string;
+      settingsSavedFeedback: string;
+      settingsStaleError: string;
+      settingsInvalidError: string;
+      settingsUnsavedNotice: string;
+      settingsBlockedNotice: string;
+      audioUnsetOption: string;
+      audioRequiredOption: string;
+      audioDisabledOption: string;
+      previewAudioAction: string;
+      policyPreservedNotice: string;
     };
   };
   users: {
@@ -981,6 +995,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         audioReplayLabel: 'Reference audio replay limit',
         scoringFormulaLabel: 'Scoring formula',
         scoringFormulaValue: 'System-configured / unresolved (O-03, O-06)',
+        settingsTitle: 'Activity settings',
+        settingsDescription:
+          'Save these versioned settings separately from vocabulary content.',
+        saveSettingsAction: 'Save settings',
+        savingSettingsAction: 'Saving settings...',
+        settingsSavedFeedback: 'Vocab Focus settings saved.',
+        settingsStaleError:
+          'Settings changed in another session. Reload before saving again.',
+        settingsInvalidError: 'Check the highlighted settings before saving.',
+        settingsUnsavedNotice:
+          'Unsaved settings. Save or discard them before changing vocabulary content.',
+        settingsBlockedNotice:
+          'Finish the vocabulary content update before editing settings.',
+        audioUnsetOption: 'Unconfigured (legacy)',
+        audioRequiredOption: 'Required and reviewed',
+        audioDisabledOption: 'Disabled',
+        previewAudioAction: 'Preview audio',
+        policyPreservedNotice:
+          'Selection and progression policy values are preserved from the current configuration.',
       },
     },
     users: {
@@ -1655,6 +1688,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         scoringFormulaLabel: 'Rumus penilaian',
         scoringFormulaValue:
           'Dikonfigurasi sistem / belum ditetapkan (O-03, O-06)',
+        settingsTitle: 'Pengaturan aktivitas',
+        settingsDescription:
+          'Simpan pengaturan berversi ini secara terpisah dari konten kosakata.',
+        saveSettingsAction: 'Simpan pengaturan',
+        savingSettingsAction: 'Menyimpan pengaturan...',
+        settingsSavedFeedback: 'Pengaturan Vocab Focus tersimpan.',
+        settingsStaleError:
+          'Pengaturan berubah di sesi lain. Muat ulang sebelum menyimpan lagi.',
+        settingsInvalidError:
+          'Periksa pengaturan yang ditandai sebelum menyimpan.',
+        settingsUnsavedNotice:
+          'Pengaturan belum disimpan. Simpan atau batalkan sebelum mengubah konten kosakata.',
+        settingsBlockedNotice:
+          'Selesaikan pembaruan konten kosakata sebelum mengedit pengaturan.',
+        audioUnsetOption: 'Belum dikonfigurasi (legacy)',
+        audioRequiredOption: 'Wajib dan sudah ditinjau',
+        audioDisabledOption: 'Dinonaktifkan',
+        previewAudioAction: 'Pratinjau audio',
+        policyPreservedNotice:
+          'Nilai kebijakan pemilihan dan progres dipertahankan dari konfigurasi saat ini.',
       },
     },
     users: {

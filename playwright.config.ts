@@ -15,6 +15,7 @@ const serverEnv = {
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
   LOG_LEVEL: 'silent',
   ASSET_STORAGE_DRIVER: 'mock',
+  ISERVE_E2E_SPEECH_FIXTURES: 'true',
   /**
    * Registration now fails closed with 503 when no mail can be sent. Provide a
    * syntactically complete but unreachable relay so sign-up and resend stay

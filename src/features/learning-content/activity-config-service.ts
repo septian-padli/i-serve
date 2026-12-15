@@ -858,6 +858,29 @@ export async function putActivityConfig(
       },
     };
   }
+  if (parsed.data.activityType === 'vocab_focus') {
+    const minimumScore = parsed.data.configuration.minimumScore;
+    if (minimumScore !== null) {
+      const numeric = Number(minimumScore);
+      if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
+        return {
+          ok: false,
+          failure: {
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            detail: 'Vocab Focus minimumScore must be between 0 and 100',
+            issues: [
+              {
+                path: 'configuration.minimumScore',
+                code: 'range',
+                message: 'minimumScore must be between 0 and 100',
+              },
+            ],
+          },
+        };
+      }
+    }
+  }
 
   return db.transaction(async (tx) => {
     await tx.execute(
