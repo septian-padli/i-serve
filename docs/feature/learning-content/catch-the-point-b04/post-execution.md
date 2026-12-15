@@ -82,3 +82,10 @@ All commands below were run on 2026-12-15 against the isolated test database (`T
 - **Non-WAV legacy uploads:** historical Activity API tests that uploaded arbitrary bytes were updated to valid PCM WAV; rejected raw bytes are intentional behavior, not a compatibility regression for valid legacy audio answers.
 - **B06 handoff:** mixed-modality sessions remain B06-pending or `withheld`; no CEFR score exists for those sessions yet. Academic approval and real-participant UAT remain pending.
 - **Intro-time limits:** exact pinned values are displayed once the attempt starts because no session exists before starting; Lecturer Settings and the session view expose them before/within the attempt.
+
+## 6. B12 Integration Update (2026-12-15)
+- Combined post-merge backend verification passed 723 tests / 0 fail across 39 files, including the full B04 activity and Catch the Point suites.
+- Required browser E2E passed 32 tests / 0 failed, including `e2e/catch-the-point.spec.ts`; the former outdated synthetic spoken-answer control assertion was updated to the current recording UI.
+- Lecturer scenario configuration browser coverage now uses categorized Question Bank authoring and reviewed reference audio instead of removed `1 / 5` placeholder expectations; no production assertion was weakened.
+- B02 persistent audio and B05 mock-based Vocab flow are technically implemented on this branch. B06 final Catch the Point scoring, A08 Conversation scoring and physical microphone UAT remain pending.
+- The earlier audio answer digest gap is addressed by the shared B02 generation/submission digest path; B04 uses strict server PCM WAV validation, server-measured duration, SHA-256 submission idempotency and reviewed audio playback.

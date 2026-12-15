@@ -54,6 +54,14 @@ export interface LecturerDashboardCopy {
     loadingLabel: string;
     errorTitle: string;
     errorDescription: string;
+    periodFilterTitle: string;
+    periodFromLabel: string;
+    periodToLabel: string;
+    periodNote: string;
+    clearPeriodAction: string;
+    activePeriodLabel: string;
+    allTimePeriodLabel: string;
+    unitCatalogScopeNote: string;
   };
 }
 
@@ -114,6 +122,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     errorTitle: 'Unable to load lecturer dashboard',
     errorDescription:
       'A problem occurred while preparing the lecturer dashboard view. Try loading again.',
+    periodFilterTitle: 'Reporting period',
+    periodFromLabel: 'From date (UTC)',
+    periodToLabel: 'To date (UTC, inclusive)',
+    periodNote:
+      'Dates convert to UTC boundaries: the start is inclusive and the end date includes the full UTC day. Every period-dependent dashboard metric uses this period.',
+    clearPeriodAction: 'Clear period',
+    activePeriodLabel: 'Active reporting period',
+    allTimePeriodLabel: 'All time',
+    unitCatalogScopeNote:
+      'Unit rows and scenario counts reflect the current catalog; session counts follow the selected reporting period.',
   },
   id: {
     pageTitle: 'Dasbor Dosen',
@@ -171,6 +189,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     errorTitle: 'Gagal memuat dasbor dosen',
     errorDescription:
       'Terjadi kendala saat menyiapkan tampilan dasbor dosen. Silakan coba lagi.',
+    periodFilterTitle: 'Periode laporan',
+    periodFromLabel: 'Dari tanggal (UTC)',
+    periodToLabel: 'Sampai tanggal (UTC, inklusif)',
+    periodNote:
+      'Tanggal dikonversi ke batas UTC: awal inklusif dan tanggal akhir mencakup satu hari UTC penuh. Semua metrik dasbor yang bergantung periode memakai periode ini.',
+    clearPeriodAction: 'Hapus periode',
+    activePeriodLabel: 'Periode laporan aktif',
+    allTimePeriodLabel: 'Semua waktu',
+    unitCatalogScopeNote:
+      'Baris unit dan jumlah skenario mengikuti katalog saat ini; jumlah sesi mengikuti periode laporan yang dipilih.',
   },
 };
 

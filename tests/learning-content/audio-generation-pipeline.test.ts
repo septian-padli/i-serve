@@ -8,6 +8,7 @@ import {
   test,
 } from 'bun:test';
 import { SQL } from 'bun';
+import type { PgBoss } from 'pg-boss';
 import {
   createVocabReference,
   generateVocabReferenceAudio,
@@ -31,6 +32,7 @@ import {
 } from '../../src/features/learning-content/asset-service';
 import {
   AudioGenerationCommitError,
+  DEFAULT_AUDIO_ORPHAN_GRACE_MS,
   generateAudioAssetInTransaction,
   reconcileGeneratedAudioOrphans,
   runAudioGenerationTransaction,
@@ -52,6 +54,10 @@ import {
   setAssetStorageForTests,
 } from '../../src/infrastructure/storage';
 import { LocalMockAssetStorage } from '../../src/infrastructure/storage/mock-asset-storage';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
+import type { TemporaryEvidenceStore } from '../../src/infrastructure/evidence/types';
+import { createConversationWorker } from '../../src/worker';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import {
@@ -269,6 +275,31 @@ describe('B02 shared audio generation and persistence pipeline', () => {
       'vocab_focus',
     );
     expect(check.ok).toBe(true);
+  });
+
+  test('rejects Vocab configurations with invalid academic values during readiness', async () => {
+    const draft = await createVocabDraft();
+    const [version] = (await sql`
+      SELECT acv.id
+        FROM app.activity_configuration_versions acv
+        JOIN app.activity_configurations ac ON ac.id = acv.configuration_id
+       WHERE ac.scenario_id = ${draft.scenarioId}
+       LIMIT 1
+    `) as Array<{ id: string }>;
+    await sql`
+      UPDATE app.vocab_configurations
+         SET minimum_score = 101
+       WHERE configuration_version_id = ${version.id}
+    `;
+    const readiness = await evaluateActivityConfigReadiness(
+      client.db,
+      draft.scenarioId,
+      'vocab_focus',
+    );
+    expect(readiness.ready).toBe(false);
+    expect(readiness.issues.map((issue) => issue.code)).toContain(
+      'VOCAB_MINIMUM_SCORE_INVALID',
+    );
   });
 
   test('regeneration creates a new asset and keeps historical audio intact', async () => {
@@ -683,7 +714,10 @@ describe('B02 shared audio generation and persistence pipeline', () => {
     expect(pendingRows[0].last_error).toContain('simulated');
     resetAssetStorageForTests();
     process.env.ASSET_STORAGE_DRIVER = 'mock';
-    const reconciled = await reconcileGeneratedAudioOrphans(client.db);
+    const reconciled = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
     expect(reconciled.cleaned).toBeGreaterThanOrEqual(1);
     const [stillPending] = (await sql`
       SELECT count(*)::int AS count FROM app.audio_orphan_objects
@@ -774,7 +808,10 @@ describe('B02 shared audio generation and persistence pipeline', () => {
         ${Bun.randomUUIDv7()}, 'vocab_example_audio', 'pending'
       )
     `;
-    const result = await reconcileGeneratedAudioOrphans(client.db);
+    const result = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
     expect(result.referenced).toBeGreaterThanOrEqual(1);
     const stored = await getAssetStorage().getStoredObject(assetRow.object_key);
     expect(stored).not.toBeNull();
@@ -782,5 +819,316 @@ describe('B02 shared audio generation and persistence pipeline', () => {
       SELECT state FROM app.audio_orphan_objects WHERE object_key = ${assetRow.object_key}
     `) as Array<{ state: string }>;
     expect(row.state).toBe('cleaned');
+  });
+
+  test('reconciliation skips an active generation before upload and preserves the committed asset', async () => {
+    const draft = await createVocabDraft();
+    const ref = await createReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      draft.etag,
+      'Barrier',
+    );
+    const startedGate = Promise.withResolvers<void>();
+    const uploadGate = Promise.withResolvers<void>();
+    class BarrierStorage extends LocalMockAssetStorage {
+      async putGeneratedObject(input: {
+        objectKey: string;
+        bytes: Uint8Array;
+        contentType: string;
+      }): Promise<{ byteSize: number; sha256: string }> {
+        startedGate.resolve();
+        await uploadGate.promise;
+        return super.putGeneratedObject(input);
+      }
+    }
+    setAssetStorageForTests(new BarrierStorage());
+    const generation = generateForReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      ref.reference.referenceKey,
+      ref.etag,
+    );
+    await startedGate.promise;
+    const reconciled = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
+    expect(reconciled.skippedActive).toBeGreaterThanOrEqual(1);
+    expect(reconciled.cleaned).toBe(0);
+    uploadGate.resolve();
+    const generated = await generation;
+    expect(generated.ok).toBe(true);
+    if (!generated.ok) return;
+    const stored = await getAssetStorage().getStoredObject(
+      (
+        (await sql`
+          SELECT object_key FROM app.learning_assets WHERE id = ${generated.asset.assetId}
+        `) as Array<{ object_key: string }>
+      )[0].object_key,
+    );
+    expect(stored?.sha256 ?? null).toBe(generated.asset.sha256);
+  });
+
+  test('reconciliation skips generation after upload before commit and preserves the committed asset', async () => {
+    const associatedGate = Promise.withResolvers<string>();
+    const commitGate = Promise.withResolvers<void>();
+    let capturedAssetId = '';
+    const generation = runAudioGenerationTransaction(
+      client.db,
+      async (tx, tracker) => {
+        return generateAudioAssetInTransaction(tx, client.db, tracker, {
+          activityType: 'vocab_focus',
+          kind: 'vocab_example_audio',
+          operationKey: `b02-conc-${crypto.randomUUID()}`,
+          intent: {
+            configId: 'concurrency-config',
+            itemKey: 'concurrency-item',
+            text: 'Concurrency reservation',
+          },
+          lecturerProfileId: lecturerId,
+          associate: async (_tx, assetId) => {
+            capturedAssetId = assetId;
+            associatedGate.resolve(assetId);
+            await commitGate.promise;
+          },
+        });
+      },
+    );
+    await associatedGate.promise;
+    const [pending] = (await sql`
+      SELECT object_key FROM app.audio_orphan_objects
+       WHERE asset_id = ${capturedAssetId}
+       LIMIT 1
+    `) as Array<{ object_key: string }>;
+    expect(pending?.object_key).toBeTruthy();
+    const storedBefore = await getAssetStorage().getStoredObject(
+      pending.object_key,
+    );
+    expect(storedBefore).not.toBeNull();
+    const reconciled = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
+    expect(reconciled.skippedActive).toBeGreaterThanOrEqual(1);
+    expect(
+      await getAssetStorage().getStoredObject(pending.object_key),
+    ).not.toBeNull();
+    commitGate.resolve();
+    const generated = await generation;
+    expect(generated.ok).toBe(true);
+    const [asset] = (await sql`
+      SELECT sha256 FROM app.learning_assets WHERE id = ${capturedAssetId}
+    `) as Array<{ sha256: string }>;
+    const storedAfter = await getAssetStorage().getStoredObject(
+      pending.object_key,
+    );
+    expect(asset?.sha256).toBeTruthy();
+    expect(storedAfter?.sha256).toBe(asset.sha256);
+  });
+
+  test('failed generation removes uploaded bytes and repeated cleanup is idempotent', async () => {
+    const uploadedGate = Promise.withResolvers<void>();
+    const associateGate = Promise.withResolvers<void>();
+    let capturedAssetId = '';
+    let capturedKey = '';
+    const generation = runAudioGenerationTransaction(
+      client.db,
+      async (tx, tracker) => {
+        const result = await generateAudioAssetInTransaction(
+          tx,
+          client.db,
+          tracker,
+          {
+            activityType: 'vocab_focus',
+            kind: 'vocab_example_audio',
+            operationKey: `b02-fail-${crypto.randomUUID()}`,
+            intent: {
+              configId: 'failed-config',
+              itemKey: 'failed-item',
+              text: 'Failed generation cleanup',
+            },
+            lecturerProfileId: lecturerId,
+            associate: async (_tx, assetId) => {
+              capturedAssetId = assetId;
+              uploadedGate.resolve();
+              await associateGate.promise;
+              throw new AudioGenerationCommitError({
+                status: 409,
+                code: 'CONTENT_REFERENCED',
+                detail: 'simulated post-upload failure',
+              });
+            },
+          },
+        );
+        return result;
+      },
+    );
+    await uploadedGate.promise;
+    const [pending] = (await sql`
+      SELECT object_key FROM app.audio_orphan_objects
+       WHERE asset_id = ${capturedAssetId}
+       LIMIT 1
+    `) as Array<{ object_key: string }>;
+    capturedKey = pending.object_key;
+    expect(await getAssetStorage().getStoredObject(capturedKey)).not.toBeNull();
+    associateGate.resolve();
+    const result = await generation;
+    expect(result.ok).toBe(false);
+    expect(await getAssetStorage().getStoredObject(capturedKey)).toBeNull();
+    const [orphan] = (await sql`
+      SELECT state FROM app.audio_orphan_objects WHERE object_key = ${capturedKey}
+    `) as Array<{ state: string }>;
+    expect(orphan.state).toBe('cleaned');
+    const [assetCount] = (await sql`
+      SELECT count(*)::int AS count FROM app.learning_assets
+       WHERE id = ${capturedAssetId}
+    `) as Array<{ count: number }>;
+    expect(assetCount.count).toBe(0);
+    const repeat = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
+    expect(repeat.cleaned).toBe(0);
+  });
+
+  test('multiple reconciliation workers are safe and honor the default grace period', async () => {
+    const storage = getAssetStorage();
+    const keys: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const objectKey = `tts/vocab/grace/worker/${Bun.randomUUIDv7()}.wav`;
+      keys.push(objectKey);
+      await storage.putGeneratedObject({
+        objectKey,
+        bytes: new Uint8Array([1, 2, 3, index + 1]),
+        contentType: 'audio/wav',
+      });
+      await sql`
+        INSERT INTO app.audio_orphan_objects
+          (id, object_key, asset_id, kind, state, created_at, updated_at)
+        VALUES (
+          ${Bun.randomUUIDv7()}, ${objectKey}, ${Bun.randomUUIDv7()},
+          'vocab_example_audio', 'pending', now() - interval '2 hours',
+          now() - interval '2 hours'
+        )
+      `;
+    }
+    const freshKey = `tts/vocab/grace/fresh/${Bun.randomUUIDv7()}.wav`;
+    await storage.putGeneratedObject({
+      objectKey: freshKey,
+      bytes: new Uint8Array([9, 9, 9]),
+      contentType: 'audio/wav',
+    });
+    await sql`
+      INSERT INTO app.audio_orphan_objects
+        (id, object_key, asset_id, kind, state)
+      VALUES (
+        ${Bun.randomUUIDv7()}, ${freshKey}, ${Bun.randomUUIDv7()},
+        'vocab_example_audio', 'pending'
+      )
+    `;
+    const now = new Date();
+    const graceRun = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: DEFAULT_AUDIO_ORPHAN_GRACE_MS,
+      now,
+    });
+    expect(graceRun.cleaned).toBeGreaterThanOrEqual(3);
+    expect(await storage.getStoredObject(freshKey)).not.toBeNull();
+    const [freshRow] = (await sql`
+      SELECT state FROM app.audio_orphan_objects WHERE object_key = ${freshKey}
+    `) as Array<{ state: string }>;
+    expect(freshRow.state).toBe('pending');
+    const storedKeys = new Set<string>();
+    for (const key of keys) {
+      await storage.putGeneratedObject({
+        objectKey: key,
+        bytes: new Uint8Array([4, 5, 6]),
+        contentType: 'audio/wav',
+      });
+      await sql`
+        UPDATE app.audio_orphan_objects
+           SET state = 'pending', resolved_at = NULL, updated_at = now()
+         WHERE object_key = ${key}
+      `;
+      storedKeys.add(key);
+    }
+    const [first, second] = await Promise.all([
+      reconcileGeneratedAudioOrphans(client.db, {
+        graceMs: 0,
+        now: new Date(Date.now() + 60_000),
+      }),
+      reconcileGeneratedAudioOrphans(client.db, {
+        graceMs: 0,
+        now: new Date(Date.now() + 60_000),
+      }),
+    ]);
+    expect(first.failed + second.failed).toBe(0);
+    for (const key of storedKeys) {
+      expect(await storage.getStoredObject(key)).toBeNull();
+    }
+    for (const key of storedKeys) {
+      const [remaining] = (await sql`
+        SELECT count(*)::int AS count FROM app.audio_orphan_objects
+         WHERE object_key = ${key} AND state <> 'cleaned'
+      `) as Array<{ count: number }>;
+      expect(remaining.count).toBe(0);
+    }
+    const third = await reconcileGeneratedAudioOrphans(client.db, {
+      graceMs: 0,
+      now: new Date(Date.now() + 60_000),
+    });
+    expect(third.cleaned).toBe(0);
+  });
+
+  test('scheduled worker reconciles eligible orphan objects and stops cleanly', async () => {
+    const objectKey = `tts/vocab/scheduler/${Bun.randomUUIDv7()}.wav`;
+    await getAssetStorage().putGeneratedObject({
+      objectKey,
+      bytes: new Uint8Array([7, 7, 7, 7]),
+      contentType: 'audio/wav',
+    });
+    await sql`
+      INSERT INTO app.audio_orphan_objects
+        (id, object_key, asset_id, kind, state, created_at, updated_at)
+      VALUES (
+        ${Bun.randomUUIDv7()}, ${objectKey}, ${Bun.randomUUIDv7()},
+        'vocab_example_audio', 'pending', now() - interval '1 hour',
+        now() - interval '1 hour'
+      )
+    `;
+    const bossStub = {
+      createQueue: async () => undefined,
+      getQueue: async () => ({ name: 'stub' }),
+      work: async () => 'stub-job',
+      stop: async () => undefined,
+    } as unknown as PgBoss;
+    const reconciled = Promise.withResolvers<{ cleaned: number }>();
+    const worker = createConversationWorker({
+      db: client.db,
+      boss: bossStub,
+      evidenceStore: {
+        deleteSession: async () => undefined,
+      } as unknown as TemporaryEvidenceStore,
+      speechAdapter: new MockAzureSpeechAdapter(),
+      evaluatorAdapter: new MockGeminiEvaluatorAdapter(),
+      audioOrphanSweepIntervalMs: 10,
+      audioOrphanGraceMs: 0,
+      audioOrphanBatchLimit: 10,
+      onAudioOrphanReconciled: (result) => {
+        if (result.cleaned > 0) reconciled.resolve(result);
+      },
+    });
+    await worker.start();
+    try {
+      const result = await reconciled.promise;
+      expect(result.cleaned).toBeGreaterThanOrEqual(1);
+      const [row] = (await sql`
+        SELECT state FROM app.audio_orphan_objects WHERE object_key = ${objectKey}
+      `) as Array<{ state: string }>;
+      expect(row?.state).toBe('cleaned');
+      expect(await getAssetStorage().getStoredObject(objectKey)).toBeNull();
+    } finally {
+      await worker.stop();
+    }
   });
 });

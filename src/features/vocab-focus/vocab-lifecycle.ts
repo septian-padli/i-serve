@@ -51,7 +51,10 @@ import {
   loadSelectableVocabPool,
 } from '../learning-content/vocab-eligibility';
 import { selectVocabReferences } from './vocab-selection';
-import { decideVocabAssessment } from './vocab-scoring';
+import {
+  assertVocabScoringAllowed,
+  decideVocabAssessment,
+} from './vocab-scoring';
 import {
   assertConversationCreationAllowed,
   type DomainFailure,
@@ -751,6 +754,15 @@ export async function createVocabSession(
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
+      // A09 scoring policy is a separate approval from privacy and rubric
+      // approval. Real-participant sessions fail closed before any provider
+      // call or attempt is created while the policy is unavailable.
+      const scoringGate = assertVocabScoringAllowed({
+        synthetic: policyCheck.synthetic,
+      });
+      if (!scoringGate.ok) {
+        return { kind: 'failure', failure: scoringGate.failure };
+      }
 
       if (configVersion.itemCount === null) {
         return {
@@ -1226,9 +1238,11 @@ export async function submitVocabAttempt(
         state_revision: number | string;
         activity_configuration_version_id: string;
         ai_configuration_version_id: string;
+        synthetic: boolean;
       }>(sql`
         SELECT id, activity_type, interaction_status, state_revision,
-               activity_configuration_version_id, ai_configuration_version_id
+               activity_configuration_version_id, ai_configuration_version_id,
+               synthetic
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
            AND student_id = ${params.studentId}
@@ -1371,6 +1385,15 @@ export async function submitVocabAttempt(
         };
       }
 
+      // Recheck the scoring policy at submission time so a direct API call or
+      // stale session cannot invoke the mock provider for a real participant.
+      const scoringGate = assertVocabScoringAllowed({
+        synthetic: current.synthetic === true,
+      });
+      if (!scoringGate.ok) {
+        return { ok: false, failure: scoringGate.failure };
+      }
+
       const [vocabConfig] = await tx
         .select({
           minimumScore: vocabConfigurations.minimumScore,
@@ -1467,9 +1490,10 @@ export async function submitVocabAttempt(
 
         const evidence = speechResult.evidence;
         const decision = decideVocabAssessment(evidence);
-        const feedbackPrefix = /mock/i.test(speechResult.actualModel)
-          ? 'Synthetic development assessment. '
-          : '';
+        const feedbackPrefix =
+          speechResult.providerKind === 'mock'
+            ? 'Synthetic development assessment. '
+            : '';
         const assessedAt = new Date(
           Math.max(Date.now(), inserted.submittedAt.getTime()),
         );
@@ -1534,7 +1558,12 @@ export async function submitVocabAttempt(
             evidence.status === 'technical_failed' ? 'failed' : 'succeeded',
           startedAt: callStartedAt,
           endedAt: assessedAt,
-          usageMetrics: speechResult.usageMetrics,
+          usageMetrics: {
+            ...speechResult.usageMetrics,
+            providerKind: speechResult.providerKind,
+            syntheticSession: scoringGate.provisional,
+            scoringPolicyId: scoringGate.policyId,
+          },
           failureCode:
             evidence.status === 'technical_failed'
               ? (evidence.failureCode ?? 'SPEECH_PROVIDER_ERROR')
@@ -1651,6 +1680,10 @@ export async function submitVocabAttempt(
             status: 'failed',
             startedAt: callStartedAt,
             endedAt: failedAt,
+            usageMetrics: {
+              syntheticSession: scoringGate.provisional,
+              scoringPolicyId: scoringGate.policyId,
+            },
             failureCode: 'SPEECH_PROVIDER_UNAVAILABLE',
           })
           .onConflictDoNothing({ target: aiUsageRecords.operationKey });

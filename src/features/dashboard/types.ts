@@ -227,8 +227,15 @@ export interface LecturerUnitStat {
   href: string;
 }
 
+export interface LecturerReportingPeriod {
+  from: string | null;
+  to: string | null;
+  timezone: 'UTC';
+}
+
 export interface LecturerDashboardData {
   calculatedAt: string;
+  reportingPeriod?: LecturerReportingPeriod;
   summary: LecturerDashboardSummary;
   activityStatistics: PilotStatistics;
   unitStatistics: readonly LecturerUnitStat[];

@@ -2,11 +2,13 @@ import type {
   ActivityType,
   AssessmentStatus,
   InteractionStatus,
+  LecturerDashboard,
   LecturerResultDetail,
   PilotStatistics,
   Problem,
   ResultPage,
   StatisticsView,
+  StudentDashboard,
 } from '@/contracts/dto';
 import {
   ApiProblemError,
@@ -69,6 +71,27 @@ export const m06Client = {
 
   async getPilotStatistics(): Promise<PilotStatistics> {
     const { data } = await requestJson<PilotStatistics>('/api/v1/statistics');
+    return data;
+  },
+  async getStudentDashboard(): Promise<StudentDashboard> {
+    const { data } = await requestJson<StudentDashboard>(
+      '/api/v1/me/dashboard',
+    );
+    return data;
+  },
+  async getLecturerDashboard(
+    query: {
+      from?: string;
+      to?: string;
+    } = {},
+  ): Promise<LecturerDashboard> {
+    const params = new URLSearchParams();
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    const qs = params.toString();
+    const { data } = await requestJson<LecturerDashboard>(
+      `/api/v1/statistics/dashboard${qs ? `?${qs}` : ''}`,
+    );
     return data;
   },
 

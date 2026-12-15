@@ -60,7 +60,13 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   return date.toISOString();
 }
 
-export function ResultMonitoring() {
+export function ResultMonitoring({
+  initialFromDate = '',
+  initialToDate = '',
+}: {
+  initialFromDate?: string;
+  initialToDate?: string;
+} = {}) {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
@@ -77,8 +83,12 @@ export function ResultMonitoring() {
   const [statusFilter, setStatusFilter] = React.useState<
     'all' | AssessmentStatus
   >('all');
-  const [fromDate, setFromDate] = React.useState('');
-  const [toDate, setToDate] = React.useState('');
+  const [fromDate, setFromDate] = React.useState(
+    DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
+  );
+  const [toDate, setToDate] = React.useState(
+    DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
+  );
   const [page, setPage] = React.useState(1);
   const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
   const [scenarioOptions, setScenarioOptions] = React.useState<

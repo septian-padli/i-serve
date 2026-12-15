@@ -1,5 +1,6 @@
 import type {
   ActivityType,
+  LecturerDashboard as LecturerDashboardDto,
   LecturerResultSummary,
   PilotStatistics,
   UnitManagement,
@@ -12,7 +13,6 @@ import type {
   LecturerUnitStat,
   StatusCounts,
 } from '@/features/dashboard/types';
-import { m02Client } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
@@ -20,16 +20,6 @@ const ACTIVITY_ORDER: readonly ActivityType[] = [
   'activity',
   'vocab_focus',
 ];
-
-function unavailablePilotStatistics(): PilotStatistics {
-  return {
-    status: 'unavailable',
-    activities: ACTIVITY_ORDER.map((activityType) => ({
-      activityType,
-      statistics: { status: 'unavailable', aggregate: null },
-    })),
-  };
-}
 
 function compareResultsNewestFirst(
   a: LecturerResultSummary,
@@ -252,82 +242,55 @@ export function buildLecturerDashboardData(
   };
 }
 
-export async function fetchAllLecturerResults(): Promise<
-  LecturerResultSummary[]
-> {
-  const pageSize = 100;
-  const items: LecturerResultSummary[] = [];
-  let page = 1;
-  let total = 0;
-  for (;;) {
-    const result = await m06Client.listResults({
-      page,
-      pageSize,
-      sort: 'createdAt',
-      direction: 'desc',
-    });
-    items.push(...result.items);
-    total = Number(result.pagination.total);
-    if (items.length >= total) return items;
-    if (result.items.length === 0) {
-      throw new Error('Lecturer results pagination returned partial data');
-    }
-    page += 1;
-    if (page > 10_000) {
-      throw new Error('Lecturer results pagination did not terminate');
-    }
-  }
+export function mapLecturerDashboardDto(
+  dto: LecturerDashboardDto,
+): LecturerDashboardData {
+  return {
+    calculatedAt: dto.calculatedAt,
+    reportingPeriod: dto.reportingPeriod,
+    summary: {
+      calculatedAt: dto.summary.calculatedAt,
+      participantCount: Number(dto.summary.participantCount),
+      totalSessions: Number(dto.summary.totalSessions),
+      completedInteractionCount: Number(dto.summary.completedInteractionCount),
+      scoredSessionCount: Number(dto.summary.scoredSessionCount),
+      statusCounts: dto.summary.statusCounts,
+      activityBreakdown: dto.summary.activityBreakdown,
+    },
+    activityStatistics: dto.activityStatistics,
+    unitStatistics: dto.unitStatistics.map((unit) => ({
+      unitSlug: unit.unitSlug,
+      unitTitle: unit.unitTitle,
+      publicationStatus: unit.publicationStatus,
+      scenarioCount:
+        unit.scenarioCount === null ? null : Number(unit.scenarioCount),
+      sessionCount: Number(unit.sessionCount),
+      conversationSessions: Number(unit.conversationSessions),
+      activitySessions: Number(unit.activitySessions),
+      vocabFocusSessions: Number(unit.vocabFocusSessions),
+      href: unit.href,
+    })),
+    studentStatistics: dto.studentStatistics.map((student) => ({
+      studentSlug: student.studentSlug,
+      studentLabel: student.studentLabel,
+      sessionCount: Number(student.sessionCount),
+      completedInteractionCount: Number(student.completedInteractionCount),
+      conversationSessions: Number(student.conversationSessions),
+      activitySessions: Number(student.activitySessions),
+      vocabFocusSessions: Number(student.vocabFocusSessions),
+      nonScoredSessions: Number(student.nonScoredSessions),
+      lastActivityAt: student.lastActivityAt,
+    })),
+    recentActivities: dto.recentActivities,
+  };
 }
 
-async function fetchAllManagementUnits(): Promise<UnitManagement[]> {
-  const pageSize = 100;
-  const units: UnitManagement[] = [];
-  let page = 1;
-  let total = 0;
-  for (;;) {
-    const result = await m02Client.listUnits({ page, pageSize });
-    units.push(...result.items);
-    total = Number(result.pagination.total);
-    if (units.length >= total) return units;
-    if (result.items.length === 0) {
-      throw new Error('Unit management pagination returned partial data');
-    }
-    page += 1;
-    if (page > 10_000) {
-      throw new Error('Unit management pagination did not terminate');
-    }
-  }
-}
-
-export async function loadLecturerDashboardData(): Promise<LecturerDashboardData> {
-  const [results, pilotStatistics, units] = await Promise.all([
-    fetchAllLecturerResults(),
-    m06Client.getPilotStatistics().catch(unavailablePilotStatistics),
-    fetchAllManagementUnits().catch(() => [] as UnitManagement[]),
-  ]);
-
-  const scenarioCountEntries = await Promise.all(
-    units.map(async (unit) => {
-      try {
-        const page = await m02Client.listScenarios(unit.slug, {
-          page: 1,
-          pageSize: 1,
-        });
-        return [unit.slug, Number(page.pagination.total)] as const;
-      } catch {
-        return [unit.slug, null] as const;
-      }
-    }),
-  );
-  const scenarioCounts: Record<string, number | null> = {};
-  for (const [slug, count] of scenarioCountEntries) {
-    scenarioCounts[slug] = count;
-  }
-
-  return buildLecturerDashboardData({
-    results,
-    pilotStatistics,
-    units,
-    scenarioCounts,
-  });
+export async function loadLecturerDashboardData(
+  query: {
+    from?: string;
+    to?: string;
+  } = {},
+): Promise<LecturerDashboardData> {
+  const dto = await m06Client.getLecturerDashboard(query);
+  return mapLecturerDashboardDto(dto);
 }

@@ -1,4 +1,50 @@
 import type { NormalizedSpeechEvidence } from '../../contracts/dto';
+import type { DomainFailure } from '../conversation/policy-gate';
+
+/**
+ * Authoritative scoring-policy metadata. A09 final scoring formulas and
+ * best-attempt aggregation remain unapproved, so only explicitly synthetic
+ * sessions may use this provisional item-decision policy.
+ */
+export const PROVISIONAL_VOCAB_SCORING_POLICY = {
+  id: 'synthetic-provisional-v0',
+  scope: 'synthetic_only',
+  approvedForRealParticipants: false,
+} as const;
+
+export type VocabScoringPolicyGate =
+  | {
+      ok: true;
+      provisional: true;
+      policyId: typeof PROVISIONAL_VOCAB_SCORING_POLICY.id;
+    }
+  | { ok: false; failure: DomainFailure };
+
+/**
+ * Runtime policy gate rechecked at session creation, attempt submission and
+ * worker boundaries. Privacy/rubric approval and configured thresholds are not
+ * substitutes for the missing A09 scoring-policy approval.
+ */
+export function assertVocabScoringAllowed(input: {
+  synthetic: boolean;
+}): VocabScoringPolicyGate {
+  if (input.synthetic) {
+    return {
+      ok: true,
+      provisional: true,
+      policyId: PROVISIONAL_VOCAB_SCORING_POLICY.id,
+    };
+  }
+  return {
+    ok: false,
+    failure: {
+      status: 409,
+      code: 'ACADEMIC_POLICY_REQUIRED',
+      detail:
+        'Real-participant Vocab Focus assessment requires an approved A09 scoring policy and real speech provider integration',
+    },
+  };
+}
 
 export type VocabAssessmentDecision =
   | {

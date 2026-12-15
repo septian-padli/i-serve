@@ -7,12 +7,9 @@ import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useBanners } from '@/features/banners/use-banners';
-import { m06Client } from '@/features/results/api-client';
 import {
-  buildStudentActivityStatisticsList,
   buildStudentDashboardData,
-  fetchAllPublishedUnits,
-  fetchAllStudentHistory,
+  loadStudentDashboardData,
 } from '@/features/student/student-data';
 import { PageHeader } from '@/components/layout/page-header';
 import {
@@ -54,7 +51,6 @@ import {
 import { StudentBannerCarousel } from './student-banner-carousel';
 import {
   toUiIdentity,
-  type ActivityType,
   type DashboardIdentity,
   type DashboardResourceState,
   type DashboardState,
@@ -81,12 +77,6 @@ const DEFAULT_STUDENT_ROUTES = [
   '/app/history',
   '/app/settings',
 ] as const;
-
-const ACTIVITY_ORDER: readonly ActivityType[] = [
-  'conversation',
-  'activity',
-  'vocab_focus',
-];
 
 const INTERACTION_INDICATOR: Record<
   SessionSummary['status']['interactionStatus'],
@@ -272,54 +262,26 @@ export function StudentDashboard({
     let cancelled = false;
     async function load() {
       setLiveData(null);
-      const unitsPromise = fetchAllPublishedUnits()
-        .then((units) => ({ ok: true as const, units }))
-        .catch(() => ({ ok: false as const, units: null }));
-      const sessionsPromise = fetchAllStudentHistory()
-        .then((sessions) => ({ ok: true as const, sessions }))
-        .catch(() => ({ ok: false as const, sessions: null }));
-      const statisticsPromise = Promise.all(
-        ACTIVITY_ORDER.map(async (activityType) => {
-          try {
-            const statistics =
-              await m06Client.getMyActivityStatistics(activityType);
-            return { activityType, statistics, failed: false };
-          } catch {
-            return {
-              activityType,
-              statistics: { status: 'unavailable' as const, aggregate: null },
-              failed: true,
-            };
-          }
-        }),
-      );
-      const [unitsResult, sessionsResult, statsResult] = await Promise.all([
-        unitsPromise,
-        sessionsPromise,
-        statisticsPromise,
-      ]);
-      if (cancelled) return;
-      const nextStates: StudentDashboardData['sectionStates'] = {
-        learning: unitsResult.ok ? 'ready' : 'error',
-        history: sessionsResult.ok ? 'ready' : 'error',
-        statistics: statsResult.some((entry) => entry.failed)
-          ? 'error'
-          : 'ready',
-      };
-      setLiveData(
-        buildStudentDashboardData({
-          locale,
-          units: unitsResult.units,
-          sessions: sessionsResult.sessions,
-          activityStatistics: buildStudentActivityStatisticsList(
-            statsResult.map(({ activityType, statistics }) => ({
-              activityType,
-              statistics,
-            })),
-          ),
-          states: nextStates,
-        }),
-      );
+      try {
+        const loaded = await loadStudentDashboardData({ locale });
+        if (cancelled) return;
+        setLiveData(loaded);
+      } catch {
+        if (cancelled) return;
+        setLiveData(
+          buildStudentDashboardData({
+            locale,
+            units: null,
+            sessions: null,
+            activityStatistics: [],
+            states: {
+              learning: 'error',
+              history: 'error',
+              statistics: 'error',
+            },
+          }),
+        );
+      }
     }
     void load();
     return () => {

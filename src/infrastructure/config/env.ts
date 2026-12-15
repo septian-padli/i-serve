@@ -52,6 +52,29 @@ const serverEnvironmentSchema = z.object({
    * application claims a real object store.
    */
   ISERVE_REQUIRED_CAPABILITIES: z.string().trim().default(''),
+  /**
+   * Scheduled orphan reconciliation is disabled by default in every process.
+   * Enable it explicitly per environment with a positive interval; destructive
+   * maintenance never starts merely because the worker booted.
+   */
+  AUDIO_ORPHAN_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(0),
+  AUDIO_ORPHAN_RECONCILE_GRACE_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(15 * 60_000),
+  AUDIO_ORPHAN_RECONCILE_BATCH_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(100),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
 export function getServerEnvironment(): ServerEnvironment {

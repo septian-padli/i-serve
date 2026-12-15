@@ -318,6 +318,54 @@ export async function evaluateActivityConfigReadiness(
         message: 'Reviewed reference audio must be enabled for Vocab Focus',
       });
     }
+    if (vocab) {
+      if (
+        vocab.itemCount !== null &&
+        (!Number.isInteger(vocab.itemCount) || vocab.itemCount <= 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_ITEM_COUNT_INVALID',
+          path: 'configuration.itemCount',
+          message: 'Vocab Focus item count must be a positive integer',
+        });
+      }
+      if (vocab.minimumScore !== null) {
+        const minimumScore = Number(vocab.minimumScore);
+        if (
+          !Number.isFinite(minimumScore) ||
+          minimumScore < 0 ||
+          minimumScore > 100
+        ) {
+          issues.push({
+            code: 'VOCAB_MINIMUM_SCORE_INVALID',
+            path: 'configuration.minimumScore',
+            message: 'Vocab Focus minimum score must be between 0 and 100',
+          });
+        }
+      }
+      if (
+        vocab.maxAcademicAttempts !== null &&
+        (!Number.isInteger(vocab.maxAcademicAttempts) ||
+          vocab.maxAcademicAttempts <= 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_MAX_ATTEMPTS_INVALID',
+          path: 'configuration.maxAcademicAttempts',
+          message: 'Maximum academic attempts must be a positive integer',
+        });
+      }
+      if (
+        vocab.referenceAudioReplayLimit !== null &&
+        (!Number.isInteger(vocab.referenceAudioReplayLimit) ||
+          vocab.referenceAudioReplayLimit < 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_REFERENCE_REPLAY_INVALID',
+          path: 'configuration.referenceAudioReplayLimit',
+          message: 'Reference audio replay limit must be zero or greater',
+        });
+      }
+    }
     if (eligibleRefs < 1) {
       issues.push({
         code: 'INSUFFICIENT_VOCAB_REFERENCES',

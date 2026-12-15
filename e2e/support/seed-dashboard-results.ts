@@ -142,6 +142,92 @@ interface SessionRow {
   aiConfigurationVersionId: string;
 }
 
+async function createDirectSyntheticVocabSession(
+  sql: SQL,
+  studentEmail: string,
+  unitSlug: string,
+  scenarioSlug: string,
+): Promise<string> {
+  const [fixture] = await sql<
+    {
+      student_id: string;
+      unit_version_id: string;
+      scenario_version_id: string;
+      config_version_id: string;
+      ai_configuration_version_id: string;
+    }[]
+  >`
+    SELECT profile.id AS student_id,
+           lu.published_version_id AS unit_version_id,
+           ls.published_version_id AS scenario_version_id,
+           ac.published_version_id AS config_version_id,
+           acv.ai_configuration_version_id
+      FROM app.users auth_user
+      JOIN app.user_profiles profile ON profile.auth_user_id = auth_user.id
+      JOIN app.learning_units lu ON lu.slug = ${unitSlug}
+      JOIN app.scenarios ls ON ls.unit_id = lu.id AND ls.slug = ${scenarioSlug}
+      JOIN app.activity_configurations ac
+        ON ac.scenario_id = ls.id AND ac.activity_type = 'vocab_focus'
+      JOIN app.activity_configuration_versions acv
+        ON acv.id = ac.published_version_id
+     WHERE auth_user.email = ${studentEmail}
+       AND ac.enabled = true
+       AND lu.published_version_id IS NOT NULL
+       AND ls.published_version_id IS NOT NULL
+       AND ac.published_version_id IS NOT NULL
+     LIMIT 1
+  `;
+  if (!fixture) {
+    throw new Error(
+      `Dashboard vocab fixture is unavailable for ${unitSlug}/${scenarioSlug}`,
+    );
+  }
+  const slug = `ses-${crypto.randomUUID().replaceAll('-', '')}`;
+  await sql.begin(async (tx) => {
+    const [session] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        state_revision, synthetic
+      )
+      VALUES (
+        ${fixture.student_id}, ${slug}, ${fixture.unit_version_id},
+        ${fixture.scenario_version_id}, ${fixture.config_version_id},
+        'vocab_focus', ${fixture.ai_configuration_version_id},
+        ${`dashboard-vocab-${crypto.randomUUID()}`}, 'created', 0, true
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    await tx`
+      INSERT INTO app.vocab_sessions (
+        session_id, configuration_version_id, target_item_count
+      )
+      VALUES (${session.id}, ${fixture.config_version_id}, 1)
+    `;
+    const [reference] = (await tx`
+      SELECT id
+        FROM app.vocab_references
+       WHERE configuration_version_id = ${fixture.config_version_id}
+         AND eligible = true
+       ORDER BY position ASC
+       LIMIT 1
+    `) as Array<{ id: string }>;
+    if (!reference) {
+      throw new Error('Dashboard vocab fixture has no eligible reference');
+    }
+    await tx`
+      INSERT INTO app.vocab_session_items (
+        session_id, configuration_version_id, reference_id, position, status
+      )
+      VALUES (
+        ${session.id}, ${fixture.config_version_id}, ${reference.id}, 1, 'pending'
+      )
+    `;
+  });
+  return slug;
+}
+
 async function loadSession(sql: SQL, slug: string): Promise<SessionRow> {
   const [row] = await sql<
     {
@@ -399,12 +485,16 @@ export async function seedDashboardResultsFixtures(
       unitSlug: 'telephone-courtesy',
       scenarioSlug: 'reservation-call',
     });
-    const vocabSlugPending = await createSession(baseUrl, cookieA, {
-      idempotencyKey: 'e2e-dashboard-a-vocab-pending-v1',
-      activityType: 'vocab_focus',
-      unitSlug: 'menu-talk',
-      scenarioSlug: 'menu-explanation',
-    });
+    // The seeded menu-talk Vocab configuration intentionally exercises the
+    // honest invalid-configuration state in Student journeys. Its published
+    // session cannot pass the B12 real-participant policy gate through the API,
+    // so the dashboard's synthetic pending fixture is persisted directly.
+    const vocabSlugPending = await createDirectSyntheticVocabSession(
+      sql,
+      STUDENT_A.email,
+      'menu-talk',
+      'menu-explanation',
+    );
     const catchConversationSlugPending = await createSession(baseUrl, cookieA, {
       idempotencyKey: 'e2e-dashboard-a-catch-conv-pending-v1',
       activityType: 'conversation',

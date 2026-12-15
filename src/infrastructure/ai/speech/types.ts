@@ -19,6 +19,8 @@ export interface SpeechAssessmentCallResult {
   evidence: NormalizedSpeechEvidence;
   providerRequestId: string | null;
   actualModel: string;
+  /** Authoritative provider provenance; never inferred from model labels. */
+  providerKind: 'mock' | 'live';
   usageMetrics: Record<string, unknown>;
 }
 

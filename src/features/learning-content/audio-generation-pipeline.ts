@@ -9,7 +9,10 @@ import type {
   TtsSynthesisInput,
 } from '../../infrastructure/ai/tts/types';
 import {
+  and,
+  asc,
   eq,
+  lte,
   sql,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
@@ -66,6 +69,27 @@ export interface GenerateAudioAssetInput {
 export type GenerateAudioAssetResult =
   { ok: true; asset: Asset } | { ok: false; failure: DomainFailure };
 
+/**
+ * Operational default grace period before background reconciliation may
+ * delete an unreferenced generated object. Generation uses a transaction-scoped
+ * per-object advisory lock for immediate protection; the grace period is a
+ * second layer that lets short-lived generation activity settle and preserves
+ * recovery evidence for at least the configured generation window.
+ */
+export const DEFAULT_AUDIO_ORPHAN_GRACE_MS = 15 * 60_000;
+
+const LOCK_NAMESPACE = 'tts:object:';
+
+async function tryAcquireObjectLock(
+  tx: Tx,
+  objectKey: string,
+): Promise<boolean> {
+  const rows = await tx.execute<{ locked: boolean }>(
+    sql`SELECT pg_try_advisory_xact_lock(hashtextextended(${`${LOCK_NAMESPACE}${objectKey}`}, 0)) AS locked`,
+  );
+  return rows[0]?.locked === true;
+}
+
 function normalizedMime(value: string): string {
   return value.split(';', 1)[0].trim().toLowerCase();
 }
@@ -97,10 +121,7 @@ export async function registerPendingGeneratedObject(
     .onConflictDoNothing({ target: audioOrphanObjects.objectKey });
 }
 
-async function markOrphanCleaned(
-  db: DatabaseClient['db'],
-  objectKey: string,
-): Promise<void> {
+async function markOrphanCleaned(db: Tx, objectKey: string): Promise<void> {
   await db
     .update(audioOrphanObjects)
     .set({
@@ -113,7 +134,7 @@ async function markOrphanCleaned(
 }
 
 async function recordCleanupFailure(
-  db: DatabaseClient['db'],
+  db: Tx,
   objectKey: string,
   error: unknown,
 ): Promise<void> {
@@ -143,35 +164,44 @@ export async function cleanupPendingGeneratedObject(
     return { ok: false, detail: 'object key is outside generated namespace' };
   }
   try {
-    const [asset] = await db
-      .select({ id: learningAssets.id })
-      .from(learningAssets)
-      .where(eq(learningAssets.objectKey, objectKey))
-      .limit(1);
-    if (asset) {
-      await markOrphanCleaned(db, objectKey);
+    return await db.transaction(async (tx) => {
+      const locked = await tryAcquireObjectLock(tx as Tx, objectKey);
+      if (!locked) {
+        return {
+          ok: false,
+          detail: 'object is owned by an active generation operation',
+        };
+      }
+      const [asset] = await tx
+        .select({ id: learningAssets.id })
+        .from(learningAssets)
+        .where(eq(learningAssets.objectKey, objectKey))
+        .limit(1);
+      if (asset) {
+        await markOrphanCleaned(tx as Tx, objectKey);
+        return { ok: true };
+      }
+      try {
+        await getAssetStorage().deleteObject(objectKey);
+      } catch (error) {
+        await tx
+          .update(audioOrphanObjects)
+          .set({
+            cleanupAttempts: sql`${audioOrphanObjects.cleanupAttempts} + 1`,
+            lastError: `${reason}: ${
+              error instanceof Error ? error.message : 'cleanup failed'
+            }`.slice(0, 500),
+            updatedAt: new Date(),
+          })
+          .where(eq(audioOrphanObjects.objectKey, objectKey));
+        return {
+          ok: false,
+          detail: error instanceof Error ? error.message : 'cleanup failed',
+        };
+      }
+      await markOrphanCleaned(tx as Tx, objectKey);
       return { ok: true };
-    }
-    try {
-      await getAssetStorage().deleteObject(objectKey);
-    } catch (error) {
-      await db
-        .update(audioOrphanObjects)
-        .set({
-          cleanupAttempts: sql`${audioOrphanObjects.cleanupAttempts} + 1`,
-          lastError: `${reason}: ${
-            error instanceof Error ? error.message : 'cleanup failed'
-          }`.slice(0, 500),
-          updatedAt: new Date(),
-        })
-        .where(eq(audioOrphanObjects.objectKey, objectKey));
-      return {
-        ok: false,
-        detail: error instanceof Error ? error.message : 'cleanup failed',
-      };
-    }
-    await markOrphanCleaned(db, objectKey);
-    return { ok: true };
+    });
   } catch (error) {
     return {
       ok: false,
@@ -230,21 +260,40 @@ export async function runAudioGenerationTransaction<T extends object>(
  */
 export async function reconcileGeneratedAudioOrphans(
   db: DatabaseClient['db'],
-  options: { limit?: number } = {},
+  options: { limit?: number; graceMs?: number; now?: Date } = {},
 ): Promise<{
   inspected: number;
   cleaned: number;
   referenced: number;
+  skippedActive: number;
+  skippedGrace: number;
   failed: number;
 }> {
+  const limit = Math.max(1, Math.min(options.limit ?? 100, 500));
+  const graceMs = Math.max(0, options.graceMs ?? DEFAULT_AUDIO_ORPHAN_GRACE_MS);
+  const now = options.now ?? new Date();
+  const eligibleBefore = new Date(now.getTime() - graceMs);
+  // Oldest and least-attempted first: permanently failing rows cannot starve
+  // fresh pending objects because each batch is bounded and ordered by attempts.
   const rows = await db
     .select()
     .from(audioOrphanObjects)
-    .where(eq(audioOrphanObjects.state, 'pending'))
-    .limit(Math.max(1, Math.min(options.limit ?? 100, 500)));
+    .where(
+      and(
+        eq(audioOrphanObjects.state, 'pending'),
+        lte(audioOrphanObjects.createdAt, eligibleBefore),
+      ),
+    )
+    .orderBy(
+      asc(audioOrphanObjects.cleanupAttempts),
+      asc(audioOrphanObjects.createdAt),
+    )
+    .limit(limit);
 
   let cleaned = 0;
   let referenced = 0;
+  let skippedActive = 0;
+  const skippedGrace = 0;
   let failed = 0;
   for (const row of rows) {
     if (!isOwnedGeneratedObjectKey(row.objectKey)) {
@@ -256,28 +305,59 @@ export async function reconcileGeneratedAudioOrphans(
       );
       continue;
     }
+    let outcome:
+      | { kind: 'cleaned' }
+      | { kind: 'referenced' }
+      | { kind: 'active' }
+      | { kind: 'failed'; error: unknown };
     try {
-      const [asset] = await db
-        .select({ id: learningAssets.id })
-        .from(learningAssets)
-        .where(eq(learningAssets.objectKey, row.objectKey))
-        .limit(1);
-      if (asset) {
-        await markOrphanCleaned(db, row.objectKey);
-        referenced += 1;
-        continue;
-      }
-      await getAssetStorage().deleteObject(row.objectKey);
-      await markOrphanCleaned(db, row.objectKey);
-      cleaned += 1;
+      outcome = await db.transaction(async (tx) => {
+        const locked = await tryAcquireObjectLock(tx as Tx, row.objectKey);
+        if (!locked) return { kind: 'active' as const };
+        // Revalidate after acquiring cleanup ownership: a generation may have
+        // committed its asset, or another worker may have finished cleanup,
+        // between selection and lock acquisition.
+        const [current] = await tx
+          .select({
+            id: audioOrphanObjects.id,
+            state: audioOrphanObjects.state,
+          })
+          .from(audioOrphanObjects)
+          .where(eq(audioOrphanObjects.id, row.id))
+          .limit(1);
+        if (!current || current.state !== 'pending') {
+          return { kind: 'referenced' as const };
+        }
+        const [asset] = await tx
+          .select({ id: learningAssets.id })
+          .from(learningAssets)
+          .where(eq(learningAssets.objectKey, row.objectKey))
+          .limit(1);
+        if (asset) {
+          await markOrphanCleaned(tx as Tx, row.objectKey);
+          return { kind: 'referenced' as const };
+        }
+        await getAssetStorage().deleteObject(row.objectKey);
+        await markOrphanCleaned(tx as Tx, row.objectKey);
+        return { kind: 'cleaned' as const };
+      });
     } catch (error) {
+      outcome = { kind: 'failed', error };
+    }
+    if (outcome.kind === 'cleaned') {
+      cleaned += 1;
+    } else if (outcome.kind === 'referenced') {
+      referenced += 1;
+    } else if (outcome.kind === 'active') {
+      skippedActive += 1;
+    } else {
       failed += 1;
       await db
         .update(audioOrphanObjects)
         .set({
           cleanupAttempts: sql`${audioOrphanObjects.cleanupAttempts} + 1`,
-          lastError: (error instanceof Error
-            ? error.message
+          lastError: (outcome.error instanceof Error
+            ? outcome.error.message
             : 'reconcile failed'
           ).slice(0, 500),
           updatedAt: new Date(),
@@ -285,7 +365,14 @@ export async function reconcileGeneratedAudioOrphans(
         .where(eq(audioOrphanObjects.id, row.id));
     }
   }
-  return { inspected: rows.length, cleaned, referenced, failed };
+  return {
+    inspected: rows.length,
+    cleaned,
+    referenced,
+    skippedActive,
+    skippedGrace,
+    failed,
+  };
 }
 
 /**
@@ -422,6 +509,18 @@ export async function generateAudioAssetInTransaction(
     input.kind === 'activity_question_audio'
       ? `tts/questions/${input.intent.configId}/${input.intent.itemKey}/${assetId}.wav`
       : `tts/vocab/${input.intent.configId}/${input.intent.itemKey}/${assetId}.wav`;
+  // Establish protection inside the generation transaction BEFORE the pending
+  // orphan row can become visible to reconcile workers. The lock is released
+  // automatically on commit or rollback, so ambiguous commit outcomes cannot
+  // leave an object deletable while the transaction is still unresolved.
+  const locked = await tryAcquireObjectLock(tx, objectKey);
+  if (!locked) {
+    throw new AudioGenerationCommitError({
+      status: 500,
+      code: 'TECHNICAL_FAILURE',
+      detail: 'Could not acquire generated audio coordination lock',
+    });
+  }
   await registerPendingGeneratedObject(db, {
     objectKey,
     assetId,

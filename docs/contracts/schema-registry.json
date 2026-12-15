@@ -125,6 +125,8 @@
     "urn:iserve:contract:1:Aggregate": "schemas/statistics/Aggregate.schema.json",
     "urn:iserve:contract:1:StatisticsView": "schemas/statistics/StatisticsView.schema.json",
     "urn:iserve:contract:1:PilotStatistics": "schemas/statistics/PilotStatistics.schema.json",
+    "urn:iserve:contract:1:StudentDashboard": "schemas/statistics/StudentDashboard.schema.json",
+    "urn:iserve:contract:1:LecturerDashboard": "schemas/statistics/LecturerDashboard.schema.json",
     "urn:iserve:contract:1:Health": "schemas/operations/Health.schema.json",
     "urn:iserve:contract:1:AudioFormat": "schemas/realtime/AudioFormat.schema.json",
     "urn:iserve:contract:1:ConnectionTicket": "schemas/realtime/ConnectionTicket.schema.json",

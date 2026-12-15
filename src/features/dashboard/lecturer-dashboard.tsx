@@ -19,6 +19,8 @@ import {
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { getLecturerDashboardCopy } from './lecturer-dashboard-copy';
 import {
   ActivityTypeBadge,
@@ -46,6 +48,14 @@ export interface LecturerDashboardProps {
   onRetry?: () => void;
   availableRoutes?: readonly string[];
   resolveResultHref?: (canonicalSessionSlug: string) => string;
+  periodFilter?: {
+    fromDate: string;
+    toDate: string;
+    onFromDateChange: (value: string) => void;
+    onToDateChange: (value: string) => void;
+    onClear: () => void;
+  };
+  resultsHref?: string;
   className?: string;
 }
 
@@ -95,6 +105,8 @@ export function LecturerDashboard({
   onRetry,
   availableRoutes,
   resolveResultHref,
+  periodFilter,
+  resultsHref,
   className,
 }: LecturerDashboardProps) {
   const copy = getLecturerDashboardCopy(locale);
@@ -121,6 +133,13 @@ export function LecturerDashboard({
   const canManageLearning = availableSet.has('/admin/learning');
   const canManageUsers = availableSet.has('/admin/users');
   const canViewResults = availableSet.has('/admin/results');
+  const activePeriodText = React.useMemo(() => {
+    const period = resolvedData?.reportingPeriod;
+    if (!period || (period.from === null && period.to === null)) {
+      return copy.lecturer.allTimePeriodLabel;
+    }
+    return `${period.from ? formatUtcTimestamp(period.from, locale) : copy.lecturer.allTimePeriodLabel} – ${period.to ? formatUtcTimestamp(period.to, locale) : copy.lecturer.allTimePeriodLabel}`;
+  }, [copy.lecturer, locale, resolvedData?.reportingPeriod]);
 
   const overallMetricGroups = React.useMemo(() => {
     const summary = resolvedData?.summary;
@@ -347,6 +366,54 @@ export function LecturerDashboard({
         }
       />
 
+      {periodFilter ? (
+        <SectionCard
+          title={copy.lecturer.periodFilterTitle}
+          description={copy.lecturer.periodNote}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="lecturer-period-from">
+                  {copy.lecturer.periodFromLabel}
+                </Label>
+                <Input
+                  id="lecturer-period-from"
+                  type="date"
+                  value={periodFilter.fromDate}
+                  onChange={(event) =>
+                    periodFilter.onFromDateChange(event.target.value)
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lecturer-period-to">
+                  {copy.lecturer.periodToLabel}
+                </Label>
+                <Input
+                  id="lecturer-period-to"
+                  type="date"
+                  value={periodFilter.toDate}
+                  onChange={(event) =>
+                    periodFilter.onToDateChange(event.target.value)
+                  }
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={periodFilter.onClear}
+              >
+                {copy.lecturer.clearPeriodAction}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {copy.lecturer.activePeriodLabel}: {activePeriodText}
+            </p>
+          </div>
+        </SectionCard>
+      ) : null}
+
       {effectiveState !== 'ready' || !resolvedData ? (
         <DashboardStateView
           state={effectiveState === 'ready' ? 'empty' : effectiveState}
@@ -502,7 +569,7 @@ export function LecturerDashboard({
 
           <MonitoringSection
             title={copy.lecturer.unitStatsTitle}
-            description={copy.lecturer.unitStatsDescription}
+            description={`${copy.lecturer.unitStatsDescription} ${copy.lecturer.unitCatalogScopeNote}`}
             actions={
               canManageLearning ? (
                 <Button asChild variant="outline" size="sm">
@@ -552,7 +619,9 @@ export function LecturerDashboard({
             actions={
               canViewResults ? (
                 <Button asChild variant="outline" size="sm">
-                  <Link href={localeHref('/admin/results', locale)}>
+                  <Link
+                    href={resultsHref ?? localeHref('/admin/results', locale)}
+                  >
                     {copy.lecturer.viewResultsAction}
                   </Link>
                 </Button>

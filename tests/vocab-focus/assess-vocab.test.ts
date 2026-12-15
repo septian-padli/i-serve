@@ -19,6 +19,7 @@ import {
   createQueueBoss,
 } from '../../src/infrastructure/queue/boss';
 import { createConversationWorker } from '../../src/worker';
+import { processAssessVocabJob } from '../../src/worker/handlers/assess-vocab';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
@@ -27,6 +28,10 @@ import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
+import {
+  createNonSyntheticVocabSession,
+  seedLegacyAssessedAttempts,
+} from './helpers/real-vocab-session';
 import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
@@ -46,6 +51,7 @@ let sql: SQL;
 let tempEvidenceDir: string;
 let fixture: SealedVocabFixture;
 let studentCookie = '';
+let studentProfileId = '';
 let auth: typeof import('../../src/infrastructure/auth');
 let authRoute: typeof import('../../src/app/api/auth/[...all]/route');
 let sessionsRoute: typeof import('../../src/app/api/v1/sessions/route');
@@ -137,6 +143,17 @@ beforeAll(async () => {
   );
   expect(signInRes.status).toBe(200);
   studentCookie = cookieHeader(signInRes);
+  const [studentProfile] = (await sql`
+    SELECT id FROM app.user_profiles WHERE auth_user_id IS NOT NULL
+    ORDER BY created_at DESC LIMIT 1
+  `) as Array<{ id: string }>;
+  const [studentRow] = (await sql`
+    SELECT up.id
+      FROM app.user_profiles up
+      JOIN app.users u ON u.id = up.auth_user_id
+     WHERE u.email = ${email}
+  `) as Array<{ id: string }>;
+  studentProfileId = studentRow?.id ?? studentProfile.id;
 
   const lecturer = await createProfile(sql, 'lecturer');
   fixture = await createPublishedVocabFixture(sql, {
@@ -292,6 +309,53 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
       await worker.stop();
       await boss.stop({ graceful: true, close: false });
       await dbClient.close();
+    }
+  });
+
+  test('withholds final aggregation for non-synthetic sessions even when mock attempts exist', async () => {
+    const speechAdapter = new MockAzureSpeechAdapter();
+    speechAdapter.enqueueScores(90, 90, 90);
+    setSharedSpeechAssessmentAdapterForTest(speechAdapter);
+    const direct = await createNonSyntheticVocabSession(sql, fixture, {
+      studentId: studentProfileId,
+      itemCount: 3,
+    });
+    const slug = direct.slug;
+    await seedLegacyAssessedAttempts(sql, direct.sessionId);
+    const finishRes = await finishRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug}/finish`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: studentCookie,
+          'if-match': direct.etag,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      }),
+      { params: Promise.resolve({ sessionSlug: slug }) },
+    );
+    expect(finishRes.status, await finishRes.clone().text()).toBe(202);
+    const dbClient = createDatabaseClient(testUrl);
+    try {
+      const outcome = await processAssessVocabJob(
+        { db: dbClient.db },
+        { sessionId: direct.sessionId },
+      );
+      expect(outcome.outcome).toBe('withheld');
+      const resultRes = await resultRoute.GET(
+        new Request(`${BASE_URL}/api/v1/sessions/${slug}/result`, {
+          headers: { cookie: studentCookie },
+        }),
+        { params: Promise.resolve({ sessionSlug: slug }) },
+      );
+      expect(resultRes.status).toBe(200);
+      const parsed = resultDetailSchema.parse(await resultRes.json());
+      expect(parsed.assessment?.status).toBe('withheld');
+      expect(parsed.assessment?.finalScore).toBeNull();
+    } finally {
+      await dbClient.close();
+      await closeDispatchBoss();
     }
   });
 });

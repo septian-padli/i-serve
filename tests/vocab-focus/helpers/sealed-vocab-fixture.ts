@@ -28,6 +28,8 @@ export async function createPublishedVocabFixture(
     maxAcademicAttempts?: number | null;
     referenceAudioEnabled?: boolean;
     withAudioAssets?: boolean;
+    synthetic?: boolean;
+    rubricApproved?: boolean;
     lecturerProfileId: string;
   },
 ): Promise<SealedVocabFixture> {
@@ -40,10 +42,12 @@ export async function createPublishedVocabFixture(
   const referenceAudioEnabled = options.referenceAudioEnabled ?? true;
   const withAudioAssets = options.withAudioAssets ?? true;
   const suffix = randomSuffix();
-
-  const unitSlug = `synthetic-voc-unit-${suffix}`;
+  const synthetic = options.synthetic ?? true;
+  const unitSlug = `${synthetic ? 'synthetic' : 'real'}-voc-unit-${suffix}`;
   const scenarioSlug = `voc-scenario-${suffix}`;
-  const unitTitle = `[SYNTHETIC] Vocab Unit ${suffix}`;
+  const unitTitle = synthetic
+    ? `[SYNTHETIC] Vocab Unit ${suffix}`
+    : `Vocab Unit ${suffix}`;
 
   const [unit] = await sql`
     INSERT INTO app.learning_units (slug) VALUES (${unitSlug}) RETURNING id
@@ -90,7 +94,13 @@ export async function createPublishedVocabFixture(
 
   const [rubricVersion] = await sql`
     INSERT INTO app.rubric_versions (activity_type, rubric_key, version_no, label, source_reference)
-    VALUES ('vocab_focus', ${`synthetic-voc-rubric-${suffix}`}, 1, '[SYNTHETIC] Vocab Rubric', 'synthetic-vocab-fixture')
+    VALUES (
+      'vocab_focus',
+      ${`${synthetic ? 'synthetic' : 'real'}-voc-rubric-${suffix}`},
+      1,
+      ${synthetic ? '[SYNTHETIC] Vocab Rubric' : 'Vocab Rubric'},
+      ${synthetic ? 'synthetic-vocab-fixture' : 'unapproved-vocab-rubric'}
+    )
     RETURNING id
   `;
   for (let i = 0; i < SUPPLIED_CEFR_CRITERIA.length; i += 1) {
@@ -102,9 +112,22 @@ export async function createPublishedVocabFixture(
       VALUES (${rubricVersion.id}, ${criterion.key}, ${criterion.label}, ${i + 1}, true, 1, 6, 1, ${criterion.weight})
     `;
   }
-  await sql`
-    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubricVersion.id}
-  `;
+  if (options.rubricApproved) {
+    await sql`
+      UPDATE app.rubric_versions
+         SET score_min = 0,
+             score_max = 100,
+             formula_key = 'unapproved-vocab-formula',
+             approval_reference = 'test-only-rubric-approval',
+             approved_at = now(),
+             sealed_at = now()
+       WHERE id = ${rubricVersion.id}
+    `;
+  } else {
+    await sql`
+      UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubricVersion.id}
+    `;
+  }
 
   const [aiBundle] = await sql`
     INSERT INTO app.ai_configuration_versions (

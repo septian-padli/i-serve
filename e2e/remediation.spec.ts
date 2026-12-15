@@ -88,18 +88,20 @@ test.describe.serial('review remediation regressions', () => {
       .locator('div.grid')
       .first()
       .locator(':scope > div');
-    const statsRes = await page.request.get('/api/v1/statistics');
+    const statsRes = await page.request.get('/api/v1/statistics/dashboard');
     expect(statsRes.ok()).toBe(true);
     const stats = (await statsRes.json()) as {
-      activities: Array<{
-        activityType: string;
-        statistics: {
-          aggregate: {
-            sourceSessionCount: string;
-            scoredSessionCount: string;
-          } | null;
-        };
-      }>;
+      activityStatistics: {
+        activities: Array<{
+          activityType: string;
+          statistics: {
+            aggregate: {
+              sourceSessionCount: string;
+              scoredSessionCount: string;
+            } | null;
+          };
+        }>;
+      };
     };
     const expectedActivities = [
       { type: 'conversation', label: 'AI Conversation' },
@@ -108,7 +110,7 @@ test.describe.serial('review remediation regressions', () => {
     ];
     await expect(cards).toHaveCount(expectedActivities.length);
     for (const [index, activity] of expectedActivities.entries()) {
-      const aggregate = stats.activities.find(
+      const aggregate = stats.activityStatistics.activities.find(
         (entry) => entry.activityType === activity.type,
       )?.statistics.aggregate;
       expect(aggregate, `persisted ${activity.type} aggregate`).not.toBeNull();

@@ -1,6 +1,7 @@
 import {
   ACTIVITY_BREAKDOWN_SOURCE_ID,
   AGGREGATE_SOURCE_ID,
+  LECTURER_DASHBOARD_SOURCE_ID,
   LECTURER_RESULT_DETAIL_SOURCE_ID,
   LECTURER_RESULT_SUMMARY_SOURCE_ID,
   PILOT_STATISTICS_SOURCE_ID,
@@ -8,6 +9,7 @@ import {
   SCORE_SERIES_SOURCE_ID,
   STATISTICS_VIEW_SOURCE_ID,
   STATUS_COUNTS_SOURCE_ID,
+  STUDENT_DASHBOARD_SOURCE_ID,
 } from '../../../src/contracts/dto';
 import type { DtoParityCase } from './parity-cases';
 
@@ -82,6 +84,58 @@ const aggregateSample = {
   statusCounts: statusCountsSample,
   activityBreakdown: [activityBreakdownSample],
   scoreSeries: [scoreSeriesSample],
+};
+const pilotStatisticsSample = {
+  status: 'ready',
+  activities: [
+    {
+      activityType: 'conversation',
+      statistics: { status: 'ready', aggregate: aggregateSample },
+    },
+  ],
+};
+const studentDashboardSample = {
+  calculatedAt: '2026-12-11T00:10:00Z',
+  progress: {
+    status: 'empty',
+    completedActivities: '0',
+    totalActivities: '0',
+    percent: null,
+    byUnit: {},
+  },
+  learningUnits: [],
+  activityStatistics: pilotStatisticsSample,
+  recentActivities: [],
+  attemptSummary: {
+    sessionCount: '0',
+    scoredCount: '0',
+    withoutScoreCount: '0',
+    pendingCount: '0',
+    withheldCount: '0',
+    pendingOrWithheldCount: '0',
+    failedOrCancelledCount: '0',
+  },
+};
+const lecturerDashboardSample = {
+  calculatedAt: '2026-12-11T00:10:00Z',
+  reportingPeriod: {
+    from: '2026-12-01T00:00:00.000Z',
+    to: '2026-12-12T00:00:00.000Z',
+    timezone: 'UTC',
+  },
+  summary: {
+    calculatedAt: '2026-12-11T00:10:00Z',
+    participantCount: '1',
+    totalSessions: '1',
+    completedInteractionCount: '1',
+    scoredSessionCount: '1',
+    statusCounts: statusCountsSample,
+    activityBreakdown: [activityBreakdownSample],
+  },
+  activityStatistics: pilotStatisticsSample,
+  unitStatistics: [],
+  studentStatistics: [],
+  recentActivities: [],
 };
 
 export const resultsStatsAuthoredCases: DtoParityCase[] = [
@@ -277,6 +331,48 @@ export const resultsStatsAuthoredCases: DtoParityCase[] = [
     },
     expectedValid: false,
     note: 'invalid pilot statistics status rejected',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'studentDashboard',
+    schemaId: STUDENT_DASHBOARD_SOURCE_ID,
+    data: studentDashboardSample,
+    expectedValid: true,
+    note: 'valid bounded student dashboard aggregate',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'studentDashboard',
+    schemaId: STUDENT_DASHBOARD_SOURCE_ID,
+    data: {
+      ...studentDashboardSample,
+      recentActivities: Array.from({ length: 6 }, () => sessionSummarySample),
+    },
+    expectedValid: false,
+    note: 'student dashboard recent activities are bounded to five',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerDashboard',
+    schemaId: LECTURER_DASHBOARD_SOURCE_ID,
+    data: lecturerDashboardSample,
+    expectedValid: true,
+    note: 'valid period-filtered lecturer dashboard aggregate',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerDashboard',
+    schemaId: LECTURER_DASHBOARD_SOURCE_ID,
+    data: {
+      ...lecturerDashboardSample,
+      reportingPeriod: {
+        from: null,
+        to: null,
+        timezone: 'Europe/Jakarta',
+      },
+    },
+    expectedValid: false,
+    note: 'lecturer dashboard reporting timezone must be UTC',
     origin: 'tests/contracts authored case',
   },
 ];

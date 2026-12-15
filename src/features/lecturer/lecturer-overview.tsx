@@ -19,31 +19,53 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin/results',
   '/admin/settings',
 ] as const;
-
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function utcStartOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  return `${value}T00:00:00.000Z`;
+}
+function utcExclusiveEndOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const date = new Date(Date.UTC(year, month - 1, day + 1));
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
 export function LecturerOverview() {
   const { profile, locale } = useProtectedSession();
   const [data, setData] = React.useState<LecturerDashboardData | null>(null);
   const [viewState, setViewState] = React.useState<DashboardState>('loading');
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = React.useState(0);
-
+  const [fromDate, setFromDate] = React.useState('');
+  const [toDate, setToDate] = React.useState('');
+  const requestSequence = React.useRef(0);
   React.useEffect(() => {
+    const sequence = ++requestSequence.current;
     let cancelled = false;
     async function load() {
       setViewState('loading');
       setErrorMessage(null);
+      const from = utcStartOfDate(fromDate);
+      const to = utcExclusiveEndOfDate(toDate);
+      if (from && to && from >= to) {
+        setData(null);
+        setViewState('error');
+        setErrorMessage(
+          locale === 'id'
+            ? 'Tanggal awal harus sebelum tanggal akhir.'
+            : 'The start date must be before the end date.',
+        );
+        return;
+      }
       try {
-        const loaded = await loadLecturerDashboardData();
-        if (cancelled) return;
-        if (loaded.summary.totalSessions === 0) {
-          setData(null);
-          setViewState('empty');
-          return;
-        }
+        const loaded = await loadLecturerDashboardData({ from, to });
+        if (cancelled || sequence !== requestSequence.current) return;
         setData(loaded);
-        setViewState('ready');
+        setViewState(loaded.summary.totalSessions === 0 ? 'empty' : 'ready');
       } catch {
-        if (cancelled) return;
+        if (cancelled || sequence !== requestSequence.current) return;
         setData(null);
         setViewState('error');
         setErrorMessage(
@@ -57,8 +79,12 @@ export function LecturerOverview() {
     return () => {
       cancelled = true;
     };
-  }, [locale, reloadNonce]);
-
+  }, [fromDate, toDate, locale, reloadNonce]);
+  const resultsParams = new URLSearchParams();
+  if (fromDate) resultsParams.set('fromDate', fromDate);
+  if (toDate) resultsParams.set('toDate', toDate);
+  if (locale) resultsParams.set('locale', locale);
+  const resultsHref = `/admin/results${resultsParams.size > 0 ? `?${resultsParams.toString()}` : ''}`;
   return (
     <LecturerDashboard
       profile={profile}
@@ -69,6 +95,17 @@ export function LecturerOverview() {
       error={errorMessage}
       onRetry={() => setReloadNonce((value) => value + 1)}
       availableRoutes={AVAILABLE_LECTURER_ROUTES}
+      periodFilter={{
+        fromDate,
+        toDate,
+        onFromDateChange: setFromDate,
+        onToDateChange: setToDate,
+        onClear: () => {
+          setFromDate('');
+          setToDate('');
+        },
+      }}
+      resultsHref={resultsHref}
       resolveResultHref={(sessionSlug) =>
         localeHref(`/admin/results/${sessionSlug}`, locale)
       }

@@ -20,6 +20,7 @@ import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
+import { createNonSyntheticVocabSession } from './helpers/real-vocab-session';
 import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
@@ -51,6 +52,8 @@ let student2Cookie = '';
 let fixture: SealedVocabFixture;
 let unresolvedPolicyFixture: SealedVocabFixture;
 let insufficientAudioFixture: SealedVocabFixture;
+let realParticipantFixture: SealedVocabFixture;
+let student1ProfileId = '';
 
 const password = 'Correct-Horse-Battery-9';
 
@@ -141,15 +144,20 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
   const suffix = Date.now().toString(36);
-  student1Cookie = await signUpStudent(
-    `voc1.${suffix}@example.test`,
-    'Vocab One',
-  );
+  const student1Email = `voc1.${suffix}@example.test`;
+  student1Cookie = await signUpStudent(student1Email, 'Vocab One');
   student2Cookie = await signUpStudent(
     `voc2.${suffix}@example.test`,
     'Vocab Two',
   );
 
+  const [student1Profile] = (await sql`
+    SELECT up.id
+      FROM app.user_profiles up
+      JOIN app.users u ON u.id = up.auth_user_id
+     WHERE u.email = ${student1Email}
+  `) as Array<{ id: string }>;
+  student1ProfileId = student1Profile.id;
   const lecturer = await createProfile(sql, 'lecturer');
   fixture = await createPublishedVocabFixture(sql, {
     referenceCount: 5,
@@ -177,6 +185,17 @@ beforeAll(async () => {
     maxAcademicAttempts: null,
     referenceAudioEnabled: true,
     withAudioAssets: true,
+    lecturerProfileId: lecturer.profileId,
+  });
+  realParticipantFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 3,
+    itemCount: 2,
+    minimumScore: '80',
+    maxAcademicAttempts: 2,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
+    synthetic: false,
+    rubricApproved: true,
     lecturerProfileId: lecturer.profileId,
   });
 }, 30_000);
@@ -288,6 +307,83 @@ describe('M05 Vocab Focus REST lifecycle', () => {
     );
   });
 
+  test('fails closed for real-participant Vocab sessions even with privacy, rubric approval, and thresholds', async () => {
+    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    try {
+      const response = await sessionsRoute.POST(
+        new Request(`${BASE_URL}/api/v1/sessions`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'content-type': 'application/json',
+            'idempotency-key': `voc-real-policy-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({
+            unitSlug: realParticipantFixture.unitSlug,
+            scenarioSlug: realParticipantFixture.scenarioSlug,
+            activityType: 'vocab_focus',
+          }),
+        }),
+      );
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(problemSchema.parse(await response.json()).code).toBe(
+        'ACADEMIC_POLICY_REQUIRED',
+      );
+      const sessions = (await sql`
+        SELECT count(*)::int AS count
+          FROM app.practice_sessions
+         WHERE scenario_version_id = ${realParticipantFixture.scenarioVersionId}
+      `) as Array<{ count: number }>;
+      expect(sessions[0].count).toBe(0);
+    } finally {
+      if (previousPrivacy === undefined) {
+        delete process.env.ISERVE_PRIVACY_APPROVED;
+      } else {
+        process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+      }
+    }
+  });
+  test('rechecks the scoring gate on direct submission before invoking a mock provider', async () => {
+    const direct = await createNonSyntheticVocabSession(sql, fixture, {
+      studentId: student1ProfileId,
+      itemCount: 2,
+    });
+    const adapter = new MockAzureSpeechAdapter();
+    setSharedSpeechAssessmentAdapterForTest(adapter);
+    const form = new FormData();
+    form.append('audio', makeAudioFile());
+    const res = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${direct.slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': direct.etag,
+            'idempotency-key': `voc-bypass-attempt-${crypto.randomUUID()}`,
+          },
+          body: form,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: direct.slug, position: '1' }) },
+    );
+    expect(res.status, await res.clone().text()).toBe(409);
+    expect(problemSchema.parse(await res.json()).code).toBe(
+      'ACADEMIC_POLICY_REQUIRED',
+    );
+    expect(adapter.recordedCalls).toHaveLength(0);
+    const attempts = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.vocab_item_attempts via
+        JOIN app.vocab_session_items vsi ON vsi.id = via.item_id
+        JOIN app.practice_sessions ps ON ps.id = vsi.session_id
+       WHERE ps.slug = ${direct.slug}
+    `) as Array<{ count: number }>;
+    expect(attempts[0].count).toBe(0);
+  });
   test('enforces scoped audio, retry/pass/exhaustion rules, tech failure preservation, lookup, and finish', async () => {
     const adapter = new MockAzureSpeechAdapter();
     setSharedSpeechAssessmentAdapterForTest(adapter);

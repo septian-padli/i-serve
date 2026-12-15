@@ -4,6 +4,7 @@ import type {
   PublicUnitPage,
   SessionSummary,
   StatisticsView,
+  StudentDashboard as StudentDashboardDto,
   UnitPublic,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
@@ -23,6 +24,7 @@ import type {
   StudentProgressSummary,
 } from '@/features/dashboard/types';
 import { m02Client } from '@/features/learning-content/api-client';
+import { m06Client } from '@/features/results/api-client';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -224,6 +226,77 @@ export interface StudentDashboardDataInput {
   sessions: readonly SessionSummary[] | null;
   activityStatistics: readonly StudentActivitySummary[] | null;
   states: StudentDashboardData['sectionStates'];
+}
+
+function optionalNumber(value: string | null): number | null {
+  return value === null ? null : Number(value);
+}
+/** Maps the bounded server aggregate into the existing dashboard view model. */
+export function mapStudentDashboardDto(
+  dto: StudentDashboardDto,
+  locale: 'en' | 'id',
+): StudentDashboardData {
+  const byUnit: Record<
+    string,
+    {
+      status: 'ready' | 'empty' | 'unavailable';
+      completedActivities: number | null;
+      totalActivities: number | null;
+      percent: number | null;
+    }
+  > = {};
+  for (const [slug, entry] of Object.entries(dto.progress.byUnit)) {
+    byUnit[slug] = {
+      status: entry.status,
+      completedActivities: optionalNumber(entry.completedActivities),
+      totalActivities: optionalNumber(entry.totalActivities),
+      percent: entry.percent,
+    };
+  }
+  return {
+    progress: {
+      status: dto.progress.status,
+      completedActivities: optionalNumber(dto.progress.completedActivities),
+      totalActivities: optionalNumber(dto.progress.totalActivities),
+      percent: dto.progress.percent,
+      byUnit,
+    },
+    learningUnits: dto.learningUnits.map((unit) => ({
+      unitSlug: unit.unitSlug,
+      unitTitle: unit.unitTitle,
+      unitSummary: unit.unitSummary,
+      scenarioCount: Number(unit.scenarioCount),
+      objectivesCount: Number(unit.objectivesCount),
+      enabledActivities: unit.enabledActivities,
+      href: localeHref(`/app/learning/${unit.unitSlug}`, locale),
+    })),
+    activityStatistics: dto.activityStatistics.activities.map((entry) => ({
+      activityType: entry.activityType,
+      statistics: entry.statistics,
+    })),
+    recentActivities: dto.recentActivities,
+    attemptSummary: {
+      sessionCount: Number(dto.attemptSummary.sessionCount),
+      scoredCount: Number(dto.attemptSummary.scoredCount),
+      withoutScoreCount: Number(dto.attemptSummary.withoutScoreCount),
+      pendingCount: Number(dto.attemptSummary.pendingCount),
+      withheldCount: Number(dto.attemptSummary.withheldCount),
+      pendingOrWithheldCount: Number(dto.attemptSummary.pendingOrWithheldCount),
+      failedOrCancelledCount: Number(dto.attemptSummary.failedOrCancelledCount),
+    },
+    sectionStates: {
+      learning: 'ready',
+      history: 'ready',
+      statistics: 'ready',
+    },
+  };
+}
+
+export async function loadStudentDashboardData(options?: {
+  locale: 'en' | 'id';
+}): Promise<StudentDashboardData> {
+  const dto = await m06Client.getStudentDashboard();
+  return mapStudentDashboardDto(dto, options?.locale ?? 'en');
 }
 
 export function buildStudentDashboardData(

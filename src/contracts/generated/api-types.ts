@@ -1928,6 +1928,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read bounded server-side Student dashboard aggregate
+         * @description Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts and activity statistics for the authorized Student only. Never transfers complete history pages.
+         */
+        get: operations["getStudentDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read bounded, period-filtered Lecturer dashboard aggregate
+         * @description Returns internally consistent operational aggregates for the authorized Lecturer. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
+         */
+        get: operations["getLecturerDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3016,6 +3056,99 @@ export interface components {
                 activityType: "conversation" | "activity" | "vocab_focus";
                 statistics: components["schemas"]["StatisticsView"];
             }[];
+        };
+        /**
+         * StudentDashboard
+         * @description Bounded server-side aggregate for the authorized Student dashboard. Counts are exact strings; unavailable/null differs from zero.
+         */
+        StudentDashboard: {
+            /** Format: date-time */
+            calculatedAt: string;
+            progress: {
+                /** @enum {string} */
+                status: "ready" | "empty" | "unavailable";
+                completedActivities: components["schemas"]["Count"] | null;
+                totalActivities: components["schemas"]["Count"] | null;
+                percent: number | null;
+                byUnit: {
+                    [key: string]: {
+                        /** @enum {string} */
+                        status: "ready" | "empty" | "unavailable";
+                        completedActivities: components["schemas"]["Count"] | null;
+                        totalActivities: components["schemas"]["Count"] | null;
+                        percent: number | null;
+                    };
+                };
+            };
+            learningUnits: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                unitTitle: string;
+                unitSummary: string | null;
+                scenarioCount: components["schemas"]["Count"];
+                objectivesCount: components["schemas"]["Count"];
+                enabledActivities: components["schemas"]["ActivityType"][];
+            }[];
+            activityStatistics: components["schemas"]["PilotStatistics"];
+            recentActivities: components["schemas"]["SessionSummary"][];
+            attemptSummary: {
+                sessionCount: components["schemas"]["Count"];
+                scoredCount: components["schemas"]["Count"];
+                withoutScoreCount: components["schemas"]["Count"];
+                pendingCount: components["schemas"]["Count"];
+                withheldCount: components["schemas"]["Count"];
+                pendingOrWithheldCount: components["schemas"]["Count"];
+                failedOrCancelledCount: components["schemas"]["Count"];
+            };
+        };
+        /**
+         * LecturerDashboard
+         * @description Bounded server-side aggregate for the authorized Lecturer dashboard with a consistent UTC [from, to) reporting period.
+         */
+        LecturerDashboard: {
+            /** Format: date-time */
+            calculatedAt: string;
+            reportingPeriod: {
+                from: string | null;
+                to: string | null;
+                /** @constant */
+                timezone: "UTC";
+            };
+            summary: {
+                /** Format: date-time */
+                calculatedAt: string;
+                participantCount: components["schemas"]["Count"];
+                totalSessions: components["schemas"]["Count"];
+                completedInteractionCount: components["schemas"]["Count"];
+                scoredSessionCount: components["schemas"]["Count"];
+                statusCounts: components["schemas"]["StatusCounts"];
+                activityBreakdown: components["schemas"]["ActivityBreakdown"][];
+            };
+            activityStatistics: components["schemas"]["PilotStatistics"];
+            unitStatistics: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                unitTitle: string;
+                /** @enum {string} */
+                publicationStatus: "draft" | "published" | "unavailable";
+                scenarioCount: components["schemas"]["Count"] | null;
+                sessionCount: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                href: string;
+            }[];
+            studentStatistics: {
+                studentSlug: components["schemas"]["UserSlug"];
+                studentLabel: string;
+                sessionCount: components["schemas"]["Count"];
+                completedInteractionCount: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                nonScoredSessions: components["schemas"]["Count"];
+                /** Format: date-time */
+                lastActivityAt: string;
+            }[];
+            recentActivities: components["schemas"]["LecturerResultSummary"][];
         };
         /** Health */
         Health: {
@@ -8642,6 +8775,77 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStudentDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentDashboard"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLecturerDashboard: {
+        parameters: {
+            query?: {
+                /** @description Inclusive UTC start of the reporting period. */
+                from?: string;
+                /** @description Exclusive UTC end of the reporting period. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LecturerDashboard"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Malformed or inverted reporting period */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

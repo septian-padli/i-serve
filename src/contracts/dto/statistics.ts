@@ -3,8 +3,12 @@ import { dateTime } from '../formats';
 import {
   activityTypeSchema,
   decimalStringSchema,
+  sessionSummarySchema,
+  slugSchema,
   unsignedIntStringSchema,
 } from './session';
+import { userSlugSchema } from './profile';
+import { lecturerResultSummarySchema } from './results';
 
 /** Canonical source: urn:iserve:contract:1:StatusCounts (docs/contracts/schemas/statistics/StatusCounts.schema.json). */
 export const STATUS_COUNTS_SOURCE_ID = 'urn:iserve:contract:1:StatusCounts';
@@ -117,6 +121,100 @@ export const pilotStatisticsSchema = z.strictObject({
     .max(3),
 });
 
+const nullableCountSchema = unsignedIntStringSchema.nullable();
+const nullablePercentSchema = z.number().int().min(0).max(100).nullable();
+const progressByUnitSchema = z.strictObject({
+  status: z.enum(['ready', 'empty', 'unavailable']),
+  completedActivities: nullableCountSchema,
+  totalActivities: nullableCountSchema,
+  percent: nullablePercentSchema,
+});
+/** Canonical source: urn:iserve:contract:1:StudentDashboard (docs/contracts/schemas/statistics/StudentDashboard.schema.json). */
+export const STUDENT_DASHBOARD_SOURCE_ID =
+  'urn:iserve:contract:1:StudentDashboard';
+export const studentDashboardSchema = z.strictObject({
+  calculatedAt: dateTime(),
+  progress: z.strictObject({
+    status: z.enum(['ready', 'empty', 'unavailable']),
+    completedActivities: nullableCountSchema,
+    totalActivities: nullableCountSchema,
+    percent: nullablePercentSchema,
+    byUnit: z.record(z.string(), progressByUnitSchema),
+  }),
+  learningUnits: z.array(
+    z.strictObject({
+      unitSlug: slugSchema,
+      unitTitle: z.string().min(1),
+      unitSummary: z.string().nullable(),
+      scenarioCount: unsignedIntStringSchema,
+      objectivesCount: unsignedIntStringSchema,
+      enabledActivities: z.array(activityTypeSchema).max(3),
+    }),
+  ),
+  activityStatistics: pilotStatisticsSchema,
+  recentActivities: z.array(sessionSummarySchema).max(5),
+  attemptSummary: z.strictObject({
+    sessionCount: unsignedIntStringSchema,
+    scoredCount: unsignedIntStringSchema,
+    withoutScoreCount: unsignedIntStringSchema,
+    pendingCount: unsignedIntStringSchema,
+    withheldCount: unsignedIntStringSchema,
+    pendingOrWithheldCount: unsignedIntStringSchema,
+    failedOrCancelledCount: unsignedIntStringSchema,
+  }),
+});
+/** Canonical source: urn:iserve:contract:1:LecturerDashboard (docs/contracts/schemas/statistics/LecturerDashboard.schema.json). */
+export const LECTURER_DASHBOARD_SOURCE_ID =
+  'urn:iserve:contract:1:LecturerDashboard';
+export const lecturerDashboardSchema = z.strictObject({
+  calculatedAt: dateTime(),
+  reportingPeriod: z.strictObject({
+    from: dateTime().nullable(),
+    to: dateTime().nullable(),
+    timezone: z.literal('UTC'),
+  }),
+  summary: z.strictObject({
+    calculatedAt: dateTime(),
+    participantCount: unsignedIntStringSchema,
+    totalSessions: unsignedIntStringSchema,
+    completedInteractionCount: unsignedIntStringSchema,
+    scoredSessionCount: unsignedIntStringSchema,
+    statusCounts: statusCountsSchema,
+    activityBreakdown: z.array(activityBreakdownSchema).max(3),
+  }),
+  activityStatistics: pilotStatisticsSchema,
+  unitStatistics: z
+    .array(
+      z.strictObject({
+        unitSlug: slugSchema,
+        unitTitle: z.string().min(1),
+        publicationStatus: z.enum(['draft', 'published', 'unavailable']),
+        scenarioCount: nullableCountSchema,
+        sessionCount: unsignedIntStringSchema,
+        conversationSessions: unsignedIntStringSchema,
+        activitySessions: unsignedIntStringSchema,
+        vocabFocusSessions: unsignedIntStringSchema,
+        href: z.string().min(1),
+      }),
+    )
+    .max(100),
+  studentStatistics: z
+    .array(
+      z.strictObject({
+        studentSlug: userSlugSchema,
+        studentLabel: z.string().min(1),
+        sessionCount: unsignedIntStringSchema,
+        completedInteractionCount: unsignedIntStringSchema,
+        conversationSessions: unsignedIntStringSchema,
+        activitySessions: unsignedIntStringSchema,
+        vocabFocusSessions: unsignedIntStringSchema,
+        nonScoredSessions: unsignedIntStringSchema,
+        lastActivityAt: dateTime(),
+      }),
+    )
+    .max(100),
+  recentActivities: z.array(lecturerResultSummarySchema).max(5),
+});
 export type StatusCounts = z.infer<typeof statusCountsSchema>;
 export type ActivityBreakdown = z.infer<typeof activityBreakdownSchema>;
 export type ScoreSeries = z.infer<typeof scoreSeriesSchema>;
@@ -124,3 +222,5 @@ export type Aggregate = z.infer<typeof aggregateSchema>;
 export type StatisticsStatus = z.infer<typeof statisticsStatusSchema>;
 export type StatisticsView = z.infer<typeof statisticsViewSchema>;
 export type PilotStatistics = z.infer<typeof pilotStatisticsSchema>;
+export type StudentDashboard = z.infer<typeof studentDashboardSchema>;
+export type LecturerDashboard = z.infer<typeof lecturerDashboardSchema>;

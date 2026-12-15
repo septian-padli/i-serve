@@ -96,6 +96,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
         },
         providerRequestId: requestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { audioDurationMs: durationMs, billed: false },
       };
     }
@@ -125,6 +126,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
         },
         providerRequestId: requestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { audioDurationMs: durationMs, billed: true },
       };
     }
@@ -176,6 +178,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       },
       providerRequestId: requestId,
       actualModel: this.actualModel,
+      providerKind: 'mock',
       usageMetrics: { audioDurationMs: durationMs, billed: true },
     };
   }

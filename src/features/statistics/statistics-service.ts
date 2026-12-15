@@ -428,7 +428,7 @@ export async function recomputeStatisticsForSession(
   return true;
 }
 
-function projectRowToStatisticsView(
+export function projectRowToStatisticsView(
   row:
     | {
         definitionVersion: string;

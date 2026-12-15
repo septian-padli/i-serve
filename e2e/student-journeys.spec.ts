@@ -16,6 +16,19 @@ interface StoredCookie {
 
 let studentCookies: StoredCookie[] = [];
 
+async function cancelPracticeSession(page: Page, slug: string): Promise<void> {
+  const origin = new URL(page.url()).origin;
+  const detail = await page.request.get(`/api/v1/sessions/${slug}`, {
+    headers: { origin },
+  });
+  const etag = detail.headers()['etag'];
+  expect(etag).toBeTruthy();
+  const cancelled = await page.request.post(`/api/v1/sessions/${slug}/cancel`, {
+    headers: { origin, 'if-match': etag ?? '' },
+  });
+  expect(cancelled.status()).toBe(200);
+}
+
 async function ensureStudent(page: Page) {
   if (studentCookies.length === 0) {
     await registerStudent(page, 'QA Activity Student', uniqueStudentEmail());
@@ -127,6 +140,7 @@ test.describe('Student practice journeys', () => {
         exact: true,
       }),
     ).toHaveCount(0);
+    await cancelPracticeSession(page, slug);
   });
 
   test('created sessions stay distinct from scored and pending attempts', async ({
@@ -159,6 +173,10 @@ test.describe('Student practice journeys', () => {
         { exact: true },
       ),
     ).toBeVisible();
+
+    // Close the created attempt so later practice recovery has no resumable
+    // session from this test.
+    await cancelPracticeSession(page, slug);
   });
 
   test('Vocab Focus exposes the honest academic-policy block without inventing a score', async ({
