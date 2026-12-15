@@ -419,6 +419,109 @@ async function seedCategorizedActivityDraft(
   }
 }
 
+async function seedVocabFocusB05Draft(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configurationId = await ensureActivityConfigurationRow(
+    db,
+    target.scenarioId,
+    'vocab_focus',
+  );
+  await db`
+    UPDATE app.activity_configurations
+       SET enabled = true
+     WHERE id = ${configurationId}
+  `;
+  const drafts = (await db`
+    SELECT id
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+       AND sealed_at IS NULL
+  `) as Array<{ id: string }>;
+  for (const draft of drafts) {
+    await db`
+      DELETE FROM app.vocab_references
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.vocab_configurations
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.activity_configuration_versions
+       WHERE id = ${draft.id}
+    `;
+  }
+  const [latest] = (await db`
+    SELECT version_no
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+     ORDER BY version_no DESC
+     LIMIT 1
+  `) as Array<{ version_no: number }>;
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'vocab_focus',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configurationId},
+      ${(latest?.version_no ?? 0) + 1},
+      'vocab_focus',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+  await db`
+    INSERT INTO app.vocab_configurations
+      (configuration_version_id, item_count, minimum_score,
+       max_academic_attempts, reference_audio_enabled,
+       reference_audio_replay_limit)
+    VALUES (${version!.id}, ${null}, ${null}, ${null}, ${null}, ${null})
+  `;
+  const references = [
+    {
+      text: '[SYNTHETIC] [E2E-TECH] Please confirm the reservation.',
+      kind: 'sentence' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-EXHAUST] Could we have a table by the window?',
+      kind: 'sentence' as const,
+    },
+    {
+      text: "[SYNTHETIC] [E2E-PASS] Today's chef special",
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Contains dairy and gluten',
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Vegetarian option available',
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Complimentary breakfast',
+      kind: 'phrase' as const,
+    },
+  ];
+  for (const [index, reference] of references.entries()) {
+    await db`
+      INSERT INTO app.vocab_references
+        (configuration_version_id, reference_text, text_kind, eligible, position)
+      VALUES (
+        ${version!.id},
+        ${reference.text},
+        ${reference.kind},
+        true,
+        ${index + 1}
+      )
+    `;
+  }
+}
 async function seedVocabFocus(
   db: Db,
   target: PracticeSeedTarget,
@@ -502,5 +605,11 @@ export async function seedE2ePracticeConfigurations(
   ) {
     await seedConversation(db, target);
     await seedCategorizedActivityDraft(db, target);
+  }
+  if (
+    target.unitSlug === 'vocab-focus-b05' &&
+    target.scenarioSlug === 'vocab-learning'
+  ) {
+    await seedVocabFocusB05Draft(db, target);
   }
 }

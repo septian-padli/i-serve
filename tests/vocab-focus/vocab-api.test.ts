@@ -14,6 +14,7 @@ import {
 } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
+import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
 import { createProfile } from '../database/helpers';
 import {
   createPublishedVocabFixture,
@@ -29,6 +30,8 @@ if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 process.env.DATABASE_URL = testUrl;
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+process.env.ASSET_STORAGE_DRIVER = 'mock';
 
 let sql: SQL;
 let auth: typeof import('../../src/infrastructure/auth');
@@ -47,6 +50,7 @@ let student1Cookie = '';
 let student2Cookie = '';
 let fixture: SealedVocabFixture;
 let unresolvedPolicyFixture: SealedVocabFixture;
+let insufficientAudioFixture: SealedVocabFixture;
 
 const password = 'Correct-Horse-Battery-9';
 
@@ -81,11 +85,35 @@ async function signUpStudent(email: string, name: string) {
   return cookieHeader(signInResponse);
 }
 
-function makeAudioFile(size = 640, type = 'audio/wav') {
-  return new File([new Uint8Array(size).fill(42)], 'reading.wav', { type });
+function makeAudioFile(durationMs = 400, type = 'audio/wav') {
+  const sampleRate = 16_000;
+  const samples = Math.max(1, Math.floor((sampleRate * durationMs) / 1000));
+  const dataSize = samples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const write = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) {
+      view.setUint8(offset + i, value.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  return new File([buffer], 'reading.wav', { type });
 }
 
 beforeAll(async () => {
+  resetAssetStorageForTests();
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -133,19 +161,34 @@ beforeAll(async () => {
     lecturerProfileId: lecturer.profileId,
   });
 
+  insufficientAudioFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 2,
+    itemCount: 2,
+    minimumScore: '80',
+    maxAcademicAttempts: 2,
+    referenceAudioEnabled: true,
+    withAudioAssets: false,
+    lecturerProfileId: lecturer.profileId,
+  });
   unresolvedPolicyFixture = await createPublishedVocabFixture(sql, {
     referenceCount: 2,
     itemCount: 2,
     minimumScore: null,
     maxAcademicAttempts: null,
-    referenceAudioEnabled: false,
-    withAudioAssets: false,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
     lecturerProfileId: lecturer.profileId,
   });
 }, 30_000);
 
 afterAll(async () => {
   setSharedSpeechAssessmentAdapterForTest(null);
+  resetAssetStorageForTests();
+  if (originalStorageDriver === undefined) {
+    delete process.env.ASSET_STORAGE_DRIVER;
+  } else {
+    process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
+  }
   await auth.closeAuth();
   await sql.close();
   process.env.DATABASE_URL = originalDevUrl;
@@ -170,7 +213,7 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         }),
       }),
     );
-    expect(createRes.status).toBe(201);
+    expect(createRes.status, await createRes.clone().text()).toBe(201);
     const created = vocabSessionSchema.parse(await createRes.json());
     expect(created.progress.targetItemCount).toBe(3);
     expect(created.progress.items).toHaveLength(3);
@@ -265,7 +308,7 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         }),
       }),
     );
-    expect(createRes.status).toBe(201);
+    expect(createRes.status, await createRes.clone().text()).toBe(201);
     let etag = createRes.headers.get('etag')!;
     const created = vocabSessionSchema.parse(await createRes.json());
     const slug = created.summary.status.sessionSlug;
@@ -591,5 +634,73 @@ describe('M05 Vocab Focus REST lifecycle', () => {
     const detail = resultDetailSchema.parse(await resBeforeWorker.json());
     expect(detail.assessment?.status).toBe('pending');
     expect(detail.vocabItems).toHaveLength(3);
+  });
+
+  test('failed selection creates no cycle history or session', async () => {
+    const response = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student2Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': `voc-fail-${crypto.randomUUID()}`,
+        },
+        body: JSON.stringify({
+          unitSlug: insufficientAudioFixture.unitSlug,
+          scenarioSlug: insufficientAudioFixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'READINESS_FAILED',
+    );
+    const cycles = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.vocab_selection_cycles
+       WHERE scenario_id = ${insufficientAudioFixture.scenarioId}
+    `) as Array<{ count: number }>;
+    expect(cycles[0]?.count).toBe(0);
+    const sessions = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.practice_sessions
+       WHERE scenario_version_id = ${insufficientAudioFixture.scenarioVersionId}
+    `) as Array<{ count: number }>;
+    expect(sessions[0]?.count).toBe(0);
+  });
+
+  test('prioritizes unused vocabulary and renews the cycle without repeats in one session', async () => {
+    const create = async () => {
+      const response = await sessionsRoute.POST(
+        new Request(`${BASE_URL}/api/v1/sessions`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student2Cookie,
+            'content-type': 'application/json',
+            'idempotency-key': `voc-cycle-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({
+            unitSlug: fixture.unitSlug,
+            scenarioSlug: fixture.scenarioSlug,
+            activityType: 'vocab_focus',
+          }),
+        }),
+      );
+      expect(response.status).toBe(201);
+      return vocabSessionSchema.parse(await response.json());
+    };
+
+    const first = await create();
+    const second = await create();
+    const firstTexts = first.progress.items.map((item) => item.referenceText);
+    const secondTexts = second.progress.items.map((item) => item.referenceText);
+    expect(new Set(firstTexts).size).toBe(3);
+    expect(new Set(secondTexts).size).toBe(3);
+    expect(
+      secondTexts.filter((text) => firstTexts.includes(text)),
+    ).toHaveLength(1);
   });
 });

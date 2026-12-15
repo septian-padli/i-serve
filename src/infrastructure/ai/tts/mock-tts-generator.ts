@@ -93,8 +93,12 @@ export class MockTtsGenerator implements TtsGeneratorPort {
 }
 
 let defaultTtsGenerator: TtsGeneratorPort | null = null;
-
 export function getTtsGenerator(): TtsGeneratorPort {
   defaultTtsGenerator ??= new MockTtsGenerator();
   return defaultTtsGenerator;
+}
+export function setTtsGeneratorForTest(
+  generator: TtsGeneratorPort | null,
+): void {
+  defaultTtsGenerator = generator;
 }

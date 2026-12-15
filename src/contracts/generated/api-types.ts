@@ -2749,12 +2749,14 @@ export interface components {
             status: "pending" | "in_progress" | "passed" | "exhausted" | "failed" | "skipped";
             academicAttempts: number;
             audioAvailable: boolean;
+            playedCount: number;
         };
         /** VocabProgress */
         VocabProgress: {
             targetItemCount: number;
             items: components["schemas"]["VocabSlot"][];
             currentPosition: number | null;
+            audioReplayLimit: number | null;
         };
         /** ConversationSession */
         ConversationSession: {
@@ -2788,6 +2790,7 @@ export interface components {
             summary: components["schemas"]["SessionSummary"];
             versions: components["schemas"]["VersionPins"];
             progress: components["schemas"]["VocabProgress"];
+            attempts: components["schemas"]["VocabAttempt"][];
         };
         /** SessionDetail */
         SessionDetail: components["schemas"]["ConversationSession"] | components["schemas"]["ActivitySession"] | components["schemas"]["VocabSession"];

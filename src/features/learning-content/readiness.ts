@@ -16,7 +16,6 @@ import {
   scenarioVersions,
   spokenActivityConfigurations,
   vocabConfigurations,
-  vocabReferences,
 } from '../../infrastructure/database/schema';
 import {
   CATEGORY_ORDER,
@@ -25,6 +24,7 @@ import {
 } from './question-eligibility';
 import { findUnreadyLinkedAssetIds } from './rich-text';
 import type { ActivityType } from './synthetic-ai-config';
+import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
@@ -286,17 +286,59 @@ export async function evaluateActivityConfigReadiness(
       });
     }
 
-    const refs = await db
-      .select({ eligible: vocabReferences.eligible })
-      .from(vocabReferences)
-      .where(eq(vocabReferences.configurationVersionId, targetVersionId));
+    const pool = await loadVocabPool(db, targetVersionId);
+    const eligibleRefs = pool.filter((r) => r.eligible).length;
+    const readyRefs = pool.filter(isSelectableVocabCandidate).length;
 
-    const eligibleRefs = refs.filter((r) => r.eligible).length;
+    if (!vocab || vocab.itemCount === null) {
+      issues.push({
+        code: 'VOCAB_ITEM_COUNT_REQUIRED',
+        path: 'configuration.itemCount',
+        message: 'A positive Vocab Focus item count must be configured',
+      });
+    }
+    if (!vocab || vocab.minimumScore === null) {
+      issues.push({
+        code: 'VOCAB_MINIMUM_SCORE_REQUIRED',
+        path: 'configuration.minimumScore',
+        message: 'A minimum pronunciation score must be configured',
+      });
+    }
+    if (!vocab || vocab.maxAcademicAttempts === null) {
+      issues.push({
+        code: 'VOCAB_MAX_ATTEMPTS_REQUIRED',
+        path: 'configuration.maxAcademicAttempts',
+        message: 'Maximum academic attempts must be configured',
+      });
+    }
+    if (!vocab || vocab.referenceAudioEnabled !== true) {
+      issues.push({
+        code: 'VOCAB_REFERENCE_AUDIO_REQUIRED',
+        path: 'configuration.referenceAudioEnabled',
+        message: 'Reviewed reference audio must be enabled for Vocab Focus',
+      });
+    }
     if (eligibleRefs < 1) {
       issues.push({
         code: 'INSUFFICIENT_VOCAB_REFERENCES',
         path: 'references',
         message: 'At least 1 eligible vocabulary reference is required',
+      });
+    }
+    if (vocab?.itemCount !== null && vocab?.itemCount !== undefined) {
+      if (readyRefs < vocab.itemCount) {
+        issues.push({
+          code: 'INSUFFICIENT_VOCAB_AUDIO',
+          path: 'references',
+          message: `At least ${vocab.itemCount} eligible references need ready, reviewed, source-matching reference audio (found ${readyRefs})`,
+        });
+      }
+    } else if (readyRefs < 1) {
+      issues.push({
+        code: 'INSUFFICIENT_VOCAB_AUDIO',
+        path: 'references',
+        message:
+          'Eligible references need ready, reviewed, source-matching reference audio',
       });
     }
   }

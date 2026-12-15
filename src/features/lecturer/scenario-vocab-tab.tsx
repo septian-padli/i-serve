@@ -3,25 +3,24 @@
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
-import { Check, Plus, Save, Trash2, Volume2 } from 'lucide-react';
+import { Check, Play, Plus, Save, Trash2, Volume2 } from 'lucide-react';
 import type {
   Asset,
   ConfigManagement,
   VocabConfig,
   VocabReference,
 } from '@/contracts/dto';
-import { m02Client } from '@/features/learning-content/api-client';
-import type { UiLocale } from '@/lib/ui/types';
 import {
-  EmptyState,
-  MetricGrid,
-  SectionCard,
-  StatusBadge,
-} from '@/components/patterns';
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
+import type { UiLocale } from '@/lib/ui/types';
+import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Alert } from '@/components/ui/alert';
 import {
   Select,
   SelectContent,
@@ -31,6 +30,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { getLecturerCopy } from './copy';
+import {
+  isVocabSettingsDirty,
+  toVocabSettingsDraft,
+  validateVocabSettings,
+  type VocabSettingsDraft,
+} from './vocab-settings';
 
 const DEFAULT_VOCAB_CONFIG: VocabConfig = {
   itemCount: null,
@@ -64,15 +69,34 @@ export function ScenarioVocabTab({
   onError: (message: string) => void;
 }) {
   const copy = getLecturerCopy(locale);
+  const activeConfig: VocabConfig =
+    (configManagement?.draft?.content.activityType === 'vocab_focus'
+      ? configManagement.draft.content.configuration
+      : configManagement?.published?.content.activityType === 'vocab_focus'
+        ? configManagement.published.content.configuration
+        : null) ?? DEFAULT_VOCAB_CONFIG;
 
   const [items, setItems] = React.useState<VocabReference[]>(initialReferences);
   const [assetMap, setAssetMap] = React.useState<Record<string, Asset>>({});
+  const [assetAccessMap, setAssetAccessMap] = React.useState<
+    Record<string, string>
+  >({});
   const [newText, setNewText] = React.useState('');
   const [newKind, setNewKind] =
     React.useState<VocabReference['textKind']>('phrase');
   const [newEligible, setNewEligible] = React.useState(true);
   const [newError, setNewError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [initialSettings] = React.useState(() =>
+    toVocabSettingsDraft(activeConfig),
+  );
+  const [settings, setSettings] =
+    React.useState<VocabSettingsDraft>(initialSettings);
+  const [settingsErrors, setSettingsErrors] = React.useState<
+    Partial<Record<keyof VocabSettingsDraft, string>>
+  >({});
+  const [settingsError, setSettingsError] = React.useState<string | null>(null);
+  const settingsDirty = isVocabSettingsDirty(settings, initialSettings);
 
   React.useEffect(() => {
     const assetIds = initialReferences
@@ -103,13 +127,6 @@ export function ScenarioVocabTab({
     };
   }, [initialReferences]);
 
-  const activeConfig: VocabConfig =
-    (configManagement?.draft?.content.activityType === 'vocab_focus'
-      ? configManagement.draft.content.configuration
-      : configManagement?.published?.content.activityType === 'vocab_focus'
-        ? configManagement.published.content.configuration
-        : null) ?? DEFAULT_VOCAB_CONFIG;
-
   const ensureConfigEtag = async (): Promise<string> => {
     if (configManagement && configEtag) return configEtag;
     const created = await m02Client.putActivityConfig(
@@ -126,6 +143,10 @@ export function ScenarioVocabTab({
   };
 
   const handleAddItem = async () => {
+    if (settingsDirty) {
+      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      return;
+    }
     const trimmed = newText.trim();
     if (!trimmed) {
       setNewError(
@@ -220,6 +241,10 @@ export function ScenarioVocabTab({
   };
 
   const handleGenerateAudio = async (referenceKey: string) => {
+    if (settingsDirty) {
+      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      return;
+    }
     if (!configEtag) return;
     setBusy(true);
     try {
@@ -245,6 +270,10 @@ export function ScenarioVocabTab({
   };
 
   const handleReviewAudio = async (assetId: string) => {
+    if (settingsDirty) {
+      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      return;
+    }
     setBusy(true);
     try {
       const latest = await m02Client.getAsset(assetId);
@@ -264,7 +293,27 @@ export function ScenarioVocabTab({
     }
   };
 
+  const handlePreviewAudio = async (assetId: string) => {
+    setBusy(true);
+    try {
+      const access = await m02Client.accessAsset(assetId);
+      setAssetAccessMap((prev) => ({ ...prev, [assetId]: access.url }));
+    } catch (err) {
+      onError(
+        err instanceof Error
+          ? `${copy.common.errorPrefix}: ${err.message}`
+          : copy.common.errorPrefix,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handlePublishVocab = async () => {
+    if (settingsDirty) {
+      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      return;
+    }
     if (!configEtag) return;
     setBusy(true);
     try {
@@ -281,6 +330,58 @@ export function ScenarioVocabTab({
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const settingsErrorMessage = (key: string): string => {
+    if (key === 'positive_integer') {
+      return locale === 'id'
+        ? 'Gunakan bilangan bulat positif.'
+        : 'Use a positive whole number.';
+    }
+    if (key === 'score_range') {
+      return locale === 'id'
+        ? 'Gunakan nilai antara 0 dan 100.'
+        : 'Use a value between 0 and 100.';
+    }
+    return locale === 'id'
+      ? 'Gunakan bilangan bulat nol atau lebih.'
+      : 'Use a whole number of zero or more.';
+  };
+
+  const handleSaveSettings = async () => {
+    setSettingsError(null);
+    const validation = validateVocabSettings(settings, activeConfig);
+    if (!validation.ok) {
+      setSettingsErrors(validation.errors);
+      setSettingsError(copy.scenarioDetail.vocab.settingsInvalidError);
+      return;
+    }
+    setSettingsErrors({});
+    setBusy(true);
+    try {
+      await m02Client.putActivityConfig(
+        unitSlug,
+        scenarioSlug,
+        'vocab_focus',
+        configEtag ? { kind: 'update', etag: configEtag } : { kind: 'create' },
+        {
+          activityType: 'vocab_focus',
+          configuration: validation.configuration,
+        },
+      );
+      await onRefresh();
+      onSuccess(copy.scenarioDetail.vocab.settingsSavedFeedback);
+    } catch (err) {
+      setSettingsError(
+        err instanceof ApiProblemError && err.status === 412
+          ? copy.scenarioDetail.vocab.settingsStaleError
+          : `${copy.common.errorPrefix}: ${
+              err instanceof Error ? err.message : copy.common.errorPrefix
+            }`,
       );
     } finally {
       setBusy(false);
@@ -469,6 +570,22 @@ export function ScenarioVocabTab({
                           </span>
                         </Button>
                       ) : null}
+                      {item.audioAssetId && asset?.state === 'ready' ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void handlePreviewAudio(item.audioAssetId!)
+                          }
+                        >
+                          <Play className="size-4" aria-hidden="true" />
+                          <span>
+                            {copy.scenarioDetail.vocab.previewAudioAction}
+                          </span>
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
                         variant="outline"
@@ -492,12 +609,12 @@ export function ScenarioVocabTab({
                     </div>
                   </div>
 
-                  {item.audioAssetId ? (
+                  {item.audioAssetId && assetAccessMap[item.audioAssetId] ? (
                     <audio
                       controls
                       preload="none"
                       className="h-8 w-full max-w-sm"
-                      src={`/api/v1/assets/${item.audioAssetId}/mock-content`}
+                      src={assetAccessMap[item.audioAssetId]}
                     />
                   ) : null}
 
@@ -594,46 +711,206 @@ export function ScenarioVocabTab({
       </SectionCard>
 
       <SectionCard
-        title={copy.scenarioDetail.vocab.trainingConfigTitle}
-        description={copy.scenarioDetail.vocab.trainingConfigDescription}
+        title={copy.scenarioDetail.vocab.settingsTitle}
+        description={copy.scenarioDetail.vocab.settingsDescription}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy}
+            onClick={() => void handleSaveSettings()}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            <span>
+              {busy
+                ? copy.scenarioDetail.vocab.savingSettingsAction
+                : copy.scenarioDetail.vocab.saveSettingsAction}
+            </span>
+          </Button>
+        }
       >
-        <MetricGrid
-          columns={3}
-          items={[
-            {
-              label: copy.scenarioDetail.vocab.itemCountLabel,
-              value: activeConfig.itemCount,
-              emptyValueLabel: copy.common.unresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.vocab.minimumScoreLabel,
-              value: activeConfig.minimumScore,
-              emptyValueLabel: copy.common.unresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.vocab.maxAttemptsLabel,
-              value: activeConfig.maxAcademicAttempts,
-              emptyValueLabel: copy.common.unresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.vocab.audioEnabledLabel,
-              value:
-                activeConfig.referenceAudioEnabled === null
-                  ? copy.common.unresolvedValue
-                  : String(activeConfig.referenceAudioEnabled),
-              emptyValueLabel: '',
-            },
-            {
-              label: copy.scenarioDetail.vocab.audioReplayLabel,
-              value: activeConfig.referenceAudioReplayLimit,
-              emptyValueLabel: copy.common.unresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.vocab.scoringFormulaLabel,
-              value: copy.scenarioDetail.vocab.scoringFormulaValue,
-            },
-          ]}
-        />
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="vocab-settings-item-count"
+              label={copy.scenarioDetail.vocab.itemCountLabel}
+              error={
+                settingsErrors.itemCount
+                  ? settingsErrorMessage(settingsErrors.itemCount)
+                  : undefined
+              }
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  inputMode="numeric"
+                  min={1}
+                  value={settings.itemCount}
+                  onChange={(event) => {
+                    setSettings((prev) => ({
+                      ...prev,
+                      itemCount: event.target.value,
+                    }));
+                    setSettingsErrors((prev) => ({
+                      ...prev,
+                      itemCount: undefined,
+                    }));
+                  }}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="vocab-settings-minimum-score"
+              label={copy.scenarioDetail.vocab.minimumScoreLabel}
+              error={
+                settingsErrors.minimumScore
+                  ? settingsErrorMessage(settingsErrors.minimumScore)
+                  : undefined
+              }
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  inputMode="decimal"
+                  value={settings.minimumScore}
+                  onChange={(event) => {
+                    setSettings((prev) => ({
+                      ...prev,
+                      minimumScore: event.target.value,
+                    }));
+                    setSettingsErrors((prev) => ({
+                      ...prev,
+                      minimumScore: undefined,
+                    }));
+                  }}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="vocab-settings-max-attempts"
+              label={copy.scenarioDetail.vocab.maxAttemptsLabel}
+              error={
+                settingsErrors.maxAcademicAttempts
+                  ? settingsErrorMessage(settingsErrors.maxAcademicAttempts)
+                  : undefined
+              }
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  inputMode="numeric"
+                  min={1}
+                  value={settings.maxAcademicAttempts}
+                  onChange={(event) => {
+                    setSettings((prev) => ({
+                      ...prev,
+                      maxAcademicAttempts: event.target.value,
+                    }));
+                    setSettingsErrors((prev) => ({
+                      ...prev,
+                      maxAcademicAttempts: undefined,
+                    }));
+                  }}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="vocab-settings-replay-limit"
+              label={copy.scenarioDetail.vocab.audioReplayLabel}
+              error={
+                settingsErrors.referenceAudioReplayLimit
+                  ? settingsErrorMessage(
+                      settingsErrors.referenceAudioReplayLimit,
+                    )
+                  : undefined
+              }
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  inputMode="numeric"
+                  min={0}
+                  value={settings.referenceAudioReplayLimit}
+                  onChange={(event) => {
+                    setSettings((prev) => ({
+                      ...prev,
+                      referenceAudioReplayLimit: event.target.value,
+                    }));
+                    setSettingsErrors((prev) => ({
+                      ...prev,
+                      referenceAudioReplayLimit: undefined,
+                    }));
+                  }}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="vocab-settings-audio-enabled"
+              label={copy.scenarioDetail.vocab.audioEnabledLabel}
+            >
+              {(fieldProps) => (
+                <Select
+                  value={settings.referenceAudioEnabled}
+                  onValueChange={(value: string) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      referenceAudioEnabled:
+                        value as VocabSettingsDraft['referenceAudioEnabled'],
+                    }))
+                  }
+                >
+                  <SelectTrigger
+                    id={fieldProps.id}
+                    aria-describedby={fieldProps['aria-describedby']}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="unset">
+                        {copy.scenarioDetail.vocab.audioUnsetOption}
+                      </SelectItem>
+                      <SelectItem value="required">
+                        {copy.scenarioDetail.vocab.audioRequiredOption}
+                      </SelectItem>
+                      <SelectItem value="disabled">
+                        {copy.scenarioDetail.vocab.audioDisabledOption}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            {copy.scenarioDetail.vocab.policyPreservedNotice}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {copy.scenarioDetail.vocab.scoringFormulaLabel}:{' '}
+            {copy.scenarioDetail.vocab.scoringFormulaValue}
+          </p>
+          {settingsDirty ? (
+            <Alert
+              variant="info"
+              title={copy.scenarioDetail.vocab.settingsTitle}
+            >
+              <p>{copy.scenarioDetail.vocab.settingsUnsavedNotice}</p>
+            </Alert>
+          ) : null}
+          {settingsError ? (
+            <Alert
+              variant="destructive"
+              title={copy.scenarioDetail.vocab.settingsTitle}
+            >
+              <p>{settingsError}</p>
+            </Alert>
+          ) : null}
+        </div>
       </SectionCard>
     </div>
   );

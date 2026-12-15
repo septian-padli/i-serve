@@ -463,7 +463,10 @@ describe('student routes SSR rendering and boundaries', () => {
       'learning-catalog.tsx',
       'unit-detail-view.tsx',
     ]);
-    const resumeWiredFiles = new Set(['activity-practice.tsx']);
+    const resumeWiredFiles = new Set([
+      'activity-practice.tsx',
+      'vocab-focus-practice.tsx',
+    ]);
     for (const file of files) {
       const source = readFileSync(join(sourceDir, file), 'utf8');
       for (const pattern of forbidden) {

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   QUESTION_MAX_POINTS,
   questionAudioSummarySchema,
@@ -12,10 +11,7 @@ import {
   type QuestionPage,
   type QuestionType,
 } from '../../contracts/dto';
-import {
-  computeTtsSourceDigest,
-  getTtsGenerator,
-} from '../../infrastructure/ai/tts/mock-tts-generator';
+import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
 import {
   and,
   asc,
@@ -25,21 +21,22 @@ import {
 } from '../../infrastructure/database/client';
 import {
   activityQuestions,
-  aiUsageRecords,
   learningAssets,
   spokenActivityConfigurations,
 } from '../../infrastructure/database/schema';
-import { getAssetStorage } from '../../infrastructure/storage';
 import {
   ensureMutableDraftForBankMutation,
   loadActivityConfigAggregate,
   type DbExecutor,
 } from './activity-config-service';
-import { toAssetDto } from './asset-dto';
+import {
+  AudioGenerationCommitError,
+  generateAudioAssetInTransaction,
+  runAudioGenerationTransaction,
+} from './audio-generation-pipeline';
 import { getAsset, reviewAsset } from './asset-service';
 import { verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { resolveOrEnsureSyntheticAiConfig } from './synthetic-ai-config';
 
 class BankMutationFailure extends Error {
   readonly failure: DomainFailure;
@@ -124,6 +121,7 @@ async function findSourceKeyHolder(
 async function validateQuestionAudioAsset(
   db: Pick<DatabaseClient['db'], 'select'>,
   audioAssetId: string | null,
+  questionText: string,
 ): Promise<{ ok: true } | { ok: false; failure: DomainFailure }> {
   if (!audioAssetId) return { ok: true };
   const [asset] = await db
@@ -131,6 +129,7 @@ async function validateQuestionAudioAsset(
       id: learningAssets.id,
       kind: learningAssets.kind,
       state: learningAssets.state,
+      sourceDigest: learningAssets.sourceDigest,
     })
     .from(learningAssets)
     .where(eq(learningAssets.id, audioAssetId))
@@ -166,6 +165,20 @@ async function validateQuestionAudioAsset(
       },
     };
   }
+  const expected = computeTtsSourceDigest({
+    text: questionText,
+    kind: 'activity_question_audio',
+  });
+  if (asset.sourceDigest !== expected) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Asset ${audioAssetId} was generated for different question text`,
+      },
+    };
+  }
   return { ok: true };
 }
 
@@ -191,7 +204,7 @@ async function resolveAudioAssociationForText(
     .limit(1);
   if (!asset || asset.kind !== 'activity_question_audio') return null;
   if (asset.state === 'failed' || asset.state === 'deleting') return null;
-  if (asset.sourceDigest === null) return audioAssetId;
+  if (asset.sourceDigest === null) return null;
   const expected = computeTtsSourceDigest({
     text: questionText,
     kind: 'activity_question_audio',
@@ -426,6 +439,7 @@ export async function createQuestion(
     const audioCheck = await validateQuestionAudioAsset(
       tx,
       parsed.data.audioAssetId,
+      parsed.data.questionText,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -852,6 +866,8 @@ export async function deleteQuestion(
 
 async function synthesizeQuestionAsset(
   tx: DbExecutor,
+  db: DatabaseClient['db'],
+  tracker: Parameters<typeof generateAudioAssetInTransaction>[2],
   input: {
     configId: string;
     question: typeof activityQuestions.$inferSelect;
@@ -861,107 +877,31 @@ async function synthesizeQuestionAsset(
 ): Promise<{ ok: true; asset: Asset } | { ok: false; failure: DomainFailure }> {
   const { question } = input;
   const operationKey = `tts:question:${input.configId}:${question.questionKey}:${input.idempotencyKey}`;
-  const intentHash = createHash('sha256')
-    .update(
-      JSON.stringify({
-        scope: 'activity_question_audio',
-        configId: input.configId,
-        questionKey: question.questionKey,
-        text: question.questionText,
-      }),
-    )
-    .digest('hex');
-
-  const [priorUsage] = await tx
-    .select()
-    .from(aiUsageRecords)
-    .where(eq(aiUsageRecords.operationKey, operationKey))
-    .limit(1);
-
-  if (priorUsage) {
-    const priorIntent = (
-      priorUsage.usageMetrics as Record<string, unknown> | null
-    )?.intentHash;
-    if (priorIntent !== intentHash || !priorUsage.assetId) {
-      return {
-        ok: false,
-        failure: {
-          status: 409,
-          code: 'IDEMPOTENCY_CONFLICT',
-          detail:
-            'Idempotency-Key has already been used for a different TTS intent',
-        },
-      };
-    }
-    const [existingAsset] = await tx
-      .select()
-      .from(learningAssets)
-      .where(eq(learningAssets.id, priorUsage.assetId))
-      .limit(1);
-    if (existingAsset) {
-      return { ok: true, asset: toAssetDto(existingAsset) };
-    }
-  }
-
-  const aiConfigId = await resolveOrEnsureSyntheticAiConfig(tx, 'activity');
-  const synth = await getTtsGenerator().synthesize({
-    text: question.questionText,
+  return generateAudioAssetInTransaction(tx, db, tracker, {
+    activityType: 'activity',
     kind: 'activity_question_audio',
-  });
-
-  const assetId = Bun.randomUUIDv7();
-  const objectKey = `tts/questions/${input.configId}/${question.questionKey}/${assetId}.wav`;
-
-  const stored = await getAssetStorage().putGeneratedObject({
-    objectKey,
-    bytes: synth.audioBytes,
-    contentType: synth.contentType,
-  });
-
-  const now = new Date();
-  const [assetRow] = await tx
-    .insert(learningAssets)
-    .values({
-      id: assetId,
-      objectKey,
-      kind: 'activity_question_audio',
-      contentType: synth.contentType,
-      byteSize: stored.byteSize,
-      sha256: stored.sha256,
-      state: 'ready',
-      verifiedAt: now,
-      sourceDigest: synth.sourceDigest,
-      aiConfigurationVersionId: aiConfigId,
-      generationMetadata: synth.generationMetadata,
-      createdBy: input.lecturerProfileId,
-    })
-    .returning();
-
-  await tx
-    .update(activityQuestions)
-    .set({ audioAssetId: assetId })
-    .where(eq(activityQuestions.id, question.id));
-
-  await tx.insert(aiUsageRecords).values({
-    id: Bun.randomUUIDv7(),
-    assetId,
-    aiConfigurationVersionId: aiConfigId,
     operationKey,
-    capability: 'tts',
-    provider: 'google',
-    actualModel: 'mock-tts-v1',
-    status: 'succeeded',
-    startedAt: now,
-    endedAt: now,
-    usageMetrics: {
-      intentHash,
-      synthetic: true,
-      textLength: question.questionText.length,
+    intent: {
+      configId: input.configId,
+      itemKey: question.questionKey,
+      text: question.questionText,
     },
-    schemaVersion: 1,
+    lecturerProfileId: input.lecturerProfileId,
+    associate: async (assocTx, assetId) => {
+      const updated = await assocTx
+        .update(activityQuestions)
+        .set({ audioAssetId: assetId })
+        .where(eq(activityQuestions.id, question.id))
+        .returning({ id: activityQuestions.id });
+      if (updated.length === 0) {
+        throw new AudioGenerationCommitError({
+          status: 409,
+          code: 'STALE_VERSION',
+          detail: 'Question changed during audio generation; refresh and retry',
+        });
+      }
+    },
   });
-
-  return { ok: true, asset: toAssetDto(assetRow) };
 }
 
 function parseIdempotencyKey(
@@ -1012,7 +952,7 @@ export async function generateQuestionAudio(
     };
   }
 
-  return db.transaction(async (tx) => {
+  return runAudioGenerationTransaction(db, async (tx, tracker) => {
     const draftRes = await ensureMutableDraftForBankMutation(
       tx,
       input.unitSlug,
@@ -1021,7 +961,6 @@ export async function generateQuestionAudio(
       input.ifMatchHeader,
     );
     if (!draftRes.ok) return draftRes;
-
     const [question] = await tx
       .select()
       .from(activityQuestions)
@@ -1044,14 +983,13 @@ export async function generateQuestionAudio(
       };
     }
 
-    const synthRes = await synthesizeQuestionAsset(tx, {
+    const synthRes = await synthesizeQuestionAsset(tx, db, tracker, {
       configId: draftRes.configId,
       question,
       lecturerProfileId: input.lecturerProfileId,
       idempotencyKey: keyRes.key,
     });
     if (!synthRes.ok) return synthRes;
-
     const refreshed = await loadActivityConfigAggregate(
       tx,
       input.unitSlug,
@@ -1147,42 +1085,66 @@ export async function generateMissingQuestionAudio(
       continue;
     }
 
-    const step = await db.transaction(async (tx) => {
-      const draftRes = await ensureMutableDraftForBankMutation(
-        tx,
-        input.unitSlug,
-        input.scenarioSlug,
-        'activity',
-        configEtag,
-      );
-      if (!draftRes.ok) return draftRes;
+    const step = await runAudioGenerationTransaction(
+      db,
+      async (tx, tracker) => {
+        const draftRes = await ensureMutableDraftForBankMutation(
+          tx,
+          input.unitSlug,
+          input.scenarioSlug,
+          'activity',
+          configEtag,
+        );
+        if (!draftRes.ok) return draftRes;
 
-      const [question] = await tx
-        .select()
-        .from(activityQuestions)
-        .where(
-          and(
-            eq(
-              activityQuestions.configurationVersionId,
-              draftRes.draftVersionId,
+        const [question] = await tx
+          .select()
+          .from(activityQuestions)
+          .where(
+            and(
+              eq(
+                activityQuestions.configurationVersionId,
+                draftRes.draftVersionId,
+              ),
+              eq(activityQuestions.questionKey, questionKey),
             ),
-            eq(activityQuestions.questionKey, questionKey),
-          ),
-        )
-        .limit(1);
+          )
+          .limit(1);
 
-      if (!question) {
-        return {
-          ok: false as const,
-          failure: {
-            status: 404,
-            code: 'RESOURCE_NOT_FOUND',
-            detail: 'Question was not found in active draft',
-          } satisfies DomainFailure,
-        };
-      }
+        if (!question) {
+          return {
+            ok: false as const,
+            failure: {
+              status: 404,
+              code: 'RESOURCE_NOT_FOUND',
+              detail: 'Question was not found in active draft',
+            } satisfies DomainFailure,
+          };
+        }
 
-      if (question.audioAssetId) {
+        if (question.audioAssetId) {
+          const refreshed = await loadActivityConfigAggregate(
+            tx,
+            input.unitSlug,
+            input.scenarioSlug,
+            'activity',
+          );
+          return {
+            ok: true as const,
+            skipped: true,
+            assetId: question.audioAssetId,
+            configEtag: refreshed.aggregate!.etag,
+          };
+        }
+
+        const synthRes = await synthesizeQuestionAsset(tx, db, tracker, {
+          configId: initial.configId,
+          question,
+          lecturerProfileId: input.lecturerProfileId,
+          idempotencyKey: keyRes.key,
+        });
+        if (!synthRes.ok) return synthRes;
+
         const refreshed = await loadActivityConfigAggregate(
           tx,
           input.unitSlug,
@@ -1191,33 +1153,12 @@ export async function generateMissingQuestionAudio(
         );
         return {
           ok: true as const,
-          skipped: true,
-          assetId: question.audioAssetId,
+          skipped: false,
+          assetId: synthRes.asset.assetId,
           configEtag: refreshed.aggregate!.etag,
         };
-      }
-
-      const synthRes = await synthesizeQuestionAsset(tx, {
-        configId: initial.configId,
-        question,
-        lecturerProfileId: input.lecturerProfileId,
-        idempotencyKey: keyRes.key,
-      });
-      if (!synthRes.ok) return synthRes;
-
-      const refreshed = await loadActivityConfigAggregate(
-        tx,
-        input.unitSlug,
-        input.scenarioSlug,
-        'activity',
-      );
-      return {
-        ok: true as const,
-        skipped: false,
-        assetId: synthRes.asset.assetId,
-        configEtag: refreshed.aggregate!.etag,
-      };
-    });
+      },
+    );
 
     if (step.ok) {
       configEtag = step.configEtag;

@@ -21,6 +21,7 @@ import {
 import { createConversationWorker } from '../../src/worker';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
+import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
 import { createProfile } from '../database/helpers';
 import {
   createPublishedVocabFixture,
@@ -38,6 +39,8 @@ if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 process.env.DATABASE_URL = testUrl;
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+process.env.ASSET_STORAGE_DRIVER = 'mock';
 
 let sql: SQL;
 let tempEvidenceDir: string;
@@ -51,6 +54,33 @@ let finishRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/fini
 let resultRoute: typeof import('../../src/app/api/v1/sessions/[sessionSlug]/result/route');
 
 const password = 'Correct-Horse-Battery-9';
+
+function makeAudioFile(durationMs = 400): File {
+  const sampleRate = 16_000;
+  const samples = Math.max(1, Math.floor((sampleRate * durationMs) / 1000));
+  const dataSize = samples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const write = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) {
+      view.setUint8(offset + i, value.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  return new File([buffer], 'reading.wav', { type: 'audio/wav' });
+}
 
 function cookieHeader(response: Response): string {
   return response.headers
@@ -114,14 +144,20 @@ beforeAll(async () => {
     itemCount: 3,
     minimumScore: '80',
     maxAcademicAttempts: 2,
-    referenceAudioEnabled: false,
-    withAudioAssets: false,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
     lecturerProfileId: lecturer.profileId,
   });
 }, 30_000);
 
 afterAll(async () => {
   setSharedSpeechAssessmentAdapterForTest(null);
+  resetAssetStorageForTests();
+  if (originalStorageDriver === undefined) {
+    delete process.env.ASSET_STORAGE_DRIVER;
+  } else {
+    process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
+  }
   await closeDispatchBoss();
   await auth.closeAuth();
   await sql.close();
@@ -170,12 +206,7 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
 
     for (let pos = 1; pos <= 3; pos += 1) {
       const form = new FormData();
-      form.append(
-        'audio',
-        new File([new Uint8Array(640).fill(7)], `v${pos}.wav`, {
-          type: 'audio/wav',
-        }),
-      );
+      form.append('audio', makeAudioFile());
       const res = await attemptsRoute.POST(
         new Request(
           `${BASE_URL}/api/v1/sessions/${slug}/vocab-focus/items/${pos}/attempts`,

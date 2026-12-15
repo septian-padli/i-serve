@@ -2331,7 +2331,7 @@ Student email verification (`ADR-054`) adds no table, column or migration. It re
 
 Use selected Bun runtime and Drizzle Bun SQL integration. Verify pinned stable/compatible versions, UUIDv7 generator, transaction rollback, savepoints if needed, numeric precision/BigInt and timestamp encoding, `jsonb` shape round trips (no double encoding), partial unique indexes, composite FKs, deferrable constraint triggers and connection pooling. PostgreSQL 18 supports native uuidv7 but release remains OPEN. Application UUIDv7 generation is an alternative if release lacks native function; no silent v4 fallback. All runtime processes (Next, realtime, worker) have bounded pools; total connections plus queue/migration/admin reserve must fit DB capacity, exact budget based on PoC. No automatic Node switch on compatibility failure; report to team.
 
-Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. The reviewed migration chain covers the 47 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. `drizzle/0007_flaky_stone_men.sql` and `drizzle/0008_silky_caretaker.sql` add the invitation delivery/continuation/idempotency columns, checks, unique constraints and single-pending partial unique index described in §4, including the backfill of existing usable pending rows; fresh replay and constraint checks for these migrations remain part of the database gate. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
+Local foundation evidence: Bun **1.3.14** with PostgreSQL **18.3** (`postgres:18.3-trixie`) supplies native `uuidv7()`. The reviewed migration chain covers the 50 tables, cyclic publication pointers, immutable/sealed guards, canonical opaque slugs (`usr-` / `ses-` plus at least 22 base64url characters), and immutable practice subtype parent IDs. `drizzle/0007_flaky_stone_men.sql` and `drizzle/0008_silky_caretaker.sql` add the invitation delivery/continuation/idempotency columns, checks, unique constraints and single-pending partial unique index described in §4, including the backfill of existing usable pending rows; fresh replay and constraint checks for these migrations remain part of the database gate. Fresh migration/replay, negative constraints, rollback, JSONB/numeric/timestamp round trips and managed auth schema parity pass in 42 focused database tests. JSONB columns use a custom Drizzle codec to avoid double encoding by Bun SQL. Production PostgreSQL release, pool budgets and backup/restore remain OPEN; local checks do not establish service-level academic invariants or production readiness.
 
 ### 10.3 pg-boss
 
@@ -2425,3 +2425,33 @@ Structural verification performed during authoring: table inventory, unique colu
 - Better Auth [core schema and migration ownership](https://better-auth.com/docs/concepts/database).
 - pg-boss [database backends](https://github.com/timgit/pg-boss/blob/master/docs/database-backends.md), [transaction adapters](https://github.com/timgit/pg-boss/blob/master/docs/api/adapters.md). Upstream master is not a pinned release; verify the selected release.
 - Repository authorities in §1 and source register S1–S7. No provider pricing or version-specific deployment claims are made.
+
+## 14. B02/B05 implementation delta (2026-12-15)
+
+This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/snapshot metadata. It preserves historical rows and does not rewrite sealed versions.
+
+### New tables
+| Table | Purpose / constraints |
+| --- | --- |
+| `audio_orphan_objects` | Pre-upload cleanup candidate for generated TTS objects. PK `id`; UQ `object_key`; `kind IN ('activity_question_audio','vocab_example_audio')`; `state IN ('pending','cleaned')`; `cleanup_attempts >= 0`; object key restricted to `tts/questions/%` or `tts/vocab/%`; index `(state, created_at)`. |
+| `vocab_selection_cycles` | Durable B05 cycle counter per Student and logical Scenario. PK `id`; UQ `(student_id, scenario_id, cycle_no)`; `cycle_no > 0`; FKs to `user_profiles` and `scenarios`; index `(student_id, scenario_id)`. |
+| `vocab_selection_cycle_references` | Source-stable selected `reference_key` membership. PK `(cycle_id, reference_key)`; CASCADE from cycle; UUIDv7 key check. |
+
+### Added columns
+- `activity_answers.audio_sha256` (nullable SHA-256 text; audio answers only). Historical answers remain readable with `NULL`.
+- `vocab_item_attempts.audio_sha256` (nullable SHA-256 text). Historical attempts remain readable with `NULL`.
+- `vocab_session_items.audio_played_count` (`integer`, default `0`, not null, `>= 0`).
+
+### Changed constraints
+- `ai_usage_records_provider_chk` now accepts `google`, `azure`, `mock-tts`.
+- New digest checks accept only 64 lowercase hex characters for non-NULL audio digests.
+
+### B05 lifecycle invariants
+- Selection validates the complete distinct package before writing cycle history. Failed or replayed creation consumes no cycle/session/item rows.
+- Runtime and publication readiness use the same predicate: eligible reference, ready/reviewed/source-matching `vocab_example_audio`.
+- A session item is terminal only when `passed`, `exhausted`, `failed` or `skipped`; progression requires terminal state. Exhaustion is not pass.
+- Technical failure and insufficient evidence do not increment `academic_attempt_no`. Valid assessed attempts do.
+- Non-synthetic Vocab sessions remain withheld from final aggregation until A09 policy is approved; only explicitly synthetic sessions receive the provisional mock aggregate.
+
+### Verification
+`bun test tests/database` applies the additive migration on the isolated test database and verifies the 50-table catalog, replay no-op, constraints and ownership. Garage persistence is verified separately by `tests/garage/audio-pipeline.test.ts`. These are technical checks; they do not constitute academic approval or production migration authorization.
