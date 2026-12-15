@@ -12,6 +12,7 @@ import type {
   Readiness,
   ScenarioContext,
   ScenarioManagement,
+  StatisticsView,
   UnitManagement,
   VocabReference,
 } from '@/contracts/dto';
@@ -21,7 +22,7 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { useSessions } from '@/features/prototype';
+import { m06Client } from '@/features/results/api-client';
 import {
   ConfirmDialog,
   ErrorState,
@@ -64,7 +65,9 @@ export function ScenarioDetail({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const sessions = useSessions();
+  const [statistics, setStatistics] = React.useState<StatisticsView | null>(
+    null,
+  );
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
@@ -264,40 +267,68 @@ export function ScenarioDetail({
       cancelled = true;
     };
   }, [fetchScenarioBundle, syncForm]);
-
-  const scenarioSessions = React.useMemo(
-    () => sessions.filter((item) => item.scenarioSlug === scenarioSlug),
-    [scenarioSlug, sessions],
-  );
-
+  React.useEffect(() => {
+    let cancelled = false;
+    m06Client
+      .getScenarioStatistics(unitSlug, scenarioSlug)
+      .then((view) => {
+        if (!cancelled) setStatistics(view);
+      })
+      .catch(() => {
+        if (!cancelled) setStatistics(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scenarioSlug, unitSlug]);
+  const aggregate =
+    statistics?.status === 'ready' ? statistics.aggregate : null;
+  const totalSessions = aggregate ? Number(aggregate.sourceSessionCount) : null;
+  const scoredSessions = aggregate
+    ? Number(aggregate.scoredSessionCount)
+    : null;
+  const activityCount = (
+    activityType: 'conversation' | 'activity' | 'vocab_focus',
+  ) => {
+    const entry = aggregate?.activityBreakdown.find(
+      (item) => item.activityType === activityType,
+    );
+    return entry ? Number(entry.sessionCount) : null;
+  };
   const statsItems: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
-      value: scenarioSessions.length,
+      value: totalSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'primary',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: scenarioSessions.filter((s) => s.finalScore !== null).length,
+      value: scoredSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: 'AI Conversation',
-      value: scenarioSessions.filter((s) => s.activityType === 'conversation')
-        .length,
+      value: activityCount('conversation'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: 'AI Activity',
-      value: scenarioSessions.filter((s) => s.activityType === 'activity')
-        .length,
+      value: activityCount('activity'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: 'Vocab Focus',
-      value: scenarioSessions.filter((s) => s.activityType === 'vocab_focus')
-        .length,
+      value: activityCount('vocab_focus'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
-      value: scenarioSessions.filter((s) => s.finalScore === null).length,
+      value:
+        totalSessions !== null && scoredSessions !== null
+          ? totalSessions - scoredSessions
+          : null,
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'muted',
     },
   ];

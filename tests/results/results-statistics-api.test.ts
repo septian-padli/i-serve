@@ -546,14 +546,21 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       );
 
       const csvBody = await csvRes.text();
-      expect(csvBody).toContain('"session_slug","student_slug","student_name"');
+      expect(csvBody).toContain(
+        '"record_id","participant_ref","unit_slug","unit_version"',
+      );
       expect(csvBody).toContain(convSessionSlug);
       expect(csvBody).toContain(actSessionSlug);
-      // Leading '=' in studentName must be escaped with a leading apostrophe
-      expect(csvBody).toContain("'=HYPERLINK(");
-      // No transcript or audio URLs appear in export
+      // Direct identifiers must never appear in the synthetic export.
+      expect(csvBody).not.toContain('student_slug');
+      expect(csvBody).not.toContain('student_name');
+      expect(csvBody).not.toContain('HYPERLINK');
+      expect(csvBody).not.toContain('m06.student.');
+      // No transcript or audio URLs appear in export.
       expect(csvBody).not.toContain('feedbackText');
       expect(csvBody).not.toContain('audio');
+      expect(csvBody).toContain('prt_');
+      expect(csvBody).toContain('"true"');
     } finally {
       if (originalExportFlag === undefined) {
         delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;

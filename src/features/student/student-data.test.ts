@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type {
   ActivityType,
-  HistoryPage,
-  PublicUnitPage,
   SessionSummary,
   StatisticsView,
   UnitPublic,
@@ -12,8 +10,7 @@ import {
   buildStudentDashboardData,
   collectAvailableActivities,
   computeStudentLearningProgress,
-  fetchAllPublishedUnits,
-  fetchAllStudentHistory,
+  mapStudentLearningProjection,
   selectLatestAttempts,
   selectRecentAttempts,
   unavailableStudentProgress,
@@ -321,79 +318,67 @@ describe('latest attempts and history paging', () => {
     expect(selectRecentAttempts([older, newer], 5)[0]).toBe(newer);
   });
 
-  test('fetchAllStudentHistory collects every page until hasMore is false', async () => {
-    const page1 = Array.from({ length: 2 }, () => makeSession());
-    const page2 = [makeSession()];
-    const calls: Array<string | undefined> = [];
-    const result = await fetchAllStudentHistory({
-      limit: 2,
-      client: {
-        listHistory: async (params) => {
-          calls.push(params.cursor);
-          if (params.cursor === undefined) {
-            return {
-              items: page1,
-              pagination: { nextCursor: 'cursor-2', hasMore: true },
-            } satisfies HistoryPage;
-          }
-          return {
-            items: page2,
-            pagination: { nextCursor: null, hasMore: false },
-          } satisfies HistoryPage;
-        },
-      },
+  test('maps a bounded learning projection with latest-attempt identity', () => {
+    const latest = makeSession({
+      createdAt: '2026-12-11T10:00:00.000Z',
+      sessionSlug: 'ses-0000000000000000000000ccc',
     });
-    expect(calls).toEqual([undefined, 'cursor-2']);
-    expect(result).toHaveLength(3);
-  });
-
-  test('fetchAllStudentHistory propagates errors instead of truncating', async () => {
-    await expect(
-      fetchAllStudentHistory({
-        client: {
-          listHistory: async () => {
-            throw new Error('network failed');
+    const projection = mapStudentLearningProjection({
+      calculatedAt: '2026-12-11T10:05:00.000Z',
+      progress: {
+        status: 'ready',
+        completedActivities: '1',
+        totalActivities: '2',
+        percent: 50,
+        byUnit: {
+          'unit-a': {
+            status: 'ready',
+            completedActivities: '1',
+            totalActivities: '2',
+            percent: 50,
           },
         },
-      }),
-    ).rejects.toThrow('network failed');
-  });
-
-  test('fetchAllStudentHistory rejects a repeated cursor', async () => {
-    await expect(
-      fetchAllStudentHistory({
-        client: {
-          listHistory: async () => ({
-            items: [makeSession()],
-            pagination: { nextCursor: 'same', hasMore: true },
-          }),
+      },
+      learningUnits: [],
+      activityStatistics: { status: 'unavailable', activities: [] },
+      recentActivities: [],
+      attemptSummary: {
+        sessionCount: '3',
+        scoredCount: '1',
+        withoutScoreCount: '2',
+        pendingCount: '1',
+        withheldCount: '1',
+        pendingOrWithheldCount: '2',
+        failedOrCancelledCount: '0',
+      },
+      learningProjection: {
+        unitAttemptSummaries: {
+          'unit-a': {
+            sessionCount: '3',
+            scoredCount: '1',
+            withoutScoreCount: '2',
+          },
         },
-      }),
-    ).rejects.toThrow('cursor repeated');
-  });
-
-  test('fetchAllPublishedUnits loads all catalog pages and unit details', async () => {
-    const summaries = [
-      { slug: 'unit-a', title: 'Unit A', summary: null },
-      { slug: 'unit-b', title: 'Unit B', summary: null },
-    ];
-    const calls: number[] = [];
-    const result = await fetchAllPublishedUnits({
-      client: {
-        listPublicUnits: async ({ page }) => {
-          calls.push(page);
-          const items = page === 1 ? summaries.slice(0, 1) : summaries.slice(1);
-          return {
-            items,
-            pagination: { page, pageSize: 1, total: '2' },
-          } satisfies PublicUnitPage;
-        },
-        getPublicUnit: async (slug) =>
-          makeUnit(slug, [{ scenario: 'scenario-a', types: ['conversation'] }]),
+        activities: [
+          {
+            unitSlug: 'unit-a',
+            scenarioSlug: 'scenario-a',
+            activityType: 'conversation',
+            completed: true,
+            latestAttempt: latest,
+          },
+        ],
+        truncated: false,
       },
     });
-    expect(calls).toEqual([1, 2]);
-    expect(result.map((unit) => unit.slug)).toEqual(['unit-a', 'unit-b']);
+    expect(projection.unitAttemptSummaries['unit-a']).toEqual({
+      sessionCount: 3,
+      scoredCount: 1,
+      withoutScoreCount: 2,
+    });
+    expect(projection.progressByUnit['unit-a']?.percent).toBe(50);
+    expect(projection.activities[0]?.latestAttempt).toBe(latest);
+    expect(projection.activities[0]?.completed).toBe(true);
   });
 });
 

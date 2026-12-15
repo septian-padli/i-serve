@@ -10,7 +10,7 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
-import { useSessions } from '@/features/prototype';
+import { m06Client } from '@/features/results/api-client';
 import {
   DataTable,
   EmptyState,
@@ -61,7 +61,6 @@ function renderMetricCount(count: number) {
 export function UnitManagement() {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const sessions = useSessions();
 
   const [search, setSearch] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
@@ -77,6 +76,9 @@ export function UnitManagement() {
   const [totalItems, setTotalItems] = React.useState(0);
   const [scenarioCounts, setScenarioCounts] = React.useState<
     Record<string, number>
+  >({});
+  const [sessionCounts, setSessionCounts] = React.useState<
+    Record<string, number | null>
   >({});
 
   const handleSearchChange = (value: string) => {
@@ -146,13 +148,34 @@ export function UnitManagement() {
     };
   }, [page, statusFilter, debouncedSearch, reloadNonce, queryKey]);
 
-  const sessionCountByUnit = React.useMemo(() => {
-    const map = new Map<string, number>();
-    for (const session of sessions) {
-      map.set(session.unitSlug, (map.get(session.unitSlug) ?? 0) + 1);
+  React.useEffect(() => {
+    if (units.length === 0) {
+      return;
     }
-    return map;
-  }, [sessions]);
+    let cancelled = false;
+    async function loadStatistics() {
+      const entries = await Promise.all(
+        units.map(async (unit) => {
+          try {
+            const view = await m06Client.getUnitStatistics(unit.slug);
+            const aggregate = view.status === 'ready' ? view.aggregate : null;
+            return [
+              unit.slug,
+              aggregate ? Number(aggregate.sourceSessionCount) : null,
+            ] as const;
+          } catch {
+            return [unit.slug, null] as const;
+          }
+        }),
+      );
+      if (cancelled) return;
+      setSessionCounts(Object.fromEntries(entries));
+    }
+    void loadStatistics();
+    return () => {
+      cancelled = true;
+    };
+  }, [units]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -232,8 +255,18 @@ export function UnitManagement() {
         id: 'sessions',
         header: copy.learning.columns.sessions,
         align: 'right',
-        cell: (unit) =>
-          renderMetricCount(sessionCountByUnit.get(unit.slug) ?? 0),
+        cell: (unit) => {
+          const count = sessionCounts[unit.slug];
+          if (count === undefined) return <span>-</span>;
+          if (count === null) {
+            return (
+              <span className="text-muted-foreground">
+                {copy.common.unavailableLabel}
+              </span>
+            );
+          }
+          return renderMetricCount(count);
+        },
       },
       {
         id: 'updatedAt',
@@ -266,7 +299,8 @@ export function UnitManagement() {
       locale,
       renderUnitStatus,
       scenarioCounts,
-      sessionCountByUnit,
+      sessionCounts,
+      copy.common.unavailableLabel,
     ],
   );
 
@@ -275,7 +309,7 @@ export function UnitManagement() {
   const renderUnitCard = (unit: UnitManagementDto) => {
     const content = unitDisplayContent(unit);
     const scenarioCount = scenarioCounts[unit.slug] ?? 0;
-    const sessionCount = sessionCountByUnit.get(unit.slug) ?? 0;
+    const sessionCount = sessionCounts[unit.slug];
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
@@ -325,10 +359,14 @@ export function UnitManagement() {
             <dd
               className={cn(
                 'text-sm font-semibold tabular-nums',
-                sessionCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+                sessionCount && sessionCount > 0
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
               )}
             >
-              {sessionCount}
+              {sessionCount === undefined || sessionCount === null
+                ? copy.common.unavailableLabel
+                : sessionCount}
             </dd>
           </div>
           <div className="col-span-2 space-y-0.5">

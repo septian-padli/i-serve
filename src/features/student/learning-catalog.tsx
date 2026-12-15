@@ -40,13 +40,12 @@ import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
-import type { ActivityType, SessionSummary } from '@/features/dashboard/types';
-import {
-  summarizeSessionOutcomes,
-  type SessionOutcomeCounts,
-} from '@/features/dashboard/semantics';
+import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
-import { fetchAllStudentHistory } from './student-data';
+import {
+  loadStudentLearningProjection,
+  type StudentLearningProjection,
+} from './student-data';
 
 const PAGE_SIZE = 6;
 const MAX_CARD_OBJECTIVES = 3;
@@ -101,28 +100,30 @@ export function LearningCatalog({
     initialUnits ? 'ready' : 'loading',
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
-  const [history, setHistory] = React.useState<{
+  const [projection, setProjection] = React.useState<{
     state: 'loading' | 'ready' | 'error';
-    sessions: SessionSummary[];
-  }>({ state: 'loading', sessions: [] });
+    data: StudentLearningProjection | null;
+  }>({ state: 'loading', data: null });
 
   React.useEffect(() => {
+    const slugs = units.map((unit) => unit.slug);
+    if (slugs.length === 0) return;
     let cancelled = false;
-    async function loadHistory() {
+    async function loadProjection() {
       try {
-        const sessions = await fetchAllStudentHistory();
+        const data = await loadStudentLearningProjection(slugs);
         if (cancelled) return;
-        setHistory({ state: 'ready', sessions });
+        setProjection({ state: 'ready', data });
       } catch {
         if (cancelled) return;
-        setHistory({ state: 'error', sessions: [] });
+        setProjection({ state: 'error', data: null });
       }
     }
-    void loadHistory();
+    void loadProjection();
     return () => {
       cancelled = true;
     };
-  }, [reloadNonce]);
+  }, [units]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -153,24 +154,9 @@ export function LearningCatalog({
     return () => {
       cancelled = true;
     };
-  }, [page, search, reloadNonce, units.length]);
+  }, [page, search, reloadNonce]);
 
-  const unitSessionStats = React.useMemo(() => {
-    const grouped = new Map<string, SessionSummary[]>();
-    for (const session of history.sessions) {
-      const existing = grouped.get(session.unitSlug);
-      if (existing) {
-        existing.push(session);
-      } else {
-        grouped.set(session.unitSlug, [session]);
-      }
-    }
-    const statsByUnit = new Map<string, SessionOutcomeCounts>();
-    for (const [unitSlug, sessions] of grouped) {
-      statsByUnit.set(unitSlug, summarizeSessionOutcomes(sessions));
-    }
-    return statsByUnit;
-  }, [history.sessions]);
+  const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
 
   const filteredUnits = React.useMemo(() => {
     if (activityFilter === 'all') return units;
@@ -346,7 +332,7 @@ export function LearningCatalog({
                     `/app/learning/${publicUnit.slug}`,
                     locale,
                   );
-                  const unitStats = unitSessionStats.get(publicUnit.slug);
+                  const unitStats = unitSessionStats[publicUnit.slug];
                   const availableActivities =
                     availableActivitiesForUnit(publicUnit);
                   const publishedScenarioCount = publicUnit.scenarios.length;
@@ -465,10 +451,10 @@ export function LearningCatalog({
                               aria-hidden="true"
                             />
                             <span>
-                              {history.state === 'ready' && unitStats
+                              {projection.state === 'ready' && unitStats
                                 ? copy.learning.attemptsSummary(
-                                    unitStats.total,
-                                    unitStats.scored,
+                                    unitStats.sessionCount,
+                                    unitStats.scoredCount,
                                   )
                                 : copy.common.academicOpenShort}
                             </span>

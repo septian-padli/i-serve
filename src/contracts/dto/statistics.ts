@@ -129,6 +129,18 @@ const progressByUnitSchema = z.strictObject({
   totalActivities: nullableCountSchema,
   percent: nullablePercentSchema,
 });
+const tableLimitSchema = z.strictObject({
+  returnedCount: unsignedIntStringSchema,
+  totalCount: unsignedIntStringSchema,
+  truncated: z.boolean(),
+});
+const studentActivityProjectionSchema = z.strictObject({
+  unitSlug: slugSchema,
+  scenarioSlug: slugSchema,
+  activityType: activityTypeSchema,
+  completed: z.boolean(),
+  latestAttempt: sessionSummarySchema,
+});
 /** Canonical source: urn:iserve:contract:1:StudentDashboard (docs/contracts/schemas/statistics/StudentDashboard.schema.json). */
 export const STUDENT_DASHBOARD_SOURCE_ID =
   'urn:iserve:contract:1:StudentDashboard';
@@ -161,6 +173,18 @@ export const studentDashboardSchema = z.strictObject({
     withheldCount: unsignedIntStringSchema,
     pendingOrWithheldCount: unsignedIntStringSchema,
     failedOrCancelledCount: unsignedIntStringSchema,
+  }),
+  learningProjection: z.strictObject({
+    unitAttemptSummaries: z.record(
+      z.string(),
+      z.strictObject({
+        sessionCount: unsignedIntStringSchema,
+        scoredCount: unsignedIntStringSchema,
+        withoutScoreCount: unsignedIntStringSchema,
+      }),
+    ),
+    activities: z.array(studentActivityProjectionSchema).max(300),
+    truncated: z.boolean(),
   }),
 });
 /** Canonical source: urn:iserve:contract:1:LecturerDashboard (docs/contracts/schemas/statistics/LecturerDashboard.schema.json). */
@@ -214,6 +238,10 @@ export const lecturerDashboardSchema = z.strictObject({
     )
     .max(100),
   recentActivities: z.array(lecturerResultSummarySchema).max(5),
+  tableLimits: z.strictObject({
+    unitStatistics: tableLimitSchema,
+    studentStatistics: tableLimitSchema,
+  }),
 });
 export type StatusCounts = z.infer<typeof statusCountsSchema>;
 export type ActivityBreakdown = z.infer<typeof activityBreakdownSchema>;

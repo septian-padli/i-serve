@@ -293,8 +293,10 @@ export async function getLecturerDashboard(
              count(*) FILTER (WHERE ps.activity_type = 'conversation')::int AS conversation_sessions,
              count(*) FILTER (WHERE ps.activity_type = 'activity')::int AS activity_sessions,
              count(*) FILTER (WHERE ps.activity_type = 'vocab_focus')::int AS vocab_focus_sessions,
-             count(*) FILTER (
-               WHERE NOT (ar.status = 'completed' AND ar.final_score IS NOT NULL)
+             (
+               count(*) - count(*) FILTER (
+                 WHERE ar.status = 'completed' AND ar.final_score IS NOT NULL
+               )
              )::int AS non_scored_sessions,
              max(GREATEST(ps.created_at, ps.updated_at)) AS last_activity_at
         FROM app.practice_sessions ps
@@ -331,6 +333,11 @@ export async function getLecturerDashboard(
       unitSessionRows.map((row) => [row.unit_slug, row]),
     );
 
+    const [unitTotalRow] = await tx.execute<{
+      total_units: number | string;
+    }>(sql`
+      SELECT count(*)::int AS total_units FROM app.learning_units
+    `);
     const unitCatalogRows = await tx.execute<{
       unit_slug: string;
       published_version_id: string | null;
@@ -557,6 +564,20 @@ export async function getLecturerDashboard(
             : new Date(row.last_activity_at).toISOString(),
       })),
       recentActivities,
+      tableLimits: {
+        unitStatistics: {
+          returnedCount: String(unitStatistics.length),
+          totalCount: String(Number(unitTotalRow?.total_units ?? 0)),
+          truncated:
+            Number(unitTotalRow?.total_units ?? 0) > unitStatistics.length,
+        },
+        studentStatistics: {
+          returnedCount: String(studentRows.length),
+          totalCount: String(Number(summaryRow?.participant_count ?? 0)),
+          truncated:
+            Number(summaryRow?.participant_count ?? 0) > studentRows.length,
+        },
+      },
     };
   });
 

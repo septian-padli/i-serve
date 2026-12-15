@@ -176,6 +176,10 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
         href: '/admin/learning/unit-2-menu-talk',
       },
     ],
+    tableLimits: {
+      unitStatistics: { returnedCount: 2, totalCount: 2, truncated: false },
+      studentStatistics: { returnedCount: 3, totalCount: 3, truncated: false },
+    },
     studentStatistics: [
       {
         studentSlug: 'usr-sampleparticipant000001',

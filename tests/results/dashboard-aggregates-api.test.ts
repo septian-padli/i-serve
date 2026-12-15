@@ -32,6 +32,7 @@ let dbClient: ReturnType<
 >;
 let studentACookie = '';
 let studentAId = '';
+let studentASlug = '';
 let studentAEmail = '';
 let studentBCookie = '';
 let studentBId = '';
@@ -84,7 +85,9 @@ interface SeedSessionInput {
   assessment?:
     | { status: 'completed'; finalScore: string }
     | { status: 'pending' }
-    | { status: 'withheld' };
+    | { status: 'processing' }
+    | { status: 'withheld' }
+    | { status: 'failed' };
 }
 
 async function seedSession(input: SeedSessionInput): Promise<{
@@ -131,19 +134,20 @@ async function seedSession(input: SeedSessionInput): Promise<{
           ? input.assessment.finalScore
           : null;
       const assessedAt =
-        status === 'pending'
+        status === 'pending' || status === 'processing'
           ? null
           : new Date(input.createdAt.getTime() + 3_000);
       await tx`
         INSERT INTO app.assessment_results (
           session_id, rubric_version_id, ai_configuration_version_id,
           status, final_score, weighted_mean, cefr_level, feedback_status,
-          score_schema_version, assessed_at, feedback_at
+          score_schema_version, assessed_at, feedback_at, failure_code
         )
         VALUES (
           ${inserted.id}, ${input.fixture.rubricVersionId},
           ${input.fixture.aiConfigurationVersionId}, ${status}, ${score},
-          NULL, NULL, 'pending', 1, ${assessedAt}, NULL
+          NULL, NULL, 'pending', 1, ${assessedAt}, NULL,
+          ${status === 'failed' ? 'fixture_failure' : null}
         )
       `;
     }
@@ -152,9 +156,9 @@ async function seedSession(input: SeedSessionInput): Promise<{
   return { sessionId: row.id, slug };
 }
 
-async function getStudentDashboard(cookie: string) {
+async function getStudentDashboard(cookie: string, query = '') {
   return studentDashboardRoute.GET(
-    new Request(`${BASE_URL}/api/v1/me/dashboard`, {
+    new Request(`${BASE_URL}/api/v1/me/dashboard${query}`, {
       headers: { cookie },
     }),
   );
@@ -189,6 +193,7 @@ beforeAll(async () => {
   const studentA = await signUp(studentAEmail, 'Dashboard Student A');
   studentACookie = studentA.cookie;
   studentAId = studentA.profileId;
+  studentASlug = studentA.slug;
   const studentB = await signUp(studentBEmail, 'Dashboard Student B');
   studentBCookie = studentB.cookie;
   studentBId = studentB.profileId;
@@ -341,6 +346,22 @@ describe('B12 dashboard aggregate endpoints', () => {
     expect(dashboard.summary.statusCounts.assessment.pending).toBe('1');
     expect(dashboard.recentActivities).toHaveLength(5);
     expect(dashboard.studentStatistics).toHaveLength(2);
+    expect(dashboard.tableLimits.unitStatistics.returnedCount).toBe(
+      String(dashboard.unitStatistics.length),
+    );
+    expect(
+      Number(dashboard.tableLimits.unitStatistics.totalCount),
+    ).toBeGreaterThanOrEqual(dashboard.unitStatistics.length);
+    expect(dashboard.tableLimits.studentStatistics.returnedCount).toBe(
+      String(dashboard.studentStatistics.length),
+    );
+    expect(dashboard.tableLimits.studentStatistics.totalCount).toBe(
+      dashboard.summary.participantCount,
+    );
+    expect(dashboard.tableLimits.studentStatistics.truncated).toBe(
+      Number(dashboard.summary.participantCount) >
+        dashboard.studentStatistics.length,
+    );
     const activity = dashboard.activityStatistics.activities.find(
       (entry) => entry.activityType === 'activity',
     );
@@ -409,6 +430,64 @@ describe('B12 dashboard aggregate endpoints', () => {
       '?from=not-a-date',
     );
     expect(malformed.status).toBe(422);
+  });
+
+  test('non-scored counts follow total minus scored across assessment states', async () => {
+    const [lecturerRow] = (await sql`
+      SELECT id FROM app.user_profiles WHERE role = 'lecturer' LIMIT 1
+    `) as Array<{ id: string }>;
+    const fixture = await createPublishedActivityFixture(sql, {
+      questionCount: 5,
+      lecturerProfileId: lecturerRow.id,
+      rubricKey: `dash-rubric-status-${Date.now()}`,
+      formulaKey: 'dash-status-formula',
+      scoreMin: '0',
+      scoreMax: '100',
+    });
+    const base = Date.parse('2026-12-20T00:00:00.000Z');
+    const assessments: Array<SeedSessionInput['assessment']> = [
+      undefined,
+      { status: 'pending' },
+      { status: 'processing' },
+      { status: 'withheld' },
+      { status: 'failed' },
+      { status: 'completed', finalScore: '0' },
+      { status: 'completed', finalScore: '7' },
+    ];
+    for (const [offset, assessment] of assessments.entries()) {
+      await seedSession({
+        studentId: studentAId,
+        fixture,
+        createdAt: new Date(base + offset * 60_000),
+        assessment,
+      });
+    }
+    const response = await getLecturerDashboard(
+      lecturerCookie,
+      '?from=2026-12-20T00:00:00.000Z&to=2026-12-20T01:00:00.000Z',
+    );
+    expect(response.status).toBe(200);
+    const dashboard = lecturerDashboardSchema.parse(await response.json());
+    expect(dashboard.summary.totalSessions).toBe('7');
+    expect(dashboard.summary.scoredSessionCount).toBe('2');
+    expect(dashboard.summary.statusCounts.assessment.pending).toBe('1');
+    expect(dashboard.summary.statusCounts.assessment.processing).toBe('1');
+    expect(dashboard.summary.statusCounts.assessment.withheld).toBe('1');
+    expect(dashboard.summary.statusCounts.assessment.failed).toBe('1');
+    expect(dashboard.summary.statusCounts.assessment.completed).toBe('2');
+    const student = dashboard.studentStatistics.find(
+      (entry) => entry.studentSlug === studentASlug,
+    );
+    expect(student?.sessionCount).toBe('7');
+    expect(student?.nonScoredSessions).toBe('5');
+    expect(
+      Number(student?.sessionCount) - Number(student?.nonScoredSessions),
+    ).toBe(2);
+    const activity = dashboard.activityStatistics.activities.find(
+      (entry) => entry.activityType === 'activity',
+    );
+    expect(activity?.statistics.aggregate?.scoredSessionCount).toBe('2');
+    expect(activity?.statistics.aggregate?.sourceSessionCount).toBe('7');
   });
 
   test('enforces role boundaries and bounds response size beyond one API page', async () => {
@@ -497,4 +576,93 @@ describe('B12 dashboard aggregate endpoints', () => {
     expect(studentB.recentActivities).toHaveLength(5);
     expect(studentBText.match(/"sessionSlug"/g) ?? []).toHaveLength(5);
   }, 30_000);
+
+  test('bounded learning projection keeps the newest attempt and own-student data', async () => {
+    const [lecturerRow] = (await sql`
+      SELECT id FROM app.user_profiles WHERE role = 'lecturer' LIMIT 1
+    `) as Array<{ id: string }>;
+    const fixture = await createPublishedActivityFixture(sql, {
+      questionCount: 5,
+      lecturerProfileId: lecturerRow.id,
+      rubricKey: `dash-rubric-projection-${Date.now()}`,
+      formulaKey: 'dash-projection-formula',
+      scoreMin: '0',
+      scoreMax: '100',
+    });
+    const base = Date.parse('2026-12-21T00:00:00.000Z');
+    for (let index = 0; index < 120; index += 1) {
+      await seedSession({
+        studentId: studentBId,
+        fixture,
+        createdAt: new Date(base + index * 1_000),
+        assessment: { status: 'completed', finalScore: '80' },
+      });
+    }
+    await seedSession({
+      studentId: studentAId,
+      fixture,
+      createdAt: new Date(base + 200_000),
+      assessment: { status: 'completed', finalScore: '91' },
+    });
+    const pending = await seedSession({
+      studentId: studentBId,
+      fixture,
+      createdAt: new Date(base + 300_000),
+      assessment: { status: 'pending' },
+    });
+    const response = await getStudentDashboard(
+      studentBCookie,
+      `?unitSlugs=${fixture.unitSlug}`,
+    );
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const dashboard = studentDashboardSchema.parse(JSON.parse(text));
+    expect(dashboard.learningProjection.activities).toHaveLength(1);
+    const activity = dashboard.learningProjection.activities[0];
+    expect(activity?.unitSlug).toBe(fixture.unitSlug);
+    expect(activity?.scenarioSlug).toBe(fixture.scenarioSlug);
+    expect(activity?.completed).toBe(true);
+    expect(activity?.latestAttempt.status.sessionSlug).toBe(pending.slug);
+    expect(activity?.latestAttempt.status.assessmentStatus).toBe('pending');
+    expect(activity?.latestAttempt.finalScore).toBeNull();
+    expect(
+      dashboard.learningProjection.unitAttemptSummaries[fixture.unitSlug]
+        ?.sessionCount,
+    ).toBe('121');
+    expect(
+      dashboard.learningProjection.unitAttemptSummaries[fixture.unitSlug]
+        ?.withoutScoreCount,
+    ).toBe('1');
+    // Only the bounded recent window plus one projection row carry session slugs.
+    expect(text.match(/"sessionSlug"/g) ?? []).toHaveLength(6);
+
+    const invalid = await getStudentDashboard(
+      studentBCookie,
+      '?unitSlugs=INVALID_SLUG',
+    );
+    expect(invalid.status).toBe(422);
+    const tooMany = await getStudentDashboard(
+      studentBCookie,
+      `?unitSlugs=${Array.from({ length: 11 }, (_, index) => `unit-${index}`).join(',')}`,
+    );
+    expect(tooMany.status).toBe(422);
+  }, 30_000);
+
+  test('reports truthful unit truncation metadata above the 100-row bound', async () => {
+    const suffix = Date.now().toString(36);
+    await sql`
+      INSERT INTO app.learning_units (slug)
+      SELECT 'bounded-unit-' || ${suffix} || '-' || lpad(i::text, 3, '0')
+        FROM generate_series(1, 101) AS series(i)
+    `;
+    const response = await getLecturerDashboard(lecturerCookie);
+    expect(response.status).toBe(200);
+    const dashboard = lecturerDashboardSchema.parse(await response.json());
+    expect(dashboard.unitStatistics).toHaveLength(100);
+    expect(dashboard.tableLimits.unitStatistics.returnedCount).toBe('100');
+    expect(
+      Number(dashboard.tableLimits.unitStatistics.totalCount),
+    ).toBeGreaterThan(100);
+    expect(dashboard.tableLimits.unitStatistics.truncated).toBe(true);
+  });
 });

@@ -1,14 +1,11 @@
 import type {
   ActivityType,
-  HistoryPage,
-  PublicUnitPage,
   SessionSummary,
   StatisticsView,
   StudentDashboard as StudentDashboardDto,
   UnitPublic,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
-import { m03Client } from '@/features/conversation/api-client';
 import {
   activityIdentityKey,
   compareSessionRecency,
@@ -23,7 +20,6 @@ import type {
   StudentLearningUnitView,
   StudentProgressSummary,
 } from '@/features/dashboard/types';
-import { m02Client } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
@@ -337,110 +333,88 @@ export function buildStudentDashboardData(
   };
 }
 
-function assertNotAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new DOMException('Aborted', 'AbortError');
-  }
+export interface StudentUnitProgress {
+  status: 'ready' | 'empty' | 'unavailable';
+  completedActivities: number | null;
+  totalActivities: number | null;
+  percent: number | null;
 }
 
-export interface StudentHistoryClient {
-  listHistory(params: {
-    cursor?: string;
-    limit?: number;
-  }): Promise<HistoryPage>;
+export interface StudentUnitAttemptSummary {
+  sessionCount: number;
+  scoredCount: number;
+  withoutScoreCount: number;
+}
+
+export interface StudentLearningActivityProjection {
+  unitSlug: string;
+  scenarioSlug: string;
+  activityType: ActivityType;
+  completed: boolean;
+  latestAttempt: SessionSummary;
+}
+
+export interface StudentLearningProjection {
+  progressByUnit: Record<string, StudentUnitProgress>;
+  unitAttemptSummaries: Record<string, StudentUnitAttemptSummary>;
+  activities: StudentLearningActivityProjection[];
+  truncated: boolean;
+}
+
+function emptyLearningProjection(): StudentLearningProjection {
+  return {
+    progressByUnit: {},
+    unitAttemptSummaries: {},
+    activities: [],
+    truncated: false,
+  };
+}
+
+export function mapStudentLearningProjection(
+  dto: StudentDashboardDto,
+): StudentLearningProjection {
+  const progressByUnit: Record<string, StudentUnitProgress> = {};
+  for (const [slug, entry] of Object.entries(dto.progress.byUnit)) {
+    progressByUnit[slug] = {
+      status: entry.status,
+      completedActivities: optionalNumber(entry.completedActivities),
+      totalActivities: optionalNumber(entry.totalActivities),
+      percent: entry.percent,
+    };
+  }
+  const unitAttemptSummaries: Record<string, StudentUnitAttemptSummary> = {};
+  for (const [slug, summary] of Object.entries(
+    dto.learningProjection.unitAttemptSummaries,
+  )) {
+    unitAttemptSummaries[slug] = {
+      sessionCount: Number(summary.sessionCount),
+      scoredCount: Number(summary.scoredCount),
+      withoutScoreCount: Number(summary.withoutScoreCount),
+    };
+  }
+  return {
+    progressByUnit,
+    unitAttemptSummaries,
+    activities: dto.learningProjection.activities.map((activity) => ({
+      unitSlug: activity.unitSlug,
+      scenarioSlug: activity.scenarioSlug,
+      activityType: activity.activityType,
+      completed: activity.completed,
+      latestAttempt: activity.latestAttempt,
+    })),
+    truncated: dto.learningProjection.truncated,
+  };
 }
 
 /**
- * Fetches every own-history page. Any failed or truncated page throws so
- * callers never present partial data as complete progress.
+ * Loads one bounded projection for up to 10 published units. Never walks the
+ * complete own-history pages; 422 responses surface as rejections.
  */
-export async function fetchAllStudentHistory(options?: {
-  limit?: number;
-  signal?: AbortSignal;
-  client?: StudentHistoryClient;
-}): Promise<SessionSummary[]> {
-  const client = options?.client ?? m03Client;
-  const limit = Math.min(100, Math.max(1, options?.limit ?? 100));
-  const items: SessionSummary[] = [];
-  let cursor: string | undefined;
-  const seenCursors = new Set<string>();
-
-  for (;;) {
-    assertNotAborted(options?.signal);
-    const page = await client.listHistory(
-      cursor === undefined ? { limit } : { cursor, limit },
-    );
-    assertNotAborted(options?.signal);
-    items.push(...page.items);
-    if (!page.pagination.hasMore) return items;
-    const next = page.pagination.nextCursor;
-    if (!next) {
-      throw new Error(
-        'History pagination reported more items without a next cursor',
-      );
-    }
-    if (seenCursors.has(next)) {
-      throw new Error('History pagination cursor repeated unexpectedly');
-    }
-    seenCursors.add(next);
-    cursor = next;
-  }
-}
-
-export interface StudentCatalogClient {
-  listPublicUnits(params: {
-    page: number;
-    pageSize: number;
-    sort: 'title';
-    direction: 'asc';
-  }): Promise<PublicUnitPage>;
-  getPublicUnit(slug: string): Promise<UnitPublic>;
-}
-
-/**
- * Fetches the complete published catalog (all pages plus each unit detail) so
- * denominator calculations never depend on a paginated preview.
- */
-export async function fetchAllPublishedUnits(options?: {
-  signal?: AbortSignal;
-  client?: StudentCatalogClient;
-}): Promise<UnitPublic[]> {
-  const client = options?.client ?? m02Client;
-  const pageSize = 100;
-  const summaries: PublicUnitPage['items'] = [];
-  let page = 1;
-  let total = 0;
-
-  for (;;) {
-    assertNotAborted(options?.signal);
-    const result = await client.listPublicUnits({
-      page,
-      pageSize,
-      sort: 'title',
-      direction: 'asc',
-    });
-    assertNotAborted(options?.signal);
-    summaries.push(...result.items);
-    total = Number(result.pagination.total);
-    if (result.items.length === 0 || summaries.length >= total) break;
-    page += 1;
-    if (page > 10_000) {
-      throw new Error('Published unit pagination did not terminate');
-    }
-  }
-
-  if (summaries.length < total) {
-    throw new Error('Published unit pagination returned partial data');
-  }
-
-  const slugs = [...new Set(summaries.map((item) => item.slug))];
-  const details = await Promise.all(
-    slugs.map(async (slug) => {
-      assertNotAborted(options?.signal);
-      const unit = await client.getPublicUnit(slug);
-      assertNotAborted(options?.signal);
-      return unit;
-    }),
-  );
-  return details;
+export async function loadStudentLearningProjection(
+  unitSlugs: readonly string[],
+): Promise<StudentLearningProjection> {
+  const unique = [...new Set(unitSlugs)];
+  if (unique.length === 0) return emptyLearningProjection();
+  const dto = await m06Client.getStudentDashboard({ unitSlugs: unique });
+  return mapStudentLearningProjection(dto);
 }

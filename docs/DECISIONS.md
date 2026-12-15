@@ -894,6 +894,43 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [implementation plan](feature/learning-content/b12-finalization/implementation-plan.md), [post-execution](feature/learning-content/b12-finalization/post-execution.md), [audio-generation-pipeline.ts](../src/features/learning-content/audio-generation-pipeline.ts), [vocab-scoring.ts](../src/features/vocab-focus/vocab-scoring.ts), [readiness.ts](../src/features/learning-content/readiness.ts), [student-dashboard-service.ts](../src/features/student/student-dashboard-service.ts), [lecturer-dashboard-service.ts](../src/features/lecturer/lecturer-dashboard-service.ts), [dashboard path](contracts/paths/dashboard.yaml), [worker](src/worker/index.ts), [DATABASE.md](DATABASE.md).
 - **Supersedes / superseded by:** Refines `ADR-073` and `ADR-074`; does not change `ADR-070`, `ADR-071`, `ADR-072`, approved academic boundaries or C12 ownership.
 
+### ADR-076 — Synthetic-Only CSV Export Isolation, Minimization and Pseudonymization (`INTERNAL`)
+- **Date / owner:** 2026-12-15; B10 partial implementation by the development team. Research/data policy approval remains pending.
+- **Context:** The existing export gate failed closed when `ENABLE_SYNTHETIC_CSV_EXPORT` was absent, but the query did not restrict `practice_sessions.synthetic`. Filters could therefore expose non-synthetic rows once the flag was enabled. The projection also exported `student_name` and `student_slug`, applied a narrow formula prefix check, and silently truncated at 5000 rows.
+- **Decision:**
+  1. Enforce `synthetic = true` at the query boundary and combine it with result filters using `AND`; no filter, filename, label or privacy flag can broaden scope.
+  2. Keep the existing CSV engine and Lecturer authorization, but replace the projection with a provisional allowlist: export record id, per-export pseudonymous participant reference, unit/scenario/configuration/rubric metadata, statuses, completed final score, synthetic provenance and timestamps. Direct identifiers, transcripts, audio, evidence and private context are not selected.
+  3. Derive the participant reference with HMAC-SHA256 over the student profile id using a random per-export key; no mapping is retained and the reference is not labelled anonymous.
+  4. Prefix formula-like and leading whitespace/control cells with `'`, escape quotes, and test with a real RFC 4180 parser.
+  5. Query `LIMIT 5001` and reject an oversize export with `413 PAYLOAD_TOO_LARGE`; never present a truncated export as complete. The UI distinguishes policy, validation, size and success states.
+- **Rationale / alternatives:** Joining and filtering names was rejected because minimization must hold even for synthetic sessions tied to real accounts. Unsalted hashes of predictable identifiers were rejected because they are reversible/linkable. A real-export flag was rejected because it could bypass pending C10/C12 approval. Streaming a silent partial CSV was rejected because completeness is part of research integrity.
+- **Consequences:** Technical synthetic export is verifiable end to end; real-participant export remains blocked. The allowlist is provisional, not an approved research dataset. No migration or permanent export table was added.
+- **References:** [B10 record](feature/research-export/b10-partial/post-execution.md), [lecturer-results.ts](../src/features/results/lecturer-results.ts), [export-pseudonym.ts](../src/features/results/export-pseudonym.ts), [results path](contracts/paths/results.yaml), [export-security.test.ts](../tests/results/export-security.test.ts).
+- **Supersedes / superseded by:** Extends `ADR-074`/`ADR-075` export gate behavior; does not approve C10/C12 or any real-participant retention policy.
+### ADR-077 — Production Prototype Removal and Bounded Learning Projection (`INTERNAL`)
+- **Date / owner:** 2026-12-15; B11 partial implementation by the development team. B11 remains partial pending upstream assessment integration.
+- **Context:** Authenticated production routes were wrapped in `PrototypeProvider` with synthetic fixtures. Lecturer unit/scenario pages displayed fixture session counts, and Student Catalog/Unit Detail fetched every own-history page to derive attempts and latest attempts.
+- **Decision:**
+  1. Remove the prototype provider and fixture action/config wiring from authenticated shells; keep profile appearance, locale, display modes and focused-practice layout through the existing session context.
+  2. Replace Lecturer fixture counts with persisted `GET /api/v1/statistics/units/{unitSlug}` and scenario statistics; unavailable values remain unavailable, never zero.
+  3. Extend `GET /api/v1/me/dashboard` with optional `unitSlugs` (max 10) returning per-unit attempt summaries and at most 300 latest logical-activity attempts. Completion uses the same qualifying-history keys as progress; latest attempt ordering never substitutes an older score for a newer pending attempt.
+  4. Replace Catalog/Unit Detail all-history loading with this projection plus bounded public catalog requests. History keeps its paginated API.
+  5. Keep prototype fixtures only in test paths; add a production-source boundary scan preventing reintroduction.
+- **Rationale / alternatives:** Keeping the provider and deleting imports only from leaf pages would still ship synthetic state to every authenticated client. Reusing the full dashboard aggregate for one unit was rejected because it lacks per-activity latest attempts and would widen the payload. A new unbounded endpoint was rejected in favor of an explicitly bounded projection.
+- **Consequences:** Authenticated surfaces use persisted data; catalog/unit detail request count is bounded and no longer grows with history pages. Test fixtures remain available. B06/A08/A09/B07 and final acceptance remain open.
+- **References:** [B11 record](feature/application/b11-finalization/post-execution.md), [student-dashboard-service.ts](../src/features/student/student-dashboard-service.ts), [student-data.ts](../src/features/student/student-data.ts), [dashboard path](contracts/paths/dashboard.yaml), [boundaries.test.tsx](../src/features/prototype/boundaries.test.tsx).
+- **Supersedes / superseded by:** Refines `ADR-074`/`ADR-075`; does not close B11 or change academic scoring.
+### ADR-078 — Dashboard Non-Scored Invariant and Truthful Bounded Tables (`INTERNAL`)
+- **Date / owner:** 2026-12-15; B09/B12 minor remediation by the development team.
+- **Context:** The per-Student `non_scored_sessions` expression used `NOT (ar.status = 'completed' AND ar.final_score IS NOT NULL)` under a `LEFT JOIN`. A missing assessment row produced `NULL`, so the session was excluded from both scored and non-scored counts. Lecturer unit/Student tables were capped at 100 rows without disclosing truncation.
+- **Decision:**
+  1. Compute non-scored as `count(*) - count(*) FILTER (WHERE ar.status = 'completed' AND ar.final_score IS NOT NULL)` so `unscored = total - scored` holds for every assessment state. Genuine `'0'` remains scored.
+  2. Add `tableLimits` with returned count, total count and truncation per collection. Keep the 100-row cap and link to complete authorized lists. Disclose the 5-row recent preview using the existing total.
+  3. Preserve participant, completion, status, score-series, synthetic/real and C12 boundaries.
+- **Rationale / alternatives:** Changing the filter to `IS DISTINCT FROM` would be correct but duplicates the scored predicate; explicit subtraction keeps the invariant auditable. Removing the cap or adding an unbounded query was rejected.
+- **Consequences:** Dashboard statistics are truthful under three-valued SQL and bounded previews cannot be mistaken for complete collections.
+- **References:** [remediation record](feature/dashboard/b09-b12-minor-remediation/post-execution.md), [lecturer-dashboard-service.ts](../src/features/lecturer/lecturer-dashboard-service.ts), [dashboard-aggregates-api.test.ts](../tests/results/dashboard-aggregates-api.test.ts).
+- **Supersedes / superseded by:** Refines `ADR-074`/`ADR-075`; no academic or research definition change.
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

@@ -233,6 +233,11 @@ export interface LecturerReportingPeriod {
   timezone: 'UTC';
 }
 
+export interface LecturerTableLimit {
+  returnedCount: number;
+  totalCount: number;
+  truncated: boolean;
+}
 export interface LecturerDashboardData {
   calculatedAt: string;
   reportingPeriod?: LecturerReportingPeriod;
@@ -241,4 +246,8 @@ export interface LecturerDashboardData {
   unitStatistics: readonly LecturerUnitStat[];
   studentStatistics: readonly LecturerStudentStat[];
   recentActivities: readonly LecturerResultSummary[];
+  tableLimits: {
+    unitStatistics: LecturerTableLimit;
+    studentStatistics: LecturerTableLimit;
+  };
 }

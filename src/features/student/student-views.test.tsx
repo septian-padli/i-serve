@@ -39,7 +39,7 @@ import {
   findPublishedUnit,
   getOwnSessions,
   summarizeSessions,
-} from './student-helpers';
+} from '../../../tests/student/student-fixture-helpers';
 
 const sourceDir = dirname(fileURLToPath(import.meta.url));
 

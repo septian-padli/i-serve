@@ -103,7 +103,11 @@ export function ResultMonitoring({
     null,
   );
   const [units, setUnits] = React.useState<UnitManagement[]>([]);
-  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
+  const [exportNotice, setExportNotice] = React.useState<{
+    variant: 'warning' | 'success' | 'destructive';
+    title: string;
+    message: string;
+  } | null>(null);
   const [isExporting, setIsExporting] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
@@ -337,20 +341,45 @@ export function ResultMonitoring({
       anchor.download = filename;
       anchor.click();
       URL.revokeObjectURL(url);
+      setExportNotice({
+        variant: 'success',
+        title: copy.results.csvExportSuccessTitle,
+        message: copy.results.csvExportSuccessMessage,
+      });
     } catch (err) {
       if (
         err instanceof ApiProblemError &&
         err.code === 'EXPORT_POLICY_REQUIRED'
       ) {
-        setExportNotice(
-          locale === 'id'
-            ? 'Ekspor CSV riset memerlukan persetujuan O-07/O-08 atau ENABLE_SYNTHETIC_CSV_EXPORT pada lingkungan staging/dev.'
-            : err.message,
-        );
+        setExportNotice({
+          variant: 'warning',
+          title: copy.results.csvExportTitle,
+          message: copy.results.csvExportPolicyPendingMessage,
+        });
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'PAYLOAD_TOO_LARGE'
+      ) {
+        setExportNotice({
+          variant: 'warning',
+          title: copy.results.csvExportTitle,
+          message: copy.results.csvExportSizeLimitMessage,
+        });
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'VALIDATION_FAILED'
+      ) {
+        setExportNotice({
+          variant: 'destructive',
+          title: copy.results.csvExportErrorTitle,
+          message: copy.results.csvExportInvalidFilterMessage,
+        });
       } else {
-        setExportNotice(
-          err instanceof Error ? err.message : copy.common.errorPrefix,
-        );
+        setExportNotice({
+          variant: 'destructive',
+          title: copy.results.csvExportErrorTitle,
+          message: copy.results.csvExportErrorFallback,
+        });
       }
     } finally {
       setIsExporting(false);
@@ -513,7 +542,9 @@ export function ResultMonitoring({
                 <Download className="size-4" aria-hidden="true" />
                 <span>{copy.results.csvExportButton}</span>
               </Button>
-              <Badge variant="neutral">O-07 / O-08</Badge>
+              <Badge variant="neutral">
+                {copy.results.csvUnavailableBadge}
+              </Badge>
             </div>
             <p
               id={csvNoteId}
@@ -526,8 +557,8 @@ export function ResultMonitoring({
       />
 
       {exportNotice ? (
-        <Alert variant="warning" title={copy.results.csvExportTitle}>
-          <p>{exportNotice}</p>
+        <Alert variant={exportNotice.variant} title={exportNotice.title}>
+          <p>{exportNotice.message}</p>
         </Alert>
       ) : null}
 

@@ -324,6 +324,8 @@ export function StudentDashboard({
       summary,
     }));
   }, [resolvedData?.recentActivities]);
+  const recentTotal = resolvedData?.attemptSummary?.sessionCount ?? 0;
+  const recentLimited = recentTotal > recentRows.length;
   const liveOverallMetrics = React.useMemo<StatCardProps[]>(() => {
     const summary = resolvedData?.attemptSummary;
     if (!summary) return [];
@@ -658,6 +660,17 @@ export function StudentDashboard({
                 ) : null
               }
             />
+            {recentLimited && historyState === 'ready' ? (
+              <p
+                role="status"
+                className="text-xs leading-relaxed text-muted-foreground"
+              >
+                {copy.student.recentLimitedNotice(
+                  recentRows.length,
+                  recentTotal,
+                )}
+              </p>
+            ) : null}
             {historyState === 'error' ? (
               <ErrorState
                 title={copy.student.historyErrorTitle}

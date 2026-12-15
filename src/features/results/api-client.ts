@@ -73,9 +73,16 @@ export const m06Client = {
     const { data } = await requestJson<PilotStatistics>('/api/v1/statistics');
     return data;
   },
-  async getStudentDashboard(): Promise<StudentDashboard> {
+  async getStudentDashboard(
+    query: { unitSlugs?: readonly string[] } = {},
+  ): Promise<StudentDashboard> {
+    const params = new URLSearchParams();
+    if (query.unitSlugs && query.unitSlugs.length > 0) {
+      params.set('unitSlugs', query.unitSlugs.join(','));
+    }
+    const qs = params.toString();
     const { data } = await requestJson<StudentDashboard>(
-      '/api/v1/me/dashboard',
+      `/api/v1/me/dashboard${qs ? `?${qs}` : ''}`,
     );
     return data;
   },
@@ -104,6 +111,21 @@ export const m06Client = {
   ): Promise<StatisticsView> {
     const { data } = await requestJson<StatisticsView>(
       `/api/v1/me/statistics/activities/${encodeURIComponent(activityType)}`,
+    );
+    return data;
+  },
+  async getUnitStatistics(unitSlug: string): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/statistics/units/${encodeURIComponent(unitSlug)}`,
+    );
+    return data;
+  },
+  async getScenarioStatistics(
+    unitSlug: string,
+    scenarioSlug: string,
+  ): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/statistics/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}`,
     );
     return data;
   },

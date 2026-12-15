@@ -1,4 +1,3 @@
-import type { PrototypeReadinessIssue } from '@/features/prototype';
 import type { UiLocale } from '@/lib/ui/types';
 
 export interface LecturerCopy {
@@ -50,7 +49,7 @@ export interface LecturerCopy {
     addItem: string;
     removeItem: string;
   };
-  readinessIssues: Record<PrototypeReadinessIssue['code'], string>;
+  readinessIssues: Record<string, string>;
   learning: {
     title: string;
     description: string;
@@ -504,6 +503,13 @@ export interface LecturerCopy {
     csvExportDescription: string;
     csvExportButton: string;
     csvUnavailableBadge: string;
+    csvExportSuccessTitle: string;
+    csvExportSuccessMessage: string;
+    csvExportPolicyPendingMessage: string;
+    csvExportSizeLimitMessage: string;
+    csvExportInvalidFilterMessage: string;
+    csvExportErrorTitle: string;
+    csvExportErrorFallback: string;
     tableCaption: string;
     columns: {
       student: string;
@@ -1216,9 +1222,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       resetFiltersLabel: 'Reset filters',
       csvExportTitle: 'Research CSV export',
       csvExportDescription:
-        'Export the filtered results with the current column definitions.',
+        'Download a synthetic-only CSV preview of the filtered results. It is not an approved research dataset and excludes names, email addresses, and private evidence.',
       csvExportButton: 'Export CSV',
-      csvUnavailableBadge: 'Coming soon',
+      csvUnavailableBadge: 'Synthetic only',
+      csvExportSuccessTitle: 'Synthetic CSV downloaded',
+      csvExportSuccessMessage:
+        'The file contains synthetic-only records using the provisional export column allowlist.',
+      csvExportPolicyPendingMessage:
+        'Export is unavailable: O-07/O-08 privacy and dataset policy approval is pending. Only an explicitly enabled synthetic-only export is available.',
+      csvExportSizeLimitMessage:
+        'The filtered export exceeds the 5,000-row limit. Narrow the date, unit, or activity filters and try again.',
+      csvExportInvalidFilterMessage:
+        'The export filters are invalid. Check the date range and filter values and try again.',
+      csvExportErrorTitle: 'Export failed',
+      csvExportErrorFallback: 'CSV export failed. Try again.',
       tableCaption: 'Filtered pilot session results',
       columns: {
         student: 'Student',
@@ -1946,9 +1963,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       resetFiltersLabel: 'Atur ulang filter',
       csvExportTitle: 'Ekspor CSV riset',
       csvExportDescription:
-        'Ekspor hasil tersaring dengan definisi kolom saat ini.',
+        'Unduh pratinjau CSV khusus sintetis dari hasil tersaring. Ini bukan kumpulan data riset yang disetujui dan tidak memuat nama, alamat email, atau bukti privat.',
       csvExportButton: 'Ekspor CSV',
-      csvUnavailableBadge: 'Segera hadir',
+      csvUnavailableBadge: 'Khusus sintetis',
+      csvExportSuccessTitle: 'CSV sintetis terunduh',
+      csvExportSuccessMessage:
+        'Berkas berisi catatan khusus sintetis dengan daftar kolom ekspor sementara.',
+      csvExportPolicyPendingMessage:
+        'Ekspor tidak tersedia: persetujuan privasi dan kebijakan kumpulan data O-07/O-08 masih tertunda. Hanya ekspor khusus sintetis yang diaktifkan secara eksplisit yang tersedia.',
+      csvExportSizeLimitMessage:
+        'Ekspor tersaring melebihi batas 5.000 baris. Persempit filter tanggal, unit, atau aktivitas lalu coba lagi.',
+      csvExportInvalidFilterMessage:
+        'Filter ekspor tidak valid. Periksa rentang tanggal dan nilai filter lalu coba lagi.',
+      csvExportErrorTitle: 'Ekspor gagal',
+      csvExportErrorFallback: 'Ekspor CSV gagal. Coba lagi.',
       tableCaption: 'Daftar hasil sesi pilot tersaring',
       columns: {
         student: 'Mahasiswa',

@@ -588,6 +588,25 @@ export function LecturerDashboard({
               mobileLayout="cards"
               locale={locale}
             />
+            {resolvedData.tableLimits.unitStatistics.truncated ? (
+              <p
+                role="status"
+                className="mt-3 text-xs leading-relaxed text-muted-foreground"
+              >
+                {copy.lecturer.boundedTableNotice(
+                  resolvedData.tableLimits.unitStatistics.returnedCount,
+                  resolvedData.tableLimits.unitStatistics.totalCount,
+                )}{' '}
+                {canManageLearning ? (
+                  <Link
+                    href={localeHref('/admin/learning', locale)}
+                    className="font-medium text-secondary underline-offset-4 hover:underline"
+                  >
+                    {copy.lecturer.manageLearningAction}
+                  </Link>
+                ) : null}
+              </p>
+            ) : null}
           </MonitoringSection>
 
           <MonitoringSection
@@ -611,11 +630,38 @@ export function LecturerDashboard({
               mobileLayout="cards"
               locale={locale}
             />
+            {resolvedData.tableLimits.studentStatistics.truncated ? (
+              <p
+                role="status"
+                className="mt-3 text-xs leading-relaxed text-muted-foreground"
+              >
+                {copy.lecturer.boundedTableNotice(
+                  resolvedData.tableLimits.studentStatistics.returnedCount,
+                  resolvedData.tableLimits.studentStatistics.totalCount,
+                )}{' '}
+                {canManageUsers ? (
+                  <Link
+                    href={localeHref('/admin/users', locale)}
+                    className="font-medium text-secondary underline-offset-4 hover:underline"
+                  >
+                    {copy.lecturer.manageUsersAction}
+                  </Link>
+                ) : null}
+              </p>
+            ) : null}
           </MonitoringSection>
 
           <MonitoringSection
             title={copy.lecturer.recentTitle}
-            description={copy.lecturer.recentDescription}
+            description={
+              resolvedData.summary.totalSessions >
+              resolvedData.recentActivities.length
+                ? `${copy.lecturer.recentDescription} ${copy.lecturer.recentLimitedNotice(
+                    resolvedData.recentActivities.length,
+                    resolvedData.summary.totalSessions,
+                  )}`
+                : copy.lecturer.recentDescription
+            }
             actions={
               canViewResults ? (
                 <Button asChild variant="outline" size="sm">

@@ -171,6 +171,69 @@
         "pendingOrWithheldCount",
         "failedOrCancelledCount"
       ]
+    },
+    "learningProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Bounded per-unit projection for requested published units. Latest attempts keep logical activity identity and never replace a newer pending attempt with an older score.",
+      "properties": {
+        "unitAttemptSummaries": {
+          "type": "object",
+          "maxProperties": 10,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sessionCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              },
+              "scoredCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              },
+              "withoutScoreCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              }
+            },
+            "required": ["sessionCount", "scoredCount", "withoutScoreCount"]
+          }
+        },
+        "activities": {
+          "type": "array",
+          "maxItems": 300,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unitSlug": {
+                "$ref": "urn:iserve:contract:1:ContentSlug"
+              },
+              "scenarioSlug": {
+                "$ref": "urn:iserve:contract:1:ContentSlug"
+              },
+              "activityType": {
+                "$ref": "urn:iserve:contract:1:ActivityType"
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "latestAttempt": {
+                "$ref": "urn:iserve:contract:1:SessionSummary"
+              }
+            },
+            "required": [
+              "unitSlug",
+              "scenarioSlug",
+              "activityType",
+              "completed",
+              "latestAttempt"
+            ]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": ["unitAttemptSummaries", "activities", "truncated"]
     }
   },
   "required": [
@@ -179,6 +242,7 @@
     "learningUnits",
     "activityStatistics",
     "recentActivities",
-    "attemptSummary"
+    "attemptSummary",
+    "learningProjection"
   ]
 }

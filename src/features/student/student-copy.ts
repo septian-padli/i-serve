@@ -1,19 +1,25 @@
 import type { UiLocale } from '@/lib/ui/types';
 import type {
-  PrototypeResult,
-  PrototypeSession,
-  usePrototypeActions,
-} from '@/features/prototype';
+  ActivityType,
+  AssessmentStatus,
+  InteractionStatus,
+  SessionStatus,
+} from '@/contracts/dto';
 
-type PrototypeActions = ReturnType<typeof usePrototypeActions>;
-type PrototypeActionFailure = NonNullable<
-  ReturnType<PrototypeActions['startPractice']>['reason']
->;
-type PrototypeActivityType = PrototypeSession['activityType'];
-type PrototypeAssessmentStatus = NonNullable<
-  PrototypeResult['assessment']
->['status'];
-type PrototypeSessionStatus = PrototypeResult['summary']['status'];
+type StudentActionFailure =
+  | 'account_required'
+  | 'scenario_not_found'
+  | 'scenario_not_published'
+  | 'activity_unavailable'
+  | 'insufficient_questions'
+  | 'session_not_found'
+  | 'result_not_found'
+  | 'unit_not_found'
+  | 'user_not_found'
+  | 'slug_in_use'
+  | 'invalid_slug'
+  | 'invalid_transition';
+type StudentEndReason = NonNullable<SessionStatus['endReason']>;
 
 export interface StudentUiCopy {
   nav: {
@@ -37,17 +43,11 @@ export interface StudentUiCopy {
     notFoundAction: string;
     academicOpenShort: string;
     noCombinedScore: string;
-    activityNames: Record<PrototypeActivityType, string>;
-    interactionStatuses: Record<
-      PrototypeSessionStatus['interactionStatus'],
-      string
-    >;
-    assessmentStatuses: Record<PrototypeAssessmentStatus, string>;
-    endReasons: Record<
-      NonNullable<PrototypeSessionStatus['endReason']>,
-      string
-    >;
-    actionErrors: Record<PrototypeActionFailure, string>;
+    activityNames: Record<ActivityType, string>;
+    interactionStatuses: Record<InteractionStatus, string>;
+    assessmentStatuses: Record<AssessmentStatus, string>;
+    endReasons: Record<StudentEndReason, string>;
+    actionErrors: Record<StudentActionFailure, string>;
   };
   learning: {
     title: string;
@@ -110,8 +110,8 @@ export interface StudentUiCopy {
     noScenariosDescription: string;
     noAvailableModes: string;
     practiceHeading: string;
-    activityHints: Record<PrototypeActivityType, string>;
-    startActivity: Record<PrototypeActivityType, string>;
+    activityHints: Record<ActivityType, string>;
+    startActivity: Record<ActivityType, string>;
     unavailableDefault: string;
   };
   practice: {

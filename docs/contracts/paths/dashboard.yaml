@@ -5,7 +5,7 @@ paths:
       - statistics
       operationId: getStudentDashboard
       summary: Read bounded server-side Student dashboard aggregate
-      description: Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts and activity statistics for the authorized Student only. Never transfers complete history pages.
+      description: Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts, activity statistics and an optional bounded per-unit learning projection for the authorized Student only. Never transfers complete history pages. Optional unitSlugs accepts up to 10 comma-separated published unit slugs and returns per-unit attempt summaries plus latest attempts for available logical activities; invalid or excessive slugs fail with 422.
       security:
       - sessionCookie: []
       x-access: student
@@ -24,6 +24,14 @@ paths:
       x-open-dependencies: []
       x-idempotency: not-required
       x-concurrency: server-controlled
+      parameters:
+      - name: unitSlugs
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+        description: Comma-separated up to 10 published unit slugs for the bounded learning projection.
       responses:
         '200':
           description: Successful response
@@ -45,6 +53,9 @@ paths:
         '403':
           $ref: ../responses/problem.yaml
           description: Forbidden / inactive account
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Invalid or excessive unitSlugs projection request
         '429':
           $ref: ../responses/problem.yaml
           description: Rate limited
@@ -55,6 +66,8 @@ paths:
           $ref: ../responses/problem.yaml
           description: Dependency unavailable
       x-error-codes:
+        '422':
+        - VALIDATION_FAILED
         '401':
         - UNAUTHENTICATED
         '403':

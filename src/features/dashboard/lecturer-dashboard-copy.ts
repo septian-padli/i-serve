@@ -62,6 +62,8 @@ export interface LecturerDashboardCopy {
     activePeriodLabel: string;
     allTimePeriodLabel: string;
     unitCatalogScopeNote: string;
+    boundedTableNotice: (returned: number, total: number) => string;
+    recentLimitedNotice: (shown: number, total: number) => string;
   };
 }
 
@@ -132,6 +134,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     allTimePeriodLabel: 'All time',
     unitCatalogScopeNote:
       'Unit rows and scenario counts reflect the current catalog; session counts follow the selected reporting period.',
+    boundedTableNotice: (returned, total) =>
+      `Showing ${returned} of ${total} rows. Open the full authorized list to view every record.`,
+    recentLimitedNotice: (shown, total) =>
+      `Showing the latest ${shown} of ${total} sessions in this reporting period.`,
   },
   id: {
     pageTitle: 'Dasbor Dosen',
@@ -199,6 +205,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     allTimePeriodLabel: 'Semua waktu',
     unitCatalogScopeNote:
       'Baris unit dan jumlah skenario mengikuti katalog saat ini; jumlah sesi mengikuti periode laporan yang dipilih.',
+    boundedTableNotice: (returned, total) =>
+      `Menampilkan ${returned} dari ${total} baris. Buka daftar lengkap yang berwenang untuk melihat seluruh catatan.`,
+    recentLimitedNotice: (shown, total) =>
+      `Menampilkan ${shown} sesi terbaru dari ${total} sesi pada periode laporan ini.`,
   },
 };
 

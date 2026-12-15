@@ -239,6 +239,18 @@ export function buildLecturerDashboardData(
     unitStatistics,
     studentStatistics,
     recentActivities,
+    tableLimits: {
+      unitStatistics: {
+        returnedCount: unitStatistics.length,
+        totalCount: Math.max(unitStatistics.length, input.units.length),
+        truncated: input.units.length > unitStatistics.length,
+      },
+      studentStatistics: {
+        returnedCount: studentStatistics.length,
+        totalCount: studentStatistics.length,
+        truncated: false,
+      },
+    },
   };
 }
 
@@ -270,6 +282,18 @@ export function mapLecturerDashboardDto(
       vocabFocusSessions: Number(unit.vocabFocusSessions),
       href: unit.href,
     })),
+    tableLimits: {
+      unitStatistics: {
+        returnedCount: Number(dto.tableLimits.unitStatistics.returnedCount),
+        totalCount: Number(dto.tableLimits.unitStatistics.totalCount),
+        truncated: dto.tableLimits.unitStatistics.truncated,
+      },
+      studentStatistics: {
+        returnedCount: Number(dto.tableLimits.studentStatistics.returnedCount),
+        totalCount: Number(dto.tableLimits.studentStatistics.totalCount),
+        truncated: dto.tableLimits.studentStatistics.truncated,
+      },
+    },
     studentStatistics: dto.studentStatistics.map((student) => ({
       studentSlug: student.studentSlug,
       studentLabel: student.studentLabel,

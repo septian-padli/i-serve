@@ -1717,7 +1717,7 @@ export interface paths {
         };
         /**
          * Export authorized CSV dataset
-         * @description O-08/07 gate: exact approved columns, granularity, encoding and evidence allowlist required. Stream bounded authorized snapshot; quote/escape CSV and protect spreadsheet formula injection; no permanent server export table or public URL. Do not invent a research dataset definition.
+         * @description Fail-closed synthetic-only CSV preview: disabled unless ENABLE_SYNTHETIC_CSV_EXPORT === true, always restricted to synthetic sessions, and limited to the provisional export-scoped column allowlist (opaque record id, per-export pseudonymous participant reference, content/configuration/rubric metadata, statuses, available score, synthetic flag and timestamps). Never includes names, slugs, emails, transcripts, audio or evidence. Quote/escape CSV and neutralize spreadsheet formulas. Rejects exports above 5000 rows with 413 PAYLOAD_TOO_LARGE. Real-participant research export stays blocked pending O-07/O-08/C10/C12 approval.
          */
         get: operations["exportResults"];
         put?: never;
@@ -1937,7 +1937,7 @@ export interface paths {
         };
         /**
          * Read bounded server-side Student dashboard aggregate
-         * @description Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts and activity statistics for the authorized Student only. Never transfers complete history pages.
+         * @description Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts, activity statistics and an optional bounded per-unit learning projection for the authorized Student only. Never transfers complete history pages. Optional unitSlugs accepts up to 10 comma-separated published unit slugs and returns per-unit attempt summaries plus latest attempts for available logical activities; invalid or excessive slugs fail with 422.
          */
         get: operations["getStudentDashboard"];
         put?: never;
@@ -3099,6 +3099,24 @@ export interface components {
                 pendingOrWithheldCount: components["schemas"]["Count"];
                 failedOrCancelledCount: components["schemas"]["Count"];
             };
+            /** @description Bounded per-unit projection for requested published units. Latest attempts keep logical activity identity and never replace a newer pending attempt with an older score. */
+            learningProjection: {
+                unitAttemptSummaries: {
+                    [key: string]: {
+                        sessionCount: components["schemas"]["Count"];
+                        scoredCount: components["schemas"]["Count"];
+                        withoutScoreCount: components["schemas"]["Count"];
+                    };
+                };
+                activities: {
+                    unitSlug: components["schemas"]["ContentSlug"];
+                    scenarioSlug: components["schemas"]["ContentSlug"];
+                    activityType: components["schemas"]["ActivityType"];
+                    completed: boolean;
+                    latestAttempt: components["schemas"]["SessionSummary"];
+                }[];
+                truncated: boolean;
+            };
         };
         /**
          * LecturerDashboard
@@ -3149,6 +3167,19 @@ export interface components {
                 lastActivityAt: string;
             }[];
             recentActivities: components["schemas"]["LecturerResultSummary"][];
+            /** @description Truthful bounds for collections that may be truncated by the server row cap. */
+            tableLimits: {
+                unitStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+                studentStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+            };
         };
         /** Health */
         Health: {
@@ -8369,6 +8400,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Resource absent or hidden from caller */
             404: components["responses"]["Problem"];
+            /** @description Filtered synthetic export exceeds the 5000-row cap; narrow filters */
+            413: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
             /** @description Rate limited */
@@ -8780,7 +8813,10 @@ export interface operations {
     };
     getStudentDashboard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated up to 10 published unit slugs for the bounded learning projection. */
+                unitSlugs?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8802,6 +8838,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description Forbidden / inactive account */
             403: components["responses"]["Problem"];
+            /** @description Invalid or excessive unitSlugs projection request */
+            422: components["responses"]["Problem"];
             /** @description Rate limited */
             429: components["responses"]["Problem"];
             /** @description Internal error */

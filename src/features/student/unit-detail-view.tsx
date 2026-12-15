@@ -30,18 +30,15 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import type { ActivityType, SessionSummary } from '@/features/dashboard/types';
-import {
-  activityIdentityKey,
-  summarizeSessionOutcomes,
-} from '@/features/dashboard/semantics';
+import type { ActivityType } from '@/features/dashboard/types';
+import { activityIdentityKey } from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
 import { activityHref } from './student-helpers';
 import {
-  computeStudentLearningProgress,
-  fetchAllStudentHistory,
-  selectLatestAttempts,
+  loadStudentLearningProjection,
   unavailableStudentProgress,
+  type StudentLearningActivityProjection,
+  type StudentLearningProjection,
 } from './student-data';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
@@ -89,24 +86,24 @@ export function UnitDetailView({
         : 'ready',
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
-  const [history, setHistory] = React.useState<{
+  const [projection, setProjection] = React.useState<{
     state: 'loading' | 'ready' | 'error';
-    sessions: SessionSummary[];
-  }>({ state: 'loading', sessions: [] });
+    data: StudentLearningProjection | null;
+  }>({ state: 'loading', data: null });
 
   React.useEffect(() => {
     let cancelled = false;
-    async function loadHistory() {
+    async function loadProjection() {
       try {
-        const sessions = await fetchAllStudentHistory();
+        const data = await loadStudentLearningProjection([unitSlug]);
         if (cancelled) return;
-        setHistory({ state: 'ready', sessions });
+        setProjection({ state: 'ready', data });
       } catch {
         if (cancelled) return;
-        setHistory({ state: 'error', sessions: [] });
+        setProjection({ state: 'error', data: null });
       }
     }
-    void loadHistory();
+    void loadProjection();
     return () => {
       cancelled = true;
     };
@@ -141,25 +138,36 @@ export function UnitDetailView({
     };
   }, [unitSlug, reloadNonce, initialUnit]);
 
-  const unitSessions = React.useMemo(
-    () => history.sessions.filter((session) => session.unitSlug === unitSlug),
-    [history.sessions, unitSlug],
-  );
-  const unitStats = React.useMemo(
-    () => summarizeSessionOutcomes(unitSessions),
-    [unitSessions],
-  );
-  const unitProgress = React.useMemo(
-    () =>
-      publicUnit && history.state === 'ready'
-        ? computeStudentLearningProgress([publicUnit], history.sessions)
-        : unavailableStudentProgress(),
-    [history.sessions, history.state, publicUnit],
-  );
-  const latestAttempts = React.useMemo(
-    () => selectLatestAttempts(unitSessions),
-    [unitSessions],
-  );
+  const unitAttemptSummary =
+    projection.data?.unitAttemptSummaries[unitSlug] ?? null;
+  const unitProgress = React.useMemo(() => {
+    const entry = projection.data?.progressByUnit[unitSlug];
+    if (!entry || projection.state !== 'ready') {
+      return unavailableStudentProgress();
+    }
+    return {
+      status: entry.status,
+      completedActivities: entry.completedActivities,
+      totalActivities: entry.totalActivities,
+      percent: entry.percent,
+      byUnit: {},
+    };
+  }, [projection.data, projection.state, unitSlug]);
+  const latestAttempts = React.useMemo(() => {
+    const map = new Map<string, StudentLearningActivityProjection>();
+    for (const activity of projection.data?.activities ?? []) {
+      if (activity.unitSlug !== unitSlug) continue;
+      map.set(
+        activityIdentityKey(
+          activity.unitSlug,
+          activity.scenarioSlug,
+          activity.activityType,
+        ),
+        activity,
+      );
+    }
+    return map;
+  }, [projection.data, unitSlug]);
 
   if (status === 'loading') {
     return (
@@ -248,10 +256,10 @@ export function UnitDetailView({
           <span className="inline-flex items-center gap-1.5">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {history.state === 'ready'
+              {projection.state === 'ready' && unitAttemptSummary
                 ? copy.learning.attemptsSummary(
-                    unitStats.total,
-                    unitStats.scored,
+                    unitAttemptSummary.sessionCount,
+                    unitAttemptSummary.scoredCount,
                   )
                 : copy.unitDetail.progressUnavailable}
             </span>
@@ -269,7 +277,9 @@ export function UnitDetailView({
                 ? copy.unitDetail.progressEmpty
                 : copy.unitDetail.progressUnavailable}
           </span>
-          {history.state === 'ready' && unitStats.total > 0 ? (
+          {projection.state === 'ready' &&
+          unitAttemptSummary &&
+          unitAttemptSummary.sessionCount > 0 ? (
             <>
               <span aria-hidden="true">·</span>
               <Link
@@ -283,7 +293,7 @@ export function UnitDetailView({
         </div>
         <p className="leading-relaxed">{copy.common.noCombinedScore}</p>
       </div>
-      {history.state === 'error' ? (
+      {projection.state === 'error' ? (
         <p role="alert" className="text-xs leading-relaxed text-destructive">
           {copy.unitDetail.historyLoadError}
         </p>
@@ -427,13 +437,15 @@ export function UnitDetailView({
                               locale,
                             );
                             const Icon = ACTIVITY_ICON[activityType];
-                            const latestAttempt = latestAttempts.get(
+                            const latestProjection = latestAttempts.get(
                               activityIdentityKey(
                                 publicUnit.slug,
                                 scenario.slug,
                                 activityType,
                               ),
                             );
+                            const latestAttempt =
+                              latestProjection?.latestAttempt ?? null;
 
                             return (
                               <Card
@@ -469,6 +481,14 @@ export function UnitDetailView({
                                       </span>
                                       {latestAttempt ? (
                                         <>
+                                          {latestProjection?.completed ? (
+                                            <Badge variant="success" size="sm">
+                                              {
+                                                copy.common.interactionStatuses
+                                                  .finished
+                                              }
+                                            </Badge>
+                                          ) : null}
                                           <Badge
                                             variant={
                                               latestAttempt.status

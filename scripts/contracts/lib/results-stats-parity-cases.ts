@@ -115,6 +115,11 @@ const studentDashboardSample = {
     pendingOrWithheldCount: '0',
     failedOrCancelledCount: '0',
   },
+  learningProjection: {
+    unitAttemptSummaries: {},
+    activities: [],
+    truncated: false,
+  },
 };
 const lecturerDashboardSample = {
   calculatedAt: '2026-12-11T00:10:00Z',
@@ -136,6 +141,14 @@ const lecturerDashboardSample = {
   unitStatistics: [],
   studentStatistics: [],
   recentActivities: [],
+  tableLimits: {
+    unitStatistics: { returnedCount: '0', totalCount: '0', truncated: false },
+    studentStatistics: {
+      returnedCount: '0',
+      totalCount: '0',
+      truncated: false,
+    },
+  },
 };
 
 export const resultsStatsAuthoredCases: DtoParityCase[] = [

@@ -26,6 +26,7 @@ export interface StudentDashboardCopy {
     objectivesCount: (count: number) => string;
     recentTitle: string;
     recentDescription: string;
+    recentLimitedNotice: (shown: number, total: number) => string;
     viewHistoryAction: string;
     viewDetailAction: string;
     scoreLabel: string;
@@ -107,6 +108,8 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     recentTitle: 'Recent practice attempts',
     recentDescription:
       'Latest attempts with independent interaction, assessment, and score states.',
+    recentLimitedNotice: (shown, total) =>
+      `Showing the latest ${shown} of ${total} practice attempts. Open your full history to view every session.`,
     viewHistoryAction: 'View full history',
     viewDetailAction: 'View result',
     scoreLabel: 'Score',
@@ -204,6 +207,8 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     recentTitle: 'Percobaan latihan terbaru',
     recentDescription:
       'Percobaan terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
+    recentLimitedNotice: (shown, total) =>
+      `Menampilkan ${shown} percobaan terbaru dari ${total} percobaan. Buka riwayat lengkap untuk melihat semua sesi.`,
     viewHistoryAction: 'Lihat seluruh riwayat',
     viewDetailAction: 'Lihat hasil',
     scoreLabel: 'Skor',

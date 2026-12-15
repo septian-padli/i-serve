@@ -187,6 +187,46 @@
       "items": {
         "$ref": "urn:iserve:contract:1:LecturerResultSummary"
       }
+    },
+    "tableLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Truthful bounds for collections that may be truncated by the server row cap.",
+      "properties": {
+        "unitStatistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "returnedCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "totalCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": ["returnedCount", "totalCount", "truncated"]
+        },
+        "studentStatistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "returnedCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "totalCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": ["returnedCount", "totalCount", "truncated"]
+        }
+      },
+      "required": ["unitStatistics", "studentStatistics"]
     }
   },
   "required": [
@@ -196,6 +236,7 @@
     "activityStatistics",
     "unitStatistics",
     "studentStatistics",
-    "recentActivities"
+    "recentActivities",
+    "tableLimits"
   ]
 }

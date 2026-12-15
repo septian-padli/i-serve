@@ -4,28 +4,39 @@ import * as React from 'react';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
-import type {
-  PrototypeAudioPreviewStatus,
-  PrototypeReadinessReport,
-  PrototypeScenarioReadinessReport,
-} from '@/features/prototype';
+import { slugSchema } from '@/contracts/dto';
 import { SectionCard, StatusBadge } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { getLecturerCopy } from './copy';
 
-export { isContentSlug as isValidContentSlug } from '@/features/prototype/store';
+type AudioPreviewStatus = 'not_generated' | 'pending' | 'ready' | 'failed';
 
-export const AUDIO_CYCLE: readonly PrototypeAudioPreviewStatus[] = [
+export interface ReadinessIssueView {
+  code: string;
+  path: string;
+  message?: string;
+  blocking?: boolean;
+}
+
+export interface ReadinessReportView {
+  ready: boolean;
+  issues: readonly ReadinessIssueView[];
+}
+
+export function isValidContentSlug(value: string): boolean {
+  return value !== 'create' && slugSchema.safeParse(value).success;
+}
+
+export const AUDIO_CYCLE: readonly AudioPreviewStatus[] = [
   'not_generated',
   'pending',
   'ready',
   'failed',
 ];
-
 export function nextAudioStatus(
-  current: PrototypeAudioPreviewStatus,
-): PrototypeAudioPreviewStatus {
+  current: AudioPreviewStatus,
+): AudioPreviewStatus {
   const idx = AUDIO_CYCLE.indexOf(current);
   return AUDIO_CYCLE[(idx + 1) % AUDIO_CYCLE.length] ?? 'not_generated';
 }
@@ -43,18 +54,7 @@ export function ReadinessPanel({
   locale,
   title,
 }: {
-  report:
-    | PrototypeReadinessReport
-    | PrototypeScenarioReadinessReport
-    | {
-        ready: boolean;
-        issues: Array<{
-          code: string;
-          path: string;
-          message?: string;
-          blocking?: boolean;
-        }>;
-      };
+  report: ReadinessReportView;
   locale: UiLocale;
   title?: string;
 }) {
