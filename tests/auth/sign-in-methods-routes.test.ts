@@ -245,40 +245,46 @@ describe('GET /api/v1/account/sign-in-methods', () => {
 });
 
 describe('explicit Google linking', () => {
-  test('requires password reauthentication and a trusted origin', async () => {
+  test('starts from an authenticated session without a password and enforces a trusted origin', async () => {
     const fixture = await createVerifiedUser('link.reauth');
-    const missing = await postJson(
+    const anonymous = await postJson(
+      '/api/v1/account/sign-in-methods/google/link',
+      linkRoute.POST,
+      '',
+      {},
+    );
+    expect(anonymous.status).toBe(401);
+    const untrusted = await postJson(
+      '/api/v1/account/sign-in-methods/google/link',
+      linkRoute.POST,
+      fixture.cookie,
+      {},
+      'http://evil.example',
+    );
+    expect(untrusted.status).toBe(403);
+    const legacyPassword = await postJson(
+      '/api/v1/account/sign-in-methods/google/link',
+      linkRoute.POST,
+      fixture.cookie,
+      { password },
+    );
+    expect(legacyPassword.status).toBe(422);
+    const accepted = await postJson(
       '/api/v1/account/sign-in-methods/google/link',
       linkRoute.POST,
       fixture.cookie,
       {},
     );
-    expect(missing.status).toBe(403);
-    const wrong = await postJson(
-      '/api/v1/account/sign-in-methods/google/link',
-      linkRoute.POST,
-      fixture.cookie,
-      { password: 'not-the-password' },
-    );
-    expect(wrong.status).toBe(403);
-    const untrusted = await postJson(
-      '/api/v1/account/sign-in-methods/google/link',
-      linkRoute.POST,
-      fixture.cookie,
-      { password },
-      'http://evil.example',
-    );
-    expect(untrusted.status).toBe(403);
+    expect(accepted.status).toBe(200);
     expect(await countGoogleAccounts(fixture.userId)).toBe(0);
   });
-
   test('builds a PKCE authorization URL bound to the authenticated identity', async () => {
     const fixture = await createVerifiedUser('link.start');
     const response = await postJson(
       '/api/v1/account/sign-in-methods/google/link',
       linkRoute.POST,
       fixture.cookie,
-      { password },
+      {},
     );
     expect(response.status).toBe(200);
     // The database state is bound to a signed cookie; dropping it makes the
@@ -314,7 +320,7 @@ describe('explicit Google linking', () => {
       '/api/v1/account/sign-in-methods/google/link',
       linkRoute.POST,
       fixture.cookie,
-      { password },
+      {},
     );
     expect(response.status).toBe(409);
     expect(problemSchema.parse(await response.json()).code).toBe(

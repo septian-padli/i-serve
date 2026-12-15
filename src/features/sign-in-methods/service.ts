@@ -1,6 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
 import {
-  type GoogleLinkRequest,
   type GoogleSignInStart,
   type SetInitialPasswordRequest,
   type SignInMethods,
@@ -336,14 +335,14 @@ export async function getSignInMethods(
 /**
  * Issues a Google authorization URL for account linking.
  *
- * Reauthentication gates the request; state is DB-backed and bound to the
- * current session by Better Auth. The link itself commits on the OAuth
- * callback, so the change notification is sent there, not here.
+ * An authenticated session is the only gate: the OAuth state is DB-backed and
+ * bound to that session by Better Auth, and the callback refuses an identity
+ * owned by another user or a different email. The link itself commits on the
+ * OAuth callback, so the change notification is sent there, not here.
  */
 export async function linkGoogleAccount(
   headers: Headers,
   identity: CurrentIdentity,
-  body: GoogleLinkRequest,
 ): Promise<ServiceResult<GoogleAuthorization>> {
   if (!isGoogleOAuthConfigured()) {
     return { ok: false, failure: providerUnavailable() };
@@ -372,13 +371,6 @@ export async function linkGoogleAccount(
       },
     };
   }
-  const reauthFailure = await requireReauthentication(
-    headers,
-    credentialHasPassword(rows),
-    body.password,
-  );
-  if (reauthFailure !== null) return { ok: false, failure: reauthFailure };
-
   const locale = resolveLocale(identity);
   try {
     const response = await getAuth().api.linkSocialAccount({

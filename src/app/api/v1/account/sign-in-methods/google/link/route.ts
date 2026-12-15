@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * `POST /api/v1/account/sign-in-methods/google/link`: starts an explicit Google
- * link flow. Password confirmation is required for credential holders.
+ * link flow from the authenticated session. No password is requested.
  */
 export async function POST(request: Request): Promise<Response> {
   const originCheck = verifyTrustedOrigin(request);
@@ -31,11 +31,7 @@ export async function POST(request: Request): Promise<Response> {
       issues: zodIssues(parsed.error),
     });
   }
-  const outcome = await linkGoogleAccount(
-    request.headers,
-    authResult.identity,
-    parsed.data,
-  );
+  const outcome = await linkGoogleAccount(request.headers, authResult.identity);
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
   return authorizationResponse(
     request,

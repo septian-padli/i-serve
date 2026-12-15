@@ -233,13 +233,12 @@ paths:
       - identity
       operationId: linkGoogle
       summary: Link a Google identity to the signed-in account
-      description: Explicit-only linking. The returned authorization URL binds state to
-        the current session; implicit linking is disabled and a Google email that
-        matches an existing, not-yet-linked account never auto-links or authenticates
-        (`account_not_linked` at the callback). Requires fresh reauthentication
-        (password for credential holders, session age at most 300 seconds for
-        Google-only accounts) or answers `428 PRECONDITION_REQUIRED`. Sensitive
-        mutation; verifies trusted origin and answers `no-store`.
+      description: Explicit-only linking. An authenticated session is the only gate.
+        The returned authorization URL binds state to the current session, and no
+        password confirmation is requested. Implicit linking is disabled; a Google
+        email that matches an existing, not-yet-linked account never auto-links or
+        authenticates (`account_not_linked` at the callback), and an identity owned
+        by another user fails closed. Verifies trusted origin and answers `no-store`.
       security:
       - sessionCookie: []
       x-access: authenticated
@@ -290,9 +289,6 @@ paths:
         '422':
           $ref: ../responses/problem.yaml
           description: Schema or semantic validation failure
-        '428':
-          $ref: ../responses/problem.yaml
-          description: If-Match required
         '429':
           $ref: ../responses/problem.yaml
           description: Rate limited
@@ -315,8 +311,6 @@ paths:
         - INVALID_TRANSITION
         '422':
         - VALIDATION_FAILED
-        '428':
-        - PRECONDITION_REQUIRED
         '429':
         - RATE_LIMITED
         '500':

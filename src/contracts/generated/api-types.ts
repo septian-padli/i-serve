@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Link a Google identity to the signed-in account
-         * @description Explicit-only linking. The returned authorization URL binds state to the current session; implicit linking is disabled and a Google email that matches an existing, not-yet-linked account never auto-links or authenticates (`account_not_linked` at the callback). Requires fresh reauthentication (password for credential holders, session age at most 300 seconds for Google-only accounts) or answers `428 PRECONDITION_REQUIRED`. Sensitive mutation; verifies trusted origin and answers `no-store`.
+         * @description Explicit-only linking. An authenticated session is the only gate. The returned authorization URL binds state to the current session, and no password confirmation is requested. Implicit linking is disabled; a Google email that matches an existing, not-yet-linked account never auto-links or authenticates (`account_not_linked` at the callback), and an identity owned by another user fails closed. Verifies trusted origin and answers `no-store`.
          */
         post: operations["linkGoogle"];
         delete?: never;
@@ -2193,11 +2193,9 @@ export interface components {
         };
         /**
          * GoogleLinkRequest
-         * @description Password is required when the account already holds a credential password and ignored otherwise. It is never echoed or logged.
+         * @description Empty request body. An authenticated session is the only gate; linking is explicit and the OAuth state is bound to that session.
          */
-        GoogleLinkRequest: {
-            password?: string;
-        };
+        GoogleLinkRequest: Record<string, never>;
         /**
          * GoogleDisconnectRequest
          * @description Password is required when the account holds a credential password. It is never echoed or logged.
@@ -3974,8 +3972,6 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
-            /** @description If-Match required */
-            428: components["responses"]["Problem"];
             /** @description Rate limited */
             429: components["responses"]["Problem"];
             /** @description Internal error */
