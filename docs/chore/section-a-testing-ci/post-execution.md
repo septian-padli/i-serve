@@ -33,6 +33,12 @@
 - First Quality run (`49526357220`) failed at Format check on
   `tests/storage/purge-staging-guard.test.ts` only. Reformatted that file with
   `prettier --write --end-of-line auto`; no source behavior changed.
+- Second Quality run (`49526736468`) passed format, lint, typecheck, contract
+  verification and all pre-existing suites, then failed at Conversation tests:
+  `sessions-api.test.ts` returned 503 on sign-up because CI has no SMTP and the
+  capability guard refuses sign-up before the mailer is invoked. Installed the
+  same offline fake mailer used by `tests/auth/auth.test.ts` in `beforeAll` and
+  restored it in `afterAll`. No production code changed.
 
 ## Remaining gates
 
