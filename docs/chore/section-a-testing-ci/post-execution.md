@@ -1,0 +1,38 @@
+# Section A Testing in CI — Post Execution
+
+## Delivered
+
+- `.github/workflows/quality.yml`: added five steps after the QA integration
+  tests — `bun test src`, `bun test tests/conversation`,
+  `bun test tests/infrastructure`, `bun test tests/realtime`, and
+  `bun test tests/storage`. Existing steps (format, lint, typecheck, contracts,
+  database, banners, auth, integration, build, Playwright) are unchanged.
+- The uncommitted Section A work was carried from `dev` onto
+  `feature/a-section-a-testing-ci` and submitted as a pull request to `dev`.
+- `docs/chore/section-a-testing-ci/implementation-plan.md` and this record.
+
+## Key decisions
+
+- `dev` stays the integration branch; `quality.yml` stays pull-request-gated.
+  No `push` trigger was added, so the same commit is not checked twice.
+- The suites already present in CI were not duplicated. Only locally-only
+  suites were added.
+- No local build or full-suite run was attempted: the recorded local stall was
+  in Next's duplicate build-time type-check, not in types or lint.
+
+## Verification evidence
+
+- `git config user.name` = `Sultan`, `git config user.email` =
+  `work.sultanurulloh08@gmail.com`; matches the `sltnnt08` condition.
+- `git check-ignore -v docs/gemini/section-a-execution-plan.md` confirms the
+  working notes are ignored; `.env*` is ignored.
+- `git status --short --untracked-files=all` before staging showed only the
+  Section A source/docs/test changes plus the workflow and chore records.
+- `bun run typecheck` and `bun run lint` were reported green in the
+  `section-a-execution-plan.md` execution log; not re-run locally in this chore.
+
+## Remaining gates
+
+- The Quality workflow run on the pull request is the authoritative test
+  result; it had not completed when this record was written.
+- Review and merge into `dev` remain with the team.

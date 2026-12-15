@@ -123,6 +123,24 @@ jobs:
           TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}
         run: bun test tests/integration
 
+      # Unit and feature suites that previously only ran on developer machines.
+      # They are part of the same quality gate so CI is the single place that
+      # executes them; no local Postgres or build is required to review a PR.
+      - name: Application unit tests
+        run: bun test src
+
+      - name: Conversation tests
+        run: bun test tests/conversation
+
+      - name: Infrastructure tests
+        run: bun test tests/infrastructure
+
+      - name: Realtime tests
+        run: bun test tests/realtime
+
+      - name: Storage purge guard tests
+        run: bun test tests/storage
+
       - name: Production build under Bun
         run: bun run build
 
