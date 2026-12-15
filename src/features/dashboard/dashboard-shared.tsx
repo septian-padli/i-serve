@@ -222,7 +222,7 @@ export function ActivityStatsGrid({
       {items.map((item) => {
         const { activityType, statistics } = item;
         const aggregate = statistics.aggregate;
-        const primarySeries = aggregate?.scoreSeries[0] ?? null;
+        const scoreSeries = aggregate?.scoreSeries ?? [];
         const tone =
           activityType === 'conversation'
             ? 'conversation'
@@ -278,30 +278,41 @@ export function ActivityStatsGrid({
                       </dd>
                     </div>
                   </dl>
-                  {primarySeries ? (
-                    <div
-                      className={cn(
-                        cardVariants({ variant: 'subtle' }),
-                        'bg-card',
-                        'px-3 py-2.5 text-xs',
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-muted-foreground">
-                          {copy.averageSampleLabel}
-                        </span>
-                        <span className="text-sm font-bold tabular-nums text-foreground">
-                          {primarySeries.averageScore ?? copy.noScoreRecorded}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-muted-foreground">
-                        {copy.scoreScaleLabel}:{' '}
-                        {primarySeries.scoreScale.minimum}
-                        {locale === 'id' ? ' s.d. ' : ' to '}
-                        {primarySeries.scoreScale.maximum} (
-                        {copy.eligibleCountLabel}: {primarySeries.eligibleCount}
-                        )
-                      </p>
+                  {scoreSeries.length > 0 ? (
+                    <div className="space-y-2">
+                      {scoreSeries.map((series) => (
+                        <div
+                          key={`${series.activityType}|${series.comparisonKey}|${series.synthetic === true ? 'synthetic' : 'real'}`}
+                          className={cn(
+                            cardVariants({ variant: 'subtle' }),
+                            'bg-card',
+                            'space-y-1 px-3 py-2.5 text-xs',
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-muted-foreground">
+                              {copy.averageSampleLabel}
+                            </span>
+                            <span className="text-sm font-bold tabular-nums text-foreground">
+                              {series.averageScore ?? copy.noScoreRecorded}
+                            </span>
+                          </div>
+                          {series.synthetic === true ? (
+                            <Badge variant="neutral" size="sm">
+                              {copy.syntheticSeriesLabel}
+                            </Badge>
+                          ) : null}
+                          <p className="break-words text-muted-foreground">
+                            {series.comparisonKey}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {copy.scoreScaleLabel}: {series.scoreScale.minimum}
+                            {locale === 'id' ? ' s.d. ' : ' to '}
+                            {series.scoreScale.maximum} (
+                            {copy.eligibleCountLabel}: {series.eligibleCount})
+                          </p>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <p

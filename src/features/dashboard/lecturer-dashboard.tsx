@@ -26,14 +26,13 @@ import {
   SessionOutcomeDisplay,
   formatUtcTimestamp,
 } from './dashboard-shared';
-import { createSyntheticLecturerDashboardFixture } from './synthetic-fixtures';
 import {
   toUiIdentity,
   type DashboardIdentity,
   type DashboardState,
   type LecturerDashboardData,
-  type SyntheticLecturerStudentStat,
-  type SyntheticLecturerUnitStat,
+  type LecturerStudentStat,
+  type LecturerUnitStat,
 } from './types';
 
 export interface LecturerDashboardProps {
@@ -117,35 +116,45 @@ export function LecturerDashboard({
           ? 'empty'
           : state;
 
-  const resolvedData =
-    effectiveState === 'ready'
-      ? (data ?? createSyntheticLecturerDashboardFixture())
-      : null;
+  const resolvedData = effectiveState === 'ready' ? (data ?? null) : null;
 
   const canManageLearning = availableSet.has('/admin/learning');
   const canManageUsers = availableSet.has('/admin/users');
   const canViewResults = availableSet.has('/admin/results');
 
   const overallMetricGroups = React.useMemo(() => {
-    const aggregate = resolvedData?.overallStatistics.aggregate;
-    if (!aggregate) return [];
-    const total = Number(aggregate.sourceSessionCount);
-    const scored = Number(aggregate.scoredSessionCount);
+    const summary = resolvedData?.summary;
+    if (!summary) return [];
+    const total = summary.totalSessions;
+    const scored = summary.scoredSessionCount;
     const pending =
-      Number(aggregate.statusCounts.assessment.pending ?? '0') +
-      Number(aggregate.statusCounts.assessment.processing ?? '0');
-    const withheld = Number(aggregate.statusCounts.assessment.withheld ?? '0');
+      Number(summary.statusCounts.assessment.pending ?? '0') +
+      Number(summary.statusCounts.assessment.processing ?? '0');
+    const withheld = Number(summary.statusCounts.assessment.withheld ?? '0');
     const failedOrCancelled =
-      Number(aggregate.statusCounts.interaction.failed ?? '0') +
-      Number(aggregate.statusCounts.interaction.cancelled ?? '0');
+      Number(summary.statusCounts.interaction.failed ?? '0') +
+      Number(summary.statusCounts.interaction.cancelled ?? '0');
     return [
       {
         id: 'volume',
         metrics: [
           {
+            label: copy.lecturer.participatingStudentsLabel,
+            value: summary.participantCount,
+          },
+          {
             label: copy.common.totalSessionsLabel,
             value: total,
           },
+          {
+            label: copy.lecturer.completedInteractionsLabel,
+            value: summary.completedInteractionCount,
+          },
+        ],
+      },
+      {
+        id: 'assessment',
+        metrics: [
           {
             label: copy.common.scoredSessionsLabel,
             value: scored,
@@ -154,15 +163,15 @@ export function LecturerDashboard({
             label: copy.common.nonScoredSessionsLabel,
             value: Math.max(0, total - scored),
           },
+          {
+            label: copy.common.pendingSessionsLabel,
+            value: pending,
+          },
         ],
       },
       {
         id: 'outcomes',
         metrics: [
-          {
-            label: copy.common.pendingSessionsLabel,
-            value: pending,
-          },
           {
             label: copy.common.withheldSessionsLabel,
             value: withheld,
@@ -174,11 +183,9 @@ export function LecturerDashboard({
         ],
       },
     ];
-  }, [copy.common, resolvedData]);
+  }, [copy.common, copy.lecturer, resolvedData]);
 
-  const studentColumns = React.useMemo<
-    DataTableColumn<SyntheticLecturerStudentStat>[]
-  >(
+  const studentColumns = React.useMemo<DataTableColumn<LecturerStudentStat>[]>(
     () => [
       {
         id: 'participant',
@@ -190,6 +197,12 @@ export function LecturerDashboard({
             <p className="text-xs text-muted-foreground">{row.studentSlug}</p>
           </div>
         ),
+      },
+      {
+        id: 'sessions',
+        header: copy.lecturer.columns.sessions,
+        align: 'right',
+        cell: (row) => row.sessionCount,
       },
       {
         id: 'conversation',
@@ -232,7 +245,7 @@ export function LecturerDashboard({
               id: 'action',
               header: copy.lecturer.columns.action,
               align: 'right' as const,
-              cell: (row: SyntheticLecturerStudentStat) => (
+              cell: (row: LecturerStudentStat) => (
                 <div className="flex justify-end">
                   <RowActionLink
                     href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
@@ -247,9 +260,7 @@ export function LecturerDashboard({
     [canManageUsers, copy.lecturer, locale],
   );
 
-  const unitColumns = React.useMemo<
-    DataTableColumn<SyntheticLecturerUnitStat>[]
-  >(
+  const unitColumns = React.useMemo<DataTableColumn<LecturerUnitStat>[]>(
     () => [
       {
         id: 'unit',
@@ -259,7 +270,8 @@ export function LecturerDashboard({
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">{row.unitTitle}</p>
             <p className="text-xs text-muted-foreground">
-              {copy.lecturer.columns.scenarios}: {row.scenarioCount}
+              {copy.lecturer.columns.scenarios}:{' '}
+              {row.scenarioCount ?? copy.common.unavailableLabel}
             </p>
           </div>
         ),
@@ -270,6 +282,12 @@ export function LecturerDashboard({
         cell: (row) => (
           <StatusBadge status={row.publicationStatus} locale={locale} />
         ),
+      },
+      {
+        id: 'sessions',
+        header: copy.lecturer.columns.sessions,
+        align: 'right',
+        cell: (row) => row.sessionCount,
       },
       {
         id: 'conversation',
@@ -295,7 +313,7 @@ export function LecturerDashboard({
               id: 'action',
               header: copy.lecturer.columns.action,
               align: 'right' as const,
-              cell: (row: SyntheticLecturerUnitStat) => (
+              cell: (row: LecturerUnitStat) => (
                 <div className="flex justify-end">
                   <RowActionLink
                     href={localeHref(row.href, locale)}
@@ -308,7 +326,7 @@ export function LecturerDashboard({
           ]
         : []),
     ],
-    [canManageLearning, copy.lecturer, locale],
+    [canManageLearning, copy.common.unavailableLabel, copy.lecturer, locale],
   );
 
   return (
@@ -366,6 +384,23 @@ export function LecturerDashboard({
                   </dl>
                 ))}
               </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(resolvedData.summary.statusCounts.assessment)
+                  .filter(([, count]) => count !== undefined)
+                  .map(([status, count]) => (
+                    <Badge key={status} variant="neutral">
+                      {copy.common.assessmentStatusLabels[
+                        status as keyof typeof copy.common.assessmentStatusLabels
+                      ] ?? status}
+                      {': '}
+                      {count}
+                    </Badge>
+                  ))}
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.lecturer.calculatedAtLabel}:{' '}
+                {formatUtcTimestamp(resolvedData.calculatedAt, locale)}
+              </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.common.noCombinedScoreNote}
               </p>
@@ -380,7 +415,7 @@ export function LecturerDashboard({
               {resolvedData.activityStatistics.activities.map((item) => {
                 const { activityType, statistics } = item;
                 const aggregate = statistics.aggregate;
-                const primarySeries = aggregate?.scoreSeries[0] ?? null;
+                const scoreSeries = aggregate?.scoreSeries ?? [];
                 return (
                   <div key={activityType} className="min-w-0 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -407,31 +442,58 @@ export function LecturerDashboard({
                             {aggregate.scoredSessionCount}
                           </dd>
                         </div>
-                        <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-muted-foreground">
-                            {copy.common.averageSampleLabel}
-                          </dt>
-                          <dd className="font-semibold text-foreground tabular-nums">
-                            {primarySeries?.averageScore ??
-                              copy.common.noScoreRecorded}
-                          </dd>
-                        </div>
                       </dl>
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         {copy.common.noScoreRecorded}
                       </p>
                     )}
-                    {primarySeries ? (
+                    {scoreSeries.length > 0 ? (
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {copy.lecturer.scoreDefinitionsLabel}
+                        </p>
+                        {scoreSeries.map((series) => (
+                          <div
+                            key={`${series.activityType}|${series.comparisonKey}|${series.synthetic === true ? 'synthetic' : 'real'}`}
+                            className={cn(
+                              cardVariants({ variant: 'subtle' }),
+                              'space-y-1 bg-card px-3 py-2.5 text-xs',
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-muted-foreground">
+                                {copy.common.averageSampleLabel}
+                              </span>
+                              <span className="text-sm font-bold tabular-nums text-foreground">
+                                {series.averageScore ??
+                                  copy.common.noScoreRecorded}
+                              </span>
+                            </div>
+                            {series.synthetic === true ? (
+                              <Badge variant="neutral" size="sm">
+                                {copy.lecturer.syntheticSeriesLabel}
+                              </Badge>
+                            ) : null}
+                            <p className="break-words text-muted-foreground">
+                              {series.comparisonKey}
+                            </p>
+                            <p className="leading-relaxed text-muted-foreground">
+                              {copy.common.scoreScaleLabel}:{' '}
+                              {series.scoreScale.minimum}
+                              {locale === 'id' ? ' s.d. ' : ' to '}
+                              {series.scoreScale.maximum} (
+                              {copy.common.eligibleCountLabel}:{' '}
+                              {series.eligibleCount})
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        {copy.common.scoreScaleLabel}:{' '}
-                        {primarySeries.scoreScale.minimum}
-                        {locale === 'id' ? ' s.d. ' : ' to '}
-                        {primarySeries.scoreScale.maximum} (
-                        {copy.common.eligibleCountLabel}:{' '}
-                        {primarySeries.eligibleCount})
+                        {copy.lecturer.noComparableScoresLabel}
                       </p>
-                    ) : null}
+                    )}
                   </div>
                 );
               })}

@@ -22,6 +22,7 @@ export interface LecturerCopy {
     academicOpenBody: string;
     unresolvedValue: string;
     notSet: string;
+    unavailableLabel: string;
     saveDraft: string;
     createDraft: string;
     cancel: string;
@@ -460,9 +461,33 @@ export interface LecturerCopy {
     searchPlaceholder: string;
     studentFilterLabel: string;
     unitFilterLabel: string;
+    scenarioFilterLabel: string;
     activityFilterLabel: string;
+    interactionFilterLabel: string;
+    assessmentFilterLabel: string;
+    dateFromLabel: string;
+    dateToLabel: string;
+    dateRangeNote: string;
     periodFilterLabel: string;
     allOption: string;
+    interactionStatuses: Record<
+      | 'created'
+      | 'active'
+      | 'interrupted'
+      | 'finished'
+      | 'failed'
+      | 'cancelled',
+      string
+    >;
+    assessmentStatuses: Record<
+      | 'pending'
+      | 'processing'
+      | 'completed'
+      | 'withheld'
+      | 'failed'
+      | 'not_applicable',
+      string
+    >;
     periods: {
       all: string;
       last_24h: string;
@@ -471,6 +496,10 @@ export interface LecturerCopy {
     };
     statsTitle: string;
     statsDescription: string;
+    matchingResultsLabel: string;
+    allTimeScoredLabel: (activity: string) => string;
+    loadingLabel: string;
+    resetFiltersLabel: string;
     csvExportTitle: string;
     csvExportDescription: string;
     csvExportButton: string;
@@ -514,6 +543,13 @@ export interface LecturerCopy {
     questionsTitle: string;
     questionTextHidden: string;
     vocabTitle: string;
+    speechEvidenceTitle: string;
+    speechStatusLabels: Record<string, string>;
+    accuracyLabel: string;
+    fluencyLabel: string;
+    completenessLabel: string;
+    prosodyLabel: string;
+    pronunciationLabel: string;
     statusPreviewTitle: string;
     statusPreviewDescription: string;
     previewWithheldAction: string;
@@ -590,6 +626,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Fields without an approved value stay empty. No default weights, thresholds, or retry limits are applied.',
       unresolvedValue: 'Not set',
       notSet: 'Not set',
+      unavailableLabel: 'Unavailable',
       saveDraft: 'Save draft',
       createDraft: 'Create draft',
       cancel: 'Cancel',
@@ -1138,9 +1175,32 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       searchPlaceholder: 'Student, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
+      scenarioFilterLabel: 'Scenario',
       activityFilterLabel: 'Activity',
+      interactionFilterLabel: 'Interaction status',
+      assessmentFilterLabel: 'Assessment status',
+      dateFromLabel: 'From date (UTC)',
+      dateToLabel: 'To date (UTC, inclusive)',
+      dateRangeNote:
+        'Calendar dates convert to UTC boundaries; the start is inclusive and the end date includes the full UTC day.',
       periodFilterLabel: 'Period',
       allOption: 'All',
+      interactionStatuses: {
+        created: 'Created',
+        active: 'Active',
+        interrupted: 'Interrupted',
+        finished: 'Finished',
+        failed: 'Failed',
+        cancelled: 'Cancelled',
+      },
+      assessmentStatuses: {
+        pending: 'Pending',
+        processing: 'Processing',
+        completed: 'Completed',
+        withheld: 'Withheld (NE)',
+        failed: 'Failed',
+        not_applicable: 'Not scored',
+      },
       periods: {
         all: 'All periods',
         last_24h: 'Last 24 hours',
@@ -1150,6 +1210,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statsTitle: 'Filtered summary',
       statsDescription:
         'Counts reflect matching sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
+      matchingResultsLabel: 'Matching results',
+      allTimeScoredLabel: (activity) => `All-time ${activity} scored`,
+      loadingLabel: 'Loading results...',
+      resetFiltersLabel: 'Reset filters',
       csvExportTitle: 'Research CSV export',
       csvExportDescription:
         'Export the filtered results with the current column definitions.',
@@ -1195,6 +1259,17 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       questionsTitle: 'Activity question evidence',
       questionTextHidden: 'Question text is not displayed for this attempt',
       vocabTitle: 'Vocab Focus reference items',
+      speechEvidenceTitle: 'Authorized speech evidence',
+      speechStatusLabels: {
+        valid: 'Valid',
+        insufficient: 'Insufficient',
+        technical_failed: 'Technical failure',
+      },
+      accuracyLabel: 'Accuracy',
+      fluencyLabel: 'Fluency',
+      completenessLabel: 'Completeness',
+      prosodyLabel: 'Prosody',
+      pronunciationLabel: 'Pronunciation',
       statusPreviewTitle: 'Assessment status',
       statusPreviewDescription:
         'Update the assessment status for this session.',
@@ -1281,6 +1356,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Kolom tanpa nilai yang disetujui dibiarkan kosong. Tidak ada bobot, ambang batas, atau batas ulang bawaan yang diterapkan.',
       unresolvedValue: 'Belum diisi',
       notSet: 'Belum diisi',
+      unavailableLabel: 'Tidak tersedia',
       saveDraft: 'Simpan draf',
       createDraft: 'Buat draf',
       cancel: 'Batal',
@@ -1829,9 +1905,32 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       searchPlaceholder: 'Nama, unit, skenario',
       studentFilterLabel: 'Mahasiswa',
       unitFilterLabel: 'Unit',
+      scenarioFilterLabel: 'Skenario',
       activityFilterLabel: 'Aktivitas',
+      interactionFilterLabel: 'Status interaksi',
+      assessmentFilterLabel: 'Status penilaian',
+      dateFromLabel: 'Dari tanggal (UTC)',
+      dateToLabel: 'Sampai tanggal (UTC, inklusif)',
+      dateRangeNote:
+        'Tanggal kalender dikonversi ke batas UTC; awal inklusif dan tanggal akhir mencakup satu hari UTC penuh.',
       periodFilterLabel: 'Periode',
       allOption: 'Semua',
+      interactionStatuses: {
+        created: 'Dibuat',
+        active: 'Aktif',
+        interrupted: 'Terputus',
+        finished: 'Selesai',
+        failed: 'Gagal',
+        cancelled: 'Dibatalkan',
+      },
+      assessmentStatuses: {
+        pending: 'Menunggu',
+        processing: 'Diproses',
+        completed: 'Selesai',
+        withheld: 'Ditahan (NE)',
+        failed: 'Gagal',
+        not_applicable: 'Tidak dinilai',
+      },
       periods: {
         all: 'Semua periode',
         last_24h: '24 jam terakhir',
@@ -1841,6 +1940,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statsTitle: 'Ringkasan tersaring',
       statsDescription:
         'Angka hanya menghitung sesi yang cocok. Status gagal, dibatalkan, menunggu, dan ditahan selalu terpisah dari skor nol.',
+      matchingResultsLabel: 'Hasil yang cocok',
+      allTimeScoredLabel: (activity) => `${activity} berskor sepanjang waktu`,
+      loadingLabel: 'Memuat hasil...',
+      resetFiltersLabel: 'Atur ulang filter',
       csvExportTitle: 'Ekspor CSV riset',
       csvExportDescription:
         'Ekspor hasil tersaring dengan definisi kolom saat ini.',
@@ -1886,6 +1989,17 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       questionsTitle: 'Bukti soal AI Activity',
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
       vocabTitle: 'Item referensi Vocab Focus',
+      speechEvidenceTitle: 'Bukti ucapan yang diizinkan',
+      speechStatusLabels: {
+        valid: 'Valid',
+        insufficient: 'Tidak memadai',
+        technical_failed: 'Kendala teknis',
+      },
+      accuracyLabel: 'Akurasi',
+      fluencyLabel: 'Kelancaran',
+      completenessLabel: 'Kelengkapan',
+      prosodyLabel: 'Prosodi',
+      pronunciationLabel: 'Pelafalan',
       statusPreviewTitle: 'Status penilaian',
       statusPreviewDescription: 'Perbarui status penilaian untuk sesi ini.',
       previewWithheldAction: 'Atur Ditahan (NE)',

@@ -49,6 +49,10 @@
           "type": "null"
         }
       ]
+    },
+    "synthetic": {
+      "type": "boolean",
+      "description": "True when every eligible score in this series came from explicitly synthetic fixtures; never combined with non-synthetic series."
     }
   },
   "required": [

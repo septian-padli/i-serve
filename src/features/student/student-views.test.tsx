@@ -15,8 +15,10 @@ import {
   PROTOTYPE_SLUGS,
   toHistoryPage,
   toResultDetail,
+  toSessionSummary,
   toUnitPublic,
 } from '@/features/prototype';
+import { buildStudentDashboardData } from './student-data';
 import type { ScenarioPublic } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
@@ -178,8 +180,31 @@ describe('student helpers and slug boundaries', () => {
 describe('student routes SSR rendering and boundaries', () => {
   test('renders S01-S09 valid and invalid slug views in EN and ID', () => {
     for (const locale of ['en', 'id'] as const) {
+      const dashboardUnits = PROTOTYPE_FIXTURES.units
+        .filter((u) => u.status === 'published')
+        .map((u) => toUnitPublic(u, PROTOTYPE_FIXTURES.scenarios));
+      const dashboardSessions = PROTOTYPE_FIXTURES.sessions
+        .filter(
+          (session) => session.ownerSlug === PROTOTYPE_SLUGS.users.student,
+        )
+        .map(toSessionSummary);
+      const dashboardData = buildStudentDashboardData({
+        locale,
+        units: dashboardUnits,
+        sessions: dashboardSessions,
+        activityStatistics: [],
+        states: {
+          learning: 'ready',
+          history: 'ready',
+          statistics: 'ready',
+        },
+      });
       const home = renderWithStudentShell(
-        <StudentDashboard profile={SYNTHETIC_PROFILE} locale={locale} />,
+        <StudentDashboard
+          profile={SYNTHETIC_PROFILE}
+          locale={locale}
+          data={dashboardData}
+        />,
         locale,
       );
       expect(home).toContain('Student Test');

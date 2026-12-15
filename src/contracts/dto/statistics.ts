@@ -50,6 +50,7 @@ export const scoreSeriesSchema = z.strictObject({
   }),
   eligibleCount: unsignedIntStringSchema,
   averageScore: decimalStringSchema.nullable().optional(),
+  synthetic: z.boolean().optional(),
 });
 
 /** Canonical source: urn:iserve:contract:1:Aggregate (docs/contracts/schemas/statistics/Aggregate.schema.json). */

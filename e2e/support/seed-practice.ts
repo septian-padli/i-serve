@@ -55,13 +55,17 @@ async function ensureSyntheticRubric(
 
   const [rubric] = await db`
     INSERT INTO app.rubric_versions
-      (activity_type, rubric_key, version_no, label, source_reference, sealed_at)
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key, sealed_at)
     VALUES (
       ${activityType},
       ${rubricKey},
       1,
       ${`[SYNTHETIC] E2E ${activityType} rubric`},
       'synthetic-e2e-default',
+      ${activityType === 'vocab_focus' ? null : '0'},
+      ${activityType === 'vocab_focus' ? null : '100'},
+      ${activityType === 'vocab_focus' ? null : 'cefr-weighted-v1'},
       now()
     )
     RETURNING id

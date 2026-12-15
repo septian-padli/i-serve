@@ -18,8 +18,14 @@ export interface LecturerDashboardCopy {
     settingsAction: string;
     overallTitle: string;
     overallDescription: string;
+    calculatedAtLabel: string;
+    participatingStudentsLabel: string;
+    completedInteractionsLabel: string;
     activityStatsTitle: string;
     activityStatsDescription: string;
+    scoreDefinitionsLabel: string;
+    syntheticSeriesLabel: string;
+    noComparableScoresLabel: string;
     unitStatsTitle: string;
     unitStatsDescription: string;
     manageUnitAction: string;
@@ -34,6 +40,7 @@ export interface LecturerDashboardCopy {
       unit: string;
       status: string;
       scenarios: string;
+      sessions: string;
       conversation: string;
       activity: string;
       vocabFocus: string;
@@ -64,10 +71,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Account settings',
     overallTitle: 'Pilot session volume',
     overallDescription:
-      'Session counts and outcome states across pilot records, keeping non-scored attempts distinct from zero.',
+      'Session counts and outcome states across persisted records, keeping non-scored attempts distinct from zero.',
+    calculatedAtLabel: 'Calculated at',
+    participatingStudentsLabel: 'Participating students',
+    completedInteractionsLabel: 'Completed interactions',
     activityStatsTitle: 'Independent activity statistics',
     activityStatsDescription:
       'Each speaking activity reports its own eligible records without a combined academic score.',
+    scoreDefinitionsLabel: 'Comparable score definitions',
+    syntheticSeriesLabel: 'Synthetic series',
+    noComparableScoresLabel: 'No comparable score definitions available',
     unitStatsTitle: 'Learning units and readiness',
     unitStatsDescription:
       'Current Beyond the Menu units, publication states, and recorded session counts.',
@@ -85,6 +98,7 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Scenarios',
+      sessions: 'Sessions',
       conversation: 'Conversation',
       activity: 'AI Activity',
       vocabFocus: 'Vocab Focus',
@@ -114,10 +128,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Pengaturan akun',
     overallTitle: 'Volume sesi pilot',
     overallDescription:
-      'Jumlah sesi dan status hasil pada data pilot; sesi tanpa skor tetap dibedakan dari skor nol.',
+      'Jumlah sesi dan status hasil pada data tersimpan; sesi tanpa skor tetap dibedakan dari skor nol.',
+    calculatedAtLabel: 'Dihitung pada',
+    participatingStudentsLabel: 'Mahasiswa berpartisipasi',
+    completedInteractionsLabel: 'Interaksi selesai',
     activityStatsTitle: 'Statistik per aktivitas (independen)',
     activityStatsDescription:
       'Setiap aktivitas berbicara menampilkan catatan yang memenuhi syarat tanpa skor gabungan.',
+    scoreDefinitionsLabel: 'Definisi skor yang sebanding',
+    syntheticSeriesLabel: 'Seri sintetis',
+    noComparableScoresLabel: 'Belum ada definisi skor yang sebanding',
     unitStatsTitle: 'Unit pembelajaran dan kesiapan',
     unitStatsDescription:
       'Unit Beyond the Menu, status terbit, dan jumlah sesi yang tercatat.',
@@ -135,6 +155,7 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Skenario',
+      sessions: 'Sesi',
       conversation: 'Conversation',
       activity: 'AI Activity',
       vocabFocus: 'Vocab Focus',

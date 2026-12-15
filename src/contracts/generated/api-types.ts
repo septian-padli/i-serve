@@ -2961,6 +2961,8 @@ export interface components {
             };
             eligibleCount: string;
             averageScore?: string | null;
+            /** @description True when every eligible score in this series came from explicitly synthetic fixtures; never combined with non-synthetic series. */
+            synthetic?: boolean;
         };
         /** StatusCounts */
         StatusCounts: {
