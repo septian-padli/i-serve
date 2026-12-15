@@ -54,6 +54,10 @@
   `NODE_ENV=production`, so A01 refused its default mock AI capabilities.
   Added the explicit `AI_ALLOW_SYNTHETIC_IN_PRODUCTION=true` opt-in to the E2E
   server environment only; synthetic fixtures remain the only E2E input.
+- Sixth Quality run (`49529806371`) ran 108 E2E tests; 107 passed and one failed
+  on a stale copy assertion. Section A renamed the user-facing Vocab Focus copy
+  to Language Boost, but `student-journeys.spec.ts` still expected the old
+  policy message. Updated the E2E assertion (and its test title) to the new copy.
 
 ## Remaining gates
 

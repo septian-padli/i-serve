@@ -147,7 +147,7 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
   });
 
-  test('Vocab Focus exposes the honest academic-policy block without inventing a score', async ({
+  test('Language Boost exposes the honest academic-policy block without inventing a score', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -161,7 +161,7 @@ test.describe('Student practice journeys', () => {
       .click();
     await expect(
       page.getByText(
-        'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+        'Language Boost requires configured minimumScore and maxAcademicAttempts before assessment',
         { exact: true },
       ),
     ).toBeVisible();
