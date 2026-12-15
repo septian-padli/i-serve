@@ -163,18 +163,22 @@ export function ResultMonitoring() {
       {
         label:
           locale === 'id'
-            ? 'AI Conversation (dinilai)'
-            : 'AI Conversation (scored)',
+            ? 'Meet the Guest (dinilai)'
+            : 'Meet the Guest (scored)',
         value: conv ? Number(conv.scoredSessionCount) : 0,
       },
       {
         label:
-          locale === 'id' ? 'AI Activity (dinilai)' : 'AI Activity (scored)',
+          locale === 'id'
+            ? 'Catch the Point (dinilai)'
+            : 'Catch the Point (scored)',
         value: act ? Number(act.scoredSessionCount) : 0,
       },
       {
         label:
-          locale === 'id' ? 'Vocab Focus (dinilai)' : 'Vocab Focus (scored)',
+          locale === 'id'
+            ? 'Language Boost (dinilai)'
+            : 'Language Boost (scored)',
         value: voc ? Number(voc.scoredSessionCount) : 0,
       },
     ];
@@ -425,9 +429,9 @@ export function ResultMonitoring() {
             value: activityFilter,
             options: [
               { value: 'all', label: copy.results.allOption },
-              { value: 'conversation', label: 'AI Conversation' },
-              { value: 'activity', label: 'AI Activity' },
-              { value: 'vocab_focus', label: 'Vocab Focus' },
+              { value: 'conversation', label: 'Meet the Guest' },
+              { value: 'activity', label: 'Catch the Point' },
+              { value: 'vocab_focus', label: 'Language Boost' },
             ],
             onChange: (value) => {
               setActivityFilter(value as 'all' | ActivityType);

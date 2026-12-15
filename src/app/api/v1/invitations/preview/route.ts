@@ -9,18 +9,31 @@ import {
   zodIssues,
 } from '@/features/learning-content/http';
 import { getAuthDb } from '@/infrastructure/auth/database';
+import { problemResponse } from '@/infrastructure/auth/problem';
+import { allowRequest } from '@/infrastructure/auth/request-limit';
 
 export const dynamic = 'force-dynamic';
+
+const PREVIEW_LIMIT = { max: 30, windowMs: 60_000 };
 
 /**
  * Public-safe invitation check without consumption (`previewInvitation`).
  *
  * A valid token only issues the HttpOnly continuation cookie; the invitation
- * itself is not consumed, so link prefetchers cannot burn it.
+ * itself is not consumed, so link prefetchers cannot burn it. The per-address
+ * bucket bounds token guessing without revealing whether a token exists.
  */
 export async function POST(request: Request): Promise<Response> {
   const originCheck = verifyTrustedOrigin(request);
   if (!originCheck.ok) return originCheck.response;
+  if (!allowRequest(request, 'invitation-preview', PREVIEW_LIMIT)) {
+    return problemResponse(
+      request,
+      429,
+      'RATE_LIMITED',
+      'Too many invitation checks; retry shortly',
+    );
+  }
 
   const bodyResult = await readJsonObjectBody(request);
   if (!bodyResult.ok) return bodyResult.response;

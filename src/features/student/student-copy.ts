@@ -391,11 +391,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundAction: 'Return to learning catalog',
       academicOpenShort: 'Not available',
       noCombinedScore:
-        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        'Meet the Guest, Catch the Point, and Language Boost remain independent. No combined score is computed.',
       activityNames: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       interactionStatuses: {
         created: 'Created',
@@ -431,7 +431,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         activity_unavailable:
           'This activity is not enabled for the selected scenario.',
         insufficient_questions:
-          'This AI Activity does not have five eligible bank questions.',
+          'Catch the Point does not have five eligible bank questions.',
         session_not_found: 'The requested practice session was not found.',
         result_not_found: 'No assessment record exists for this session.',
         unit_not_found: 'The requested learning unit was not found.',
@@ -521,9 +521,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         vocab_focus: 'Practice key hospitality phrases and pronunciation.',
       },
       startActivity: {
-        conversation: 'Open AI Conversation',
-        activity: 'Open AI Activity',
-        vocab_focus: 'Open Vocab Focus',
+        conversation: 'Open Meet the Guest',
+        activity: 'Open Catch the Point',
+        vocab_focus: 'Open Language Boost',
       },
       unavailableDefault:
         'This activity is not configured or is currently disabled.',
@@ -535,7 +535,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       unavailableActivity:
         'This activity is disabled or has no configured content for this scenario.',
       insufficientQuestions:
-        'AI Activity requires exactly five distinct eligible questions. No replacement questions are generated.',
+        'Catch the Point requires exactly five distinct eligible questions. No replacement questions are generated.',
       returnToUnit: 'Return to unit',
       returnToCatalog: 'Browse learning catalog',
       simulationNoticeTitle: 'Practice session',
@@ -554,7 +554,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       stateErrorTitle: 'Unable to update session state',
     },
     conversation: {
-      title: 'AI Conversation',
+      title: 'Meet the Guest',
       contextTitle: 'Scenario brief and open rules',
       contextSummaryLabel: 'Scenario context',
       studentRoleLabel: 'Your role',
@@ -605,7 +605,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'This attempt was cancelled before completion. It appears in your history with Not scored status.',
     },
     activity: {
-      title: 'AI Activity',
+      title: 'Catch the Point',
       progressLabel: (answered) => `${answered} / 5 answered`,
       policyNoticeTitle: 'Session guidelines',
       policyNoticeBody:
@@ -627,7 +627,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       nextSlot: 'Next question',
       finishAllAction: 'Submit all 5 answers',
       finishEarlyAction: 'End session early',
-      finishEarlyConfirmTitle: 'End AI Activity before all 5 answers?',
+      finishEarlyConfirmTitle: 'End Catch the Point before all 5 answers?',
       finishEarlyConfirmDescription: (answered) =>
         `You have recorded ${answered} of 5 answers. Ending now records an early manual finish instead of a complete 5-question submission.`,
       finishEarlyConfirmAction: 'End session early',
@@ -641,12 +641,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Activity cancelled by student. No responses are evaluated.',
     },
     vocab: {
-      title: 'Vocab Focus',
+      title: 'Language Boost',
       progressLabel: (completed, total) => `${completed} / ${total} items`,
       policyNoticeTitle: 'Session guidelines',
       policyNoticeBody:
         'Read each reference item clearly and follow the prompt to continue.',
-      startAction: 'Start Vocab Focus',
+      startAction: 'Start Language Boost',
       itemHeading: (position, total) => `Item ${position} of ${total}`,
       textKindLabels: {
         word: 'Word',
@@ -663,16 +663,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passMarkerBody: 'Your reading has been recorded for this item.',
       nextItemAction: 'Next item',
       previousItemAction: 'Previous item',
-      finishAction: 'Finish Vocab Focus',
-      completedTitle: 'Vocab Focus finished',
+      finishAction: 'Finish Language Boost',
+      completedTitle: 'Language Boost finished',
       completedBody:
         'Your session has been saved. The assessment will appear once scoring is complete.',
-      cancelledBody: 'Vocab Focus cancelled by student. No score is recorded.',
+      cancelledBody:
+        'Language Boost cancelled by student. No score is recorded.',
     },
     history: {
       title: 'Learning History',
       description:
-        'Review your practice attempts across AI Conversation, AI Activity, and Vocab Focus.',
+        'Review your practice attempts across Meet the Guest, Catch the Point, and Language Boost.',
       summaryTitle: 'Session summary',
       summaryDescription: 'Each activity type is counted separately.',
       searchLabel: 'Search sessions',
@@ -760,11 +761,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       dimensionsTitle: 'Rubric criterion breakdown',
       dimensionsEmpty:
         'No criterion-level breakdown is available for this attempt.',
-      questionsTitle: 'AI Activity question slots',
+      questionsTitle: 'Catch the Point question slots',
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
       submissionAccepted: 'Accepted response',
-      vocabTitle: 'Vocab Focus reference items',
+      vocabTitle: 'Language Boost reference items',
       vocabStatusLabels: {
         pending: 'Pending',
         in_progress: 'In progress',
@@ -872,11 +873,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       notFoundAction: 'Kembali ke katalog pembelajaran',
       academicOpenShort: 'Belum tersedia',
       noCombinedScore:
-        'AI Conversation, AI Activity, dan Vocab Focus dinilai terpisah. Tidak ada skor gabungan.',
+        'Meet the Guest, Catch the Point, dan Language Boost dinilai terpisah. Tidak ada skor gabungan.',
       activityNames: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       interactionStatuses: {
         created: 'Dibuat',
@@ -912,7 +913,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         activity_unavailable:
           'Aktivitas ini tidak diaktifkan pada skenario yang dipilih.',
         insufficient_questions:
-          'AI Activity belum memiliki lima soal bank yang memenuhi syarat.',
+          'Catch the Point belum memiliki lima soal bank yang memenuhi syarat.',
         session_not_found: 'Sesi latihan yang diminta tidak ditemukan.',
         result_not_found: 'Belum ada catatan penilaian untuk sesi ini.',
         unit_not_found: 'Unit pembelajaran yang diminta tidak ditemukan.',
@@ -1002,9 +1003,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         vocab_focus: 'Latih kosakata kunci dan pelafalan perhotelan.',
       },
       startActivity: {
-        conversation: 'Buka AI Conversation',
-        activity: 'Buka AI Activity',
-        vocab_focus: 'Buka Vocab Focus',
+        conversation: 'Buka Meet the Guest',
+        activity: 'Buka Catch the Point',
+        vocab_focus: 'Buka Language Boost',
       },
       unavailableDefault:
         'Aktivitas ini belum dikonfigurasi atau sedang dinonaktifkan.',
@@ -1016,7 +1017,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       unavailableActivity:
         'Aktivitas ini dinonaktifkan atau belum memiliki konten pada skenario ini.',
       insufficientQuestions:
-        'AI Activity membutuhkan tepat lima soal unik yang memenuhi syarat. Soal pengganti tidak dibuat otomatis.',
+        'Catch the Point membutuhkan tepat lima soal unik yang memenuhi syarat. Soal pengganti tidak dibuat otomatis.',
       returnToUnit: 'Kembali ke unit',
       returnToCatalog: 'Buka katalog pembelajaran',
       simulationNoticeTitle: 'Sesi latihan',
@@ -1035,7 +1036,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       stateErrorTitle: 'Gagal memperbarui status sesi',
     },
     conversation: {
-      title: 'AI Conversation',
+      title: 'Meet the Guest',
       contextTitle: 'Ringkasan skenario dan aturan sesi',
       contextSummaryLabel: 'Konteks skenario',
       studentRoleLabel: 'Peran Anda',
@@ -1086,12 +1087,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Percobaan ini dibatalkan sebelum selesai dan tercatat di riwayat dengan status Tidak dinilai.',
     },
     activity: {
-      title: 'AI Activity',
+      title: 'Catch the Point',
       progressLabel: (answered) => `${answered} / 5 terjawab`,
       policyNoticeTitle: 'Panduan sesi',
       policyNoticeBody:
         'Setiap sesi berisi tepat lima soal bank yang unik. Dengarkan audio soal lalu jawab dengan jelas.',
-      startAction: 'Mulai Activity 5 soal',
+      startAction: 'Mulai Catch the Point (5 soal)',
       slotHeading: (position) => `Soal ${position} dari 5`,
       slotIdentifierLabel: 'ID soal terpilih',
       audioPromptTitle: 'Audio soal',
@@ -1108,7 +1109,8 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       nextSlot: 'Soal berikutnya',
       finishAllAction: 'Kirim seluruh 5 jawaban',
       finishEarlyAction: 'Akhiri sesi lebih awal',
-      finishEarlyConfirmTitle: 'Akhiri AI Activity sebelum 5 jawaban selesai?',
+      finishEarlyConfirmTitle:
+        'Akhiri Catch the Point sebelum 5 jawaban selesai?',
       finishEarlyConfirmDescription: (answered) =>
         `Anda baru mencatat ${answered} dari 5 jawaban. Mengakhiri sekarang akan mencatat penyelesaian manual lebih awal, bukan pengiriman lengkap 5 soal.`,
       finishEarlyConfirmAction: 'Akhiri lebih awal',
@@ -1122,12 +1124,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Activity dibatalkan oleh mahasiswa. Tidak ada jawaban yang dinilai.',
     },
     vocab: {
-      title: 'Vocab Focus',
+      title: 'Language Boost',
       progressLabel: (completed, total) => `${completed} / ${total} item`,
       policyNoticeTitle: 'Panduan sesi',
       policyNoticeBody:
         'Baca setiap item referensi dengan jelas dan ikuti petunjuk untuk melanjutkan.',
-      startAction: 'Mulai Vocab Focus',
+      startAction: 'Mulai Language Boost',
       itemHeading: (position, total) => `Item ${position} dari ${total}`,
       textKindLabels: {
         word: 'Kata',
@@ -1144,17 +1146,17 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       passMarkerBody: 'Bacaan Anda telah dicatat untuk item ini.',
       nextItemAction: 'Item berikutnya',
       previousItemAction: 'Item sebelumnya',
-      finishAction: 'Selesaikan Vocab Focus',
-      completedTitle: 'Vocab Focus selesai',
+      finishAction: 'Selesaikan Language Boost',
+      completedTitle: 'Language Boost selesai',
       completedBody:
         'Sesi Anda telah disimpan. Penilaian akan tampil setelah penilaian selesai.',
       cancelledBody:
-        'Vocab Focus dibatalkan oleh mahasiswa. Tidak ada skor yang dicatat.',
+        'Language Boost dibatalkan oleh mahasiswa. Tidak ada skor yang dicatat.',
     },
     history: {
       title: 'Riwayat Pembelajaran',
       description:
-        'Tinjau percobaan latihan Anda pada AI Conversation, AI Activity, dan Vocab Focus.',
+        'Tinjau percobaan latihan Anda pada Meet the Guest, Catch the Point, dan Language Boost.',
       summaryTitle: 'Ringkasan sesi',
       summaryDescription: 'Setiap jenis aktivitas dihitung secara terpisah.',
       searchLabel: 'Cari sesi',
@@ -1243,11 +1245,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       dimensionsTitle: 'Rincian kriteria rubrik',
       dimensionsEmpty:
         'Rincian per kriteria belum tersedia untuk percobaan ini.',
-      questionsTitle: 'Slot soal AI Activity',
+      questionsTitle: 'Slot soal Catch the Point',
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
       submissionAccepted: 'Jawaban diterima',
-      vocabTitle: 'Daftar referensi Vocab Focus',
+      vocabTitle: 'Daftar referensi Language Boost',
       vocabStatusLabels: {
         pending: 'Menunggu',
         in_progress: 'Berlangsung',

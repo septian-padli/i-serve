@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { getAiAdapters } from '../runtime';
 import type {
   TtsGeneratorPort,
   TtsSynthesisInput,
@@ -92,9 +93,20 @@ export class MockTtsGenerator implements TtsGeneratorPort {
   }
 }
 
-let defaultTtsGenerator: TtsGeneratorPort | null = null;
+let ttsGeneratorOverride: TtsGeneratorPort | null = null;
 
+/**
+ * Shared TTS generator. Resolution follows `AI_TTS_MODE` through the
+ * process-wide AI runtime, so question-bank and vocab audio use the configured
+ * provider instead of an implicit mock.
+ */
 export function getTtsGenerator(): TtsGeneratorPort {
-  defaultTtsGenerator ??= new MockTtsGenerator();
-  return defaultTtsGenerator;
+  return ttsGeneratorOverride ?? getAiAdapters().tts;
+}
+
+/** Test-only override so audio generation can be exercised deterministically. */
+export function setTtsGeneratorForTest(
+  generator: TtsGeneratorPort | null,
+): void {
+  ttsGeneratorOverride = generator;
 }

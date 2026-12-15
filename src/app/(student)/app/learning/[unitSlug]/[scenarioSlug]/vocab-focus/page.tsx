@@ -4,7 +4,7 @@ import type { PageSearchParams } from '@/features/application/locale';
 import { VocabFocusPractice } from '@/features/student/vocab-focus-practice';
 
 export const metadata: Metadata = {
-  title: 'Vocab Focus',
+  title: 'Language Boost',
 };
 
 export const dynamic = 'force-dynamic';

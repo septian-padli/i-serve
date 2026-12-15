@@ -89,15 +89,15 @@ test.describe.serial('review remediation regressions', () => {
       .first()
       .locator(':scope > div');
     await expect(cards).toHaveCount(3);
-    await expect(cards.nth(0)).toContainText('AI Conversation');
+    await expect(cards.nth(0)).toContainText('Meet the Guest');
     await expect(cards.nth(0)).toContainText(/Total sessions\s*3/);
     await expect(cards.nth(0)).toContainText(/Scored sessions\s*1/);
     await expect(cards.nth(0)).not.toContainText(/\b7\b/);
-    await expect(cards.nth(1)).toContainText('AI Activity');
+    await expect(cards.nth(1)).toContainText('Catch the Point');
     await expect(cards.nth(1)).toContainText(/Total sessions\s*3/);
     await expect(cards.nth(1)).toContainText(/Scored sessions\s*2/);
     await expect(cards.nth(1)).not.toContainText(/\b7\b/);
-    await expect(cards.nth(2)).toContainText('Vocab Focus');
+    await expect(cards.nth(2)).toContainText('Language Boost');
     await expect(cards.nth(2)).toContainText(/Total sessions\s*1/);
     await expect(cards.nth(2)).toContainText(/Scored sessions\s*0/);
     await expect(

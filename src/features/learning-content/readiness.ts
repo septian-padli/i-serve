@@ -211,7 +211,7 @@ export async function evaluateActivityConfigReadiness(
       issues.push({
         code: 'SUBTYPE_MISSING',
         path: 'configuration',
-        message: 'Vocab Focus subtype settings are missing',
+        message: 'Language Boost subtype settings are missing',
       });
     }
 

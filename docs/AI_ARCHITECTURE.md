@@ -47,7 +47,7 @@ Conversation and Activity use LLM rubric judgments as inputs to scoring. Vocab s
 
 **PROPOSED boundaries:** session orchestration, content/context resolver, provider adapters (Live, LLM, TTS, Speech), temporary evidence manager, assessment coordinator, rubric/scoring service, feedback generator, usage tracking and result repository. Prefer a small shared service layer over an unnecessary agent framework. These are responsibilities, not mandatory microservices, dependencies, queues, storage engines or directory structures.
 
-## 3. AI Conversation (FR-301–307)
+## 3. Meet the Guest (FR-301–307)
 
 ### 3.1 Decision Register
 
@@ -103,7 +103,7 @@ flowchart TD
 
 All six dimensions are applicable in principle, not guaranteed to be observable in every session. Do not map an Azure 0–100 score linearly to a CEFR rating, infer spontaneity solely from acoustic fluency, or penalize a non-native accent merely for being identifiable. Calibrate evidence-to-descriptor interpretation with the researcher; final academic validity is BLOCKED pending approval and representative human-rated samples.
 
-## 4. AI Activity (FR-401–405, FR-203/207)
+## 4. Catch the Point (FR-401–405, FR-203/207)
 
 ### 4.1 Decision Register
 
@@ -149,9 +149,9 @@ flowchart TD
 - Collect Student audio separately per question. Validate submissions before advancing progress; retain authorized evidence only for necessary processing. Do not determine replay, text visibility, re-recording, recording controls or answer limits until the relevant policy is established.
 - Azure supplies speech metrics and recognized-text evidence where supported. Exact transcription approach, processing timing, segmentation and assessment mode are OPEN. Do not use reference answer points as mandatory verbatim pronunciation text. Allow semantically equivalent responses under the approved rubric.
 - Final assessment occurs only after five valid answers. Provide the LLM all question versions, reference points, attributed answer evidence, speech metrics and the approved Activity rubric. Assess the session as a whole, not five separately graded answers averaged without authorization. Preserve answer-level evidence linkage. Final academic assessment requires all five valid answers. Incomplete or failed sessions must not produce a successful scored result under the current approved baseline. Any future exception requires explicit researcher approval and an approved requirement change before implementation.
-- `CONTRACTUAL` (2026-12-08 researcher confirmation, Option 2; `ADR-043`): AI Activity uses the **full 6-dimension iSERVE CEFR rubric** (`15% / 20% / 15% / 15% / 15% / 20%`), contingent on authoring Activity bank questions as **simulated guest situations** so `Interactional and Pragmatic Competence` (20%) has observable evidence. Retain independent Activity scoring; do not combine Activity and Conversation results. Unit 2 & Unit 5 M04 question banks (`O-02`), final weight/cut-score validation, and human calibration (`O-03`) remain pending.
+- `CONTRACTUAL` (2026-12-08 researcher confirmation, Option 2; `ADR-043`): Catch the Point uses the **full 6-dimension iSERVE CEFR rubric** (`15% / 20% / 15% / 15% / 15% / 20%`), contingent on authoring Activity bank questions as **simulated guest situations** so `Interactional and Pragmatic Competence` (20%) has observable evidence. Retain independent Activity scoring; do not combine Activity and Conversation results. Unit 2 & Unit 5 M04 question banks (`O-02`), final weight/cut-score validation, and human calibration (`O-03`) remain pending.
 
-## 5. Vocab Focus (FR-501–506, FR-204/205)
+## 5. Language Boost (FR-501–506, FR-204/205)
 
 ### 5.1 Decision Register
 
@@ -198,10 +198,11 @@ flowchart TD
 
 - Use Student reading audio and the selected reference version; scripted assessment is a logical PoC candidate because the target text is known [M1]. Actual mode, locale and supported metrics must be validated, including short utterance behavior. Never choose `en-US` or any other locale on behalf of the researcher.
 - Candidate evidence: accuracy, completeness (where reference comparison is valid), fluency and prosody where supported, recognized text and word/phoneme errors. Microsoft's available fields depend on assessment mode and language; prosody is currently documented for `en-US` [M1]. Missing metrics are unavailable, not zero.
-- `CONTRACTUAL` + `OPEN` (`ADR-043` Option 1): Vocab Focus uses a dedicated length-adaptive pronunciation rubric outside the 6-dimension CEFR rubric — accuracy and completeness for single words, adding reading fluency and prosody/intonation for phrases/sentences (`>= 3 words`) where locale and evidence justify them. Do not issue a six-dimensional CEFR estimate from this exercise, and do not assume a native Azure overall score or unconfirmed 2-word phrase rule is final. Exact 2-word phrase handling, numeric weights, threshold, retry cap, and aggregation belong to `O-06`. Reading does not directly measure spontaneous grammar, vocabulary range or interaction.
+- `CONTRACTUAL` + `OPEN` (`ADR-043` Option 1): Language Boost uses a dedicated length-adaptive pronunciation rubric outside the 6-dimension CEFR rubric — accuracy and completeness for single words, adding reading fluency and prosody/intonation for phrases/sentences (`>= 3 words`) where locale and evidence justify them. Do not issue a six-dimensional CEFR estimate from this exercise, and do not assume a native Azure overall score or unconfirmed 2-word phrase rule is final. Exact 2-word phrase handling, numeric weights, threshold, retry cap, and aggregation belong to `O-06`. Reading does not directly measure spontaneous grammar, vocabulary range or interaction.
 - Lecturer manages permitted training parameters and reference pool; scoring rules remain system-configured. Define selection, threshold, count, retry limit, exhaustion action, eligible attempt and session aggregation in approved versioned configuration. No hardcoded values, best/latest-attempt rule, or implicit pass on exhausted retries.
 - When approved, reuse the Activity TTS preparation/review pattern for example pronunciations. Do not assume the audio is available during assessment or when it can be played. Rule-based feedback must derive from actual metrics. Final LLM feedback summarizes all eligible item outcomes and cannot alter score, retry disposition or invent phoneme errors.
 - Purge each item's audio once no further authorized processing needs it; retain valid result evidence and version binding. A sub-attempt is not a separate full Vocab session. Distinguish technical processing retries from student practice retries.
+- **Current-build caveat (`ADR-072`):** `assess-vocab.ts` currently derives the session score as the unweighted mean of the selected item scores. That mean is provisional engineering output, not an approved aggregation rule; it remains non-evidential for pilot/research reporting until `O-06` is resolved.
 
 ## 6. Shared Assessment and Scoring Contract
 
@@ -214,7 +215,7 @@ flowchart TD
 - Source example: ratings `(4, 3, 4, 3, 4, 4)` yield `S = 60.833333...`, `M = 3.65`, estimate B2. Compute with unrounded values; round only displayed results (display precision to be confirmed).
 - Source bands: A1 `[1, 1.5)`, A2 `[1.5, 2.5)`, B1 `[2.5, 3.5)`, B2 `[3.5, 4.5)`, C1 `[4.5, 5.5)`, C2 `[5.5, 6]`. Classification is task-specific and not an official CEFR certificate. C1/C2 need sufficiently demanding tasks.
 - If any required dimension is NE, withhold overall score/CEFR; store valid status, permitted partial evidence and feedback, not an imputed rating. A technical error is not NE or a low score. Source weights, bands and interpretation require researcher validation before production scoring.
-- Under `ADR-043` (2026-12-08), Activity adopts the same 6-dimension iSERVE rubric formula (`Option 2`, requiring simulated guest-situation questions), while Vocab Focus uses a separate non-CEFR length-adaptive pronunciation rubric (`Option 1`). Final human calibration (`O-03`) and Vocab numeric formulas/thresholds/2-word rules (`O-06`) remain `BLOCKED` pending academic sign-off.
+- Under `ADR-043` (2026-12-08), Activity adopts the same 6-dimension iSERVE rubric formula (`Option 2`, requiring simulated guest-situation questions), while Language Boost uses a separate non-CEFR length-adaptive pronunciation rubric (`Option 1`). Final human calibration (`O-03`) and Vocab numeric formulas/thresholds/2-word rules (`O-06`) remain `BLOCKED` pending academic sign-off.
 
 ### 6.2 Validation and Integrity (`PROPOSED` implementation controls)
 

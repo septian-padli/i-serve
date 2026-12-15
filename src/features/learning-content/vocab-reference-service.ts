@@ -135,7 +135,7 @@ export async function listVocabReferences(
       failure: {
         status: 404,
         code: 'RESOURCE_NOT_FOUND',
-        detail: 'Vocab Focus configuration was not found',
+        detail: 'Language Boost configuration was not found',
       },
     };
   }

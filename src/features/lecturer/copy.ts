@@ -578,9 +578,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_published_scenarios:
         'No scenarios in this unit are published for students yet.',
       insufficient_questions:
-        'AI Activity requires at least 5 distinct eligible questions before it can be enabled or published.',
+        'Catch the Point requires at least 5 distinct eligible questions before it can be enabled or published.',
       no_eligible_vocab:
-        'Vocab Focus requires at least 1 eligible reference item before it can be enabled or published.',
+        'Language Boost requires at least 1 eligible reference item before it can be enabled or published.',
     },
     learning: {
       title: 'Learning Management',
@@ -664,7 +664,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       infoTitle: 'Unit content and materials',
       scenariosTitle: 'Scenarios in this unit',
       scenariosDescription:
-        'Each scenario independently configures Conversation, AI Activity, and Vocab Focus.',
+        'Each scenario independently configures Meet the Guest, Catch the Point, and Language Boost.',
       createScenarioCta: 'Create scenario',
       noScenariosTitle: 'No scenarios in this unit yet',
       noScenariosDescription:
@@ -732,27 +732,27 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       tabsLabel: 'Scenario configuration sections',
       tabs: {
         overview: 'Overview and availability',
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab: 'Language Boost',
       },
       availabilityTitle: 'Independent activity availability (FR-205 / BR-001)',
       availabilityDescription:
         'Enable or disable each activity independently. Invalid activities are blocked from enabling.',
       activityLabels: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       availabilityEnabled: 'Enabled for published scenario',
       availabilityDisabled: 'Disabled or unconfigured',
       availabilityErrors: {
         insufficientQuestions:
-          'At least 5 distinct eligible questions are required before enabling AI Activity.',
+          'At least 5 distinct eligible questions are required before enabling Catch the Point.',
         noVocab:
-          'At least 1 eligible vocabulary reference is required before enabling Vocab Focus.',
+          'At least 1 eligible vocabulary reference is required before enabling Language Boost.',
         noContext:
-          'Scenario context is required before enabling AI Conversation.',
+          'Scenario context is required before enabling Meet the Guest.',
       },
       overview: {
         metadataTitle: 'Scenario metadata and notes',
@@ -795,7 +795,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         limitsUnresolvedValue: 'Unresolved (null, O-04)',
       },
       activity: {
-        title: 'AI Activity question bank and answer points',
+        title: 'Catch the Point question bank and answer points',
         description:
           'Maintain bank questions, expected answer points, and question audio status.',
         readinessSummary: 'Activity eligibility readiness (FR-207)',
@@ -815,7 +815,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addQuestionAction: 'Add question to bank',
         bankEmptyTitle: 'No questions in this bank yet',
         bankEmptyDescription:
-          'Add at least 5 distinct eligible questions to make AI Activity publishable.',
+          'Add at least 5 distinct eligible questions to make Catch the Point publishable.',
         audioPreviewLabel: 'Question audio status',
         audioPreviewNotice:
           'Audio files are prepared for each question before a session.',
@@ -852,7 +852,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         policyUnresolvedValue: 'Unresolved (null, O-05)',
       },
       vocab: {
-        title: 'Vocab Focus reference pool',
+        title: 'Language Boost reference pool',
         description:
           'Manage English reference words, phrases, or sentences for pronunciation practice.',
         addItemTitle: 'Add reference text',
@@ -868,7 +868,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addItemAction: 'Add to vocabulary pool',
         poolEmptyTitle: 'No vocabulary references yet',
         poolEmptyDescription:
-          'Add eligible words, phrases, or sentences before enabling Vocab Focus.',
+          'Add eligible words, phrases, or sentences before enabling Language Boost.',
         trainingConfigTitle:
           'Training parameters and scoring policy (O-06 / FR-504)',
         trainingConfigDescription:
@@ -1060,7 +1060,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       aiConfigVersionLabel: 'AI configuration ID',
       questionsTitle: 'Activity question evidence',
       questionTextHidden: 'Question text is not displayed for this attempt',
-      vocabTitle: 'Vocab Focus reference items',
+      vocabTitle: 'Language Boost reference items',
       statusPreviewTitle: 'Assessment status',
       statusPreviewDescription:
         'Update the assessment status for this session.',
@@ -1186,9 +1186,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_published_scenarios:
         'Belum ada skenario di unit ini yang diterbitkan untuk mahasiswa.',
       insufficient_questions:
-        'AI Activity memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+        'Catch the Point memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
       no_eligible_vocab:
-        'Vocab Focus memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+        'Language Boost memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
     },
     learning: {
       title: 'Pengelolaan Pembelajaran',
@@ -1271,7 +1271,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       infoTitle: 'Konten dan materi unit',
       scenariosTitle: 'Skenario dalam unit ini',
       scenariosDescription:
-        'Setiap skenario mengatur Conversation, AI Activity, dan Vocab Focus secara independen.',
+        'Setiap skenario mengatur Meet the Guest, Catch the Point, dan Language Boost secara independen.',
       createScenarioCta: 'Buat skenario',
       noScenariosTitle: 'Belum ada skenario di unit ini',
       noScenariosDescription:
@@ -1339,27 +1339,27 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       tabsLabel: 'Bagian konfigurasi skenario',
       tabs: {
         overview: 'Ringkasan dan ketersediaan',
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab: 'Language Boost',
       },
       availabilityTitle: 'Ketersediaan aktivitas independen (FR-205 / BR-001)',
       availabilityDescription:
         'Aktifkan atau nonaktifkan setiap aktivitas secara terpisah. Aktivitas yang belum memenuhi syarat ditolak.',
       activityLabels: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       availabilityEnabled: 'Aktif saat skenario diterbitkan',
       availabilityDisabled: 'Nonaktif atau belum dikonfigurasi',
       availabilityErrors: {
         insufficientQuestions:
-          'Minimal 5 soal unik yang memenuhi syarat diperlukan sebelum mengaktifkan AI Activity.',
+          'Minimal 5 soal unik yang memenuhi syarat diperlukan sebelum mengaktifkan Catch the Point.',
         noVocab:
-          'Minimal 1 referensi kosakata yang memenuhi syarat diperlukan sebelum mengaktifkan Vocab Focus.',
+          'Minimal 1 referensi kosakata yang memenuhi syarat diperlukan sebelum mengaktifkan Language Boost.',
         noContext:
-          'Konteks skenario wajib diisi sebelum mengaktifkan AI Conversation.',
+          'Konteks skenario wajib diisi sebelum mengaktifkan Meet the Guest.',
       },
       overview: {
         metadataTitle: 'Metadata dan catatan skenario',
@@ -1402,10 +1402,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         limitsUnresolvedValue: 'Belum ditetapkan (null, O-04)',
       },
       activity: {
-        title: 'Bank soal AI Activity dan poin jawaban',
+        title: 'Bank soal Catch the Point dan poin jawaban',
         description:
           'Kelola bank soal, poin jawaban yang diharapkan, dan status audio soal.',
-        readinessSummary: 'Kesiapan kelayakan AI Activity (FR-207)',
+        readinessSummary: 'Kesiapan kelayakan Catch the Point (FR-207)',
         eligibleCountLabel: 'Soal unik memenuhi syarat',
         minimumRequiredNote:
           'Setiap sesi memilih tepat 5 soal unik yang memenuhi syarat; pengganti tidak pernah dibuat secara otomatis.',
@@ -1423,7 +1423,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addQuestionAction: 'Tambah soal ke bank',
         bankEmptyTitle: 'Belum ada soal di bank ini',
         bankEmptyDescription:
-          'Tambahkan minimal 5 soal unik yang memenuhi syarat agar AI Activity dapat diterbitkan.',
+          'Tambahkan minimal 5 soal unik yang memenuhi syarat agar Catch the Point dapat diterbitkan.',
         audioPreviewLabel: 'Status audio soal',
         audioPreviewNotice:
           'Berkas audio disiapkan untuk setiap soal sebelum sesi.',
@@ -1460,7 +1460,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         policyUnresolvedValue: 'Belum ditetapkan (null, O-05)',
       },
       vocab: {
-        title: 'Kumpulan referensi Vocab Focus',
+        title: 'Kumpulan referensi Language Boost',
         description:
           'Kelola kata, frasa, atau kalimat acuan berbahasa Inggris untuk latihan pelafalan.',
         addItemTitle: 'Tambah teks referensi',
@@ -1476,7 +1476,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addItemAction: 'Tambah ke kumpulan kosakata',
         poolEmptyTitle: 'Belum ada referensi kosakata',
         poolEmptyDescription:
-          'Tambahkan kata, frasa, atau kalimat yang memenuhi syarat sebelum mengaktifkan Vocab Focus.',
+          'Tambahkan kata, frasa, atau kalimat yang memenuhi syarat sebelum mengaktifkan Language Boost.',
         trainingConfigTitle:
           'Parameter latihan dan kebijakan skor (O-06 / FR-504)',
         trainingConfigDescription:
@@ -1664,9 +1664,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       configVersionLabel: 'Versi konfigurasi',
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
-      questionsTitle: 'Bukti soal AI Activity',
+      questionsTitle: 'Bukti soal Catch the Point',
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
-      vocabTitle: 'Item referensi Vocab Focus',
+      vocabTitle: 'Item referensi Language Boost',
       statusPreviewTitle: 'Status penilaian',
       statusPreviewDescription: 'Perbarui status penilaian untuk sesi ini.',
       previewWithheldAction: 'Atur Ditahan (NE)',

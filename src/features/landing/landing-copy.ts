@@ -102,19 +102,19 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       items: [
         {
           id: 'conversation',
-          name: 'AI Conversation',
+          name: 'Meet the Guest',
           tag: 'Role-play',
           description: 'Role-play a service exchange with a virtual guest.',
         },
         {
           id: 'activity',
-          name: 'AI Activity',
+          name: 'Catch the Point',
           tag: 'Listen & answer',
           description: 'Listen to spoken questions and answer them out loud.',
         },
         {
           id: 'vocab_focus',
-          name: 'Vocab Focus',
+          name: 'Language Boost',
           tag: 'Pronunciation',
           description:
             'Practise vocabulary and pronunciation against a reference text.',
@@ -203,20 +203,20 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       items: [
         {
           id: 'conversation',
-          name: 'AI Conversation',
+          name: 'Meet the Guest',
           tag: 'Bermain peran',
           description:
             'Berlatih peran dalam percakapan layanan dengan tamu virtual.',
         },
         {
           id: 'activity',
-          name: 'AI Activity',
+          name: 'Catch the Point',
           tag: 'Dengar & jawab',
           description: 'Dengarkan pertanyaan lisan dan jawab dengan suara.',
         },
         {
           id: 'vocab_focus',
-          name: 'Vocab Focus',
+          name: 'Language Boost',
           tag: 'Pelafalan',
           description: 'Latih kosakata dan pelafalan terhadap teks rujukan.',
         },
