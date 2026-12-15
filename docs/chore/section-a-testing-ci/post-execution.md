@@ -30,6 +30,9 @@
   Section A source/docs/test changes plus the workflow and chore records.
 - `bun run typecheck` and `bun run lint` were reported green in the
   `section-a-execution-plan.md` execution log; not re-run locally in this chore.
+- First Quality run (`49526357220`) failed at Format check on
+  `tests/storage/purge-staging-guard.test.ts` only. Reformatted that file with
+  `prettier --write --end-of-line auto`; no source behavior changed.
 
 ## Remaining gates
 

@@ -19,7 +19,10 @@ describe('assertStagingPurgeEnvironment', () => {
 
   test('requires NODE_ENV=production', () => {
     expect(() =>
-      assertStagingPurgeEnvironment({ ...STAGING_ENV, NODE_ENV: 'development' }),
+      assertStagingPurgeEnvironment({
+        ...STAGING_ENV,
+        NODE_ENV: 'development',
+      }),
     ).toThrow(StoragePurgeRefused);
   });
 
@@ -33,14 +36,23 @@ describe('assertStagingPurgeEnvironment', () => {
   });
 
   test.each([
-    ['production database', 'postgres://iserve_prod:secret@db:5432/iserve_prod'],
-    ['non-Compose host', 'postgres://iserve_staging:secret@localhost:5432/iserve_staging'],
+    [
+      'production database',
+      'postgres://iserve_prod:secret@db:5432/iserve_prod',
+    ],
+    [
+      'non-Compose host',
+      'postgres://iserve_staging:secret@localhost:5432/iserve_staging',
+    ],
     ['wrong port', 'postgres://iserve_staging:secret@db:5433/iserve_staging'],
     ['non-PostgreSQL URL', 'https://db/iserve_staging'],
     ['invalid URL', 'not a url'],
   ])('rejects the %s target', (_label, databaseUrl) => {
     expect(() =>
-      assertStagingPurgeEnvironment({ ...STAGING_ENV, DATABASE_URL: databaseUrl }),
+      assertStagingPurgeEnvironment({
+        ...STAGING_ENV,
+        DATABASE_URL: databaseUrl,
+      }),
     ).toThrow(StoragePurgeRefused);
   });
 });
