@@ -58,7 +58,10 @@ export class TtsQuotaGate {
         new TtsProviderError(
           'quota_unavailable',
           'TTS provider quota is currently unavailable',
-          { retryAfterSeconds: Math.max(1, Math.ceil(this.intervalMs / 1000)) },
+          {
+            retryAfterSeconds: Math.max(1, Math.ceil(this.intervalMs / 1000)),
+            upstreamAttempted: false,
+          },
         ),
       );
     }
@@ -68,7 +71,10 @@ export class TtsQuotaGate {
         new TtsProviderError(
           'quota_unavailable',
           'TTS provider quota is currently unavailable',
-          { retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)) },
+          {
+            retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
+            upstreamAttempted: false,
+          },
         ),
       );
     }

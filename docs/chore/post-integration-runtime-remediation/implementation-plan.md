@@ -1,0 +1,22 @@
+# Post-Integration Runtime Remediation Implementation Plan
+
+**Baseline:** `origin/dev` c3e6008690106378e8cece2de33f942a9c4b392fe04e06fc470847351bc7e832; `origin/staging` 711e5247d75a73984020c11d6d031ad8d9c55312e3aec27fed29d37c3432b05f; `origin/main` 301657510d358ccafc9ac1130c2a12d15a49f5ada984397ed4de304d88ee29f5. Clean one-worktree branch `fix/post-integration-runtime-remediation` from current dev. Deployment run 49708339440 succeeded. No active Orca workers at preflight; Docker available; isolated PostgreSQL containers healthy. Live AI request budget zero.
+
+**Goal:** Package required maintenance scripts, verify actual final Docker images before integration and release, and preserve sanitized traceable failed TTS attempts without breaking retry and cleanup.
+
+**Confirmed root causes:** Dockerfile runner copies database/auth/runtime scripts but not storage; reset preflight requires `scripts/storage/purge-staging-bucket.ts`. TTS successful `ai_usage_records` rows are inserted inside generation transaction; provider errors throw and roll back, so failures have no durable usage record. The unique successful-operation key cannot also represent failed attempts. Synthetic configuration may be created inside the transaction, so an independent writer must not reference its uncommitted ID.
+
+## Ownership and design
+
+- Docker HY4 worker: `Dockerfile`, `.dockerignore` if needed, `scripts/verification/verify-docker-image.sh`, `.github/workflows/quality.yml`, `.github/workflows/deploy.yml`, packaging tests. Derive inventory from Compose/deploy scripts; inspect final image safely. PR quality builds once; release verifies the image being pushed or deployed. Negative fixture must fail for missing storage purge script. Keep builder test-copy fix, non-root runtime, cache and production dependencies.
+- Main: `src/features/learning-content/audio-generation-pipeline.ts`, TTS adapter/types as required, schema-independent failure evidence helper if needed, authoritative docs and release. Successful operation key remains reserved for a successful asset. Each failed provider/processing attempt gets a distinct `:attempt:<UUIDv7>` usage key and carries correlation, safe failure category, provider/model when known, attempted-upstream and retry information. Persist only after transaction rollback, with committed configuration resolved or seeded through the dedicated writer transaction; failed telemetry never masks original error. No migration or API contract change intended. A timeout/ambiguous commit is uncertain, not a claimed provider failure. No raw provider response, text, secrets or unsupported provider identity.
+- TTS HY4 worker: read-only audit initially; then Main assigns `tests/learning-content/gemini-tts-integration.test.ts` and targeted TTS tests. Main and worker never edit the same file concurrently. Existing assets, object cleanup, replay and quota remain unchanged.
+
+## Test and release gates
+
+1. Write deterministic failure tests for both generation paths: provider 500/429/401/403/timeout/malformed, quota and missing config, storage and transaction failure, retry same key and replay, concurrent duplicates, telemetry failure, bulk partial failure, mock behavior; assert no partial assets, invalid associations or leaked objects. Run red before implementation, then run targeted green.
+2. Run relevant adapter, AI runtime/config, pipeline, persistence, storage, worker, health, and affected browser suites offline against isolated test infrastructure. Serialize shared database suites. Run typecheck, lint, format, contracts, build, `git diff --check`.
+3. Build final Docker image, run positive checker and deterministic negative fixture without destructive scripts or external credentials. Review diff and request independent read-only review of material transaction changes.
+4. Commit, push, PR to dev, wait required checks, merge only if green; compare full dev-to-staging delta, promote through PR and checks. Monitor deployment and deployed image digest; smoke public routes and read-only authorized accounts if possible. Never reset staging or deploy to production.
+
+**Safety:** All provider tests use fake HTTP and deterministic fixtures. Staging remains mock-only (`AI_PROVIDER_MODE=mock`, synthetic-production opt-in true); inspect capability overrides before smoke. Deployment evidence after merge goes into PR/final report, not a speculative pre-merge record.

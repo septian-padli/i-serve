@@ -321,6 +321,10 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
 
+  get model(): string {
+    return this.config.model;
+  }
+
   constructor(
     private readonly config: GeminiTtsAdapterConfig,
     dependencies: GeminiTtsDependencies = {},
@@ -342,54 +346,70 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
       throw new TtsProviderError(
         'invalid_request',
         'Synthesis source text must not be empty',
+        { upstreamAttempted: false },
       );
     }
     if (text.length > GEMINI_TTS_MAX_TEXT_CHARS) {
       throw new TtsProviderError(
         'input_too_large',
         `Synthesis source text exceeds ${GEMINI_TTS_MAX_TEXT_CHARS} characters`,
+        { upstreamAttempted: false },
       );
     }
 
     return this.quotaGate.run(async () => {
-      const response = await this.requestProvider(text);
-      const body = await this.readBoundedBody(response);
-      const parsed = this.parseSuccessPayload(body);
-      const bytes = decodeAudioBase64(parsed.data);
-      const { wav, format } = normalizeProviderAudio(bytes, parsed.mimeType);
-      const sha256 = createHash('sha256').update(wav).digest('hex');
-      const voiceKey = input.voiceKey ?? DEFAULT_TTS_VOICE_KEY;
-      return {
-        audioBytes: wav,
-        contentType: GEMINI_TTS_WAV_MIME,
-        sha256,
-        sourceDigest: computeTtsSourceDigest(input),
-        generationMetadata: {
-          synthetic: false,
-          provider: GEMINI_TTS_PROVIDER,
-          model: this.config.model,
-          // Canonical source-digest key shared with review and eligibility
-          // checks; the actual provider voice is recorded in `voiceName`.
-          voiceKey,
-          voiceName: this.config.voice,
-          locale: 'en-US',
-          kind: input.kind,
-          textLength: input.text.length,
-          audio: {
-            container: 'wav',
-            sampleRateHz: format.sampleRateHz,
-            channels: format.channels,
-            bitsPerSample: format.bitsPerSample,
-            durationMs: Math.round(
-              (format.dataSize /
-                (format.sampleRateHz *
-                  format.channels *
-                  (format.bitsPerSample / 8))) *
-                1000,
-            ),
+      try {
+        const response = await this.requestProvider(text);
+        const body = await this.readBoundedBody(response);
+        const parsed = this.parseSuccessPayload(body);
+        const bytes = decodeAudioBase64(parsed.data);
+        const { wav, format } = normalizeProviderAudio(bytes, parsed.mimeType);
+        const sha256 = createHash('sha256').update(wav).digest('hex');
+        const voiceKey = input.voiceKey ?? DEFAULT_TTS_VOICE_KEY;
+        return {
+          audioBytes: wav,
+          contentType: GEMINI_TTS_WAV_MIME,
+          sha256,
+          sourceDigest: computeTtsSourceDigest(input),
+          generationMetadata: {
+            synthetic: false,
+            provider: GEMINI_TTS_PROVIDER,
+            model: this.config.model,
+            // Canonical source-digest key shared with review and eligibility
+            // checks; the actual provider voice is recorded in `voiceName`.
+            voiceKey,
+            voiceName: this.config.voice,
+            locale: 'en-US',
+            kind: input.kind,
+            textLength: input.text.length,
+            audio: {
+              container: 'wav',
+              sampleRateHz: format.sampleRateHz,
+              channels: format.channels,
+              bitsPerSample: format.bitsPerSample,
+              durationMs: Math.round(
+                (format.dataSize /
+                  (format.sampleRateHz *
+                    format.channels *
+                    (format.bitsPerSample / 8))) *
+                  1000,
+              ),
+            },
           },
-        },
-      };
+        };
+      } catch (error) {
+        if (
+          error instanceof TtsProviderError &&
+          error.upstreamAttempted === null
+        ) {
+          throw new TtsProviderError(error.kind, error.message, {
+            providerStatus: error.providerStatus,
+            retryAfterSeconds: error.retryAfterSeconds,
+            upstreamAttempted: true,
+          });
+        }
+        throw error;
+      }
     });
   }
 
@@ -421,11 +441,14 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
     } catch (error) {
       const name = error instanceof Error ? error.name : '';
       if (name === 'TimeoutError' || name === 'AbortError') {
-        throw new TtsProviderError('timeout', 'Gemini TTS request timed out');
+        throw new TtsProviderError('timeout', 'Gemini TTS request timed out', {
+          upstreamAttempted: true,
+        });
       }
       throw new TtsProviderError(
         'provider_unavailable',
         'Gemini TTS request could not be completed',
+        { upstreamAttempted: true },
       );
     }
     if (!response.ok) {
@@ -457,14 +480,18 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
       return new TtsProviderError(
         'rate_limited',
         `Gemini TTS rate limit reached${suffix}`,
-        { providerStatus: response.status, retryAfterSeconds },
+        {
+          providerStatus: response.status,
+          retryAfterSeconds,
+          upstreamAttempted: true,
+        },
       );
     }
     if (response.status === 401 || response.status === 403) {
       return new TtsProviderError(
         'unauthorized',
         `Gemini TTS rejected the configured credentials${suffix}`,
-        { providerStatus: response.status },
+        { providerStatus: response.status, upstreamAttempted: true },
       );
     }
     if (
@@ -475,7 +502,7 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
       return new TtsProviderError(
         'invalid_request',
         `Gemini TTS rejected the request${suffix}`,
-        { providerStatus: response.status },
+        { providerStatus: response.status, upstreamAttempted: true },
       );
     }
     return new TtsProviderError(
@@ -484,6 +511,7 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
       {
         providerStatus: response.status,
         retryAfterSeconds,
+        upstreamAttempted: true,
       },
     );
   }
