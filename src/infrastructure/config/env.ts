@@ -221,6 +221,7 @@ const assetStorageEnvironmentSchema = z.discriminatedUnion('driver', [
     accessKeyId: z.string().min(1),
     secretAccessKey: z.string().min(1),
     forcePathStyle: z.boolean(),
+    accessMode: z.enum(['presigned', 'proxy']),
   }),
 ]);
 
@@ -239,6 +240,7 @@ export function getAssetStorageEnvironment(): AssetStorageEnvironment {
   }
 
   const forcePathStyle = process.env.S3_FORCE_PATH_STYLE?.trim() !== 'false';
+  const accessMode = process.env.S3_ACCESS_MODE?.trim() || 'presigned';
   const result = assetStorageEnvironmentSchema.safeParse({
     driver: 's3',
     endpoint: process.env.S3_ENDPOINT,
@@ -247,6 +249,7 @@ export function getAssetStorageEnvironment(): AssetStorageEnvironment {
     accessKeyId: process.env.S3_ACCESS_KEY_ID,
     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
     forcePathStyle,
+    accessMode,
   });
   if (!result.success) {
     const keys = [

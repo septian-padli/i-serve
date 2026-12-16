@@ -24,7 +24,6 @@ type S3Environment = Extract<AssetStorageEnvironment, { driver: 's3' }>;
 function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
-
 function isNotFound(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const candidate = error as {
@@ -42,9 +41,10 @@ function isNotFound(error: unknown): boolean {
 export class S3AssetStorage implements AssetStoragePort {
   private readonly client: S3Client;
   private readonly bucket: string;
-
+  private readonly accessMode: S3Environment['accessMode'];
   constructor(environment: S3Environment) {
     this.bucket = environment.bucket;
+    this.accessMode = environment.accessMode;
     this.client = new S3Client({
       endpoint: environment.endpoint,
       region: environment.region,
@@ -139,6 +139,14 @@ export class S3AssetStorage implements AssetStoragePort {
     objectKey: string;
     contentType: string;
   }): Promise<AccessUrlResult> {
+    const expiresAt = new Date(Date.now() + ACCESS_URL_TTL_SECONDS * 1_000);
+    if (this.accessMode === 'proxy') {
+      return {
+        url: `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/v1/assets/${input.assetId}/mock-content?expires=${expiresAt.getTime()}`,
+        expiresAt,
+        contentType: input.contentType,
+      };
+    }
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: input.objectKey,
@@ -148,11 +156,10 @@ export class S3AssetStorage implements AssetStoragePort {
     });
     return {
       url,
-      expiresAt: new Date(Date.now() + ACCESS_URL_TTL_SECONDS * 1_000),
+      expiresAt,
       contentType: input.contentType,
     };
   }
-
   async getStoredObject(objectKey: string): Promise<StoredAssetObject | null> {
     try {
       const result = await this.client.send(
