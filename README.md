@@ -86,7 +86,7 @@ bun run db:seed --dev
 bun run dev
 ```
 
-Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`menu-talk-and-order-taking`, `handling-complaint`) with four scenarios and four playable Conversation configurations, plus draft Language Boost pools (110 reference rows from 55 unit-level vocabulary items) and draft Catch the Point question banks (80 items, 20 per scenario, each classified 5/5/5/5 across true-false, short answer, sentence completion and case study with stable `U2-C1-01`-style source keys) that wait for approved academic policy, modality and scoring decisions, and Lecturer TTS audio. Content is transcribed from the client-supplied Unit 2 and Unit 5 documents; it is source-faithful, not researcher-approved. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug — a database that already contains these Units keeps whatever it has.
+Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:seed --dev` path remains content-oriented and leaves Catch the Point and Language Boost drafts. The full local dataset path is implemented, but its reset/full-seed preflight currently refuses before schema drop: the Catch the Point lifecycle requires five accepted answers to finish, while the task prohibits fabricating Student voice evidence and the current answer schema has no text-answer form. Local account, content, configuration and persistent dummy-audio modules can be seeded independently; a complete 300-session QA dataset requires resolving that lifecycle conflict. The learning content remains sourced from Unit 2 and Unit 5 and is not researcher-approved. Dummy audio does not represent correct pronunciation, and synthetic scores are not actual provider assessments or production defaults. See [Full Local Database Seeder](docs/chore/full-local-database-seeder/dataset-specification.md).
 
 ### Commands
 
@@ -98,6 +98,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two
 | Format changed files | `bunx prettier --write <paths>` |
 | Migrations / development content | `bun run db:migrate` / `bun run db:seed --dev` |
 | Reset local DB and reseed | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
+| Full local QA seed without reset | `make db-seed-full` |
+| Verify and summarize full seed | `make db-seed-verify` / `make db-seed-summary` |
 | Isolated database tests | `bun run db:test` |
 | Contract verify / regression | `bun run contracts:verify` / `bun run contracts:test` |
 | Auth regression | `bun run auth:test` |
@@ -108,7 +110,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two
 
 ### Accounts and Test Databases
 
-`bun run db:seed:accounts --dev` creates synthetic local accounts `mahasiswa@example.com` (Student) and `dosen@example.com` (Lecturer), both with the intentionally weak local-only password `password123`. It refuses production and non-loopback targets and keeps every rerun idempotent: existing accounts are marked verified but their credentials, roles and status are never changed. Never use these credentials in staging, production or research sessions.
+`make db-seed-accounts` creates the 3 Lecturer and 25 Student local fixtures with the intentionally weak local-only password `password123`; creation is offline and existing credentials, roles and statuses are preserved. The legacy `bun run db:seed:accounts --staging` path continues to seed only the existing staging accounts. Never use these credentials in production or research sessions.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 

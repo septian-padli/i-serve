@@ -97,17 +97,19 @@ Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootst
 
 ### Local banner seed
 
-`make db-reset` now seeds the three development banners automatically after content and accounts, uploads their normalized WebP files to Garage, and exits with a clear error if the local storage settings are missing. It starts `garage-dev` and runs the idempotent bootstrap itself; Docker data volumes are not removed.
+`make db-reset` is the full local-only QA reset path and runs local Garage bootstrap. It validates the exact supplied WAV and confirms the local PostgreSQL/Garage Compose targets before considering a schema drop. At this baseline, full-seed preflight then refuses the reset because the approved Catch the Point completed outcomes cannot be represented without five accepted Student audio answers, which the fixture policy forbids fabricating. It never deletes Docker volumes or purges the bucket. See the [current blocker](chore/full-local-database-seeder/dataset-specification.md).
 
 ```bash
 make db-reset
 ```
 
+`make db-seed-full` runs the same fixture stages without dropping schemas. Both commands are local-only, require mock provider modes, the `iserve-dev-assets` Garage bucket and the owner-supplied PCM WAV. Full seed accounts use `password123`; all history, scores, AI operation rows and placeholder audio are synthetic. The placeholder WAV is not correct pronunciation evidence. The full fixture path is not wired into staging deployment. `make db-seed-verify` checks database/storage state, and `make db-seed-summary` reports dynamic table coverage. See [full local seed specification](chore/full-local-database-seeder/dataset-specification.md) and [table coverage](chore/full-local-database-seeder/table-coverage.md).
+
 To seed banners without resetting the database, or to start Garage alone:
 
 ```bash
 make garage-up        # docker compose up -d garage-dev + bootstrap layout/key/bucket
-make db-seed-banners  # ASSET_STORAGE_DRIVER=s3 bun run db:seed:banners --dev
+make db-seed-banners  # localized banner fixture without a reset
 ```
 
 The seed accepts `--dev` (loopback only) or `--staging` (the staging Compose database in a production process), and it is idempotent: if `app.banners` already has any row it creates nothing. It uses the first active Lecturer profile as the owner and fails clearly when none exists. The required `S3_*` and `GARAGE_*` values live in `.env`; see `.env.example`.

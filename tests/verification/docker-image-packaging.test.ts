@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..', '..');
 const dockerfile = readFileSync(join(root, 'Dockerfile'), 'utf8');
+const dockerignore = readFileSync(join(root, '.dockerignore'), 'utf8');
 const checker = readFileSync(
   join(root, 'scripts/verification/verify-docker-image.sh'),
   'utf8',
@@ -27,6 +28,12 @@ function runnerCopies(): string[] {
 }
 
 describe('Docker runner packaging', () => {
+  test('excludes the owner-supplied local dummy audio from release build context', () => {
+    expect(dockerignore.split(/\r?\n/)).toContain(
+      'public/assets/audio/tts/questions/dummy-audio.wav',
+    );
+  });
+
   test('copies every deployed script into the runner stage', () => {
     const copies = runnerCopies();
     for (const script of DEPLOYED_SCRIPTS) {

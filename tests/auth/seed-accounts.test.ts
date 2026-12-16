@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { hashPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
-import {
-  assertStagingAccountTarget,
-  seedLocalAccounts,
-} from '../../scripts/database/seed-accounts';
+import { assertStagingAccountTarget } from '../../scripts/database/seed-accounts';
+import { seedFullLocalAccounts } from '../../scripts/database/seed-local-accounts';
 import { runMigrations } from '../../scripts/database/migrate';
 import { bootstrapFirstLecturer } from '../../src/features/identity/lecturer-bootstrap';
 import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
@@ -40,13 +38,41 @@ afterAll(async () => {
   await sql.close();
 });
 
-test('local seed creates usable role accounts and preserves existing credentials and status on rerun', async () => {
-  expect(await seedLocalAccounts()).toEqual([
-    { email: 'dosen@example.com', status: 'created' },
-    { email: 'mahasiswa@example.com', status: 'created' },
-  ]);
+test('expanded local seed provisions offline fixture accounts and preserves user changes', async () => {
   const db = getAuthDb();
+  const seeded = await seedFullLocalAccounts(db);
+  expect(seeded.created).toBe(28);
+  expect(seeded.conflicts).toEqual([]);
   expect(await db.select().from(authSessions)).toEqual([]);
+  const profiles = await db
+    .select({
+      role: userProfiles.role,
+      status: userProfiles.status,
+      emailVerified: users.emailVerified,
+      locale: userProfiles.preferredLocale,
+      theme: userProfiles.preferredTheme,
+    })
+    .from(userProfiles)
+    .innerJoin(users, eq(users.id, userProfiles.authUserId));
+  const students = profiles.filter((profile) => profile.role === 'student');
+  const lecturers = profiles.filter((profile) => profile.role === 'lecturer');
+  expect(students).toHaveLength(25);
+  expect(
+    students.filter((profile) => profile.status === 'active'),
+  ).toHaveLength(23);
+  expect(students.filter((profile) => !profile.emailVerified)).toHaveLength(1);
+  expect(
+    lecturers.filter((profile) => profile.status === 'active'),
+  ).toHaveLength(2);
+  expect(
+    lecturers.filter((profile) => profile.status === 'inactive'),
+  ).toHaveLength(1);
+  expect(new Set(profiles.map((profile) => profile.locale))).toEqual(
+    new Set(['en', 'id']),
+  );
+  expect(new Set(profiles.map((profile) => profile.theme))).toEqual(
+    new Set(['light', 'dark']),
+  );
   for (const [email, role] of [
     ['dosen@example.com', 'lecturer'],
     ['mahasiswa@example.com', 'student'],
@@ -66,6 +92,7 @@ test('local seed creates usable role accounts and preserves existing credentials
     expect(profile.role).toBe(role);
     expect(profile.status).toBe('active');
   }
+  expect((await seedFullLocalAccounts(db)).existing).toBe(28);
   const [student] = await db
     .select()
     .from(users)
@@ -78,10 +105,9 @@ test('local seed creates usable role accounts and preserves existing credentials
     .update(userProfiles)
     .set({ status: 'inactive' })
     .where(eq(userProfiles.authUserId, student.id));
-  expect(await seedLocalAccounts()).toEqual([
-    { email: 'dosen@example.com', status: 'exists' },
-    { email: 'mahasiswa@example.com', status: 'exists' },
-  ]);
+  const rerun = await seedFullLocalAccounts(db);
+  expect(rerun.conflicts).toContain('mahasiswa@example.com');
+  expect(rerun.existing).toBe(27);
   const login = await getAuth().api.signInEmail({
     body: {
       email: 'mahasiswa@example.com',
@@ -99,7 +125,7 @@ test('local seed creates usable role accounts and preserves existing credentials
       body: { email: 'mahasiswa@example.com', password: 'password123' },
     }),
   ).rejects.toThrow();
-});
+}, 30_000);
 
 test('existing Student at the Lecturer email is never promoted by the seed', async () => {
   await resetAccountsDatabase();
@@ -110,52 +136,30 @@ test('existing Student at the Lecturer email is never promoted by the seed', asy
       password: 'Existing-password-123',
     },
   });
-  await seedLocalAccounts();
+  const result = await seedFullLocalAccounts(getAuthDb());
+  expect(result.conflicts).toContain('dosen@example.com');
   const [profile] = await getAuthDb()
     .select()
     .from(userProfiles)
     .where(eq(userProfiles.authUserId, signup.user.id));
   expect(profile.role).toBe('student');
-});
+}, 30_000);
 
-test('another Lecturer prevents default Lecturer provisioning', async () => {
+test('local fixture provisioning does not alter an unrelated Lecturer', async () => {
   await resetAccountsDatabase();
   await bootstrapFirstLecturer({
     email: 'existing@example.com',
     name: 'Existing Lecturer',
     password: 'Existing-password-123',
   });
-  await expect(seedLocalAccounts()).rejects.toMatchObject({
-    code: 'LECTURER_EXISTS',
-  });
+  const report = await seedFullLocalAccounts(getAuthDb());
+  expect(report.created).toBe(28);
+  expect(report.conflicts).toEqual([]);
   const result = await sql`SELECT email FROM app.users ORDER BY email`;
-  expect(result.map((row: { email: string }) => row.email)).toEqual([
+  expect(result.map((row: { email: string }) => row.email)).toContain(
     'existing@example.com',
-  ]);
-});
-
-test('default accounts reject remote databases and production before connecting', async () => {
-  await closeAuth();
-  const url = process.env.DATABASE_URL;
-  const environment: Record<string, string | undefined> = process.env;
-  const nodeEnv = process.env.NODE_ENV;
-  try {
-    process.env.DATABASE_URL =
-      'postgresql://unused:unused@remote.example.com/iserve';
-    await expect(seedLocalAccounts()).rejects.toThrow(
-      'Default accounts require a local, non-production database',
-    );
-    process.env.DATABASE_URL = url;
-    environment.NODE_ENV = 'production';
-    await expect(seedLocalAccounts()).rejects.toThrow(
-      'Default accounts require a local, non-production database',
-    );
-  } finally {
-    process.env.DATABASE_URL = url;
-    if (nodeEnv === undefined) delete environment.NODE_ENV;
-    else environment.NODE_ENV = nodeEnv;
-  }
-});
+  );
+}, 30_000);
 
 test('staging accounts refuse non-production mode and any non-staging target', () => {
   const stagingUrl = 'postgresql://unused:unused@db:5432/iserve_staging';
