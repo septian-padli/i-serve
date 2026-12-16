@@ -173,18 +173,16 @@ export function ScenarioActivityTab({
     null,
   );
   const [busyAction, setBusyAction] = React.useState<
-    | 'add'
-    | 'save'
-    | 'settings'
-    | 'delete'
-    | 'generate-all'
-    | 'approve-all'
-    | 'row'
-    | null
+    'add' | 'save' | 'settings' | 'delete' | 'approve-all' | 'row' | null
   >(null);
   const [progress, setProgress] = React.useState<string | null>(null);
   const [lastResult, setLastResult] = React.useState<string | null>(null);
   const [approveConfirmOpen, setApproveConfirmOpen] = React.useState(false);
+  const [busyQuestionKey, setBusyQuestionKey] = React.useState<string | null>(
+    null,
+  );
+  const [regenerateConfirmQuestionKey, setRegenerateConfirmQuestionKey] =
+    React.useState<string | null>(null);
   const busy = busyAction !== null;
 
   const dirtyKeys = React.useMemo(
@@ -506,9 +504,10 @@ export function ScenarioActivityTab({
     }
   };
 
-  const handleRegenerateAudio = async (questionKey: string) => {
+  const handleGenerateQuestionAudio = async (questionKey: string) => {
     if (!configEtag || blockQuestionBankMutation()) return;
     setBusyAction('row');
+    setBusyQuestionKey(questionKey);
     try {
       await m02Client.generateQuestionAudio(
         unitSlug,
@@ -525,6 +524,7 @@ export function ScenarioActivityTab({
     } catch (err) {
       reportError(err);
     } finally {
+      setBusyQuestionKey(null);
       setBusyAction(null);
     }
   };
@@ -546,35 +546,6 @@ export function ScenarioActivityTab({
     } catch (err) {
       reportError(err);
     } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleGenerateAll = async () => {
-    if (!configEtag || blockQuestionBankMutation()) return;
-    const candidates = summary?.notGenerated ?? 0;
-    setBusyAction('generate-all');
-    setLastResult(null);
-    setProgress(
-      locale === 'id'
-        ? `Membuat audio untuk ${candidates} soal...`
-        : `Generating audio for ${candidates} question(s)...`,
-    );
-    try {
-      const res = await m02Client.generateMissingQuestionAudio(
-        unitSlug,
-        scenarioSlug,
-        configEtag,
-      );
-      setSummary(res.data.summary);
-      const message = describeBatch(res.data);
-      setLastResult(message);
-      await onRefresh();
-      onSuccess(message);
-    } catch (err) {
-      reportError(err);
-    } finally {
-      setProgress(null);
       setBusyAction(null);
     }
   };
@@ -974,15 +945,8 @@ export function ScenarioActivityTab({
               type="button"
               variant="outline"
               size="sm"
-              disabled={
-                audioOpsLocked ||
-                !summary ||
-                summary.notGenerated === 0 ||
-                busyAction === 'generate-all'
-              }
-              loading={busyAction === 'generate-all'}
-              loadingLabel={copy.scenarioDetail.activity.generateAllTts}
-              onClick={() => void handleGenerateAll()}
+              disabled
+              title={copy.scenarioDetail.activity.generateAllDisabledNotice}
             >
               <Volume2 className="size-4" aria-hidden="true" />
               <span>{copy.scenarioDetail.activity.generateAllTts}</span>
@@ -1124,16 +1088,43 @@ export function ScenarioActivityTab({
                           variant="outline"
                           size="sm"
                           disabled={audioOpsLocked}
-                          onClick={() =>
-                            void handleRegenerateAudio(item.questionKey)
+                          loading={busyQuestionKey === item.questionKey}
+                          loadingLabel={
+                            copy.scenarioDetail.activity.regenerateAudio
                           }
+                          onClick={() => {
+                            if (approved) {
+                              setRegenerateConfirmQuestionKey(item.questionKey);
+                              return;
+                            }
+                            void handleGenerateQuestionAudio(item.questionKey);
+                          }}
                         >
                           <Volume2 className="size-4" aria-hidden="true" />
                           <span>
                             {copy.scenarioDetail.activity.regenerateAudio}
                           </span>
                         </Button>
-                      ) : null}
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={audioOpsLocked}
+                          loading={busyQuestionKey === item.questionKey}
+                          loadingLabel={
+                            copy.scenarioDetail.activity.generateAudio
+                          }
+                          onClick={() =>
+                            void handleGenerateQuestionAudio(item.questionKey)
+                          }
+                        >
+                          <Volume2 className="size-4" aria-hidden="true" />
+                          <span>
+                            {copy.scenarioDetail.activity.generateAudio}
+                          </span>
+                        </Button>
+                      )}
                       {awaitingApproval ? (
                         <Button
                           type="button"
@@ -1510,6 +1501,24 @@ export function ScenarioActivityTab({
         </div>
       </SectionCard>
 
+      <ConfirmDialog
+        open={regenerateConfirmQuestionKey !== null}
+        onOpenChange={(open) => {
+          if (!open) setRegenerateConfirmQuestionKey(null);
+        }}
+        title={copy.scenarioDetail.activity.regenerateApprovedConfirmTitle}
+        description={
+          copy.scenarioDetail.activity.regenerateApprovedConfirmDescription
+        }
+        confirmLabel={copy.scenarioDetail.activity.regenerateAudio}
+        locale={locale}
+        variant="destructive"
+        onConfirm={() => {
+          const questionKey = regenerateConfirmQuestionKey;
+          setRegenerateConfirmQuestionKey(null);
+          if (questionKey) void handleGenerateQuestionAudio(questionKey);
+        }}
+      />
       <ConfirmDialog
         open={approveConfirmOpen}
         onOpenChange={setApproveConfirmOpen}

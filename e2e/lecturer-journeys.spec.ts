@@ -185,15 +185,17 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     const generateAll = page.getByRole('button', {
       name: 'Generate All TTS',
     });
-    await expect(generateAll).toBeEnabled();
-    await generateAll.click();
-    await expect(
-      page
-        .getByText('Generated: 5. Approved: 0. Skipped: 0. Failed: 0.', {
-          exact: true,
-        })
-        .first(),
-    ).toBeVisible();
+    await expect(generateAll).toBeDisabled();
+    for (let remaining = 5; remaining > 0; remaining -= 1) {
+      const generate = page
+        .getByRole('button', { name: 'Generate Audio' })
+        .first();
+      await expect(generate).toBeEnabled();
+      await generate.click();
+      await expect(
+        page.getByRole('button', { name: 'Generate Audio' }),
+      ).toHaveCount(remaining - 1);
+    }
 
     await page.getByRole('button', { name: 'Approve All Audio' }).click();
     await page
