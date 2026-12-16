@@ -82,6 +82,7 @@ sh stack-up.sh
 ```
 
 Run the bootstrap before the containers that use storage are recreated: with `ASSET_STORAGE_DRIVER=s3` and no reachable Garage, asset operations fail closed instead of silently storing in memory. The bootstrap is idempotent (single-node layout, imported key, bucket, read/write/owner grant) and reads `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` from `.env`. No Garage port is published; operator access is `docker compose exec garage /garage -c /etc/garage.toml status`.
+Staging sets `S3_ACCESS_MODE=proxy` because Garage has no public S3 hostname. Authorized asset URLs then point at the app content route, which re-checks identity and scoped audio signatures before streaming the object from Garage. `S3_ACCESS_MODE=presigned` remains the default for storage endpoints that are directly reachable, including production R2.
 
 ### Local Garage (asset storage)
 
