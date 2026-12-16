@@ -163,6 +163,10 @@ Sign-up and an anonymous resend answer one generic `503 TECHNICAL_FAILURE` probl
 - **Rollout flow:** Sync `compose.yaml` and `deploy.sh`, atomically update `APP_IMAGE` to the immutable `@sha256:...` digest in VPS `.env`, ensure `db` is healthy, run `bun scripts/database/migrate.ts`, recreate `app`, `realtime`, and `worker` (`--profile full`), and verify `/api/health`, `/api/health/ready`, `realtime:3001`, and `worker` status internally and over HTTPS.
 - **Details & activation checklist:** See [implementation-plan.md](chore/ci-cd/implementation-plan.md) and [post-execution.md](chore/ci-cd/post-execution.md).
 
+### Final image packaging gate
+
+`bash scripts/verification/verify-docker-image.sh <image-ref>` inspects the actual final runner image without starting app or maintenance commands. It checks the runtime's package metadata, Next.js output, production dependencies, database/auth/runtime/storage entrypoints, non-root user and healthcheck; failures identify missing paths. The PR Quality workflow builds one disposable `linux/amd64` runner image for this check (an additional image build, using the GHA cache); the Deploy workflow verifies the already-pushed immutable digest before VPS rollout, reusing its existing build. Unit packaging checks alone do not establish image completeness. Neither gate invokes staging reset, storage purge, database access or AI providers.
+
 ## 7. Backup / Restore / Incident (OPEN)
 
 - Encrypted DB backups to R2 + restore testing are required (SYS-24/ADR-024) but **not configured yet**.

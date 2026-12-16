@@ -5,6 +5,7 @@ import {
   beforeEach,
   describe,
   expect,
+  spyOn,
   test,
 } from 'bun:test';
 import { SQL } from 'bun';
@@ -42,6 +43,7 @@ import {
 import { computeAudioSha256Hex } from '../../src/features/activity/audio-validation';
 import {
   createDatabaseClient,
+  getDedicatedWriterDb,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import {
@@ -119,10 +121,17 @@ function successBody(): string {
 
 interface FetchState {
   calls: number;
-  responder: () => Response;
+  responder: () => Response | Promise<Response>;
 }
 
-function installGeminiAdapter(state: FetchState): void {
+function installGeminiAdapter(
+  state: FetchState,
+  overrides: Partial<{
+    requestsPerMinute: number;
+    maxQueueWaitMs: number;
+    now: () => number;
+  }> = {},
+): void {
   const fetchImpl = (async () => {
     state.calls += 1;
     return state.responder();
@@ -134,10 +143,10 @@ function installGeminiAdapter(state: FetchState): void {
         model: MODEL,
         voice: VOICE,
         timeoutMs: 15_000,
-        requestsPerMinute: 60,
-        maxQueueWaitMs: 1_500,
+        requestsPerMinute: overrides.requestsPerMinute ?? 60,
+        maxQueueWaitMs: overrides.maxQueueWaitMs ?? 1_500,
       },
-      { fetchImpl },
+      { fetchImpl, now: overrides.now },
     ),
   );
 }
@@ -353,6 +362,103 @@ async function assertNoPersistenceEvidence(
   `) as Array<{ count: number }>;
   expect(scopedOrphans.count).toBe(0);
   expect(storage.writtenKeys).toEqual([]);
+}
+
+interface FailureUsage {
+  operation_key: string;
+  capability: string;
+  provider: string;
+  actual_model: string | null;
+  asset_id: string | null;
+  status: string;
+  failure_code: string | null;
+  usage_metrics: Record<string, unknown> | null;
+  started_at: Date;
+  ended_at: Date | null;
+}
+
+/** Reads durable TTS failure evidence correlated to one original operation key. */
+async function failureUsage(correlationKey: string): Promise<FailureUsage[]> {
+  return (await sql`
+    SELECT operation_key, capability, provider, actual_model, asset_id,
+           status, failure_code, usage_metrics, started_at, ended_at
+      FROM app.ai_usage_records
+     WHERE usage_metrics->>'correlationKey' = ${correlationKey}
+     ORDER BY started_at ASC, operation_key ASC
+  `) as FailureUsage[];
+}
+
+async function assertFailureUsage(
+  correlationKey: string,
+  expected: {
+    count: number;
+    failureCode: string;
+    status: 'failed' | 'uncertain';
+    upstreamAttempted: boolean | null;
+    retryAfterSeconds?: number;
+    provider?: string;
+  },
+): Promise<FailureUsage[]> {
+  const rows = await failureUsage(correlationKey);
+  expect(rows).toHaveLength(expected.count);
+  const attemptPattern = new RegExp(
+    `^${correlationKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:attempt:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`,
+  );
+  const keys = new Set<string>();
+  for (const row of rows) {
+    expect(row.operation_key).toMatch(attemptPattern);
+    expect(keys.has(row.operation_key)).toBe(false);
+    keys.add(row.operation_key);
+    expect(row.capability).toBe('tts');
+    expect(row.provider).toBe(expected.provider ?? 'google');
+    expect(row.actual_model === MODEL || row.actual_model === null).toBe(true);
+    expect(row.asset_id).toBeNull();
+    expect(row.status).toBe(expected.status);
+    expect(row.failure_code).toBe(expected.failureCode);
+    expect(row.ended_at).not.toBeNull();
+    expect(row.ended_at!.getTime()).toBeGreaterThanOrEqual(
+      row.started_at.getTime(),
+    );
+    const metrics = row.usage_metrics as Record<string, unknown>;
+    expect(metrics.correlationKey).toBe(correlationKey);
+    expect(metrics.upstreamAttempted).toBe(expected.upstreamAttempted);
+    if (expected.retryAfterSeconds === undefined) {
+      expect(metrics).not.toHaveProperty('retryAfterSeconds');
+    } else {
+      expect(metrics.retryAfterSeconds).toBe(expected.retryAfterSeconds);
+    }
+    expect(metrics).not.toHaveProperty('text');
+    expect(metrics).not.toHaveProperty('rawResponse');
+    expect(metrics).not.toHaveProperty('apiKey');
+  }
+  return rows;
+}
+
+async function questionOperationKey(
+  draft: Draft,
+  key: string,
+): Promise<string> {
+  return `tts:question:${await configIdOf(draft)}:${draft.itemKey}:${key}`;
+}
+
+async function vocabOperationKey(draft: Draft, key: string): Promise<string> {
+  return `tts:vocab:${await configIdOf(draft)}:${draft.itemKey}:${key}`;
+}
+
+const configIds = new Map<string, string>();
+
+/** Resolves the stable config id used to compose the server-side operation key. */
+async function configIdOf(draft: Draft): Promise<string> {
+  const cached = configIds.get(draft.scenarioId);
+  if (cached) return cached;
+  const [row] = (await sql`
+    SELECT ac.id::text AS id FROM app.activity_configurations ac
+     WHERE ac.scenario_id = ${draft.scenarioId}
+     LIMIT 1
+  `) as Array<{ id: string }>;
+  if (!row) throw new Error('Missing activity configuration for draft');
+  configIds.set(draft.scenarioId, row.id);
+  return row.id;
 }
 
 beforeAll(async () => {
@@ -882,6 +988,588 @@ describe('B01 Gemini TTS integration through the shared pipeline', () => {
          )
     `) as Array<{ total: number }>;
     expect(stored.total).toBe(3);
+  });
+
+  // --- Failed generation attempt regression coverage -----------------------
+  // Priority 1: successful key stays reserved for the asset; a failed attempt
+  // is separate durable evidence and the original HTTP response is preserved.
+  test('failed question generation keeps the successful key free for retry', async () => {
+    state.responder = () => failureResponse(500);
+    const draft = await createQuestionDraft();
+    const key = `b01-q-fail-retry-${crypto.randomUUID()}`;
+    const correlationKey = await questionOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateQuestion(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(503);
+      expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+    }
+    expect(state.calls).toBe(1);
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'provider_unavailable',
+      status: 'failed',
+      upstreamAttempted: true,
+    });
+    const [reserved] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_usage_records
+       WHERE operation_key = ${correlationKey}
+    `) as Array<{ count: number }>;
+    expect(reserved.count).toBe(0);
+    await assertNoPersistenceEvidence(draft, storage, before);
+
+    state.responder = okResponse;
+    const current = await getActivityConfig(
+      client.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'activity',
+    );
+    if (!current.ok) throw new Error(current.failure.detail);
+    const retry = await generateQuestionAudio(client.db, {
+      unitSlug: draft.unitSlug,
+      scenarioSlug: draft.scenarioSlug,
+      questionKey: draft.itemKey,
+      lecturerProfileId: lecturerId,
+      idempotencyKey: key,
+      ifMatchHeader: current.etag,
+      rawBody: {},
+    });
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.asset.state).toBe('ready');
+    expect(state.calls).toBe(2);
+    const [success] = (await sql`
+      SELECT operation_key, status, asset_id FROM app.ai_usage_records
+       WHERE operation_key = ${correlationKey}
+    `) as Array<Record<string, unknown>>;
+    expect(success.status).toBe('succeeded');
+    expect(success.asset_id).toBe(retry.asset.assetId);
+    expect((await failureUsage(correlationKey)).length).toBe(1);
+
+    const replay = await generateQuestionAudio(client.db, {
+      unitSlug: draft.unitSlug,
+      scenarioSlug: draft.scenarioSlug,
+      questionKey: draft.itemKey,
+      lecturerProfileId: lecturerId,
+      idempotencyKey: key,
+      ifMatchHeader: retry.configEtag,
+      rawBody: {},
+    });
+    expect(replay.ok).toBe(true);
+    if (!replay.ok) return;
+    expect(replay.asset.assetId).toBe(retry.asset.assetId);
+    expect(state.calls).toBe(2);
+    expect((await failureUsage(correlationKey)).length).toBe(1);
+  });
+
+  test('failed vocab generation keeps the successful key free for retry', async () => {
+    state.responder = () => failureResponse(429, '7');
+    const draft = await createVocabDraft('Concierge desk');
+    const key = `b01-v-fail-retry-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateReference(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(429);
+      expect(failed.failure.code).toBe('RATE_LIMITED');
+      expect(failed.failure.headers?.['retry-after']).toBe('7');
+    }
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'rate_limited',
+      status: 'failed',
+      upstreamAttempted: true,
+      retryAfterSeconds: 7,
+    });
+    await assertNoPersistenceEvidence(draft, storage, before);
+
+    state.responder = okResponse;
+    const retry = await generateReference(draft, key);
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.asset.state).toBe('ready');
+    const [success] = (await sql`
+      SELECT operation_key, status, asset_id FROM app.ai_usage_records
+       WHERE operation_key = ${correlationKey}
+    `) as Array<Record<string, unknown>>;
+    expect(success.status).toBe('succeeded');
+    expect(success.asset_id).toBe(retry.asset.assetId);
+    expect((await failureUsage(correlationKey)).length).toBe(1);
+  });
+
+  // Priority 2: distinct durable evidence per failed generation attempt.
+  test('repeated failures with the same key record distinct attempt rows', async () => {
+    state.responder = () => failureResponse(500);
+    const draft = await createVocabDraft();
+    const key = `b01-repeat-fail-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    for (const attempt of [1, 2, 3]) {
+      const failed = await generateReference(draft, key);
+      expect(failed.ok).toBe(false);
+      if (!failed.ok) {
+        expect(failed.failure.status).toBe(503);
+        expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+      }
+      expect(state.calls).toBe(attempt);
+      await assertFailureUsage(correlationKey, {
+        count: attempt,
+        failureCode: 'provider_unavailable',
+        status: 'failed',
+        upstreamAttempted: true,
+      });
+      await assertNoPersistenceEvidence(draft, storage, before);
+    }
+    const [reserved] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_usage_records
+       WHERE operation_key = ${correlationKey}
+    `) as Array<{ count: number }>;
+    expect(reserved.count).toBe(0);
+  });
+
+  // Priority 3: local config/quota failures never claim an upstream call.
+  test('missing provider configuration records a local attempted=false failure', async () => {
+    setTtsGeneratorForTest({
+      async synthesize() {
+        throw new TtsConfigurationError(
+          'Incomplete AI configuration: GEMINI_API_KEY is required for real tts mode',
+        );
+      },
+    });
+    const draft = await createVocabDraft();
+    const key = `b01-config-fail-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateReference(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(503);
+      expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+      expect(failed.failure.detail).toContain('not configured');
+    }
+    expect(state.calls).toBe(0);
+    const rows = await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'configuration_error',
+      status: 'failed',
+      upstreamAttempted: false,
+    });
+    expect(rows[0]!.actual_model).toBeNull();
+    await assertNoPersistenceEvidence(draft, storage, before);
+  });
+
+  test('local quota rejection records attempted=false with retry information', async () => {
+    const clock = { now: 1_000 };
+    installGeminiAdapter(state, {
+      requestsPerMinute: 1,
+      maxQueueWaitMs: 0,
+      now: () => clock.now,
+    });
+    const firstDraft = await createVocabDraft();
+    const first = await generateReference(firstDraft);
+    if (!first.ok) throw new Error(first.failure.detail);
+    const draft = await createVocabDraft();
+    const key = `b01-quota-fail-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateReference(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(429);
+      expect(failed.failure.code).toBe('RATE_LIMITED');
+    }
+    expect(state.calls).toBe(1);
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'quota_unavailable',
+      status: 'failed',
+      upstreamAttempted: false,
+      retryAfterSeconds: 60,
+    });
+    await assertNoPersistenceEvidence(draft, storage, before);
+  });
+
+  // Priority 4: provider classification matrix for both HTTP and non-HTTP.
+  test('HTTP 429/500/401/403 classify as upstream-attempted failures', async () => {
+    const cases = [
+      {
+        status: 429,
+        retryAfter: '7',
+        httpStatus: 429,
+        httpCode: 'RATE_LIMITED',
+        failureCode: 'rate_limited',
+        retryAfterSeconds: 7,
+      },
+      {
+        status: 500,
+        httpStatus: 503,
+        httpCode: 'PROVIDER_UNAVAILABLE',
+        failureCode: 'provider_unavailable',
+      },
+      {
+        status: 401,
+        httpStatus: 503,
+        httpCode: 'PROVIDER_UNAVAILABLE',
+        failureCode: 'unauthorized',
+      },
+      {
+        status: 403,
+        httpStatus: 503,
+        httpCode: 'PROVIDER_UNAVAILABLE',
+        failureCode: 'unauthorized',
+      },
+    ] as const;
+    for (const entry of cases) {
+      state.calls = 0;
+      state.responder = () =>
+        'retryAfter' in entry
+          ? failureResponse(entry.status, entry.retryAfter)
+          : failureResponse(entry.status);
+      installGeminiAdapter(state);
+      const draft = await createVocabDraft();
+      const key = `b01-http-${entry.status}-${crypto.randomUUID()}`;
+      const correlationKey = await vocabOperationKey(draft, key);
+      const storage = new TrackingStorage();
+      setAssetStorageForTests(storage);
+      const before = await persistenceCounts();
+      const failed = await generateReference(draft, key);
+      expect(failed.ok).toBe(false);
+      if (!failed.ok) {
+        expect(failed.failure.status).toBe(entry.httpStatus);
+        expect(failed.failure.code).toBe(entry.httpCode);
+        if ('retryAfter' in entry) {
+          expect(failed.failure.headers?.['retry-after']).toBe(
+            entry.retryAfter,
+          );
+        }
+      }
+      expect(state.calls).toBe(1);
+      await assertFailureUsage(correlationKey, {
+        count: 1,
+        failureCode: entry.failureCode,
+        status: 'failed',
+        upstreamAttempted: true,
+        ...('retryAfterSeconds' in entry
+          ? { retryAfterSeconds: entry.retryAfterSeconds }
+          : {}),
+      });
+      await assertNoPersistenceEvidence(draft, storage, before);
+    }
+  });
+
+  test('timeout records an uncertain attempt, not a claimed provider failure', async () => {
+    setTtsGeneratorForTest({
+      async synthesize() {
+        throw new TtsProviderError('timeout', 'Gemini TTS request timed out', {
+          upstreamAttempted: true,
+        });
+      },
+    });
+    const draft = await createVocabDraft();
+    const key = `b01-timeout-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateReference(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(503);
+      expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+      expect(failed.failure.detail).toContain('timed out');
+    }
+    const rows = await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'timeout',
+      status: 'uncertain',
+      upstreamAttempted: true,
+    });
+    expect(rows[0]!.provider).toBe('google');
+    await assertNoPersistenceEvidence(draft, storage, before);
+  });
+
+  test('malformed provider response records an upstream-attempted failure', async () => {
+    state.responder = () =>
+      new Response('not json', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    const draft = await createQuestionDraft();
+    const key = `b01-malformed-${crypto.randomUUID()}`;
+    const correlationKey = await questionOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateQuestion(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(503);
+      expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+      expect(failed.failure.detail).toContain('unusable audio');
+    }
+    expect(state.calls).toBe(1);
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'malformed_response',
+      status: 'failed',
+      upstreamAttempted: true,
+    });
+    await assertNoPersistenceEvidence(draft, storage, before);
+  });
+
+  // Priority 5: post-upload rollback still leaves durable failure evidence.
+  test('storage failure after synthesis records evidence after rollback', async () => {
+    class FailingStorage extends TrackingStorage {
+      override async putGeneratedObject(): Promise<{
+        byteSize: number;
+        sha256: string;
+      }> {
+        throw new Error('storage offline');
+      }
+    }
+    const draft = await createVocabDraft();
+    const key = `b01-storage-fail-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new FailingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateReference(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(500);
+      expect(failed.failure.code).toBe('TECHNICAL_FAILURE');
+      expect(failed.failure.detail).toContain('upload failed');
+    }
+    expect(state.calls).toBe(1);
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'storage_failure',
+      status: 'failed',
+      upstreamAttempted: true,
+    });
+    await assertNoPersistenceEvidence(draft, storage, before);
+  });
+
+  test('association failure after upload records evidence after rollback', async () => {
+    const draft = await createQuestionDraft();
+    const key = `b01-assoc-fail-${crypto.randomUUID()}`;
+    const correlationKey = await questionOperationKey(draft, key);
+    const uploadedKeys: string[] = [];
+    class DriftStorage extends TrackingStorage {
+      override async putGeneratedObject(input: {
+        objectKey: string;
+        bytes: Uint8Array;
+        contentType: string;
+      }): Promise<{ byteSize: number; sha256: string }> {
+        const stored = await super.putGeneratedObject(input);
+        uploadedKeys.push(input.objectKey);
+        // Simulate a concurrent draft edit landing after the upload.
+        await sql`
+          DELETE FROM app.activity_questions
+           WHERE question_key = ${draft.itemKey}
+        `;
+        return stored;
+      }
+    }
+    const storage = new DriftStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const failed = await generateQuestion(draft, key);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.failure.status).toBe(409);
+      expect(failed.failure.code).toBe('STALE_VERSION');
+    }
+    expect(state.calls).toBe(1);
+    expect(uploadedKeys).toHaveLength(1);
+    await assertFailureUsage(correlationKey, {
+      count: 1,
+      failureCode: 'association_failure',
+      status: 'failed',
+      upstreamAttempted: true,
+    });
+    const after = await persistenceCounts();
+    expect(after.assets).toBe(before.assets);
+    expect(after.orphans).toBe(before.orphans);
+    const [orphan] = (await sql`
+      SELECT state FROM app.audio_orphan_objects
+       WHERE object_key = ${uploadedKeys[0]}
+    `) as Array<{ state: string }>;
+    expect(orphan.state).toBe('cleaned');
+    expect(
+      await getAssetStorage().getStoredObject(uploadedKeys[0]!),
+    ).toBeNull();
+  });
+
+  // Priority 6: telemetry insert failure never masks the application failure.
+  test('failure telemetry insert failure does not mask the original response', async () => {
+    state.responder = () => failureResponse(500);
+    const draft = await createVocabDraft();
+    const key = `b01-telemetry-fail-${crypto.randomUUID()}`;
+    const correlationKey = await vocabOperationKey(draft, key);
+    const storage = new TrackingStorage();
+    setAssetStorageForTests(storage);
+    const before = await persistenceCounts();
+    const spy = spyOn(getDedicatedWriterDb(client.db), 'transaction');
+    spy.mockImplementation(() => {
+      throw new Error('telemetry writer unavailable');
+    });
+    try {
+      const failed = await generateReference(draft, key);
+      expect(failed.ok).toBe(false);
+      if (!failed.ok) {
+        expect(failed.failure.status).toBe(503);
+        expect(failed.failure.code).toBe('PROVIDER_UNAVAILABLE');
+      }
+      expect((await failureUsage(correlationKey)).length).toBe(0);
+      await assertNoPersistenceEvidence(draft, storage, before);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // Priority 7: bulk partial failure records one attempt per failed item.
+  test('bulk partial failure records one attempt per failed item and allows resume', async () => {
+    const tag = suffix();
+    const unitSlug = `b01-bulk-attempt-${tag}`;
+    const scenarioSlug = `b01-bulk-attempt-${tag}`;
+    const { unitId } = await createSealedUnit(sql, unitSlug);
+    const { scenarioId } = await createSealedScenario(
+      sql,
+      unitId,
+      scenarioSlug,
+    );
+    const config = await putActivityConfig(
+      client.db,
+      unitSlug,
+      scenarioSlug,
+      'activity',
+      '*',
+      null,
+      {
+        activityType: 'activity',
+        configuration: {
+          replayLimit: null,
+          showQuestionText: null,
+          maxAnswerDurationMs: null,
+          maxAnswerSubmissions: null,
+        },
+      },
+    );
+    if (!config.ok) throw new Error(config.failure.detail);
+    let etag = config.etag;
+    const questionKeys: string[] = [];
+    const texts = [
+      'Is breakfast included?',
+      'Where is the lift?',
+      'Can I have the bill?',
+    ];
+    for (const [index, text] of texts.entries()) {
+      const created = await createQuestion(
+        client.db,
+        unitSlug,
+        scenarioSlug,
+        etag,
+        {
+          questionText: text,
+          questionType: 'short_answer',
+          sourceKey: null,
+          referenceAnswer: null,
+          expectedPoints: [],
+          eligible: true,
+          position: index + 1,
+          audioAssetId: null,
+        },
+      );
+      if (!created.ok) throw new Error(created.failure.detail);
+      etag = created.etag;
+      questionKeys.push(created.question.questionKey);
+    }
+
+    state.calls = 0;
+    state.responder = () =>
+      state.calls === 1 ? okResponse() : failureResponse(429, '20');
+    installGeminiAdapter(state, { requestsPerMinute: 600 });
+    const bulkKey = `b01-bulk-attempt-${tag}`;
+    const [configRow] = (await sql`
+      SELECT ac.id::text AS id FROM app.activity_configurations ac
+       WHERE ac.scenario_id = ${scenarioId}
+       LIMIT 1
+    `) as Array<{ id: string }>;
+    if (!configRow) throw new Error('Missing bulk activity configuration');
+    const before = await persistenceCounts();
+    const first = await generateMissingQuestionAudio(client.db, {
+      unitSlug,
+      scenarioSlug,
+      lecturerProfileId: lecturerId,
+      idempotencyKey: bulkKey,
+      ifMatchHeader: etag,
+      rawBody: {},
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.results.map((result) => result.status)).toEqual([
+      'generated',
+      'failed',
+      'failed',
+    ]);
+    expect(state.calls).toBe(3);
+    for (const questionKey of questionKeys) {
+      const correlationKey = `tts:question:${configRow.id}:${questionKey}:${bulkKey}`;
+      const rows = await failureUsage(correlationKey);
+      if (questionKey === questionKeys[0]) {
+        expect(rows.length).toBe(0);
+        const [success] = (await sql`
+          SELECT status FROM app.ai_usage_records
+           WHERE operation_key = ${correlationKey}
+        `) as Array<{ status: string }>;
+        expect(success.status).toBe('succeeded');
+      } else {
+        await assertFailureUsage(correlationKey, {
+          count: 1,
+          failureCode: 'rate_limited',
+          status: 'failed',
+          upstreamAttempted: true,
+          retryAfterSeconds: 20,
+        });
+      }
+    }
+    const after = await persistenceCounts();
+    expect(after.assets).toBe(before.assets + 1);
+    expect(after.orphans).toBe(before.orphans);
+
+    state.calls = 0;
+    state.responder = okResponse;
+    installGeminiAdapter(state, { requestsPerMinute: 600 });
+    const resumed = await generateMissingQuestionAudio(client.db, {
+      unitSlug,
+      scenarioSlug,
+      lecturerProfileId: lecturerId,
+      idempotencyKey: `b01-bulk-resume-${tag}`,
+      ifMatchHeader: first.configEtag,
+      rawBody: {},
+    });
+    expect(resumed.ok).toBe(true);
+    if (!resumed.ok) return;
+    expect(resumed.results.map((result) => result.status)).toEqual([
+      'generated',
+      'generated',
+    ]);
+    expect(state.calls).toBe(2);
+    expect((await persistenceCounts()).assets).toBe(before.assets + 3);
   });
 
   test('inconsistent provenance is a 500 TECHNICAL_FAILURE', async () => {

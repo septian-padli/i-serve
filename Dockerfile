@@ -41,6 +41,8 @@ COPY --from=builder --chown=bun:bun /app/drizzle ./drizzle
 COPY --from=builder --chown=bun:bun /app/scripts/database ./scripts/database
 COPY --from=builder --chown=bun:bun /app/scripts/auth ./scripts/auth
 COPY --from=builder --chown=bun:bun /app/scripts/runtime ./scripts/runtime
+# The staging reset runs this guard from the deployed image (ADR-069).
+COPY --from=builder --chown=bun:bun /app/scripts/storage ./scripts/storage
 RUN mkdir -p /var/lib/iserve/tmp-evidence && chown -R bun:bun /var/lib/iserve/tmp-evidence
 
 USER bun

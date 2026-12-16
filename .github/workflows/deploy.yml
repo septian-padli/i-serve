@@ -105,6 +105,14 @@ jobs:
           # `push` keep working with an explicit `type=image` output.
           outputs: type=image,compression=zstd,oci-mediatypes=true
 
+      - name: Verify final image contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "${{ steps.prep.outputs.image_name }}@${{ steps.push.outputs.digest }}"
+          bash scripts/verification/verify-docker-image.sh \
+            "${{ steps.prep.outputs.image_name }}@${{ steps.push.outputs.digest }}"
+
       - name: Export immutable image metadata
         id: meta
         shell: bash

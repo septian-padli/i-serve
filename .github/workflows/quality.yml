@@ -197,6 +197,9 @@ jobs:
       - name: Garage lifecycle tests
         run: bun test tests/garage
 
+      - name: Docker packaging tests
+        run: bun test tests/verification
+
       - name: Production build under Bun
         run: bun run build
 
@@ -222,3 +225,25 @@ jobs:
             test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  docker-image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build final runner image
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: iserve-pr-verification:local
+          cache-from: type=gha
+      - name: Verify final runner image
+        run: bash scripts/verification/verify-docker-image.sh iserve-pr-verification:local

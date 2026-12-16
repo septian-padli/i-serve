@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { Asset } from '../../contracts/dto';
 import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
 import { getTtsGenerator } from '../../infrastructure/ai/tts';
+import { GeminiTtsGenerator } from '../../infrastructure/ai/tts/gemini-tts-generator';
+import { MockTtsGenerator } from '../../infrastructure/ai/tts/mock-tts-generator';
 import {
   TtsConfigurationError,
   TtsProviderError,
@@ -24,6 +26,7 @@ import {
   learningAssets,
 } from '../../infrastructure/database/schema';
 import { getAssetStorage } from '../../infrastructure/storage';
+import { getLogger } from '../../infrastructure/observability/logger';
 import {
   computeAudioSha256Hex,
   isWavMimeType,
@@ -41,6 +44,18 @@ type Tx = Pick<
 
 export interface AudioGenerationTracker {
   entries: Array<{ objectKey: string; assetId: string }>;
+  attempt?: {
+    operationKey: string;
+    attemptId: string;
+    activityType: ActivityType;
+    startedAt: Date;
+    provider: 'google' | 'mock-tts';
+    model: string | null;
+    upstreamAttempted: boolean | null;
+    failureCode: string;
+    status: 'failed' | 'uncertain';
+    retryAfterSeconds?: number;
+  };
 }
 
 export class AudioGenerationCommitError extends Error {
@@ -292,6 +307,58 @@ export async function cleanupTrackedGeneratedObjects(
   tracker.entries.length = 0;
 }
 
+/** Records only a generation attempt, never the successful idempotency key. */
+async function recordFailedGenerationAttempt(
+  db: DatabaseClient['db'],
+  tracker: AudioGenerationTracker,
+): Promise<void> {
+  const attempt = tracker.attempt;
+  if (!attempt) return;
+  try {
+    const writer = getDedicatedWriterDb(db);
+    await writer.transaction(async (tx) => {
+      // A synthetic bundle created by generation may have rolled back. Resolve
+      // it only after rollback so the foreign key always refers to committed data.
+      const configurationId = await resolveOrEnsureSyntheticAiConfig(
+        tx,
+        attempt.activityType,
+      );
+      const endedAt = new Date();
+      await tx.insert(aiUsageRecords).values({
+        id: Bun.randomUUIDv7(),
+        operationKey: `${attempt.operationKey}:attempt:${attempt.attemptId}`,
+        aiConfigurationVersionId: configurationId,
+        capability: 'tts',
+        provider: attempt.provider,
+        actualModel: attempt.model,
+        status: attempt.status,
+        startedAt: attempt.startedAt,
+        endedAt: endedAt < attempt.startedAt ? attempt.startedAt : endedAt,
+        failureCode: attempt.failureCode,
+        usageMetrics: {
+          correlationKey: attempt.operationKey,
+          upstreamAttempted: attempt.upstreamAttempted,
+          ...(attempt.retryAfterSeconds === undefined
+            ? {}
+            : { retryAfterSeconds: attempt.retryAfterSeconds }),
+        },
+        schemaVersion: 1,
+      });
+    });
+  } catch {
+    // Telemetry is best-effort when its own database is unavailable. Never
+    // replace the original application failure with a recording failure.
+    getLogger().warn(
+      {
+        capability: 'tts',
+        attemptId: attempt.attemptId,
+        failureCode: attempt.failureCode,
+      },
+      'TTS failure evidence could not be persisted',
+    );
+  }
+}
+
 /**
  * Runs a generation transaction and compensates uploaded-but-uncommitted
  * objects on any thrown error or commit failure. Domain failures are returned
@@ -309,6 +376,8 @@ export async function runAudioGenerationTransaction<T extends object>(
     const result = await db.transaction(async (tx) => fn(tx as Tx, tracker));
     if ('ok' in result && result.ok) {
       tracker.entries.length = 0;
+    } else {
+      await recordFailedGenerationAttempt(db, tracker);
     }
     return result;
   } catch (error) {
@@ -317,6 +386,17 @@ export async function runAudioGenerationTransaction<T extends object>(
       tracker,
       'generated_audio_transaction_failed',
     );
+    if (tracker.attempt) {
+      if (!(error instanceof AudioGenerationCommitError)) {
+        tracker.attempt.failureCode = 'TECHNICAL_FAILURE';
+        tracker.attempt.status =
+          tracker.attempt.upstreamAttempted === true ||
+          tracker.attempt.upstreamAttempted === null
+            ? 'uncertain'
+            : 'failed';
+      }
+      await recordFailedGenerationAttempt(db, tracker);
+    }
     if (error instanceof AudioGenerationCommitError) {
       return { ok: false, failure: error.failure };
     }
@@ -541,11 +621,32 @@ export async function generateAudioAssetInTransaction(
     kind: input.kind,
     voiceKey: input.intent.voiceKey,
   };
+  const attempt: NonNullable<AudioGenerationTracker['attempt']> = {
+    operationKey: input.operationKey,
+    attemptId: Bun.randomUUIDv7(),
+    activityType: input.activityType,
+    startedAt: new Date(),
+    provider: 'google',
+    model: null,
+    upstreamAttempted: false,
+    failureCode: 'TECHNICAL_FAILURE',
+    status: 'failed',
+  };
+  tracker.attempt = attempt;
   let synth: TtsSynthesisResult;
   try {
-    synth = await getTtsGenerator().synthesize(synthesisInput);
+    const generator = getTtsGenerator();
+    if (generator instanceof GeminiTtsGenerator) {
+      attempt.provider = 'google';
+      attempt.model = generator.model;
+    } else if (generator instanceof MockTtsGenerator) {
+      attempt.provider = 'mock-tts';
+      attempt.model = 'mock-tts-v1';
+    }
+    synth = await generator.synthesize(synthesisInput);
   } catch (error) {
     if (error instanceof TtsConfigurationError) {
+      attempt.failureCode = 'configuration_error';
       throw new AudioGenerationCommitError({
         status: 503,
         code: 'PROVIDER_UNAVAILABLE',
@@ -553,11 +654,29 @@ export async function generateAudioAssetInTransaction(
       });
     }
     if (error instanceof TtsProviderError) {
+      attempt.failureCode = error.kind;
+      attempt.upstreamAttempted = error.upstreamAttempted;
+      attempt.status =
+        error.kind === 'timeout' ||
+        (error.kind === 'provider_unavailable' &&
+          error.providerStatus === undefined &&
+          error.upstreamAttempted === true)
+          ? 'uncertain'
+          : 'failed';
+      attempt.retryAfterSeconds = error.retryAfterSeconds;
       throw new AudioGenerationCommitError(ttsProviderFailure(error));
     }
     throw error;
   }
+  attempt.failureCode = 'invalid_provenance';
   const provider = assertTtsProvenance(synth.generationMetadata);
+  attempt.provider = provider === 'mock-tts' ? 'mock-tts' : 'google';
+  attempt.model =
+    typeof synth.generationMetadata.model === 'string'
+      ? synth.generationMetadata.model
+      : null;
+  attempt.upstreamAttempted = attempt.provider === 'google';
+  attempt.failureCode = 'invalid_audio';
   const bytes = synth.audioBytes;
   const mime = normalizedMime(synth.contentType);
   if (!mime.startsWith('audio/') || !isWavMimeType(mime)) {
@@ -591,6 +710,7 @@ export async function generateAudioAssetInTransaction(
     });
   }
 
+  attempt.failureCode = 'storage_failure';
   const assetId = Bun.randomUUIDv7();
   const objectKey =
     input.kind === 'activity_question_audio'
@@ -622,14 +742,11 @@ export async function generateAudioAssetInTransaction(
       bytes,
       contentType: synth.contentType,
     });
-  } catch (error) {
+  } catch {
     throw new AudioGenerationCommitError({
       status: 500,
       code: 'TECHNICAL_FAILURE',
-      detail:
-        error instanceof Error
-          ? `Generated audio upload failed: ${error.message}`
-          : 'Generated audio upload failed',
+      detail: 'Generated audio upload failed',
     });
   }
   if (stored.byteSize !== bytes.byteLength || stored.sha256 !== contentSha256) {
@@ -662,6 +779,7 @@ export async function generateAudioAssetInTransaction(
     itemKey: input.intent.itemKey,
     verifiedState: 'verified',
   };
+  attempt.failureCode = 'association_failure';
   const now = new Date();
   const [assetRow] = await tx
     .insert(learningAssets)
