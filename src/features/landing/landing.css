@@ -826,7 +826,8 @@
 /*
  * Phones hold one column, so the display roles scale with that column instead
  * of stopping at their desktop floor; each lockup then fills its measure rather
- * than leaving a half-empty line. The order finale > hero > section is kept.
+ * than leaving a half-empty line. Section and finale share 13vw below 640 px,
+ * keeping hero (16.5vw) largest while tablet/desktop keep finale > hero > section.
  */
 @media (max-width: 639px) {
   .landing-hero__title {
@@ -834,6 +835,6 @@
   }
 
   .landing-display--section {
-    font-size: max(2.4rem, 12vw);
+    font-size: max(2.4rem, 13vw);
   }
 }
