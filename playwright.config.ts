@@ -15,6 +15,7 @@ const serverEnv = {
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? '',
   LOG_LEVEL: 'silent',
   ASSET_STORAGE_DRIVER: 'mock',
+  ISERVE_E2E_SPEECH_FIXTURES: 'true',
   /**
    * Registration now fails closed with 503 when no mail can be sent. Provide a
    * syntactically complete but unreachable relay so sign-up and resend stay
@@ -29,6 +30,27 @@ const serverEnv = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || 'e2e',
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'i-serve e2e',
   EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || 'noreply@example.test',
+  /**
+   * The E2E server runs with NODE_ENV=production but only exercises synthetic
+   * fixtures. Opt into mock AI explicitly here so A01's production guard does
+   * not stop startup; no real participant data is processed by these runs.
+   */
+  AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+  // Offline provider configuration: never activate live AI from a developer's
+  // shell or .env during E2E runs. Every capability is pinned explicitly so
+  // ambient per-capability overrides cannot change the matrix.
+  AI_PROVIDER_MODE: 'mock',
+  AI_LIVE_MODE: 'mock',
+  AI_EVALUATOR_MODE: 'mock',
+  AI_SPEECH_MODE: 'mock',
+  AI_TTS_MODE: 'mock',
+  GEMINI_API_KEY: '',
+  GEMINI_LIVE_MODEL: '',
+  GEMINI_EVALUATOR_MODEL: '',
+  GEMINI_TTS_MODEL: '',
+  AZURE_SPEECH_KEY: '',
+  AZURE_SPEECH_REGION: '',
+  AZURE_SPEECH_ENDPOINT: '',
 };
 
 /**
@@ -55,7 +77,16 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: [
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+            '--autoplay-policy=no-user-gesture-required',
+          ],
+        },
+      },
     },
   ],
   webServer: process.env.E2E_BASE_URL

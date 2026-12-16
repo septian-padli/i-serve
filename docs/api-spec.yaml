@@ -123,6 +123,12 @@ paths:
     $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1{activityType}~1draft
   /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions:
     $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/audio-summary:
+    $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1audio-summary
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/generate-missing-audio:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1generate-missing-audio
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/approve-audio:
+    $ref: ./contracts/paths/assets.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1approve-audio
   /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}:
     $ref: ./contracts/paths/configuration.yaml#/paths/~1api~1v1~1units~1{unitSlug}~1scenarios~1{scenarioSlug}~1activities~1activity~1questions~1{questionKey}
   /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references:
@@ -215,6 +221,10 @@ paths:
     $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics~1activities~1{activityType}
   /api/v1/statistics:
     $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1statistics
+  /api/v1/me/dashboard:
+    $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1me~1dashboard
+  /api/v1/statistics/dashboard:
+    $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1statistics~1dashboard
   /api/health:
     $ref: ./contracts/paths/health.yaml#/paths/~1api~1health
   /api/health/ready:

@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:LecturerDashboard",
+  "title": "LecturerDashboard",
+  "description": "Bounded server-side aggregate for the authorized Lecturer dashboard with a consistent UTC [from, to) reporting period.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "calculatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reportingPeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "const": "UTC"
+        }
+      },
+      "required": ["from", "to", "timezone"]
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calculatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "participantCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "totalSessions": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "completedInteractionCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "scoredSessionCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "statusCounts": {
+          "$ref": "urn:iserve:contract:1:StatusCounts"
+        },
+        "activityBreakdown": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "urn:iserve:contract:1:ActivityBreakdown"
+          }
+        }
+      },
+      "required": [
+        "calculatedAt",
+        "participantCount",
+        "totalSessions",
+        "completedInteractionCount",
+        "scoredSessionCount",
+        "statusCounts",
+        "activityBreakdown"
+      ]
+    },
+    "activityStatistics": {
+      "$ref": "urn:iserve:contract:1:PilotStatistics"
+    },
+    "unitStatistics": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "unitSlug": {
+            "$ref": "urn:iserve:contract:1:ContentSlug"
+          },
+          "unitTitle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publicationStatus": {
+            "type": "string",
+            "enum": ["draft", "published", "unavailable"]
+          },
+          "scenarioCount": {
+            "anyOf": [
+              { "$ref": "urn:iserve:contract:1:Count" },
+              { "type": "null" }
+            ]
+          },
+          "sessionCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "conversationSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "activitySessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "vocabFocusSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "unitSlug",
+          "unitTitle",
+          "publicationStatus",
+          "scenarioCount",
+          "sessionCount",
+          "conversationSessions",
+          "activitySessions",
+          "vocabFocusSessions",
+          "href"
+        ]
+      }
+    },
+    "studentStatistics": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "studentSlug": {
+            "$ref": "urn:iserve:contract:1:UserSlug"
+          },
+          "studentLabel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sessionCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "completedInteractionCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "conversationSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "activitySessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "vocabFocusSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "nonScoredSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "studentSlug",
+          "studentLabel",
+          "sessionCount",
+          "completedInteractionCount",
+          "conversationSessions",
+          "activitySessions",
+          "vocabFocusSessions",
+          "nonScoredSessions",
+          "lastActivityAt"
+        ]
+      }
+    },
+    "recentActivities": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "$ref": "urn:iserve:contract:1:LecturerResultSummary"
+      }
+    },
+    "tableLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Truthful bounds for collections that may be truncated by the server row cap.",
+      "properties": {
+        "unitStatistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "returnedCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "totalCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": ["returnedCount", "totalCount", "truncated"]
+        },
+        "studentStatistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "returnedCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "totalCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": ["returnedCount", "totalCount", "truncated"]
+        }
+      },
+      "required": ["unitStatistics", "studentStatistics"]
+    }
+  },
+  "required": [
+    "calculatedAt",
+    "reportingPeriod",
+    "summary",
+    "activityStatistics",
+    "unitStatistics",
+    "studentStatistics",
+    "recentActivities",
+    "tableLimits"
+  ]
+}

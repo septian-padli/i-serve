@@ -21,6 +21,10 @@ import {
   OFFSET_META_SOURCE_ID,
   PUBLIC_CONTEXT_SOURCE_ID,
   PUBLIC_UNIT_PAGE_SOURCE_ID,
+  QUESTION_AUDIO_BATCH_RESULT_SOURCE_ID,
+  QUESTION_AUDIO_SUMMARY_SOURCE_ID,
+  QUESTION_BATCH_UPDATE_SOURCE_ID,
+  QUESTION_BATCH_WRITE_SOURCE_ID,
   QUESTION_PAGE_SOURCE_ID,
   QUESTION_SOURCE_ID,
   QUESTION_WRITE_SOURCE_ID,
@@ -115,7 +119,14 @@ const scenarioPublic = {
 const readiness = {
   ready: true,
   issues: [],
-  activities: [{ activityType: 'conversation', ready: true, issues: [] }],
+  activities: [
+    {
+      activityType: 'conversation',
+      ready: true,
+      issues: [],
+      questionBankMode: null,
+    },
+  ],
 };
 const unitContent = {
   title: 'Unit 1',
@@ -241,13 +252,19 @@ const configManagement = {
 };
 const questionWrite = {
   questionText: 'May I take your order?',
+  questionType: 'short_answer',
+  sourceKey: 'U2-C1-07',
   referenceAnswer: 'Yes, please.',
   expectedPoints: ['offer menu'],
   eligible: true,
   position: 1,
   audioAssetId: null,
 };
-const question = { questionKey: UUID_1, ...questionWrite };
+const question = {
+  questionKey: UUID_1,
+  ...questionWrite,
+  maxPoints: 1,
+};
 const vocabReferenceWrite = {
   referenceText: 'reservation',
   textKind: 'word',
@@ -620,6 +637,91 @@ export const learningAuthoredCases: DtoParityCase[] = [
     { items: [question], pagination: offsetMeta },
     { items: [] },
     'QuestionPage',
+  ),
+  ...pair(
+    'questionBatchWrite',
+    QUESTION_BATCH_WRITE_SOURCE_ID,
+    {
+      updates: [
+        {
+          questionKey: UUID_1,
+          questionText: questionWrite.questionText,
+          questionType: questionWrite.questionType,
+          sourceKey: questionWrite.sourceKey,
+          referenceAnswer: questionWrite.referenceAnswer,
+          expectedPoints: questionWrite.expectedPoints,
+          eligible: questionWrite.eligible,
+          position: questionWrite.position,
+        },
+      ],
+    },
+    { updates: [] },
+    'QuestionBatchWrite',
+  ),
+  ...pair(
+    'questionBatchUpdate',
+    QUESTION_BATCH_UPDATE_SOURCE_ID,
+    { items: [question] },
+    { items: [{ ...question, questionKey: 'not-a-uuid' }] },
+    'QuestionBatchUpdate',
+  ),
+  ...pair(
+    'questionAudioSummary',
+    QUESTION_AUDIO_SUMMARY_SOURCE_ID,
+    {
+      total: 20,
+      notGenerated: 12,
+      awaitingApproval: 5,
+      approved: 3,
+      unprocessed: 0,
+    },
+    {
+      total: 20,
+      notGenerated: -1,
+      awaitingApproval: 5,
+      approved: 3,
+      unprocessed: 0,
+    },
+    'QuestionAudioSummary',
+  ),
+  ...pair(
+    'questionAudioBatchResult',
+    QUESTION_AUDIO_BATCH_RESULT_SOURCE_ID,
+    {
+      results: [
+        {
+          questionKey: UUID_1,
+          status: 'generated',
+          assetId: UUID_2,
+          detail: null,
+        },
+      ],
+      summary: {
+        total: 1,
+        notGenerated: 0,
+        awaitingApproval: 1,
+        approved: 0,
+        unprocessed: 0,
+      },
+    },
+    {
+      results: [
+        {
+          questionKey: UUID_1,
+          status: 'queued',
+          assetId: null,
+          detail: null,
+        },
+      ],
+      summary: {
+        total: 1,
+        notGenerated: 1,
+        awaitingApproval: 0,
+        approved: 0,
+        unprocessed: 0,
+      },
+    },
+    'QuestionAudioBatchResult',
   ),
   ...pair(
     'vocabReference',

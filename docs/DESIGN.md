@@ -145,9 +145,9 @@ The semantic layer maps the palette primitives, so a component written with `bg-
 
 | Activity        | Family        | Light surface / ink   | Dark surface / ink (soft, line)                    | Treatment                                          |
 | --------------- | ------------- | --------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| AI Conversation | Lavender      | `#E9DCFB` / `#3B2364` | `#634583` / `#F4ECFE` (soft `#51366E`, line `#A986D4`, muted `#E9DCFB`) | Icon, title and activity label; optional soft tint |
-| AI Activity     | Mint          | `#DCF2E6` / `#14503F` | `#35664F` / `#EDF9F2` (soft `#284F3F`, line `#78B89B`, muted `#DCF2E6`) | Icon, title and activity label; optional soft tint |
-| Vocab Focus     | Amber / peach | `#FFE3C2` / `#5C340F` | `#805638` / `#FFF0DC` (soft `#63412B`, line `#D7A170`, muted `#FFE3C2`) | Icon, title and activity label; optional soft tint |
+| Meet the Guest | Lavender      | `#E9DCFB` / `#3B2364` | `#634583` / `#F4ECFE` (soft `#51366E`, line `#A986D4`, muted `#E9DCFB`) | Icon, title and activity label; optional soft tint |
+| Catch the Point     | Mint          | `#DCF2E6` / `#14503F` | `#35664F` / `#EDF9F2` (soft `#284F3F`, line `#78B89B`, muted `#DCF2E6`) | Icon, title and activity label; optional soft tint |
+| Language Boost     | Amber / peach | `#FFE3C2` / `#5C340F` | `#805638` / `#FFF0DC` (soft `#63412B`, line `#D7A170`, muted `#FFE3C2`) | Icon, title and activity label; optional soft tint |
 
 Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Keep primary actions fuchsia. Never infer success from mint/green or warning from peach/amber. Activity surfaces may be atmospheric on the landing and restrained elsewhere, but the family meaning stays the same.
 
@@ -231,7 +231,7 @@ Prefer sanitized, optimised SVG with named groups for animation-ready layers; ad
 
 ## 6. Iconography
 
-Use Lucide React for functional controls with consistent stroke and optical size. Conversation (dialogue), Activity (microphone/question) and Vocab Focus (waveform/reading) icons must be distinguishable and labelled. Icon-only controls require accessible names. Keep decorative symbols separate from functional icons. Preserve recognisable sign-in, navigation, playback, recording, exit and error semantics.
+Use Lucide React for functional controls with consistent stroke and optical size. Meet the Guest (dialogue), Catch the Point (microphone/question) and Language Boost (waveform/reading) icons must be distinguishable and labelled. Icon-only controls require accessible names. Keep decorative symbols separate from functional icons. Preserve recognisable sign-in, navigation, playback, recording, exit and error semantics.
 
 ## 7. Component system
 
@@ -338,8 +338,8 @@ The sitemap remains authoritative. EN/ID share identical route paths; preserve l
 | Student     | `/app`                                                 | Home, statistics, continue learning, recent activity                     |
 | Student     | `/app/learning`                                        | Published unit catalog, unit statistics                                  |
 | Student     | `/app/learning/[unitSlug]`                             | Overview, objectives, materials, scenarios, practice availability        |
-| Student     | `/app/learning/[unitSlug]/[scenarioSlug]/conversation` | Focused AI Conversation                                                  |
-| Student     | `/app/learning/[unitSlug]/[scenarioSlug]/activity`     | Focused five-question AI Activity                                        |
+| Student     | `/app/learning/[unitSlug]/[scenarioSlug]/conversation` | Focused Meet the Guest                                                  |
+| Student     | `/app/learning/[unitSlug]/[scenarioSlug]/activity`     | Focused five-question Catch the Point                                        |
 | Student     | `/app/learning/[unitSlug]/[scenarioSlug]/vocab-focus`  | Focused pronunciation practice                                           |
 | Student     | `/app/history`                                         | Own session history and filters                                          |
 | Student     | `/app/history/[sessionSlug]`                           | Own independent result detail                                            |
@@ -378,7 +378,7 @@ The light-to-night transition happens immediately after the hero, with no interm
 
 ### 10.2 Copy and availability
 
-Hero headline: **Go beyond the menu.** (ID: **Melampaui sekadar menu.**). The activity overview heading pairs a lead and an italic accent: **Listen. Answer. _Be understood._** (ID: **Dengarkan. Jawab. _Dipahami._**), rendered with `<em>`, followed by a description beginning "What will you practise?". The overview names AI Conversation, AI Activity and Vocab Focus with one short purpose each. The start section pairs the same lead/accent pattern — **Your journey _starts here._** (ID: **Perjalanan Anda _dimulai di sini._**) — with three short steps and the closing headline **Make your voice _heard._** (ID: **Buat suara Anda _didengar._**), registration and sign-in CTAs, and the approved privacy note. Copy states that Student and Lecturer accounts are live, practice runs inside the app after sign-in, and this page does not run live AI or score anything. The interface is EN/ID and speaking exercises stay English in both locales. Approved temporary audio processing and no-permanent-recording wording is policy, not a claim of implemented recording.
+Hero headline: **Go beyond the menu.** (ID: **Melampaui sekadar menu.**). The activity overview heading pairs a lead and an italic accent: **Listen. Answer. _Be understood._** (ID: **Dengarkan. Jawab. _Dipahami._**), rendered with `<em>`, followed by a description beginning "What will you practise?". The overview names Meet the Guest, Catch the Point and Language Boost with one short purpose each. The start section pairs the same lead/accent pattern — **Your journey _starts here._** (ID: **Perjalanan Anda _dimulai di sini._**) — with three short steps and the closing headline **Make your voice _heard._** (ID: **Buat suara Anda _didengar._**), registration and sign-in CTAs, and the approved privacy note. Copy states that Student and Lecturer accounts are live, practice runs inside the app after sign-in, and this page does not run live AI or score anything. The interface is EN/ID and speaking exercises stay English in both locales. Approved temporary audio processing and no-permanent-recording wording is policy, not a claim of implemented recording.
 
 ### 10.3 Landing environments, controls and responsive behaviour
 
@@ -438,22 +438,21 @@ Preserve actual Better Auth behaviour, server-side role/status checks, first-Lec
 | State | Presentation |
 | ----- | ------------ |
 | Loading | Skeleton rows inside the shared card; no layout shift. |
-| Google disconnected | Connect Google action with a short explanation of what is shared (`openid email profile`, no offline access). |
+| Google disconnected | The Google row shows a Google-branded `Connect Google` button in place of the status badge; it starts Google authorization directly from the signed-in session, with a short explanation of what is shared (`openid email profile`, no offline access) and no separate connect card. |
 | Google connected | Provider, linked email and `linkedAt` (localized date-time), plus Disconnect. |
 | Google-only account | Set password form (`newPassword` + `confirmPassword`, 8-128, match required) explaining that recovery needs a password. |
 | Password holder | Change password entry to the existing recovery/change flow; Connect Google stays available. |
 | Last usable method | Disconnect disabled with the reason stated inline (`INVALID_TRANSITION`); the control is never silently hidden. |
-| Reauthentication required | Password confirmation dialog for credential holders; Google-only accounts re-run the Google authorization when the session is older than 300 seconds (`428 PRECONDITION_REQUIRED`). |
+| Reauthentication required | Disconnect and initial password set require fresh proof of possession: password confirmation for credential holders; Google-only accounts re-run the Google authorization when the session is older than 300 seconds (`428 PRECONDITION_REQUIRED`). Connecting Google requires only the signed-in session (`ADR-079`). |
 | Outcome | Success refreshes the whole section from the server response; failures render the mapped RFC 9457 `Problem` detail and never expose tokens, hashes or account identifiers. |
 
-**Guided Google link (`ADR-062`):** when a Google sign-in matches an existing, not-yet-linked account, the login page reports `account_not_linked` and offers one guided path instead of a dead end. The order is fixed:
+**Guided Google link (`ADR-062`, `ADR-079`):** when a Google sign-in matches an existing, not-yet-linked account, the login page reports `account_not_linked` and offers one guided path instead of a dead end. The order is fixed:
 
 1. **Collision notice:** the localized notice explains that a Google address already belongs to an i-serve account and offers `Sign in to connect Google`, which returns to `/login?link=google` with the current locale kept in the href.
 2. **Password sign-in:** the user authenticates with the password for that account, and the normal credential sign-in establishes the session.
-3. **Automatic link authorization:** the same submit starts the explicit Google link from that authenticated session, so Google opens directly at the provider and the user only confirms the connection there.
+3. **Automatic link authorization:** the same submit starts the explicit Google link from that authenticated session without resending the password, so Google opens directly at the provider and the user only confirms the connection there.
 4. **Settings:** when linking does not start, the session is kept and the user lands on `/app/settings` or `/admin/settings`, where a recovery notice states that nothing changed and offers the regular Connect Google action to retry.
-
-Consent alone is not identity proof: the offer never links, merges or authenticates an account by itself, and the password-authenticated session stays the gate that authorizes the link. The guided offer is suppressed while an invitation continuation is active, because that flow owns the next step, and it is not rendered when Google is not configured. The password is used for the link request only and is never stored, logged or prefilled.
+Consent alone is not identity proof: the offer never links, merges or authenticates an account by itself, and the password-authenticated session stays the gate that authorizes the link. The guided offer is suppressed while an invitation continuation is active, because that flow owns the next step, and it is not rendered when Google is not configured. The password authenticates the sign-in only; the link request follows from the resulting session and is never stored, logged or prefilled.
 
 ### 11.1 Transactional email presentation
 
@@ -503,12 +502,12 @@ Show pilot-wide activity overview, Student/unit/activity statistics and recent a
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Learning catalog         | Unit list, Draft/Published state, search/filter, create action, unit statistics.                                                                                                |
 | Unit create / detail     | Information, objectives, materials; detail adds scenarios, publication readiness and statistics. Clear validation; protect immutable published versions.                        |
-| Scenario create / detail | Information, context, objectives; detail consolidates Conversation configuration, Activity bank, Vocab Focus reference configuration, availability, publication and statistics. |
+| Scenario create / detail | Information, context, objectives; detail consolidates Conversation configuration, Activity bank, Language Boost reference configuration, availability, publication and statistics. |
 | User list / detail       | Student/Lecturer distinction, permitted account actions, authorized invitations, appropriate history/statistics. No public escalation, unrestricted deletion or third role.     |
 | Result list / detail     | Authorized pilot population, filters, session details and approved export affordance. No CSV export claim before implementation.                                                |
 | Settings                 | Personal profile/preferences/security/sign-out, not system configuration.                                                                                                       |
 
-Show validation/readiness clearly. AI Activity needs at least five distinct eligible questions before availability/publication (FR-207). Support reviewed media, draft/published versions, immutable history and explicit publication controls. No complex rubric builder, generic role-management engine or destructive operations.
+Show validation/readiness clearly. Catch the Point needs at least five distinct eligible questions before availability/publication (FR-207). Support reviewed media, draft/published versions, immutable history and explicit publication controls. No complex rubric builder, generic role-management engine or destructive operations.
 
 ## 14. AI practice experience
 
@@ -520,15 +519,15 @@ All practice screens use a focused light layout, 2D artwork and accessible CSS/S
 
 Distinguish session lifecycle from assessment lifecycle. Show ready, permission required, listening/recording, processing, AI speaking/playback, assessment pending, completed, interrupted, failed, cancelled and unavailable states as applicable. Use visible localised labels, not colour or waveform alone. Explain microphone access before requesting it. Provide actionable permission-denied, silence, playback, network and assessment failures. Offer stop/mute/retry only where policy supports it. Confirm disruptive exit and keep Finish reachable. The simulation notice remains visible across states; it does not replace the status label.
 
-### 14.2 AI Conversation (FR-301–307)
+### 14.2 Meet the Guest (FR-301–307)
 
 Desktop Context + Voice layout: approved scenario context and objectives beside the Virtual Guest interaction. Mobile focused voice interface with context available on demand where permitted. Show role, current voice state and Finish. After finish, distinguish asynchronous evaluation from the conversation itself. Objective-based completion, inactivity/duration limits, interruption recovery, transcript visibility and incomplete-attempt treatment follow O-04/O-07. Do not invent countdowns, visible transcripts, hints, retry policy or auto-completion. Omit restricted context rather than exposing evaluator content.
 
-### 14.3 AI Activity (FR-401–405)
+### 14.3 Catch the Point (FR-401–405)
 
 One selected question at a time with audio playback and spoken-answer control. Exactly five distinct eligible questions; progress reflects accepted answers, not pages visited. Separate playback, response submission, failure/recovery and final assessment. Do not assume question text visibility, replay limits, rerecording rights or answer time limits (O-05). No reference answers or expected points in learner UI. Final assessment only after all five valid answers. Do not display early scores, silently swap questions or treat incomplete sessions as completed.
 
-### 14.4 Vocab Focus (FR-501–506)
+### 14.4 Language Boost (FR-501–506)
 
 One configured English reference word, phrase or sentence per screen with reading/recording control and appropriate pronunciation feedback. Show item progress and outcome/retry only per approved configuration. Do not assume item count, minimum score, retry limit, exhaustion progression or aggregation. Distinguish technical failure from a valid attempt. Final result stays independent. No fabricated phoneme accuracy, percentage or CEFR result.
 
@@ -624,7 +623,7 @@ The exact browser/device matrix and operational performance targets remain `OPEN
 - Preserve shared paths and locale switching; account locale persistence remains O-09. Set correct document and content language, including mixed-language exercise content.
 - English exercise content, reference text and dialogue prompts remain English. Interface localization must not alter assessed material or reveal answers.
 - Use concise adult, supportive language. Do not infantilize, promise academic success, invent AI capability or use engineering jargon in marketing.
-- Use real EN/ID strings, not lorem ipsum; test expansion, wrapping, dates, numbers and button labels. Terminology: Student/Mahasiswa, Lecturer/Dosen, Learning/Pembelajaran; keep AI Conversation, AI Activity and Vocab Focus as activity identities.
+- Use real EN/ID strings, not lorem ipsum; test expansion, wrapping, dates, numbers and button labels. Terminology: Student/Mahasiswa, Lecturer/Dosen, Learning/Pembelajaran; keep Meet the Guest, Catch the Point and Language Boost as activity identities.
 - The practice simulation/no-recording notice is interface copy: provide equivalent EN/ID text and do not translate exercise content, reference text or dialogue prompts.
 - Landing copy must be natural, premium and persuasive in both locales; test Indonesian at 320px before accepting a layout.
 

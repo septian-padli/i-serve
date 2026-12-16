@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:StudentDashboard",
+  "title": "StudentDashboard",
+  "description": "Bounded server-side aggregate for the authorized Student dashboard. Counts are exact strings; unavailable/null differs from zero.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "calculatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["ready", "empty", "unavailable"]
+        },
+        "completedActivities": {
+          "anyOf": [
+            { "$ref": "urn:iserve:contract:1:Count" },
+            { "type": "null" }
+          ]
+        },
+        "totalActivities": {
+          "anyOf": [
+            { "$ref": "urn:iserve:contract:1:Count" },
+            { "type": "null" }
+          ]
+        },
+        "percent": {
+          "anyOf": [
+            { "type": "integer", "minimum": 0, "maximum": 100 },
+            { "type": "null" }
+          ]
+        },
+        "byUnit": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["ready", "empty", "unavailable"]
+              },
+              "completedActivities": {
+                "anyOf": [
+                  { "$ref": "urn:iserve:contract:1:Count" },
+                  { "type": "null" }
+                ]
+              },
+              "totalActivities": {
+                "anyOf": [
+                  { "$ref": "urn:iserve:contract:1:Count" },
+                  { "type": "null" }
+                ]
+              },
+              "percent": {
+                "anyOf": [
+                  { "type": "integer", "minimum": 0, "maximum": 100 },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "completedActivities",
+              "totalActivities",
+              "percent"
+            ]
+          }
+        }
+      },
+      "required": [
+        "status",
+        "completedActivities",
+        "totalActivities",
+        "percent",
+        "byUnit"
+      ]
+    },
+    "learningUnits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "unitSlug": {
+            "$ref": "urn:iserve:contract:1:ContentSlug"
+          },
+          "unitTitle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unitSummary": {
+            "anyOf": [
+              { "type": "string" },
+              { "type": "null" }
+            ]
+          },
+          "scenarioCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "objectivesCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "enabledActivities": {
+            "type": "array",
+            "items": {
+              "$ref": "urn:iserve:contract:1:ActivityType"
+            },
+            "maxItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "unitSlug",
+          "unitTitle",
+          "unitSummary",
+          "scenarioCount",
+          "objectivesCount",
+          "enabledActivities"
+        ]
+      }
+    },
+    "activityStatistics": {
+      "$ref": "urn:iserve:contract:1:PilotStatistics"
+    },
+    "recentActivities": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "$ref": "urn:iserve:contract:1:SessionSummary"
+      }
+    },
+    "attemptSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "scoredCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "withoutScoreCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "pendingCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "withheldCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "pendingOrWithheldCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "failedOrCancelledCount": {
+          "$ref": "urn:iserve:contract:1:Count"
+        }
+      },
+      "required": [
+        "sessionCount",
+        "scoredCount",
+        "withoutScoreCount",
+        "pendingCount",
+        "withheldCount",
+        "pendingOrWithheldCount",
+        "failedOrCancelledCount"
+      ]
+    },
+    "learningProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Bounded per-unit projection for requested published units. Latest attempts keep logical activity identity and never replace a newer pending attempt with an older score.",
+      "properties": {
+        "unitAttemptSummaries": {
+          "type": "object",
+          "maxProperties": 10,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sessionCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              },
+              "scoredCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              },
+              "withoutScoreCount": {
+                "$ref": "urn:iserve:contract:1:Count"
+              }
+            },
+            "required": ["sessionCount", "scoredCount", "withoutScoreCount"]
+          }
+        },
+        "activities": {
+          "type": "array",
+          "maxItems": 300,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unitSlug": {
+                "$ref": "urn:iserve:contract:1:ContentSlug"
+              },
+              "scenarioSlug": {
+                "$ref": "urn:iserve:contract:1:ContentSlug"
+              },
+              "activityType": {
+                "$ref": "urn:iserve:contract:1:ActivityType"
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "latestAttempt": {
+                "$ref": "urn:iserve:contract:1:SessionSummary"
+              }
+            },
+            "required": [
+              "unitSlug",
+              "scenarioSlug",
+              "activityType",
+              "completed",
+              "latestAttempt"
+            ]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": ["unitAttemptSummaries", "activities", "truncated"]
+    }
+  },
+  "required": [
+    "calculatedAt",
+    "progress",
+    "learningUnits",
+    "activityStatistics",
+    "recentActivities",
+    "attemptSummary",
+    "learningProjection"
+  ]
+}

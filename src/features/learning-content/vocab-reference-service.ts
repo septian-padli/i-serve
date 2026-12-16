@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   ttsRequestSchema,
   vocabReferenceWriteSchema,
@@ -6,25 +5,26 @@ import {
   type VocabReference,
   type VocabReferencePage,
 } from '../../contracts/dto';
-import { getTtsGenerator } from '../../infrastructure/ai/tts/mock-tts-generator';
+import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
 import {
   and,
   eq,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
-  aiUsageRecords,
   learningAssets,
   vocabReferences,
 } from '../../infrastructure/database/schema';
-import { getAssetStorage } from '../../infrastructure/storage';
 import {
   ensureMutableDraftForBankMutation,
   loadActivityConfigAggregate,
 } from './activity-config-service';
+import {
+  AudioGenerationCommitError,
+  generateAudioAssetInTransaction,
+  runAudioGenerationTransaction,
+} from './audio-generation-pipeline';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { toAssetDto } from './question-bank-service';
-import { resolveOrEnsureSyntheticAiConfig } from './synthetic-ai-config';
 
 function toVocabReferenceDto(
   row: typeof vocabReferences.$inferSelect,
@@ -42,6 +42,7 @@ function toVocabReferenceDto(
 async function validateVocabAudioAsset(
   db: Pick<DatabaseClient['db'], 'select'>,
   audioAssetId: string | null,
+  referenceText: string,
 ): Promise<{ ok: true } | { ok: false; failure: DomainFailure }> {
   if (!audioAssetId) return { ok: true };
   const [asset] = await db
@@ -49,6 +50,7 @@ async function validateVocabAudioAsset(
       id: learningAssets.id,
       kind: learningAssets.kind,
       state: learningAssets.state,
+      sourceDigest: learningAssets.sourceDigest,
     })
     .from(learningAssets)
     .where(eq(learningAssets.id, audioAssetId))
@@ -81,6 +83,20 @@ async function validateVocabAudioAsset(
         status: 422,
         code: 'VALIDATION_FAILED',
         detail: `Asset ${audioAssetId} is in ${asset.state} state`,
+      },
+    };
+  }
+  const expected = computeTtsSourceDigest({
+    text: referenceText,
+    kind: 'vocab_example_audio',
+  });
+  if (asset.sourceDigest !== expected) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: `Asset ${audioAssetId} was generated for different reference text`,
       },
     };
   }
@@ -135,7 +151,7 @@ export async function listVocabReferences(
       failure: {
         status: 404,
         code: 'RESOURCE_NOT_FOUND',
-        detail: 'Vocab Focus configuration was not found',
+        detail: 'Language Boost configuration was not found',
       },
     };
   }
@@ -213,6 +229,7 @@ export async function createVocabReference(
     const audioCheck = await validateVocabAudioAsset(
       tx,
       parsed.data.audioAssetId,
+      parsed.data.referenceText,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -323,9 +340,18 @@ export async function updateVocabReference(
       };
     }
 
+    const sourceChanged =
+      parsed.data.referenceText !== existing.referenceText ||
+      parsed.data.textKind !== existing.textKind;
+    const requestedAudioAssetId = parsed.data.audioAssetId;
+    const nextAudioAssetId =
+      sourceChanged && requestedAudioAssetId === existing.audioAssetId
+        ? null
+        : requestedAudioAssetId;
     const audioCheck = await validateVocabAudioAsset(
       tx,
-      parsed.data.audioAssetId,
+      nextAudioAssetId,
+      parsed.data.referenceText,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -359,7 +385,7 @@ export async function updateVocabReference(
         textKind: parsed.data.textKind,
         eligible: parsed.data.eligible,
         position: parsed.data.position,
-        audioAssetId: parsed.data.audioAssetId,
+        audioAssetId: nextAudioAssetId,
       })
       .where(eq(vocabReferences.id, existing.id))
       .returning();
@@ -469,7 +495,7 @@ export async function generateVocabReferenceAudio(
     };
   }
 
-  return db.transaction(async (tx) => {
+  return runAudioGenerationTransaction(db, async (tx, tracker) => {
     const draftRes = await ensureMutableDraftForBankMutation(
       tx,
       input.unitSlug,
@@ -492,128 +518,43 @@ export async function generateVocabReferenceAudio(
 
     if (!reference) {
       return {
-        ok: false,
+        ok: false as const,
         failure: {
           status: 404,
           code: 'RESOURCE_NOT_FOUND',
           detail: 'Vocab reference was not found in active draft',
-        },
+        } satisfies DomainFailure,
       };
     }
 
     const operationKey = `tts:vocab:${draftRes.configId}:${input.referenceKey}:${key}`;
-    const intentHash = createHash('sha256')
-      .update(
-        JSON.stringify({
-          scope: 'vocab_example_audio',
-          configId: draftRes.configId,
-          referenceKey: input.referenceKey,
-          text: reference.referenceText,
-        }),
-      )
-      .digest('hex');
-
-    const [priorUsage] = await tx
-      .select()
-      .from(aiUsageRecords)
-      .where(eq(aiUsageRecords.operationKey, operationKey))
-      .limit(1);
-
-    if (priorUsage) {
-      const priorIntent = (
-        priorUsage.usageMetrics as Record<string, unknown> | null
-      )?.intentHash;
-      if (priorIntent !== intentHash || !priorUsage.assetId) {
-        return {
-          ok: false,
-          failure: {
-            status: 409,
-            code: 'IDEMPOTENCY_CONFLICT',
-            detail:
-              'Idempotency-Key has already been used for a different TTS intent',
-          },
-        };
-      }
-      const [existingAsset] = await tx
-        .select()
-        .from(learningAssets)
-        .where(eq(learningAssets.id, priorUsage.assetId))
-        .limit(1);
-      if (existingAsset) {
-        const refreshed = await loadActivityConfigAggregate(
-          tx,
-          input.unitSlug,
-          input.scenarioSlug,
-          'vocab_focus',
-        );
-        return {
-          ok: true,
-          asset: toAssetDto(existingAsset),
-          configEtag: refreshed.aggregate!.etag,
-        };
-      }
-    }
-
-    const aiConfigId = await resolveOrEnsureSyntheticAiConfig(
-      tx,
-      'vocab_focus',
-    );
-    const synth = await getTtsGenerator().synthesize({
-      text: reference.referenceText,
+    const synthRes = await generateAudioAssetInTransaction(tx, db, tracker, {
+      activityType: 'vocab_focus',
       kind: 'vocab_example_audio',
-    });
-
-    const assetId = Bun.randomUUIDv7();
-    const objectKey = `tts/vocab/${draftRes.configId}/${input.referenceKey}/${assetId}.wav`;
-
-    const stored = await getAssetStorage().putGeneratedObject({
-      objectKey,
-      bytes: synth.audioBytes,
-      contentType: synth.contentType,
-    });
-
-    const now = new Date();
-    const [assetRow] = await tx
-      .insert(learningAssets)
-      .values({
-        id: assetId,
-        objectKey,
-        kind: 'vocab_example_audio',
-        contentType: synth.contentType,
-        byteSize: stored.byteSize,
-        sha256: stored.sha256,
-        state: 'ready',
-        verifiedAt: now,
-        sourceDigest: synth.sourceDigest,
-        aiConfigurationVersionId: aiConfigId,
-        generationMetadata: synth.generationMetadata,
-        createdBy: input.lecturerProfileId,
-      })
-      .returning();
-
-    await tx
-      .update(vocabReferences)
-      .set({ audioAssetId: assetId })
-      .where(eq(vocabReferences.id, reference.id));
-
-    await tx.insert(aiUsageRecords).values({
-      id: Bun.randomUUIDv7(),
-      assetId,
-      aiConfigurationVersionId: aiConfigId,
       operationKey,
-      capability: 'tts',
-      provider: 'google',
-      actualModel: 'mock-tts-v1',
-      status: 'succeeded',
-      startedAt: now,
-      endedAt: now,
-      usageMetrics: {
-        intentHash,
-        synthetic: true,
-        textLength: reference.referenceText.length,
+      intent: {
+        configId: draftRes.configId,
+        itemKey: input.referenceKey,
+        text: reference.referenceText,
       },
-      schemaVersion: 1,
+      lecturerProfileId: input.lecturerProfileId,
+      associate: async (assocTx, assetId) => {
+        const updated = await assocTx
+          .update(vocabReferences)
+          .set({ audioAssetId: assetId })
+          .where(eq(vocabReferences.id, reference.id))
+          .returning({ id: vocabReferences.id });
+        if (updated.length === 0) {
+          throw new AudioGenerationCommitError({
+            status: 409,
+            code: 'STALE_VERSION',
+            detail:
+              'Vocab reference changed during audio generation; refresh and retry',
+          });
+        }
+      },
     });
+    if (!synthRes.ok) return synthRes;
 
     const refreshed = await loadActivityConfigAggregate(
       tx,
@@ -622,8 +563,8 @@ export async function generateVocabReferenceAudio(
       'vocab_focus',
     );
     return {
-      ok: true,
-      asset: toAssetDto(assetRow),
+      ok: true as const,
+      asset: synthRes.asset,
       configEtag: refreshed.aggregate!.etag,
     };
   });

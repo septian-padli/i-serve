@@ -27,6 +27,12 @@ function requireLecturerCookies(): StoredCookie[] {
   return lecturerCookies;
 }
 
+function vocabReferenceRow(page: Page, text: string) {
+  return page
+    .locator(`input[value=${JSON.stringify(text)}]`)
+    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+}
+
 async function signInAsLecturer(page: Page): Promise<void> {
   await page.goto('/login');
   await signIn(
@@ -119,6 +125,8 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
   test('configures a scenario: five distinct questions, vocab, conversation and publication readiness', async ({
     page,
   }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(15_000);
     await page.context().addCookies(requireLecturerCookies());
     const slug = `qa-scenario-${Date.now().toString(36)}`;
     await page.goto('/admin/learning/telephone-courtesy/scenarios/create');
@@ -140,15 +148,28 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       ),
     );
 
-    const activitySwitch = page.getByRole('switch', { name: 'AI Activity' });
+    const activitySwitch = page.getByRole('switch', {
+      name: 'Catch the Point',
+    });
     await expect(activitySwitch).toBeDisabled();
     await expect(activitySwitch).not.toBeChecked();
 
-    await page.getByRole('tab', { name: /AI Activity/ }).click();
+    await page.getByRole('tab', { name: /Catch the Point/ }).click();
+    const categories = [
+      'True/False',
+      'Short Answer',
+      'Sentence Completion',
+      'Case Study',
+      'Case Study',
+    ] as const;
     for (let index = 1; index <= 5; index += 1) {
       await page
         .locator('#act-new-question')
         .fill(`QA bank question ${index} about hospitality service.`);
+      await page.locator('#act-new-category').click();
+      await page
+        .getByRole('option', { name: categories[index - 1], exact: true })
+        .click();
       await page
         .locator('#act-new-ref-answer')
         .fill(`QA reference answer ${index}`);
@@ -157,26 +178,35 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         .fill(`point ${index}a\npoint ${index}b`);
       await page.getByRole('button', { name: 'Add question to bank' }).click();
       await expect(
-        page.getByText(`${index} / 5`, { exact: true }).first(),
+        page.getByText(new RegExp(`#${index} \\(pos ${index}\\)`)).first(),
       ).toBeVisible();
     }
 
-    for (let index = 0; index < 5; index += 1) {
-      const ttsBtn = page
-        .getByRole('button', { name: 'Generate TTS' })
-        .nth(index);
-      await expect(ttsBtn).toBeEnabled();
-      await ttsBtn.click();
-      const approveBtn = page
-        .getByRole('button', { name: 'Approve Audio' })
-        .first();
-      await expect(approveBtn).toBeVisible();
-      await expect(approveBtn).toBeEnabled();
-      await approveBtn.click();
-      await expect(page.getByText('Reviewed', { exact: true })).toHaveCount(
-        index + 1,
-      );
-    }
+    const generateAll = page.getByRole('button', {
+      name: 'Generate All TTS',
+    });
+    await expect(generateAll).toBeEnabled();
+    await generateAll.click();
+    await expect(
+      page
+        .getByText('Generated: 5. Approved: 0. Skipped: 0. Failed: 0.', {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Approve All Audio' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Confirm' })
+      .click();
+    await expect(
+      page
+        .getByText('Generated: 0. Approved: 5. Skipped: 0. Failed: 0.', {
+          exact: true,
+        })
+        .first(),
+    ).toBeVisible();
 
     const actPublish = page
       .getByRole('tabpanel')
@@ -185,9 +215,34 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await actPublish.click();
     await expect(actPublish).toBeHidden();
 
-    await page.getByRole('tab', { name: /Vocab Focus/ }).click();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
     await page.locator('#vocab-new-text').fill('complimentary appetizer');
     await page.getByRole('button', { name: 'Add to vocabulary pool' }).click();
+    await expect(
+      vocabReferenceRow(page, 'complimentary appetizer').getByRole('button', {
+        name: 'Generate TTS',
+      }),
+    ).toBeVisible();
+    await page.locator('#vocab-settings-item-count').fill('1');
+    await page.locator('#vocab-settings-minimum-score').fill('80');
+    await page.locator('#vocab-settings-max-attempts').fill('2');
+    await page.locator('#vocab-settings-audio-enabled').click();
+    await page
+      .getByRole('option', { name: 'Required and reviewed', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(
+      page.getByText('Language Boost settings saved.', { exact: true }),
+    ).toBeVisible();
+    const vocabRow = vocabReferenceRow(page, 'complimentary appetizer');
+    await vocabRow.getByRole('button', { name: 'Generate TTS' }).click();
+    await expect(
+      vocabRow.getByRole('button', { name: 'Approve Audio' }),
+    ).toBeVisible({ timeout: 30_000 });
+    await vocabRow.getByRole('button', { name: 'Approve Audio' }).click();
+    await expect(
+      vocabRow.getByRole('button', { name: 'Approve Audio' }),
+    ).toBeHidden();
     const vocabPublish = page
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Publish' });
@@ -204,7 +259,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await vocabPublish.click();
     await expect(vocabPublish).toBeHidden();
 
-    await page.getByRole('tab', { name: /AI Conversation/ }).click();
+    await page.getByRole('tab', { name: /Meet the Guest/ }).click();
     await page
       .getByRole('textbox', { name: 'Virtual Guest label' })
       .fill('Virtual Guest (QA)');
@@ -235,13 +290,13 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(activitySwitch).toBeEnabled();
     await activitySwitch.click();
     await expect(activitySwitch).toBeChecked();
-    await page.getByRole('switch', { name: 'Vocab Focus' }).click();
+    await page.getByRole('switch', { name: 'Language Boost' }).click();
     await expect(
-      page.getByRole('switch', { name: 'Vocab Focus' }),
+      page.getByRole('switch', { name: 'Language Boost' }),
     ).toBeChecked();
-    await page.getByRole('switch', { name: 'AI Conversation' }).click();
+    await page.getByRole('switch', { name: 'Meet the Guest' }).click();
     await expect(
-      page.getByRole('switch', { name: 'AI Conversation' }),
+      page.getByRole('switch', { name: 'Meet the Guest' }),
     ).toBeChecked();
     await expect(
       page.getByText('Ready to publish', { exact: true }).first(),

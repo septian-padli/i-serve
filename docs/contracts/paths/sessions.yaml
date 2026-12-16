@@ -29,6 +29,8 @@ paths:
       - conversation_sessions
       - activity_sessions
       - activity_session_questions
+      - activity_selection_cycles
+      - activity_selection_cycle_questions
       - vocab_sessions
       - vocab_session_items
       - activity_configuration_versions
@@ -119,6 +121,7 @@ paths:
         '409':
         - INVALID_TRANSITION
         - CONTENT_NOT_AVAILABLE
+        - CONVERSATION_PREREQUISITE_REQUIRED
         - READINESS_FAILED
         - EVIDENCE_EXPIRED
         - RETRY_NOT_ALLOWED

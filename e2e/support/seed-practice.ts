@@ -55,13 +55,17 @@ async function ensureSyntheticRubric(
 
   const [rubric] = await db`
     INSERT INTO app.rubric_versions
-      (activity_type, rubric_key, version_no, label, source_reference, sealed_at)
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key, sealed_at)
     VALUES (
       ${activityType},
       ${rubricKey},
       1,
       ${`[SYNTHETIC] E2E ${activityType} rubric`},
       'synthetic-e2e-default',
+      ${activityType === 'vocab_focus' ? null : '0'},
+      ${activityType === 'vocab_focus' ? null : '100'},
+      ${activityType === 'vocab_focus' ? null : 'cefr-weighted-v1'},
       now()
     )
     RETURNING id
@@ -304,6 +308,220 @@ async function seedActivity(db: Db, target: PracticeSeedTarget): Promise<void> {
   await publishConfiguration(db, configuration.configurationId, version!.id);
 }
 
+async function ensureActivityConfigurationRow(
+  db: Db,
+  scenarioId: string,
+  activityType: ActivityType,
+): Promise<string> {
+  const existing = await db`
+    SELECT id
+      FROM app.activity_configurations
+     WHERE scenario_id = ${scenarioId}
+       AND activity_type = ${activityType}
+     LIMIT 1
+  `;
+  if (existing.length > 0) return existing[0]!.id as string;
+  const [created] = await db`
+    INSERT INTO app.activity_configurations (scenario_id, activity_type)
+    VALUES (${scenarioId}, ${activityType})
+    RETURNING id
+  `;
+  return created!.id as string;
+}
+
+async function seedCategorizedActivityDraft(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configurationId = await ensureActivityConfigurationRow(
+    db,
+    target.scenarioId,
+    'activity',
+  );
+  await db`
+    UPDATE app.activity_configurations
+       SET enabled = true
+     WHERE id = ${configurationId}
+  `;
+  const drafts = (await db`
+    SELECT id
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+       AND sealed_at IS NULL
+  `) as Array<{ id: string }>;
+  for (const draft of drafts) {
+    await db`
+      DELETE FROM app.activity_questions
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.spoken_activity_configurations
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.activity_configuration_versions
+       WHERE id = ${draft.id}
+    `;
+  }
+  const [latest] = (await db`
+    SELECT COALESCE(max(version_no), 0)::int AS version_no
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+  `) as Array<{ version_no: number }>;
+  const versionNo = (latest?.version_no ?? 0) + 1;
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'activity',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configurationId},
+      ${versionNo},
+      'activity',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+  const versionId = version!.id as string;
+  await db`
+    INSERT INTO app.spoken_activity_configurations
+      (configuration_version_id, replay_limit, show_question_text,
+       max_answer_submissions, max_answer_duration_ms, question_bank_mode)
+    VALUES (${versionId}, null, null, null, null, 'categorized')
+  `;
+  const categories = [
+    'true_false',
+    'true_false',
+    'short_answer',
+    'short_answer',
+    'sentence_completion',
+    'sentence_completion',
+    'case_study',
+    'case_study',
+  ] as const;
+  for (const [index, category] of categories.entries()) {
+    await db`
+      INSERT INTO app.activity_questions (
+        configuration_version_id, position, question_text, question_type,
+        source_key, eligible
+      )
+      VALUES (
+        ${versionId},
+        ${index + 1},
+        ${`[SYNTHETIC] E2E ${category} question ${index + 1}`},
+        ${category},
+        ${`E2E-B04-${versionNo}-${index + 1}`},
+        true
+      )
+    `;
+  }
+}
+
+async function seedVocabFocusB05Draft(
+  db: Db,
+  target: PracticeSeedTarget,
+): Promise<void> {
+  const configurationId = await ensureActivityConfigurationRow(
+    db,
+    target.scenarioId,
+    'vocab_focus',
+  );
+  await db`
+    UPDATE app.activity_configurations
+       SET enabled = true
+     WHERE id = ${configurationId}
+  `;
+  const drafts = (await db`
+    SELECT id
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+       AND sealed_at IS NULL
+  `) as Array<{ id: string }>;
+  for (const draft of drafts) {
+    await db`
+      DELETE FROM app.vocab_references
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.vocab_configurations
+       WHERE configuration_version_id = ${draft.id}
+    `;
+    await db`
+      DELETE FROM app.activity_configuration_versions
+       WHERE id = ${draft.id}
+    `;
+  }
+  const [latest] = (await db`
+    SELECT version_no
+      FROM app.activity_configuration_versions
+     WHERE configuration_id = ${configurationId}
+     ORDER BY version_no DESC
+     LIMIT 1
+  `) as Array<{ version_no: number }>;
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    'vocab_focus',
+  );
+  const [version] = await db`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configurationId},
+      ${(latest?.version_no ?? 0) + 1},
+      'vocab_focus',
+      ${aiConfigurationVersionId}
+    )
+    RETURNING id
+  `;
+  await db`
+    INSERT INTO app.vocab_configurations
+      (configuration_version_id, item_count, minimum_score,
+       max_academic_attempts, reference_audio_enabled,
+       reference_audio_replay_limit)
+    VALUES (${version!.id}, ${null}, ${null}, ${null}, ${null}, ${null})
+  `;
+  const references = [
+    {
+      text: '[SYNTHETIC] [E2E-TECH] Please confirm the reservation.',
+      kind: 'sentence' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-EXHAUST] Could we have a table by the window?',
+      kind: 'sentence' as const,
+    },
+    {
+      text: "[SYNTHETIC] [E2E-PASS] Today's chef special",
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Contains dairy and gluten',
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Vegetarian option available',
+      kind: 'phrase' as const,
+    },
+    {
+      text: '[SYNTHETIC] [E2E-PASS] Complimentary breakfast',
+      kind: 'phrase' as const,
+    },
+  ];
+  for (const [index, reference] of references.entries()) {
+    await db`
+      INSERT INTO app.vocab_references
+        (configuration_version_id, reference_text, text_kind, eligible, position)
+      VALUES (
+        ${version!.id},
+        ${reference.text},
+        ${reference.kind},
+        true,
+        ${index + 1}
+      )
+    `;
+  }
+}
 async function seedVocabFocus(
   db: Db,
   target: PracticeSeedTarget,
@@ -379,5 +597,19 @@ export async function seedE2ePracticeConfigurations(
     target.scenarioSlug === 'menu-explanation'
   ) {
     await seedVocabFocus(db, target);
+  }
+
+  if (
+    target.unitSlug === 'catch-the-point' &&
+    target.scenarioSlug === 'categorized-activity'
+  ) {
+    await seedConversation(db, target);
+    await seedCategorizedActivityDraft(db, target);
+  }
+  if (
+    target.unitSlug === 'vocab-focus-b05' &&
+    target.scenarioSlug === 'vocab-learning'
+  ) {
+    await seedVocabFocusB05Draft(db, target);
   }
 }

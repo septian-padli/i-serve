@@ -62,12 +62,8 @@ export interface SignInMethodsCopy {
   googleConnectedNoDateDescription: (email: string) => string;
   googleMissingDescription: string;
   googleConnectedBadge: string;
-  googleMissingBadge: string;
   connectAction: string;
   disconnectAction: string;
-  linkPasswordLabel: string;
-  linkPasswordDescription: string;
-  linkPasswordRequired: string;
   disconnectPasswordLabel: string;
   disconnectPasswordDescription: string;
   disconnectPasswordRequired: string;
@@ -161,13 +157,8 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
       googleMissingDescription:
         'Sign in with your Google account. Connecting links it to this account.',
       googleConnectedBadge: 'Connected',
-      googleMissingBadge: 'Not connected',
       connectAction: 'Connect Google',
       disconnectAction: 'Disconnect Google',
-      linkPasswordLabel: 'Confirm your password',
-      linkPasswordDescription:
-        'Your current password confirms this change before Google opens.',
-      linkPasswordRequired: 'Enter your password to connect Google.',
       disconnectPasswordLabel: 'Confirm your password',
       disconnectPasswordDescription:
         'Your current password confirms this change.',
@@ -274,13 +265,8 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
       googleMissingDescription:
         'Masuk dengan akun Google Anda. Menautkan akan menghubungkannya ke akun ini.',
       googleConnectedBadge: 'Terhubung',
-      googleMissingBadge: 'Belum terhubung',
       connectAction: 'Tautkan Google',
       disconnectAction: 'Putuskan Google',
-      linkPasswordLabel: 'Konfirmasi kata sandi Anda',
-      linkPasswordDescription:
-        'Kata sandi Anda mengonfirmasi perubahan ini sebelum Google terbuka.',
-      linkPasswordRequired: 'Masukkan kata sandi untuk menautkan Google.',
       disconnectPasswordLabel: 'Konfirmasi kata sandi Anda',
       disconnectPasswordDescription:
         'Kata sandi Anda mengonfirmasi perubahan ini.',

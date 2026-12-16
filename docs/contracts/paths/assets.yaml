@@ -155,6 +155,271 @@ paths:
         '503':
         - TECHNICAL_FAILURE
         - PROVIDER_UNAVAILABLE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/generate-missing-audio:
+    post:
+      tags:
+      - assets
+      operationId: generateMissingQuestionAudio
+      summary: Generate TTS only for questions without audio
+      description: Rechecks missing-audio eligibility per question under the scenario lock. Existing associations
+        are never replaced. Every successful generation commits on its own; failures are reported per question
+        and already generated audio is preserved. The request configuration ETag must match before and during
+        the run; a stale ETag stops further processing. A repeated Idempotency-Key replays the same per-question
+        intent.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - learning_assets
+      - ai_usage_records
+      - activity_configuration_versions
+      x-open-dependencies:
+      - O-11
+      x-idempotency: required
+      x-concurrency: if-match
+      responses:
+        '202':
+          description: Accepted; per-question outcomes returned
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            Retry-After:
+              schema:
+                type: string
+                minLength: 1
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/QuestionAudioBatchResult.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Missing or malformed Idempotency-Key
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / untrusted origin
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Configuration absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Idempotency conflict
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / implementation gate
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/TtsRequest.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - IDEMPOTENCY_CONFLICT
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/approve-audio:
+    post:
+      tags:
+      - assets
+      operationId: approveQuestionBankAudio
+      summary: Approve ready, unreviewed Question Bank audio
+      description: Approves only activity_question_audio assets belonging to the active Question Bank that are
+        ready, unreviewed and carry verified generation provenance. Does not generate audio, publish content
+        or change already approved assets.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - learning_assets
+      x-open-dependencies:
+      - O-11
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: Per-question approval outcomes
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/QuestionAudioBatchResult.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / untrusted origin
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Configuration absent
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/TtsRequest.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
   /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/vocab_focus/references/{referenceKey}/generate-audio:
     post:
       tags:

@@ -6,13 +6,16 @@ import { Download } from 'lucide-react';
 import type {
   ActivityType,
   AssessmentStatus,
+  InteractionStatus,
   LecturerResultSummary,
   PilotStatistics,
   ResultPage,
+  Profile,
   UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
@@ -37,23 +40,60 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { getLecturerCopy } from './copy';
-
 const PAGE_SIZE = 10;
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function ResultMonitoring() {
+function utcStartOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  return `${value}T00:00:00.000Z`;
+}
+
+function utcExclusiveEndOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const date = new Date(Date.UTC(year, month - 1, day + 1));
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
+
+export function ResultMonitoring({
+  initialFromDate = '',
+  initialToDate = '',
+}: {
+  initialFromDate?: string;
+  initialToDate?: string;
+} = {}) {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
   const [search, setSearch] = React.useState('');
+  const [studentFilter, setStudentFilter] = React.useState('all');
   const [unitFilter, setUnitFilter] = React.useState('all');
+  const [scenarioFilter, setScenarioFilter] = React.useState('all');
   const [activityFilter, setActivityFilter] = React.useState<
     'all' | ActivityType
+  >('all');
+  const [interactionFilter, setInteractionFilter] = React.useState<
+    'all' | InteractionStatus
   >('all');
   const [statusFilter, setStatusFilter] = React.useState<
     'all' | AssessmentStatus
   >('all');
+  const [fromDate, setFromDate] = React.useState(
+    DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
+  );
+  const [toDate, setToDate] = React.useState(
+    DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
+  );
   const [page, setPage] = React.useState(1);
+  const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
+  const [scenarioOptions, setScenarioOptions] = React.useState<
+    Array<{ value: string; label: string }>
+  >([]);
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'error'
@@ -63,7 +103,11 @@ export function ResultMonitoring() {
     null,
   );
   const [units, setUnits] = React.useState<UnitManagement[]>([]);
-  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
+  const [exportNotice, setExportNotice] = React.useState<{
+    variant: 'warning' | 'success' | 'destructive';
+    title: string;
+    message: string;
+  } | null>(null);
   const [isExporting, setIsExporting] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
@@ -72,17 +116,114 @@ export function ResultMonitoring() {
     let cancelled = false;
     async function loadUnitsOnce() {
       try {
-        const res = await m02Client.listUnits({ page: 1, pageSize: 50 });
-        if (!cancelled) setUnits(res.items);
+        const all: UnitManagement[] = [];
+        let unitPage = 1;
+        let total = 0;
+        for (;;) {
+          const res = await m02Client.listUnits({
+            page: unitPage,
+            pageSize: 100,
+            sort: 'title',
+            direction: 'asc',
+          });
+          all.push(...res.items);
+          total = Number(res.pagination.total);
+          if (all.length >= total || res.items.length === 0) break;
+          unitPage += 1;
+        }
+        if (!cancelled) setUnits(all);
       } catch {
         // Unit dropdown stays empty if unit listing fails; table still loads.
       }
     }
+    async function loadStudentsOnce() {
+      try {
+        const all: Profile[] = [];
+        let userPage = 1;
+        let total = 0;
+        for (;;) {
+          const res = await identityClient.listUsers({
+            page: userPage,
+            pageSize: 100,
+            role: 'student',
+            sort: 'name',
+            direction: 'asc',
+          });
+          all.push(...res.items);
+          total = Number(res.pagination.total);
+          if (all.length >= total || res.items.length === 0) break;
+          userPage += 1;
+        }
+        if (!cancelled) setStudentOptions(all);
+      } catch {
+        // The Student filter remains usable with All when options fail.
+      }
+    }
     void loadUnitsOnce();
+    void loadStudentsOnce();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  React.useEffect(() => {
+    if (unitFilter === 'all') return;
+    let cancelled = false;
+    async function loadScenarios() {
+      try {
+        const all: Array<{ value: string; label: string }> = [];
+        let scenarioPage = 1;
+        let total = 0;
+        for (;;) {
+          const res = await m02Client.listScenarios(unitFilter, {
+            page: scenarioPage,
+            pageSize: 100,
+            sort: 'title',
+            direction: 'asc',
+          });
+          for (const item of res.items) {
+            const title =
+              item.published?.content.title ?? item.draft?.content.title;
+            all.push({ value: item.slug, label: title ?? item.slug });
+          }
+          total = Number(res.pagination.total);
+          if (all.length >= total || res.items.length === 0) break;
+          scenarioPage += 1;
+        }
+        if (!cancelled) setScenarioOptions(all);
+      } catch {
+        if (!cancelled) setScenarioOptions([]);
+      }
+    }
+    void loadScenarios();
+    return () => {
+      cancelled = true;
+    };
+  }, [unitFilter]);
+
+  const resultQuery = React.useMemo(
+    () => ({
+      unitSlug: unitFilter === 'all' ? undefined : unitFilter,
+      scenarioSlug: scenarioFilter === 'all' ? undefined : scenarioFilter,
+      activityType: activityFilter === 'all' ? undefined : activityFilter,
+      interactionStatus:
+        interactionFilter === 'all' ? undefined : interactionFilter,
+      assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
+      studentSlug: studentFilter === 'all' ? undefined : studentFilter,
+      from: utcStartOfDate(fromDate),
+      to: utcExclusiveEndOfDate(toDate),
+    }),
+    [
+      activityFilter,
+      fromDate,
+      interactionFilter,
+      scenarioFilter,
+      statusFilter,
+      studentFilter,
+      toDate,
+      unitFilter,
+    ],
+  );
 
   React.useEffect(() => {
     let cancelled = false;
@@ -95,9 +236,7 @@ export function ResultMonitoring() {
             pageSize: PAGE_SIZE,
             sort: 'createdAt',
             direction: 'desc',
-            unitSlug: unitFilter === 'all' ? undefined : unitFilter,
-            activityType: activityFilter === 'all' ? undefined : activityFilter,
-            assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
+            ...resultQuery,
           }),
           m06Client.getPilotStatistics().catch(() => null),
         ]);
@@ -114,7 +253,7 @@ export function ResultMonitoring() {
     return () => {
       cancelled = true;
     };
-  }, [page, unitFilter, activityFilter, statusFilter, reloadNonce]);
+  }, [page, reloadNonce, resultQuery]);
 
   const rows = React.useMemo(() => {
     const items = resultPage?.items ?? [];
@@ -131,17 +270,27 @@ export function ResultMonitoring() {
 
   const resetFilters = () => {
     setSearch('');
+    setStudentFilter('all');
     setUnitFilter('all');
+    setScenarioFilter('all');
     setActivityFilter('all');
+    setInteractionFilter('all');
     setStatusFilter('all');
+    setFromDate('');
+    setToDate('');
     setPage(1);
   };
 
   const hasActiveFilters =
     search.trim().length > 0 ||
+    studentFilter !== 'all' ||
     unitFilter !== 'all' ||
+    scenarioFilter !== 'all' ||
     activityFilter !== 'all' ||
-    statusFilter !== 'all';
+    interactionFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    fromDate.length > 0 ||
+    toDate.length > 0;
 
   const summaryStats: StatCardProps[] = React.useMemo(() => {
     const conv = pilotStats?.activities.find(
@@ -156,38 +305,34 @@ export function ResultMonitoring() {
 
     return [
       {
-        label: locale === 'id' ? 'Total hasil tersaring' : 'Matching results',
+        label: copy.results.matchingResultsLabel,
         value: Number(resultPage?.pagination.total ?? '0'),
         tone: 'primary',
       },
       {
-        label:
-          locale === 'id'
-            ? 'AI Conversation (dinilai)'
-            : 'AI Conversation (scored)',
-        value: conv ? Number(conv.scoredSessionCount) : 0,
+        label: copy.results.allTimeScoredLabel('Meet the Guest'),
+        value: conv ? Number(conv.scoredSessionCount) : null,
+        emptyValueLabel: copy.common.unavailableLabel,
       },
       {
-        label:
-          locale === 'id' ? 'AI Activity (dinilai)' : 'AI Activity (scored)',
-        value: act ? Number(act.scoredSessionCount) : 0,
+        label: copy.results.allTimeScoredLabel('Catch the Point'),
+        value: act ? Number(act.scoredSessionCount) : null,
+        emptyValueLabel: copy.common.unavailableLabel,
       },
       {
-        label:
-          locale === 'id' ? 'Vocab Focus (dinilai)' : 'Vocab Focus (scored)',
-        value: voc ? Number(voc.scoredSessionCount) : 0,
+        label: copy.results.allTimeScoredLabel('Language Boost'),
+        value: voc ? Number(voc.scoredSessionCount) : null,
+        emptyValueLabel: copy.common.unavailableLabel,
       },
     ];
-  }, [locale, pilotStats, resultPage]);
+  }, [copy.common.unavailableLabel, copy.results, pilotStats, resultPage]);
 
   const handleExportCsv = async () => {
     setExportNotice(null);
     setIsExporting(true);
     try {
       const { csv, filename } = await m06Client.exportResultsCsv({
-        unitSlug: unitFilter === 'all' ? undefined : unitFilter,
-        activityType: activityFilter === 'all' ? undefined : activityFilter,
-        assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
+        ...resultQuery,
       });
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -196,20 +341,45 @@ export function ResultMonitoring() {
       anchor.download = filename;
       anchor.click();
       URL.revokeObjectURL(url);
+      setExportNotice({
+        variant: 'success',
+        title: copy.results.csvExportSuccessTitle,
+        message: copy.results.csvExportSuccessMessage,
+      });
     } catch (err) {
       if (
         err instanceof ApiProblemError &&
         err.code === 'EXPORT_POLICY_REQUIRED'
       ) {
-        setExportNotice(
-          locale === 'id'
-            ? 'Ekspor CSV riset memerlukan persetujuan O-07/O-08 atau ENABLE_SYNTHETIC_CSV_EXPORT pada lingkungan staging/dev.'
-            : err.message,
-        );
+        setExportNotice({
+          variant: 'warning',
+          title: copy.results.csvExportTitle,
+          message: copy.results.csvExportPolicyPendingMessage,
+        });
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'PAYLOAD_TOO_LARGE'
+      ) {
+        setExportNotice({
+          variant: 'warning',
+          title: copy.results.csvExportTitle,
+          message: copy.results.csvExportSizeLimitMessage,
+        });
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'VALIDATION_FAILED'
+      ) {
+        setExportNotice({
+          variant: 'destructive',
+          title: copy.results.csvExportErrorTitle,
+          message: copy.results.csvExportInvalidFilterMessage,
+        });
       } else {
-        setExportNotice(
-          err instanceof Error ? err.message : copy.common.errorPrefix,
-        );
+        setExportNotice({
+          variant: 'destructive',
+          title: copy.results.csvExportErrorTitle,
+          message: copy.results.csvExportErrorFallback,
+        });
       }
     } finally {
       setIsExporting(false);
@@ -372,7 +542,9 @@ export function ResultMonitoring() {
                 <Download className="size-4" aria-hidden="true" />
                 <span>{copy.results.csvExportButton}</span>
               </Button>
-              <Badge variant="neutral">O-07 / O-08</Badge>
+              <Badge variant="neutral">
+                {copy.results.csvUnavailableBadge}
+              </Badge>
             </div>
             <p
               id={csvNoteId}
@@ -385,8 +557,8 @@ export function ResultMonitoring() {
       />
 
       {exportNotice ? (
-        <Alert variant="warning" title={copy.results.csvExportTitle}>
-          <p>{exportNotice}</p>
+        <Alert variant={exportNotice.variant} title={exportNotice.title}>
+          <p>{exportNotice.message}</p>
         </Alert>
       ) : null}
 
@@ -400,6 +572,22 @@ export function ResultMonitoring() {
           placeholder: copy.results.searchPlaceholder,
         }}
         filters={[
+          {
+            id: 'results-student',
+            label: copy.results.studentFilterLabel,
+            value: studentFilter,
+            options: [
+              { value: 'all', label: copy.results.allOption },
+              ...studentOptions.map((student) => ({
+                value: student.slug,
+                label: student.name,
+              })),
+            ],
+            onChange: (value) => {
+              setStudentFilter(value);
+              setPage(1);
+            },
+          },
           {
             id: 'results-unit',
             label: copy.results.unitFilterLabel,
@@ -416,6 +604,21 @@ export function ResultMonitoring() {
             ],
             onChange: (value) => {
               setUnitFilter(value);
+              setScenarioFilter('all');
+              setScenarioOptions([]);
+              setPage(1);
+            },
+          },
+          {
+            id: 'results-scenario',
+            label: copy.results.scenarioFilterLabel,
+            value: scenarioFilter,
+            options: [
+              { value: 'all', label: copy.results.allOption },
+              ...(unitFilter === 'all' ? [] : scenarioOptions),
+            ],
+            onChange: (value) => {
+              setScenarioFilter(value);
               setPage(1);
             },
           },
@@ -425,9 +628,9 @@ export function ResultMonitoring() {
             value: activityFilter,
             options: [
               { value: 'all', label: copy.results.allOption },
-              { value: 'conversation', label: 'AI Conversation' },
-              { value: 'activity', label: 'AI Activity' },
-              { value: 'vocab_focus', label: 'Vocab Focus' },
+              { value: 'conversation', label: 'Meet the Guest' },
+              { value: 'activity', label: 'Catch the Point' },
+              { value: 'vocab_focus', label: 'Language Boost' },
             ],
             onChange: (value) => {
               setActivityFilter(value as 'all' | ActivityType);
@@ -435,15 +638,33 @@ export function ResultMonitoring() {
             },
           },
           {
+            id: 'results-interaction',
+            label: copy.results.interactionFilterLabel,
+            value: interactionFilter,
+            options: [
+              { value: 'all', label: copy.results.allOption },
+              ...(
+                Object.entries(copy.results.interactionStatuses) as Array<
+                  [InteractionStatus, string]
+                >
+              ).map(([value, label]) => ({ value, label })),
+            ],
+            onChange: (value) => {
+              setInteractionFilter(value as 'all' | InteractionStatus);
+              setPage(1);
+            },
+          },
+          {
             id: 'results-assessment',
-            label: copy.resultDetail.assessmentLabel,
+            label: copy.results.assessmentFilterLabel,
             value: statusFilter,
             options: [
               { value: 'all', label: copy.results.allOption },
-              { value: 'completed', label: 'Completed' },
-              { value: 'pending', label: 'Pending' },
-              { value: 'withheld', label: 'Withheld (NE)' },
-              { value: 'failed', label: 'Failed' },
+              ...(
+                Object.entries(copy.results.assessmentStatuses) as Array<
+                  [AssessmentStatus, string]
+                >
+              ).map(([value, label]) => ({ value, label })),
             ],
             onChange: (value) => {
               setStatusFilter(value as 'all' | AssessmentStatus);
@@ -454,6 +675,38 @@ export function ResultMonitoring() {
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
       />
+
+      <div className="grid gap-3 rounded-lg border border-border/80 bg-card/70 p-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="results-date-from">
+            {copy.results.dateFromLabel}
+          </Label>
+          <Input
+            id="results-date-from"
+            type="date"
+            value={fromDate}
+            onChange={(event) => {
+              setFromDate(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="results-date-to">{copy.results.dateToLabel}</Label>
+          <Input
+            id="results-date-to"
+            type="date"
+            value={toDate}
+            onChange={(event) => {
+              setToDate(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
+          {copy.results.dateRangeNote}
+        </p>
+      </div>
 
       <SectionCard
         title={copy.results.statsTitle}
@@ -468,9 +721,7 @@ export function ResultMonitoring() {
 
       <SectionCard title={copy.results.tableCaption}>
         {loadState === 'loading' ? (
-          <LoadingState
-            label={locale === 'id' ? 'Memuat hasil...' : 'Loading results...'}
-          />
+          <LoadingState label={copy.results.loadingLabel} />
         ) : loadState === 'error' ? (
           <ErrorState
             title={copy.common.errorPrefix}
@@ -497,9 +748,7 @@ export function ResultMonitoring() {
                         variant="outline"
                         onClick={resetFilters}
                       >
-                        {locale === 'id'
-                          ? 'Atur ulang filter'
-                          : 'Reset filters'}
+                        {copy.results.resetFiltersLabel}
                       </Button>
                     ) : undefined
                   }

@@ -24,12 +24,12 @@ export const signInMethodsClient = {
     return data;
   },
 
-  async linkGoogle(password?: string): Promise<SignInRedirect> {
+  async linkGoogle(): Promise<SignInRedirect> {
     const { data } = await requestJson<SignInRedirect>(
       `${BASE_PATH}/google/link`,
       {
         method: 'POST',
-        body: JSON.stringify(password ? { password } : {}),
+        body: '{}',
       },
     );
     return data;

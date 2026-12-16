@@ -1,4 +1,3 @@
-import type { PrototypeReadinessIssue } from '@/features/prototype';
 import type { UiLocale } from '@/lib/ui/types';
 
 export interface LecturerCopy {
@@ -22,6 +21,7 @@ export interface LecturerCopy {
     academicOpenBody: string;
     unresolvedValue: string;
     notSet: string;
+    unavailableLabel: string;
     saveDraft: string;
     createDraft: string;
     cancel: string;
@@ -49,7 +49,7 @@ export interface LecturerCopy {
     addItem: string;
     removeItem: string;
   };
-  readinessIssues: Record<PrototypeReadinessIssue['code'], string>;
+  readinessIssues: Record<string, string>;
   learning: {
     title: string;
     description: string;
@@ -243,6 +243,33 @@ export interface LecturerCopy {
       expectedPointsLabel: string;
       expectedPointsPlaceholder: string;
       eligibleCheckboxLabel: string;
+      categoryLabel: string;
+      categoryLabels: {
+        true_false: string;
+        short_answer: string;
+        sentence_completion: string;
+        case_study: string;
+      };
+      unclassifiedCategoryLabel: string;
+      sourceKeyLabel: string;
+      sourceKeyPlaceholder: string;
+      sourceKeyHint: string;
+      categoryCountsLabel: string;
+      categoryRequiredNote: string;
+      categoryReadyLabel: string;
+      categoryIncompleteLabel: string;
+      legacyCategoryHint: string;
+      activityReadinessReadyLabel: string;
+      activityReadinessBlockedLabel: string;
+      activityReadinessLoadingLabel: string;
+      activityReadinessLoading: string;
+      activityReadinessError: string;
+      activityReadinessBlocked: string;
+      categoryInventoryCompleteNotice: string;
+      categoryRequiredForNew: string;
+      questionTextRequired: string;
+      activityIssueLabels: Record<string, string>;
+      maxPointsUnit: string;
       addQuestionAction: string;
       bankEmptyTitle: string;
       bankEmptyDescription: string;
@@ -255,12 +282,38 @@ export interface LecturerCopy {
         ready: string;
         failed: string;
       };
-      unresolvedPolicyTitle: string;
-      replayLimitLabel: string;
-      showQuestionTextLabel: string;
-      maxAnswerDurationLabel: string;
-      maxSubmissionsLabel: string;
-      policyUnresolvedValue: string;
+      generateAllTts: string;
+      approveAllAudio: string;
+      regenerateAudio: string;
+      approveAudio: string;
+      audioCountsLabel: string;
+      totalQuestionsLabel: string;
+      notGeneratedCountLabel: string;
+      awaitingApprovalCountLabel: string;
+      approvedCountLabel: string;
+      unprocessedCountLabel: string;
+      unsavedLabel: string;
+      discardChangesAction: string;
+      unsavedNotice: string;
+      approveAllConfirmTitle: string;
+      approveAllConfirmDescription: string;
+      loadingAudioStatus: string;
+      settingsTitle: string;
+      settingsDescription: string;
+      saveSettingsAction: string;
+      replayLimitFieldLabel: string;
+      showQuestionTextFieldLabel: string;
+      maxAnswerDurationSecondsLabel: string;
+      maxAnswerSubmissionsFieldLabel: string;
+      showQuestionTextUnconfiguredOption: string;
+      showQuestionTextTrueOption: string;
+      showQuestionTextFalseOption: string;
+      replayLimitInvalid: string;
+      durationInvalid: string;
+      submissionsInvalid: string;
+      settingsStaleConflict: string;
+      settingsUnsavedNotice: string;
+      questionsUnsavedNotice: string;
     };
     vocab: {
       title: string;
@@ -287,6 +340,20 @@ export interface LecturerCopy {
       audioReplayLabel: string;
       scoringFormulaLabel: string;
       scoringFormulaValue: string;
+      settingsTitle: string;
+      settingsDescription: string;
+      saveSettingsAction: string;
+      savingSettingsAction: string;
+      settingsSavedFeedback: string;
+      settingsStaleError: string;
+      settingsInvalidError: string;
+      settingsUnsavedNotice: string;
+      settingsBlockedNotice: string;
+      audioUnsetOption: string;
+      audioRequiredOption: string;
+      audioDisabledOption: string;
+      previewAudioAction: string;
+      policyPreservedNotice: string;
     };
   };
   users: {
@@ -393,9 +460,33 @@ export interface LecturerCopy {
     searchPlaceholder: string;
     studentFilterLabel: string;
     unitFilterLabel: string;
+    scenarioFilterLabel: string;
     activityFilterLabel: string;
+    interactionFilterLabel: string;
+    assessmentFilterLabel: string;
+    dateFromLabel: string;
+    dateToLabel: string;
+    dateRangeNote: string;
     periodFilterLabel: string;
     allOption: string;
+    interactionStatuses: Record<
+      | 'created'
+      | 'active'
+      | 'interrupted'
+      | 'finished'
+      | 'failed'
+      | 'cancelled',
+      string
+    >;
+    assessmentStatuses: Record<
+      | 'pending'
+      | 'processing'
+      | 'completed'
+      | 'withheld'
+      | 'failed'
+      | 'not_applicable',
+      string
+    >;
     periods: {
       all: string;
       last_24h: string;
@@ -404,10 +495,21 @@ export interface LecturerCopy {
     };
     statsTitle: string;
     statsDescription: string;
+    matchingResultsLabel: string;
+    allTimeScoredLabel: (activity: string) => string;
+    loadingLabel: string;
+    resetFiltersLabel: string;
     csvExportTitle: string;
     csvExportDescription: string;
     csvExportButton: string;
     csvUnavailableBadge: string;
+    csvExportSuccessTitle: string;
+    csvExportSuccessMessage: string;
+    csvExportPolicyPendingMessage: string;
+    csvExportSizeLimitMessage: string;
+    csvExportInvalidFilterMessage: string;
+    csvExportErrorTitle: string;
+    csvExportErrorFallback: string;
     tableCaption: string;
     columns: {
       student: string;
@@ -447,6 +549,13 @@ export interface LecturerCopy {
     questionsTitle: string;
     questionTextHidden: string;
     vocabTitle: string;
+    speechEvidenceTitle: string;
+    speechStatusLabels: Record<string, string>;
+    accuracyLabel: string;
+    fluencyLabel: string;
+    completenessLabel: string;
+    prosodyLabel: string;
+    pronunciationLabel: string;
     statusPreviewTitle: string;
     statusPreviewDescription: string;
     previewWithheldAction: string;
@@ -523,6 +632,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Fields without an approved value stay empty. No default weights, thresholds, or retry limits are applied.',
       unresolvedValue: 'Not set',
       notSet: 'Not set',
+      unavailableLabel: 'Unavailable',
       saveDraft: 'Save draft',
       createDraft: 'Create draft',
       cancel: 'Cancel',
@@ -562,9 +672,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_published_scenarios:
         'No scenarios in this unit are published for students yet.',
       insufficient_questions:
-        'AI Activity requires at least 5 distinct eligible questions before it can be enabled or published.',
+        'Catch the Point requires at least 5 distinct eligible questions before it can be enabled or published.',
       no_eligible_vocab:
-        'Vocab Focus requires at least 1 eligible reference item before it can be enabled or published.',
+        'Language Boost requires at least 1 eligible reference item before it can be enabled or published.',
     },
     learning: {
       title: 'Learning Management',
@@ -648,7 +758,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       infoTitle: 'Unit content and materials',
       scenariosTitle: 'Scenarios in this unit',
       scenariosDescription:
-        'Each scenario independently configures Conversation, AI Activity, and Vocab Focus.',
+        'Each scenario independently configures Meet the Guest, Catch the Point, and Language Boost.',
       createScenarioCta: 'Create scenario',
       noScenariosTitle: 'No scenarios in this unit yet',
       noScenariosDescription:
@@ -716,27 +826,27 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       tabsLabel: 'Scenario configuration sections',
       tabs: {
         overview: 'Overview and availability',
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab: 'Language Boost',
       },
       availabilityTitle: 'Independent activity availability (FR-205 / BR-001)',
       availabilityDescription:
         'Enable or disable each activity independently. Invalid activities are blocked from enabling.',
       activityLabels: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       availabilityEnabled: 'Enabled for published scenario',
       availabilityDisabled: 'Disabled or unconfigured',
       availabilityErrors: {
         insufficientQuestions:
-          'At least 5 distinct eligible questions are required before enabling AI Activity.',
+          'At least 5 distinct eligible questions are required before enabling Catch the Point.',
         noVocab:
-          'At least 1 eligible vocabulary reference is required before enabling Vocab Focus.',
+          'At least 1 eligible vocabulary reference is required before enabling Language Boost.',
         noContext:
-          'Scenario context is required before enabling AI Conversation.',
+          'Scenario context is required before enabling Meet the Guest.',
       },
       overview: {
         metadataTitle: 'Scenario metadata and notes',
@@ -779,7 +889,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         limitsUnresolvedValue: 'Unresolved (null, O-04)',
       },
       activity: {
-        title: 'AI Activity question bank and answer points',
+        title: 'Catch the Point question bank and answer points',
         description:
           'Maintain bank questions, expected answer points, and question audio status.',
         readinessSummary: 'Activity eligibility readiness (FR-207)',
@@ -796,10 +906,59 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         expectedPointsPlaceholder:
           'Acknowledge guest request\nConfirm time or item politely',
         eligibleCheckboxLabel: 'Eligible for random session selection',
+        categoryLabel: 'Catch the Point category',
+        categoryLabels: {
+          true_false: 'True/False',
+          short_answer: 'Short Answer',
+          sentence_completion: 'Sentence Completion',
+          case_study: 'Case Study',
+        },
+        unclassifiedCategoryLabel: 'Unclassified (legacy)',
+        sourceKeyLabel: 'Source identifier (optional)',
+        sourceKeyPlaceholder: 'U2-C1-01',
+        sourceKeyHint:
+          'Stable academic identifier from the source question bank. It must stay unique inside this bank draft; the database question key is assigned separately.',
+        categoryCountsLabel: 'Eligible questions per category',
+        categoryRequiredNote:
+          'A five-question package needs 2 Case Study, 1 True/False, 1 Sentence Completion, and 1 Short Answer. Categorized banks stay drafts until category-aware session selection (B04) is implemented.',
+        categoryReadyLabel: 'Category composition complete',
+        categoryIncompleteLabel: 'Category composition incomplete',
+        legacyCategoryHint:
+          'This bank was authored before Catch the Point categories existed. Classify its questions here when you revise the draft.',
+        activityReadinessReadyLabel: 'Publication ready',
+        activityReadinessBlockedLabel: 'Publication blocked',
+        activityReadinessLoadingLabel: 'Checking readiness',
+        activityReadinessLoading:
+          'Checking the authoritative publication readiness...',
+        activityReadinessError:
+          'Publication readiness could not be verified. Publishing stays disabled until the backend report loads.',
+        activityReadinessBlocked:
+          'Publication is blocked by the backend readiness report.',
+        categoryInventoryCompleteNotice:
+          'Category inventory is complete. Publication also requires ready, reviewed TTS audio for every required category.',
+        categoryRequiredForNew:
+          'Select a question category before adding a new question.',
+        questionTextRequired: 'Question text is required.',
+        activityIssueLabels: {
+          INSUFFICIENT_QUESTIONS:
+            'At least 5 distinct eligible questions are required.',
+          UNREVIEWED_QUESTION_AUDIO:
+            'At least 5 eligible questions need ready, reviewed TTS audio.',
+          UNCLASSIFIED_QUESTIONS:
+            'Every eligible question must carry an academic category.',
+          INSUFFICIENT_QUESTION_CATEGORIES:
+            'Add the missing categories needed for one five-question package.',
+          INSUFFICIENT_CATEGORY_AUDIO:
+            'Every category needs enough eligible questions with ready, reviewed TTS audio.',
+          VERSION_MISSING: 'Create a configuration draft first.',
+          CONFIG_MISSING: 'Create the activity configuration first.',
+          SUBTYPE_MISSING: 'Save the activity configuration first.',
+        },
+        maxPointsUnit: 'points',
         addQuestionAction: 'Add question to bank',
         bankEmptyTitle: 'No questions in this bank yet',
         bankEmptyDescription:
-          'Add at least 5 distinct eligible questions to make AI Activity publishable.',
+          'Add at least 5 distinct eligible questions to make Catch the Point publishable.',
         audioPreviewLabel: 'Question audio status',
         audioPreviewNotice:
           'Audio files are prepared for each question before a session.',
@@ -810,15 +969,48 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           ready: 'Ready',
           failed: 'Failed',
         },
-        unresolvedPolicyTitle: 'Activity interaction policies (O-05)',
-        replayLimitLabel: 'Question replay limit',
-        showQuestionTextLabel: 'Question text visibility',
-        maxAnswerDurationLabel: 'Maximum answer duration',
-        maxSubmissionsLabel: 'Re-recording allowance',
-        policyUnresolvedValue: 'Unresolved (null, O-05)',
+        generateAllTts: 'Generate All TTS',
+        approveAllAudio: 'Approve All Audio',
+        regenerateAudio: 'Regenerate',
+        approveAudio: 'Approve Audio',
+        audioCountsLabel: 'Question audio status',
+        totalQuestionsLabel: 'Questions',
+        notGeneratedCountLabel: 'No audio',
+        awaitingApprovalCountLabel: 'Awaiting approval',
+        approvedCountLabel: 'Approved',
+        unprocessedCountLabel: 'Needs attention',
+        unsavedLabel: 'Unsaved',
+        discardChangesAction: 'Discard changes',
+        unsavedNotice:
+          'Save or discard question edits before generating or approving audio. Add, remove, and publish stay disabled while edits are unsaved.',
+        approveAllConfirmTitle: 'Approve all pending audio?',
+        approveAllConfirmDescription:
+          'This will approve all generated question audio awaiting review in this Question Bank. Confirm that you have reviewed the audio and consider it suitable for publication.',
+        loadingAudioStatus: 'Loading audio status',
+        settingsTitle: 'Activity settings',
+        settingsDescription:
+          'Configure replay, question text visibility, answer duration, and re-recording limits. Leave a field empty to keep it unconfigured (null); saving creates or updates a draft without publishing.',
+        saveSettingsAction: 'Save Settings',
+        replayLimitFieldLabel: 'Audio replay limit',
+        showQuestionTextFieldLabel: 'Show question text',
+        maxAnswerDurationSecondsLabel: 'Maximum answer duration (seconds)',
+        maxAnswerSubmissionsFieldLabel: 'Maximum answer submissions',
+        showQuestionTextUnconfiguredOption: 'Unconfigured (null)',
+        showQuestionTextTrueOption: 'Show question text',
+        showQuestionTextFalseOption: 'Hide question text',
+        replayLimitInvalid: 'Enter a non-negative whole number or leave empty.',
+        durationInvalid:
+          'Enter a positive duration in seconds with up to three decimal places or leave empty.',
+        submissionsInvalid: 'Enter a positive whole number or leave empty.',
+        settingsStaleConflict:
+          'Activity configuration changed on the server. Latest configuration refreshed; review your edits and save again.',
+        settingsUnsavedNotice:
+          'Save or discard Activity settings before changing Question Bank content.',
+        questionsUnsavedNotice:
+          'Save or discard Question Bank edits before changing Activity settings.',
       },
       vocab: {
-        title: 'Vocab Focus reference pool',
+        title: 'Language Boost reference pool',
         description:
           'Manage English reference words, phrases, or sentences for pronunciation practice.',
         addItemTitle: 'Add reference text',
@@ -834,7 +1026,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addItemAction: 'Add to vocabulary pool',
         poolEmptyTitle: 'No vocabulary references yet',
         poolEmptyDescription:
-          'Add eligible words, phrases, or sentences before enabling Vocab Focus.',
+          'Add eligible words, phrases, or sentences before enabling Language Boost.',
         trainingConfigTitle:
           'Training parameters and scoring policy (O-06 / FR-504)',
         trainingConfigDescription:
@@ -846,6 +1038,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         audioReplayLabel: 'Reference audio replay limit',
         scoringFormulaLabel: 'Scoring formula',
         scoringFormulaValue: 'System-configured / unresolved (O-03, O-06)',
+        settingsTitle: 'Activity settings',
+        settingsDescription:
+          'Save these versioned settings separately from vocabulary content.',
+        saveSettingsAction: 'Save settings',
+        savingSettingsAction: 'Saving settings...',
+        settingsSavedFeedback: 'Language Boost settings saved.',
+        settingsStaleError:
+          'Settings changed in another session. Reload before saving again.',
+        settingsInvalidError: 'Check the highlighted settings before saving.',
+        settingsUnsavedNotice:
+          'Unsaved settings. Save or discard them before changing vocabulary content.',
+        settingsBlockedNotice:
+          'Finish the vocabulary content update before editing settings.',
+        audioUnsetOption: 'Unconfigured (legacy)',
+        audioRequiredOption: 'Required and reviewed',
+        audioDisabledOption: 'Disabled',
+        previewAudioAction: 'Preview audio',
+        policyPreservedNotice:
+          'Selection and progression policy values are preserved from the current configuration.',
       },
     },
     users: {
@@ -970,9 +1181,32 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       searchPlaceholder: 'Student, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
+      scenarioFilterLabel: 'Scenario',
       activityFilterLabel: 'Activity',
+      interactionFilterLabel: 'Interaction status',
+      assessmentFilterLabel: 'Assessment status',
+      dateFromLabel: 'From date (UTC)',
+      dateToLabel: 'To date (UTC, inclusive)',
+      dateRangeNote:
+        'Calendar dates convert to UTC boundaries; the start is inclusive and the end date includes the full UTC day.',
       periodFilterLabel: 'Period',
       allOption: 'All',
+      interactionStatuses: {
+        created: 'Created',
+        active: 'Active',
+        interrupted: 'Interrupted',
+        finished: 'Finished',
+        failed: 'Failed',
+        cancelled: 'Cancelled',
+      },
+      assessmentStatuses: {
+        pending: 'Pending',
+        processing: 'Processing',
+        completed: 'Completed',
+        withheld: 'Withheld (NE)',
+        failed: 'Failed',
+        not_applicable: 'Not scored',
+      },
       periods: {
         all: 'All periods',
         last_24h: 'Last 24 hours',
@@ -982,11 +1216,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statsTitle: 'Filtered summary',
       statsDescription:
         'Counts reflect matching sessions only. Failed, cancelled, pending, and withheld attempts stay distinct from zero scores.',
+      matchingResultsLabel: 'Matching results',
+      allTimeScoredLabel: (activity) => `All-time ${activity} scored`,
+      loadingLabel: 'Loading results...',
+      resetFiltersLabel: 'Reset filters',
       csvExportTitle: 'Research CSV export',
       csvExportDescription:
-        'Export the filtered results with the current column definitions.',
+        'Download a synthetic-only CSV preview of the filtered results. It is not an approved research dataset and excludes names, email addresses, and private evidence.',
       csvExportButton: 'Export CSV',
-      csvUnavailableBadge: 'Coming soon',
+      csvUnavailableBadge: 'Synthetic only',
+      csvExportSuccessTitle: 'Synthetic CSV downloaded',
+      csvExportSuccessMessage:
+        'The file contains synthetic-only records using the provisional export column allowlist.',
+      csvExportPolicyPendingMessage:
+        'Export is unavailable: O-07/O-08 privacy and dataset policy approval is pending. Only an explicitly enabled synthetic-only export is available.',
+      csvExportSizeLimitMessage:
+        'The filtered export exceeds the 5,000-row limit. Narrow the date, unit, or activity filters and try again.',
+      csvExportInvalidFilterMessage:
+        'The export filters are invalid. Check the date range and filter values and try again.',
+      csvExportErrorTitle: 'Export failed',
+      csvExportErrorFallback: 'CSV export failed. Try again.',
       tableCaption: 'Filtered pilot session results',
       columns: {
         student: 'Student',
@@ -1026,7 +1275,18 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       aiConfigVersionLabel: 'AI configuration ID',
       questionsTitle: 'Activity question evidence',
       questionTextHidden: 'Question text is not displayed for this attempt',
-      vocabTitle: 'Vocab Focus reference items',
+      vocabTitle: 'Language Boost reference items',
+      speechEvidenceTitle: 'Authorized speech evidence',
+      speechStatusLabels: {
+        valid: 'Valid',
+        insufficient: 'Insufficient',
+        technical_failed: 'Technical failure',
+      },
+      accuracyLabel: 'Accuracy',
+      fluencyLabel: 'Fluency',
+      completenessLabel: 'Completeness',
+      prosodyLabel: 'Prosody',
+      pronunciationLabel: 'Pronunciation',
       statusPreviewTitle: 'Assessment status',
       statusPreviewDescription:
         'Update the assessment status for this session.',
@@ -1113,6 +1373,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Kolom tanpa nilai yang disetujui dibiarkan kosong. Tidak ada bobot, ambang batas, atau batas ulang bawaan yang diterapkan.',
       unresolvedValue: 'Belum diisi',
       notSet: 'Belum diisi',
+      unavailableLabel: 'Tidak tersedia',
       saveDraft: 'Simpan draf',
       createDraft: 'Buat draf',
       cancel: 'Batal',
@@ -1152,9 +1413,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_published_scenarios:
         'Belum ada skenario di unit ini yang diterbitkan untuk mahasiswa.',
       insufficient_questions:
-        'AI Activity memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+        'Catch the Point memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
       no_eligible_vocab:
-        'Vocab Focus memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+        'Language Boost memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
     },
     learning: {
       title: 'Pengelolaan Pembelajaran',
@@ -1237,7 +1498,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       infoTitle: 'Konten dan materi unit',
       scenariosTitle: 'Skenario dalam unit ini',
       scenariosDescription:
-        'Setiap skenario mengatur Conversation, AI Activity, dan Vocab Focus secara independen.',
+        'Setiap skenario mengatur Meet the Guest, Catch the Point, dan Language Boost secara independen.',
       createScenarioCta: 'Buat skenario',
       noScenariosTitle: 'Belum ada skenario di unit ini',
       noScenariosDescription:
@@ -1305,27 +1566,27 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       tabsLabel: 'Bagian konfigurasi skenario',
       tabs: {
         overview: 'Ringkasan dan ketersediaan',
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab: 'Language Boost',
       },
       availabilityTitle: 'Ketersediaan aktivitas independen (FR-205 / BR-001)',
       availabilityDescription:
         'Aktifkan atau nonaktifkan setiap aktivitas secara terpisah. Aktivitas yang belum memenuhi syarat ditolak.',
       activityLabels: {
-        conversation: 'AI Conversation',
-        activity: 'AI Activity',
-        vocab_focus: 'Vocab Focus',
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
       },
       availabilityEnabled: 'Aktif saat skenario diterbitkan',
       availabilityDisabled: 'Nonaktif atau belum dikonfigurasi',
       availabilityErrors: {
         insufficientQuestions:
-          'Minimal 5 soal unik yang memenuhi syarat diperlukan sebelum mengaktifkan AI Activity.',
+          'Minimal 5 soal unik yang memenuhi syarat diperlukan sebelum mengaktifkan Catch the Point.',
         noVocab:
-          'Minimal 1 referensi kosakata yang memenuhi syarat diperlukan sebelum mengaktifkan Vocab Focus.',
+          'Minimal 1 referensi kosakata yang memenuhi syarat diperlukan sebelum mengaktifkan Language Boost.',
         noContext:
-          'Konteks skenario wajib diisi sebelum mengaktifkan AI Conversation.',
+          'Konteks skenario wajib diisi sebelum mengaktifkan Meet the Guest.',
       },
       overview: {
         metadataTitle: 'Metadata dan catatan skenario',
@@ -1368,10 +1629,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         limitsUnresolvedValue: 'Belum ditetapkan (null, O-04)',
       },
       activity: {
-        title: 'Bank soal AI Activity dan poin jawaban',
+        title: 'Bank soal Catch the Point dan poin jawaban',
         description:
           'Kelola bank soal, poin jawaban yang diharapkan, dan status audio soal.',
-        readinessSummary: 'Kesiapan kelayakan AI Activity (FR-207)',
+        readinessSummary: 'Kesiapan kelayakan Catch the Point (FR-207)',
         eligibleCountLabel: 'Soal unik memenuhi syarat',
         minimumRequiredNote:
           'Setiap sesi memilih tepat 5 soal unik yang memenuhi syarat; pengganti tidak pernah dibuat secara otomatis.',
@@ -1386,10 +1647,59 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         expectedPointsPlaceholder:
           'Sapa tamu dengan sopan\nKonfirmasi waktu atau pesanan',
         eligibleCheckboxLabel: 'Memenuhi syarat untuk pemilihan acak sesi',
+        categoryLabel: 'Kategori Catch the Point',
+        categoryLabels: {
+          true_false: 'Benar/Salah',
+          short_answer: 'Jawaban Singkat',
+          sentence_completion: 'Melengkapi Kalimat',
+          case_study: 'Studi Kasus',
+        },
+        unclassifiedCategoryLabel: 'Belum terklasifikasi (legacy)',
+        sourceKeyLabel: 'Identitas sumber (opsional)',
+        sourceKeyPlaceholder: 'U2-C1-01',
+        sourceKeyHint:
+          'Identitas akademik tetap dari bank soal sumber. Nilainya harus unik di dalam draf bank ini; kunci soal di basis data dibuat terpisah.',
+        categoryCountsLabel: 'Soal memenuhi syarat per kategori',
+        categoryRequiredNote:
+          'Satu paket lima soal memerlukan 2 Studi Kasus, 1 Benar/Salah, 1 Melengkapi Kalimat, dan 1 Jawaban Singkat. Bank berkategori tetap berstatus draf sampai pemilihan sesi berbasis kategori (B04) tersedia.',
+        categoryReadyLabel: 'Komposisi kategori lengkap',
+        categoryIncompleteLabel: 'Komposisi kategori belum lengkap',
+        legacyCategoryHint:
+          'Bank ini dibuat sebelum kategori Catch the Point ada. Klasifikasikan soalnya di sini saat Anda merevisi draf.',
+        activityReadinessReadyLabel: 'Siap terbit',
+        activityReadinessBlockedLabel: 'Terbit diblokir',
+        activityReadinessLoadingLabel: 'Memeriksa kesiapan',
+        activityReadinessLoading:
+          'Memeriksa kesiapan publikasi yang otoritatif...',
+        activityReadinessError:
+          'Kesiapan publikasi tidak dapat diverifikasi. Publikasi tetap nonaktif sampai laporan backend berhasil dimuat.',
+        activityReadinessBlocked:
+          'Publikasi diblokir oleh laporan kesiapan backend.',
+        categoryInventoryCompleteNotice:
+          'Komposisi kategori sudah lengkap. Publikasi juga memerlukan audio TTS siap dan sudah ditinjau untuk setiap kategori yang wajib.',
+        categoryRequiredForNew:
+          'Pilih kategori soal sebelum menambahkan soal baru.',
+        questionTextRequired: 'Teks soal wajib diisi.',
+        activityIssueLabels: {
+          INSUFFICIENT_QUESTIONS:
+            'Minimal 5 soal unik yang memenuhi syarat diperlukan.',
+          UNREVIEWED_QUESTION_AUDIO:
+            'Minimal 5 soal yang memenuhi syarat harus memiliki audio TTS siap dan sudah ditinjau.',
+          UNCLASSIFIED_QUESTIONS:
+            'Setiap soal yang memenuhi syarat harus memiliki kategori akademik.',
+          INSUFFICIENT_QUESTION_CATEGORIES:
+            'Tambahkan kategori yang kurang untuk satu paket lima soal.',
+          INSUFFICIENT_CATEGORY_AUDIO:
+            'Setiap kategori memerlukan cukup soal yang memenuhi syarat dengan audio TTS siap dan sudah ditinjau.',
+          VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
+          CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
+          SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
+        },
+        maxPointsUnit: 'poin',
         addQuestionAction: 'Tambah soal ke bank',
         bankEmptyTitle: 'Belum ada soal di bank ini',
         bankEmptyDescription:
-          'Tambahkan minimal 5 soal unik yang memenuhi syarat agar AI Activity dapat diterbitkan.',
+          'Tambahkan minimal 5 soal unik yang memenuhi syarat agar Catch the Point dapat diterbitkan.',
         audioPreviewLabel: 'Status audio soal',
         audioPreviewNotice:
           'Berkas audio disiapkan untuk setiap soal sebelum sesi.',
@@ -1400,15 +1710,49 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           ready: 'Siap',
           failed: 'Gagal',
         },
-        unresolvedPolicyTitle: 'Kebijakan interaksi Activity (O-05)',
-        replayLimitLabel: 'Batas putar ulang soal',
-        showQuestionTextLabel: 'Visibilitas teks soal',
-        maxAnswerDurationLabel: 'Durasi maksimal jawaban',
-        maxSubmissionsLabel: 'Izin rekam ulang',
-        policyUnresolvedValue: 'Belum ditetapkan (null, O-05)',
+        generateAllTts: 'Buat Semua Audio TTS',
+        approveAllAudio: 'Setujui Semua Audio',
+        regenerateAudio: 'Buat Ulang',
+        approveAudio: 'Setujui Audio',
+        audioCountsLabel: 'Status audio soal',
+        totalQuestionsLabel: 'Soal',
+        notGeneratedCountLabel: 'Belum ada audio',
+        awaitingApprovalCountLabel: 'Menunggu persetujuan',
+        approvedCountLabel: 'Disetujui',
+        unprocessedCountLabel: 'Perlu perhatian',
+        unsavedLabel: 'Belum disimpan',
+        discardChangesAction: 'Buang perubahan',
+        unsavedNotice:
+          'Simpan atau buang perubahan soal sebelum membuat atau menyetujui audio. Tambah, hapus, dan terbitkan tetap nonaktif selama perubahan belum disimpan.',
+        approveAllConfirmTitle: 'Setujui semua audio yang menunggu?',
+        approveAllConfirmDescription:
+          'Tindakan ini menyetujui semua audio soal hasil pembuatan yang menunggu tinjauan di Bank Soal ini. Pastikan Anda sudah meninjau audio dan menilainya layak untuk diterbitkan.',
+        loadingAudioStatus: 'Memuat status audio',
+        settingsTitle: 'Pengaturan Activity',
+        settingsDescription:
+          'Atur batas putar ulang, visibilitas teks soal, durasi jawaban, dan izin kirim ulang. Kosongkan kolom untuk membiarkannya belum ditetapkan (null); menyimpan membuat atau memperbarui draf tanpa menerbitkan.',
+        saveSettingsAction: 'Simpan Pengaturan',
+        replayLimitFieldLabel: 'Batas putar ulang audio',
+        showQuestionTextFieldLabel: 'Tampilkan teks soal',
+        maxAnswerDurationSecondsLabel: 'Durasi maksimal jawaban (detik)',
+        maxAnswerSubmissionsFieldLabel: 'Batas pengiriman jawaban',
+        showQuestionTextUnconfiguredOption: 'Belum ditetapkan (null)',
+        showQuestionTextTrueOption: 'Tampilkan teks soal',
+        showQuestionTextFalseOption: 'Sembunyikan teks soal',
+        replayLimitInvalid:
+          'Masukkan bilangan bulat tidak negatif atau kosongkan.',
+        durationInvalid:
+          'Masukkan durasi positif dalam detik dengan maksimal tiga angka desimal atau kosongkan.',
+        submissionsInvalid: 'Masukkan bilangan bulat positif atau kosongkan.',
+        settingsStaleConflict:
+          'Konfigurasi Activity berubah di server. Konfigurasi terbaru sudah dimuat ulang; tinjau perubahan Anda lalu simpan lagi.',
+        settingsUnsavedNotice:
+          'Simpan atau buang pengaturan Activity sebelum mengubah isi Bank Soal.',
+        questionsUnsavedNotice:
+          'Simpan atau buang perubahan Bank Soal sebelum mengubah pengaturan Activity.',
       },
       vocab: {
-        title: 'Kumpulan referensi Vocab Focus',
+        title: 'Kumpulan referensi Language Boost',
         description:
           'Kelola kata, frasa, atau kalimat acuan berbahasa Inggris untuk latihan pelafalan.',
         addItemTitle: 'Tambah teks referensi',
@@ -1424,7 +1768,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         addItemAction: 'Tambah ke kumpulan kosakata',
         poolEmptyTitle: 'Belum ada referensi kosakata',
         poolEmptyDescription:
-          'Tambahkan kata, frasa, atau kalimat yang memenuhi syarat sebelum mengaktifkan Vocab Focus.',
+          'Tambahkan kata, frasa, atau kalimat yang memenuhi syarat sebelum mengaktifkan Language Boost.',
         trainingConfigTitle:
           'Parameter latihan dan kebijakan skor (O-06 / FR-504)',
         trainingConfigDescription:
@@ -1437,6 +1781,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         scoringFormulaLabel: 'Rumus penilaian',
         scoringFormulaValue:
           'Dikonfigurasi sistem / belum ditetapkan (O-03, O-06)',
+        settingsTitle: 'Pengaturan aktivitas',
+        settingsDescription:
+          'Simpan pengaturan berversi ini secara terpisah dari konten kosakata.',
+        saveSettingsAction: 'Simpan pengaturan',
+        savingSettingsAction: 'Menyimpan pengaturan...',
+        settingsSavedFeedback: 'Pengaturan Language Boost tersimpan.',
+        settingsStaleError:
+          'Pengaturan berubah di sesi lain. Muat ulang sebelum menyimpan lagi.',
+        settingsInvalidError:
+          'Periksa pengaturan yang ditandai sebelum menyimpan.',
+        settingsUnsavedNotice:
+          'Pengaturan belum disimpan. Simpan atau batalkan sebelum mengubah konten kosakata.',
+        settingsBlockedNotice:
+          'Selesaikan pembaruan konten kosakata sebelum mengedit pengaturan.',
+        audioUnsetOption: 'Belum dikonfigurasi (legacy)',
+        audioRequiredOption: 'Wajib dan sudah ditinjau',
+        audioDisabledOption: 'Dinonaktifkan',
+        previewAudioAction: 'Pratinjau audio',
+        policyPreservedNotice:
+          'Nilai kebijakan pemilihan dan progres dipertahankan dari konfigurasi saat ini.',
       },
     },
     users: {
@@ -1558,9 +1922,32 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       searchPlaceholder: 'Nama, unit, skenario',
       studentFilterLabel: 'Mahasiswa',
       unitFilterLabel: 'Unit',
+      scenarioFilterLabel: 'Skenario',
       activityFilterLabel: 'Aktivitas',
+      interactionFilterLabel: 'Status interaksi',
+      assessmentFilterLabel: 'Status penilaian',
+      dateFromLabel: 'Dari tanggal (UTC)',
+      dateToLabel: 'Sampai tanggal (UTC, inklusif)',
+      dateRangeNote:
+        'Tanggal kalender dikonversi ke batas UTC; awal inklusif dan tanggal akhir mencakup satu hari UTC penuh.',
       periodFilterLabel: 'Periode',
       allOption: 'Semua',
+      interactionStatuses: {
+        created: 'Dibuat',
+        active: 'Aktif',
+        interrupted: 'Terputus',
+        finished: 'Selesai',
+        failed: 'Gagal',
+        cancelled: 'Dibatalkan',
+      },
+      assessmentStatuses: {
+        pending: 'Menunggu',
+        processing: 'Diproses',
+        completed: 'Selesai',
+        withheld: 'Ditahan (NE)',
+        failed: 'Gagal',
+        not_applicable: 'Tidak dinilai',
+      },
       periods: {
         all: 'Semua periode',
         last_24h: '24 jam terakhir',
@@ -1570,11 +1957,26 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       statsTitle: 'Ringkasan tersaring',
       statsDescription:
         'Angka hanya menghitung sesi yang cocok. Status gagal, dibatalkan, menunggu, dan ditahan selalu terpisah dari skor nol.',
+      matchingResultsLabel: 'Hasil yang cocok',
+      allTimeScoredLabel: (activity) => `${activity} berskor sepanjang waktu`,
+      loadingLabel: 'Memuat hasil...',
+      resetFiltersLabel: 'Atur ulang filter',
       csvExportTitle: 'Ekspor CSV riset',
       csvExportDescription:
-        'Ekspor hasil tersaring dengan definisi kolom saat ini.',
+        'Unduh pratinjau CSV khusus sintetis dari hasil tersaring. Ini bukan kumpulan data riset yang disetujui dan tidak memuat nama, alamat email, atau bukti privat.',
       csvExportButton: 'Ekspor CSV',
-      csvUnavailableBadge: 'Segera hadir',
+      csvUnavailableBadge: 'Khusus sintetis',
+      csvExportSuccessTitle: 'CSV sintetis terunduh',
+      csvExportSuccessMessage:
+        'Berkas berisi catatan khusus sintetis dengan daftar kolom ekspor sementara.',
+      csvExportPolicyPendingMessage:
+        'Ekspor tidak tersedia: persetujuan privasi dan kebijakan kumpulan data O-07/O-08 masih tertunda. Hanya ekspor khusus sintetis yang diaktifkan secara eksplisit yang tersedia.',
+      csvExportSizeLimitMessage:
+        'Ekspor tersaring melebihi batas 5.000 baris. Persempit filter tanggal, unit, atau aktivitas lalu coba lagi.',
+      csvExportInvalidFilterMessage:
+        'Filter ekspor tidak valid. Periksa rentang tanggal dan nilai filter lalu coba lagi.',
+      csvExportErrorTitle: 'Ekspor gagal',
+      csvExportErrorFallback: 'Ekspor CSV gagal. Coba lagi.',
       tableCaption: 'Daftar hasil sesi pilot tersaring',
       columns: {
         student: 'Mahasiswa',
@@ -1612,9 +2014,20 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       configVersionLabel: 'Versi konfigurasi',
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
-      questionsTitle: 'Bukti soal AI Activity',
+      questionsTitle: 'Bukti soal Catch the Point',
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
-      vocabTitle: 'Item referensi Vocab Focus',
+      vocabTitle: 'Item referensi Language Boost',
+      speechEvidenceTitle: 'Bukti ucapan yang diizinkan',
+      speechStatusLabels: {
+        valid: 'Valid',
+        insufficient: 'Tidak memadai',
+        technical_failed: 'Kendala teknis',
+      },
+      accuracyLabel: 'Akurasi',
+      fluencyLabel: 'Kelancaran',
+      completenessLabel: 'Kelengkapan',
+      prosodyLabel: 'Prosodi',
+      pronunciationLabel: 'Pelafalan',
       statusPreviewTitle: 'Status penilaian',
       statusPreviewDescription: 'Perbarui status penilaian untuk sesi ini.',
       previewWithheldAction: 'Atur Ditahan (NE)',

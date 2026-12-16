@@ -12,6 +12,7 @@ import type {
   Readiness,
   ScenarioContext,
   ScenarioManagement,
+  StatisticsView,
   UnitManagement,
   VocabReference,
 } from '@/contracts/dto';
@@ -21,7 +22,7 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { useSessions } from '@/features/prototype';
+import { m06Client } from '@/features/results/api-client';
 import {
   ConfirmDialog,
   ErrorState,
@@ -64,7 +65,9 @@ export function ScenarioDetail({
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const sessions = useSessions();
+  const [statistics, setStatistics] = React.useState<StatisticsView | null>(
+    null,
+  );
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
@@ -111,6 +114,9 @@ export function ScenarioDetail({
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [activityDirty, setActivityDirty] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState('overview');
+  const [pendingTab, setPendingTab] = React.useState<string | null>(null);
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
@@ -261,40 +267,68 @@ export function ScenarioDetail({
       cancelled = true;
     };
   }, [fetchScenarioBundle, syncForm]);
-
-  const scenarioSessions = React.useMemo(
-    () => sessions.filter((item) => item.scenarioSlug === scenarioSlug),
-    [scenarioSlug, sessions],
-  );
-
+  React.useEffect(() => {
+    let cancelled = false;
+    m06Client
+      .getScenarioStatistics(unitSlug, scenarioSlug)
+      .then((view) => {
+        if (!cancelled) setStatistics(view);
+      })
+      .catch(() => {
+        if (!cancelled) setStatistics(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scenarioSlug, unitSlug]);
+  const aggregate =
+    statistics?.status === 'ready' ? statistics.aggregate : null;
+  const totalSessions = aggregate ? Number(aggregate.sourceSessionCount) : null;
+  const scoredSessions = aggregate
+    ? Number(aggregate.scoredSessionCount)
+    : null;
+  const activityCount = (
+    activityType: 'conversation' | 'activity' | 'vocab_focus',
+  ) => {
+    const entry = aggregate?.activityBreakdown.find(
+      (item) => item.activityType === activityType,
+    );
+    return entry ? Number(entry.sessionCount) : null;
+  };
   const statsItems: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
-      value: scenarioSessions.length,
+      value: totalSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'primary',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: scenarioSessions.filter((s) => s.finalScore !== null).length,
+      value: scoredSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
-      label: 'AI Conversation',
-      value: scenarioSessions.filter((s) => s.activityType === 'conversation')
-        .length,
+      label: 'Meet the Guest',
+      value: activityCount('conversation'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
-      label: 'AI Activity',
-      value: scenarioSessions.filter((s) => s.activityType === 'activity')
-        .length,
+      label: 'Catch the Point',
+      value: activityCount('activity'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
-      label: 'Vocab Focus',
-      value: scenarioSessions.filter((s) => s.activityType === 'vocab_focus')
-        .length,
+      label: 'Language Boost',
+      value: activityCount('vocab_focus'),
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
-      value: scenarioSessions.filter((s) => s.finalScore === null).length,
+      value:
+        totalSessions !== null && scoredSessions !== null
+          ? totalSessions - scoredSessions
+          : null,
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'muted',
     },
   ];
@@ -675,13 +709,13 @@ export function ScenarioDetail({
                             ? copy.scenarioDetail.availabilityEnabled
                             : isPublishedCfg
                               ? copy.scenarioDetail.availabilityDisabled
-                              : (actReadiness?.issues[0] ??
+                              : (actReadiness?.issues[0]?.message ??
                                 (locale === 'id'
                                   ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
                                   : 'Publish configuration before enabling.'))
                         }
                         checked={isAvailable}
-                        disabled={busy || !isPublishedCfg}
+                        disabled={busy || activityDirty || !isPublishedCfg}
                         onCheckedChange={(checked) =>
                           void handleToggleAvailability(activityType, checked)
                         }
@@ -730,7 +764,13 @@ export function ScenarioDetail({
       label: copy.scenarioDetail.tabs.activity,
       badge: (
         <StatusBadge
-          status={eligibleQuestionCount >= 5 ? 'ready' : 'ineligible'}
+          status={
+            readiness.activities.find(
+              (activity) => activity.activityType === 'activity',
+            )?.ready
+              ? 'ready'
+              : 'ineligible'
+          }
           label={`${eligibleQuestionCount}/5`}
           locale={locale}
           showIcon={false}
@@ -738,12 +778,19 @@ export function ScenarioDetail({
       ),
       content: (
         <ScenarioActivityTab
-          key={`act-${configsByType.activity.etag ?? 'none'}`}
+          key="act"
           unitSlug={unitSlug}
           scenarioSlug={scenarioSlug}
           configManagement={configsByType.activity.config}
           configEtag={configsByType.activity.etag}
           initialQuestions={questions}
+          activityReadiness={{
+            state: 'ready',
+            readiness:
+              readiness.activities.find(
+                (activity) => activity.activityType === 'activity',
+              ) ?? null,
+          }}
           locale={locale}
           onRefresh={refreshAll}
           onSuccess={(msg) => {
@@ -754,6 +801,7 @@ export function ScenarioDetail({
             setFeedback(null);
             setActionError(msg);
           }}
+          onDirtyChange={setActivityDirty}
         />
       ),
     },
@@ -824,7 +872,14 @@ export function ScenarioDetail({
               <Button
                 type="button"
                 size="sm"
-                disabled={busy || !readiness.ready}
+                disabled={busy || !readiness.ready || activityDirty}
+                title={
+                  activityDirty
+                    ? locale === 'id'
+                      ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
+                      : 'Save or discard Question Bank edits before publishing.'
+                    : undefined
+                }
                 onClick={() => setStatusConfirm('published')}
               >
                 {copy.common.publishSynthetic}
@@ -873,10 +928,46 @@ export function ScenarioDetail({
 
       <Tabs
         items={tabItems}
-        defaultValue="overview"
+        value={activeTab}
+        onValueChange={(nextTab) => {
+          if (
+            activityDirty &&
+            activeTab === 'activity' &&
+            nextTab !== 'activity'
+          ) {
+            setPendingTab(nextTab);
+            return;
+          }
+          setActiveTab(nextTab);
+        }}
         ariaLabel={copy.scenarioDetail.tabsLabel}
         className="space-y-5 sm:space-y-6"
         panelClassName="min-w-0"
+      />
+
+      <ConfirmDialog
+        open={pendingTab !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingTab(null);
+        }}
+        title={
+          locale === 'id'
+            ? 'Perubahan soal belum disimpan'
+            : 'Unsaved question edits'
+        }
+        description={
+          locale === 'id'
+            ? 'Berpindah tab akan membuang perubahan soal yang belum disimpan.'
+            : 'Switching tabs will discard unsaved Question Bank edits.'
+        }
+        variant="destructive"
+        locale={locale}
+        onConfirm={() => {
+          const nextTab = pendingTab;
+          setPendingTab(null);
+          setActivityDirty(false);
+          if (nextTab) setActiveTab(nextTab);
+        }}
       />
 
       <ConfirmDialog

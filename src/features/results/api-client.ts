@@ -2,11 +2,13 @@ import type {
   ActivityType,
   AssessmentStatus,
   InteractionStatus,
+  LecturerDashboard,
   LecturerResultDetail,
   PilotStatistics,
   Problem,
   ResultPage,
   StatisticsView,
+  StudentDashboard,
 } from '@/contracts/dto';
 import {
   ApiProblemError,
@@ -71,9 +73,60 @@ export const m06Client = {
     const { data } = await requestJson<PilotStatistics>('/api/v1/statistics');
     return data;
   },
+  async getStudentDashboard(
+    query: { unitSlugs?: readonly string[] } = {},
+  ): Promise<StudentDashboard> {
+    const params = new URLSearchParams();
+    if (query.unitSlugs && query.unitSlugs.length > 0) {
+      params.set('unitSlugs', query.unitSlugs.join(','));
+    }
+    const qs = params.toString();
+    const { data } = await requestJson<StudentDashboard>(
+      `/api/v1/me/dashboard${qs ? `?${qs}` : ''}`,
+    );
+    return data;
+  },
+  async getLecturerDashboard(
+    query: {
+      from?: string;
+      to?: string;
+    } = {},
+  ): Promise<LecturerDashboard> {
+    const params = new URLSearchParams();
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    const qs = params.toString();
+    const { data } = await requestJson<LecturerDashboard>(
+      `/api/v1/statistics/dashboard${qs ? `?${qs}` : ''}`,
+    );
+    return data;
+  },
 
   async getMyStatistics(): Promise<StatisticsView> {
     const { data } = await requestJson<StatisticsView>('/api/v1/me/statistics');
+    return data;
+  },
+  async getMyActivityStatistics(
+    activityType: ActivityType,
+  ): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/me/statistics/activities/${encodeURIComponent(activityType)}`,
+    );
+    return data;
+  },
+  async getUnitStatistics(unitSlug: string): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/statistics/units/${encodeURIComponent(unitSlug)}`,
+    );
+    return data;
+  },
+  async getScenarioStatistics(
+    unitSlug: string,
+    scenarioSlug: string,
+  ): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      `/api/v1/statistics/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}`,
+    );
     return data;
   },
 

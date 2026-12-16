@@ -7,7 +7,6 @@ import { localeHref } from '@/features/application/locale';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
-import { usePrototype } from '@/features/prototype';
 import {
   PageHeader,
   SectionCard,
@@ -46,7 +45,6 @@ export function AccountSettingsView({
   const { profile, locale } = useProtectedSession();
   const copy = getSharedSettingsCopy(locale);
   const uiCopy = getUiCopy(locale);
-  const { actions } = usePrototype();
 
   const [signOutPending, setSignOutPending] = React.useState(false);
   const [signOutError, setSignOutError] = React.useState<string | null>(null);
@@ -55,7 +53,6 @@ export function AccountSettingsView({
     setSignOutPending(true);
     setSignOutError(null);
     try {
-      actions.signOut();
       const response = await fetch('/api/auth/sign-out', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

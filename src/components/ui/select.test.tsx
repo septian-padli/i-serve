@@ -67,7 +67,7 @@ describe('Select UI component', () => {
             value: 'all',
             options: [
               { value: 'all', label: 'All' },
-              { value: 'conversation', label: 'AI Conversation' },
+              { value: 'conversation', label: 'Meet the Guest' },
             ],
             onChange: () => {},
           },

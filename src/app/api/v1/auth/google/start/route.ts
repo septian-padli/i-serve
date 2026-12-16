@@ -7,10 +7,15 @@ import {
 } from '@/features/learning-content/http';
 import { startGoogleSignIn } from '@/features/sign-in-methods';
 import { authorizationResponse } from '@/features/sign-in-methods/http';
-import { consumeAuthCooldown } from '@/infrastructure/auth/cooldown';
+import { consumeAuthRateLimit } from '@/infrastructure/auth/cooldown';
+import { trustedClientIp } from '@/infrastructure/auth/client-ip';
 import { problemResponse } from '@/infrastructure/auth/problem';
 
 export const dynamic = 'force-dynamic';
+
+const OAUTH_START_WINDOW_MS = 60_000;
+const OAUTH_START_MAX_PER_IP = 10;
+const OAUTH_START_MAX_SHARED = 100;
 
 /**
  * `POST /api/v1/auth/google/start`: public Google sign-in start. The server
@@ -19,10 +24,26 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request): Promise<Response> {
   const originCheck = verifyTrustedOrigin(request);
   if (!originCheck.ok) return originCheck.response;
-  // Each start writes a short-lived OAuth state row. This coarse per-process
-  // throttle bounds that write rate; a shared limiter remains a deployment
-  // prerequisite (O-09), like the other in-memory auth guards.
-  if (!consumeAuthCooldown('google-oauth-start', 100)) {
+  // Each start writes a short-lived OAuth state row. With an explicitly
+  // trusted ingress the bucket is per client address; the shared bucket bounds
+  // total writes so one address cannot exhaust the provider quota. A
+  // distributed limiter remains a deployment prerequisite (O-09), like the
+  // other in-memory auth guards.
+  const clientIp = trustedClientIp(request.headers);
+  const allowed = clientIp
+    ? consumeAuthRateLimit(`google-oauth-start:${clientIp}`, {
+        max: OAUTH_START_MAX_PER_IP,
+        windowMs: OAUTH_START_WINDOW_MS,
+      }) &&
+      consumeAuthRateLimit('google-oauth-start:all', {
+        max: OAUTH_START_MAX_SHARED,
+        windowMs: OAUTH_START_WINDOW_MS,
+      })
+    : consumeAuthRateLimit('google-oauth-start:all', {
+        max: OAUTH_START_MAX_SHARED,
+        windowMs: OAUTH_START_WINDOW_MS,
+      });
+  if (!allowed) {
     return problemResponse(
       request,
       429,

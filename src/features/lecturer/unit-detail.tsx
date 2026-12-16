@@ -10,6 +10,7 @@ import type {
   Objective,
   Readiness,
   ScenarioManagement,
+  StatisticsView,
   UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
@@ -18,7 +19,7 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { useSessions } from '@/features/prototype';
+import { m06Client } from '@/features/results/api-client';
 import {
   ConfirmDialog,
   DataTable,
@@ -67,7 +68,9 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const sessions = useSessions();
+  const [statistics, setStatistics] = React.useState<StatisticsView | null>(
+    null,
+  );
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
@@ -179,41 +182,70 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       cancelled = true;
     };
   }, [fetchUnitBundle, syncFormFromUnit]);
-
-  const unitSessions = React.useMemo(
-    () => sessions.filter((s) => s.unitSlug === unitSlug),
-    [sessions, unitSlug],
-  );
-
+  React.useEffect(() => {
+    let cancelled = false;
+    m06Client
+      .getUnitStatistics(unitSlug)
+      .then((view) => {
+        if (!cancelled) setStatistics(view);
+      })
+      .catch(() => {
+        if (!cancelled) setStatistics(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [unitSlug]);
+  const aggregate =
+    statistics?.status === 'ready' ? statistics.aggregate : null;
+  const totalSessions = aggregate ? Number(aggregate.sourceSessionCount) : null;
+  const scoredSessions = aggregate
+    ? Number(aggregate.scoredSessionCount)
+    : null;
+  const activityCount = (
+    activityType: 'conversation' | 'activity' | 'vocab_focus',
+  ) => {
+    const entry = aggregate?.activityBreakdown.find(
+      (item) => item.activityType === activityType,
+    );
+    return entry ? Number(entry.sessionCount) : null;
+  };
   const statsItems: StatCardProps[] = [
     {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
-      value: unitSessions.length,
+      value: totalSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
-      value: unitSessions.filter((s) => s.finalScore !== null).length,
+      value: scoredSessions,
+      emptyValueLabel: copy.common.unavailableLabel,
     },
     {
-      label: 'AI Conversation',
-      value: unitSessions.filter((s) => s.activityType === 'conversation')
-        .length,
+      label: 'Meet the Guest',
+      value: activityCount('conversation'),
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'primary',
     },
     {
-      label: 'AI Activity',
-      value: unitSessions.filter((s) => s.activityType === 'activity').length,
+      label: 'Catch the Point',
+      value: activityCount('activity'),
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'secondary',
     },
     {
-      label: 'Vocab Focus',
-      value: unitSessions.filter((s) => s.activityType === 'vocab_focus')
-        .length,
+      label: 'Language Boost',
+      value: activityCount('vocab_focus'),
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'muted',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
-      value: unitSessions.filter((s) => s.finalScore === null).length,
+      value:
+        totalSessions !== null && scoredSessions !== null
+          ? totalSessions - scoredSessions
+          : null,
+      emptyValueLabel: copy.common.unavailableLabel,
       tone: 'muted',
     },
   ];

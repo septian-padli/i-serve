@@ -10,6 +10,7 @@ export interface DashboardCommonCopy {
   scoreScaleLabel: string;
   averageSampleLabel: string;
   eligibleCountLabel: string;
+  syntheticSeriesLabel: string;
   totalSessionsLabel: string;
   scoredSessionsLabel: string;
   nonScoredSessionsLabel: string;
@@ -45,6 +46,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     scoreScaleLabel: 'Scale',
     averageSampleLabel: 'Mean',
     eligibleCountLabel: 'Scored records',
+    syntheticSeriesLabel: 'Synthetic series',
     totalSessionsLabel: 'Total sessions',
     scoredSessionsLabel: 'Scored sessions',
     nonScoredSessionsLabel: 'Without final score',
@@ -52,7 +54,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     withheldSessionsLabel: 'Withheld (NE)',
     failedOrCancelledLabel: 'Failed / cancelled',
     noCombinedScoreNote:
-      'Conversation, AI Activity, and Vocab Focus remain independent; no combined academic score is calculated.',
+      'Meet the Guest, Catch the Point, and Language Boost remain independent; no combined academic score is calculated.',
     statisticsStatusLabels: {
       ready: 'Ready',
       pending: 'Pending calculation',
@@ -60,9 +62,9 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
       unavailable: 'Unavailable',
     },
     activityLabels: {
-      conversation: 'AI Conversation',
-      activity: 'AI Activity',
-      vocab_focus: 'Vocab Focus',
+      conversation: 'Meet the Guest',
+      activity: 'Catch the Point',
+      vocab_focus: 'Language Boost',
     },
     interactionStatusLabels: {
       created: 'Created',
@@ -91,6 +93,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     scoreScaleLabel: 'Skala',
     averageSampleLabel: 'Rata-rata',
     eligibleCountLabel: 'Sesi ternilai',
+    syntheticSeriesLabel: 'Seri sintetis',
     totalSessionsLabel: 'Total sesi',
     scoredSessionsLabel: 'Sesi berskor',
     nonScoredSessionsLabel: 'Tanpa skor akhir',
@@ -98,7 +101,7 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
     withheldSessionsLabel: 'Ditahan (NE)',
     failedOrCancelledLabel: 'Gagal / dibatalkan',
     noCombinedScoreNote:
-      'Conversation, AI Activity, dan Vocab Focus tetap terpisah; tidak ada skor akademik gabungan yang dihitung.',
+      'Meet the Guest, Catch the Point, dan Language Boost tetap terpisah; tidak ada skor akademik gabungan yang dihitung.',
     statisticsStatusLabels: {
       ready: 'Siap',
       pending: 'Menunggu perhitungan',
@@ -106,9 +109,9 @@ const COMMON_COPY: Record<UiLocale, DashboardCommonCopy> = {
       unavailable: 'Tidak tersedia',
     },
     activityLabels: {
-      conversation: 'AI Conversation',
-      activity: 'AI Activity',
-      vocab_focus: 'Vocab Focus',
+      conversation: 'Meet the Guest',
+      activity: 'Catch the Point',
+      vocab_focus: 'Language Boost',
     },
     interactionStatusLabels: {
       created: 'Dibuat',

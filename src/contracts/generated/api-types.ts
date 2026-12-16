@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Link a Google identity to the signed-in account
-         * @description Explicit-only linking. The returned authorization URL binds state to the current session; implicit linking is disabled and a Google email that matches an existing, not-yet-linked account never auto-links or authenticates (`account_not_linked` at the callback). Requires fresh reauthentication (password for credential holders, session age at most 300 seconds for Google-only accounts) or answers `428 PRECONDITION_REQUIRED`. Sensitive mutation; verifies trusted origin and answers `no-store`.
+         * @description Explicit-only linking. An authenticated session is the only gate. The returned authorization URL binds state to the current session, and no password confirmation is requested. Implicit linking is disabled; a Google email that matches an existing, not-yet-linked account never auto-links or authenticates (`account_not_linked` at the callback), and an identity owned by another user fails closed. Verifies trusted origin and answers `no-store`.
          */
         post: operations["linkGoogle"];
         delete?: never;
@@ -900,12 +900,76 @@ export interface paths {
          * @description Return current editable draft if present, otherwise published; explicit version query selects historical read-only rows.
          */
         get: operations["listQuestions"];
-        put?: never;
+        /**
+         * Save a set of Question Bank edits atomically
+         * @description Validate every referenced question belongs to the current editable draft, reject duplicate keys and position collisions, then apply all edits in one transaction. Question text changes invalidate the draft audio association; other edits preserve it. Unchanged questions stay untouched. No audio generation, approval or publication occurs.
+         */
+        put: operations["saveQuestionBatch"];
         /**
          * Add draft Question
          * @description If only sealed version exists, copy-on-write first. Parent configuration ETag used for all child edits. Allocate stable logical key; reindex positions atomically if needed.
          */
         post: operations["createQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/audio-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Question Bank audio status counts
+         * @description Counts cover the entire active editable Question Bank, not one page. Not generated means no audio association; needs attention covers broken or unready associations.
+         */
+        get: operations["getQuestionAudioSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/generate-missing-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate TTS only for questions without audio
+         * @description Rechecks missing-audio eligibility per question under the scenario lock. Existing associations are never replaced. Every successful generation commits on its own; failures are reported per question and already generated audio is preserved. The request configuration ETag must match before and during the run; a stale ETag stops further processing. A repeated Idempotency-Key replays the same per-question intent.
+         */
+        post: operations["generateMissingQuestionAudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/approve-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve ready, unreviewed Question Bank audio
+         * @description Approves only activity_question_audio assets belonging to the active Question Bank that are ready, unreviewed and carry verified generation provenance. Does not generate audio, publish content or change already approved assets.
+         */
+        post: operations["approveQuestionBankAudio"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1653,7 +1717,7 @@ export interface paths {
         };
         /**
          * Export authorized CSV dataset
-         * @description O-08/07 gate: exact approved columns, granularity, encoding and evidence allowlist required. Stream bounded authorized snapshot; quote/escape CSV and protect spreadsheet formula injection; no permanent server export table or public URL. Do not invent a research dataset definition.
+         * @description Fail-closed synthetic-only CSV preview: disabled unless ENABLE_SYNTHETIC_CSV_EXPORT === true, always restricted to synthetic sessions, and limited to the provisional export-scoped column allowlist (opaque record id, per-export pseudonymous participant reference, content/configuration/rubric metadata, statuses, available score, synthetic flag and timestamps). Never includes names, slugs, emails, transcripts, audio or evidence. Quote/escape CSV and neutralize spreadsheet formulas. Rejects exports above 5000 rows with 413 PAYLOAD_TOO_LARGE. Real-participant research export stays blocked pending O-07/O-08/C10/C12 approval.
          */
         get: operations["exportResults"];
         put?: never;
@@ -1864,6 +1928,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read bounded server-side Student dashboard aggregate
+         * @description Returns published learning summaries, unique completed-progress totals, session outcome counts, bounded recent attempts, activity statistics and an optional bounded per-unit learning projection for the authorized Student only. Never transfers complete history pages. Optional unitSlugs accepts up to 10 comma-separated published unit slugs and returns per-unit attempt summaries plus latest attempts for available logical activities; invalid or excessive slugs fail with 422.
+         */
+        get: operations["getStudentDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read bounded, period-filtered Lecturer dashboard aggregate
+         * @description Returns internally consistent operational aggregates for the authorized Lecturer. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
+         */
+        get: operations["getLecturerDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1942,7 +2046,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "EMAIL_NOT_VERIFIED" | "CONTENT_NOT_AVAILABLE" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "RESOURCE_NOT_FOUND" | "ACCOUNT_INACTIVE" | "EMAIL_NOT_VERIFIED" | "CONTENT_NOT_AVAILABLE" | "CONVERSATION_PREREQUISITE_REQUIRED" | "INVALID_TRANSITION" | "STALE_VERSION" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_CONFLICT" | "SLUG_CONFLICT" | "CONTENT_REFERENCED" | "READINESS_FAILED" | "ACADEMIC_POLICY_REQUIRED" | "PRIVACY_APPROVAL_REQUIRED" | "INVITATION_INVALID" | "ASSET_NOT_READY" | "MEDIA_NOT_SUPPORTED" | "PAYLOAD_TOO_LARGE" | "EVIDENCE_EXPIRED" | "RETRY_NOT_ALLOWED" | "ASSESSMENT_NOT_READY" | "STATISTICS_NOT_READY" | "RATE_LIMITED" | "PROVIDER_UNAVAILABLE" | "TECHNICAL_FAILURE" | "INTERNAL_ERROR" | "EXPORT_POLICY_REQUIRED" | "CURSOR_INVALID";
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
@@ -2089,11 +2193,9 @@ export interface components {
         };
         /**
          * GoogleLinkRequest
-         * @description Password is required when the account already holds a credential password and ignored otherwise. It is never echoed or logged.
+         * @description Empty request body. An authenticated session is the only gate; linking is explicit and the OAuth state is bound to that session.
          */
-        GoogleLinkRequest: {
-            password?: string;
-        };
+        GoogleLinkRequest: Record<string, never>;
         /**
          * GoogleDisconnectRequest
          * @description Password is required when the account holds a credential password. It is never echoed or logged.
@@ -2337,7 +2439,13 @@ export interface components {
                 /** @enum {string} */
                 activityType: "conversation" | "activity" | "vocab_focus";
                 ready: boolean;
-                issues: string[];
+                issues: {
+                    code: string;
+                    path: string;
+                    message: string;
+                }[];
+                /** @enum {string|null} */
+                questionBankMode: "legacy" | "categorized" | null;
             }[];
         };
         /** ConversationConfig */
@@ -2425,6 +2533,8 @@ export interface components {
         /** QuestionWrite */
         QuestionWrite: {
             questionText: string;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            sourceKey: string | null;
             referenceAnswer: string | null;
             expectedPoints: string[];
             eligible: boolean;
@@ -2436,6 +2546,9 @@ export interface components {
             /** Format: uuid */
             questionKey: string;
             questionText: string;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            sourceKey: string | null;
+            maxPoints: number | null;
             referenceAnswer: string | null;
             expectedPoints: string[];
             eligible: boolean;
@@ -2466,6 +2579,44 @@ export interface components {
         QuestionPage: {
             items: components["schemas"]["Question"][];
             pagination: components["schemas"]["OffsetMeta"];
+        };
+        /** QuestionBatchWrite */
+        QuestionBatchWrite: {
+            updates: {
+                /** Format: uuid */
+                questionKey: string;
+                questionText: string;
+                questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+                sourceKey: string | null;
+                referenceAnswer: string | null;
+                expectedPoints: string[];
+                eligible: boolean;
+                position: number;
+            }[];
+        };
+        /** QuestionBatchUpdate */
+        QuestionBatchUpdate: {
+            items: components["schemas"]["Question"][];
+        };
+        /** QuestionAudioSummary */
+        QuestionAudioSummary: {
+            total: number;
+            notGenerated: number;
+            awaitingApproval: number;
+            approved: number;
+            unprocessed: number;
+        };
+        /** QuestionAudioBatchResult */
+        QuestionAudioBatchResult: {
+            results: {
+                /** Format: uuid */
+                questionKey: string;
+                /** @enum {string} */
+                status: "generated" | "approved" | "skipped" | "failed";
+                assetId: string | null;
+                detail: string | null;
+            }[];
+            summary: components["schemas"]["QuestionAudioSummary"];
         };
         /** VocabReferencePage */
         VocabReferencePage: {
@@ -2612,9 +2763,13 @@ export interface components {
         /** QuestionSlot */
         QuestionSlot: {
             position: number;
+            questionType: ("true_false" | "short_answer" | "sentence_completion" | "case_study") | null;
+            /** @enum {string} */
+            answerType: "audio" | "boolean";
             questionText: string | null;
             playedCount: number;
             accepted: boolean;
+            acceptedValue: boolean | null;
         };
         /** ActivityProgress */
         ActivityProgress: {
@@ -2632,12 +2787,14 @@ export interface components {
             status: "pending" | "in_progress" | "passed" | "exhausted" | "failed" | "skipped";
             academicAttempts: number;
             audioAvailable: boolean;
+            playedCount: number;
         };
         /** VocabProgress */
         VocabProgress: {
             targetItemCount: number;
             items: components["schemas"]["VocabSlot"][];
             currentPosition: number | null;
+            audioReplayLimit: number | null;
         };
         /** ConversationSession */
         ConversationSession: {
@@ -2653,7 +2810,16 @@ export interface components {
             activityType: "activity";
             summary: components["schemas"]["SessionSummary"];
             versions: components["schemas"]["VersionPins"];
+            limits: components["schemas"]["ActivityLimits"];
             progress: components["schemas"]["ActivityProgress"];
+        };
+        /** ActivityLimits */
+        ActivityLimits: {
+            /** @description Lecturer-configured additional replays; NULL means unconfigured. */
+            replayLimit: number | null;
+            maxAnswerDurationMs: number | null;
+            maxAnswerSubmissions: number | null;
+            showQuestionText: boolean | null;
         };
         /** VocabSession */
         VocabSession: {
@@ -2662,6 +2828,7 @@ export interface components {
             summary: components["schemas"]["SessionSummary"];
             versions: components["schemas"]["VersionPins"];
             progress: components["schemas"]["VocabProgress"];
+            attempts: components["schemas"]["VocabAttempt"][];
         };
         /** SessionDetail */
         SessionDetail: components["schemas"]["ConversationSession"] | components["schemas"]["ActivitySession"] | components["schemas"]["VocabSession"];
@@ -2689,10 +2856,23 @@ export interface components {
             submissionNo: number;
             position: number;
             /** @enum {string} */
+            answerType: "audio" | "boolean";
+            booleanValue: boolean | null;
+            /** @enum {string} */
             status: "pending" | "accepted" | "superseded" | "rejected" | "technical_failed";
             acceptedAt: string | null;
             failureCode: string | null;
             stateRevision: string;
+        };
+        /**
+         * AnswerType
+         * @enum {string}
+         */
+        AnswerType: "audio" | "boolean";
+        /** BooleanAnswer */
+        BooleanAnswer: {
+            /** @description Student's True/False choice for a true_false question slot. False is a real answer and must be preserved. */
+            value: boolean;
         };
         /** PhonemeMetric */
         PhonemeMetric: {
@@ -2819,6 +2999,8 @@ export interface components {
             };
             eligibleCount: string;
             averageScore?: string | null;
+            /** @description True when every eligible score in this series came from explicitly synthetic fixtures; never combined with non-synthetic series. */
+            synthetic?: boolean;
         };
         /** StatusCounts */
         StatusCounts: {
@@ -2872,6 +3054,130 @@ export interface components {
                 activityType: "conversation" | "activity" | "vocab_focus";
                 statistics: components["schemas"]["StatisticsView"];
             }[];
+        };
+        /**
+         * StudentDashboard
+         * @description Bounded server-side aggregate for the authorized Student dashboard. Counts are exact strings; unavailable/null differs from zero.
+         */
+        StudentDashboard: {
+            /** Format: date-time */
+            calculatedAt: string;
+            progress: {
+                /** @enum {string} */
+                status: "ready" | "empty" | "unavailable";
+                completedActivities: components["schemas"]["Count"] | null;
+                totalActivities: components["schemas"]["Count"] | null;
+                percent: number | null;
+                byUnit: {
+                    [key: string]: {
+                        /** @enum {string} */
+                        status: "ready" | "empty" | "unavailable";
+                        completedActivities: components["schemas"]["Count"] | null;
+                        totalActivities: components["schemas"]["Count"] | null;
+                        percent: number | null;
+                    };
+                };
+            };
+            learningUnits: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                unitTitle: string;
+                unitSummary: string | null;
+                scenarioCount: components["schemas"]["Count"];
+                objectivesCount: components["schemas"]["Count"];
+                enabledActivities: components["schemas"]["ActivityType"][];
+            }[];
+            activityStatistics: components["schemas"]["PilotStatistics"];
+            recentActivities: components["schemas"]["SessionSummary"][];
+            attemptSummary: {
+                sessionCount: components["schemas"]["Count"];
+                scoredCount: components["schemas"]["Count"];
+                withoutScoreCount: components["schemas"]["Count"];
+                pendingCount: components["schemas"]["Count"];
+                withheldCount: components["schemas"]["Count"];
+                pendingOrWithheldCount: components["schemas"]["Count"];
+                failedOrCancelledCount: components["schemas"]["Count"];
+            };
+            /** @description Bounded per-unit projection for requested published units. Latest attempts keep logical activity identity and never replace a newer pending attempt with an older score. */
+            learningProjection: {
+                unitAttemptSummaries: {
+                    [key: string]: {
+                        sessionCount: components["schemas"]["Count"];
+                        scoredCount: components["schemas"]["Count"];
+                        withoutScoreCount: components["schemas"]["Count"];
+                    };
+                };
+                activities: {
+                    unitSlug: components["schemas"]["ContentSlug"];
+                    scenarioSlug: components["schemas"]["ContentSlug"];
+                    activityType: components["schemas"]["ActivityType"];
+                    completed: boolean;
+                    latestAttempt: components["schemas"]["SessionSummary"];
+                }[];
+                truncated: boolean;
+            };
+        };
+        /**
+         * LecturerDashboard
+         * @description Bounded server-side aggregate for the authorized Lecturer dashboard with a consistent UTC [from, to) reporting period.
+         */
+        LecturerDashboard: {
+            /** Format: date-time */
+            calculatedAt: string;
+            reportingPeriod: {
+                from: string | null;
+                to: string | null;
+                /** @constant */
+                timezone: "UTC";
+            };
+            summary: {
+                /** Format: date-time */
+                calculatedAt: string;
+                participantCount: components["schemas"]["Count"];
+                totalSessions: components["schemas"]["Count"];
+                completedInteractionCount: components["schemas"]["Count"];
+                scoredSessionCount: components["schemas"]["Count"];
+                statusCounts: components["schemas"]["StatusCounts"];
+                activityBreakdown: components["schemas"]["ActivityBreakdown"][];
+            };
+            activityStatistics: components["schemas"]["PilotStatistics"];
+            unitStatistics: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                unitTitle: string;
+                /** @enum {string} */
+                publicationStatus: "draft" | "published" | "unavailable";
+                scenarioCount: components["schemas"]["Count"] | null;
+                sessionCount: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                href: string;
+            }[];
+            studentStatistics: {
+                studentSlug: components["schemas"]["UserSlug"];
+                studentLabel: string;
+                sessionCount: components["schemas"]["Count"];
+                completedInteractionCount: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                nonScoredSessions: components["schemas"]["Count"];
+                /** Format: date-time */
+                lastActivityAt: string;
+            }[];
+            recentActivities: components["schemas"]["LecturerResultSummary"][];
+            /** @description Truthful bounds for collections that may be truncated by the server row cap. */
+            tableLimits: {
+                unitStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+                studentStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+            };
         };
         /** Health */
         Health: {
@@ -3666,8 +3972,6 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
-            /** @description If-Match required */
-            428: components["responses"]["Problem"];
             /** @description Rate limited */
             429: components["responses"]["Problem"];
             /** @description Internal error */
@@ -5729,6 +6033,60 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    saveQuestionBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag from the current configuration or bank list. */
+                "If-Match": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionBatchWrite"];
+            };
+        };
+        responses: {
+            /** @description All requested edits applied */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    /** @description Current configuration validator. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionBatchUpdate"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Duplicate final position */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+        };
+    };
     createQuestion: {
         parameters: {
             query?: never;
@@ -5783,6 +6141,148 @@ export interface operations {
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
             503: components["responses"]["Problem"];
+        };
+    };
+    getQuestionAudioSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioSummary"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+        };
+    };
+    generateMissingQuestionAudio: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; per-question outcomes returned */
+            202: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    "Retry-After"?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioBatchResult"];
+                };
+            };
+            /** @description Missing or malformed Idempotency-Key */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Idempotency conflict */
+            409: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    approveQuestionBankAudio: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                unitSlug: string;
+                scenarioSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-question approval outcomes */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAudioBatchResult"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive / untrusted origin */
+            403: components["responses"]["Problem"];
+            /** @description Configuration absent */
+            404: components["responses"]["Problem"];
+            /** @description Stale If-Match precondition */
+            412: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description If-Match required */
+            428: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
         };
     };
     updateQuestion: {
@@ -7388,9 +7888,11 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description The payload must match the pinned slot modality. A `true_false` slot accepts only the JSON boolean choice; spoken categories accept only non-empty multipart audio. Cross-modality payloads are rejected and no audio evidence is synthesized for a boolean answer. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["AudioUpload"];
+                "application/json": components["schemas"]["BooleanAnswer"];
             };
         };
         responses: {
@@ -7894,6 +8396,8 @@ export interface operations {
             403: components["responses"]["Problem"];
             /** @description Resource absent or hidden from caller */
             404: components["responses"]["Problem"];
+            /** @description Filtered synthetic export exceeds the 5000-row cap; narrow filters */
+            413: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
             /** @description Rate limited */
@@ -8300,6 +8804,82 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStudentDashboard: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated up to 10 published unit slugs for the bounded learning projection. */
+                unitSlugs?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentDashboard"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Invalid or excessive unitSlugs projection request */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLecturerDashboard: {
+        parameters: {
+            query?: {
+                /** @description Inclusive UTC start of the reporting period. */
+                from?: string;
+                /** @description Exclusive UTC end of the reporting period. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LecturerDashboard"];
+                };
+            };
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Malformed or inverted reporting period */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

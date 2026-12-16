@@ -18,8 +18,14 @@ export interface LecturerDashboardCopy {
     settingsAction: string;
     overallTitle: string;
     overallDescription: string;
+    calculatedAtLabel: string;
+    participatingStudentsLabel: string;
+    completedInteractionsLabel: string;
     activityStatsTitle: string;
     activityStatsDescription: string;
+    scoreDefinitionsLabel: string;
+    syntheticSeriesLabel: string;
+    noComparableScoresLabel: string;
     unitStatsTitle: string;
     unitStatsDescription: string;
     manageUnitAction: string;
@@ -34,6 +40,7 @@ export interface LecturerDashboardCopy {
       unit: string;
       status: string;
       scenarios: string;
+      sessions: string;
       conversation: string;
       activity: string;
       vocabFocus: string;
@@ -47,6 +54,16 @@ export interface LecturerDashboardCopy {
     loadingLabel: string;
     errorTitle: string;
     errorDescription: string;
+    periodFilterTitle: string;
+    periodFromLabel: string;
+    periodToLabel: string;
+    periodNote: string;
+    clearPeriodAction: string;
+    activePeriodLabel: string;
+    allTimePeriodLabel: string;
+    unitCatalogScopeNote: string;
+    boundedTableNotice: (returned: number, total: number) => string;
+    recentLimitedNotice: (shown: number, total: number) => string;
   };
 }
 
@@ -64,10 +81,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Account settings',
     overallTitle: 'Pilot session volume',
     overallDescription:
-      'Session counts and outcome states across pilot records, keeping non-scored attempts distinct from zero.',
+      'Session counts and outcome states across persisted records, keeping non-scored attempts distinct from zero.',
+    calculatedAtLabel: 'Calculated at',
+    participatingStudentsLabel: 'Participating students',
+    completedInteractionsLabel: 'Completed interactions',
     activityStatsTitle: 'Independent activity statistics',
     activityStatsDescription:
       'Each speaking activity reports its own eligible records without a combined academic score.',
+    scoreDefinitionsLabel: 'Comparable score definitions',
+    syntheticSeriesLabel: 'Synthetic series',
+    noComparableScoresLabel: 'No comparable score definitions available',
     unitStatsTitle: 'Learning units and readiness',
     unitStatsDescription:
       'Current Beyond the Menu units, publication states, and recorded session counts.',
@@ -85,9 +108,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Scenarios',
+      sessions: 'Sessions',
       conversation: 'Conversation',
-      activity: 'AI Activity',
-      vocabFocus: 'Vocab Focus',
+      activity: 'Catch the Point',
+      vocabFocus: 'Language Boost',
       nonScored: 'Not scored',
       lastActivity: 'Last attempt',
       outcome: 'Independent outcome',
@@ -100,6 +124,20 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     errorTitle: 'Unable to load lecturer dashboard',
     errorDescription:
       'A problem occurred while preparing the lecturer dashboard view. Try loading again.',
+    periodFilterTitle: 'Reporting period',
+    periodFromLabel: 'From date (UTC)',
+    periodToLabel: 'To date (UTC, inclusive)',
+    periodNote:
+      'Dates convert to UTC boundaries: the start is inclusive and the end date includes the full UTC day. Every period-dependent dashboard metric uses this period.',
+    clearPeriodAction: 'Clear period',
+    activePeriodLabel: 'Active reporting period',
+    allTimePeriodLabel: 'All time',
+    unitCatalogScopeNote:
+      'Unit rows and scenario counts reflect the current catalog; session counts follow the selected reporting period.',
+    boundedTableNotice: (returned, total) =>
+      `Showing ${returned} of ${total} rows. Open the full authorized list to view every record.`,
+    recentLimitedNotice: (shown, total) =>
+      `Showing the latest ${shown} of ${total} sessions in this reporting period.`,
   },
   id: {
     pageTitle: 'Dasbor Dosen',
@@ -114,10 +152,16 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     settingsAction: 'Pengaturan akun',
     overallTitle: 'Volume sesi pilot',
     overallDescription:
-      'Jumlah sesi dan status hasil pada data pilot; sesi tanpa skor tetap dibedakan dari skor nol.',
+      'Jumlah sesi dan status hasil pada data tersimpan; sesi tanpa skor tetap dibedakan dari skor nol.',
+    calculatedAtLabel: 'Dihitung pada',
+    participatingStudentsLabel: 'Mahasiswa berpartisipasi',
+    completedInteractionsLabel: 'Interaksi selesai',
     activityStatsTitle: 'Statistik per aktivitas (independen)',
     activityStatsDescription:
       'Setiap aktivitas berbicara menampilkan catatan yang memenuhi syarat tanpa skor gabungan.',
+    scoreDefinitionsLabel: 'Definisi skor yang sebanding',
+    syntheticSeriesLabel: 'Seri sintetis',
+    noComparableScoresLabel: 'Belum ada definisi skor yang sebanding',
     unitStatsTitle: 'Unit pembelajaran dan kesiapan',
     unitStatsDescription:
       'Unit Beyond the Menu, status terbit, dan jumlah sesi yang tercatat.',
@@ -135,9 +179,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       unit: 'Unit',
       status: 'Status',
       scenarios: 'Skenario',
+      sessions: 'Sesi',
       conversation: 'Conversation',
-      activity: 'AI Activity',
-      vocabFocus: 'Vocab Focus',
+      activity: 'Catch the Point',
+      vocabFocus: 'Language Boost',
       nonScored: 'Tanpa skor',
       lastActivity: 'Percobaan terakhir',
       outcome: 'Hasil independen',
@@ -150,6 +195,20 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     errorTitle: 'Gagal memuat dasbor dosen',
     errorDescription:
       'Terjadi kendala saat menyiapkan tampilan dasbor dosen. Silakan coba lagi.',
+    periodFilterTitle: 'Periode laporan',
+    periodFromLabel: 'Dari tanggal (UTC)',
+    periodToLabel: 'Sampai tanggal (UTC, inklusif)',
+    periodNote:
+      'Tanggal dikonversi ke batas UTC: awal inklusif dan tanggal akhir mencakup satu hari UTC penuh. Semua metrik dasbor yang bergantung periode memakai periode ini.',
+    clearPeriodAction: 'Hapus periode',
+    activePeriodLabel: 'Periode laporan aktif',
+    allTimePeriodLabel: 'Semua waktu',
+    unitCatalogScopeNote:
+      'Baris unit dan jumlah skenario mengikuti katalog saat ini; jumlah sesi mengikuti periode laporan yang dipilih.',
+    boundedTableNotice: (returned, total) =>
+      `Menampilkan ${returned} dari ${total} baris. Buka daftar lengkap yang berwenang untuk melihat seluruh catatan.`,
+    recentLimitedNotice: (shown, total) =>
+      `Menampilkan ${shown} sesi terbaru dari ${total} sesi pada periode laporan ini.`,
   },
 };
 

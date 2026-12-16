@@ -7,6 +7,7 @@ import {
   index,
   integer,
   numeric,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -28,10 +29,11 @@ import {
   uuidPk,
 } from './common';
 import { userProfiles } from './identity';
-import { learningUnitVersions, scenarioVersions } from './content';
+import { learningUnitVersions, scenarios, scenarioVersions } from './content';
 import {
   activityConfigurationVersions,
   activityQuestions,
+  QUESTION_TYPES,
   spokenActivityConfigurations,
   vocabConfigurations,
   vocabReferences,
@@ -255,6 +257,14 @@ export const activitySessions = appSchema.table(
   {
     sessionId: uuid('session_id').primaryKey(),
     configurationVersionId: uuid('configuration_version_id').notNull(),
+    /**
+     * Qualifying AI Conversation that unlocked a categorized Catch the Point
+     * attempt. Selected by the backend at creation and never rebound; NULL for
+     * legacy banks that predate the prerequisite.
+     */
+    prerequisiteConversationSessionId: uuid(
+      'prerequisite_conversation_session_id',
+    ),
     selectionCompletedAt: timestamp('selection_completed_at', {
       withTimezone: true,
       mode: 'date',
@@ -266,6 +276,16 @@ export const activitySessions = appSchema.table(
       table.configurationVersionId,
     ),
     index('activity_sessions_config_idx').on(table.configurationVersionId),
+    index('activity_sessions_prerequisite_idx').on(
+      table.prerequisiteConversationSessionId,
+    ),
+    foreignKey({
+      name: 'activity_sessions_prerequisite_fk',
+      columns: [table.prerequisiteConversationSessionId],
+      foreignColumns: [practiceSessions.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
     foreignKey({
       name: 'activity_sessions_session_fk',
       columns: [table.sessionId],
@@ -382,6 +402,153 @@ export const activitySessionQuestions = appSchema.table(
   ],
 );
 
+/**
+ * Durable randomization cycle for one Student, logical Scenario and question
+ * category. A cycle records which stable `questionKey`s were already assigned
+ * so consecutive attempts do not repeat questions until the eligible pool is
+ * exhausted. Cycles are scoped by Student and logical Scenario, never shared.
+ */
+export const activitySelectionCycles = appSchema.table(
+  'activity_selection_cycles',
+  {
+    id: uuidPk(),
+    studentId: uuid('student_id').notNull(),
+    scenarioId: uuid('scenario_id').notNull(),
+    questionType: text('question_type').notNull(),
+    cycleNo: integer('cycle_no').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('activity_selection_cycles_scope_key').on(
+      table.studentId,
+      table.scenarioId,
+      table.questionType,
+      table.cycleNo,
+    ),
+    index('activity_selection_cycles_lookup_idx').on(
+      table.studentId,
+      table.scenarioId,
+      table.questionType,
+    ),
+    foreignKey({
+      name: 'activity_selection_cycles_student_fk',
+      columns: [table.studentId],
+      foreignColumns: [userProfiles.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    foreignKey({
+      name: 'activity_selection_cycles_scenario_fk',
+      columns: [table.scenarioId],
+      foreignColumns: [scenarios.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    check('activity_selection_cycles_id_uuidv7_chk', isUuidV7(table.id)),
+    check(
+      'activity_selection_cycles_type_chk',
+      oneOf(table.questionType, QUESTION_TYPES),
+    ),
+    check('activity_selection_cycles_no_chk', sql`${table.cycleNo} > 0`),
+  ],
+);
+
+/** Questions already assigned inside one durable selection cycle. */
+export const activitySelectionCycleQuestions = appSchema.table(
+  'activity_selection_cycle_questions',
+  {
+    cycleId: uuid('cycle_id').notNull(),
+    questionKey: uuid('question_key').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'activity_selection_cycle_questions_pkey',
+      columns: [table.cycleId, table.questionKey],
+    }),
+    foreignKey({
+      name: 'activity_selection_cycle_questions_cycle_fk',
+      columns: [table.cycleId],
+      foreignColumns: [activitySelectionCycles.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('restrict'),
+    check(
+      'activity_selection_cycle_questions_key_chk',
+      isUuidV7(table.questionKey),
+    ),
+  ],
+);
+
+/**
+ * Durable randomization cycles for Vocab Focus. History is keyed by the
+ * version-independent `reference_key` and scoped to Student + logical Scenario.
+ */
+export const vocabSelectionCycles = appSchema.table(
+  'vocab_selection_cycles',
+  {
+    id: uuidPk(),
+    studentId: uuid('student_id').notNull(),
+    scenarioId: uuid('scenario_id').notNull(),
+    cycleNo: integer('cycle_no').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique('vocab_selection_cycles_scope_key').on(
+      table.studentId,
+      table.scenarioId,
+      table.cycleNo,
+    ),
+    index('vocab_selection_cycles_lookup_idx').on(
+      table.studentId,
+      table.scenarioId,
+    ),
+    foreignKey({
+      name: 'vocab_selection_cycles_student_fk',
+      columns: [table.studentId],
+      foreignColumns: [userProfiles.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    foreignKey({
+      name: 'vocab_selection_cycles_scenario_fk',
+      columns: [table.scenarioId],
+      foreignColumns: [scenarios.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    check('vocab_selection_cycles_id_uuidv7_chk', isUuidV7(table.id)),
+    check('vocab_selection_cycles_no_chk', sql`${table.cycleNo} > 0`),
+  ],
+);
+/** Stable reference keys already assigned inside one Vocab cycle. */
+export const vocabSelectionCycleReferences = appSchema.table(
+  'vocab_selection_cycle_references',
+  {
+    cycleId: uuid('cycle_id').notNull(),
+    referenceKey: uuid('reference_key').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'vocab_selection_cycle_references_pkey',
+      columns: [table.cycleId, table.referenceKey],
+    }),
+    foreignKey({
+      name: 'vocab_selection_cycle_references_cycle_fk',
+      columns: [table.cycleId],
+      foreignColumns: [vocabSelectionCycles.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('restrict'),
+    check(
+      'vocab_selection_cycle_references_key_chk',
+      isUuidV7(table.referenceKey),
+    ),
+  ],
+);
 export const ANSWER_STATUSES = [
   'pending',
   'accepted',
@@ -389,6 +556,11 @@ export const ANSWER_STATUSES = [
   'rejected',
   'technical_failed',
 ] as const;
+
+/** Answer modalities accepted by an AI Activity slot. */
+export const ACTIVITY_ANSWER_TYPES = ['audio', 'boolean'] as const;
+
+export type ActivityAnswerType = (typeof ACTIVITY_ANSWER_TYPES)[number];
 
 /** Answer submissions per selected slot, including approved re-recording. */
 export const activityAnswers = appSchema.table(
@@ -399,11 +571,18 @@ export const activityAnswers = appSchema.table(
     submissionKey: text('submission_key').notNull(),
     submissionNo: integer('submission_no').notNull(),
     status: text().notNull().default('pending'),
+    /**
+     * `audio` keeps the pre-B04 spoken evidence path; `boolean` stores the
+     * True/False choice and never invents audio or pronunciation evidence.
+     */
+    answerType: text('answer_type').notNull().default('audio'),
+    booleanValue: boolean('boolean_value'),
     submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' })
       .notNull()
       .defaultNow(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true, mode: 'date' }),
     durationMs: bigint('duration_ms', { mode: 'number' }),
+    audioSha256: text('audio_sha256'),
     failureCode: text('failure_code'),
     updatedAt: updatedAt(),
   },
@@ -430,8 +609,22 @@ export const activityAnswers = appSchema.table(
     check('activity_answers_submission_no_chk', sql`${table.submissionNo} > 0`),
     check('activity_answers_status_chk', oneOf(table.status, ANSWER_STATUSES)),
     check(
+      'activity_answers_type_chk',
+      oneOf(table.answerType, ACTIVITY_ANSWER_TYPES),
+    ),
+    check(
+      'activity_answers_boolean_chk',
+      sql`(${table.answerType} = 'boolean') = (${table.booleanValue} IS NOT NULL)`,
+    ),
+    check(
       'activity_answers_duration_chk',
-      sql`${table.durationMs} IS NULL OR ${table.durationMs} >= 0`,
+      sql`(${table.durationMs} IS NULL OR ${table.durationMs} >= 0)
+        AND (${table.answerType} = 'audio' OR ${table.durationMs} IS NULL)`,
+    ),
+    check(
+      'activity_answers_audio_sha_chk',
+      sql`(${table.audioSha256} IS NULL OR ${table.audioSha256} ~ '^[0-9a-f]{64}$')
+        AND (${table.answerType} = 'audio' OR ${table.audioSha256} IS NULL)`,
     ),
     check(
       'activity_answers_acceptance_chk',
@@ -511,6 +704,7 @@ export const vocabSessionItems = appSchema.table(
     referenceId: uuid('reference_id').notNull(),
     position: integer().notNull(),
     status: text().notNull().default('pending'),
+    audioPlayedCount: integer('audio_played_count').notNull().default(0),
     selectedAttemptId: uuid('selected_attempt_id'),
     resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
@@ -571,6 +765,10 @@ export const vocabSessionItems = appSchema.table(
     check('vocab_session_items_id_uuidv7_chk', isUuidV7(table.id)),
     check('vocab_session_items_position_chk', sql`${table.position} > 0`),
     check(
+      'vocab_session_items_audio_played_chk',
+      sql`${table.audioPlayedCount} >= 0`,
+    ),
+    check(
       'vocab_session_items_status_chk',
       oneOf(table.status, VOCAB_ITEM_STATUSES),
     ),
@@ -614,6 +812,7 @@ export const vocabItemAttempts = appSchema.table(
       .defaultNow(),
     assessedAt: timestamp('assessed_at', { withTimezone: true, mode: 'date' }),
     durationMs: bigint('duration_ms', { mode: 'number' }),
+    audioSha256: text('audio_sha256'),
     failureCode: text('failure_code'),
     updatedAt: updatedAt(),
   },
@@ -669,6 +868,10 @@ export const vocabItemAttempts = appSchema.table(
     check(
       'vocab_item_attempts_duration_chk',
       sql`${table.durationMs} IS NULL OR ${table.durationMs} >= 0`,
+    ),
+    check(
+      'vocab_item_attempts_audio_sha_chk',
+      sql`${table.audioSha256} IS NULL OR ${table.audioSha256} ~ '^[0-9a-f]{64}$'`,
     ),
     check(
       'vocab_item_attempts_failure_code_chk',

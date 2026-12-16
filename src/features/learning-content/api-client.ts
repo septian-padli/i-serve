@@ -11,6 +11,10 @@ import type {
   Problem,
   PublicUnitPage,
   Question,
+  QuestionAudioBatchResult,
+  QuestionAudioSummary,
+  QuestionBatchUpdate,
+  QuestionBatchWrite,
   QuestionPage,
   QuestionWrite,
   Readiness,
@@ -492,6 +496,64 @@ export const m02Client = {
         method: 'PUT',
         headers: { 'if-match': etag },
         body: JSON.stringify(body),
+      },
+    );
+  },
+
+  saveQuestionBatch(
+    unitSlug: string,
+    scenarioSlug: string,
+    etag: string,
+    body: QuestionBatchWrite,
+  ): Promise<EtagResult<QuestionBatchUpdate>> {
+    return requestJson<QuestionBatchUpdate>(
+      `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions`,
+      {
+        method: 'PUT',
+        headers: { 'if-match': etag },
+        body: JSON.stringify(body),
+      },
+    );
+  },
+
+  getQuestionAudioSummary(
+    unitSlug: string,
+    scenarioSlug: string,
+  ): Promise<EtagResult<QuestionAudioSummary>> {
+    return requestJson<QuestionAudioSummary>(
+      `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions/audio-summary`,
+    );
+  },
+
+  generateMissingQuestionAudio(
+    unitSlug: string,
+    scenarioSlug: string,
+    etag: string,
+  ): Promise<EtagResult<QuestionAudioBatchResult>> {
+    return requestJson<QuestionAudioBatchResult>(
+      `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions/generate-missing-audio`,
+      {
+        method: 'POST',
+        headers: {
+          'if-match': etag,
+          'idempotency-key': makeIdempotencyKey('tts-question-batch'),
+        },
+        body: JSON.stringify({}),
+      },
+    );
+  },
+
+  approveQuestionBankAudio(
+    unitSlug: string,
+    scenarioSlug: string,
+    etag: string,
+  ): Promise<EtagResult<QuestionAudioBatchResult>> {
+    return requestJson<QuestionAudioBatchResult>(
+      `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions/approve-audio`,
+      {
+        method: 'POST',
+        headers: { 'if-match': etag },
+        body: JSON.stringify({}),
       },
     );
   },

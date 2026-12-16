@@ -312,6 +312,9 @@ export const ANSWER_SUBMISSION_SOURCE_ID =
 export const answerSubmissionSchema = z.strictObject({
   submissionNo: z.number().int().min(1),
   position: z.number().int().min(1).max(5),
+  answerType: z.enum(['audio', 'boolean']),
+  /** Actual True/False choice for boolean submissions; null for spoken ones. */
+  booleanValue: z.boolean().nullable(),
   status: z.enum([
     'pending',
     'accepted',

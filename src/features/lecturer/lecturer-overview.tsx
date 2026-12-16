@@ -7,18 +7,8 @@ import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
 import type {
   DashboardState,
   LecturerDashboardData,
-  SyntheticLecturerStudentStat,
-  SyntheticLecturerUnitStat,
 } from '@/features/dashboard/types';
-import {
-  toSessionSummary,
-  useScenarios,
-  useSessions,
-  useStatistics,
-  useUnits,
-  useUsers,
-  type PrototypeActivityType,
-} from '@/features/prototype';
+import { loadLecturerDashboardData } from './lecturer-dashboard-data';
 
 const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
@@ -29,163 +19,96 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin/results',
   '/admin/settings',
 ] as const;
-
-export function LecturerOverview({
-  initialState = 'ready',
-}: {
-  initialState?: DashboardState;
-}) {
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function utcStartOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  return `${value}T00:00:00.000Z`;
+}
+function utcExclusiveEndOfDate(value: string): string | undefined {
+  if (!DATE_ONLY_RE.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const date = new Date(Date.UTC(year, month - 1, day + 1));
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
+export function LecturerOverview() {
   const { profile, locale } = useProtectedSession();
-  const units = useUnits();
-  const scenarios = useScenarios();
-  const sessions = useSessions();
-  const users = useUsers();
-  const statistics = useStatistics();
-  const [viewState, setViewState] =
-    React.useState<DashboardState>(initialState);
-
-  const canonicalToWrapperSlug = React.useMemo(() => {
-    const map = new Map<string, string>();
-    for (const session of sessions) {
-      map.set(session.canonicalSlug, session.slug);
-    }
-    return map;
-  }, [sessions]);
-
-  const userNameBySlug = React.useMemo(() => {
-    const map = new Map<
-      string,
-      { name: string; canonicalSlug: (typeof users)[number]['canonicalSlug'] }
-    >();
-    for (const user of users) {
-      map.set(user.slug, {
-        name: user.name,
-        canonicalSlug: user.canonicalSlug,
-      });
-    }
-    return map;
-  }, [users]);
-
-  const data = React.useMemo<LecturerDashboardData>(() => {
-    const unitStatistics: SyntheticLecturerUnitStat[] = units.map((unit) => {
-      const unitScenarios = scenarios.filter(
-        (scenario) => scenario.unitSlug === unit.slug,
-      );
-      const unitSessions = sessions.filter(
-        (session) => session.unitSlug === unit.slug,
-      );
-      return {
-        isSynthetic: true,
-        unitSlug: unit.slug,
-        unitTitle: unit.title,
-        publicationStatus: unit.status === 'published' ? 'published' : 'draft',
-        scenarioCount: unitScenarios.length,
-        conversationSessions: unitSessions.filter(
-          (session) => session.activityType === 'conversation',
-        ).length,
-        activitySessions: unitSessions.filter(
-          (session) => session.activityType === 'activity',
-        ).length,
-        vocabFocusSessions: unitSessions.filter(
-          (session) => session.activityType === 'vocab_focus',
-        ).length,
-        href: `/admin/learning/${unit.slug}`,
-      };
-    });
-
-    const studentStatistics: SyntheticLecturerStudentStat[] = users
-      .filter((user) => user.role === 'student')
-      .map((student) => {
-        const studentSessions = sessions.filter(
-          (session) => session.ownerSlug === student.slug,
+  const [data, setData] = React.useState<LecturerDashboardData | null>(null);
+  const [viewState, setViewState] = React.useState<DashboardState>('loading');
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const [fromDate, setFromDate] = React.useState('');
+  const [toDate, setToDate] = React.useState('');
+  const requestSequence = React.useRef(0);
+  React.useEffect(() => {
+    const sequence = ++requestSequence.current;
+    let cancelled = false;
+    async function load() {
+      setViewState('loading');
+      setErrorMessage(null);
+      const from = utcStartOfDate(fromDate);
+      const to = utcExclusiveEndOfDate(toDate);
+      if (from && to && from >= to) {
+        setData(null);
+        setViewState('error');
+        setErrorMessage(
+          locale === 'id'
+            ? 'Tanggal awal harus sebelum tanggal akhir.'
+            : 'The start date must be before the end date.',
         );
-        const lastTimestamp =
-          studentSessions
-            .map((session) => session.updatedAt)
-            .sort()
-            .at(-1) ?? student.updatedAt;
-        return {
-          isSynthetic: true,
-          studentSlug: student.slug,
-          studentLabel: student.name,
-          conversationSessions: studentSessions.filter(
-            (session) => session.activityType === 'conversation',
-          ).length,
-          activitySessions: studentSessions.filter(
-            (session) => session.activityType === 'activity',
-          ).length,
-          vocabFocusSessions: studentSessions.filter(
-            (session) => session.activityType === 'vocab_focus',
-          ).length,
-          nonScoredSessions: studentSessions.filter(
-            (session) => session.finalScore === null,
-          ).length,
-          lastActivityAt: lastTimestamp,
-        };
-      });
-
-    const recentActivities = [...sessions]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 5)
-      .map((session) => {
-        const studentInfo = userNameBySlug.get(session.ownerSlug);
-        return {
-          studentSlug:
-            studentInfo?.canonicalSlug ?? 'usr-demo-student-synthetic-1',
-          studentName: studentInfo?.name ?? session.ownerSlug,
-          session: toSessionSummary(session),
-        };
-      });
-
-    const activityTypes: readonly PrototypeActivityType[] = [
-      'conversation',
-      'activity',
-      'vocab_focus',
-    ];
-
-    return {
-      fixtureMeta: {
-        isSynthetic: true,
-        source: 'synthetic_fixture',
-        fixtureId: 'lecturer-provider-live',
-        persisted: false,
-        note: 'Derived from current workspace data.',
-      },
-      overallStatistics: statistics.overall,
-      activityStatistics: {
-        status: statistics.overall.status,
-        activities: activityTypes.map((activityType) => ({
-          activityType,
-          statistics: statistics.byActivity[activityType],
-        })),
-      },
-      unitStatistics,
-      studentStatistics,
-      recentActivities,
+        return;
+      }
+      try {
+        const loaded = await loadLecturerDashboardData({ from, to });
+        if (cancelled || sequence !== requestSequence.current) return;
+        setData(loaded);
+        setViewState(loaded.summary.totalSessions === 0 ? 'empty' : 'ready');
+      } catch {
+        if (cancelled || sequence !== requestSequence.current) return;
+        setData(null);
+        setViewState('error');
+        setErrorMessage(
+          locale === 'id'
+            ? 'Gagal memuat dasbor dosen dari data tersimpan.'
+            : 'Unable to load the lecturer dashboard from persisted data.',
+        );
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
     };
-  }, [scenarios, sessions, statistics, units, userNameBySlug, users]);
-
+  }, [fromDate, toDate, locale, reloadNonce]);
+  const resultsParams = new URLSearchParams();
+  if (fromDate) resultsParams.set('fromDate', fromDate);
+  if (toDate) resultsParams.set('toDate', toDate);
+  if (locale) resultsParams.set('locale', locale);
+  const resultsHref = `/admin/results${resultsParams.size > 0 ? `?${resultsParams.toString()}` : ''}`;
   return (
     <LecturerDashboard
       profile={profile}
       locale={locale}
-      data={viewState === 'empty' ? null : data}
+      data={data}
       state={viewState}
       isLoading={viewState === 'loading'}
-      error={
-        viewState === 'error'
-          ? locale === 'id'
-            ? 'Gagal memuat dasbor dosen.'
-            : 'Unable to load the lecturer dashboard.'
-          : null
-      }
-      onRetry={() => setViewState('ready')}
+      error={errorMessage}
+      onRetry={() => setReloadNonce((value) => value + 1)}
       availableRoutes={AVAILABLE_LECTURER_ROUTES}
-      resolveResultHref={(canonicalSlug) => {
-        const wrapperSlug =
-          canonicalToWrapperSlug.get(canonicalSlug) ?? canonicalSlug;
-        return localeHref(`/admin/results/${wrapperSlug}`, locale);
+      periodFilter={{
+        fromDate,
+        toDate,
+        onFromDateChange: setFromDate,
+        onToDateChange: setToDate,
+        onClear: () => {
+          setFromDate('');
+          setToDate('');
+        },
       }}
+      resultsHref={resultsHref}
+      resolveResultHref={(sessionSlug) =>
+        localeHref(`/admin/results/${sessionSlug}`, locale)
+      }
     />
   );
 }

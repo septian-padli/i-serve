@@ -18,6 +18,18 @@ import { isAuthoritativeGoogleEmail } from './google-identity';
 const SESSION_EXPIRY_SECONDS = 60 * 60 * 24 * 7;
 const SESSION_REFRESH_SECONDS = 60 * 60 * 24;
 
+/**
+ * Explicit session policy. The values are unchanged from the accepted auth
+ * baseline: a seven-day absolute session that refreshes at most once a day, no
+ * client-readable cookie cache, and password reset revokes every session.
+ */
+export const AUTH_SESSION_POLICY = {
+  expiresInSeconds: SESSION_EXPIRY_SECONDS,
+  updateAgeSeconds: SESSION_REFRESH_SECONDS,
+  cookieCache: false,
+  revokeOnPasswordReset: true,
+} as const;
+
 export type AuthService = Auth<BetterAuthOptions>;
 
 /**
@@ -75,7 +87,7 @@ function createAuth(): AuthService {
       requireEmailVerification: true,
       disableSignUp: false,
       resetPasswordTokenExpiresIn: 60 * 30,
-      revokeSessionsOnPasswordReset: true,
+      revokeSessionsOnPasswordReset: AUTH_SESSION_POLICY.revokeOnPasswordReset,
       sendResetPassword: async ({ user, token }) => {
         await sendPasswordResetEmail({
           userId: user.id,
@@ -118,9 +130,9 @@ function createAuth(): AuthService {
       },
     },
     session: {
-      expiresIn: SESSION_EXPIRY_SECONDS,
-      updateAge: SESSION_REFRESH_SECONDS,
-      cookieCache: { enabled: false },
+      expiresIn: AUTH_SESSION_POLICY.expiresInSeconds,
+      updateAge: AUTH_SESSION_POLICY.updateAgeSeconds,
+      cookieCache: { enabled: AUTH_SESSION_POLICY.cookieCache },
     },
     rateLimit: {
       enabled: true,
@@ -169,10 +181,16 @@ function createAuth(): AuthService {
       // Better Auth skips origin checks when NODE_ENV=test; keep them active.
       disableOriginCheck: false,
       disableCSRFCheck: false,
-      // Next Route Handlers expose no peer-socket API. Until trusted ingress is
-      // approved, ignore every client-supplied forwarded header and keep the
-      // deliberately coarse shared per-path limiter.
-      ipAddress: { ipAddressHeaders: [] },
+      // Next Route Handlers expose no peer-socket API. A forwarded address is
+      // trusted only when TRUSTED_CLIENT_IP_HEADER names it explicitly and the
+      // deployment keeps the app port behind that ingress; otherwise every
+      // client-supplied header is ignored and the coarse shared limiter stays.
+      ipAddress: {
+        ipAddressHeaders:
+          environment.TRUSTED_CLIENT_IP_HEADER === ''
+            ? []
+            : [environment.TRUSTED_CLIENT_IP_HEADER],
+      },
       useSecureCookies: secureCookies,
       defaultCookieAttributes: {
         httpOnly: true,

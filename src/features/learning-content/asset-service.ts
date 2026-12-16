@@ -26,9 +26,10 @@ import {
   vocabReferences,
 } from '../../infrastructure/database/schema';
 import { getAssetStorage } from '../../infrastructure/storage';
+import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
 import { computeEntityEtag, verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { toAssetDto } from './question-bank-service';
+import { toAssetDto } from './asset-dto';
 
 function computeAssetEtag(row: typeof learningAssets.$inferSelect): string {
   return computeEntityEtag('asset:v1', [
@@ -394,6 +395,45 @@ export async function reviewAsset(
           code: 'INVALID_TRANSITION',
           detail:
             'Only verified generated audio assets can be approved via review',
+        },
+      };
+    }
+    const sourceMatches =
+      row.kind === 'activity_question_audio'
+        ? (
+            await tx
+              .select({ questionText: activityQuestions.questionText })
+              .from(activityQuestions)
+              .where(eq(activityQuestions.audioAssetId, row.id))
+          ).some(
+            (question) =>
+              computeTtsSourceDigest({
+                text: question.questionText,
+                kind: 'activity_question_audio',
+              }) === row.sourceDigest,
+          )
+        : (
+            await tx
+              .select({
+                referenceText: vocabReferences.referenceText,
+              })
+              .from(vocabReferences)
+              .where(eq(vocabReferences.audioAssetId, row.id))
+          ).some(
+            (reference) =>
+              computeTtsSourceDigest({
+                text: reference.referenceText,
+                kind: 'vocab_example_audio',
+              }) === row.sourceDigest,
+          );
+    if (!sourceMatches) {
+      return {
+        ok: false,
+        failure: {
+          status: 409,
+          code: 'INVALID_TRANSITION',
+          detail:
+            'Audio asset is not associated with a matching current source text',
         },
       };
     }

@@ -1,6 +1,7 @@
 import { SQL } from 'bun';
 import { runMigrations } from '../../scripts/database/migrate';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 
 let randomCounter = 0;
 const randomSuffix = () =>
@@ -167,10 +168,15 @@ export async function createReadyAudioAsset(
   sql: SQL,
   lecturerProfileId: string,
   aiConfigurationVersionId: string,
+  sourceText = 'Synthetic question?',
 ): Promise<string> {
   const digest = new Bun.CryptoHasher('sha256')
     .update(`audio-${randomSuffix()}`)
     .digest('hex');
+  const sourceDigest = computeTtsSourceDigest({
+    text: sourceText,
+    kind: 'activity_question_audio',
+  });
   const [asset] = await sql`
     INSERT INTO app.learning_assets
       (object_key, kind, content_type, byte_size, sha256, state, verified_at,
@@ -178,7 +184,7 @@ export async function createReadyAudioAsset(
        reviewed_at, reviewed_by)
     VALUES (
       ${`synthetic/${randomSuffix()}.mp3`}, 'activity_question_audio', 'audio/mpeg',
-      128000, ${digest}, 'ready', now(), ${digest}, ${aiConfigurationVersionId},
+      128000, ${digest}, 'ready', now(), ${sourceDigest}, ${aiConfigurationVersionId},
       ${{ provider: 'synthetic', voice: 'synthetic' }}::jsonb, now(), ${lecturerProfileId}
     )
     RETURNING id
@@ -210,16 +216,18 @@ export async function createSealedActivity(
   `;
   const questionIds: string[] = [];
   for (let position = 1; position <= questions; position += 1) {
+    const questionText = `Synthetic question ${position}?`;
     const assetId = await createReadyAudioAsset(
       sql,
       lecturerProfileId,
       ai.aiConfigurationVersionId,
+      questionText,
     );
     const [question] = await sql`
       INSERT INTO app.activity_questions
         (configuration_version_id, question_text, reference_answer,
          expected_points, position, audio_asset_id)
-      VALUES (${version.id}, ${`Synthetic question ${position}?`},
+      VALUES (${version.id}, ${questionText},
               'Synthetic reference answer.',
               ${['synthetic']}::jsonb, ${position}, ${assetId})
       RETURNING id

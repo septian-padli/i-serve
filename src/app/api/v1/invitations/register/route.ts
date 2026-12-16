@@ -16,11 +16,14 @@ import {
 } from '@/features/learning-content/http';
 import { getAuth } from '@/infrastructure/auth';
 import { getAuthDb } from '@/infrastructure/auth/database';
+import { problemResponse } from '@/infrastructure/auth/problem';
+import { allowRequest } from '@/infrastructure/auth/request-limit';
 
 export const dynamic = 'force-dynamic';
 
 const IDEMPOTENCY_KEY_MIN_LENGTH = 16;
 const IDEMPOTENCY_KEY_MAX_LENGTH = 200;
+const REGISTER_LIMIT = { max: 10, windowMs: 60_000 };
 
 function appendCookies(response: Response, cookies: string[]): void {
   for (const cookie of cookies) {
@@ -38,6 +41,14 @@ function appendCookies(response: Response, cookies: string[]): void {
 export async function POST(request: Request): Promise<Response> {
   const originCheck = verifyTrustedOrigin(request);
   if (!originCheck.ok) return originCheck.response;
+  if (!allowRequest(request, 'invitation-register', REGISTER_LIMIT)) {
+    return problemResponse(
+      request,
+      429,
+      'RATE_LIMITED',
+      'Too many registration attempts; retry shortly',
+    );
+  }
 
   const idempotencyKey = request.headers.get('idempotency-key');
   if (

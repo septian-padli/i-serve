@@ -174,7 +174,7 @@ test.describe('Guided Google link', () => {
     await expect(action).toHaveAttribute('href', /link=google/);
   });
 
-  test('a password sign-in resumes the Google link with the typed password', async ({
+  test('a password sign-in resumes the Google link without resending the password', async ({
     page,
   }) => {
     const email = uniqueStudentEmail();
@@ -212,11 +212,7 @@ test.describe('Guided Google link', () => {
     ).toBeVisible();
 
     await signIn(page, email, STUDENT_PASSWORD);
-    await expect
-      .poll(() => capturedBody)
-      .toEqual({
-        password: STUDENT_PASSWORD,
-      });
+    await expect.poll(() => capturedBody).toEqual({});
     await expect(page).toHaveURL(/accounts\.google\.com/);
     await expect(page.getByRole('main')).toHaveText('Google stub');
   });
@@ -266,7 +262,7 @@ test.describe('Guided Google link', () => {
       '/api/v1/account/sign-in-methods/google/link',
       {
         headers: { origin: baseUrl },
-        data: { password: 'not-a-real-password' },
+        data: {},
       },
     );
     expect(response.status()).toBe(401);

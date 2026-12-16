@@ -53,6 +53,8 @@ export type DbExecutor = Pick<
   'select' | 'insert' | 'update' | 'delete' | 'execute'
 >;
 
+type QuestionBankMode = 'legacy' | 'categorized';
+
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
   'activity',
@@ -346,10 +348,19 @@ async function computeBankRevisionHint(
 ): Promise<string> {
   if (!versionId) return 'none';
   if (activityType === 'activity') {
+    const [spoken] = await db
+      .select({
+        questionBankMode: spokenActivityConfigurations.questionBankMode,
+      })
+      .from(spokenActivityConfigurations)
+      .where(eq(spokenActivityConfigurations.configurationVersionId, versionId))
+      .limit(1);
     const rows = await db
       .select({
         id: activityQuestions.id,
         questionText: activityQuestions.questionText,
+        questionType: activityQuestions.questionType,
+        sourceKey: activityQuestions.sourceKey,
         eligible: activityQuestions.eligible,
         position: activityQuestions.position,
         audioAssetId: activityQuestions.audioAssetId,
@@ -357,7 +368,10 @@ async function computeBankRevisionHint(
       .from(activityQuestions)
       .where(eq(activityQuestions.configurationVersionId, versionId))
       .orderBy(asc(activityQuestions.position));
-    return JSON.stringify(rows);
+    return JSON.stringify({
+      questionBankMode: spoken?.questionBankMode ?? 'legacy',
+      rows,
+    });
   }
   if (activityType === 'vocab_focus') {
     const rows = await db
@@ -464,6 +478,7 @@ async function insertSubtypeRow(
   tx: DbExecutor,
   versionId: string,
   write: ConfigWrite,
+  questionBankMode: QuestionBankMode = 'legacy',
 ): Promise<void> {
   if (write.activityType === 'conversation') {
     const c = write.configuration;
@@ -489,6 +504,9 @@ async function insertSubtypeRow(
     const c = write.configuration;
     await tx.insert(spokenActivityConfigurations).values({
       configurationVersionId: versionId,
+      // A configuration fork inherits the durable classification from the
+      // version it forked from; only a brand-new bank starts as `legacy`.
+      questionBankMode,
       replayLimit: c.replayLimit,
       showQuestionText: c.showQuestionText,
       maxAnswerDurationMs:
@@ -555,6 +573,9 @@ async function copySubtypeAndChildren(
     if (src) {
       await tx.insert(spokenActivityConfigurations).values({
         configurationVersionId: toVersionId,
+        // The draft inherits the durable classification; a categorical bank
+        // cannot become legacy by cloning, editing or deleting questions.
+        questionBankMode: src.questionBankMode,
         replayLimit: src.replayLimit,
         showQuestionText: src.showQuestionText,
         maxAnswerDurationMs: src.maxAnswerDurationMs,
@@ -575,6 +596,8 @@ async function copySubtypeAndChildren(
           configurationVersionId: toVersionId,
           questionKey: q.questionKey,
           questionText: q.questionText,
+          questionType: q.questionType,
+          sourceKey: q.sourceKey,
           referenceAnswer: q.referenceAnswer,
           expectedPoints: q.expectedPoints,
           eligible: q.eligible,
@@ -835,6 +858,29 @@ export async function putActivityConfig(
       },
     };
   }
+  if (parsed.data.activityType === 'vocab_focus') {
+    const minimumScore = parsed.data.configuration.minimumScore;
+    if (minimumScore !== null) {
+      const numeric = Number(minimumScore);
+      if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
+        return {
+          ok: false,
+          failure: {
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            detail: 'Language Boost minimumScore must be between 0 and 100',
+            issues: [
+              {
+                path: 'configuration.minimumScore',
+                code: 'range',
+                message: 'minimumScore must be between 0 and 100',
+              },
+            ],
+          },
+        };
+      }
+    }
+  }
 
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -951,7 +997,26 @@ export async function putActivityConfig(
           schemaVersion: 1,
         });
 
-        await insertSubtypeRow(tx, newVersionId, parsed.data);
+        let forkedBankMode: QuestionBankMode = 'legacy';
+        if (activityType === 'activity') {
+          const [sourceSpoken] = await tx
+            .select({
+              questionBankMode: spokenActivityConfigurations.questionBankMode,
+            })
+            .from(spokenActivityConfigurations)
+            .where(
+              eq(
+                spokenActivityConfigurations.configurationVersionId,
+                latest.id,
+              ),
+            )
+            .limit(1);
+          forkedBankMode =
+            sourceSpoken?.questionBankMode === 'categorized'
+              ? 'categorized'
+              : 'legacy';
+        }
+        await insertSubtypeRow(tx, newVersionId, parsed.data, forkedBankMode);
 
         // Preserve question bank / vocab references across fork
         if (activityType === 'activity') {
@@ -967,6 +1032,8 @@ export async function putActivityConfig(
                 configurationVersionId: newVersionId,
                 questionKey: q.questionKey,
                 questionText: q.questionText,
+                questionType: q.questionType,
+                sourceKey: q.sourceKey,
                 referenceAnswer: q.referenceAnswer,
                 expectedPoints: q.expectedPoints,
                 eligible: q.eligible,
@@ -1349,7 +1416,8 @@ export async function checkActivityReadiness(
         {
           activityType,
           ready: res.ready,
-          issues: res.issues.map((i) => i.message),
+          issues: res.issues,
+          questionBankMode: res.questionBankMode,
         },
       ],
     },

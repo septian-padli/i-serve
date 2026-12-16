@@ -45,6 +45,8 @@ const EXPECTED_TABLES = [
   'activity_configuration_versions',
   'activity_configurations',
   'activity_questions',
+  'activity_selection_cycle_questions',
+  'activity_selection_cycles',
   'activity_session_questions',
   'activity_sessions',
   'activity_statistics',
@@ -52,6 +54,7 @@ const EXPECTED_TABLES = [
   'ai_usage_records',
   'assessment_dimension_results',
   'assessment_results',
+  'audio_orphan_objects',
   'banner_audit_events',
   'banner_translations',
   'banners',
@@ -83,6 +86,8 @@ const EXPECTED_TABLES = [
   'vocab_configurations',
   'vocab_item_attempts',
   'vocab_references',
+  'vocab_selection_cycle_references',
+  'vocab_selection_cycles',
   'vocab_session_items',
   'vocab_sessions',
 ];
@@ -154,14 +159,14 @@ const conversationFixture = async () => {
 };
 
 describe('migration and catalog', () => {
-  test('applies 45 tables including four Better Auth-managed tables', async () => {
+  test('applies 50 tables including four Better Auth-managed tables', async () => {
     const rows = await sql`
       SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'app' ORDER BY table_name
     `;
     const names = rows.map((row: { table_name: string }) => row.table_name);
     expect(names).toEqual(EXPECTED_TABLES);
-    expect(names).toHaveLength(45);
+    expect(names).toHaveLength(50);
   });
 
   test('replaying migrations is a no-op', async () => {

@@ -19,7 +19,7 @@ const EN_STEP_TITLES = [
 ] as const;
 
 const ACTIVITY_IDS = ['conversation', 'activity', 'vocab_focus'] as const;
-const ACTIVITY_NAMES = ['AI Conversation', 'AI Activity', 'Vocab Focus'];
+const ACTIVITY_NAMES = ['Meet the Guest', 'Catch the Point', 'Language Boost'];
 const RETIRED_COPY_KEYS = [
   'orb',
   'enter',

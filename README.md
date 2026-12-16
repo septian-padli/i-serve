@@ -13,9 +13,9 @@ The application provides contextual speaking practice, rubric-based assessment, 
 |---|---|
 | M01 Core System & User Management | Authentication, account status, password recovery and role-based access. |
 | M02 Learning Content & Scenario Management | Units, scenarios, materials, reference dialogues, question banks, vocabulary and availability. |
-| M03 AI Conversation & Role-Play | Voice interaction with a Virtual Guest, objectives and post-session assessment. |
-| M04 AI Activity & Spoken Response Assessment | Five distinct randomized audio questions, spoken answers, assessment after completion. |
-| M05 Vocab Focus & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
+| M03 Meet the Guest & Role-Play | Voice interaction with a Virtual Guest, objectives and post-session assessment. |
+| M04 Catch the Point & Spoken Response Assessment | Five distinct randomized audio questions, spoken answers, assessment after completion. |
+| M05 Language Boost & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
 | M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and authorized CSV export. |
 
 Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). One shared component system (pill controls, 12px inputs, 16px cards, 24px panels, Fraunces display/page/section roles, lavender/mint/peach activity identity) is implemented in `src/components/` (ADR-041). The landing and Student Dashboard are migrated reference implementations; Authentication, practice surfaces and Lecturer adopt the shared primitives with their existing compositions. The public landing is a compact three-section page (hero, activity overview, start) with a CSS-only entrance and no orb, WebGL, GSAP or scroll choreography (ADR-059); landing E2E, bundle-boundary and Lighthouse evidence are recorded in `verification/lighthouse/`. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
@@ -86,7 +86,7 @@ bun run db:seed --dev
 bun run dev
 ```
 
-Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`telephone-courtesy-and-reservations`, `menu-talk-and-order-taking`) with four scenarios and four playable Conversation configurations, plus draft Vocab Focus pools and AI Activity question banks that wait for approved academic policy and Lecturer TTS audio. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug.
+Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`menu-talk-and-order-taking`, `handling-complaint`) with four scenarios and four playable Conversation configurations, plus draft Language Boost pools (110 reference rows from 55 unit-level vocabulary items) and draft Catch the Point question banks (80 items, 20 per scenario, each classified 5/5/5/5 across true-false, short answer, sentence completion and case study with stable `U2-C1-01`-style source keys) that wait for approved academic policy, modality and scoring decisions, and Lecturer TTS audio. Content is transcribed from the client-supplied Unit 2 and Unit 5 documents; it is source-faithful, not researcher-approved. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug — a database that already contains these Units keeps whatever it has.
 
 ### Commands
 

@@ -26,9 +26,23 @@ export interface StudentDashboardCopy {
     objectivesCount: (count: number) => string;
     recentTitle: string;
     recentDescription: string;
+    recentLimitedNotice: (shown: number, total: number) => string;
     viewHistoryAction: string;
     viewDetailAction: string;
     scoreLabel: string;
+    progressTitle: string;
+    progressDescription: string;
+    progressSummary: (completed: number, total: number) => string;
+    progressNoActivities: string;
+    progressUnavailable: string;
+    progressPartialDescription: string;
+    unitProgressSummary: (completed: number, total: number) => string;
+    learningErrorTitle: string;
+    learningErrorDescription: string;
+    historyErrorTitle: string;
+    historyErrorDescription: string;
+    statisticsErrorTitle: string;
+    statisticsErrorDescription: string;
     bannerRegionLabel: string;
     bannerPrevAction: string;
     bannerNextAction: string;
@@ -94,9 +108,31 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     recentTitle: 'Recent practice attempts',
     recentDescription:
       'Latest attempts with independent interaction, assessment, and score states.',
+    recentLimitedNotice: (shown, total) =>
+      `Showing the latest ${shown} of ${total} practice attempts. Open your full history to view every session.`,
     viewHistoryAction: 'View full history',
     viewDetailAction: 'View result',
     scoreLabel: 'Score',
+    progressTitle: 'Learning progress',
+    progressDescription:
+      'Completed currently available activities out of all published activities. Interaction completion counts before assessment.',
+    progressSummary: (completed, total) =>
+      `${completed} of ${total} available ${total === 1 ? 'activity' : 'activities'} completed`,
+    progressNoActivities: 'No available activities yet',
+    progressUnavailable: 'Progress unavailable',
+    progressPartialDescription:
+      'Progress is withheld because learning content or history could not be loaded completely.',
+    unitProgressSummary: (completed, total) =>
+      `${completed} / ${total} activities completed`,
+    learningErrorTitle: 'Unable to load learning units',
+    learningErrorDescription:
+      'Published learning content could not be loaded. Try again.',
+    historyErrorTitle: 'Unable to load practice history',
+    historyErrorDescription:
+      'Your practice history could not be loaded completely. Progress is withheld until retry succeeds.',
+    statisticsErrorTitle: 'Activity statistics unavailable',
+    statisticsErrorDescription:
+      'Persisted statistics could not be loaded. Learning content and history remain available.',
     bannerRegionLabel: 'Featured learning banners',
     bannerPrevAction: 'Previous banner',
     bannerNextAction: 'Next banner',
@@ -109,7 +145,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         badgeLabel: 'Featured',
         title: 'Practice speaking Beyond the Menu',
         description:
-          'Open any published unit and move through conversation, AI activity, and vocab focus at your own pace.',
+          'Open any published unit and move through Meet the Guest, Catch the Point, and Language Boost at your own pace.',
         action: {
           kind: 'route',
           label: 'Open learning catalog',
@@ -130,7 +166,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         id: 'banner-vocab',
         tone: 'vocab-focus',
         badgeLabel: 'Vocabulary',
-        title: 'Vocab focus with reference pronunciation',
+        title: 'Language Boost with reference pronunciation',
         description:
           'Listen to the reference text, repeat it, and retry until your pronunciation matches.',
         image: { ...BANNER_MEDIA.vocab, alt: '' },
@@ -138,7 +174,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     ],
     emptyRecentTitle: 'No attempts recorded yet',
     emptyRecentDescription:
-      'Open a published unit to run a conversation, five-question activity, or vocab focus session.',
+      'Open a published unit to start Meet the Guest, Catch the Point, or Language Boost.',
     emptyTitle: 'No practice activity yet',
     emptyDescription:
       'Your learning summary and recent attempts will appear here once units are published and you complete a practice session.',
@@ -171,9 +207,31 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     recentTitle: 'Percobaan latihan terbaru',
     recentDescription:
       'Percobaan terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
+    recentLimitedNotice: (shown, total) =>
+      `Menampilkan ${shown} percobaan terbaru dari ${total} percobaan. Buka riwayat lengkap untuk melihat semua sesi.`,
     viewHistoryAction: 'Lihat seluruh riwayat',
     viewDetailAction: 'Lihat hasil',
     scoreLabel: 'Skor',
+    progressTitle: 'Progres pembelajaran',
+    progressDescription:
+      'Aktivitas tersedia yang telah selesai dibandingkan seluruh aktivitas terbit. Penyelesaian interaksi dihitung sebelum penilaian.',
+    progressSummary: (completed, total) =>
+      `${completed} dari ${total} aktivitas tersedia selesai`,
+    progressNoActivities: 'Belum ada aktivitas tersedia',
+    progressUnavailable: 'Progres tidak tersedia',
+    progressPartialDescription:
+      'Progres tidak ditampilkan karena konten pembelajaran atau riwayat belum termuat lengkap.',
+    unitProgressSummary: (completed, total) =>
+      `${completed} / ${total} aktivitas selesai`,
+    learningErrorTitle: 'Gagal memuat unit pembelajaran',
+    learningErrorDescription:
+      'Konten pembelajaran terbit tidak dapat dimuat. Coba lagi.',
+    historyErrorTitle: 'Gagal memuat riwayat latihan',
+    historyErrorDescription:
+      'Riwayat latihan Anda tidak termuat lengkap. Progres tidak ditampilkan sampai percobaan ulang berhasil.',
+    statisticsErrorTitle: 'Statistik aktivitas tidak tersedia',
+    statisticsErrorDescription:
+      'Statistik tersimpan tidak dapat dimuat. Konten pembelajaran dan riwayat tetap tersedia.',
     bannerRegionLabel: 'Banner sorotan pembelajaran',
     bannerPrevAction: 'Banner sebelumnya',
     bannerNextAction: 'Banner berikutnya',
@@ -186,7 +244,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         badgeLabel: 'Sorotan',
         title: 'Latihan berbicara Beyond the Menu',
         description:
-          'Buka unit terbit mana pun dan jalani percakapan, aktivitas AI, serta vocab focus sesuai ritme Anda.',
+          'Buka unit terbit mana pun dan jalani Meet the Guest, Catch the Point, serta Language Boost sesuai ritme Anda.',
         action: {
           kind: 'route',
           label: 'Buka katalog pembelajaran',
@@ -207,7 +265,7 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
         id: 'banner-vocab',
         tone: 'vocab-focus',
         badgeLabel: 'Kosakata',
-        title: 'Vocab focus dengan pelafalan acuan',
+        title: 'Language Boost dengan pelafalan acuan',
         description:
           'Dengarkan teks acuan, ulangi, dan coba lagi sampai pelafalan Anda sesuai.',
         image: { ...BANNER_MEDIA.vocab, alt: '' },

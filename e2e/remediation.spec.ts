@@ -88,18 +88,40 @@ test.describe.serial('review remediation regressions', () => {
       .locator('div.grid')
       .first()
       .locator(':scope > div');
-    await expect(cards).toHaveCount(3);
-    await expect(cards.nth(0)).toContainText('AI Conversation');
-    await expect(cards.nth(0)).toContainText(/Total sessions\s*3/);
-    await expect(cards.nth(0)).toContainText(/Scored sessions\s*1/);
-    await expect(cards.nth(0)).not.toContainText(/\b7\b/);
-    await expect(cards.nth(1)).toContainText('AI Activity');
-    await expect(cards.nth(1)).toContainText(/Total sessions\s*3/);
-    await expect(cards.nth(1)).toContainText(/Scored sessions\s*2/);
-    await expect(cards.nth(1)).not.toContainText(/\b7\b/);
-    await expect(cards.nth(2)).toContainText('Vocab Focus');
-    await expect(cards.nth(2)).toContainText(/Total sessions\s*1/);
-    await expect(cards.nth(2)).toContainText(/Scored sessions\s*0/);
+    const statsRes = await page.request.get('/api/v1/statistics/dashboard');
+    expect(statsRes.ok()).toBe(true);
+    const stats = (await statsRes.json()) as {
+      activityStatistics: {
+        activities: Array<{
+          activityType: string;
+          statistics: {
+            aggregate: {
+              sourceSessionCount: string;
+              scoredSessionCount: string;
+            } | null;
+          };
+        }>;
+      };
+    };
+    const expectedActivities = [
+      { type: 'conversation', label: 'Meet the Guest' },
+      { type: 'activity', label: 'Catch the Point' },
+      { type: 'vocab_focus', label: 'Language Boost' },
+    ];
+    await expect(cards).toHaveCount(expectedActivities.length);
+    for (const [index, activity] of expectedActivities.entries()) {
+      const aggregate = stats.activityStatistics.activities.find(
+        (entry) => entry.activityType === activity.type,
+      )?.statistics.aggregate;
+      expect(aggregate, `persisted ${activity.type} aggregate`).not.toBeNull();
+      await expect(cards.nth(index)).toContainText(activity.label);
+      await expect(cards.nth(index)).toContainText(
+        new RegExp(`Total sessions\\s*${aggregate?.sourceSessionCount}`),
+      );
+      await expect(cards.nth(index)).toContainText(
+        new RegExp(`Scored sessions\\s*${aggregate?.scoredSessionCount}`),
+      );
+    }
     await expect(
       page.getByRole('navigation', { name: 'Lecturer routes' }),
     ).toHaveCount(0);

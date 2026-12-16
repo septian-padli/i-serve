@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import {
   and,
@@ -39,9 +38,23 @@ import {
   type VocabAttempt,
   type VocabSession,
 } from '../../contracts/dto';
-import { getSharedSpeechAssessmentAdapter } from '../../infrastructure/ai/speech/mock-azure-speech-adapter';
+import { getSharedSpeechAssessmentAdapter } from '../../infrastructure/ai/runtime';
 import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
 import { getAssetStorage } from '../../infrastructure/storage';
+import {
+  computeAudioSha256Hex,
+  isWavMimeType,
+  parsePcmWavBytes,
+} from '../activity/audio-validation';
+import {
+  expectedVocabAudioSourceDigest,
+  loadSelectableVocabPool,
+} from '../learning-content/vocab-eligibility';
+import { selectVocabReferences } from './vocab-selection';
+import {
+  assertVocabScoringAllowed,
+  decideVocabAssessment,
+} from './vocab-scoring';
 import {
   assertConversationCreationAllowed,
   type DomainFailure,
@@ -84,29 +97,6 @@ function formatDecimalString(value: number): string {
   return Number.isInteger(rounded)
     ? String(rounded)
     : rounded.toFixed(2).replace(/\.?0+$/, '');
-}
-
-function selectVocabReferences<
-  T extends { id: string; referenceKey: string; position: number },
->(candidates: T[], targetCount: number, ordered: boolean): T[] {
-  const byKey = new Map<string, T>();
-  for (const item of candidates) {
-    if (!byKey.has(item.referenceKey)) {
-      byKey.set(item.referenceKey, item);
-    }
-  }
-  const unique = [...byKey.values()];
-  if (ordered) {
-    unique.sort((a, b) => a.position - b.position);
-    return unique.slice(0, targetCount);
-  }
-  for (let i = unique.length - 1; i > 0; i -= 1) {
-    const j = randomInt(0, i + 1);
-    const tmp = unique[i];
-    unique[i] = unique[j];
-    unique[j] = tmp;
-  }
-  return unique.slice(0, targetCount);
 }
 
 export function extractWordsFromMetricsDetails(
@@ -214,6 +204,7 @@ export async function loadVocabSessionDetail(
       rubricVersionId: aiConfigurationVersions.rubricVersionId,
       targetItemCount: vocabSessions.targetItemCount,
       referenceAudioEnabled: vocabConfigurations.referenceAudioEnabled,
+      referenceAudioReplayLimit: vocabConfigurations.referenceAudioReplayLimit,
       assessmentStatus: assessmentResults.status,
       feedbackStatus: assessmentResults.feedbackStatus,
       finalScore: assessmentResults.finalScore,
@@ -277,7 +268,7 @@ export async function loadVocabSessionDetail(
       failure: {
         status: 409,
         code: 'INVALID_TRANSITION',
-        detail: 'Session is not a Vocab Focus session',
+        detail: 'Session is not a Language Boost session',
       },
     };
   }
@@ -287,11 +278,14 @@ export async function loadVocabSessionDetail(
       itemId: vocabSessionItems.id,
       position: vocabSessionItems.position,
       status: vocabSessionItems.status,
+      audioPlayedCount: vocabSessionItems.audioPlayedCount,
       referenceText: vocabReferences.referenceText,
       textKind: vocabReferences.textKind,
       audioAssetId: vocabReferences.audioAssetId,
+      assetKind: learningAssets.kind,
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
+      assetSourceDigest: learningAssets.sourceDigest,
     })
     .from(vocabSessionItems)
     .innerJoin(
@@ -338,14 +332,65 @@ export async function loadVocabSessionDetail(
     audioAvailable:
       allowAudio &&
       slot.audioAssetId !== null &&
+      slot.assetKind === 'vocab_example_audio' &&
       slot.assetState === 'ready' &&
-      slot.assetReviewedAt !== null,
+      slot.assetReviewedAt !== null &&
+      slot.assetSourceDigest ===
+        expectedVocabAudioSourceDigest(slot.referenceText),
+    playedCount: slot.audioPlayedCount,
   }));
 
   const currentSlot = items.find(
     (item) => item.status === 'pending' || item.status === 'in_progress',
   );
 
+  const attemptRows = await db
+    .select({
+      attempt: vocabItemAttempts,
+      position: vocabSessionItems.position,
+    })
+    .from(vocabItemAttempts)
+    .innerJoin(
+      vocabSessionItems,
+      eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+    )
+    .where(eq(vocabSessionItems.sessionId, row.id))
+    .orderBy(
+      asc(vocabSessionItems.position),
+      asc(vocabItemAttempts.submissionNo),
+    );
+  const speechRows = await db
+    .select({ speech: speechAssessments })
+    .from(speechAssessments)
+    .innerJoin(
+      vocabItemAttempts,
+      eq(vocabItemAttempts.id, speechAssessments.vocabAttemptId),
+    )
+    .innerJoin(
+      vocabSessionItems,
+      eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+    )
+    .where(eq(vocabSessionItems.sessionId, row.id));
+  const speechByAttempt = new Map<
+    string,
+    typeof speechAssessments.$inferSelect
+  >();
+  for (const r of speechRows) {
+    if (
+      r.speech.vocabAttemptId &&
+      !speechByAttempt.has(r.speech.vocabAttemptId)
+    ) {
+      speechByAttempt.set(r.speech.vocabAttemptId, r.speech);
+    }
+  }
+  const attempts = attemptRows.map(({ attempt, position }) =>
+    toVocabAttemptDto(
+      attempt,
+      speechByAttempt.get(attempt.id) ?? null,
+      position,
+      row.stateRevision,
+    ),
+  );
   const status = buildSessionStatus({
     slug: row.slug,
     activityType: row.activityType,
@@ -384,7 +429,9 @@ export async function loadVocabSessionDetail(
       targetItemCount: row.targetItemCount,
       items,
       currentPosition: currentSlot ? currentSlot.position : null,
+      audioReplayLimit: row.referenceAudioReplayLimit,
     },
+    attempts,
   });
 
   return {
@@ -424,7 +471,7 @@ export async function createVocabSession(
       failure: {
         status: 422,
         code: 'VALIDATION_FAILED',
-        detail: 'Invalid Vocab Focus session creation request',
+        detail: 'Invalid Language Boost session creation request',
       },
     };
   }
@@ -439,6 +486,9 @@ export async function createVocabSession(
       | { kind: 'created' | 'replay'; sessionSlug: string }
       | { kind: 'failure'; failure: DomainFailure }
     > => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${params.studentId}), hashtext(${`vocab-create:${creationKey}`}))`,
+      );
       const [existing] = await tx
         .select({
           slug: practiceSessions.slug,
@@ -598,7 +648,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'CONTENT_NOT_AVAILABLE',
-            detail: 'Vocab Focus is not published or enabled',
+            detail: 'Language Boost is not published or enabled',
           },
         };
       }
@@ -612,7 +662,9 @@ export async function createVocabSession(
           itemCount: vocabConfigurations.itemCount,
           minimumScore: vocabConfigurations.minimumScore,
           maxAcademicAttempts: vocabConfigurations.maxAcademicAttempts,
-          selectionPolicy: vocabConfigurations.selectionPolicy,
+          referenceAudioEnabled: vocabConfigurations.referenceAudioEnabled,
+          referenceAudioReplayLimit:
+            vocabConfigurations.referenceAudioReplayLimit,
         })
         .from(activityConfigurationVersions)
         .innerJoin(
@@ -640,7 +692,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'Vocab Focus configuration is not sealed with AI bundle',
+            detail: 'Language Boost configuration is not sealed with AI bundle',
           },
         };
       }
@@ -702,69 +754,68 @@ export async function createVocabSession(
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
+      // A09 scoring policy is a separate approval from privacy and rubric
+      // approval. Real-participant sessions fail closed before any provider
+      // call or attempt is created while the policy is unavailable.
+      const scoringGate = assertVocabScoringAllowed({
+        synthetic: policyCheck.synthetic,
+      });
+      if (!scoringGate.ok) {
+        return { kind: 'failure', failure: scoringGate.failure };
+      }
 
-      const eligibleRefs = await tx
-        .select({
-          id: vocabReferences.id,
-          referenceKey: vocabReferences.referenceKey,
-          position: vocabReferences.position,
-        })
-        .from(vocabReferences)
-        .where(
-          and(
-            eq(vocabReferences.configurationVersionId, configVersion.id),
-            eq(vocabReferences.eligible, true),
-          ),
-        );
-
-      if (configVersion.itemCount === null && !policyCheck.synthetic) {
+      if (configVersion.itemCount === null) {
+        return {
+          kind: 'failure',
+          failure: {
+            status: 409,
+            code: policyCheck.synthetic
+              ? 'READINESS_FAILED'
+              : 'ACADEMIC_POLICY_REQUIRED',
+            detail: policyCheck.synthetic
+              ? 'Language Boost itemCount must be configured before session start'
+              : 'Approved Language Boost item_count is required before non-synthetic session creation',
+          },
+        };
+      }
+      if (
+        !policyCheck.synthetic &&
+        (configVersion.minimumScore === null ||
+          configVersion.maxAcademicAttempts === null)
+      ) {
         return {
           kind: 'failure',
           failure: {
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Approved Vocab Focus item_count is required before non-synthetic session creation',
+              'Approved Language Boost minimumScore and maxAcademicAttempts are required before non-synthetic session creation',
           },
         };
       }
-
-      if (eligibleRefs.length === 0) {
+      if (configVersion.referenceAudioEnabled !== true) {
         return {
           kind: 'failure',
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'Vocab Focus requires at least one eligible reference text',
+            detail:
+              'Language Boost requires reviewed reference audio to be enabled before session start',
           },
         };
       }
-
-      const targetItemCount =
-        configVersion.itemCount ?? Math.min(eligibleRefs.length, 5);
-
-      const orderedSelection =
-        typeof configVersion.selectionPolicy === 'object' &&
-        configVersion.selectionPolicy !== null &&
-        (configVersion.selectionPolicy as { mode?: unknown }).mode ===
-          'ordered';
-
-      const selected = selectVocabReferences(
-        eligibleRefs,
-        targetItemCount,
-        orderedSelection,
-      );
-
-      if (selected.length < targetItemCount) {
-        return {
-          kind: 'failure',
-          failure: {
-            status: 409,
-            code: 'READINESS_FAILED',
-            detail: `Vocab Focus requires at least ${targetItemCount} distinct eligible reference items`,
-          },
-        };
+      const targetItemCount = configVersion.itemCount;
+      const pool = await loadSelectableVocabPool(tx, configVersion.id);
+      const selection = await selectVocabReferences(tx, {
+        studentId: params.studentId,
+        scenarioId: scenario.id,
+        pool,
+        targetCount: targetItemCount,
+      });
+      if (!selection.ok) {
+        return { kind: 'failure', failure: selection.failure };
       }
+      const selected = selection.picked;
 
       const sessionSlug = createSessionSlug();
       const [created] = await tx
@@ -873,7 +924,7 @@ export async function authorizeReferenceAudioPlayback(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Reference audio playback is valid only for Vocab Focus',
+            detail: 'Reference audio playback is valid only for Language Boost',
           },
         };
       }
@@ -906,6 +957,8 @@ export async function authorizeReferenceAudioPlayback(
       const [vocabConfig] = await tx
         .select({
           referenceAudioEnabled: vocabConfigurations.referenceAudioEnabled,
+          referenceAudioReplayLimit:
+            vocabConfigurations.referenceAudioReplayLimit,
         })
         .from(vocabConfigurations)
         .where(
@@ -930,6 +983,8 @@ export async function authorizeReferenceAudioPlayback(
       const [slot] = await tx
         .select({
           itemId: vocabSessionItems.id,
+          audioPlayedCount: vocabSessionItems.audioPlayedCount,
+          referenceText: vocabReferences.referenceText,
           audioAssetId: vocabReferences.audioAssetId,
         })
         .from(vocabSessionItems)
@@ -966,19 +1021,39 @@ export async function authorizeReferenceAudioPlayback(
         !asset ||
         asset.state !== 'ready' ||
         !asset.reviewedAt ||
-        asset.kind !== 'vocab_example_audio'
+        asset.kind !== 'vocab_example_audio' ||
+        asset.sourceDigest !==
+          expectedVocabAudioSourceDigest(slot.referenceText)
       ) {
         return {
           ok: false,
           failure: {
             status: 409,
             code: 'ASSET_NOT_READY',
-            detail: 'Reference audio asset is not ready and reviewed',
+            detail:
+              'Reference audio asset is not ready, reviewed, and source-matching',
+          },
+        };
+      }
+      const replayLimit = vocabConfig.referenceAudioReplayLimit;
+      if (replayLimit !== null && slot.audioPlayedCount >= replayLimit + 1) {
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'RETRY_NOT_ALLOWED',
+            detail: `Reference audio replay limit (${replayLimit}) reached for this item`,
           },
         };
       }
 
       const nextRevision = currentRevision + 1;
+      await tx
+        .update(vocabSessionItems)
+        .set({
+          audioPlayedCount: sql`${vocabSessionItems.audioPlayedCount} + 1`,
+        })
+        .where(eq(vocabSessionItems.id, slot.itemId));
       await tx
         .update(practiceSessions)
         .set({
@@ -1116,8 +1191,30 @@ export async function submitVocabAttempt(
       },
     };
   }
+  if (!isWavMimeType(normalizedMime)) {
+    return {
+      ok: false,
+      failure: {
+        status: 415,
+        code: 'MEDIA_NOT_SUPPORTED',
+        detail: `Unsupported audio media type: ${normalizedMime}; PCM WAV is required`,
+      },
+    };
+  }
 
   const audioBytes = new Uint8Array(await file.arrayBuffer());
+  const parsedWav = parsePcmWavBytes(audioBytes);
+  if (!parsedWav.ok) {
+    return {
+      ok: false,
+      failure: {
+        status: 415,
+        code: 'MEDIA_NOT_SUPPORTED',
+        detail: `Invalid PCM WAV audio: ${parsedWav.reason}`,
+      },
+    };
+  }
+  const audioSha256 = computeAudioSha256Hex(audioBytes);
   const submissionKey = params.idempotencyKey;
   const speechAdapter =
     params.speechAdapter ?? getSharedSpeechAssessmentAdapter();
@@ -1141,9 +1238,11 @@ export async function submitVocabAttempt(
         state_revision: number | string;
         activity_configuration_version_id: string;
         ai_configuration_version_id: string;
+        synthetic: boolean;
       }>(sql`
         SELECT id, activity_type, interaction_status, state_revision,
-               activity_configuration_version_id, ai_configuration_version_id
+               activity_configuration_version_id, ai_configuration_version_id,
+               synthetic
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
            AND student_id = ${params.studentId}
@@ -1167,7 +1266,7 @@ export async function submitVocabAttempt(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Vocab attempt submission is valid only for Vocab Focus',
+            detail: 'Vocab attempt submission is valid only for Language Boost',
           },
         };
       }
@@ -1216,6 +1315,21 @@ export async function submitVocabAttempt(
         .limit(1);
 
       if (existingByKey) {
+        const digestDiffers =
+          existingByKey.audioSha256 !== null
+            ? existingByKey.audioSha256 !== audioSha256
+            : existingByKey.durationMs !== parsedWav.durationMs;
+        if (digestDiffers) {
+          return {
+            ok: false,
+            failure: {
+              status: 409,
+              code: 'IDEMPOTENCY_CONFLICT',
+              detail:
+                'Idempotency-Key was already used with a different audio payload',
+            },
+          };
+        }
         const [existingSpeech] = await tx
           .select()
           .from(speechAssessments)
@@ -1271,6 +1385,15 @@ export async function submitVocabAttempt(
         };
       }
 
+      // Recheck the scoring policy at submission time so a direct API call or
+      // stale session cannot invoke the mock provider for a real participant.
+      const scoringGate = assertVocabScoringAllowed({
+        synthetic: current.synthetic === true,
+      });
+      if (!scoringGate.ok) {
+        return { ok: false, failure: scoringGate.failure };
+      }
+
       const [vocabConfig] = await tx
         .select({
           minimumScore: vocabConfigurations.minimumScore,
@@ -1296,7 +1419,7 @@ export async function submitVocabAttempt(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+              'Language Boost requires configured minimumScore and maxAcademicAttempts before assessment',
           },
         };
       }
@@ -1341,6 +1464,8 @@ export async function submitVocabAttempt(
           submissionNo: nextSubmissionNo,
           status: 'processing',
           submittedAt,
+          durationMs: parsedWav.durationMs,
+          audioSha256,
         })
         .returning();
 
@@ -1355,15 +1480,20 @@ export async function submitVocabAttempt(
           source: { kind: 'vocab_attempt', vocabAttemptId: inserted.id },
           segmentNo: 1,
           startMs: 0,
-          endMs: 0,
-          sampleRateHz: 16000,
-          channels: 1,
+          endMs: parsedWav.durationMs,
+          sampleRateHz: parsedWav.sampleRateHz,
+          channels: parsedWav.channels,
           pcmBytes: audioBytes,
           referenceText: slot.referenceText,
           assessmentMode: 'scripted',
         });
 
         const evidence = speechResult.evidence;
+        const decision = decideVocabAssessment(evidence);
+        const feedbackPrefix =
+          speechResult.providerKind === 'mock'
+            ? 'Synthetic development assessment. '
+            : '';
         const assessedAt = new Date(
           Math.max(Date.now(), inserted.submittedAt.getTime()),
         );
@@ -1428,14 +1558,19 @@ export async function submitVocabAttempt(
             evidence.status === 'technical_failed' ? 'failed' : 'succeeded',
           startedAt: callStartedAt,
           endedAt: assessedAt,
-          usageMetrics: speechResult.usageMetrics,
+          usageMetrics: {
+            ...speechResult.usageMetrics,
+            providerKind: speechResult.providerKind,
+            syntheticSession: scoringGate.provisional,
+            scoringPolicyId: scoringGate.policyId,
+          },
           failureCode:
             evidence.status === 'technical_failed'
               ? (evidence.failureCode ?? 'SPEECH_PROVIDER_ERROR')
               : null,
         });
 
-        if (evidence.status === 'technical_failed') {
+        if (decision.kind === 'technical_failed') {
           const [updatedAttempt] = await tx
             .update(vocabItemAttempts)
             .set({
@@ -1446,23 +1581,13 @@ export async function submitVocabAttempt(
               feedback:
                 'Pronunciation assessment encountered a temporary technical failure. Your practice retry was preserved.',
               assessedAt: null,
-              failureCode: evidence.failureCode ?? 'SPEECH_PROVIDER_ERROR',
+              failureCode: decision.failureCode,
             })
             .where(eq(vocabItemAttempts.id, inserted.id))
             .returning();
           finalRow = updatedAttempt;
         } else {
-          const rawScore =
-            evidence.metrics?.pronunciationScore ??
-            evidence.metrics?.accuracyScore ??
-            null;
-          const numericScore = rawScore !== null ? Number(rawScore) : NaN;
-
-          if (
-            evidence.status === 'insufficient' ||
-            !Number.isFinite(numericScore) ||
-            numericScore < 0
-          ) {
+          if (decision.kind === 'insufficient') {
             const [updatedAttempt] = await tx
               .update(vocabItemAttempts)
               .set({
@@ -1471,26 +1596,31 @@ export async function submitVocabAttempt(
                 itemScore: null,
                 meetsThreshold: null,
                 feedback:
-                  'Audio did not contain enough clear speech to evaluate pronunciation. Please try again.',
+                  decision.failureCode === 'PRONUNCIATION_METRIC_UNAVAILABLE'
+                    ? 'Pronunciation score was not returned by the speech assessment. Please try again.'
+                    : 'Audio did not contain enough clear speech to evaluate pronunciation. Please try again.',
                 assessedAt,
-                failureCode: evidence.failureCode ?? 'INSUFFICIENT_SPEECH',
+                failureCode: decision.failureCode,
               })
               .where(eq(vocabItemAttempts.id, inserted.id))
               .returning();
             finalRow = updatedAttempt;
           } else {
+            const numericScore = decision.score;
             const nextAcademicNo = priorAcademicCount + 1;
             const formattedScore = formatDecimalString(numericScore);
             const meetsThreshold = numericScore >= minimumScore;
-            const feedback = buildRuleBasedVocabFeedback({
-              referenceText: slot.referenceText,
-              itemScore: formattedScore,
-              minimumScore,
-              meetsThreshold,
-              accuracyScore: evidence.metrics?.accuracyScore ?? null,
-              fluencyScore: evidence.metrics?.fluencyScore ?? null,
-              completenessScore: evidence.metrics?.completenessScore ?? null,
-            });
+            const feedback =
+              feedbackPrefix +
+              buildRuleBasedVocabFeedback({
+                referenceText: slot.referenceText,
+                itemScore: formattedScore,
+                minimumScore,
+                meetsThreshold,
+                accuracyScore: evidence.metrics?.accuracyScore ?? null,
+                fluencyScore: evidence.metrics?.fluencyScore ?? null,
+                completenessScore: evidence.metrics?.completenessScore ?? null,
+              });
 
             const [updatedAttempt] = await tx
               .update(vocabItemAttempts)
@@ -1517,26 +1647,13 @@ export async function submitVocabAttempt(
                 })
                 .where(eq(vocabSessionItems.id, slot.itemId));
             } else if (nextAcademicNo >= maxAcademicAttempts) {
-              // Deterministic best academic score across prior + current attempts
-              let bestAttemptId = updatedAttempt.id;
-              let bestScore = numericScore;
-              for (const prev of priorAttempts) {
-                if (
-                  prev.academicAttemptNo !== null &&
-                  prev.itemScore !== null
-                ) {
-                  const prevVal = Number(prev.itemScore);
-                  if (Number.isFinite(prevVal) && prevVal > bestScore) {
-                    bestScore = prevVal;
-                    bestAttemptId = prev.id;
-                  }
-                }
-              }
+              // Exhaustion records the final valid attempt without inventing
+              // an A09 best-attempt selection or marking the item passed.
               await tx
                 .update(vocabSessionItems)
                 .set({
                   status: 'exhausted',
-                  selectedAttemptId: bestAttemptId,
+                  selectedAttemptId: updatedAttempt.id,
                   resolvedAt: assessedAt,
                 })
                 .where(eq(vocabSessionItems.id, slot.itemId));
@@ -1563,6 +1680,10 @@ export async function submitVocabAttempt(
             status: 'failed',
             startedAt: callStartedAt,
             endedAt: failedAt,
+            usageMetrics: {
+              syntheticSession: scoringGate.provisional,
+              scoringPolicyId: scoringGate.policyId,
+            },
             failureCode: 'SPEECH_PROVIDER_UNAVAILABLE',
           })
           .onConflictDoNothing({ target: aiUsageRecords.operationKey });
@@ -1824,7 +1945,7 @@ export async function finishVocabSession(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Session is not a Vocab Focus session',
+            detail: 'Session is not a Language Boost session',
           },
         };
       }
@@ -1907,7 +2028,7 @@ export async function finishVocabSession(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail:
-              'All Vocab Focus items must reach a resolved state before finishing',
+              'All Language Boost items must reach a resolved state before finishing',
           },
         };
       }

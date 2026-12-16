@@ -10,6 +10,7 @@ import {
 } from '../../src/contracts/dto';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
+import { setMailer } from '../../src/infrastructure/email';
 import { createProfile } from '../database/helpers';
 import {
   SUPPLIED_CEFR_CRITERIA,
@@ -142,6 +143,10 @@ beforeAll(async () => {
   ticketService =
     await import('../../src/features/conversation/ticket-service');
 
+  // Sign-up queues a verification mail. The fake keeps the suite offline and
+  // preserves the 200 contract without requiring SMTP configuration in CI.
+  setMailer({ async send() {} });
+
   const suffix = Date.now().toString(36);
   student1Cookie = await signUpStudent(
     `s1.${suffix}@example.test`,
@@ -194,6 +199,7 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
+  setMailer(null);
   await auth.closeAuth();
   await sql.close();
   process.env.DATABASE_URL = originalDevUrl;

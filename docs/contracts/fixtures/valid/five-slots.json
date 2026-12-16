@@ -6,33 +6,48 @@
     "questions": [
       {
         "position": 1,
+        "questionType": "true_false",
+        "answerType": "boolean",
         "questionText": null,
         "playedCount": 0,
-        "accepted": false
+        "accepted": false,
+        "acceptedValue": null
       },
       {
         "position": 2,
+        "questionType": "short_answer",
+        "answerType": "audio",
         "questionText": null,
         "playedCount": 0,
-        "accepted": false
+        "accepted": false,
+        "acceptedValue": null
       },
       {
         "position": 3,
+        "questionType": "sentence_completion",
+        "answerType": "audio",
         "questionText": null,
         "playedCount": 0,
-        "accepted": false
+        "accepted": false,
+        "acceptedValue": null
       },
       {
         "position": 4,
+        "questionType": "case_study",
+        "answerType": "audio",
         "questionText": null,
         "playedCount": 0,
-        "accepted": false
+        "accepted": false,
+        "acceptedValue": null
       },
       {
         "position": 5,
+        "questionType": "case_study",
+        "answerType": "audio",
         "questionText": null,
         "playedCount": 0,
-        "accepted": false
+        "accepted": false,
+        "acceptedValue": null
       }
     ],
     "acceptedCount": 0,

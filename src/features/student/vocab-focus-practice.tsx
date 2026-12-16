@@ -13,13 +13,11 @@ import {
   Mic,
   PhoneOff,
   Play,
-  Radio,
   Square,
   Volume2,
 } from 'lucide-react';
 import type {
   ScenarioPublic,
-  SessionStatus,
   UnitPublic,
   VocabAttempt,
   VocabSession,
@@ -29,10 +27,10 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import {
   ApiProblemError,
   m02Client,
+  makeIdempotencyKey,
 } from '@/features/learning-content/api-client';
 import {
   BrowserAudioRecorder,
-  createSyntheticWavBlob,
   m05Client,
 } from '@/features/vocab-focus/api-client';
 import {
@@ -63,6 +61,33 @@ const TERMINAL_ITEM_STATUSES = new Set([
   'failed',
   'skipped',
 ]);
+const RESUMABLE_INTERACTION_STATUSES = new Set([
+  'created',
+  'active',
+  'interrupted',
+]);
+const STORAGE_KEY_PREFIX = 'iserve.student.vocab.session';
+function sessionStorageKey(unitSlug: string, scenarioSlug: string): string {
+  return `${STORAGE_KEY_PREFIX}:${unitSlug}:${scenarioSlug}`;
+}
+function creationStorageKey(unitSlug: string, scenarioSlug: string): string {
+  return `${STORAGE_KEY_PREFIX}:creating:${unitSlug}:${scenarioSlug}`;
+}
+function readStoredValue(key: string): string | null {
+  try {
+    return globalThis.sessionStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+function writeStoredValue(key: string, value: string | null): void {
+  try {
+    if (value === null) globalThis.sessionStorage?.removeItem(key);
+    else globalThis.sessionStorage?.setItem(key, value);
+  } catch {
+    // Backend recovery remains available when browser storage is unavailable.
+  }
+}
 
 export function VocabFocusPractice({
   unitSlug,
@@ -95,12 +120,12 @@ export function VocabFocusPractice({
   );
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
+  const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
+  const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
   const [phase, setPhase] = React.useState<VocabPhase>('ready');
   const [sessionData, setSessionData] = React.useState<VocabSession | null>(
     null,
   );
-  const [sessionStatus, setSessionStatus] =
-    React.useState<SessionStatus | null>(null);
   const [activePosition, setActivePosition] = React.useState<number>(1);
   const [lastAttemptByPosition, setLastAttemptByPosition] = React.useState<
     Record<number, VocabAttempt>
@@ -111,10 +136,21 @@ export function VocabFocusPractice({
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [micNote, setMicNote] = React.useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [recoveryState, setRecoveryState] = React.useState<
+    'checking' | 'done' | 'error'
+  >('checking');
+  const [recoveryNonce, setRecoveryNonce] = React.useState(0);
 
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const previewUrlRef = React.useRef<string | null>(null);
+  const pendingAnswerRef = React.useRef<{
+    position: number;
+    key: string;
+    blob: Blob;
+  } | null>(null);
   const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRunRef = React.useRef(0);
 
@@ -124,6 +160,18 @@ export function VocabFocusPractice({
       clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+  }, []);
+
+  const releaseRecording = React.useCallback(() => {
+    recorderRef.current?.cleanup();
+    recorderRef.current = null;
+    setIsRecording(false);
+    pendingAnswerRef.current = null;
+    if (previewUrlRef.current !== null) {
+      globalThis.URL?.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl(null);
   }, []);
 
   React.useEffect(() => {
@@ -168,8 +216,123 @@ export function VocabFocusPractice({
     return () => {
       clearPollTimer();
       recorderRef.current?.cleanup();
+      recorderRef.current = null;
+      pendingAnswerRef.current = null;
+      if (previewUrlRef.current !== null) {
+        globalThis.URL?.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
     };
   }, [clearPollTimer]);
+
+  React.useEffect(() => {
+    if (loadState !== 'ready') return;
+    let cancelled = false;
+
+    const applyRestored = (
+      data: VocabSession,
+      etag: string | null,
+    ): boolean => {
+      if (
+        data.activityType !== 'vocab_focus' ||
+        data.summary.unitSlug !== unitSlug ||
+        data.summary.scenarioSlug !== scenarioSlug
+      ) {
+        writeStoredValue(storageKey, null);
+        return false;
+      }
+      const status = data.summary.status.interactionStatus;
+      etagRef.current = etag;
+      setSessionData(data);
+      if (RESUMABLE_INTERACTION_STATUSES.has(status)) {
+        setActivePosition(data.progress.currentPosition ?? 1);
+        const latest = new Map<number, VocabAttempt>();
+        for (const attempt of data.attempts) {
+          const previous = latest.get(attempt.position);
+          if (!previous || attempt.submissionNo > previous.submissionNo) {
+            latest.set(attempt.position, attempt);
+          }
+        }
+        setLastAttemptByPosition(Object.fromEntries(latest));
+        writeStoredValue(storageKey, data.summary.status.sessionSlug);
+        setPhase('active');
+      } else if (status === 'finished') {
+        writeStoredValue(storageKey, null);
+        setPhase('completed');
+      } else {
+        writeStoredValue(storageKey, null);
+        setPhase('cancelled');
+      }
+      return true;
+    };
+
+    const recover = async () => {
+      setRecoveryState('checking');
+      const storedSlug = readStoredValue(storageKey);
+      if (storedSlug) {
+        try {
+          const { data, etag } = await m05Client.getVocabSession(storedSlug);
+          if (cancelled) return;
+          if (applyRestored(data, etag)) {
+            setRecoveryState('done');
+            return;
+          }
+        } catch (err) {
+          if (cancelled) return;
+          if (
+            err instanceof ApiProblemError &&
+            (err.status === 400 ||
+              err.status === 404 ||
+              err.status === 410 ||
+              err.status === 403)
+          ) {
+            writeStoredValue(storageKey, null);
+          } else {
+            setRecoveryState('error');
+            setActionError(copy.activity.recoveryErrorBody);
+            return;
+          }
+        }
+      }
+
+      try {
+        const history = await m05Client.listOwnHistory({
+          unitSlug,
+          scenarioSlug,
+          activityType: 'vocab_focus',
+          limit: 20,
+        });
+        if (cancelled) return;
+        const candidate = history.items.find(
+          (item) =>
+            item.unitSlug === unitSlug &&
+            item.scenarioSlug === scenarioSlug &&
+            RESUMABLE_INTERACTION_STATUSES.has(item.status.interactionStatus),
+        );
+        if (candidate) {
+          const { data, etag } = await m05Client.getVocabSession(
+            candidate.status.sessionSlug,
+          );
+          if (cancelled) return;
+          if (applyRestored(data, etag)) {
+            setRecoveryState('done');
+            return;
+          }
+        }
+        if (!cancelled) setRecoveryState('done');
+      } catch {
+        if (!cancelled) {
+          setRecoveryState('error');
+          setActionError(copy.activity.recoveryErrorBody);
+        }
+      }
+    };
+
+    void recover();
+    return () => {
+      cancelled = true;
+    };
+  }, [copy, loadState, recoveryNonce, scenarioSlug, storageKey, unitSlug]);
 
   if (loadState === 'loading') {
     return (
@@ -253,10 +416,23 @@ export function VocabFocusPractice({
     TERMINAL_ITEM_STATUSES.has(item.status),
   ).length;
   const allResolved = items.length > 0 && resolvedCount === items.length;
+  const sessionAttempt = currentItem
+    ? (sessionData?.attempts.reduce<VocabAttempt | null>((latest, attempt) => {
+        if (attempt.position !== currentItem.position) return latest;
+        return !latest || attempt.submissionNo > latest.submissionNo
+          ? attempt
+          : latest;
+      }, null) ?? null)
+    : null;
   const currentAttempt = currentItem
-    ? (lastAttemptByPosition[currentItem.position] ?? null)
+    ? (lastAttemptByPosition[currentItem.position] ?? sessionAttempt)
     : null;
   const sessionSlug = sessionData?.summary.status.sessionSlug ?? null;
+  const replayLimit = sessionData?.progress.audioReplayLimit ?? null;
+  const playbackExhausted =
+    currentItem !== null &&
+    replayLimit !== null &&
+    currentItem.playedCount >= replayLimit + 1;
 
   const voiceState: PracticeVoiceState = (() => {
     switch (phase) {
@@ -306,27 +482,50 @@ export function VocabFocusPractice({
     const { data, etag } = await m05Client.getVocabSession(slug);
     if (etag) etagRef.current = etag;
     setSessionData(data);
-    setSessionStatus(data.summary.status);
+    const latest = new Map<number, VocabAttempt>();
+    for (const attempt of data.attempts) {
+      const previous = latest.get(attempt.position);
+      if (!previous || attempt.submissionNo > previous.submissionNo) {
+        latest.set(attempt.position, attempt);
+      }
+    }
+    setLastAttemptByPosition(Object.fromEntries(latest));
   };
 
   const handleStart = async () => {
+    if (recoveryState !== 'done') return;
     clearPollTimer();
     setActionError(null);
     setMicNote(null);
     setAudioUrl(null);
     setLastAttemptByPosition({});
+    releaseRecording();
     setIsBusy(true);
+    const creationKey =
+      readStoredValue(pendingCreationKey) ?? makeIdempotencyKey('voc-create');
+    writeStoredValue(pendingCreationKey, creationKey);
     try {
-      const { data, etag } = await m05Client.createVocabSession({
-        unitSlug,
-        scenarioSlug,
-      });
+      const { data, etag } = await m05Client.createVocabSession(
+        {
+          unitSlug,
+          scenarioSlug,
+        },
+        creationKey,
+      );
       etagRef.current = etag;
       setSessionData(data);
-      setSessionStatus(data.summary.status);
       setActivePosition(data.progress.currentPosition ?? 1);
+      writeStoredValue(storageKey, data.summary.status.sessionSlug);
+      writeStoredValue(pendingCreationKey, null);
       setPhase('active');
     } catch (err) {
+      if (
+        err instanceof ApiProblemError &&
+        err.status >= 400 &&
+        err.status < 500
+      ) {
+        writeStoredValue(pendingCreationKey, null);
+      }
       setActionError(
         err instanceof Error ? err.message : copy.practice.stateErrorTitle,
       );
@@ -355,16 +554,30 @@ export function VocabFocusPractice({
         });
       }
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
-      );
+      if (err instanceof ApiProblemError && err.code === 'RETRY_NOT_ALLOWED') {
+        await refreshSession(sessionSlug).catch(() => {});
+        setActionError(copy.vocab.audioLimitReached);
+      } else {
+        setActionError(
+          err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+        );
+      }
     } finally {
       setIsBusy(false);
     }
   };
 
-  const submitBlobForCurrentItem = async (blob: Blob) => {
-    if (!sessionSlug || !etagRef.current || !currentItem) return;
+  const submitRecordedAnswer = async () => {
+    const pending = pendingAnswerRef.current;
+    if (
+      !sessionSlug ||
+      !etagRef.current ||
+      !currentItem ||
+      !pending ||
+      pending.position !== currentItem.position
+    ) {
+      return;
+    }
     setActionError(null);
     setIsBusy(true);
     try {
@@ -372,54 +585,111 @@ export function VocabFocusPractice({
         sessionSlug,
         currentItem.position,
         etagRef.current,
-        blob,
+        pending.blob,
+        pending.key,
       );
       if (etag) etagRef.current = etag;
       setLastAttemptByPosition((prev) => ({
         ...prev,
         [currentItem.position]: data,
       }));
+      releaseRecording();
       await refreshSession(sessionSlug);
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
-      );
+      if (
+        err instanceof ApiProblemError &&
+        err.code === 'IDEMPOTENCY_CONFLICT'
+      ) {
+        pendingAnswerRef.current = {
+          ...pending,
+          key: makeIdempotencyKey('vat'),
+        };
+        await refreshSession(sessionSlug).catch(() => {});
+        setActionError(
+          locale === 'id'
+            ? 'Permintaan sebelumnya berbeda. Rekaman tetap tersedia; kirim ulang sebagai percobaan baru.'
+            : 'The previous request differed. Your recording is still available; submit it again as a new attempt.',
+        );
+      } else if (err instanceof ApiProblemError && err.status === 412) {
+        await refreshSession(sessionSlug).catch(() => {});
+        setActionError(copy.activity.staleSessionBody);
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'RETRY_NOT_ALLOWED'
+      ) {
+        await refreshSession(sessionSlug).catch(() => {});
+        setActionError(err.message || copy.activity.retryNotAllowedBody);
+      } else {
+        setActionError(
+          err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+        );
+      }
     } finally {
       setIsBusy(false);
     }
   };
 
   const handleStartRecording = async () => {
+    if (
+      isBusy ||
+      isRecording ||
+      !currentItem ||
+      TERMINAL_ITEM_STATUSES.has(currentItem.status)
+    ) {
+      return;
+    }
     setActionError(null);
     setMicNote(null);
+    releaseRecording();
     const recorder = new BrowserAudioRecorder();
     recorderRef.current = recorder;
     const started = await recorder.start();
     if (!started.ok) {
-      setMicNote(
-        locale === 'id'
-          ? 'Mikrofon tidak tersedia di browser ini; Anda dapat menggunakan tombol bacaan sintetis.'
-          : 'Microphone unavailable in this browser; use the simulated reading button to test upload and scoring.',
-      );
+      recorderRef.current = null;
+      setMicNote(copy.vocab.recordingUnavailable);
       return;
     }
     setIsRecording(true);
   };
 
-  const handleStopAndSubmitRecording = async () => {
-    if (!recorderRef.current) return;
+  const handleStopRecording = async () => {
+    const recorder = recorderRef.current;
+    if (!recorder) return;
     setIsRecording(false);
-    const blob = await recorderRef.current.stop();
-    await submitBlobForCurrentItem(blob);
+    try {
+      const blob = await recorder.stop();
+      if (recorder.lastError || blob.size <= 0) {
+        releaseRecording();
+        setMicNote(
+          recorder.lastError
+            ? copy.vocab.recordingFailed
+            : copy.vocab.recordingEmpty,
+        );
+        return;
+      }
+      if (!currentItem) return;
+      const objectUrl = globalThis.URL?.createObjectURL(blob) ?? null;
+      if (objectUrl === null) {
+        releaseRecording();
+        setMicNote(copy.vocab.recordingFailed);
+        return;
+      }
+      previewUrlRef.current = objectUrl;
+      setPreviewUrl(objectUrl);
+      pendingAnswerRef.current = {
+        position: currentItem.position,
+        key: makeIdempotencyKey('vat'),
+        blob,
+      };
+    } catch {
+      releaseRecording();
+      setMicNote(copy.vocab.recordingFailed);
+    }
   };
 
-  const handleSimulatedReading = async () => {
-    setMicNote(
-      locale === 'id'
-        ? 'Mengirim audio bacaan sintetis untuk verifikasi penilaian pengucapan.'
-        : 'Submitting synthetic reading audio for pronunciation assessment.',
-    );
-    await submitBlobForCurrentItem(createSyntheticWavBlob());
+  const handleRecordAgain = () => {
+    releaseRecording();
+    void handleStartRecording();
   };
 
   const pollAssessmentUntilTerminal = async (
@@ -439,7 +709,6 @@ export function VocabFocusPractice({
         const { data, etag } = await m05Client.getSessionStatus(slug);
         if (pollRunRef.current !== runId) return;
         if (etag) etagRef.current = etag;
-        setSessionStatus(data);
 
         const terminal =
           data.assessmentStatus !== null &&
@@ -471,7 +740,6 @@ export function VocabFocusPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
-      setSessionStatus(data);
 
       const terminal =
         data.assessmentStatus !== null &&
@@ -501,17 +769,16 @@ export function VocabFocusPractice({
       return;
     }
     clearPollTimer();
-    recorderRef.current?.cleanup();
-    setIsRecording(false);
+    releaseRecording();
     setActionError(null);
     setIsBusy(true);
     try {
-      const { data, etag } = await m05Client.cancelSession(
+      const { etag } = await m05Client.cancelSession(
         sessionSlug,
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
-      setSessionStatus(data);
+      writeStoredValue(storageKey, null);
       setPhase('cancelled');
     } catch (err) {
       setActionError(
@@ -524,20 +791,8 @@ export function VocabFocusPractice({
 
   const handleExit = () => {
     clearPollTimer();
-    recorderRef.current?.cleanup();
-    if (
-      phase === 'active' &&
-      sessionSlug &&
-      etagRef.current &&
-      sessionStatus &&
-      !['finished', 'cancelled', 'failed'].includes(
-        sessionStatus.interactionStatus,
-      )
-    ) {
-      void m05Client
-        .cancelSession(sessionSlug, etagRef.current)
-        .catch(() => {});
-    }
+    releaseRecording();
+    // Preserve the authoritative session so the student can resume it.
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
   };
 
@@ -562,14 +817,25 @@ export function VocabFocusPractice({
       controls={
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase === 'ready' ? (
-            <Button
-              type="button"
-              disabled={isBusy}
-              onClick={() => void handleStart()}
-            >
-              <Play className="size-4" aria-hidden="true" />
-              <span>{copy.vocab.startAction}</span>
-            </Button>
+            recoveryState === 'error' ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isBusy}
+                onClick={() => setRecoveryNonce((value) => value + 1)}
+              >
+                <span>{copy.activity.recoveryRetryAction}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={isBusy || recoveryState !== 'done'}
+                onClick={() => void handleStart()}
+              >
+                <Play className="size-4" aria-hidden="true" />
+                <span>{copy.vocab.startAction}</span>
+              </Button>
+            )
           ) : null}
 
           {phase === 'active' ? (
@@ -581,6 +847,7 @@ export function VocabFocusPractice({
                   size="sm"
                   disabled={activePosition <= 1 || isRecording}
                   onClick={() => {
+                    releaseRecording();
                     setAudioUrl(null);
                     setActivePosition((prev) => Math.max(1, prev - 1));
                   }}
@@ -592,8 +859,14 @@ export function VocabFocusPractice({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={activePosition >= items.length || isRecording}
+                  disabled={
+                    activePosition >= items.length ||
+                    isRecording ||
+                    !currentItem ||
+                    !TERMINAL_ITEM_STATUSES.has(currentItem.status)
+                  }
                   onClick={() => {
+                    releaseRecording();
                     setAudioUrl(null);
                     setActivePosition((prev) =>
                       Math.min(items.length, prev + 1),
@@ -675,12 +948,16 @@ export function VocabFocusPractice({
         </Alert>
       ) : null}
 
+      {recoveryState === 'error' ? (
+        <Alert variant="warning" title={copy.activity.recoveryErrorTitle}>
+          <p>{copy.activity.recoveryErrorBody}</p>
+        </Alert>
+      ) : null}
+
       {micNote ? (
         <Alert
-          variant="info"
-          title={
-            locale === 'id' ? 'Mode audio fallback' : 'Audio fallback mode'
-          }
+          variant="warning"
+          title={locale === 'id' ? 'Rekaman mikrofon' : 'Microphone recording'}
         >
           <p>{micNote}</p>
         </Alert>
@@ -711,71 +988,86 @@ export function VocabFocusPractice({
             </span>
           }
           footer={
-            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              {currentItem.audioAvailable ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy || isRecording}
-                  className="w-full sm:w-auto"
-                  onClick={() => void handlePlayReferenceAudio()}
-                >
-                  <Volume2 className="size-4" aria-hidden="true" />
-                  <span>
-                    {locale === 'id'
-                      ? 'Putar audio contoh'
-                      : 'Play example audio'}
-                  </span>
-                </Button>
-              ) : null}
-
-              {isRecording ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={isBusy}
-                  className="w-full sm:w-auto"
-                  onClick={() => void handleStopAndSubmitRecording()}
-                >
-                  <Square className="size-4" aria-hidden="true" />
-                  <span>
-                    {locale === 'id'
-                      ? 'Hentikan & nilai bacaan'
-                      : 'Stop & assess reading'}
-                  </span>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  disabled={
-                    isBusy || TERMINAL_ITEM_STATUSES.has(currentItem.status)
-                  }
-                  className="w-full sm:w-auto"
-                  onClick={() => void handleStartRecording()}
-                >
-                  <Mic className="size-4" aria-hidden="true" />
-                  <span>
-                    {locale === 'id' ? 'Rekam bacaan' : 'Record reading'}
-                  </span>
-                </Button>
-              )}
-
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={
-                  isBusy ||
-                  isRecording ||
-                  TERMINAL_ITEM_STATUSES.has(currentItem.status)
-                }
-                className="w-full sm:w-auto"
-                onClick={() => void handleSimulatedReading()}
-              >
-                <Radio className="size-4" aria-hidden="true" />
-                <span>
-                  {locale === 'id' ? 'Simulasikan bacaan' : 'Simulate reading'}
+            <div className="flex w-full flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {currentItem.audioAvailable ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBusy || isRecording || playbackExhausted}
+                    className="w-full sm:w-auto"
+                    onClick={() => void handlePlayReferenceAudio()}
+                  >
+                    <Volume2 className="size-4" aria-hidden="true" />
+                    <span>{copy.vocab.audioPlayAction}</span>
+                  </Button>
+                ) : null}
+                <span className="text-xs text-muted-foreground">
+                  {copy.vocab.audioPlayedCount(currentItem.playedCount)}
+                  {replayLimit !== null ? ` / ${replayLimit + 1}` : ''}
                 </span>
-              </Button>
+                {playbackExhausted ? (
+                  <span className="text-xs font-medium text-warning">
+                    {copy.vocab.audioLimitReached}
+                  </span>
+                ) : null}
+
+                {isRecording ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isBusy}
+                    className="w-full sm:w-auto"
+                    onClick={() => void handleStopRecording()}
+                  >
+                    <Square className="size-4" aria-hidden="true" />
+                    <span>{copy.vocab.stopRecordingAction}</span>
+                  </Button>
+                ) : previewUrl ? (
+                  <>
+                    <Button
+                      type="button"
+                      disabled={isBusy}
+                      className="w-full sm:w-auto"
+                      onClick={() => void submitRecordedAnswer()}
+                    >
+                      <CheckCircle2 className="size-4" aria-hidden="true" />
+                      <span>{copy.vocab.submitRecordingAction}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isBusy}
+                      className="w-full sm:w-auto"
+                      onClick={handleRecordAgain}
+                    >
+                      <Mic className="size-4" aria-hidden="true" />
+                      <span>{copy.vocab.recordAgainAction}</span>
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={
+                      isBusy || TERMINAL_ITEM_STATUSES.has(currentItem.status)
+                    }
+                    className="w-full sm:w-auto"
+                    onClick={() => void handleStartRecording()}
+                  >
+                    <Mic className="size-4" aria-hidden="true" />
+                    <span>{copy.vocab.recordAction}</span>
+                  </Button>
+                )}
+              </div>
+
+              {previewUrl ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {copy.vocab.previewLabel}
+                  </p>
+                  <audio controls src={previewUrl} className="w-full" />
+                </div>
+              ) : null}
             </div>
           }
         >
@@ -800,21 +1092,19 @@ export function VocabFocusPractice({
               ) : null}
             </div>
 
-            {currentAttempt ? (
-              <Alert
-                variant={
-                  currentAttempt.status === 'assessed' &&
-                  currentAttempt.meetsThreshold
-                    ? 'success'
-                    : 'warning'
-                }
-                title={
-                  currentAttempt.status === 'assessed' &&
-                  currentAttempt.meetsThreshold
-                    ? copy.vocab.passMarkerTitle
-                    : copy.vocab.retryPromptTitle
-                }
-              >
+            {currentAttempt?.status === 'technical_failed' ? (
+              <Alert variant="warning" title={copy.vocab.technicalFailureTitle}>
+                <p>
+                  {currentAttempt.feedback ?? copy.vocab.technicalFailureBody}
+                </p>
+              </Alert>
+            ) : currentAttempt?.status === 'insufficient' ? (
+              <Alert variant="warning" title={copy.vocab.insufficientTitle}>
+                <p>{currentAttempt.feedback ?? copy.vocab.insufficientBody}</p>
+              </Alert>
+            ) : currentAttempt?.status === 'assessed' &&
+              currentAttempt.meetsThreshold ? (
+              <Alert variant="success" title={copy.vocab.passMarkerTitle}>
                 <div className="space-y-1 text-sm">
                   {currentAttempt.itemScore !== null ? (
                     <p className="font-medium tabular-nums">
@@ -822,14 +1112,37 @@ export function VocabFocusPractice({
                       {currentAttempt.itemScore}
                     </p>
                   ) : null}
-                  <p>
-                    {currentAttempt.feedback ??
-                      (currentAttempt.meetsThreshold
-                        ? copy.vocab.passMarkerBody
-                        : copy.vocab.retryPromptBody)}
-                  </p>
+                  <p>{currentAttempt.feedback ?? copy.vocab.passMarkerBody}</p>
                 </div>
               </Alert>
+            ) : currentAttempt?.status === 'assessed' ? (
+              currentItem.status === 'exhausted' ? (
+                <Alert variant="warning" title={copy.vocab.exhaustedTitle}>
+                  <div className="space-y-1 text-sm">
+                    {currentAttempt.itemScore !== null ? (
+                      <p className="font-medium tabular-nums">
+                        {locale === 'id' ? 'Skor pengucapan' : 'Score'}:{' '}
+                        {currentAttempt.itemScore}
+                      </p>
+                    ) : null}
+                    <p>{currentAttempt.feedback ?? copy.vocab.exhaustedBody}</p>
+                  </div>
+                </Alert>
+              ) : (
+                <Alert variant="warning" title={copy.vocab.retryAvailableTitle}>
+                  <div className="space-y-1 text-sm">
+                    {currentAttempt.itemScore !== null ? (
+                      <p className="font-medium tabular-nums">
+                        {locale === 'id' ? 'Skor pengucapan' : 'Score'}:{' '}
+                        {currentAttempt.itemScore}
+                      </p>
+                    ) : null}
+                    <p>
+                      {currentAttempt.feedback ?? copy.vocab.retryAvailableBody}
+                    </p>
+                  </div>
+                </Alert>
+              )
             ) : currentItem.status === 'in_progress' ? (
               <Alert variant="warning" title={copy.vocab.retryPromptTitle}>
                 <p>{copy.vocab.retryPromptBody}</p>
@@ -837,6 +1150,10 @@ export function VocabFocusPractice({
             ) : currentItem.status === 'passed' ? (
               <Alert variant="success" title={copy.vocab.passMarkerTitle}>
                 <p>{copy.vocab.passMarkerBody}</p>
+              </Alert>
+            ) : currentItem.status === 'exhausted' ? (
+              <Alert variant="warning" title={copy.vocab.exhaustedTitle}>
+                <p>{copy.vocab.exhaustedBody}</p>
               </Alert>
             ) : null}
           </div>

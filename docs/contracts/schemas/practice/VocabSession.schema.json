@@ -16,12 +16,19 @@
     },
     "progress": {
       "$ref": "urn:iserve:contract:1:VocabProgress"
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:VocabAttempt"
+      }
     }
   },
   "required": [
     "activityType",
     "summary",
     "versions",
-    "progress"
+    "progress",
+    "attempts"
   ]
 }

@@ -1,5 +1,10 @@
 export type TtsAudioKind = 'activity_question_audio' | 'vocab_example_audio';
 
+export const DEFAULT_GEMINI_TTS_VOICE = 'Kore';
+export const DEFAULT_GEMINI_TTS_TIMEOUT_MS = 15_000;
+export const DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE = 3;
+export const DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS = 1_500;
+
 export interface TtsSynthesisInput {
   text: string;
   kind: TtsAudioKind;
@@ -16,8 +21,52 @@ export interface TtsSynthesisResult {
 
 /**
  * Port for generating reference TTS audio for Activity questions and Vocab
- * items. Live Gemini TTS (`O-11`) plugs into this interface.
+ * items. Live Gemini TTS plugs into this interface.
  */
 export interface TtsGeneratorPort {
   synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult>;
+}
+
+/**
+ * Normalized provider failure classes. Callers map these onto domain failures;
+ * provider HTTP protocol details never leave the adapter.
+ */
+export type TtsProviderFailureKind =
+  | 'quota_unavailable'
+  | 'rate_limited'
+  | 'unauthorized'
+  | 'invalid_request'
+  | 'timeout'
+  | 'provider_unavailable'
+  | 'malformed_response'
+  | 'unsupported_audio'
+  | 'input_too_large';
+
+export class TtsProviderError extends Error {
+  readonly kind: TtsProviderFailureKind;
+  readonly providerStatus?: number;
+  readonly retryAfterSeconds?: number;
+
+  constructor(
+    kind: TtsProviderFailureKind,
+    message: string,
+    options: { providerStatus?: number; retryAfterSeconds?: number } = {},
+  ) {
+    super(message);
+    this.name = 'TtsProviderError';
+    this.kind = kind;
+    this.providerStatus = options.providerStatus;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
+}
+
+/**
+ * Raised when the configured provider cannot be constructed. Distinct from a
+ * provider request failure so a deployment reports configuration errors.
+ */
+export class TtsConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TtsConfigurationError';
+  }
 }

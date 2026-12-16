@@ -3,16 +3,24 @@
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
-import { Check, Plus, Save, Trash2, Volume2 } from 'lucide-react';
-import type {
-  ActivityConfig,
-  Asset,
-  ConfigManagement,
-  Question,
+import { Check, Plus, Save, Trash2, Volume2, RotateCcw } from 'lucide-react';
+import {
+  QUESTION_CATEGORY_QUORUM,
+  type ActivityConfig,
+  type Asset,
+  type ConfigManagement,
+  type Question,
+  type QuestionAudioBatchResult,
+  type QuestionAudioSummary,
+  type QuestionBatchWrite,
 } from '@/contracts/dto';
-import { m02Client } from '@/features/learning-content/api-client';
+import {
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
 import {
+  ConfirmDialog,
   EmptyState,
   MetricGrid,
   SectionCard,
@@ -22,8 +30,38 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getLecturerCopy } from './copy';
+import {
+  activitySettingsFromConfig,
+  isActivitySettingsDirty,
+  validateActivitySettings,
+  type ActivitySettingsErrors,
+  type ActivitySettingsForm,
+  type QuestionTextSetting,
+} from './activity-settings';
+import {
+  QUESTION_CATEGORIES,
+  applyQuestionBatchResult,
+  categoryMaxPoints,
+  computeDirtyQuestionKeys,
+  computeEligibleCategoryCounts,
+  resolveActivityPublishState,
+  toQuestionBatchItem,
+  validateNewQuestionDraft,
+  type ActivityReadinessView,
+  type QuestionCategory,
+} from './question-bank-state';
+
+const UNCLASSIFIED_CATEGORY = 'unclassified';
 
 const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   replayLimit: null,
@@ -32,77 +70,230 @@ const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   maxAnswerSubmissions: null,
 };
 
+async function loadQuestionAssets(questions: Question[]): Promise<{
+  assets: Record<string, Asset>;
+  urls: Record<string, string>;
+}> {
+  const assetIds = [
+    ...new Set(
+      questions
+        .map((question) => question.audioAssetId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const entries = await Promise.all(
+    assetIds.map(async (id) => {
+      try {
+        const res = await m02Client.getAsset(id);
+        let url: string | null = null;
+        if (res.data.state === 'ready') {
+          try {
+            url = (await m02Client.accessAsset(id)).url;
+          } catch {
+            url = null;
+          }
+        }
+        return { id, asset: res.data, url };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const assets: Record<string, Asset> = {};
+  const urls: Record<string, string> = {};
+  for (const entry of entries) {
+    if (!entry) continue;
+    assets[entry.id] = entry.asset;
+    if (entry.url) urls[entry.id] = entry.url;
+  }
+  return { assets, urls };
+}
+
 export function ScenarioActivityTab({
   unitSlug,
   scenarioSlug,
   configManagement,
   configEtag,
   initialQuestions,
+  activityReadiness,
   locale,
   onRefresh,
   onSuccess,
   onError,
+  onDirtyChange,
 }: {
   unitSlug: string;
   scenarioSlug: string;
   configManagement: ConfigManagement | null;
   configEtag: string | null;
   initialQuestions: Question[];
+  activityReadiness: ActivityReadinessView;
   locale: UiLocale;
   onRefresh: () => Promise<void>;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const copy = getLecturerCopy(locale);
-
-  const [questions, setQuestions] =
-    React.useState<Question[]>(initialQuestions);
-  const [assetMap, setAssetMap] = React.useState<Record<string, Asset>>({});
-  const [newText, setNewText] = React.useState('');
-  const [newReferenceAnswer, setNewReferenceAnswer] = React.useState('');
-  const [newExpectedPoints, setNewExpectedPoints] = React.useState('');
-  const [newEligible, setNewEligible] = React.useState(true);
-  const [newError, setNewError] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-
-  React.useEffect(() => {
-    const assetIds = initialQuestions
-      .map((q) => q.audioAssetId)
-      .filter((id): id is string => Boolean(id));
-    if (assetIds.length === 0) return;
-
-    let cancelled = false;
-    void Promise.all(
-      [...new Set(assetIds)].map(async (id) => {
-        try {
-          const res = await m02Client.getAsset(id);
-          return [id, res.data] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      const next: Record<string, Asset> = {};
-      for (const e of entries) {
-        if (e) next[e[0]] = e[1];
-      }
-      setAssetMap(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialQuestions]);
-
   const activeConfig: ActivityConfig =
     (configManagement?.draft?.content.activityType === 'activity'
       ? configManagement.draft.content.configuration
       : configManagement?.published?.content.activityType === 'activity'
         ? configManagement.published.content.configuration
         : null) ?? DEFAULT_ACTIVITY_CONFIG;
+  const activeConfigKey = JSON.stringify(activeConfig);
 
-  const eligibleCount = questions.filter((q) => q.eligible).length;
-  const hasFiveEligible = eligibleCount >= 5;
+  const [settings, setSettings] = React.useState<ActivitySettingsForm>(() =>
+    activitySettingsFromConfig(activeConfig),
+  );
+  const [settingsBaseline, setSettingsBaseline] =
+    React.useState<ActivityConfig>(activeConfig);
+  const [settingsErrors, setSettingsErrors] =
+    React.useState<ActivitySettingsErrors>({});
+  const settingsBaselineRef = React.useRef<ActivityConfig>(activeConfig);
+
+  const [questions, setQuestions] =
+    React.useState<Question[]>(initialQuestions);
+  const [baseline, setBaseline] = React.useState<Question[]>(initialQuestions);
+  const [syncedInitial, setSyncedInitial] = React.useState(initialQuestions);
+  const [assetMap, setAssetMap] = React.useState<Record<string, Asset>>({});
+  const [audioUrls, setAudioUrls] = React.useState<Record<string, string>>({});
+  const [summary, setSummary] = React.useState<QuestionAudioSummary | null>(
+    null,
+  );
+  const [newText, setNewText] = React.useState('');
+  const [newQuestionType, setNewQuestionType] =
+    React.useState<QuestionCategory | null>(null);
+  const [newSourceKey, setNewSourceKey] = React.useState('');
+  const [newReferenceAnswer, setNewReferenceAnswer] = React.useState('');
+  const [newExpectedPoints, setNewExpectedPoints] = React.useState('');
+  const [newEligible, setNewEligible] = React.useState(true);
+  const [newError, setNewError] = React.useState<string | null>(null);
+  const [newCategoryError, setNewCategoryError] = React.useState<string | null>(
+    null,
+  );
+  const [busyAction, setBusyAction] = React.useState<
+    | 'add'
+    | 'save'
+    | 'settings'
+    | 'delete'
+    | 'generate-all'
+    | 'approve-all'
+    | 'row'
+    | null
+  >(null);
+  const [progress, setProgress] = React.useState<string | null>(null);
+  const [lastResult, setLastResult] = React.useState<string | null>(null);
+  const [approveConfirmOpen, setApproveConfirmOpen] = React.useState(false);
+  const busy = busyAction !== null;
+
+  const dirtyKeys = React.useMemo(
+    () => computeDirtyQuestionKeys(baseline, questions),
+    [baseline, questions],
+  );
+  const hasDirty = dirtyKeys.size > 0;
+  const settingsDirty = isActivitySettingsDirty(settings, settingsBaseline);
+  const hasUnsavedChanges = hasDirty || settingsDirty;
+
+  React.useEffect(() => {
+    const previous = settingsBaselineRef.current;
+    if (JSON.stringify(previous) === activeConfigKey) return;
+    setSettings((current) =>
+      isActivitySettingsDirty(current, previous)
+        ? current
+        : activitySettingsFromConfig(activeConfig),
+    );
+    settingsBaselineRef.current = activeConfig;
+    setSettingsBaseline(activeConfig);
+    setSettingsErrors({});
+  }, [activeConfigKey, activeConfig]);
+
+  if (syncedInitial !== initialQuestions) {
+    setSyncedInitial(initialQuestions);
+    if (dirtyKeys.size === 0) {
+      setBaseline(initialQuestions);
+      setQuestions(initialQuestions);
+    }
+  }
+
+  React.useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onDirtyChange]);
+
+  React.useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedChanges]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void loadQuestionAssets(initialQuestions).then((result) => {
+      if (cancelled) return;
+      setAssetMap(result.assets);
+      setAudioUrls(result.urls);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialQuestions]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void m02Client
+      .getQuestionAudioSummary(unitSlug, scenarioSlug)
+      .then((res) => {
+        if (!cancelled) setSummary(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [configEtag, scenarioSlug, unitSlug]);
+
+  const eligibleByCategory = React.useMemo(
+    () => computeEligibleCategoryCounts(questions),
+    [questions],
+  );
+  const hasCategorizedQuestions =
+    activityReadiness.readiness?.questionBankMode === 'categorized' ||
+    questions.some(
+      (question) => question.eligible && question.questionType !== null,
+    );
+  const categoryCompositionReady =
+    eligibleByCategory.unclassified === 0 &&
+    QUESTION_CATEGORIES.every(
+      (category) =>
+        eligibleByCategory.counts[category] >=
+        QUESTION_CATEGORY_QUORUM[category],
+    );
+  const canOperate = Boolean(configManagement && configEtag);
+  const audioOpsLocked = hasUnsavedChanges || busy || !canOperate;
+  const publishState = resolveActivityPublishState({
+    view: activityReadiness,
+    hasDirty: hasUnsavedChanges,
+    busy,
+    hasDraft: Boolean(configManagement?.draft && configEtag),
+  });
+  const publishBlockedMessage =
+    publishState.reason === 'loading'
+      ? copy.scenarioDetail.activity.activityReadinessLoading
+      : publishState.reason === 'unverified'
+        ? copy.scenarioDetail.activity.activityReadinessError
+        : publishState.reason === 'unsaved'
+          ? copy.scenarioDetail.activity.unsavedNotice
+          : publishState.reason === 'not_ready'
+            ? copy.scenarioDetail.activity.activityReadinessBlocked
+            : undefined;
+  const activityIssues = activityReadiness.readiness?.issues ?? [];
+  const issueLabel = (issueCode: string, fallback: string) =>
+    copy.scenarioDetail.activity.activityIssueLabels[issueCode] ?? fallback;
 
   const ensureConfigEtag = async (): Promise<string> => {
     if (configManagement && configEtag) return configEtag;
@@ -119,18 +310,60 @@ export function ScenarioActivityTab({
     return created.etag ?? '';
   };
 
+  const reportError = (err: unknown) => {
+    onError(
+      err instanceof Error
+        ? `${copy.common.errorPrefix}: ${err.message}`
+        : copy.common.errorPrefix,
+    );
+  };
+
+  const describeBatch = (result: QuestionAudioBatchResult) => {
+    const generated = result.results.filter(
+      (item) => item.status === 'generated',
+    ).length;
+    const approved = result.results.filter(
+      (item) => item.status === 'approved',
+    ).length;
+    const skipped = result.results.filter(
+      (item) => item.status === 'skipped',
+    ).length;
+    const failed = result.results.filter(
+      (item) => item.status === 'failed',
+    ).length;
+    return locale === 'id'
+      ? `Dibuat: ${generated}. Disetujui: ${approved}. Dilewati: ${skipped}. Gagal: ${failed}.`
+      : `Generated: ${generated}. Approved: ${approved}. Skipped: ${skipped}. Failed: ${failed}.`;
+  };
+
+  const blockQuestionBankMutation = (): boolean => {
+    if (!settingsDirty) return false;
+    onError(copy.scenarioDetail.activity.settingsUnsavedNotice);
+    return true;
+  };
+
   const handleAddQuestion = async () => {
+    if (blockQuestionBankMutation()) return;
     const trimmed = newText.trim();
-    if (!trimmed) {
-      setNewError(
-        locale === 'id'
-          ? 'Teks soal wajib diisi.'
-          : 'Question text is required.',
-      );
+    const draftError = validateNewQuestionDraft({
+      questionText: trimmed,
+      questionType: newQuestionType,
+    });
+    if (draftError) {
+      if (draftError === 'missing_category') {
+        setNewCategoryError(
+          copy.scenarioDetail.activity.categoryRequiredForNew,
+        );
+        setNewError(null);
+      } else {
+        setNewError(copy.scenarioDetail.activity.questionTextRequired);
+      }
       return;
     }
+    if (!newQuestionType) return;
     setNewError(null);
-    setBusy(true);
+    setNewCategoryError(null);
+    setBusyAction('add');
     try {
       const etag = await ensureConfigEtag();
       const nextPosition =
@@ -142,6 +375,8 @@ export function ScenarioActivityTab({
 
       await m02Client.createQuestion(unitSlug, scenarioSlug, etag, {
         questionText: trimmed,
+        questionType: newQuestionType,
+        sourceKey: newSourceKey.trim() || null,
         referenceAnswer: newReferenceAnswer.trim() || null,
         expectedPoints: points,
         eligible: newEligible,
@@ -150,56 +385,111 @@ export function ScenarioActivityTab({
       });
 
       setNewText('');
+      setNewQuestionType(null);
+      setNewCategoryError(null);
+      setNewSourceKey('');
       setNewReferenceAnswer('');
       setNewExpectedPoints('');
       setNewEligible(true);
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
-  const handleSaveQuestion = async (item: Question) => {
-    if (!configEtag) return;
-    setBusy(true);
+  const questionsDirtyGuard = (): boolean => {
+    if (!hasDirty) return false;
+    onError(copy.scenarioDetail.activity.questionsUnsavedNotice);
+    return true;
+  };
+
+  const handleSaveSettings = async () => {
+    if (questionsDirtyGuard()) return;
+    const validated = validateActivitySettings(settings);
+    if (!validated.ok) {
+      setSettingsErrors(validated.errors);
+      return;
+    }
+    setSettingsErrors({});
+    setBusyAction('settings');
+    setLastResult(null);
     try {
-      await m02Client.updateQuestion(
+      const precondition =
+        configManagement && configEtag
+          ? ({ kind: 'update', etag: configEtag } as const)
+          : ({ kind: 'create' } as const);
+      await m02Client.putActivityConfig(
         unitSlug,
         scenarioSlug,
-        item.questionKey,
-        configEtag,
-        {
-          questionText: item.questionText,
-          referenceAnswer: item.referenceAnswer,
-          expectedPoints: item.expectedPoints,
-          eligible: item.eligible,
-          position: item.position,
-          audioAssetId: item.audioAssetId,
-        },
+        'activity',
+        precondition,
+        { activityType: 'activity', configuration: validated.config },
       );
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      if (err instanceof ApiProblemError && err.code === 'STALE_VERSION') {
+        await onRefresh();
+        onError(copy.scenarioDetail.activity.settingsStaleConflict);
+      } else {
+        reportError(err);
+      }
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
+  const handleSaveDraft = async () => {
+    if (!configEtag || !hasDirty || blockQuestionBankMutation()) return;
+    const changed = questions.filter((question) =>
+      dirtyKeys.has(question.questionKey),
+    );
+    const body: QuestionBatchWrite = {
+      updates: changed.map(toQuestionBatchItem),
+    };
+    setBusyAction('save');
+    setLastResult(null);
+    try {
+      const res = await m02Client.saveQuestionBatch(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+        body,
+      );
+      const applied = applyQuestionBatchResult(
+        baseline,
+        questions,
+        res.data.items,
+      );
+      setBaseline(applied.baseline);
+      setQuestions(applied.questions);
+      await onRefresh();
+      onSuccess(copy.common.savedFeedback);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDiscardChanges = async () => {
+    setBaseline(initialQuestions);
+    setQuestions(initialQuestions);
+    const nextSettings = activitySettingsFromConfig(activeConfig);
+    settingsBaselineRef.current = activeConfig;
+    setSettingsBaseline(activeConfig);
+    setSettings(nextSettings);
+    setSettingsErrors({});
+    setLastResult(null);
+    await onRefresh();
+  };
+
   const handleDeleteQuestion = async (questionKey: string) => {
-    if (!configEtag) return;
-    setBusy(true);
+    if (!configEtag || blockQuestionBankMutation()) return;
+    setBusyAction('delete');
     try {
       await m02Client.deleteQuestion(
         unitSlug,
@@ -210,19 +500,15 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(copy.common.deletedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
-  const handleGenerateAudio = async (questionKey: string) => {
-    if (!configEtag) return;
-    setBusy(true);
+  const handleRegenerateAudio = async (questionKey: string) => {
+    if (!configEtag || blockQuestionBankMutation()) return;
+    setBusyAction('row');
     try {
       await m02Client.generateQuestionAudio(
         unitSlug,
@@ -233,22 +519,19 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(
         locale === 'id'
-          ? 'Audio TTS berhasil dibuat. Tinjau sebelum menerbitkan.'
-          : 'TTS audio generated. Review to approve before publishing.',
+          ? 'Audio TTS baru dibuat. Tinjau sebelum menerbitkan.'
+          : 'New TTS audio generated. Review to approve before publishing.',
       );
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const handleReviewAudio = async (assetId: string) => {
-    setBusy(true);
+    if (blockQuestionBankMutation()) return;
+    setBusyAction('row');
     try {
       const latest = await m02Client.getAsset(assetId);
       if (latest.etag) {
@@ -261,19 +544,74 @@ export function ScenarioActivityTab({
           : 'Audio approved for publication.',
       );
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
+    }
+  };
+
+  const handleGenerateAll = async () => {
+    if (!configEtag || blockQuestionBankMutation()) return;
+    const candidates = summary?.notGenerated ?? 0;
+    setBusyAction('generate-all');
+    setLastResult(null);
+    setProgress(
+      locale === 'id'
+        ? `Membuat audio untuk ${candidates} soal...`
+        : `Generating audio for ${candidates} question(s)...`,
+    );
+    try {
+      const res = await m02Client.generateMissingQuestionAudio(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+      );
+      setSummary(res.data.summary);
+      const message = describeBatch(res.data);
+      setLastResult(message);
+      await onRefresh();
+      onSuccess(message);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setProgress(null);
+      setBusyAction(null);
+    }
+  };
+
+  const handleApproveAll = async () => {
+    setApproveConfirmOpen(false);
+    if (!configEtag || blockQuestionBankMutation()) return;
+    const candidates = summary?.awaitingApproval ?? 0;
+    setBusyAction('approve-all');
+    setLastResult(null);
+    setProgress(
+      locale === 'id'
+        ? `Menyetujui ${candidates} audio...`
+        : `Approving ${candidates} audio asset(s)...`,
+    );
+    try {
+      const res = await m02Client.approveQuestionBankAudio(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+      );
+      setSummary(res.data.summary);
+      const message = describeBatch(res.data);
+      setLastResult(message);
+      await onRefresh();
+      onSuccess(message);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setProgress(null);
+      setBusyAction(null);
     }
   };
 
   const handlePublishActivity = async () => {
-    if (!configEtag) return;
-    setBusy(true);
+    if (!configEtag || hasUnsavedChanges) return;
+    setBusyAction('row');
     try {
       await m02Client.publishActivityConfig(
         unitSlug,
@@ -284,15 +622,14 @@ export function ScenarioActivityTab({
       await onRefresh();
       onSuccess(copy.common.statusUpdatedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      reportError(err);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
+
+  const summaryValue = (value: number | undefined) =>
+    summary ? String(value ?? 0) : '—';
 
   return (
     <div className="space-y-6">
@@ -301,8 +638,20 @@ export function ScenarioActivityTab({
         description={copy.scenarioDetail.activity.minimumRequiredNote}
         badge={
           <StatusBadge
-            status={hasFiveEligible ? 'ready' : 'ineligible'}
-            label={`${eligibleCount} / 5`}
+            status={
+              activityReadiness.state === 'loading'
+                ? 'pending'
+                : activityReadiness.readiness?.ready
+                  ? 'ready'
+                  : 'ineligible'
+            }
+            label={
+              activityReadiness.state === 'loading'
+                ? copy.scenarioDetail.activity.activityReadinessLoadingLabel
+                : activityReadiness.readiness?.ready
+                  ? copy.scenarioDetail.activity.activityReadinessReadyLabel
+                  : copy.scenarioDetail.activity.activityReadinessBlockedLabel
+            }
             locale={locale}
           />
         }
@@ -311,7 +660,8 @@ export function ScenarioActivityTab({
             <Button
               type="button"
               size="sm"
-              disabled={busy}
+              disabled={!publishState.canPublish}
+              title={publishBlockedMessage}
               onClick={() => void handlePublishActivity()}
             >
               {copy.common.publishSynthetic}
@@ -319,13 +669,138 @@ export function ScenarioActivityTab({
           ) : null
         }
       >
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {copy.scenarioDetail.activity.audioPreviewNotice}
-        </p>
+        <div className="space-y-4">
+          {activityReadiness.state === 'loading' ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              {copy.scenarioDetail.activity.activityReadinessLoading}
+            </p>
+          ) : activityReadiness.state === 'error' ||
+            !activityReadiness.readiness ? (
+            <p className="text-xs text-destructive" role="alert">
+              {copy.scenarioDetail.activity.activityReadinessError}
+            </p>
+          ) : activityIssues.length > 0 ? (
+            <ul className="space-y-1" aria-label={copy.common.readinessTitle}>
+              {activityIssues.map((issue) => (
+                <li
+                  key={`${issue.code}:${issue.path}`}
+                  className="text-xs leading-relaxed text-muted-foreground"
+                >
+                  • {issueLabel(issue.code, issue.message)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-success-subtle-foreground">
+              {copy.common.readinessReady}
+            </p>
+          )}
+          {activityReadiness.readiness?.questionBankMode === 'categorized' &&
+          categoryCompositionReady ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryInventoryCompleteNotice}
+            </p>
+          ) : null}
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {copy.scenarioDetail.activity.audioPreviewNotice}
+          </p>
+          <MetricGrid
+            columns={6}
+            ariaLabel={copy.scenarioDetail.activity.audioCountsLabel}
+            items={[
+              {
+                label: copy.scenarioDetail.activity.totalQuestionsLabel,
+                value: summaryValue(summary?.total),
+              },
+              {
+                label: copy.scenarioDetail.activity.notGeneratedCountLabel,
+                value: summaryValue(summary?.notGenerated),
+              },
+              {
+                label: copy.scenarioDetail.activity.awaitingApprovalCountLabel,
+                value: summaryValue(summary?.awaitingApproval),
+              },
+              {
+                label: copy.scenarioDetail.activity.approvedCountLabel,
+                value: summaryValue(summary?.approved),
+              },
+              {
+                label: copy.scenarioDetail.activity.unprocessedCountLabel,
+                value: summaryValue(summary?.unprocessed),
+              },
+            ]}
+          />
+          {!summary ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              {copy.scenarioDetail.activity.loadingAudioStatus}
+            </p>
+          ) : null}
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryCountsLabel}
+            </p>
+            <MetricGrid
+              columns={6}
+              ariaLabel={copy.scenarioDetail.activity.categoryCountsLabel}
+              items={[
+                {
+                  label: copy.scenarioDetail.activity.categoryLabels.case_study,
+                  value: eligibleByCategory.counts.case_study,
+                },
+                {
+                  label: copy.scenarioDetail.activity.categoryLabels.true_false,
+                  value: eligibleByCategory.counts.true_false,
+                },
+                {
+                  label:
+                    copy.scenarioDetail.activity.categoryLabels
+                      .sentence_completion,
+                  value: eligibleByCategory.counts.sentence_completion,
+                },
+                {
+                  label:
+                    copy.scenarioDetail.activity.categoryLabels.short_answer,
+                  value: eligibleByCategory.counts.short_answer,
+                },
+                {
+                  label: copy.scenarioDetail.activity.unclassifiedCategoryLabel,
+                  value: eligibleByCategory.unclassified,
+                },
+              ]}
+            />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {copy.scenarioDetail.activity.categoryRequiredNote}
+            </p>
+            {hasCategorizedQuestions ? (
+              <StatusBadge
+                status={categoryCompositionReady ? 'ready' : 'pending'}
+                label={
+                  categoryCompositionReady
+                    ? copy.scenarioDetail.activity.categoryReadyLabel
+                    : copy.scenarioDetail.activity.categoryIncompleteLabel
+                }
+                locale={locale}
+              />
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.scenarioDetail.activity.legacyCategoryHint}
+              </p>
+            )}
+          </div>
+        </div>
       </SectionCard>
 
       <SectionCard title={copy.scenarioDetail.activity.addQuestionTitle}>
         <div className="space-y-4">
+          {hasDirty ? (
+            <p
+              role="status"
+              className="rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+            >
+              {copy.scenarioDetail.activity.unsavedNotice}
+            </p>
+          ) : null}
           <FormField
             id="act-new-question"
             label={copy.scenarioDetail.activity.questionTextLabel}
@@ -347,6 +822,66 @@ export function ScenarioActivityTab({
               />
             )}
           </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="act-new-category"
+              label={copy.scenarioDetail.activity.categoryLabel}
+              required
+              requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+              error={newCategoryError}
+            >
+              {(fieldProps) => (
+                <Select
+                  value={newQuestionType ?? ''}
+                  onValueChange={(value: string) => {
+                    setNewQuestionType(value as QuestionCategory);
+                    setNewCategoryError(null);
+                  }}
+                >
+                  <SelectTrigger
+                    id={fieldProps.id}
+                    aria-describedby={fieldProps['aria-describedby']}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {QUESTION_CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {
+                            copy.scenarioDetail.activity.categoryLabels[
+                              category
+                            ]
+                          }
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+
+            <FormField
+              id="act-new-source-key"
+              label={copy.scenarioDetail.activity.sourceKeyLabel}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={newSourceKey}
+                  onChange={(event) => setNewSourceKey(event.target.value)}
+                  placeholder={
+                    copy.scenarioDetail.activity.sourceKeyPlaceholder
+                  }
+                />
+              )}
+            </FormField>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {copy.scenarioDetail.activity.sourceKeyHint}
+          </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
@@ -390,12 +925,20 @@ export function ScenarioActivityTab({
             <Checkbox
               label={copy.scenarioDetail.activity.eligibleCheckboxLabel}
               checked={newEligible}
+              disabled={busy || hasDirty || settingsDirty}
               onChange={(event) => setNewEligible(event.target.checked)}
             />
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || hasDirty || settingsDirty}
               className="w-full sm:w-auto"
+              title={
+                hasDirty
+                  ? copy.scenarioDetail.activity.unsavedNotice
+                  : settingsDirty
+                    ? copy.scenarioDetail.activity.settingsUnsavedNotice
+                    : undefined
+              }
               onClick={() => void handleAddQuestion()}
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -408,7 +951,92 @@ export function ScenarioActivityTab({
       <SectionCard
         title={copy.scenarioDetail.activity.title}
         description={copy.scenarioDetail.activity.description}
+        actions={
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!hasDirty || busy || !canOperate || settingsDirty}
+              title={
+                settingsDirty
+                  ? copy.scenarioDetail.activity.settingsUnsavedNotice
+                  : undefined
+              }
+              onClick={() => void handleSaveDraft()}
+            >
+              <Save className="size-4" aria-hidden="true" />
+              <span>
+                {copy.common.saveDraft}
+                {hasDirty ? ` (${dirtyKeys.size})` : ''}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                audioOpsLocked ||
+                !summary ||
+                summary.notGenerated === 0 ||
+                busyAction === 'generate-all'
+              }
+              loading={busyAction === 'generate-all'}
+              loadingLabel={copy.scenarioDetail.activity.generateAllTts}
+              onClick={() => void handleGenerateAll()}
+            >
+              <Volume2 className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.generateAllTts}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                audioOpsLocked ||
+                !summary ||
+                summary.awaitingApproval === 0 ||
+                busyAction === 'approve-all'
+              }
+              loading={busyAction === 'approve-all'}
+              loadingLabel={copy.scenarioDetail.activity.approveAllAudio}
+              onClick={() => setApproveConfirmOpen(true)}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.approveAllAudio}</span>
+            </Button>
+          </div>
+        }
       >
+        {hasUnsavedChanges ? (
+          <div className="mb-4 flex flex-col gap-2 rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {hasDirty
+                ? copy.scenarioDetail.activity.unsavedNotice
+                : copy.scenarioDetail.activity.settingsUnsavedNotice}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={handleDiscardChanges}
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.activity.discardChangesAction}</span>
+            </Button>
+          </div>
+        ) : null}
+
+        {progress || lastResult ? (
+          <div
+            className="mb-4 space-y-1 text-xs text-muted-foreground"
+            role="status"
+          >
+            {progress ? <p>{progress}</p> : null}
+            {lastResult ? <p>{lastResult}</p> : null}
+          </div>
+        ) : null}
+
         {questions.length === 0 ? (
           <EmptyState
             title={copy.scenarioDetail.activity.bankEmptyTitle}
@@ -425,15 +1053,26 @@ export function ScenarioActivityTab({
               const asset = item.audioAssetId
                 ? assetMap[item.audioAssetId]
                 : undefined;
-              const audioLabel = !item.audioAssetId
+              const hasAudio = Boolean(item.audioAssetId);
+              const awaitingApproval = Boolean(
+                hasAudio && asset?.state === 'ready' && !asset.reviewedAt,
+              );
+              const approved = Boolean(asset?.reviewedAt);
+              const audioLabel = !hasAudio
                 ? copy.scenarioDetail.activity.audioStatuses.not_generated
-                : asset?.reviewedAt
-                  ? locale === 'id'
-                    ? 'Disetujui'
-                    : 'Reviewed'
-                  : copy.scenarioDetail.activity.audioStatuses[
-                      asset?.state === 'ready' ? 'ready' : 'pending'
-                    ];
+                : approved
+                  ? copy.scenarioDetail.activity.approvedCountLabel
+                  : asset?.state === 'ready'
+                    ? copy.scenarioDetail.activity.awaitingApprovalCountLabel
+                    : asset
+                      ? copy.scenarioDetail.activity.audioStatuses[
+                          asset.state === 'failed' ? 'failed' : 'pending'
+                        ]
+                      : copy.scenarioDetail.activity.loadingAudioStatus;
+              const rowDirty = dirtyKeys.has(item.questionKey);
+              const audioUrl = item.audioAssetId
+                ? audioUrls[item.audioAssetId]
+                : undefined;
 
               return (
                 <div key={item.questionKey} className="space-y-3 p-3.5 sm:p-4">
@@ -448,48 +1087,66 @@ export function ScenarioActivityTab({
                       />
                       <StatusBadge
                         status={
-                          item.audioAssetId
-                            ? asset?.state === 'ready'
-                              ? 'ready'
-                              : 'pending'
-                            : 'unavailable'
+                          approved
+                            ? 'ready'
+                            : hasAudio
+                              ? awaitingApproval
+                                ? 'pending'
+                                : 'unavailable'
+                              : 'unavailable'
                         }
                         label={audioLabel}
                         locale={locale}
                       />
+                      {rowDirty ? (
+                        <StatusBadge
+                          status="draft"
+                          label={copy.scenarioDetail.activity.unsavedLabel}
+                          locale={locale}
+                        />
+                      ) : null}
+                      <span className="text-xs text-muted-foreground">
+                        {item.questionType
+                          ? copy.scenarioDetail.activity.categoryLabels[
+                              item.questionType
+                            ]
+                          : copy.scenarioDetail.activity
+                              .unclassifiedCategoryLabel}
+                        {item.maxPoints
+                          ? ` · ${item.maxPoints} ${copy.scenarioDetail.activity.maxPointsUnit}`
+                          : ''}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void handleGenerateAudio(item.questionKey)
-                        }
-                      >
-                        <Volume2 className="size-4" aria-hidden="true" />
-                        <span>
-                          {locale === 'id' ? 'Buat Audio TTS' : 'Generate TTS'}
-                        </span>
-                      </Button>
-                      {item.audioAssetId &&
-                      asset?.state === 'ready' &&
-                      !asset.reviewedAt ? (
+                      {hasAudio ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={busy}
+                          disabled={audioOpsLocked}
+                          onClick={() =>
+                            void handleRegenerateAudio(item.questionKey)
+                          }
+                        >
+                          <Volume2 className="size-4" aria-hidden="true" />
+                          <span>
+                            {copy.scenarioDetail.activity.regenerateAudio}
+                          </span>
+                        </Button>
+                      ) : null}
+                      {awaitingApproval ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={audioOpsLocked}
                           onClick={() =>
                             void handleReviewAudio(item.audioAssetId!)
                           }
                         >
                           <Check className="size-4" aria-hidden="true" />
                           <span>
-                            {locale === 'id'
-                              ? 'Setujui Audio'
-                              : 'Approve Audio'}
+                            {copy.scenarioDetail.activity.approveAudio}
                           </span>
                         </Button>
                       ) : null}
@@ -497,17 +1154,12 @@ export function ScenarioActivityTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={busy}
-                        onClick={() => void handleSaveQuestion(item)}
-                      >
-                        <Save className="size-4" aria-hidden="true" />
-                        <span>{copy.common.saveDraft}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
+                        disabled={busy || hasDirty}
+                        title={
+                          hasDirty
+                            ? copy.scenarioDetail.activity.unsavedNotice
+                            : undefined
+                        }
                         onClick={() =>
                           void handleDeleteQuestion(item.questionKey)
                         }
@@ -518,14 +1170,97 @@ export function ScenarioActivityTab({
                     </div>
                   </div>
 
-                  {item.audioAssetId ? (
+                  {audioUrl ? (
                     <audio
                       controls
                       preload="none"
                       className="h-8 w-full max-w-sm"
-                      src={`/api/v1/assets/${item.audioAssetId}/mock-content`}
+                      src={audioUrl}
                     />
                   ) : null}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField
+                      id={`q-category-${item.questionKey}`}
+                      label={copy.scenarioDetail.activity.categoryLabel}
+                    >
+                      {(fieldProps) => (
+                        <Select
+                          value={item.questionType ?? UNCLASSIFIED_CATEGORY}
+                          onValueChange={(value: string) => {
+                            const nextType =
+                              value === UNCLASSIFIED_CATEGORY
+                                ? null
+                                : (value as QuestionCategory);
+                            setQuestions((prev) =>
+                              prev.map((q) =>
+                                q.questionKey === item.questionKey
+                                  ? {
+                                      ...q,
+                                      questionType: nextType,
+                                      maxPoints: categoryMaxPoints(nextType),
+                                    }
+                                  : q,
+                              ),
+                            );
+                          }}
+                        >
+                          <SelectTrigger
+                            id={fieldProps.id}
+                            aria-describedby={fieldProps['aria-describedby']}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value={UNCLASSIFIED_CATEGORY}>
+                                {
+                                  copy.scenarioDetail.activity
+                                    .unclassifiedCategoryLabel
+                                }
+                              </SelectItem>
+                              {QUESTION_CATEGORIES.map((category) => (
+                                <SelectItem key={category} value={category}>
+                                  {
+                                    copy.scenarioDetail.activity.categoryLabels[
+                                      category
+                                    ]
+                                  }
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </FormField>
+
+                    <FormField
+                      id={`q-source-key-${item.questionKey}`}
+                      label={copy.scenarioDetail.activity.sourceKeyLabel}
+                    >
+                      {(fieldProps) => (
+                        <Input
+                          {...fieldProps}
+                          value={item.sourceKey ?? ''}
+                          onChange={(event) =>
+                            setQuestions((prev) =>
+                              prev.map((q) =>
+                                q.questionKey === item.questionKey
+                                  ? {
+                                      ...q,
+                                      sourceKey: event.target.value || null,
+                                    }
+                                  : q,
+                              ),
+                            )
+                          }
+                          placeholder={
+                            copy.scenarioDetail.activity.sourceKeyPlaceholder
+                          }
+                        />
+                      )}
+                    </FormField>
+                  </div>
 
                   <FormField
                     id={`q-text-${item.questionKey}`}
@@ -592,8 +1327,8 @@ export function ScenarioActivityTab({
                                       ...q,
                                       expectedPoints: event.target.value
                                         .split('\n')
-                                        .map((l) => l.trim())
-                                        .filter((l) => l.length > 0),
+                                        .map((line) => line.trim())
+                                        .filter((line) => line.length > 0),
                                     }
                                   : q,
                               ),
@@ -626,39 +1361,170 @@ export function ScenarioActivityTab({
         )}
       </SectionCard>
 
-      <SectionCard title={copy.scenarioDetail.activity.unresolvedPolicyTitle}>
-        <MetricGrid
-          columns={4}
-          items={[
-            {
-              label: copy.scenarioDetail.activity.replayLimitLabel,
-              value: activeConfig.replayLimit,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.activity.showQuestionTextLabel,
-              value:
-                activeConfig.showQuestionText === null
-                  ? copy.scenarioDetail.activity.policyUnresolvedValue
-                  : String(activeConfig.showQuestionText),
-              emptyValueLabel: '',
-            },
-            {
-              label: copy.scenarioDetail.activity.maxAnswerDurationLabel,
-              value: activeConfig.maxAnswerDurationMs,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-            {
-              label: copy.scenarioDetail.activity.maxSubmissionsLabel,
-              value: activeConfig.maxAnswerSubmissions,
-              emptyValueLabel:
-                copy.scenarioDetail.activity.policyUnresolvedValue,
-            },
-          ]}
-        />
+      <SectionCard
+        title={copy.scenarioDetail.activity.settingsTitle}
+        description={copy.scenarioDetail.activity.settingsDescription}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            disabled={
+              busy || hasDirty || (Boolean(configManagement) && !settingsDirty)
+            }
+            title={
+              hasDirty
+                ? copy.scenarioDetail.activity.questionsUnsavedNotice
+                : undefined
+            }
+            loading={busyAction === 'settings'}
+            loadingLabel={copy.scenarioDetail.activity.saveSettingsAction}
+            onClick={() => void handleSaveSettings()}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            <span>{copy.scenarioDetail.activity.saveSettingsAction}</span>
+          </Button>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="act-settings-replay"
+            label={copy.scenarioDetail.activity.replayLimitFieldLabel}
+            error={
+              settingsErrors.replayLimit
+                ? copy.scenarioDetail.activity.replayLimitInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={settings.replayLimit}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    replayLimit: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-submissions"
+            label={copy.scenarioDetail.activity.maxAnswerSubmissionsFieldLabel}
+            error={
+              settingsErrors.maxAnswerSubmissions
+                ? copy.scenarioDetail.activity.submissionsInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={settings.maxAnswerSubmissions}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    maxAnswerSubmissions: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-duration"
+            label={copy.scenarioDetail.activity.maxAnswerDurationSecondsLabel}
+            error={
+              settingsErrors.maxAnswerDurationSeconds
+                ? copy.scenarioDetail.activity.durationInvalid
+                : undefined
+            }
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                type="number"
+                min={0.001}
+                step={0.1}
+                inputMode="decimal"
+                value={settings.maxAnswerDurationSeconds}
+                onChange={(event) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    maxAnswerDurationSeconds: event.target.value,
+                  }));
+                  setSettingsErrors({});
+                }}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="act-settings-show-text"
+            label={copy.scenarioDetail.activity.showQuestionTextFieldLabel}
+          >
+            {(fieldProps) => (
+              <Select
+                value={settings.showQuestionText}
+                onValueChange={(value: string) => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    showQuestionText: value as QuestionTextSetting,
+                  }));
+                  setSettingsErrors({});
+                }}
+              >
+                <SelectTrigger
+                  id={fieldProps.id}
+                  aria-describedby={fieldProps['aria-describedby']}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="unconfigured">
+                      {
+                        copy.scenarioDetail.activity
+                          .showQuestionTextUnconfiguredOption
+                      }
+                    </SelectItem>
+                    <SelectItem value="true">
+                      {copy.scenarioDetail.activity.showQuestionTextTrueOption}
+                    </SelectItem>
+                    <SelectItem value="false">
+                      {copy.scenarioDetail.activity.showQuestionTextFalseOption}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        </div>
       </SectionCard>
+
+      <ConfirmDialog
+        open={approveConfirmOpen}
+        onOpenChange={setApproveConfirmOpen}
+        title={copy.scenarioDetail.activity.approveAllConfirmTitle}
+        description={copy.scenarioDetail.activity.approveAllConfirmDescription}
+        locale={locale}
+        loading={busyAction === 'approve-all'}
+        onConfirm={() => void handleApproveAll()}
+      >
+        <p className="text-sm font-medium tabular-nums text-foreground">
+          {locale === 'id'
+            ? `${summary?.awaitingApproval ?? 0} audio menunggu persetujuan.`
+            : `${summary?.awaitingApproval ?? 0} audio asset(s) awaiting approval.`}
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

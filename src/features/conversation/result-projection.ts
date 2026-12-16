@@ -296,6 +296,8 @@ export async function getOwnResult(
         submissions: submissions.map((sub) => ({
           submissionNo: sub.submissionNo,
           position: slot.position,
+          answerType: sub.answerType as AnswerSubmission['answerType'],
+          booleanValue: sub.booleanValue,
           status: sub.status as AnswerSubmission['status'],
           acceptedAt: sub.acceptedAt ? sub.acceptedAt.toISOString() : null,
           failureCode: sub.failureCode,

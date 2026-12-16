@@ -8,17 +8,17 @@ import {
   vocabAttemptSchema,
   vocabSessionSchema,
 } from '../../src/contracts/dto';
-import {
-  MockAzureSpeechAdapter,
-  setSharedSpeechAssessmentAdapterForTest,
-} from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { setSharedSpeechAssessmentAdapterForTest } from '../../src/infrastructure/ai/runtime';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
+import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
 import { createProfile } from '../database/helpers';
 import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
+import { createNonSyntheticVocabSession } from './helpers/real-vocab-session';
 import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
@@ -29,6 +29,8 @@ if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 process.env.DATABASE_URL = testUrl;
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+process.env.ASSET_STORAGE_DRIVER = 'mock';
 
 let sql: SQL;
 let auth: typeof import('../../src/infrastructure/auth');
@@ -47,6 +49,9 @@ let student1Cookie = '';
 let student2Cookie = '';
 let fixture: SealedVocabFixture;
 let unresolvedPolicyFixture: SealedVocabFixture;
+let insufficientAudioFixture: SealedVocabFixture;
+let realParticipantFixture: SealedVocabFixture;
+let student1ProfileId = '';
 
 const password = 'Correct-Horse-Battery-9';
 
@@ -81,11 +86,35 @@ async function signUpStudent(email: string, name: string) {
   return cookieHeader(signInResponse);
 }
 
-function makeAudioFile(size = 640, type = 'audio/wav') {
-  return new File([new Uint8Array(size).fill(42)], 'reading.wav', { type });
+function makeAudioFile(durationMs = 400, type = 'audio/wav') {
+  const sampleRate = 16_000;
+  const samples = Math.max(1, Math.floor((sampleRate * durationMs) / 1000));
+  const dataSize = samples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const write = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) {
+      view.setUint8(offset + i, value.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  return new File([buffer], 'reading.wav', { type });
 }
 
 beforeAll(async () => {
+  resetAssetStorageForTests();
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -113,15 +142,20 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
   const suffix = Date.now().toString(36);
-  student1Cookie = await signUpStudent(
-    `voc1.${suffix}@example.test`,
-    'Vocab One',
-  );
+  const student1Email = `voc1.${suffix}@example.test`;
+  student1Cookie = await signUpStudent(student1Email, 'Vocab One');
   student2Cookie = await signUpStudent(
     `voc2.${suffix}@example.test`,
     'Vocab Two',
   );
 
+  const [student1Profile] = (await sql`
+    SELECT up.id
+      FROM app.user_profiles up
+      JOIN app.users u ON u.id = up.auth_user_id
+     WHERE u.email = ${student1Email}
+  `) as Array<{ id: string }>;
+  student1ProfileId = student1Profile.id;
   const lecturer = await createProfile(sql, 'lecturer');
   fixture = await createPublishedVocabFixture(sql, {
     referenceCount: 5,
@@ -133,19 +167,45 @@ beforeAll(async () => {
     lecturerProfileId: lecturer.profileId,
   });
 
+  insufficientAudioFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 2,
+    itemCount: 2,
+    minimumScore: '80',
+    maxAcademicAttempts: 2,
+    referenceAudioEnabled: true,
+    withAudioAssets: false,
+    lecturerProfileId: lecturer.profileId,
+  });
   unresolvedPolicyFixture = await createPublishedVocabFixture(sql, {
     referenceCount: 2,
     itemCount: 2,
     minimumScore: null,
     maxAcademicAttempts: null,
-    referenceAudioEnabled: false,
-    withAudioAssets: false,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
+    lecturerProfileId: lecturer.profileId,
+  });
+  realParticipantFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 3,
+    itemCount: 2,
+    minimumScore: '80',
+    maxAcademicAttempts: 2,
+    referenceAudioEnabled: true,
+    withAudioAssets: true,
+    synthetic: false,
+    rubricApproved: true,
     lecturerProfileId: lecturer.profileId,
   });
 }, 30_000);
 
 afterAll(async () => {
   setSharedSpeechAssessmentAdapterForTest(null);
+  resetAssetStorageForTests();
+  if (originalStorageDriver === undefined) {
+    delete process.env.ASSET_STORAGE_DRIVER;
+  } else {
+    process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
+  }
   await auth.closeAuth();
   await sql.close();
   process.env.DATABASE_URL = originalDevUrl;
@@ -170,7 +230,7 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         }),
       }),
     );
-    expect(createRes.status).toBe(201);
+    expect(createRes.status, await createRes.clone().text()).toBe(201);
     const created = vocabSessionSchema.parse(await createRes.json());
     expect(created.progress.targetItemCount).toBe(3);
     expect(created.progress.items).toHaveLength(3);
@@ -245,6 +305,83 @@ describe('M05 Vocab Focus REST lifecycle', () => {
     );
   });
 
+  test('fails closed for real-participant Vocab sessions even with privacy, rubric approval, and thresholds', async () => {
+    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    try {
+      const response = await sessionsRoute.POST(
+        new Request(`${BASE_URL}/api/v1/sessions`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'content-type': 'application/json',
+            'idempotency-key': `voc-real-policy-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({
+            unitSlug: realParticipantFixture.unitSlug,
+            scenarioSlug: realParticipantFixture.scenarioSlug,
+            activityType: 'vocab_focus',
+          }),
+        }),
+      );
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(problemSchema.parse(await response.json()).code).toBe(
+        'ACADEMIC_POLICY_REQUIRED',
+      );
+      const sessions = (await sql`
+        SELECT count(*)::int AS count
+          FROM app.practice_sessions
+         WHERE scenario_version_id = ${realParticipantFixture.scenarioVersionId}
+      `) as Array<{ count: number }>;
+      expect(sessions[0].count).toBe(0);
+    } finally {
+      if (previousPrivacy === undefined) {
+        delete process.env.ISERVE_PRIVACY_APPROVED;
+      } else {
+        process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+      }
+    }
+  });
+  test('rechecks the scoring gate on direct submission before invoking a mock provider', async () => {
+    const direct = await createNonSyntheticVocabSession(sql, fixture, {
+      studentId: student1ProfileId,
+      itemCount: 2,
+    });
+    const adapter = new MockAzureSpeechAdapter();
+    setSharedSpeechAssessmentAdapterForTest(adapter);
+    const form = new FormData();
+    form.append('audio', makeAudioFile());
+    const res = await attemptsRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/sessions/${direct.slug}/vocab-focus/items/1/attempts`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student1Cookie,
+            'if-match': direct.etag,
+            'idempotency-key': `voc-bypass-attempt-${crypto.randomUUID()}`,
+          },
+          body: form,
+        },
+      ),
+      { params: Promise.resolve({ sessionSlug: direct.slug, position: '1' }) },
+    );
+    expect(res.status, await res.clone().text()).toBe(409);
+    expect(problemSchema.parse(await res.json()).code).toBe(
+      'ACADEMIC_POLICY_REQUIRED',
+    );
+    expect(adapter.recordedCalls).toHaveLength(0);
+    const attempts = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.vocab_item_attempts via
+        JOIN app.vocab_session_items vsi ON vsi.id = via.item_id
+        JOIN app.practice_sessions ps ON ps.id = vsi.session_id
+       WHERE ps.slug = ${direct.slug}
+    `) as Array<{ count: number }>;
+    expect(attempts[0].count).toBe(0);
+  });
   test('enforces scoped audio, retry/pass/exhaustion rules, tech failure preservation, lookup, and finish', async () => {
     const adapter = new MockAzureSpeechAdapter();
     setSharedSpeechAssessmentAdapterForTest(adapter);
@@ -265,7 +402,7 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         }),
       }),
     );
-    expect(createRes.status).toBe(201);
+    expect(createRes.status, await createRes.clone().text()).toBe(201);
     let etag = createRes.headers.get('etag')!;
     const created = vocabSessionSchema.parse(await createRes.json());
     const slug = created.summary.status.sessionSlug;
@@ -591,5 +728,73 @@ describe('M05 Vocab Focus REST lifecycle', () => {
     const detail = resultDetailSchema.parse(await resBeforeWorker.json());
     expect(detail.assessment?.status).toBe('pending');
     expect(detail.vocabItems).toHaveLength(3);
+  });
+
+  test('failed selection creates no cycle history or session', async () => {
+    const response = await sessionsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student2Cookie,
+          'content-type': 'application/json',
+          'idempotency-key': `voc-fail-${crypto.randomUUID()}`,
+        },
+        body: JSON.stringify({
+          unitSlug: insufficientAudioFixture.unitSlug,
+          scenarioSlug: insufficientAudioFixture.scenarioSlug,
+          activityType: 'vocab_focus',
+        }),
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect(problemSchema.parse(await response.json()).code).toBe(
+      'READINESS_FAILED',
+    );
+    const cycles = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.vocab_selection_cycles
+       WHERE scenario_id = ${insufficientAudioFixture.scenarioId}
+    `) as Array<{ count: number }>;
+    expect(cycles[0]?.count).toBe(0);
+    const sessions = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.practice_sessions
+       WHERE scenario_version_id = ${insufficientAudioFixture.scenarioVersionId}
+    `) as Array<{ count: number }>;
+    expect(sessions[0]?.count).toBe(0);
+  });
+
+  test('prioritizes unused vocabulary and renews the cycle without repeats in one session', async () => {
+    const create = async () => {
+      const response = await sessionsRoute.POST(
+        new Request(`${BASE_URL}/api/v1/sessions`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: student2Cookie,
+            'content-type': 'application/json',
+            'idempotency-key': `voc-cycle-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({
+            unitSlug: fixture.unitSlug,
+            scenarioSlug: fixture.scenarioSlug,
+            activityType: 'vocab_focus',
+          }),
+        }),
+      );
+      expect(response.status).toBe(201);
+      return vocabSessionSchema.parse(await response.json());
+    };
+
+    const first = await create();
+    const second = await create();
+    const firstTexts = first.progress.items.map((item) => item.referenceText);
+    const secondTexts = second.progress.items.map((item) => item.referenceText);
+    expect(new Set(firstTexts).size).toBe(3);
+    expect(new Set(secondTexts).size).toBe(3);
+    expect(
+      secondTexts.filter((text) => firstTexts.includes(text)),
+    ).toHaveLength(1);
   });
 });

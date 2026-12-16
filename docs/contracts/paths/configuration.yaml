@@ -1457,6 +1457,218 @@ paths:
         - INTERNAL_ERROR
         '503':
         - TECHNICAL_FAILURE
+    put:
+      tags:
+      - configuration
+      operationId: saveQuestionBatch
+      summary: Save a set of Question Bank edits atomically
+      description: Validate every referenced question belongs to the current editable draft, reject duplicate
+        keys and position collisions, then apply all edits in one transaction. Question text changes invalidate
+        the draft audio association; other edits preserve it. Unchanged questions stay untouched. No audio
+        generation, approval or publication occurs.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - activity_configuration_versions
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: if-match
+      responses:
+        '200':
+          description: All requested edits applied
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+              description: Current configuration validator.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/QuestionBatchUpdate.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / untrusted origin
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Configuration absent
+        '409':
+          $ref: ../responses/problem.yaml
+          description: Duplicate final position
+        '412':
+          $ref: ../responses/problem.yaml
+          description: Stale If-Match precondition
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '428':
+          $ref: ../responses/problem.yaml
+          description: If-Match required
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[A-Za-z0-9_-]+"$
+        description: Strong ETag from the current configuration or bank list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/learning/QuestionBatchWrite.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '409':
+        - INVALID_TRANSITION
+        '412':
+        - STALE_VERSION
+        '422':
+        - VALIDATION_FAILED
+        '428':
+        - PRECONDITION_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+  /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/audio-summary:
+    get:
+      tags:
+      - configuration
+      operationId: getQuestionAudioSummary
+      summary: Read Question Bank audio status counts
+      description: Counts cover the entire active editable Question Bank, not one page. Not generated means
+        no audio association; needs attention covers broken or unready associations.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-203
+      - FR-207
+      - FR-402
+      x-database-tables:
+      - activity_questions
+      - learning_assets
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            ETag:
+              schema:
+                type: string
+                pattern: ^"[A-Za-z0-9_-]+"$
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/learning/QuestionAudioSummary.schema.json
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Configuration absent
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+      parameters:
+      - name: unitSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      x-error-codes:
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
   /api/v1/units/{unitSlug}/scenarios/{scenarioSlug}/activities/activity/questions/{questionKey}:
     put:
       tags:

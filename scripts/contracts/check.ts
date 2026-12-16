@@ -148,7 +148,7 @@ async function main(): Promise<void> {
   const problemCodes = problemCodeValues(schemas);
 
   // Canonical registry integrity.
-  assert.equal(schemas.size, 156, 'canonical schema count changed');
+  assert.equal(schemas.size, 165, 'canonical schema count changed');
   const registryFiles = [...schemas.values()]
     .map((entry) => entry.relativePath)
     .sort();
@@ -360,8 +360,8 @@ async function main(): Promise<void> {
     }
   }
 
-  assert.equal(normalizedPaths.size, 91, 'HTTP path count changed');
-  assert.equal(operations.size, 111, 'operation count changed');
+  assert.equal(normalizedPaths.size, 96, 'HTTP path count changed');
+  assert.equal(operations.size, 117, 'operation count changed');
   for (const gate of gates) {
     assert.match(
       gate,
