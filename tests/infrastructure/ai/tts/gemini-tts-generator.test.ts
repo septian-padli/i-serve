@@ -657,6 +657,146 @@ describe('GeminiTtsGenerator HTTP mapping', () => {
   });
 });
 
+describe('GeminiTtsGenerator upstreamAttempted classification', () => {
+  test('local input rejections do not claim an upstream call', async () => {
+    for (const input of [
+      { text: '', kind: 'activity_question_audio' } as TtsSynthesisInput,
+      {
+        text: 'x'.repeat(GEMINI_TTS_MAX_TEXT_CHARS + 1),
+        kind: 'activity_question_audio',
+      } as TtsSynthesisInput,
+    ]) {
+      const { fetchImpl } = fakeFetch(() =>
+        jsonResponse(successPayload(base64(VALID_WAV))),
+      );
+      const { generator, calls } = harness(fetchImpl);
+      const error = await expectProviderKind(
+        generator.synthesize(input),
+        input.text === '' ? 'invalid_request' : 'input_too_large',
+      );
+      expect(error.upstreamAttempted).toBe(false);
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  test('HTTP status mappings claim an upstream call with safe codes', async () => {
+    const cases: Array<{
+      status: number;
+      kind: TtsProviderFailureKind;
+      retryAfter?: string;
+    }> = [
+      { status: 429, kind: 'rate_limited', retryAfter: '7' },
+      { status: 500, kind: 'provider_unavailable' },
+      { status: 401, kind: 'unauthorized' },
+      { status: 403, kind: 'unauthorized' },
+      { status: 400, kind: 'invalid_request' },
+    ];
+    for (const entry of cases) {
+      const { fetchImpl } = fakeFetch(
+        () =>
+          new Response(
+            JSON.stringify({ error: { status: 'UPSTREAM_ERROR' } }),
+            {
+              status: entry.status,
+              headers: {
+                'content-type': 'application/json',
+                ...(entry.retryAfter
+                  ? { 'retry-after': entry.retryAfter }
+                  : {}),
+              },
+            },
+          ),
+      );
+      const { generator, calls } = harness(fetchImpl);
+      const error = await expectProviderKind(
+        generator.synthesize(INPUT),
+        entry.kind,
+      );
+      expect(error.upstreamAttempted).toBe(true);
+      expect(error.providerStatus).toBe(entry.status);
+      expect(calls).toHaveLength(1);
+      expect(error.message).not.toContain(API_KEY);
+      expect(error.message).not.toContain(SOURCE_TEXT);
+    }
+  });
+
+  test('transport timeout and read failure stay uncertain-classifiable', async () => {
+    const timeoutError = new Error('aborted by timeout');
+    timeoutError.name = 'TimeoutError';
+    const { fetchImpl: timeoutFetch } = fakeFetch(() => {
+      throw timeoutError;
+    });
+    const timeout = await expectProviderKind(
+      harness(timeoutFetch).generator.synthesize(INPUT),
+      'timeout',
+    );
+    expect(timeout.upstreamAttempted).toBe(true);
+
+    const { fetchImpl: socketFetch } = fakeFetch(() => {
+      throw new Error('socket closed');
+    });
+    const socketFailure = await expectProviderKind(
+      harness(socketFetch).generator.synthesize(INPUT),
+      'provider_unavailable',
+    );
+    expect(socketFailure.upstreamAttempted).toBe(true);
+    expect(socketFailure.providerStatus).toBeUndefined();
+  });
+
+  test('malformed and unsupported provider responses claim an upstream call', async () => {
+    for (const entry of [
+      { body: 'not json', kind: 'malformed_response' as const },
+      {
+        body: successPayload(base64(new Uint8Array(8).fill(3)), 'audio/mulaw'),
+        kind: 'unsupported_audio' as const,
+      },
+    ]) {
+      const { fetchImpl } = fakeFetch(() => jsonResponse(entry.body));
+      const { generator, calls } = harness(fetchImpl);
+      const error = await expectProviderKind(
+        generator.synthesize(INPUT),
+        entry.kind,
+      );
+      expect(error.upstreamAttempted).toBe(true);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  test('local quota rejection does not claim an upstream call', async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      entered.resolve();
+      await release.promise;
+      return jsonResponse(successPayload(base64(VALID_WAV)));
+    }) as unknown as typeof fetch;
+    let clock = 0;
+    const { generator } = harness(fetchImpl, {
+      requestsPerMinute: 60,
+      maxQueueWaitMs: 1_500,
+      deps: {
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    });
+    const first = generator.synthesize(INPUT);
+    await entered.promise;
+    const error = await expectProviderKind(
+      generator.synthesize({ text: 'Another question?', kind: INPUT.kind }),
+      'quota_unavailable',
+    );
+    expect(error.upstreamAttempted).toBe(false);
+    expect(error.retryAfterSeconds).toBe(1);
+    expect(calls).toBe(1);
+    release.resolve();
+    await first;
+  });
+});
+
 describe('GeminiTtsGenerator quota behavior', () => {
   test('rejects a concurrent synthesis instead of queueing behind the first', async () => {
     const entered = Promise.withResolvers<void>();

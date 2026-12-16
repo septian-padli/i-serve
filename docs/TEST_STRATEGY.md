@@ -216,6 +216,8 @@ Each gate has a distinct owner and scope. Evidence from an earlier gate does not
 - The workflow runs formatting, lint, typecheck, contract verification, database/auth/contract/integration checks, a production build and Playwright `e2e`. It does not run feature unit tests under `src/**/*.test.*`.
 - Merge protections and approval configuration remain `OPEN`. Remote green on the exact pull-request head and base is required and must be observed; defining the workflow is not a passing result.
 
+The pull-request Quality workflow builds and checks a disposable final Docker runner image, in addition to repository packaging tests. The Deploy workflow rechecks the immutable image digest it just pushed before rollout. Run `bash scripts/verification/verify-docker-image.sh <image-ref>` locally after an image build; a missing maintenance script must produce a path-specific nonzero failure. The checker never runs a maintenance command. TTS failure integration tests use fake HTTP providers, isolated storage and test PostgreSQL; distinguish durable failure evidence from forbidden partial assets, and assert same-key retry and replay.
+
 ### 9.3 Staging verification
 
 - Isolated VPS environment with separate database/queue scope, secrets, OAuth settings, R2 access and provider usage.

@@ -1976,6 +1976,8 @@ Operational usage and provenance for individual AI provider requests, not a bill
 | `created_at`                  | `timestamptz`   | NN   | now()                                      | Server creation time.                                                                             |
 | `updated_at`                  | `timestamptz`   | NN   | now()                                      | Server-maintained modification time.                                                              |
 
+For TTS generation, a successful asset uses its stable request idempotency operation key. A failed attempt instead uses that key suffixed with a unique attempt ID; `usage_metrics.correlationKey` points to the stable key, and `usage_metrics.upstreamAttempted` records whether an upstream call was issued (`null` when not known). Failed rows have no asset, have a normalized `failure_code`, and are written after the generation transaction has rolled back, resolving a committed configuration version first. Timeouts and ambiguous outcomes are `uncertain`. Failure evidence must not block a retry with the same request key or mask the application failure when telemetry storage fails.
+
 **Keys and constraints:** Primary key and column-level unique/FK constraints as listed above; no additional unique constraint.
 
 **Row checks:** Valid capability/provider/status; session_id and asset_id not both set; ended_at present iff terminal; ended_at >= started_at; estimated_cost NULL or finite nonnegative; cost/currency/pricing_reference all NULL or all nonnull; currency 3 uppercase letters; usage_metrics NULL or object; schema_version >0.

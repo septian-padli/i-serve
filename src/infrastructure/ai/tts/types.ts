@@ -46,17 +46,23 @@ export class TtsProviderError extends Error {
   readonly kind: TtsProviderFailureKind;
   readonly providerStatus?: number;
   readonly retryAfterSeconds?: number;
+  readonly upstreamAttempted: boolean | null;
 
   constructor(
     kind: TtsProviderFailureKind,
     message: string,
-    options: { providerStatus?: number; retryAfterSeconds?: number } = {},
+    options: {
+      providerStatus?: number;
+      retryAfterSeconds?: number;
+      upstreamAttempted?: boolean | null;
+    } = {},
   ) {
     super(message);
     this.name = 'TtsProviderError';
     this.kind = kind;
     this.providerStatus = options.providerStatus;
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.upstreamAttempted = options.upstreamAttempted ?? null;
   }
 }
 
