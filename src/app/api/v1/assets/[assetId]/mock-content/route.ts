@@ -33,13 +33,47 @@ export async function GET(
     },
   );
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
-
-  return new Response(Buffer.from(outcome.bytes), {
-    status: 200,
+  const totalBytes = outcome.bytes.byteLength;
+  const headers = {
+    'content-type': outcome.contentType,
+    'cache-control': 'no-store',
+    'accept-ranges': 'bytes',
+    'x-request-id': requestIdFrom(request),
+  };
+  const range = request.headers.get('range');
+  if (!range) {
+    return new Response(Buffer.from(outcome.bytes), {
+      status: 200,
+      headers: { ...headers, 'content-length': String(totalBytes) },
+    });
+  }
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (!match || (match[1] === '' && match[2] === '')) {
+    return new Response(null, {
+      status: 416,
+      headers: { ...headers, 'content-range': `bytes */${totalBytes}` },
+    });
+  }
+  const start = match[1]
+    ? Number(match[1])
+    : Math.max(0, totalBytes - Number(match[2]));
+  const end =
+    match[1] && match[2] !== ''
+      ? Math.min(Number(match[2]), totalBytes - 1)
+      : totalBytes - 1;
+  if (start >= totalBytes || start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { ...headers, 'content-range': `bytes */${totalBytes}` },
+    });
+  }
+  const chunk = outcome.bytes.subarray(start, end + 1);
+  return new Response(Buffer.from(chunk), {
+    status: 206,
     headers: {
-      'content-type': outcome.contentType,
-      'cache-control': 'no-store',
-      'x-request-id': requestIdFrom(request),
+      ...headers,
+      'content-range': `bytes ${start}-${end}/${totalBytes}`,
+      'content-length': String(chunk.byteLength),
     },
   });
 }
