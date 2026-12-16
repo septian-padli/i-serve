@@ -1056,6 +1056,15 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [remediation plan](chore/post-integration-runtime-remediation/implementation-plan.md), [pipeline](../src/features/learning-content/audio-generation-pipeline.ts), [database](DATABASE.md), [AI architecture](AI_ARCHITECTURE.md).
 - **Supersedes / superseded by:** Refines `ADR-081` and `ADR-087`; does not revise provider choice, academic approval or scoring policy.
 
+### ADR-089 — Staging Asset Delivery Through the App Content Proxy (`INTERNAL`)
+- **Date / owner:** 2026-12-16; development team, staging TTS activation.
+- **Context:** Staging Garage has no public hostname, so presigned S3 URLs pointed at the internal `garage:3900` endpoint and could not be loaded by a browser. Real generated TTS audio therefore could not be reviewed or played in the staging UI even though generation succeeded and the object was stored.
+- **Decision:** Add `S3_ACCESS_MODE` to the S3 adapter. It defaults to `presigned` for directly reachable endpoints. Staging sets `S3_ACCESS_MODE=proxy`, which makes `createAccessUrl` return the existing authorized app content route with an expiry; students still need the scoped audio signature, and every request re-checks identity and asset authorization.
+- **Rationale / alternatives:** A public Garage hostname would require DNS and proxy changes outside this repository and would expose the S3 API on a second origin. Setting `S3_ENDPOINT` to the public app host would route server-side S3 operations through Cloudflare and still require a bucket-path proxy. Streaming through the existing authorized content route keeps Garage private and works with the existing mock and signed-audio paths.
+- **Consequences:** Staging audio and image bytes pass through the app process; the current content route returns a whole object rather than byte ranges, which is acceptable for the bounded staging asset sizes. Production R2 keeps presigned delivery. No API contract, schema or academic behavior changes.
+- **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging Garage`, [s3-asset-storage.ts](../src/infrastructure/storage/s3-asset-storage.ts), [mock-content route](../src/app/api/v1/assets/[assetId]/mock-content/route.ts), [storage-driver.test.ts](../tests/learning-content/storage-driver.test.ts).
+- **Supersedes / superseded by:** Refines `ADR-044`/`ADR-046` staging delivery; does not change private-bucket or presigned-URL policy for production.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

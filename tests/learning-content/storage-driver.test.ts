@@ -15,6 +15,7 @@ const STORAGE_KEYS = [
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'S3_FORCE_PATH_STYLE',
+  'S3_ACCESS_MODE',
 ] as const;
 
 function clearStorageEnv(): void {
@@ -53,6 +54,38 @@ describe('asset storage driver selection', () => {
       forcePathStyle: true,
     });
     expect(getAssetStorage()).toBeInstanceOf(S3AssetStorage);
+  });
+
+  test('uses the app content route when access mode is proxy', async () => {
+    process.env.ASSET_STORAGE_DRIVER = 's3';
+    process.env.S3_ENDPOINT = 'http://127.0.0.1:3900';
+    process.env.S3_REGION = 'garage';
+    process.env.S3_BUCKET = 'iserve-dev-assets';
+    process.env.S3_ACCESS_KEY_ID = 'GK0123456789abcdef01234567';
+    process.env.S3_SECRET_ACCESS_KEY = 'test-secret';
+    process.env.S3_ACCESS_MODE = 'proxy';
+    const previousBaseUrl = process.env.BETTER_AUTH_URL;
+    process.env.BETTER_AUTH_URL = 'https://staging.example.test';
+
+    try {
+      const storage = getAssetStorage();
+      expect(storage).toBeInstanceOf(S3AssetStorage);
+      const access = await storage.createAccessUrl({
+        assetId: '01a27dc7-8f94-7000-a518-af511c149037',
+        objectKey: 'tts/questions/example.wav',
+        contentType: 'audio/wav',
+      });
+      expect(access.url).toStartWith(
+        'https://staging.example.test/api/v1/assets/01a27dc7-8f94-7000-a518-af511c149037/mock-content?expires=',
+      );
+      expect(access.contentType).toBe('audio/wav');
+    } finally {
+      if (previousBaseUrl === undefined) {
+        delete process.env.BETTER_AUTH_URL;
+      } else {
+        process.env.BETTER_AUTH_URL = previousBaseUrl;
+      }
+    }
   });
 
   test('rejects an unknown driver', () => {
