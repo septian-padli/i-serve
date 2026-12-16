@@ -27,8 +27,8 @@ import {
   userProfiles,
 } from '../../src/infrastructure/database/schema';
 import { getAssetStorage } from '../../src/infrastructure/storage';
-import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-storage';
 import { SEED_UNITS } from './seed-content';
+import { resolveSeedDatasetAnchor } from './seed-anchor';
 
 type Db = DatabaseClient['db'];
 
@@ -110,23 +110,28 @@ async function assertPrimaryContent(db: Db): Promise<void> {
 /** Runs every local seed stage without resetting or deleting existing data. */
 export async function seedFullLocalDatabase(
   db: Db,
-  storage: AssetStoragePort,
 ): Promise<Record<string, unknown>> {
   assertFullLocalSeedEnvironment();
   const preflight = await preflightFullLocalSeed({
     checkPracticeCompatibility: true,
+    checkGarageWrite: true,
   });
-  const accounts = await seedFullLocalAccounts(db);
+  const storage = getAssetStorage();
+  const anchorAt = await resolveSeedDatasetAnchor(db);
+  const createdAt = new Date(anchorAt.getTime() - 91 * 86_400_000);
+  const accounts = await seedFullLocalAccounts(db, { anchorAt });
   if (accounts.conflicts.length) {
     throw new Error(
       `Local fixture account conflicts: ${accounts.conflicts.join(', ')}`,
     );
   }
   const lecturerId = await fixtureLecturerId(db);
-  const configs = await seedSyntheticConfigurations(db);
-  const content = await seedDevelopmentContent(db);
+  const configs = await seedSyntheticConfigurations(db, { createdAt });
+  const content = await seedDevelopmentContent(db, { createdAt });
   const audio = await seedPersistentDummyAudio(db, storage, lecturerId);
-  const versionedConversation = await versionFixtureConversationLimits(db);
+  const versionedConversation = await versionFixtureConversationLimits(db, {
+    createdAt,
+  });
   if (
     versionedConversation.conflicts.length ||
     versionedConversation.issues.length
@@ -138,17 +143,20 @@ export async function seedFullLocalDatabase(
       ].join('\n'),
     );
   }
-  const activities = await prepareAndPublishFixtureActivities(db);
+  const activities = await prepareAndPublishFixtureActivities(db, {
+    createdAt,
+  });
   if (activities.issues.length) throw new Error(activities.issues.join('\n'));
   const banners = await seedBanners({ db, storage, lecturerId });
   await assertPrimaryContent(db);
-  const practice = await seedPracticeFixtures(db);
-  const assessments = await seedAssessmentFixtures(db);
-  const operations = await seedSyntheticOperations(db);
+  const practice = await seedPracticeFixtures(db, { anchorAt });
+  const assessments = await seedAssessmentFixtures(db, { anchorAt });
+  const operations = await seedSyntheticOperations(db, { anchorAt });
   const statistics = await seedStatistics(db);
   const verification = await verifyFullLocalSeed(db, storage, preflight);
   return {
     environment: 'local development',
+    datasetAnchor: anchorAt.toISOString(),
     dummyAudioPreflight: {
       byteSize: preflight.byteSize,
       sha256: preflight.sha256,
@@ -175,7 +183,7 @@ if (import.meta.main) {
     const databaseUrl = process.env.DATABASE_URL!;
     const client = createDatabaseClient(databaseUrl);
     try {
-      const report = await seedFullLocalDatabase(client.db, getAssetStorage());
+      const report = await seedFullLocalDatabase(client.db);
       console.log(JSON.stringify(report, null, 2));
       if (!(report.verification as { passed: boolean }).passed) {
         process.exitCode = 1;

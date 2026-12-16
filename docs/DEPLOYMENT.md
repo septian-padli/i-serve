@@ -94,10 +94,11 @@ sh deploy/local/garage-bootstrap.sh
 ```
 
 Set `ASSET_STORAGE_DRIVER=s3` in `.env` after the service is healthy. The bootstrap is idempotent: it assigns the single-node layout, imports the development key, creates `S3_BUCKET`, and grants read/write/owner access. Tests and CI leave `ASSET_STORAGE_DRIVER` unset so they use `LocalMockAssetStorage`.
+For isolated QA, `GARAGE_ENV_FILE` selects an explicit environment file for the read-only Garage bootstrap verification; it defaults to `./.env`. Keep database URL, Compose project, service ports and Garage credentials scoped consistently to that isolated environment.
 
 ### Local banner seed
 
-`make db-reset` is the full local-only QA reset path and runs local Garage bootstrap. It validates the exact supplied WAV and confirms the local PostgreSQL/Garage Compose targets before considering a schema drop. At this baseline, full-seed preflight then refuses the reset because the approved Catch the Point completed outcomes cannot be represented without five accepted Student audio answers, which the fixture policy forbids fabricating. It never deletes Docker volumes or purges the bucket. See the [current blocker](chore/full-local-database-seeder/dataset-specification.md).
+`make db-reset` is the full local-only QA reset path and runs local Garage bootstrap. It validates the required owner-supplied WAV, supported fixture semantics and exact local PostgreSQL/Garage Compose targets before dropping schemas. The remediation permits explicitly synthetic Student evidence without claiming participant recordings or provider assessments. Mixed-modality Catch the Point scores remain withheld, with the original scored-result target still subject to B06 approval. Reset never deletes Docker volumes or purges the bucket. See [remediation status](chore/full-local-database-seeder/remediation.md).
 
 ```bash
 make db-reset

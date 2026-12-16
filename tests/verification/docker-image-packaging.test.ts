@@ -5,6 +5,7 @@ import { join } from 'node:path';
 const root = join(import.meta.dir, '..', '..');
 const dockerfile = readFileSync(join(root, 'Dockerfile'), 'utf8');
 const dockerignore = readFileSync(join(root, '.dockerignore'), 'utf8');
+const gitignore = readFileSync(join(root, '.gitignore'), 'utf8');
 const checker = readFileSync(
   join(root, 'scripts/verification/verify-docker-image.sh'),
   'utf8',
@@ -32,6 +33,30 @@ describe('Docker runner packaging', () => {
     expect(dockerignore.split(/\r?\n/)).toContain(
       'public/assets/audio/tts/questions/dummy-audio.wav',
     );
+  });
+
+  test('excludes downloaded nested TTS WAVs from both Docker context and Git', () => {
+    const rule = 'public/assets/audio/tts/questions/*/*/*.wav';
+    expect(dockerignore.split(/\r?\n/)).toContain(rule);
+    expect(gitignore.split(/\r?\n/)).toContain(rule);
+  });
+
+  test('keep required app assets and deployed scripts in the build context', () => {
+    const ignored = dockerignore.split(/\r?\n/);
+    expect(ignored).not.toContain('public');
+    expect(ignored).not.toContain('src');
+    expect(ignored).not.toContain('scripts');
+    expect(ignored).not.toContain('drizzle');
+    for (const path of ['public', 'src', 'drizzle', 'scripts', 'tests']) {
+      expect(dockerfile).toContain(`COPY ${path} ./${path}`);
+    }
+    expect(checker).toContain('/app/scripts/storage/purge-staging-bucket.ts');
+  });
+
+  test('final-image checker must reject downloaded audio shipped in the release', () => {
+    expect(checker).toContain('/app/public');
+    expect(checker).toContain('test -r "$path"');
+    expect(checker).toMatch(/missing=1[\s\S]*exit "\$missing"/);
   });
 
   test('copies every deployed script into the runner stage', () => {

@@ -5,18 +5,18 @@
 
 ## 1. Overview
 
-A responsive, bilingual (English/Indonesian) AI-assisted English learning web application for English for Hospitality, focused on restaurant service and Food & Beverage. It supports the *Beyond the Menu* module and associated doctoral research.
+A responsive, bilingual (English/Indonesian) AI-assisted English learning web application for English for Hospitality, focused on restaurant service and Food & Beverage. It supports the _Beyond the Menu_ module and associated doctoral research.
 
 The application provides contextual speaking practice, rubric-based assessment, actionable feedback and structured learning results for research monitoring. It is a supporting learning medium, not a digital textbook, LMS or restaurant operations system. The official product name is not yet selected.
 
-| Module | Responsibility |
-|---|---|
-| M01 Core System & User Management | Authentication, account status, password recovery and role-based access. |
-| M02 Learning Content & Scenario Management | Units, scenarios, materials, reference dialogues, question banks, vocabulary and availability. |
-| M03 Meet the Guest & Role-Play | Voice interaction with a Virtual Guest, objectives and post-session assessment. |
-| M04 Catch the Point & Spoken Response Assessment | Five distinct randomized audio questions, spoken answers, assessment after completion. |
-| M05 Language Boost & Pronunciation Practice | Reference-text pronunciation assessment, retries and session results. |
-| M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and authorized CSV export. |
+| Module                                           | Responsibility                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| M01 Core System & User Management                | Authentication, account status, password recovery and role-based access.                       |
+| M02 Learning Content & Scenario Management       | Units, scenarios, materials, reference dialogues, question banks, vocabulary and availability. |
+| M03 Meet the Guest & Role-Play                   | Voice interaction with a Virtual Guest, objectives and post-session assessment.                |
+| M04 Catch the Point & Spoken Response Assessment | Five distinct randomized audio questions, spoken answers, assessment after completion.         |
+| M05 Language Boost & Pronunciation Practice      | Reference-text pronunciation assessment, retries and session results.                          |
+| M06 Learning Results & Research Monitoring       | Independent results, history, lecturer monitoring, filters and authorized CSV export.          |
 
 Content hierarchy is **Unit → Scenario → optional learning activities**; Students freely choose published, available activities. The interface supports English and Indonesian, while learning exercises remain English. **Playful Immersive Learning — Experimental Editorial** is the finalized application-wide visual identity, based on the current landing (ADR-036). One shared component system (pill controls, 12px inputs, 16px cards, 24px panels, Fraunces display/page/section roles, lavender/mint/peach activity identity) is implemented in `src/components/` (ADR-041). The landing and Student Dashboard are migrated reference implementations; Authentication, practice surfaces and Lecturer adopt the shared primitives with their existing compositions. The public landing is a compact three-section page (hero, activity overview, start) with a CSS-only entrance and no orb, WebGL, GSAP or scroll choreography (ADR-059); landing E2E, bundle-boundary and Lighthouse evidence are recorded in `verification/lighthouse/`. See [Project Context](PROJECT_CONTEXT.md) and [Design](docs/DESIGN.md).
 
@@ -29,16 +29,16 @@ The first Lecturer is provisioned through a restricted bootstrap. Later Lecturer
 
 ## 3. Technology Stack
 
-| Area | Baseline |
-|---|---|
-| Architecture | Modular monolith, single repository, Next.js Full Stack. |
-| Language / runtime | TypeScript, Bun runtime and package manager. |
-| Database / ORM | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (45 tables). |
-| Authentication | Self-hosted Better Auth (`/api/auth/*`). |
-| API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway. |
-| UI | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. The landing uses CSS-only motion; `gsap`, `three` and React Three Fiber are removed from the landing (ADR-059). |
-| AI providers | Gemini Live/LLM/TTS and Azure Speech, behind server-side adapters and deterministic scoring. |
-| Storage / operations | Cloudflare R2, Pino, Docker Compose on a single VPS, GitHub Actions. |
+| Area                  | Baseline                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Architecture          | Modular monolith, single repository, Next.js Full Stack.                                                                                                                                                                                                                                                                 |
+| Language / runtime    | TypeScript, Bun runtime and package manager.                                                                                                                                                                                                                                                                             |
+| Database / ORM        | PostgreSQL, Drizzle ORM, Bun native SQL (`drizzle-orm/bun-sql`). Physical schema: [DATABASE.md](docs/DATABASE.md) (45 tables).                                                                                                                                                                                           |
+| Authentication        | Self-hosted Better Auth (`/api/auth/*`).                                                                                                                                                                                                                                                                                 |
+| API / jobs / realtime | Contract-first OpenAPI 3.1 and JSON Schema Draft 2020-12, Zod validation, RFC 9457 errors, `pg-boss`, dedicated `ws` gateway.                                                                                                                                                                                            |
+| UI                    | shadcn/ui, Tailwind CSS, Lucide React, Motion, DM Sans, Fraunces display role, Zustand, React Hook Form, Tiptap. Fraunces is self-hosted in `src/app/fonts/` and declared once in `src/app/globals.css`. The landing uses CSS-only motion; `gsap`, `three` and React Three Fiber are removed from the landing (ADR-059). |
+| AI providers          | Gemini Live/LLM/TTS and Azure Speech, behind server-side adapters and deterministic scoring.                                                                                                                                                                                                                             |
+| Storage / operations  | Cloudflare R2, Pino, Docker Compose on a single VPS, GitHub Actions.                                                                                                                                                                                                                                                     |
 
 Selected technologies are internal baselines. Exact package versions, model/SDK details and compatibility gates remain subject to the decisions and open items in [Architecture](docs/ARCHITECTURE.md), [AI Architecture](docs/AI_ARCHITECTURE.md) and [Decisions](docs/DECISIONS.md).
 
@@ -90,27 +90,29 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 
 ### Commands
 
-| Purpose | Command |
-|---|---|
-| Development server | `bun run dev` |
-| Production build / local server | `bun run build` / `bun run start` |
-| Lint / strict types | `bun run lint` / `bun run typecheck` |
-| Format changed files | `bunx prettier --write <paths>` |
-| Migrations / development content | `bun run db:migrate` / `bun run db:seed --dev` |
-| Reset local DB and reseed | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
-| Full local QA seed without reset | `make db-seed-full` |
-| Verify and summarize full seed | `make db-seed-verify` / `make db-seed-summary` |
-| Isolated database tests | `bun run db:test` |
-| Contract verify / regression | `bun run contracts:verify` / `bun run contracts:test` |
-| Auth regression | `bun run auth:test` |
-| First-Lecturer provisioning | `bun run auth:bootstrap` |
-| Reconcile missing Student profiles | `bun run auth:reconcile` |
-| QA integration checks | `bun run test:integration` |
-| Browser E2E | `bun run test:e2e` |
+| Purpose                            | Command                                                      |
+| ---------------------------------- | ------------------------------------------------------------ |
+| Development server                 | `bun run dev`                                                |
+| Production build / local server    | `bun run build` / `bun run start`                            |
+| Lint / strict types                | `bun run lint` / `bun run typecheck`                         |
+| Format changed files               | `bunx prettier --write <paths>`                              |
+| Migrations / development content   | `bun run db:migrate` / `bun run db:seed --dev`               |
+| Reset local DB and reseed          | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
+| Full local QA seed without reset   | `make db-seed-full`                                          |
+| Verify and summarize full seed     | `make db-seed-verify` / `make db-seed-summary`               |
+| Isolated database tests            | `bun run db:test`                                            |
+| Contract verify / regression       | `bun run contracts:verify` / `bun run contracts:test`        |
+| Auth regression                    | `bun run auth:test`                                          |
+| First-Lecturer provisioning        | `bun run auth:bootstrap`                                     |
+| Reconcile missing Student profiles | `bun run auth:reconcile`                                     |
+| QA integration checks              | `bun run test:integration`                                   |
+| Browser E2E                        | `bun run test:e2e`                                           |
 
 ### Accounts and Test Databases
 
 `make db-seed-accounts` creates the 3 Lecturer and 25 Student local fixtures with the intentionally weak local-only password `password123`; creation is offline and existing credentials, roles and statuses are preserved. The legacy `bun run db:seed:accounts --staging` path continues to seed only the existing staging accounts. Never use these credentials in production or research sessions.
+
+The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `SEED_DATASET_ANCHOR` supplies deterministic isolated test input; a conflicting override fails. Catch the Point retains mixed-modality withholding rather than inventing scored Boolean evidence. See [F01–F07 remediation status](docs/chore/full-local-database-seeder/remediation.md) for supported outcomes and actual verification evidence.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 
@@ -125,19 +127,19 @@ Coordinate shared contracts, dependencies and architecture before merging. Codin
 
 ## 7. Documentation Index
 
-| Document | Responsibility |
-|---|---|
-| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Orientation, source hierarchy, scope, stakeholders and material dependencies. |
-| [AGENTS.md](AGENTS.md) | Permanent agent-agnostic working instructions. |
-| [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Functional/non-functional requirements, rules, acceptance criteria and dependencies. |
-| [DESIGN.md](docs/DESIGN.md) / [sitemap.yaml](docs/sitemap.yaml) | UX, visual specifications, routes and navigation. |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) / [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md) | Technical structure, security and AI/audio pipelines. |
-| [DATABASE.md](docs/DATABASE.md) | Physical data model, persistence and lifecycle. |
-| [api-spec.yaml](docs/api-spec.yaml) / [contracts/](docs/contracts/README.md) | OpenAPI entry point, canonical schemas, fixtures and realtime protocol. |
-| [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) / [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Implementation conventions and verification gates. |
-| [academic/](docs/academic/README.md) | Researcher rubric, Unit 2 & Unit 5 specifications, and reconciled speech-metrics research. |
-| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Baseline AI evaluation/calibration protocol and deployment procedures. |
-| [DECISIONS.md](docs/DECISIONS.md) | Decision history, rationale and supersession. |
+| Document                                                                                    | Responsibility                                                                             |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)                                                    | Orientation, source hierarchy, scope, stakeholders and material dependencies.              |
+| [AGENTS.md](AGENTS.md)                                                                      | Permanent agent-agnostic working instructions.                                             |
+| [REQUIREMENTS.md](docs/REQUIREMENTS.md)                                                     | Functional/non-functional requirements, rules, acceptance criteria and dependencies.       |
+| [DESIGN.md](docs/DESIGN.md) / [sitemap.yaml](docs/sitemap.yaml)                             | UX, visual specifications, routes and navigation.                                          |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) / [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md)     | Technical structure, security and AI/audio pipelines.                                      |
+| [DATABASE.md](docs/DATABASE.md)                                                             | Physical data model, persistence and lifecycle.                                            |
+| [api-spec.yaml](docs/api-spec.yaml) / [contracts/](docs/contracts/README.md)                | OpenAPI entry point, canonical schemas, fixtures and realtime protocol.                    |
+| [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) / [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Implementation conventions and verification gates.                                         |
+| [academic/](docs/academic/README.md)                                                        | Researcher rubric, Unit 2 & Unit 5 specifications, and reconciled speech-metrics research. |
+| [AI_EVALUATION.md](docs/AI_EVALUATION.md) / [DEPLOYMENT.md](docs/DEPLOYMENT.md)             | Baseline AI evaluation/calibration protocol and deployment procedures.                     |
+| [DECISIONS.md](docs/DECISIONS.md)                                                           | Decision history, rationale and supersession.                                              |
 
 ## 8. Security and Research Data
 

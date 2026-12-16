@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, count, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like } from 'drizzle-orm';
 import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 import { parsePcmWavBytes } from '../../src/features/activity/audio-validation';
 import type { DatabaseClient } from '../../src/infrastructure/database/client';
@@ -9,6 +9,8 @@ import {
   activityConfigurationVersions,
   activitySessionQuestions,
   assessmentResults,
+  aiUsageRecords,
+  aiConfigurationVersions,
   banners,
   learningAssets,
   learningUnits,
@@ -18,12 +20,6 @@ import {
   users,
   vocabConfigurations,
   vocabReferences,
-  studentStatistics,
-  studentUnitStatistics,
-  studentActivityStatistics,
-  unitStatistics,
-  scenarioStatistics,
-  activityStatistics,
 } from '../../src/infrastructure/database/schema';
 import { SEED_BANNERS } from './seed-banners';
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
@@ -35,6 +31,10 @@ import { assertFullLocalSeedEnvironment } from './seed-full-guard';
 import { preflightFullLocalSeed } from './preflight-full-seed';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { getAssetStorage } from '../../src/infrastructure/storage';
+import { resolveSeedDatasetAnchor } from './seed-anchor';
+import { verifySeedStatistics } from './verify-seed-statistics';
+import { verifySeedPractice } from './verify-seed-practice';
+import { verifySeedAssessments } from './verify-seed-assessments';
 
 type Db = DatabaseClient['db'];
 const CREATION_KEY_PREFIX = 'local-full-seed:v1:%';
@@ -60,6 +60,8 @@ export async function verifyFullLocalSeed(
   const errors: string[] = [];
   const warnings: string[] = [];
   const counts: Record<string, number> = {};
+  const anchorAt = await resolveSeedDatasetAnchor(db);
+  const fixtures = buildPracticeFixtures(anchorAt);
 
   const accountRows = await db
     .select({
@@ -370,20 +372,14 @@ export async function verifyFullLocalSeed(
     if (actual !== 100)
       errors.push(`Expected 100 ${activityType} sessions; found ${actual}`);
   }
-  const fixtureKeys = new Set(
-    buildPracticeFixtures().map((fixture) => fixture.creationKey),
-  );
+  const fixtureKeys = new Set(fixtures.map((fixture) => fixture.creationKey));
   if (fixtureSessions.some((row) => !fixtureKeys.has(row.creationKey))) {
     errors.push('Unexpected fixture practice creation key found');
   }
   const expectedByKey = new Map<
     string,
     ReturnType<typeof buildPracticeFixtures>[number]
-  >(
-    buildPracticeFixtures().map(
-      (fixture) => [fixture.creationKey, fixture] as const,
-    ),
-  );
+  >(fixtures.map((fixture) => [fixture.creationKey, fixture] as const));
   const expectedInteractionStatus = {
     completed_scored: 'finished',
     assessment_pending: 'finished',
@@ -411,7 +407,7 @@ export async function verifyFullLocalSeed(
     }
   }
   for (const outcome of PRACTICE_OUTCOMES) {
-    const expectedKeys = buildPracticeFixtures()
+    const expectedKeys = fixtures
       .filter((fixture) => fixture.outcome === outcome)
       .map((fixture) => fixture.creationKey);
     const actual = fixtureSessions.filter((session) =>
@@ -497,8 +493,12 @@ export async function verifyFullLocalSeed(
     const typeResults = results.filter((result) =>
       typeSessions.some((session) => session.id === result.sessionId),
     );
-    const expectedCompleted = activityType === 'conversation' ? 70 : 0;
-    const expectedWithheld = activityType === 'conversation' ? 5 : 75;
+    const expectedCompleted = activityType === 'activity' ? 0 : 70;
+    const expectedWithheld = activityType === 'activity' ? 75 : 5;
+    if (activityType === 'activity')
+      warnings.push(
+        'Original Catch the Point target: 70 scored / 5 withheld. Supported categorized mixed-modality dataset: 0 scored / 75 withheld; B06 owner approval remains open.',
+      );
     const actual = (status: string) =>
       typeResults.filter((result) => result.status === status).length;
     if (
@@ -521,20 +521,61 @@ export async function verifyFullLocalSeed(
     }
   }
 
-  const statistics = [
-    ['student_statistics', studentStatistics],
-    ['student_unit_statistics', studentUnitStatistics],
-    ['student_activity_statistics', studentActivityStatistics],
-    ['unit_statistics', unitStatistics],
-    ['scenario_statistics', scenarioStatistics],
-    ['activity_statistics', activityStatistics],
-  ] as const;
-  for (const [name, table] of statistics) {
-    const [row] = await db.select({ value: count() }).from(table);
-    counts[name] = row?.value ?? 0;
-    if ((row?.value ?? 0) === 0)
-      errors.push(`Statistics aggregate is empty: ${name}`);
+  const operations = await db
+    .select()
+    .from(aiUsageRecords)
+    .where(like(aiUsageRecords.operationKey, 'local-full-seed:v1:operation:%'));
+  counts.syntheticOperations = operations.length;
+  const operationConfigs = await db.select().from(aiConfigurationVersions);
+  const expectedOperationKeys = new Set<string>();
+  for (const activityType of ['conversation', 'activity', 'vocab_focus']) {
+    for (const [index, status] of [
+      'succeeded',
+      'failed',
+      'uncertain',
+    ].entries()) {
+      const key = `local-full-seed:v1:operation:${activityType}:${status}`;
+      expectedOperationKeys.add(key);
+      const row = operations.find(
+        (operation) => operation.operationKey === key,
+      );
+      const configuration = operationConfigs.find(
+        (config) => config.id === row?.aiConfigurationVersionId,
+      );
+      const metrics = row?.usageMetrics as Record<string, unknown> | null;
+      const startedAt = anchorAt.getTime() - (30 - index) * 86_400_000;
+      if (
+        !row ||
+        row.status !== status ||
+        row.capability !== 'tts' ||
+        row.provider !== 'mock-tts' ||
+        row.actualModel !== 'mock-tts-v1' ||
+        row.providerRequestId !== null ||
+        metrics?.syntheticFixture !== true ||
+        metrics?.externalRequest !== false ||
+        metrics?.fixtureKind !== 'local-operational-example' ||
+        configuration?.configurationKey !==
+          `synthetic-default-${activityType.replace('_', '-')}-bundle` ||
+        row.startedAt.getTime() !== startedAt ||
+        row.endedAt?.getTime() !== startedAt + 850 ||
+        row.createdAt.getTime() !== startedAt ||
+        row.updatedAt.getTime() !== startedAt + 850
+      ) {
+        errors.push(
+          `Synthetic operation provenance/chronology mismatch: ${key}`,
+        );
+      }
+    }
   }
+  if (operations.some((row) => !expectedOperationKeys.has(row.operationKey))) {
+    errors.push('Unexpected fixture-owned synthetic operation identity');
+  }
+
+  errors.push(...(await verifySeedPractice(db, fixtures, anchorAt)));
+  errors.push(...(await verifySeedAssessments(db, fixtureSessionIds)));
+  const statistics = await verifySeedStatistics(db, fixtureSessionIds);
+  errors.push(...statistics.errors);
+  Object.assign(counts, statistics.counts);
 
   if (!results.length)
     warnings.push('No fixture assessment results are present');

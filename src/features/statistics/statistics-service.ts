@@ -38,7 +38,7 @@ type AppDb = DatabaseClient['db'];
 const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
 
-interface SessionAggregateSource {
+export interface SessionAggregateSource {
   activityType: 'conversation' | 'activity' | 'vocab_focus';
   interactionStatus: string;
   assessmentStatus: string | null;
@@ -50,9 +50,12 @@ interface SessionAggregateSource {
   rubricScoreMax: string | null;
   rubricActivityType: string | null;
   synthetic: boolean;
+  startedAt?: Date | null;
+  endedAt?: Date | null;
+  lastActivityAt?: Date | null;
 }
 
-interface ComputedGrainStats {
+export interface ComputedGrainStats {
   sourceSessionCount: number;
   scoredSessionCount: number;
   statusCounts: StatusCounts;
@@ -61,6 +64,11 @@ interface ComputedGrainStats {
     { sessionCount: string; scoredSessionCount: string }
   >;
   scoreSeries: ScoreSeries[];
+  metricDetails: {
+    completedAttempts: string;
+    practiceDurationMs: string;
+    latestActivityAt: string | null;
+  };
   calculatedAt: Date;
 }
 
@@ -126,7 +134,7 @@ function resolveEligibleScore(
   };
 }
 
-function computeAggregateFromRows(
+export function computeAggregateFromRows(
   rows: SessionAggregateSource[],
 ): ComputedGrainStats {
   const interactionCounts: Record<string, number> = {};
@@ -231,6 +239,31 @@ function computeAggregateFromRows(
     },
     activityBreakdownObj,
     scoreSeries,
+    metricDetails: {
+      completedAttempts: String(
+        rows.filter((row) => row.interactionStatus === 'finished').length,
+      ),
+      practiceDurationMs: String(
+        rows.reduce(
+          (total, row) =>
+            total +
+            (row.startedAt && row.endedAt
+              ? Math.max(0, row.endedAt.getTime() - row.startedAt.getTime())
+              : 0),
+          0,
+        ),
+      ),
+      latestActivityAt:
+        rows
+          .reduce<Date | null>(
+            (latest, row) =>
+              row.lastActivityAt && (!latest || row.lastActivityAt > latest)
+                ? row.lastActivityAt
+                : latest,
+            null,
+          )
+          ?.toISOString() ?? null,
+    },
     calculatedAt: new Date(),
   };
 }
@@ -252,6 +285,9 @@ async function queryAggregateSources(
       rubricScoreMax: rubricVersions.scoreMax,
       rubricActivityType: rubricVersions.activityType,
       synthetic: practiceSessions.synthetic,
+      startedAt: practiceSessions.startedAt,
+      endedAt: practiceSessions.endedAt,
+      lastActivityAt: practiceSessions.lastActivityAt,
     })
     .from(practiceSessions)
     .innerJoin(
@@ -286,6 +322,9 @@ async function queryAggregateSources(
       row.rubricScoreMax === null ? null : String(row.rubricScoreMax),
     rubricActivityType: row.rubricActivityType ?? null,
     synthetic: row.synthetic === true,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
+    lastActivityAt: row.lastActivityAt,
   }));
 }
 
@@ -362,7 +401,7 @@ export async function recomputeStatisticsForSession(
     statusCounts: stats.statusCounts,
     activityBreakdown: stats.activityBreakdownObj,
     scoreSeries: stats.scoreSeries,
-    metricDetails: {},
+    metricDetails: stats.metricDetails,
     calculatedAt: stats.calculatedAt,
   });
 

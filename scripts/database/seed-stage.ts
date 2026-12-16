@@ -22,6 +22,7 @@ import { verifyFullLocalSeed } from './seed-verify';
 import { formatSeedSummary } from './seed-summary';
 import { runMigrations } from './migrate';
 import { assertLocalComposeTargets } from './local-compose-guard';
+import { resolveSeedDatasetAnchor } from './seed-anchor';
 
 const STAGES = [
   'full',
@@ -72,7 +73,7 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
   if (stage === 'full') {
     const client = createDatabaseClient(process.env.DATABASE_URL!);
     try {
-      const report = await seedFullLocalDatabase(client.db, getAssetStorage());
+      const report = await seedFullLocalDatabase(client.db);
       console.log(JSON.stringify(report, null, 2));
       if (!(report.verification as { passed: boolean }).passed)
         process.exitCode = 1;
@@ -121,12 +122,20 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
   const client = createDatabaseClient(process.env.DATABASE_URL!);
   try {
     const db = client.db;
+    const anchorAt = await resolveSeedDatasetAnchor(db);
+    const createdAt = new Date(anchorAt.getTime() - 91 * 86_400_000);
     if (stage === 'config') {
       console.log(
-        JSON.stringify(await seedSyntheticConfigurations(db), null, 2),
+        JSON.stringify(
+          await seedSyntheticConfigurations(db, { createdAt }),
+          null,
+          2,
+        ),
       );
     } else if (stage === 'content') {
-      console.log(formatSeedReport(await seedDevelopmentContent(db)));
+      console.log(
+        formatSeedReport(await seedDevelopmentContent(db, { createdAt })),
+      );
     } else if (stage === 'audio') {
       await preflightFullLocalSeed();
       const lecturerId = await activeFixtureLecturerId(db);
@@ -135,8 +144,12 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
         getAssetStorage(),
         lecturerId,
       );
-      const conversation = await versionFixtureConversationLimits(db);
-      const activities = await prepareAndPublishFixtureActivities(db);
+      const conversation = await versionFixtureConversationLimits(db, {
+        createdAt,
+      });
+      const activities = await prepareAndPublishFixtureActivities(db, {
+        createdAt,
+      });
       const report = { audio, conversation, activities };
       console.log(JSON.stringify(report, null, 2));
       if (
@@ -156,9 +169,13 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
         ),
       );
     } else if (stage === 'practice') {
-      console.log(JSON.stringify(await seedPracticeFixtures(db), null, 2));
+      console.log(
+        JSON.stringify(await seedPracticeFixtures(db, { anchorAt }), null, 2),
+      );
     } else if (stage === 'assessments') {
-      console.log(JSON.stringify(await seedAssessmentFixtures(db), null, 2));
+      console.log(
+        JSON.stringify(await seedAssessmentFixtures(db, { anchorAt }), null, 2),
+      );
     } else if (stage === 'statistics') {
       console.log(
         JSON.stringify(
@@ -168,7 +185,13 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
         ),
       );
     } else {
-      console.log(JSON.stringify(await seedSyntheticOperations(db), null, 2));
+      console.log(
+        JSON.stringify(
+          await seedSyntheticOperations(db, { anchorAt }),
+          null,
+          2,
+        ),
+      );
     }
   } finally {
     await client.close();

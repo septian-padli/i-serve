@@ -1,5 +1,10 @@
-import { createHash } from 'node:crypto';
-import { HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { parsePcmWavBytes } from '../../src/features/activity/audio-validation';
 import { getAssetStorageEnvironment } from '../../src/infrastructure/config/env';
 import { assertFullLocalSeedEnvironment } from './seed-full-guard';
@@ -11,9 +16,12 @@ export const DUMMY_AUDIO_PATH = new URL(
   import.meta.url,
 );
 
-/** Validates every destructive/full-seed prerequisite without writing data. */
+/** Validates every destructive/full-seed prerequisite without writing database data. */
 export async function preflightFullLocalSeed(
-  options: { checkPracticeCompatibility?: boolean } = {},
+  options: {
+    checkPracticeCompatibility?: boolean;
+    checkGarageWrite?: boolean;
+  } = {},
 ): Promise<{
   byteSize: number;
   sha256: string;
@@ -60,11 +68,31 @@ export async function preflightFullLocalSeed(
       secretAccessKey: environment.secretAccessKey,
     },
   });
+  let probeKey: string | null = null;
   try {
     await client.send(new HeadBucketCommand({ Bucket: environment.bucket }));
+    if (options.checkGarageWrite) {
+      probeKey = `local-full-seed/preflight-${randomUUID()}.probe`;
+      await client.send(
+        new PutObjectCommand({
+          Bucket: environment.bucket,
+          Key: probeKey,
+          Body: 'ok',
+          ContentType: 'text/plain',
+        }),
+      );
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: environment.bucket,
+          Key: probeKey,
+        }),
+      );
+    }
   } catch {
     throw new Error(
-      'Local Garage is unavailable or the configured development bucket is not readable; run `make garage-up` and `make garage-verify`',
+      probeKey
+        ? 'Local Garage development bucket is not writable; grant the development key write/delete access and run `make garage-verify`'
+        : 'Local Garage is unavailable or the configured development bucket is not readable; run `make garage-up` and `make garage-verify`',
     );
   } finally {
     client.destroy();
@@ -83,6 +111,7 @@ if (import.meta.main) {
   try {
     const audio = await preflightFullLocalSeed({
       checkPracticeCompatibility: true,
+      checkGarageWrite: true,
     });
     console.log(
       `Full local seed preflight passed: WAV ${audio.byteSize} bytes, ${audio.durationMs} ms, SHA-256 ${audio.sha256}; local database and Garage targets verified.`,

@@ -76,9 +76,8 @@ function requireGemini(
  * The function fails closed: a `real` capability without its complete
  * credential set throws, and synthetic providers in production require the
  * explicit `AI_ALLOW_SYNTHETIC_IN_PRODUCTION` opt-in. It never falls back from
- * `real` to `mock` outside development, because a synthetic result recorded as
- * a participant assessment would misreport academic evidence. Development TTS
- * always uses explicitly synthetic mock audio to prevent provider requests.
+ * `real` to `mock`, because a synthetic result recorded as a participant
+ * assessment would misreport academic evidence.
  */
 export function resolveAiProviderConfig(
   environment: ServerEnvironment,
@@ -110,9 +109,7 @@ export function resolveAiProviderConfig(
     tts: {
       ...requireGemini(
         'tts',
-        nodeEnvironment === 'development'
-          ? 'mock'
-          : resolveMode(environment.AI_TTS_MODE, globalMode),
+        resolveMode(environment.AI_TTS_MODE, globalMode),
         environment.GEMINI_API_KEY,
         environment.GEMINI_TTS_MODEL,
         'GEMINI_TTS_MODEL',

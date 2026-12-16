@@ -31,6 +31,17 @@ export function assertFullLocalSeedEnvironment(
     );
   }
 
+  const modes = [
+    env.AI_LIVE_MODE || env.AI_PROVIDER_MODE || 'mock',
+    env.AI_EVALUATOR_MODE || env.AI_PROVIDER_MODE || 'mock',
+    env.AI_SPEECH_MODE || env.AI_PROVIDER_MODE || 'mock',
+    env.AI_TTS_MODE || env.AI_PROVIDER_MODE || 'mock',
+  ];
+  if (modes.some((mode) => mode !== 'mock')) {
+    throw new Error(
+      'Full local seeding requires mock mode for every AI capability',
+    );
+  }
   if (options.requireStorage === false) return;
 
   if ((env.ASSET_STORAGE_DRIVER || 'mock') !== 's3') {
@@ -64,18 +75,6 @@ export function assertFullLocalSeedEnvironment(
   ) {
     throw new Error(
       'Full local seeding requires the configured loopback Garage endpoint and iserve-dev-assets bucket',
-    );
-  }
-
-  const modes = [
-    env.AI_LIVE_MODE || env.AI_PROVIDER_MODE || 'mock',
-    env.AI_EVALUATOR_MODE || env.AI_PROVIDER_MODE || 'mock',
-    env.AI_SPEECH_MODE || env.AI_PROVIDER_MODE || 'mock',
-    env.AI_TTS_MODE || env.AI_PROVIDER_MODE || 'mock',
-  ];
-  if (modes.some((mode) => mode !== 'mock')) {
-    throw new Error(
-      'Full local seeding requires mock mode for every AI capability',
     );
   }
 }

@@ -3,19 +3,21 @@ import {
   assertPracticeFixtureCompatibility,
   buildPracticeFixtures,
   PRACTICE_OUTCOMES,
-  SEED_DATASET_ANCHOR,
 } from '../../scripts/database/fixtures/practice-sessions';
 
+const SEED_DATASET_ANCHOR = new Date('2026-12-16T12:00:00.000Z');
+
 describe('full local practice fixture schedule', () => {
-  test('rejects Catch the Point outcomes that require fabricated accepted audio', () => {
-    expect(() => assertPracticeFixtureCompatibility()).toThrow(
-      'five accepted audio answers',
-    );
+  test('accepts supported synthetic lifecycle and rejects duplicate identities', () => {
+    const fixtures = buildPracticeFixtures(SEED_DATASET_ANCHOR);
+    expect(() => assertPracticeFixtureCompatibility(fixtures)).not.toThrow();
+    fixtures[1] = { ...fixtures[0]! };
+    expect(() => assertPracticeFixtureCompatibility(fixtures)).toThrow();
   });
 
   test('is deterministic and matches the approved distribution', () => {
-    const first = buildPracticeFixtures();
-    const second = buildPracticeFixtures();
+    const first = buildPracticeFixtures(SEED_DATASET_ANCHOR);
+    const second = buildPracticeFixtures(SEED_DATASET_ANCHOR);
     expect(first).toEqual(second);
     expect(first).toHaveLength(300);
 

@@ -10,9 +10,14 @@ const ACTIVITY_TYPES = ['conversation', 'activity', 'vocab_focus'] as const;
 /** Ensures the three existing synthetic rubric/configuration bundles. */
 export async function seedSyntheticConfigurations(
   db: Parameters<typeof resolveOrEnsureSyntheticAiConfig>[0],
+  options: { createdAt?: Date } = {},
 ): Promise<{ configurations: number }> {
   for (const activityType of ACTIVITY_TYPES) {
-    const id = await resolveOrEnsureSyntheticAiConfig(db, activityType);
+    const id = await resolveOrEnsureSyntheticAiConfig(
+      db,
+      activityType,
+      options,
+    );
     const [row] = await db
       .select({ capabilities: aiConfigurationVersions.capabilities })
       .from(aiConfigurationVersions)

@@ -8,22 +8,33 @@ import {
   practiceSessions,
   rubricCriteria,
   rubricVersions,
+  vocabSessionItems,
+  vocabItemAttempts,
 } from '../../src/infrastructure/database/schema';
 import { buildPracticeFixtures } from './fixtures/practice-sessions';
+import { resolveSeedDatasetAnchor } from './seed-anchor';
+import { formatDecimalScore } from './fixtures/synthetic-student-evidence';
 
 type Db = DatabaseClient['db'];
 
 export function syntheticConversationRatings(index: number): string[] {
-  const rating = String((index % 6) + 1);
-  return Array.from({ length: 6 }, () => rating);
+  const base = (index % 6) + 1;
+  return Array.from({ length: 6 }, (_, dimension) =>
+    String(dimension === index % 6 ? (base === 6 ? 5 : base + 1) : base),
+  );
 }
 
 /** Seeds only supported synthetic result states; voice-based activities without evidence are withheld. */
 export async function seedAssessmentFixtures(
   db: Db,
+  options: { anchorAt?: Date } = {},
 ): Promise<{ created: number; existing: number; withheld: number }> {
+  const anchorAt = await resolveSeedDatasetAnchor(db, options);
   const fixtureByKey = new Map(
-    buildPracticeFixtures().map((fixture) => [fixture.creationKey, fixture]),
+    buildPracticeFixtures(anchorAt).map((fixture) => [
+      fixture.creationKey,
+      fixture,
+    ]),
   );
   const sessions = await db
     .select({
@@ -119,6 +130,60 @@ export async function seedAssessmentFixtures(
     }
 
     if (
+      fixture.activityType === 'vocab_focus' &&
+      fixture.outcome === 'completed_scored'
+    ) {
+      const items = await db
+        .select()
+        .from(vocabSessionItems)
+        .where(eq(vocabSessionItems.sessionId, session.id));
+      const selected = await db
+        .select({ item: vocabSessionItems, attempt: vocabItemAttempts })
+        .from(vocabSessionItems)
+        .innerJoin(
+          vocabItemAttempts,
+          eq(vocabItemAttempts.id, vocabSessionItems.selectedAttemptId),
+        )
+        .where(eq(vocabSessionItems.sessionId, session.id));
+      const values = selected
+        .filter(
+          ({ attempt }) =>
+            attempt.status === 'assessed' && attempt.itemScore !== null,
+        )
+        .map(({ attempt }) => Number(attempt.itemScore))
+        .filter((value) => Number.isFinite(value) && value >= 0);
+      if (!items.length || !values.length)
+        throw new Error(
+          `Synthetic Vocab score lacks selected evidence: ${fixture.creationKey}`,
+        );
+      const finalScore = formatDecimalScore(
+        values.reduce((sum, value) => sum + value, 0) / values.length,
+      );
+      await db.insert(assessmentResults).values({
+        ...shared,
+        status: 'completed',
+        finalScore,
+        feedbackStatus: 'completed',
+        feedback:
+          '[SYNTHETIC] Provisional mock pronunciation aggregation. Not a provider or academically approved result.',
+        feedbackLanguage: 'en',
+        assessedAt: now,
+        feedbackAt: now,
+        scoreDetails: {
+          syntheticFixture: true,
+          kind: 'vocab_focus',
+          itemCount: items.length,
+          scoredItemCount: values.length,
+          passedCount: items.filter((item) => item.status === 'passed').length,
+          exhaustedCount: items.filter((item) => item.status === 'exhausted')
+            .length,
+        },
+      });
+      created += 1;
+      continue;
+    }
+
+    if (
       fixture.activityType !== 'conversation' ||
       fixture.outcome === 'completed_withheld'
     ) {
@@ -127,7 +192,9 @@ export async function seedAssessmentFixtures(
         status: 'withheld',
         feedbackStatus: 'completed',
         feedback:
-          '[SYNTHETIC] Final assessment withheld because this fixture contains no voice evidence.',
+          fixture.activityType === 'activity'
+            ? '[SYNTHETIC] Mixed-modality categorized evidence withheld under the current B06 policy.'
+            : '[SYNTHETIC] Insufficient scorable evidence; final result withheld.',
         feedbackLanguage: 'en',
         assessedAt: now,
         feedbackAt: now,

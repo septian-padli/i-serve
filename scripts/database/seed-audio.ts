@@ -396,6 +396,7 @@ export async function seedPersistentDummyAudio(
 /** Applies local-only parameters and publishes only drafts identical to supplied fixture banks. */
 export async function prepareAndPublishFixtureActivities(
   db: Db,
+  options: { createdAt?: Date } = {},
 ): Promise<ActivityPublicationReport> {
   const report: ActivityPublicationReport = {
     published: 0,
@@ -622,7 +623,7 @@ export async function prepareAndPublishFixtureActivities(
           report.skipped += 1;
           continue;
         }
-        const now = new Date();
+        const now = options.createdAt ?? new Date();
         await db.transaction(async (tx) => {
           await tx
             .update(activityConfigurationVersions)
@@ -643,6 +644,7 @@ export async function prepareAndPublishFixtureActivities(
 /** Adds approved local limits as a new immutable version; sealed Conversation v1 is never changed. */
 export async function versionFixtureConversationLimits(
   db: Db,
+  options: { createdAt?: Date } = {},
 ): Promise<ConversationLimitVersionReport> {
   const report: ConversationLimitVersionReport = {
     created: 0,
@@ -764,7 +766,7 @@ export async function versionFixtureConversationLimits(
           );
           continue;
         }
-        const now = new Date();
+        const now = options.createdAt ?? new Date();
         await db.transaction(async (tx) => {
           await tx
             .update(activityConfigurationVersions)
@@ -796,6 +798,7 @@ export async function versionFixtureConversationLimits(
           id: newVersionId,
           configurationId: configuration.id,
           versionNo: 2,
+          createdAt: options.createdAt ?? new Date(),
           activityType: 'conversation',
           aiConfigurationVersionId: published.aiConfigurationVersionId,
           trainingParameters: {
@@ -821,7 +824,7 @@ export async function versionFixtureConversationLimits(
         );
         continue;
       }
-      const now = new Date();
+      const now = options.createdAt ?? new Date();
       await db.transaction(async (tx) => {
         await tx
           .update(activityConfigurationVersions)

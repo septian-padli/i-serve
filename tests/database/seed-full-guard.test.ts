@@ -18,6 +18,14 @@ describe('full local seed environment guard', () => {
     expect(() => assertFullLocalSeedEnvironment(valid)).not.toThrow();
   });
 
+  test('rejects real capability overrides for database-only stages too', () => {
+    expect(() =>
+      assertFullLocalSeedEnvironment(
+        { ...valid, AI_TTS_MODE: 'real' },
+        { requireStorage: false },
+      ),
+    ).toThrow('mock mode');
+  });
   test.each([
     [{ ...valid, NODE_ENV: 'production' }, 'production'],
     [

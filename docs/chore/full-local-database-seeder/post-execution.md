@@ -1,5 +1,7 @@
 # Full Local Database Seeder — Post Execution
 
+> Superseded by [remediation.md](remediation.md) for F01–F07 execution results. This file is retained as historical evidence of the earlier incomplete implementation.
+
 ## Outcome
 
 Implemented a separate full-local seed path with offline fixture accounts, local-only synthetic configuration, per-reference Garage dummy audio, publication, deterministic practice history, supported assessments, AI usage examples, synchronous statistics recomputation, verification and summary commands. Existing `seed.ts` and the staging mode of `seed-accounts.ts` remain separate.

@@ -7,6 +7,7 @@ import {
   users,
 } from '../../src/infrastructure/database/schema';
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
+import { resolveSeedDatasetAnchor, seedAccountCreatedAt } from './seed-anchor';
 
 type Db = DatabaseClient['db'];
 
@@ -20,7 +21,9 @@ export interface LocalAccountSeedReport {
 /** Offline provisioning for local QA; it never invokes Better Auth signup or email hooks. */
 export async function seedFullLocalAccounts(
   db: Db,
+  options: { anchorAt?: Date } = {},
 ): Promise<LocalAccountSeedReport> {
+  const anchorAt = await resolveSeedDatasetAnchor(db, options);
   const report: LocalAccountSeedReport = {
     created: 0,
     existing: 0,
@@ -28,12 +31,14 @@ export async function seedFullLocalAccounts(
     results: [],
   };
   let fixturePasswordHash: string | undefined;
-  for (const fixture of LOCAL_FIXTURE_ACCOUNTS) {
+  for (const [index, fixture] of LOCAL_FIXTURE_ACCOUNTS.entries()) {
+    const expectedCreatedAt = seedAccountCreatedAt(anchorAt, index);
     const [existing] = await db
       .select({
         id: users.id,
         name: users.name,
         emailVerified: users.emailVerified,
+        createdAt: users.createdAt,
       })
       .from(users)
       .where(eq(users.email, fixture.email))
@@ -43,6 +48,7 @@ export async function seedFullLocalAccounts(
         .select({
           providerId: accounts.providerId,
           password: accounts.password,
+          createdAt: accounts.createdAt,
         })
         .from(accounts)
         .where(
@@ -58,6 +64,8 @@ export async function seedFullLocalAccounts(
           status: userProfiles.status,
           preferredLocale: userProfiles.preferredLocale,
           preferredTheme: userProfiles.preferredTheme,
+          statusChangedAt: userProfiles.statusChangedAt,
+          createdAt: userProfiles.createdAt,
         })
         .from(userProfiles)
         .where(eq(userProfiles.authUserId, existing.id))
@@ -65,8 +73,10 @@ export async function seedFullLocalAccounts(
       if (
         existing.name !== fixture.name ||
         existing.emailVerified !== fixture.emailVerified ||
+        existing.createdAt.getTime() !== expectedCreatedAt.getTime() ||
         credential?.providerId !== 'credential' ||
         !credential.password ||
+        credential.createdAt.getTime() !== expectedCreatedAt.getTime() ||
         !(await verifyPassword({
           hash: credential.password,
           password: 'password123',
@@ -75,7 +85,9 @@ export async function seedFullLocalAccounts(
         profile.role !== fixture.role ||
         profile.status !== fixture.status ||
         profile.preferredLocale !== fixture.preferredLocale ||
-        profile.preferredTheme !== fixture.preferredTheme
+        profile.preferredTheme !== fixture.preferredTheme ||
+        profile.statusChangedAt.getTime() !== expectedCreatedAt.getTime() ||
+        profile.createdAt.getTime() !== expectedCreatedAt.getTime()
       )
         report.conflicts.push(fixture.email);
       else {
@@ -85,14 +97,6 @@ export async function seedFullLocalAccounts(
       continue;
     }
 
-    const now = new Date(
-      Date.UTC(
-        2026,
-        11,
-        16 - (LOCAL_FIXTURE_ACCOUNTS.indexOf(fixture) % 120),
-        12,
-      ),
-    );
     const authUserId = Bun.randomUUIDv7();
     const profileId = Bun.randomUUIDv7();
     fixturePasswordHash ??= await hashPassword('password123');
@@ -102,8 +106,8 @@ export async function seedFullLocalAccounts(
         name: fixture.name,
         email: fixture.email,
         emailVerified: fixture.emailVerified,
-        createdAt: now,
-        updatedAt: now,
+        createdAt: expectedCreatedAt,
+        updatedAt: expectedCreatedAt,
       });
       await tx.insert(accounts).values({
         id: Bun.randomUUIDv7(),
@@ -111,8 +115,8 @@ export async function seedFullLocalAccounts(
         providerId: 'credential',
         userId: authUserId,
         password: fixturePasswordHash,
-        createdAt: now,
-        updatedAt: now,
+        createdAt: expectedCreatedAt,
+        updatedAt: expectedCreatedAt,
       });
       await tx.insert(userProfiles).values({
         id: profileId,
@@ -122,9 +126,9 @@ export async function seedFullLocalAccounts(
         status: fixture.status,
         preferredLocale: fixture.preferredLocale,
         preferredTheme: fixture.preferredTheme,
-        statusChangedAt: now,
-        createdAt: now,
-        updatedAt: now,
+        statusChangedAt: expectedCreatedAt,
+        createdAt: expectedCreatedAt,
+        updatedAt: expectedCreatedAt,
       });
     });
     report.created += 1;
