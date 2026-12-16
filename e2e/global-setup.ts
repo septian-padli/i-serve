@@ -2,6 +2,7 @@ import { runMigrations } from '../scripts/database/migrate';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import { seedE2eLearningFixtures } from './support/seed-learning';
 import { seedBrowserFixtures } from './support/browser-fixtures';
+import { seedDashboardResultsFixtures } from './support/seed-dashboard-results';
 import {
   LECTURER_EMAIL,
   LECTURER_NAME,
@@ -65,4 +66,5 @@ export default async function globalSetup(): Promise<void> {
     process.env.E2E_BASE_URL ??
     `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`;
   await seedBrowserFixtures(baseUrl);
+  await seedDashboardResultsFixtures(databaseUrl, baseUrl);
 }

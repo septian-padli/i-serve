@@ -245,6 +245,13 @@ export const spokenActivityConfigurations = appSchema.table(
   'spoken_activity_configurations',
   {
     configurationVersionId: uuid('configuration_version_id').primaryKey(),
+    /**
+     * Durable question-bank classification. A historical bank stays `legacy`
+     * until an author deliberately classifies a question; from then on it is
+     * `categorized` and never silently reverts, even when its current question
+     * inventory is emptied, deleted or made ineligible.
+     */
+    questionBankMode: text('question_bank_mode').notNull().default('legacy'),
     replayLimit: integer('replay_limit'),
     showQuestionText: boolean('show_question_text'),
     maxAnswerDurationMs: bigint('max_answer_duration_ms', { mode: 'number' }),
@@ -269,6 +276,10 @@ export const spokenActivityConfigurations = appSchema.table(
     check(
       'spoken_activity_configurations_submissions_chk',
       sql`${table.maxAnswerSubmissions} IS NULL OR ${table.maxAnswerSubmissions} > 0`,
+    ),
+    check(
+      'spoken_activity_configurations_bank_mode_chk',
+      oneOf(table.questionBankMode, ['legacy', 'categorized']),
     ),
   ],
 );
@@ -321,6 +332,20 @@ export const vocabConfigurations = appSchema.table(
   ],
 );
 
+/**
+ * Catch the Point question categories.
+ *
+ * `null` on a persisted row means "legacy/unclassified": historical banks were
+ * authored before B03 and must not be guessed. Maximum points are derived from
+ * the category (`case_study` = 2, everything else = 1), never stored twice.
+ */
+export const QUESTION_TYPES = [
+  'true_false',
+  'short_answer',
+  'sentence_completion',
+  'case_study',
+] as const;
+
 /** Question rows owned by one immutable Activity configuration version. */
 export const activityQuestions = appSchema.table(
   'activity_questions',
@@ -329,6 +354,8 @@ export const activityQuestions = appSchema.table(
     configurationVersionId: uuid('configuration_version_id').notNull(),
     questionKey: uuid('question_key').notNull().default(uuidV7Default),
     questionText: text('question_text').notNull(),
+    questionType: text('question_type'),
+    sourceKey: text('source_key'),
     referenceAnswer: text('reference_answer'),
     expectedPoints: jsonColumn('expected_points')
       .notNull()
@@ -351,6 +378,9 @@ export const activityQuestions = appSchema.table(
       table.configurationVersionId,
       table.id,
     ),
+    uniqueIndex('activity_questions_version_source_key_idx')
+      .on(table.configurationVersionId, table.sourceKey)
+      .where(sql`${table.sourceKey} IS NOT NULL`),
     index('activity_questions_version_eligible_idx').on(
       table.configurationVersionId,
       table.eligible,
@@ -375,6 +405,15 @@ export const activityQuestions = appSchema.table(
     check('activity_questions_position_chk', sql`${table.position} > 0`),
     check('activity_questions_text_chk', nonEmptyText(table.questionText)),
     check('activity_questions_points_chk', isJsonArray(table.expectedPoints)),
+    check(
+      'activity_questions_type_chk',
+      sql`${table.questionType} IS NULL OR ${oneOf(table.questionType, QUESTION_TYPES)}`,
+    ),
+    check(
+      'activity_questions_source_key_chk',
+      sql`${table.sourceKey} IS NULL
+        OR ${table.sourceKey} ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'`,
+    ),
   ],
 );
 

@@ -16,6 +16,7 @@ import { ApiProblemError, m06Client } from '@/features/results/api-client';
 import {
   ErrorState,
   LoadingState,
+  MetricGrid,
   PageHeader,
   SectionCard,
   StatusBadge,
@@ -437,6 +438,56 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
           </p>
         ) : null}
       </SectionCard>
+
+      {result.speechMetrics.length > 0 ? (
+        <SectionCard title={copy.resultDetail.speechEvidenceTitle}>
+          <ul className="space-y-4">
+            {result.speechMetrics.map((speech, index) => (
+              <li
+                key={`${speech.source.kind}-${index}`}
+                className="rounded-lg border border-border p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                  <Badge variant="outline">
+                    {copy.resultDetail.speechStatusLabels[speech.status] ??
+                      speech.status}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {speech.locale}
+                  </span>
+                </div>
+                {speech.metrics ? (
+                  <MetricGrid
+                    columns={4}
+                    items={[
+                      {
+                        label: copy.resultDetail.accuracyLabel,
+                        value: speech.metrics.accuracyScore,
+                        emptyValueLabel: copy.common.notSet,
+                      },
+                      {
+                        label: copy.resultDetail.fluencyLabel,
+                        value: speech.metrics.fluencyScore,
+                        emptyValueLabel: copy.common.notSet,
+                      },
+                      {
+                        label: copy.resultDetail.completenessLabel,
+                        value: speech.metrics.completenessScore,
+                        emptyValueLabel: copy.common.notSet,
+                      },
+                      {
+                        label: copy.resultDetail.pronunciationLabel,
+                        value: speech.metrics.pronunciationScore,
+                        emptyValueLabel: copy.common.notSet,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      ) : null}
 
       {result.activityQuestions.length > 0 ? (
         <SectionCard

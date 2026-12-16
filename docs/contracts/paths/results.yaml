@@ -370,9 +370,7 @@ paths:
       - results
       operationId: exportResults
       summary: Export authorized CSV dataset
-      description: 'O-08/07 gate: exact approved columns, granularity, encoding and evidence allowlist required.
-        Stream bounded authorized snapshot; quote/escape CSV and protect spreadsheet formula injection; no permanent
-        server export table or public URL. Do not invent a research dataset definition.'
+      description: 'Fail-closed synthetic-only CSV preview: disabled unless ENABLE_SYNTHETIC_CSV_EXPORT === true, always restricted to synthetic sessions, and limited to the provisional export-scoped column allowlist (opaque record id, per-export pseudonymous participant reference, content/configuration/rubric metadata, statuses, available score, synthetic flag and timestamps). Never includes names, slugs, emails, transcripts, audio or evidence. Quote/escape CSV and neutralize spreadsheet formulas. Rejects exports above 5000 rows with 413 PAYLOAD_TOO_LARGE. Real-participant research export stays blocked pending O-07/O-08/C10/C12 approval.'
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -421,6 +419,9 @@ paths:
         '404':
           $ref: ../responses/problem.yaml
           description: Resource absent or hidden from caller
+        '413':
+          $ref: ../responses/problem.yaml
+          description: Filtered synthetic export exceeds the 5000-row cap; narrow filters
         '422':
           $ref: ../responses/problem.yaml
           description: Schema or semantic validation failure
@@ -516,6 +517,8 @@ paths:
         - PRIVACY_APPROVAL_REQUIRED
         '404':
         - RESOURCE_NOT_FOUND
+        '413':
+        - PAYLOAD_TOO_LARGE
         '422':
         - VALIDATION_FAILED
         '429':

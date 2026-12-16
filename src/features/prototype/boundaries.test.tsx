@@ -27,6 +27,26 @@ function implementationFiles(): string[] {
   );
 }
 
+function productionSourceFiles(directory: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (path === sourceDir) continue;
+      files.push(...productionSourceFiles(path));
+      continue;
+    }
+    if (
+      (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) &&
+      !entry.name.endsWith('.test.ts') &&
+      !entry.name.endsWith('.test.tsx')
+    ) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
 function collectKeys(value: unknown, keys: Set<string>): Set<string> {
   if (Array.isArray(value)) {
     for (const item of value) collectKeys(item, keys);
@@ -66,6 +86,23 @@ describe('prototype boundaries', () => {
           `${file} matched forbidden pattern ${String(pattern)}`,
         ).toBe(false);
       }
+    }
+  });
+
+  test('production source does not import the synthetic prototype runtime', () => {
+    const srcRoot = join(sourceDir, '..', '..');
+    for (const file of productionSourceFiles(srcRoot)) {
+      const source = readFileSync(file, 'utf8');
+      expect(
+        /@\/features\/prototype|from\s+['"](?:\.\.?\/)+prototype/.test(source),
+        `${file} imports the synthetic prototype runtime`,
+      ).toBe(false);
+      expect(
+        /PROTOTYPE_FIXTURES|PrototypeProvider|useSessions\(|usePrototype\(/.test(
+          source,
+        ),
+        `${file} references synthetic prototype runtime state`,
+      ).toBe(false);
     }
   });
 

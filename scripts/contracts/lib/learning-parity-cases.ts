@@ -119,7 +119,14 @@ const scenarioPublic = {
 const readiness = {
   ready: true,
   issues: [],
-  activities: [{ activityType: 'conversation', ready: true, issues: [] }],
+  activities: [
+    {
+      activityType: 'conversation',
+      ready: true,
+      issues: [],
+      questionBankMode: null,
+    },
+  ],
 };
 const unitContent = {
   title: 'Unit 1',
@@ -245,13 +252,19 @@ const configManagement = {
 };
 const questionWrite = {
   questionText: 'May I take your order?',
+  questionType: 'short_answer',
+  sourceKey: 'U2-C1-07',
   referenceAnswer: 'Yes, please.',
   expectedPoints: ['offer menu'],
   eligible: true,
   position: 1,
   audioAssetId: null,
 };
-const question = { questionKey: UUID_1, ...questionWrite };
+const question = {
+  questionKey: UUID_1,
+  ...questionWrite,
+  maxPoints: 1,
+};
 const vocabReferenceWrite = {
   referenceText: 'reservation',
   textKind: 'word',
@@ -633,6 +646,8 @@ export const learningAuthoredCases: DtoParityCase[] = [
         {
           questionKey: UUID_1,
           questionText: questionWrite.questionText,
+          questionType: questionWrite.questionType,
+          sourceKey: questionWrite.sourceKey,
           referenceAnswer: questionWrite.referenceAnswer,
           expectedPoints: questionWrite.expectedPoints,
           eligible: questionWrite.eligible,

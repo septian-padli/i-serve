@@ -3,11 +3,11 @@
   "expectedValid": true,
   "note": "Synthetic fixture; structural only. Valid shape.",
   "data": {
+    "questionType": "short_answer",
+    "sourceKey": "U2-C1-07",
     "questionText": "Could you explain the menu?",
     "referenceAnswer": null,
-    "expectedPoints": [
-      "clarify preference"
-    ],
+    "expectedPoints": ["clarify preference"],
     "eligible": true,
     "position": 1,
     "audioAssetId": null

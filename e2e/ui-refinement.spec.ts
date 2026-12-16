@@ -196,10 +196,10 @@ test.describe.serial('UI refinement contracts', () => {
     await ensureStudent(page);
     await page.goto(ACTIVITY_PATH);
     await page
-      .getByRole('button', { name: 'Start 5-question Activity', exact: true })
+      .getByRole('button', { name: 'Start Catch the Point', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
+      page.getByRole('button', { name: 'Start recording', exact: true }),
     ).toBeVisible();
 
     await page
@@ -222,7 +222,7 @@ test.describe.serial('UI refinement contracts', () => {
     await expect(exitDialog).toBeHidden();
     await expect(page).toHaveURL(/\/activity(\?|$)/);
     await expect(
-      page.getByRole('button', { name: 'Simulate spoken answer', exact: true }),
+      page.getByRole('button', { name: 'Start recording', exact: true }),
     ).toBeVisible();
   });
 

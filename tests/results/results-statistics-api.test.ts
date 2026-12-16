@@ -546,14 +546,22 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       );
 
       const csvBody = await csvRes.text();
-      expect(csvBody).toContain('"session_slug","student_slug","student_name"');
-      expect(csvBody).toContain(convSessionSlug);
-      expect(csvBody).toContain(actSessionSlug);
-      // Leading '=' in studentName must be escaped with a leading apostrophe
-      expect(csvBody).toContain("'=HYPERLINK(");
-      // No transcript or audio URLs appear in export
+      expect(csvBody).toContain(
+        '"record_id","participant_ref","unit_slug","unit_version"',
+      );
+      expect(csvBody).toMatch(/"rec_[0-9a-f]{24}"/);
+      expect(csvBody).not.toContain(convSessionSlug);
+      expect(csvBody).not.toContain(actSessionSlug);
+      // Direct identifiers must never appear in the synthetic export.
+      expect(csvBody).not.toContain('student_slug');
+      expect(csvBody).not.toContain('student_name');
+      expect(csvBody).not.toContain('HYPERLINK');
+      expect(csvBody).not.toContain('m06.student.');
+      // No transcript or audio URLs appear in export.
       expect(csvBody).not.toContain('feedbackText');
       expect(csvBody).not.toContain('audio');
+      expect(csvBody).toContain('prt_');
+      expect(csvBody).toContain('"true"');
     } finally {
       if (originalExportFlag === undefined) {
         delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
@@ -746,4 +754,414 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
     // Confirm studentProfileId stayed active
     expect(studentProfileId).toBeTruthy();
   });
+
+  test('separates score definitions and filters persisted lecturer results', async () => {
+    const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}`;
+    const createSession = async (
+      fixture: SealedActivityFixture,
+      cookie: string,
+      options: {
+        finalScore?: string;
+        assessmentStatus?: 'completed' | 'withheld';
+        interactionStatus?: 'finished' | 'cancelled';
+      } = {},
+    ) => {
+      const response = await sessionsRoute.POST(
+        new Request(`${BASE_URL}/api/v1/sessions`, {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie,
+            'content-type': 'application/json',
+            'idempotency-key': `score-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({
+            unitSlug: fixture.unitSlug,
+            scenarioSlug: fixture.scenarioSlug,
+            activityType: 'activity',
+          }),
+        }),
+      );
+      expect(response.status).toBe(201);
+      const parsed = activitySessionSchema.parse(await response.json());
+      const sessionSlug = parsed.summary.status.sessionSlug;
+      const [row] = await sql<{ id: string }[]>`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      if (options.interactionStatus === 'cancelled') {
+        await sql`
+          UPDATE app.practice_sessions
+             SET interaction_status = 'cancelled',
+                 end_reason = 'cancelled',
+                 started_at = created_at + interval '1 second',
+                 ended_at = created_at + interval '2 seconds',
+                 last_activity_at = created_at + interval '2 seconds'
+           WHERE id = ${row.id}
+        `;
+        return { id: row.id, slug: sessionSlug };
+      }
+      await sql`
+        INSERT INTO app.activity_answers
+          (session_question_id, submission_key, submission_no, status, submitted_at, accepted_at)
+        SELECT id, 'seed-' || position, 1, 'accepted', now(), now()
+          FROM app.activity_session_questions
+         WHERE session_id = ${row.id}
+      `;
+      await sql`
+        UPDATE app.practice_sessions
+           SET interaction_status = 'finished',
+               end_reason = 'all_answers',
+               started_at = created_at + interval '1 second',
+               ended_at = created_at + interval '2 seconds',
+               last_activity_at = created_at + interval '2 seconds'
+         WHERE id = ${row.id}
+      `;
+      if (options.assessmentStatus) {
+        const status = options.assessmentStatus;
+        const score =
+          status === 'completed' ? (options.finalScore ?? '0') : null;
+        await sql`
+          INSERT INTO app.assessment_results (
+            session_id, rubric_version_id, ai_configuration_version_id,
+            status, final_score, weighted_mean, cefr_level, feedback_status,
+            score_schema_version, assessed_at
+          )
+          VALUES (
+            ${row.id}, ${fixture.rubricVersionId}, ${fixture.aiConfigurationVersionId},
+            ${status}, ${score}, ${score}, ${status === 'completed' ? 'B1' : null},
+            'pending', 1, ${new Date()}
+          )
+        `;
+      }
+      return { id: row.id, slug: sessionSlug };
+    };
+    const [lecturerRow] = await sql<{ id: string }[]>`
+      SELECT id FROM app.user_profiles WHERE role = 'lecturer' LIMIT 1
+    `;
+    const fixtureOptions = {
+      questionCount: 5,
+      lecturerProfileId: lecturerRow.id,
+    };
+    const rubricKeyA = `test-rubric-a-${suffix}`;
+    const fixtureA = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: rubricKeyA,
+      rubricVersionNo: 1,
+      rubricLabel: '[TEST] Rubric A v1',
+      formulaKey: 'test-formula',
+      scoreMin: '0',
+      scoreMax: '10',
+    });
+    const fixtureB = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: rubricKeyA,
+      rubricVersionNo: 2,
+      rubricLabel: '[TEST] Rubric A v2',
+      formulaKey: 'test-formula',
+      scoreMin: '0',
+      scoreMax: '10',
+    });
+    const fixtureC = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: `test-rubric-c-${suffix}`,
+      rubricLabel: '[TEST] Rubric C',
+      formulaKey: 'test-formula-2',
+      scoreMin: '0',
+      scoreMax: '10',
+    });
+    const fixtureD = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: `test-rubric-d-${suffix}`,
+      rubricLabel: '[TEST] Rubric D zero scale',
+      formulaKey: 'test-formula',
+      scoreMin: '0',
+      scoreMax: '5',
+    });
+    const fixtureE = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      unitTitle: `[TEST] Approved Non-Synthetic Unit ${suffix}`,
+      rubricKey: `test-rubric-e-${suffix}`,
+      rubricLabel: '[TEST] Approved Rubric E',
+      sourceReference: `test-approved-rubric-${suffix}`,
+      formulaKey: 'test-formula',
+      scoreMin: '0',
+      scoreMax: '10',
+      approvedAt: new Date().toISOString(),
+      approvalReference: `test-approval-${suffix}`,
+    });
+    const fixtureF = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: `test-rubric-f-${suffix}`,
+      rubricLabel: '[TEST] Unknown scoring rubric',
+      formulaKey: null,
+      scoreMin: null,
+      scoreMax: null,
+    });
+    const fixtureG = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: `test-rubric-g-${suffix}`,
+      rubricLabel: '[TEST] Out of range rubric',
+      formulaKey: 'test-formula',
+      scoreMin: '0',
+      scoreMax: '10',
+    });
+    const fixtureH = await createPublishedActivityFixture(sql, {
+      ...fixtureOptions,
+      rubricKey: `test-rubric-h-${suffix}`,
+      rubricLabel: '[TEST] Second student rubric',
+      formulaKey: 'test-formula-h',
+      scoreMin: '0',
+      scoreMax: '10',
+    });
+
+    const sessionA = await createSession(fixtureA, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '8',
+    });
+    const sessionB = await createSession(fixtureB, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '4',
+    });
+    const sessionC = await createSession(fixtureC, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '7',
+    });
+    const sessionD = await createSession(fixtureD, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '0',
+    });
+    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    let sessionE: { id: string; slug: string };
+    try {
+      sessionE = await createSession(fixtureE, studentCookie, {
+        assessmentStatus: 'completed',
+        finalScore: '9',
+      });
+    } finally {
+      if (previousPrivacy === undefined)
+        delete process.env.ISERVE_PRIVACY_APPROVED;
+      else process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+    }
+    const sessionF = await createSession(fixtureF, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '6',
+    });
+    const sessionG = await createSession(fixtureG, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '99',
+    });
+    const cancelledSession = await createSession(fixtureA, studentCookie, {
+      interactionStatus: 'cancelled',
+    });
+    const withheldSession = await createSession(fixtureA, studentCookie, {
+      assessmentStatus: 'withheld',
+    });
+
+    const secondStudent = await signUp(
+      `m06.second.${suffix}@example.test`,
+      'Second Student',
+    );
+    const sessionH = await createSession(fixtureH, secondStudent.cookie, {
+      assessmentStatus: 'completed',
+      finalScore: '6',
+    });
+
+    for (const sessionId of [
+      sessionA.id,
+      sessionB.id,
+      sessionC.id,
+      sessionD.id,
+      sessionE.id,
+      sessionF.id,
+      sessionG.id,
+      cancelledSession.id,
+      withheldSession.id,
+      sessionH.id,
+    ]) {
+      const recomputed = await workerHandler.processRecomputeStatisticsJob(
+        dbClient.db,
+        {
+          sessionId,
+        },
+      );
+      expect(recomputed.recomputed).toBe(true);
+    }
+
+    const pilotRes = await pilotStatsRoute.GET(
+      new Request(`${BASE_URL}/api/v1/statistics`, {
+        headers: { cookie: lecturerCookie },
+      }),
+    );
+    expect(pilotRes.status).toBe(200);
+    const pilot = pilotStatisticsSchema.parse(await pilotRes.json());
+    const activityStats = pilot.activities.find(
+      (entry) => entry.activityType === 'activity',
+    )?.statistics;
+    expect(activityStats?.status).toBe('ready');
+    const series = activityStats?.aggregate?.scoreSeries ?? [];
+    const findSeries = (fragment: string) =>
+      series.find((entry) => entry.comparisonKey.includes(fragment));
+    expect(
+      findSeries(`${rubricKeyA}:v1:test-formula:0-10:synthetic`)?.averageScore,
+    ).toBe('8');
+    expect(
+      findSeries(`${rubricKeyA}:v2:test-formula:0-10:synthetic`)?.averageScore,
+    ).toBe('4');
+    expect(
+      findSeries(`test-rubric-c-${suffix}:v1:test-formula-2:0-10:synthetic`)
+        ?.averageScore,
+    ).toBe('7');
+    expect(
+      findSeries(`test-rubric-d-${suffix}:v1:test-formula:0-5:synthetic`)
+        ?.averageScore,
+    ).toBe('0');
+    expect(
+      findSeries(`test-rubric-e-${suffix}:v1:test-formula:0-10:real`)
+        ?.averageScore,
+    ).toBe('9');
+    expect(
+      findSeries(`test-rubric-e-${suffix}:v1:test-formula:0-10:synthetic`),
+    ).toBeUndefined();
+    expect(findSeries(`test-rubric-f-${suffix}`)).toBeUndefined();
+    expect(findSeries(`test-rubric-g-${suffix}`)).toBeUndefined();
+    expect(
+      findSeries(`test-rubric-h-${suffix}:v1:test-formula-h:0-10:synthetic`)
+        ?.averageScore,
+    ).toBe('6');
+    // No series mixes synthetic and real provenance or combines distinct rubric versions.
+    expect(
+      series.every(
+        (entry) =>
+          !(
+            entry.comparisonKey.includes(':synthetic') &&
+            entry.comparisonKey.includes(':real')
+          ),
+      ),
+    ).toBe(true);
+    expect(activityStats?.aggregate?.scoredSessionCount).toBe('7');
+    expect(activityStats?.aggregate?.statusCounts.assessment.withheld).toBe(
+      '1',
+    );
+    expect(activityStats?.aggregate?.statusCounts.interaction.cancelled).toBe(
+      '1',
+    );
+
+    const getResults = async (query: string) => {
+      const response = await resultsRoute.GET(
+        new Request(`${BASE_URL}/api/v1/results?${query}`, {
+          headers: { cookie: lecturerCookie },
+        }),
+      );
+      expect(response.status).toBe(200);
+      return resultPageSchema.parse(await response.json());
+    };
+    const allResults = await getResults('pageSize=100');
+    expect(
+      allResults.items.some(
+        (row) => row.session.status.sessionSlug === sessionH.slug,
+      ),
+    ).toBe(true);
+    expect(
+      allResults.items.some(
+        (row) => row.session.status.sessionSlug === sessionA.slug,
+      ),
+    ).toBe(true);
+
+    const studentFiltered = await getResults(
+      `studentSlug=${secondStudent.userSlug}&pageSize=100`,
+    );
+    expect(
+      studentFiltered.items.map((row) => row.session.status.sessionSlug),
+    ).toContain(sessionH.slug);
+    expect(
+      studentFiltered.items.every(
+        (row) => row.studentSlug === secondStudent.userSlug,
+      ),
+    ).toBe(true);
+
+    const unitFiltered = await getResults(
+      `unitSlug=${fixtureA.unitSlug}&pageSize=100`,
+    );
+    expect(
+      unitFiltered.items.every(
+        (row) => row.session.unitSlug === fixtureA.unitSlug,
+      ),
+    ).toBe(true);
+    expect(
+      unitFiltered.items.some(
+        (row) => row.session.status.sessionSlug === sessionA.slug,
+      ),
+    ).toBe(true);
+    expect(
+      unitFiltered.items.some(
+        (row) => row.session.status.sessionSlug === sessionB.slug,
+      ),
+    ).toBe(false);
+
+    const scenarioFiltered = await getResults(
+      `unitSlug=${fixtureC.unitSlug}&scenarioSlug=${fixtureC.scenarioSlug}&pageSize=100`,
+    );
+    expect(
+      scenarioFiltered.items.map((row) => row.session.status.sessionSlug),
+    ).toEqual([sessionC.slug]);
+
+    const activityFiltered = await getResults(
+      'activityType=activity&pageSize=100',
+    );
+    expect(
+      activityFiltered.items.every(
+        (row) => row.session.status.activityType === 'activity',
+      ),
+    ).toBe(true);
+    expect(
+      activityFiltered.items.some(
+        (row) => row.session.status.activityType === 'conversation',
+      ),
+    ).toBe(false);
+
+    const interventionFiltered = await getResults(
+      'interactionStatus=cancelled&pageSize=100',
+    );
+    expect(
+      interventionFiltered.items.map((row) => row.session.status.sessionSlug),
+    ).toEqual([cancelledSession.slug]);
+
+    const assessmentFiltered = await getResults(
+      'assessmentStatus=withheld&pageSize=100',
+    );
+    expect(
+      assessmentFiltered.items.map((row) => row.session.status.sessionSlug),
+    ).toEqual([withheldSession.slug]);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrowDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const tomorrow = tomorrowDate.toISOString().slice(0, 10);
+    const afterTomorrow = new Date(Date.now() + 48 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const todayResults = await getResults(
+      `from=${today}T00:00:00.000Z&to=${tomorrow}T00:00:00.000Z&pageSize=100`,
+    );
+    expect(
+      todayResults.items.some(
+        (row) => row.session.status.sessionSlug === sessionA.slug,
+      ),
+    ).toBe(true);
+    const futureResults = await getResults(
+      `from=${tomorrow}T00:00:00.000Z&to=${afterTomorrow}T00:00:00.000Z&pageSize=100`,
+    );
+    expect(futureResults.items).toEqual([]);
+
+    const pageOne = await getResults(
+      `studentSlug=${secondStudent.userSlug}&pageSize=1&page=1`,
+    );
+    expect(pageOne.items).toHaveLength(1);
+    expect(pageOne.pagination.total).toBe('1');
+    const pageTwo = await getResults(
+      `studentSlug=${secondStudent.userSlug}&pageSize=1&page=2`,
+    );
+    expect(pageTwo.items).toEqual([]);
+    expect(pageOne.pagination.pageSize).toBe(1);
+  }, 30_000);
 });

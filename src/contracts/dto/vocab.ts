@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { vocabTextKindSchema } from './configuration';
+import { vocabAttemptSchema } from './assessment';
 import { sessionSummarySchema, versionPinsSchema } from './session';
 
 /** Canonical source: urn:iserve:contract:1:VocabSlot (docs/contracts/schemas/practice/VocabSlot.schema.json). */
@@ -21,6 +22,7 @@ export const vocabSlotSchema = z.strictObject({
   status: vocabItemStatusSchema,
   academicAttempts: z.number().int().min(0),
   audioAvailable: z.boolean(),
+  playedCount: z.number().int().min(0),
 });
 
 /** Canonical source: urn:iserve:contract:1:VocabProgress (docs/contracts/schemas/practice/VocabProgress.schema.json). */
@@ -30,6 +32,7 @@ export const vocabProgressSchema = z.strictObject({
   targetItemCount: z.number().int().min(1),
   items: z.array(vocabSlotSchema),
   currentPosition: z.number().int().min(1).nullable(),
+  audioReplayLimit: z.number().int().min(0).nullable(),
 });
 
 /** Canonical source: urn:iserve:contract:1:VocabSession (docs/contracts/schemas/practice/VocabSession.schema.json). */
@@ -40,6 +43,7 @@ export const vocabSessionSchema = z.strictObject({
   summary: sessionSummarySchema,
   versions: versionPinsSchema,
   progress: vocabProgressSchema,
+  attempts: z.array(vocabAttemptSchema),
 });
 
 export type VocabItemStatus = z.infer<typeof vocabItemStatusSchema>;

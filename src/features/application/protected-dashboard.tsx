@@ -11,11 +11,6 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { PROTOTYPE_SLUGS, PrototypeProvider } from '@/features/prototype';
-import type {
-  PrototypeLecturerHandler,
-  PrototypeStateExtension,
-} from '@/features/prototype/store';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   identityClient,
@@ -127,15 +122,12 @@ const FOCUSED_PRACTICE_ROUTE =
   /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation|activity|vocab-focus)$/;
 
 /**
- * Persistent, role/account-scoped prototype shell. Mounted by the protected
- * segment layouts so in-memory drafts survive client navigation. A full page
- * load, sign-out or account change mounts a new provider and resets the state.
+ * Persistent, role/account-scoped authenticated shell. Appearance and locale
+ * state stay keyed by account; feature data comes from authoritative APIs.
  */
 export interface ProtectedDashboardProps {
   profile: Profile;
   preferredLocale: UiLocale | null;
-  initialStateExtension?: PrototypeStateExtension;
-  lecturerHandler?: PrototypeLecturerHandler;
   Shell: ProtectedDashboardShell;
   Dashboard: ProtectedDashboardView;
   availableRoutes: readonly string[];
@@ -152,8 +144,6 @@ export function ProtectedDashboard(props: ProtectedDashboardProps) {
 function ProtectedDashboardSession({
   profile,
   preferredLocale,
-  initialStateExtension,
-  lecturerHandler,
   Shell,
   Dashboard,
   availableRoutes,
@@ -271,44 +261,37 @@ function ProtectedDashboardSession({
     role: currentProfile.role,
   };
   return (
-    <PrototypeProvider
-      key={currentProfile.slug}
-      initialUserSlug={PROTOTYPE_SLUGS.users.student}
-      initialStateExtension={initialStateExtension}
-      lecturerHandler={lecturerHandler}
-    >
-      <ProtectedDashboardViewContext.Provider value={Dashboard}>
-        <ProtectedSessionContext.Provider value={session}>
-          <div data-appearance={appearance} className="contents">
-            {focused ? (
-              <>
-                <DocumentLanguage locale={locale} />
-                {children}
-              </>
-            ) : (
-              <Shell
-                locale={locale}
-                identity={identity}
-                availableRoutes={availableRoutes}
-                localeHrefBuilder={localeHrefBuilder}
-                onSignOut={signOut}
-                signOutLoading={pending}
-              >
-                <DocumentLanguage locale={locale} />
-                {error ? (
-                  <p
-                    role="alert"
-                    className="mb-4 rounded-md border border-destructive p-3 text-destructive"
-                  >
-                    {error}
-                  </p>
-                ) : null}
-                {children}
-              </Shell>
-            )}
-          </div>
-        </ProtectedSessionContext.Provider>
-      </ProtectedDashboardViewContext.Provider>
-    </PrototypeProvider>
+    <ProtectedDashboardViewContext.Provider value={Dashboard}>
+      <ProtectedSessionContext.Provider value={session}>
+        <div data-appearance={appearance} className="contents">
+          {focused ? (
+            <>
+              <DocumentLanguage locale={locale} />
+              {children}
+            </>
+          ) : (
+            <Shell
+              locale={locale}
+              identity={identity}
+              availableRoutes={availableRoutes}
+              localeHrefBuilder={localeHrefBuilder}
+              onSignOut={signOut}
+              signOutLoading={pending}
+            >
+              <DocumentLanguage locale={locale} />
+              {error ? (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-md border border-destructive p-3 text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
+              {children}
+            </Shell>
+          )}
+        </div>
+      </ProtectedSessionContext.Provider>
+    </ProtectedDashboardViewContext.Provider>
   );
 }

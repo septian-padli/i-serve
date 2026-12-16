@@ -3,7 +3,6 @@ import {
   eq,
   sql,
   activityStatistics,
-  aiConfigurationVersions,
   assessmentResults,
   learningUnitVersions,
   learningUnits,
@@ -32,6 +31,10 @@ import type { DomainFailure } from '../conversation/policy-gate';
 
 type AppDb = DatabaseClient['db'];
 
+/**
+ * Internal technical definition identifier. It is intentionally not renamed to
+ * an approved research definition while C12/O-13 remain pending.
+ */
 const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
 
@@ -42,6 +45,11 @@ interface SessionAggregateSource {
   finalScore: string | null;
   rubricKey: string | null;
   rubricVersionNo: number | null;
+  rubricFormulaKey: string | null;
+  rubricScoreMin: string | null;
+  rubricScoreMax: string | null;
+  rubricActivityType: string | null;
+  synthetic: boolean;
 }
 
 interface ComputedGrainStats {
@@ -64,6 +72,60 @@ function formatScoreDecimal(value: number): string {
     : rounded.toFixed(2).replace(/\.?0+$/, '');
 }
 
+function parseFiniteDecimal(raw: string | null): number | null {
+  if (raw === null || raw.trim() === '') return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return value;
+}
+
+function canonicalDecimal(raw: string): string {
+  const value = Number(raw);
+  if (Number.isInteger(value)) return String(value);
+  return raw.replace(/0+$/, '').replace(/\.$/, '');
+}
+
+interface EligibleScore {
+  value: number;
+  comparisonKey: string;
+  synthetic: boolean;
+  scaleMinimum: string;
+  scaleMaximum: string;
+}
+
+function resolveEligibleScore(
+  row: SessionAggregateSource,
+): EligibleScore | null {
+  if (row.assessmentStatus !== 'completed' || row.finalScore === null) {
+    return null;
+  }
+  if (
+    !row.rubricKey ||
+    row.rubricVersionNo === null ||
+    !row.rubricFormulaKey ||
+    !row.rubricScoreMin ||
+    !row.rubricScoreMax ||
+    row.rubricActivityType !== row.activityType
+  ) {
+    return null;
+  }
+  const score = parseFiniteDecimal(row.finalScore);
+  const minimum = parseFiniteDecimal(row.rubricScoreMin);
+  const maximum = parseFiniteDecimal(row.rubricScoreMax);
+  if (score === null || minimum === null || maximum === null) return null;
+  if (minimum > maximum || score < minimum || score > maximum) return null;
+  const minText = canonicalDecimal(row.rubricScoreMin);
+  const maxText = canonicalDecimal(row.rubricScoreMax);
+  const provenance = row.synthetic ? 'synthetic' : 'real';
+  return {
+    value: score,
+    comparisonKey: `${row.rubricKey}:v${row.rubricVersionNo}:${row.rubricFormulaKey}:${minText}-${maxText}:${provenance}`,
+    synthetic: row.synthetic,
+    scaleMinimum: minText,
+    scaleMaximum: maxText,
+  };
+}
+
 function computeAggregateFromRows(
   rows: SessionAggregateSource[],
 ): ComputedGrainStats {
@@ -78,6 +140,9 @@ function computeAggregateFromRows(
     {
       activityType: 'conversation' | 'activity' | 'vocab_focus';
       comparisonKey: string;
+      synthetic: boolean;
+      scaleMinimum: string;
+      scaleMaximum: string;
       scores: number[];
     }
   >();
@@ -99,26 +164,21 @@ function computeAggregateFromRows(
     };
     bucket.total += 1;
 
-    const isScored =
-      row.assessmentStatus === 'completed' && row.finalScore !== null;
-    if (isScored) {
-      const val = Number(row.finalScore);
-      if (Number.isFinite(val) && val >= 0) {
-        scoredSessionCount += 1;
-        bucket.scored += 1;
-        const comparisonKey =
-          row.rubricKey && row.rubricVersionNo !== null
-            ? `${row.rubricKey}:v${row.rubricVersionNo}`
-            : `${row.activityType}:unpinned`;
-        const mapKey = `${row.activityType}|${comparisonKey}`;
-        const series = seriesBuckets.get(mapKey) ?? {
-          activityType: row.activityType,
-          comparisonKey,
-          scores: [],
-        };
-        series.scores.push(val);
-        seriesBuckets.set(mapKey, series);
-      }
+    const eligible = resolveEligibleScore(row);
+    if (eligible) {
+      scoredSessionCount += 1;
+      bucket.scored += 1;
+      const mapKey = `${row.activityType}|${eligible.comparisonKey}`;
+      const series = seriesBuckets.get(mapKey) ?? {
+        activityType: row.activityType,
+        comparisonKey: eligible.comparisonKey,
+        synthetic: eligible.synthetic,
+        scaleMinimum: eligible.scaleMinimum,
+        scaleMaximum: eligible.scaleMaximum,
+        scores: [],
+      };
+      series.scores.push(eligible.value);
+      seriesBuckets.set(mapKey, series);
     }
 
     breakdownCounts.set(row.activityType, bucket);
@@ -151,9 +211,13 @@ function computeAggregateFromRows(
       return {
         activityType: series.activityType,
         comparisonKey: series.comparisonKey,
-        scoreScale: { minimum: '0', maximum: '100' },
+        scoreScale: {
+          minimum: series.scaleMinimum,
+          maximum: series.scaleMaximum,
+        },
         eligibleCount: String(series.scores.length),
         averageScore: formatScoreDecimal(avg),
+        synthetic: series.synthetic,
       };
     },
   );
@@ -183,6 +247,11 @@ async function queryAggregateSources(
       finalScore: assessmentResults.finalScore,
       rubricKey: rubricVersions.rubricKey,
       rubricVersionNo: rubricVersions.versionNo,
+      rubricFormulaKey: rubricVersions.formulaKey,
+      rubricScoreMin: rubricVersions.scoreMin,
+      rubricScoreMax: rubricVersions.scoreMax,
+      rubricActivityType: rubricVersions.activityType,
+      synthetic: practiceSessions.synthetic,
     })
     .from(practiceSessions)
     .innerJoin(
@@ -193,17 +262,13 @@ async function queryAggregateSources(
       scenarioVersions,
       eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
     )
-    .innerJoin(
-      aiConfigurationVersions,
-      eq(aiConfigurationVersions.id, practiceSessions.aiConfigurationVersionId),
-    )
-    .leftJoin(
-      rubricVersions,
-      eq(rubricVersions.id, aiConfigurationVersions.rubricVersionId),
-    )
     .leftJoin(
       assessmentResults,
       eq(assessmentResults.sessionId, practiceSessions.id),
+    )
+    .leftJoin(
+      rubricVersions,
+      eq(rubricVersions.id, assessmentResults.rubricVersionId),
     )
     .where(whereClause);
 
@@ -214,6 +279,13 @@ async function queryAggregateSources(
     finalScore: row.finalScore ?? null,
     rubricKey: row.rubricKey ?? null,
     rubricVersionNo: row.rubricVersionNo ?? null,
+    rubricFormulaKey: row.rubricFormulaKey ?? null,
+    rubricScoreMin:
+      row.rubricScoreMin === null ? null : String(row.rubricScoreMin),
+    rubricScoreMax:
+      row.rubricScoreMax === null ? null : String(row.rubricScoreMax),
+    rubricActivityType: row.rubricActivityType ?? null,
+    synthetic: row.synthetic === true,
   }));
 }
 
@@ -356,7 +428,7 @@ export async function recomputeStatisticsForSession(
   return true;
 }
 
-function projectRowToStatisticsView(
+export function projectRowToStatisticsView(
   row:
     | {
         definitionVersion: string;

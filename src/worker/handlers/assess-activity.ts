@@ -68,6 +68,7 @@ interface ClaimedActivitySlot {
   position: number;
   questionText: string;
   acceptedAnswerId: string;
+  answerType: string;
 }
 
 interface ClaimedActivityContext {
@@ -78,6 +79,7 @@ interface ClaimedActivityContext {
   aiConfigurationVersionId: string;
   scenarioTitle: string;
   scenarioContext: Record<string, unknown>;
+  hasBooleanAnswers: boolean;
   slots: ClaimedActivitySlot[];
   criteria: RubricCriterionSpec[];
   hasDeletingRef: boolean;
@@ -175,6 +177,7 @@ async function claimActivityAssessmentJob(
         position: activitySessionQuestions.position,
         questionText: activityQuestions.questionText,
         acceptedAnswerId: activityAnswers.id,
+        answerType: activityAnswers.answerType,
       })
       .from(activitySessionQuestions)
       .innerJoin(
@@ -223,6 +226,9 @@ async function claimActivityAssessmentJob(
       kind: 'claimed',
       context: {
         resultId: row.result_id,
+        hasBooleanAnswers: slotRows.some(
+          (slot) => slot.answerType === 'boolean',
+        ),
         sessionId: row.session_id,
         processingRevision: nextRevision,
         rubricVersionId: row.rubric_version_id,
@@ -246,6 +252,57 @@ async function claimActivityAssessmentJob(
         allRefsExpired,
       },
     };
+  });
+}
+
+/**
+ * A Boolean answer carries no speech evidence, so the audio-only CEFR
+ * assessment cannot score the session. Keep an explicit withheld outcome
+ * instead of failing or fabricating a score; B06 owns mixed-modality scoring.
+ */
+async function markActivityAssessmentWithheld(
+  db: AppDb,
+  claimed: ClaimedActivityContext,
+  reason: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const locked = await tx.execute<{
+      assessed_at: Date | null;
+      processing_revision: number | string;
+    }>(sql`
+      SELECT assessed_at, processing_revision
+        FROM app.assessment_results
+       WHERE id = ${claimed.resultId}
+       FOR UPDATE
+    `);
+    const current = locked[0];
+    if (
+      !current ||
+      current.assessed_at !== null ||
+      Number(current.processing_revision) !== claimed.processingRevision
+    ) {
+      return false;
+    }
+
+    const now = new Date();
+    await tx
+      .update(assessmentResults)
+      .set({
+        status: 'withheld',
+        finalScore: null,
+        weightedMean: null,
+        cefrLevel: null,
+        feedbackStatus: 'not_applicable',
+        feedback: null,
+        feedbackLanguage: null,
+        assessedAt: now,
+        feedbackAt: now,
+        failureCode: null,
+        scoreDetails: { kind: 'activity', withheldReason: reason },
+      })
+      .where(eq(assessmentResults.id, claimed.resultId));
+
+    return true;
   });
 }
 
@@ -688,6 +745,20 @@ export async function processAssessActivityJob(
         resultId: claimed.resultId,
         failureCode: 'RUBRIC_CRITERIA_MISSING',
       };
+    }
+
+    if (claimed.hasBooleanAnswers) {
+      shouldPurgeEvidence = false;
+      await markActivityAssessmentWithheld(
+        deps.db,
+        claimed,
+        'mixed_modality_pending_b06',
+      );
+      logger.info(
+        { reason: 'mixed_modality_pending_b06' },
+        'Activity assessment withheld for mixed-modality evidence',
+      );
+      return { outcome: 'withheld', resultId: claimed.resultId };
     }
 
     const evidence = await deps.evidenceStore.loadSessionEvidence(

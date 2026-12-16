@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:BooleanAnswer",
+  "title": "BooleanAnswer",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "value": {
+      "type": "boolean",
+      "description": "Student's True/False choice for a true_false question slot. False is a real answer and must be preserved."
+    }
+  },
+  "required": [
+    "value"
+  ]
+}

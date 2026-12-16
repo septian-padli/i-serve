@@ -4,11 +4,18 @@ import {
   AiConfigurationError,
   resolveAiProviderConfig,
 } from '../../src/infrastructure/ai/config';
-import { resolveAiAdapters } from '../../src/infrastructure/ai/runtime';
+import {
+  getTtsGenerator,
+  resetAiAdaptersForTests,
+  resolveAiAdapters,
+  setTtsGeneratorForTest,
+} from '../../src/infrastructure/ai/runtime';
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { GeminiTtsGenerator } from '../../src/infrastructure/ai/tts/gemini-tts-generator';
 import { MockTtsGenerator } from '../../src/infrastructure/ai/tts/mock-tts-generator';
+import { TtsConfigurationError } from '../../src/infrastructure/ai/tts/types';
 
 const BASE_ENV = {
   NODE_ENV: 'test',
@@ -168,5 +175,95 @@ describe('resolveAiAdapters', () => {
         'test',
       ),
     ).toThrow(AiConfigurationError);
+  });
+  test('wires the real Gemini TTS adapter while unimplemented capabilities stay checked', () => {
+    const adapters = resolveAiAdapters(
+      environment({
+        AI_PROVIDER_MODE: 'mock',
+        AI_TTS_MODE: 'real',
+        GEMINI_API_KEY: REAL_CREDENTIALS.GEMINI_API_KEY,
+        GEMINI_TTS_MODEL: REAL_CREDENTIALS.GEMINI_TTS_MODEL,
+      }),
+      'test',
+    );
+    expect(adapters.tts).toBeInstanceOf(GeminiTtsGenerator);
+    expect(adapters.live).toBeInstanceOf(MockLiveAdapter);
+    expect(adapters.evaluator).toBeInstanceOf(MockGeminiEvaluatorAdapter);
+    expect(adapters.speech).toBeInstanceOf(MockAzureSpeechAdapter);
+    expect(adapters.configuration.tts.mode).toBe('real');
+    expect(adapters.configuration.tts.model).toBe(
+      REAL_CREDENTIALS.GEMINI_TTS_MODEL,
+    );
+  });
+  test('resetting the shared runtime clears cached adapters and the TTS override', () => {
+    const keys = [
+      'DATABASE_URL',
+      'BETTER_AUTH_SECRET',
+      'BETTER_AUTH_URL',
+      'AI_PROVIDER_MODE',
+      'AI_TTS_MODE',
+      'GEMINI_API_KEY',
+      'GEMINI_TTS_MODEL',
+    ] as const;
+    const saved = new Map<string, string | undefined>();
+    for (const key of keys) saved.set(key, process.env[key]);
+    try {
+      for (const [key, value] of Object.entries(BASE_ENV)) {
+        if (key === 'NODE_ENV') continue;
+        process.env[key] = value;
+      }
+      process.env.AI_PROVIDER_MODE = 'mock';
+      process.env.AI_TTS_MODE = 'real';
+      process.env.GEMINI_API_KEY = REAL_CREDENTIALS.GEMINI_API_KEY;
+      process.env.GEMINI_TTS_MODEL = REAL_CREDENTIALS.GEMINI_TTS_MODEL;
+      resetAiAdaptersForTests();
+      expect(getTtsGenerator()).toBeInstanceOf(GeminiTtsGenerator);
+      setTtsGeneratorForTest(new MockTtsGenerator());
+      expect(getTtsGenerator()).toBeInstanceOf(MockTtsGenerator);
+      resetAiAdaptersForTests();
+      expect(getTtsGenerator()).toBeInstanceOf(GeminiTtsGenerator);
+      process.env.AI_TTS_MODE = 'mock';
+      resetAiAdaptersForTests();
+      expect(getTtsGenerator()).toBeInstanceOf(MockTtsGenerator);
+    } finally {
+      for (const key of keys) {
+        const value = saved.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      resetAiAdaptersForTests();
+    }
+  });
+  test('invalid real TTS configuration surfaces as a TTS configuration error', () => {
+    const keys = [
+      'DATABASE_URL',
+      'BETTER_AUTH_SECRET',
+      'BETTER_AUTH_URL',
+      'AI_PROVIDER_MODE',
+      'AI_TTS_MODE',
+      'GEMINI_API_KEY',
+      'GEMINI_TTS_MODEL',
+    ] as const;
+    const saved = new Map<string, string | undefined>();
+    for (const key of keys) saved.set(key, process.env[key]);
+    try {
+      for (const [key, value] of Object.entries(BASE_ENV)) {
+        if (key === 'NODE_ENV') continue;
+        process.env[key] = value;
+      }
+      process.env.AI_PROVIDER_MODE = 'mock';
+      process.env.AI_TTS_MODE = 'real';
+      process.env.GEMINI_API_KEY = '';
+      process.env.GEMINI_TTS_MODEL = '';
+      resetAiAdaptersForTests();
+      expect(() => getTtsGenerator()).toThrow(TtsConfigurationError);
+    } finally {
+      for (const key of keys) {
+        const value = saved.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      resetAiAdaptersForTests();
+    }
   });
 });

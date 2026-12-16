@@ -116,6 +116,33 @@ afterAll(async () => {
   process.env.DATABASE_URL = originalDevUrl;
 });
 
+function makePcmWav(fillByte: number): Uint8Array {
+  const sampleRate = 16_000;
+  const frames = 320;
+  const dataSize = frames * 2;
+  const bytes = new Uint8Array(44 + dataSize);
+  const view = new DataView(bytes.buffer);
+  const write = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) {
+      view.setUint8(offset + i, text.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  bytes.fill(fillByte, 44);
+  return bytes;
+}
 describe('M04 pg-boss assess-activity worker E2E', () => {
   test('processes 5 submitted answers, persists CEFR score + speech evidence, and purges temp files', async () => {
     const dbClient = createDatabaseClient(testUrl!);
@@ -163,7 +190,7 @@ describe('M04 pg-boss assess-activity worker E2E', () => {
         const form = new FormData();
         form.append(
           'audio',
-          new File([new Uint8Array(640).fill(pos)], `ans-${pos}.wav`, {
+          new File([makePcmWav(pos).buffer as ArrayBuffer], `ans-${pos}.wav`, {
             type: 'audio/wav',
           }),
         );

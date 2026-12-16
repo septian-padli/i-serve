@@ -19,11 +19,18 @@ export interface SpeechCapabilityConfiguration {
   locale: string;
 }
 
+export interface TtsCapabilityConfiguration extends GeminiCapabilityConfiguration {
+  voice: string;
+  timeoutMs: number;
+  requestsPerMinute: number;
+  maxQueueWaitMs: number;
+}
+
 export interface AiProviderConfiguration {
   live: GeminiCapabilityConfiguration;
   evaluator: GeminiCapabilityConfiguration;
   speech: SpeechCapabilityConfiguration;
-  tts: GeminiCapabilityConfiguration;
+  tts: TtsCapabilityConfiguration;
 }
 
 export class AiConfigurationError extends Error {
@@ -99,13 +106,19 @@ export function resolveAiProviderConfig(
       endpoint: null,
       locale: environment.AZURE_SPEECH_LOCALE,
     },
-    tts: requireGemini(
-      'tts',
-      resolveMode(environment.AI_TTS_MODE, globalMode),
-      environment.GEMINI_API_KEY,
-      environment.GEMINI_TTS_MODEL,
-      'GEMINI_TTS_MODEL',
-    ),
+    tts: {
+      ...requireGemini(
+        'tts',
+        resolveMode(environment.AI_TTS_MODE, globalMode),
+        environment.GEMINI_API_KEY,
+        environment.GEMINI_TTS_MODEL,
+        'GEMINI_TTS_MODEL',
+      ),
+      voice: environment.GEMINI_TTS_VOICE,
+      timeoutMs: environment.GEMINI_TTS_TIMEOUT_MS,
+      requestsPerMinute: environment.GEMINI_TTS_REQUESTS_PER_MINUTE,
+      maxQueueWaitMs: environment.GEMINI_TTS_MAX_QUEUE_WAIT_MS,
+    },
   };
 
   if (configuration.speech.mode === 'real') {

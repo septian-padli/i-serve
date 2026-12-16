@@ -1,53 +1,48 @@
-import { SYNTHETIC_FIXTURE_SOURCE, type LecturerDashboardData } from './types';
+import type { LecturerDashboardData } from './types';
 
+/**
+ * Isolated component-test fixture. Never used as a runtime fallback; production
+ * dashboard data must come from persisted APIs.
+ */
 export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData {
   return {
-    fixtureMeta: {
-      isSynthetic: true,
-      source: SYNTHETIC_FIXTURE_SOURCE,
-      fixtureId: 'lecturer-foundation-preview-v1',
-      persisted: false,
-      note: 'Synthetic development fixture for Lecturer dashboard layout verification only.',
-    },
-    overallStatistics: {
-      status: 'ready',
-      aggregate: {
-        definitionVersion: 'synthetic-v1',
-        calculatedAt: '2026-12-09T03:00:00Z',
-        sourceSessionCount: '14',
-        scoredSessionCount: '10',
-        statusCounts: {
-          interaction: {
-            finished: '11',
-            failed: '1',
-            cancelled: '2',
-          },
-          assessment: {
-            completed: '10',
-            withheld: '1',
-            pending: '1',
-            not_applicable: '2',
-          },
+    calculatedAt: '2026-12-09T03:00:00Z',
+    summary: {
+      calculatedAt: '2026-12-09T03:00:00Z',
+      participantCount: 3,
+      totalSessions: 14,
+      completedInteractionCount: 11,
+      scoredSessionCount: 10,
+      statusCounts: {
+        interaction: {
+          finished: '11',
+          failed: '1',
+          cancelled: '2',
         },
-        activityBreakdown: [
-          {
-            activityType: 'conversation',
-            sessionCount: '6',
-            scoredSessionCount: '5',
-          },
-          {
-            activityType: 'activity',
-            sessionCount: '5',
-            scoredSessionCount: '3',
-          },
-          {
-            activityType: 'vocab_focus',
-            sessionCount: '3',
-            scoredSessionCount: '2',
-          },
-        ],
-        scoreSeries: [],
+        assessment: {
+          completed: '10',
+          withheld: '1',
+          pending: '1',
+          not_applicable: '2',
+        },
       },
+      activityBreakdown: [
+        {
+          activityType: 'conversation',
+          sessionCount: '6',
+          scoredSessionCount: '5',
+        },
+        {
+          activityType: 'activity',
+          sessionCount: '5',
+          scoredSessionCount: '3',
+        },
+        {
+          activityType: 'vocab_focus',
+          sessionCount: '3',
+          scoredSessionCount: '2',
+        },
+      ],
     },
     activityStatistics: {
       status: 'ready',
@@ -79,6 +74,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
                   scoreScale: { minimum: '0', maximum: '100' },
                   eligibleCount: '5',
                   averageScore: '82.4',
+                  synthetic: true,
                 },
               ],
             },
@@ -115,6 +111,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
                   scoreScale: { minimum: '0', maximum: '100' },
                   eligibleCount: '3',
                   averageScore: '79.0',
+                  synthetic: true,
                 },
               ],
             },
@@ -147,6 +144,7 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
                   scoreScale: { minimum: '0', maximum: '100' },
                   eligibleCount: '2',
                   averageScore: '85.0',
+                  synthetic: true,
                 },
               ],
             },
@@ -156,33 +154,38 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
     },
     unitStatistics: [
       {
-        isSynthetic: true,
         unitSlug: 'unit-1-telephone-courtesy',
         unitTitle: 'Unit 1: Telephone Courtesy and Reservations',
         publicationStatus: 'published',
         scenarioCount: 2,
+        sessionCount: 9,
         conversationSessions: 4,
         activitySessions: 3,
         vocabFocusSessions: 2,
         href: '/admin/learning/unit-1-telephone-courtesy',
       },
       {
-        isSynthetic: true,
         unitSlug: 'unit-2-menu-talk',
         unitTitle: 'Unit 2: Menu Talk and Order Taking',
         publicationStatus: 'draft',
         scenarioCount: 1,
+        sessionCount: 5,
         conversationSessions: 2,
         activitySessions: 2,
         vocabFocusSessions: 1,
         href: '/admin/learning/unit-2-menu-talk',
       },
     ],
+    tableLimits: {
+      unitStatistics: { returnedCount: 2, totalCount: 2, truncated: false },
+      studentStatistics: { returnedCount: 3, totalCount: 3, truncated: false },
+    },
     studentStatistics: [
       {
-        isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000001',
         studentLabel: 'Alya Putri',
+        sessionCount: 6,
+        completedInteractionCount: 5,
         conversationSessions: 3,
         activitySessions: 2,
         vocabFocusSessions: 1,
@@ -190,9 +193,10 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
         lastActivityAt: '2026-12-08T09:17:00Z',
       },
       {
-        isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000002',
         studentLabel: 'Budi Santoso',
+        sessionCount: 5,
+        completedInteractionCount: 4,
         conversationSessions: 2,
         activitySessions: 2,
         vocabFocusSessions: 1,
@@ -200,9 +204,10 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
         lastActivityAt: '2026-12-08T07:45:00Z',
       },
       {
-        isSynthetic: true,
         studentSlug: 'usr-sampleparticipant000003',
         studentLabel: 'Citra Dewi',
+        sessionCount: 3,
+        completedInteractionCount: 2,
         conversationSessions: 1,
         activitySessions: 1,
         vocabFocusSessions: 1,

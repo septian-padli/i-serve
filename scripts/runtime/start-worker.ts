@@ -14,7 +14,6 @@ const logger = getLogger().child({ component: 'runtime-worker' });
 
 async function main() {
   const environment = getServerEnvironment();
-
   const db = getAuthDb();
   // The worker owns queue registration; startQueueBoss registers them behind
   // the database advisory lock, and createConversationWorker re-verifies.
@@ -30,6 +29,9 @@ async function main() {
     speechAdapter: adapters.speech,
     evaluatorAdapter: adapters.evaluator,
     orphanSweepIntervalMs: 60_000,
+    audioOrphanSweepIntervalMs: environment.AUDIO_ORPHAN_RECONCILE_INTERVAL_MS,
+    audioOrphanGraceMs: environment.AUDIO_ORPHAN_RECONCILE_GRACE_MS,
+    audioOrphanBatchLimit: environment.AUDIO_ORPHAN_RECONCILE_BATCH_LIMIT,
   });
 
   await worker.start();

@@ -205,6 +205,9 @@ async function seedScenario(
       async (txn, configurationVersionId) => {
         await txn.insert(spokenActivityConfigurations).values({
           configurationVersionId,
+          // The seeded Catch the Point banks carry academic categories, so the
+          // version starts in the durable categorized mode rather than legacy.
+          questionBankMode: 'categorized',
           // Replay, text visibility, duration and re-record policy stay OPEN.
           replayLimit: null,
           showQuestionText: null,
@@ -215,6 +218,8 @@ async function seedScenario(
           spec.activity!.questions.map((question, index) => ({
             configurationVersionId,
             questionText: question.questionText,
+            questionType: question.questionType,
+            sourceKey: question.sourceKey,
             referenceAnswer: question.referenceAnswer,
             expectedPoints: question.expectedPoints,
             eligible: true,

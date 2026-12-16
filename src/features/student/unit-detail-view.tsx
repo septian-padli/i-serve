@@ -30,15 +30,16 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { usePrototype, type PrototypeSession } from '@/features/prototype';
+import type { ActivityType } from '@/features/dashboard/types';
+import { activityIdentityKey } from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
+import { activityHref } from './student-helpers';
 import {
-  activityHref,
-  getOwnSessions,
-  summarizeSessions,
-} from './student-helpers';
-
-type ActivityType = PrototypeSession['activityType'];
+  loadStudentLearningProjection,
+  unavailableStudentProgress,
+  type StudentLearningActivityProjection,
+  type StudentLearningProjection,
+} from './student-data';
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -60,6 +61,46 @@ const ACTIVITY_ICON_INK: Record<ActivityType, string> = {
   activity: 'text-[var(--activity-ai-ink)]',
   vocab_focus: 'text-[var(--activity-vocab-ink)]',
 };
+export type UnitDetailProjectionState = 'loading' | 'ready' | 'error';
+export interface UnitDetailProjectionSnapshot {
+  unitSlug: string;
+  reloadNonce: number;
+  state: UnitDetailProjectionState;
+  data: StudentLearningProjection | null;
+}
+export function resolveUnitDetailProjection(
+  snapshot: UnitDetailProjectionSnapshot,
+  unitSlug: string,
+  reloadNonce: number,
+): {
+  state: UnitDetailProjectionState;
+  data: StudentLearningProjection | null;
+} {
+  if (snapshot.unitSlug !== unitSlug || snapshot.reloadNonce !== reloadNonce) {
+    return { state: 'loading', data: null };
+  }
+  return { state: snapshot.state, data: snapshot.data };
+}
+export type UnitDetailLatestAttemptState =
+  'loading' | 'unavailable' | 'incomplete' | 'present' | 'empty';
+export function resolveUnitDetailLatestAttemptState(input: {
+  projectionState: UnitDetailProjectionState;
+  truncated: boolean;
+  hasLatestAttempt: boolean;
+}): UnitDetailLatestAttemptState {
+  if (input.projectionState === 'loading') return 'loading';
+  if (input.projectionState === 'error') return 'unavailable';
+  if (input.hasLatestAttempt) return 'present';
+  if (input.truncated) return 'incomplete';
+  return 'empty';
+}
+type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
+interface UnitDetailUnitSnapshot {
+  unitSlug: string;
+  reloadNonce: number;
+  status: UnitDetailUnitStatus;
+  unit: UnitPublic | null;
+}
 
 export function UnitDetailView({
   unitSlug,
@@ -70,22 +111,73 @@ export function UnitDetailView({
 }) {
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
-  const { state } = usePrototype();
   const scenariosHeadingId = React.useId();
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [status, setStatus] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
+  const initialStatus: UnitDetailUnitStatus =
     initialUnit === undefined
       ? 'loading'
       : initialUnit === null
         ? 'not_found'
-        : 'ready',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+        : 'ready';
+  const [unitSnapshot, setUnitSnapshot] =
+    React.useState<UnitDetailUnitSnapshot>({
+      unitSlug,
+      reloadNonce: 0,
+      status: initialStatus,
+      unit: initialUnit ?? null,
+    });
+  const unitSnapshotFresh =
+    unitSnapshot.unitSlug === unitSlug &&
+    unitSnapshot.reloadNonce === reloadNonce;
+  const publicUnit = unitSnapshotFresh
+    ? unitSnapshot.unit
+    : reloadNonce > 0
+      ? null
+      : (initialUnit ?? null);
+  const status: UnitDetailUnitStatus = unitSnapshotFresh
+    ? unitSnapshot.status
+    : reloadNonce > 0
+      ? 'loading'
+      : initialStatus;
+
+  const [projectionSnapshot, setProjectionSnapshot] =
+    React.useState<UnitDetailProjectionSnapshot>({
+      unitSlug,
+      reloadNonce: 0,
+      state: 'loading',
+      data: null,
+    });
+  const { state: projectionState, data: projectionData } =
+    resolveUnitDetailProjection(projectionSnapshot, unitSlug, reloadNonce);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadProjection() {
+      try {
+        const data = await loadStudentLearningProjection([unitSlug]);
+        if (cancelled) return;
+        setProjectionSnapshot({
+          unitSlug,
+          reloadNonce,
+          state: 'ready',
+          data,
+        });
+      } catch {
+        if (cancelled) return;
+        setProjectionSnapshot({
+          unitSlug,
+          reloadNonce,
+          state: 'error',
+          data: null,
+        });
+      }
+    }
+    void loadProjection();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadNonce, unitSlug]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -94,18 +186,31 @@ export function UnitDetailView({
       try {
         const fetched = await m02Client.getPublicUnit(unitSlug);
         if (cancelled) return;
-        setPublicUnit(fetched);
-        setStatus('ready');
+        setUnitSnapshot({
+          unitSlug,
+          reloadNonce,
+          status: 'ready',
+          unit: fetched,
+        });
       } catch (err) {
         if (cancelled) return;
         if (
           err instanceof ApiProblemError &&
           (err.status === 404 || err.status === 400)
         ) {
-          setPublicUnit(null);
-          setStatus('not_found');
+          setUnitSnapshot({
+            unitSlug,
+            reloadNonce,
+            status: 'not_found',
+            unit: null,
+          });
         } else {
-          setStatus('error');
+          setUnitSnapshot({
+            unitSlug,
+            reloadNonce,
+            status: 'error',
+            unit: null,
+          });
         }
       }
     }
@@ -116,17 +221,33 @@ export function UnitDetailView({
     };
   }, [unitSlug, reloadNonce, initialUnit]);
 
-  const unitSessions = React.useMemo(
-    () =>
-      getOwnSessions(state.sessions, state.activeUserSlug).filter(
-        (session) => session.unitSlug === unitSlug,
+  const unitAttemptSummary =
+    projectionState === 'ready'
+      ? (projectionData?.unitAttemptSummaries[unitSlug] ?? null)
+      : null;
+  const progressEntry = projectionData?.progressByUnit[unitSlug];
+  const unitProgress =
+    progressEntry && projectionState === 'ready'
+      ? {
+          status: progressEntry.status,
+          completedActivities: progressEntry.completedActivities,
+          totalActivities: progressEntry.totalActivities,
+          percent: progressEntry.percent,
+          byUnit: {},
+        }
+      : unavailableStudentProgress();
+  const latestAttempts = new Map<string, StudentLearningActivityProjection>();
+  for (const activity of projectionData?.activities ?? []) {
+    if (activity.unitSlug !== unitSlug) continue;
+    latestAttempts.set(
+      activityIdentityKey(
+        activity.unitSlug,
+        activity.scenarioSlug,
+        activity.activityType,
       ),
-    [state.activeUserSlug, state.sessions, unitSlug],
-  );
-  const unitStats = React.useMemo(
-    () => summarizeSessions(unitSessions),
-    [unitSessions],
-  );
+      activity,
+    );
+  }
 
   if (status === 'loading') {
     return (
@@ -215,10 +336,34 @@ export function UnitDetailView({
           <span className="inline-flex items-center gap-1.5">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {copy.learning.attemptsSummary(unitStats.total, unitStats.scored)}
+              {projectionState === 'loading'
+                ? copy.unitDetail.progressLoading
+                : projectionState === 'ready' && unitAttemptSummary
+                  ? copy.learning.attemptsSummary(
+                      unitAttemptSummary.sessionCount,
+                      unitAttemptSummary.scoredCount,
+                    )
+                  : copy.unitDetail.progressUnavailable}
             </span>
           </span>
-          {unitStats.total > 0 ? (
+          <span aria-hidden="true">·</span>
+          <span>
+            {projectionState === 'loading'
+              ? copy.unitDetail.progressLoading
+              : unitProgress.status === 'ready' &&
+                  unitProgress.completedActivities !== null &&
+                  unitProgress.totalActivities !== null
+                ? `${copy.unitDetail.progressTitle}: ${copy.unitDetail.progressSummary(
+                    unitProgress.completedActivities,
+                    unitProgress.totalActivities,
+                  )}`
+                : unitProgress.status === 'empty'
+                  ? copy.unitDetail.progressEmpty
+                  : copy.unitDetail.progressUnavailable}
+          </span>
+          {projectionState === 'ready' &&
+          unitAttemptSummary &&
+          unitAttemptSummary.sessionCount > 0 ? (
             <>
               <span aria-hidden="true">·</span>
               <Link
@@ -232,6 +377,19 @@ export function UnitDetailView({
         </div>
         <p className="leading-relaxed">{copy.common.noCombinedScore}</p>
       </div>
+      {projectionState === 'error' ? (
+        <p role="alert" className="text-xs leading-relaxed text-destructive">
+          {copy.unitDetail.historyLoadError}
+        </p>
+      ) : null}
+      {projectionState === 'ready' && projectionData?.truncated ? (
+        <p
+          role="status"
+          className="text-xs leading-relaxed text-muted-foreground"
+        >
+          {copy.unitDetail.historyTruncatedNotice}
+        </p>
+      ) : null}
 
       <Card
         role="region"
@@ -371,6 +529,21 @@ export function UnitDetailView({
                               locale,
                             );
                             const Icon = ACTIVITY_ICON[activityType];
+                            const latestProjection = latestAttempts.get(
+                              activityIdentityKey(
+                                publicUnit.slug,
+                                scenario.slug,
+                                activityType,
+                              ),
+                            );
+                            const latestAttempt =
+                              latestProjection?.latestAttempt ?? null;
+                            const latestAttemptState =
+                              resolveUnitDetailLatestAttemptState({
+                                projectionState,
+                                truncated: projectionData?.truncated ?? false,
+                                hasLatestAttempt: latestAttempt !== null,
+                              });
 
                             return (
                               <Card
@@ -400,6 +573,106 @@ export function UnitDetailView({
                                         ]
                                       }
                                     </p>
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+                                      <span className="font-medium">
+                                        {copy.unitDetail.latestAttemptLabel}:
+                                      </span>
+                                      {latestAttemptState === 'present' &&
+                                      latestAttempt ? (
+                                        <>
+                                          {latestProjection?.completed ? (
+                                            <Badge variant="success" size="sm">
+                                              {
+                                                copy.common.interactionStatuses
+                                                  .finished
+                                              }
+                                            </Badge>
+                                          ) : null}
+                                          <Badge
+                                            variant={
+                                              latestAttempt.status
+                                                .interactionStatus ===
+                                              'finished'
+                                                ? 'success'
+                                                : latestAttempt.status
+                                                      .interactionStatus ===
+                                                    'failed'
+                                                  ? 'destructive'
+                                                  : latestAttempt.status
+                                                        .interactionStatus ===
+                                                        'cancelled' ||
+                                                      latestAttempt.status
+                                                        .interactionStatus ===
+                                                        'interrupted'
+                                                    ? 'warning'
+                                                    : 'neutral'
+                                            }
+                                            size="sm"
+                                          >
+                                            {
+                                              copy.common.interactionStatuses[
+                                                latestAttempt.status
+                                                  .interactionStatus
+                                              ]
+                                            }
+                                          </Badge>
+                                          {latestAttempt.status
+                                            .assessmentStatus ? (
+                                            <Badge
+                                              variant={
+                                                latestAttempt.status
+                                                  .assessmentStatus ===
+                                                'completed'
+                                                  ? 'success'
+                                                  : latestAttempt.status
+                                                        .assessmentStatus ===
+                                                      'failed'
+                                                    ? 'destructive'
+                                                    : latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'withheld' ||
+                                                        latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'pending' ||
+                                                        latestAttempt.status
+                                                          .assessmentStatus ===
+                                                          'processing'
+                                                      ? 'warning'
+                                                      : 'neutral'
+                                              }
+                                              size="sm"
+                                            >
+                                              {
+                                                copy.common.assessmentStatuses[
+                                                  latestAttempt.status
+                                                    .assessmentStatus
+                                                ]
+                                              }
+                                            </Badge>
+                                          ) : null}
+                                          {latestAttempt.finalScore !== null ? (
+                                            <span className="font-semibold tabular-nums text-foreground">
+                                              {latestAttempt.finalScore}
+                                            </span>
+                                          ) : null}
+                                        </>
+                                      ) : (
+                                        <span>
+                                          {latestAttemptState === 'loading'
+                                            ? copy.unitDetail
+                                                .latestAttemptLoading
+                                            : latestAttemptState ===
+                                                'unavailable'
+                                              ? copy.unitDetail
+                                                  .latestAttemptUnavailable
+                                              : latestAttemptState ===
+                                                  'incomplete'
+                                                ? copy.unitDetail
+                                                    .latestAttemptIncomplete
+                                                : copy.unitDetail.noAttemptsYet}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
 

@@ -1,19 +1,25 @@
 import type { UiLocale } from '@/lib/ui/types';
 import type {
-  PrototypeResult,
-  PrototypeSession,
-  usePrototypeActions,
-} from '@/features/prototype';
+  ActivityType,
+  AssessmentStatus,
+  InteractionStatus,
+  SessionStatus,
+} from '@/contracts/dto';
 
-type PrototypeActions = ReturnType<typeof usePrototypeActions>;
-type PrototypeActionFailure = NonNullable<
-  ReturnType<PrototypeActions['startPractice']>['reason']
->;
-type PrototypeActivityType = PrototypeSession['activityType'];
-type PrototypeAssessmentStatus = NonNullable<
-  PrototypeResult['assessment']
->['status'];
-type PrototypeSessionStatus = PrototypeResult['summary']['status'];
+type StudentActionFailure =
+  | 'account_required'
+  | 'scenario_not_found'
+  | 'scenario_not_published'
+  | 'activity_unavailable'
+  | 'insufficient_questions'
+  | 'session_not_found'
+  | 'result_not_found'
+  | 'unit_not_found'
+  | 'user_not_found'
+  | 'slug_in_use'
+  | 'invalid_slug'
+  | 'invalid_transition';
+type StudentEndReason = NonNullable<SessionStatus['endReason']>;
 
 export interface StudentUiCopy {
   nav: {
@@ -37,17 +43,11 @@ export interface StudentUiCopy {
     notFoundAction: string;
     academicOpenShort: string;
     noCombinedScore: string;
-    activityNames: Record<PrototypeActivityType, string>;
-    interactionStatuses: Record<
-      PrototypeSessionStatus['interactionStatus'],
-      string
-    >;
-    assessmentStatuses: Record<PrototypeAssessmentStatus, string>;
-    endReasons: Record<
-      NonNullable<PrototypeSessionStatus['endReason']>,
-      string
-    >;
-    actionErrors: Record<PrototypeActionFailure, string>;
+    activityNames: Record<ActivityType, string>;
+    interactionStatuses: Record<InteractionStatus, string>;
+    assessmentStatuses: Record<AssessmentStatus, string>;
+    endReasons: Record<StudentEndReason, string>;
+    actionErrors: Record<StudentActionFailure, string>;
   };
   learning: {
     title: string;
@@ -96,6 +96,18 @@ export interface StudentUiCopy {
     pendingOrWithheld: string;
     failedOrCancelled: string;
     viewHistoryAction: string;
+    progressTitle: string;
+    progressSummary: (completed: number, total: number) => string;
+    progressEmpty: string;
+    progressUnavailable: string;
+    progressLoading: string;
+    latestAttemptLabel: string;
+    latestAttemptLoading: string;
+    latestAttemptUnavailable: string;
+    latestAttemptIncomplete: string;
+    noAttemptsYet: string;
+    historyLoadError: string;
+    historyTruncatedNotice: string;
     scenariosTitle: string;
     scenariosDescription: string;
     scenarioBriefLabel: string;
@@ -103,8 +115,8 @@ export interface StudentUiCopy {
     noScenariosDescription: string;
     noAvailableModes: string;
     practiceHeading: string;
-    activityHints: Record<PrototypeActivityType, string>;
-    startActivity: Record<PrototypeActivityType, string>;
+    activityHints: Record<ActivityType, string>;
+    startActivity: Record<ActivityType, string>;
     unavailableDefault: string;
   };
   practice: {
@@ -198,6 +210,56 @@ export interface StudentUiCopy {
     completedEarlyTitle: string;
     completedEarlyBody: (answered: number) => string;
     cancelledBody: string;
+    introTitle: string;
+    introBody: string;
+    referenceSentence: string;
+    structureTitle: string;
+    structureBody: string;
+    constraintsTitle: string;
+    replayLimitLabel: (limit: number) => string;
+    maxDurationLabel: (seconds: number) => string;
+    maxSubmissionsLabel: (count: number) => string;
+    showQuestionTextLabel: string;
+    prerequisiteTitle: string;
+    prerequisiteBody: string;
+    prerequisiteAction: string;
+    questionCategoryLabels: {
+      true_false: string;
+      short_answer: string;
+      sentence_completion: string;
+      case_study: string;
+    };
+    unclassifiedCategoryLabel: string;
+    answerTypeLabels: { boolean: string; audio: string };
+    playedCountLabel: (count: number) => string;
+    trueLabel: string;
+    falseLabel: string;
+    booleanChoiceLabel: string;
+    booleanSubmitAction: string;
+    booleanAcceptedBody: string;
+    audioAcceptedBody: string;
+    startRecordingAction: string;
+    stopRecordingAction: string;
+    recordedPreviewLabel: string;
+    recordAgainAction: string;
+    submitAudioAction: string;
+    playbackErrorTitle: string;
+    playbackErrorBody: string;
+    playbackRetryAction: string;
+    micErrorTitle: string;
+    micErrorBody: string;
+    unsupportedFormatBody: string;
+    emptyRecordingBody: string;
+    uploadErrorBody: string;
+    duplicateSubmitBody: string;
+    resumeNoticeTitle: string;
+    resumeNoticeBody: string;
+    recoveryCheckingLabel: string;
+    recoveryErrorTitle: string;
+    recoveryErrorBody: string;
+    recoveryRetryAction: string;
+    staleSessionBody: string;
+    retryNotAllowedBody: string;
   };
   vocab: {
     title: string;
@@ -209,8 +271,26 @@ export interface StudentUiCopy {
     textKindLabels: Record<'word' | 'phrase' | 'sentence', string>;
     referenceLabel: string;
     attemptCounter: (count: number) => string;
-    simulatePassAction: string;
-    simulateRetryAction: string;
+    audioPlayAction: string;
+    audioPlayedCount: (count: number) => string;
+    audioLimitReached: string;
+    recordAction: string;
+    stopRecordingAction: string;
+    submitRecordingAction: string;
+    recordAgainAction: string;
+    previewLabel: string;
+    recordingUnavailable: string;
+    recordingFailed: string;
+    recordingEmpty: string;
+    submissionRetryAction: string;
+    technicalFailureTitle: string;
+    technicalFailureBody: string;
+    insufficientTitle: string;
+    insufficientBody: string;
+    exhaustedTitle: string;
+    exhaustedBody: string;
+    retryAvailableTitle: string;
+    retryAvailableBody: string;
     retryPromptTitle: string;
     retryPromptBody: string;
     passMarkerTitle: string;
@@ -505,6 +585,20 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       pendingOrWithheld: 'Pending / withheld',
       failedOrCancelled: 'Failed / cancelled',
       viewHistoryAction: 'View attempt history',
+      progressTitle: 'Available activity progress',
+      progressSummary: (completed, total) =>
+        `${completed} of ${total} available ${total === 1 ? 'activity' : 'activities'} completed`,
+      progressEmpty: 'No available activities in this unit',
+      progressUnavailable: 'Progress unavailable',
+      progressLoading: 'Loading progress...',
+      latestAttemptLabel: 'Latest attempt',
+      latestAttemptLoading: 'Loading latest attempt...',
+      latestAttemptUnavailable: 'Latest attempt unavailable',
+      latestAttemptIncomplete: 'Attempt history limited',
+      noAttemptsYet: 'No attempts yet',
+      historyLoadError: 'Your attempt history could not be loaded.',
+      historyTruncatedNotice:
+        'Your attempt history summary is limited. Some latest-attempt details may be unavailable.',
       scenariosTitle: 'Scenarios and practice activities',
       scenariosDescription:
         'Choose a scenario below and open any available practice mode in any order.',
@@ -610,7 +704,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       policyNoticeTitle: 'Session guidelines',
       policyNoticeBody:
         'Each session contains exactly five unique bank questions. Listen to the audio prompt and respond clearly.',
-      startAction: 'Start 5-question Activity',
+      startAction: 'Start Catch the Point',
       slotHeading: (position) => `Question ${position} of 5`,
       slotIdentifierLabel: 'Selected question ID',
       audioPromptTitle: 'Question audio',
@@ -639,6 +733,73 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Session ended manually with ${answered} of 5 responses recorded. It is kept distinct from a complete 5-answer attempt.`,
       cancelledBody:
         'Activity cancelled by student. No responses are evaluated.',
+      introTitle: 'Catch the Point',
+      introBody:
+        'Answer five questions based on the reference scenario. Read the scenario details before you start.',
+      referenceSentence:
+        'Answer the following questions based on the reference scenario.',
+      structureTitle: 'Five-question structure',
+      structureBody:
+        'This session selects exactly five unique eligible questions. Each question has its own category and answer mode.',
+      constraintsTitle: 'Session constraints',
+      replayLimitLabel: (limit) => `Question replays allowed: ${limit}`,
+      maxDurationLabel: (seconds) => `Maximum answer duration: ${seconds} s`,
+      maxSubmissionsLabel: (count) => `Answer submissions allowed: ${count}`,
+      showQuestionTextLabel: 'Question text is shown for this session',
+      prerequisiteTitle: 'Meet the Guest required first',
+      prerequisiteBody:
+        'This categorized Catch the Point session requires a completed Meet the Guest session for this scenario. Complete it, then return here to start.',
+      prerequisiteAction: 'Open Meet the Guest',
+      questionCategoryLabels: {
+        true_false: 'True/False',
+        short_answer: 'Short Answer',
+        sentence_completion: 'Sentence Completion',
+        case_study: 'Case Study',
+      },
+      unclassifiedCategoryLabel: 'Unclassified',
+      answerTypeLabels: {
+        boolean: 'True/False choice',
+        audio: 'Spoken response',
+      },
+      playedCountLabel: (count) => `Plays: ${count}`,
+      trueLabel: 'True',
+      falseLabel: 'False',
+      booleanChoiceLabel: 'Select your answer',
+      booleanSubmitAction: 'Submit answer',
+      booleanAcceptedBody: 'Your choice was recorded for this question.',
+      audioAcceptedBody: 'Your spoken response was recorded for this question.',
+      startRecordingAction: 'Start recording',
+      stopRecordingAction: 'Stop recording',
+      recordedPreviewLabel: 'Recorded answer preview',
+      recordAgainAction: 'Record again',
+      submitAudioAction: 'Submit answer',
+      playbackErrorTitle: 'Audio playback failed',
+      playbackErrorBody:
+        'The question audio could not play. Try playing it again using the replay button.',
+      playbackRetryAction: 'Retry playback',
+      micErrorTitle: 'Microphone unavailable',
+      micErrorBody:
+        'Microphone permission was denied or no recording device is available. Check your browser permissions and try again.',
+      unsupportedFormatBody:
+        'The recorded audio format is not supported. Record again with an available microphone.',
+      emptyRecordingBody:
+        'No audio was recorded. Start recording and speak before stopping.',
+      uploadErrorBody:
+        'The answer could not be uploaded. Check your connection and submit again.',
+      duplicateSubmitBody:
+        'A submission is already in progress. Wait for it to finish.',
+      resumeNoticeTitle: 'Session resumed',
+      resumeNoticeBody:
+        'Your existing practice session was restored. Continue from the current question.',
+      recoveryCheckingLabel: 'Checking for an existing activity attempt...',
+      recoveryErrorTitle: 'Unable to restore your session',
+      recoveryErrorBody:
+        'An existing attempt could not be checked because of a network problem. Your session reference was kept. Retry before starting a new attempt.',
+      recoveryRetryAction: 'Retry recovery',
+      staleSessionBody:
+        'Session state changed. Latest progress was loaded; review it before submitting again.',
+      retryNotAllowedBody:
+        'Maximum answer submissions reached for this question.',
     },
     vocab: {
       title: 'Language Boost',
@@ -654,13 +815,39 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         sentence: 'Sentence',
       },
       referenceLabel: 'Reference text',
-      attemptCounter: (count) => `Readings: ${count}`,
-      simulatePassAction: 'Mark reading as clear',
-      simulateRetryAction: 'Mark reading for retry',
+      attemptCounter: (count) => `Academic attempts used: ${count}`,
+      audioPlayAction: 'Play reference pronunciation',
+      audioPlayedCount: (count) => `Reference plays: ${count}`,
+      audioLimitReached:
+        'The configured reference playback allowance for this item is exhausted.',
+      recordAction: 'Record pronunciation',
+      stopRecordingAction: 'Stop recording',
+      submitRecordingAction: 'Submit pronunciation',
+      recordAgainAction: 'Record again',
+      previewLabel: 'Recording preview',
+      recordingUnavailable:
+        'Microphone access is unavailable or was denied. Allow microphone access and try again.',
+      recordingFailed:
+        'The recording could not be prepared as supported audio. Please record again.',
+      recordingEmpty: 'No audio was captured. Please record again.',
+      submissionRetryAction: 'Retry pronunciation submission',
+      technicalFailureTitle: 'Temporary assessment failure',
+      technicalFailureBody:
+        'The pronunciation service failed technically. This did not consume an academic attempt; you can submit again.',
+      insufficientTitle: 'Additional speech evidence needed',
+      insufficientBody:
+        'The recording did not contain enough clear speech to assess pronunciation. Please record again.',
+      exhaustedTitle: 'Academic attempts exhausted',
+      exhaustedBody:
+        'The final valid attempt was below the configured threshold. This item is exhausted and is not marked as passed.',
+      retryAvailableTitle: 'Another attempt is available',
+      retryAvailableBody:
+        'This attempt did not meet the configured threshold. Record another pronunciation attempt if attempts remain.',
       retryPromptTitle: 'Retry needed',
       retryPromptBody: 'This reading needs another attempt before you move on.',
       passMarkerTitle: 'Reading passed',
-      passMarkerBody: 'Your reading has been recorded for this item.',
+      passMarkerBody:
+        'This reading met the configured threshold and the item is resolved.',
       nextItemAction: 'Next item',
       previousItemAction: 'Previous item',
       finishAction: 'Finish Language Boost',
@@ -987,6 +1174,20 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       pendingOrWithheld: 'Menunggu / ditahan',
       failedOrCancelled: 'Gagal / dibatalkan',
       viewHistoryAction: 'Lihat riwayat latihan',
+      progressTitle: 'Progres aktivitas tersedia',
+      progressSummary: (completed, total) =>
+        `${completed} dari ${total} aktivitas tersedia selesai`,
+      progressEmpty: 'Belum ada aktivitas tersedia di unit ini',
+      progressUnavailable: 'Progres tidak tersedia',
+      progressLoading: 'Memuat progres...',
+      latestAttemptLabel: 'Percobaan terbaru',
+      latestAttemptLoading: 'Memuat percobaan terbaru...',
+      latestAttemptUnavailable: 'Percobaan terbaru tidak tersedia',
+      latestAttemptIncomplete: 'Riwayat percobaan dibatasi',
+      noAttemptsYet: 'Belum ada percobaan',
+      historyLoadError: 'Riwayat percobaan Anda tidak dapat dimuat.',
+      historyTruncatedNotice:
+        'Ringkasan riwayat percobaan Anda dibatasi. Sebagian detail percobaan terbaru mungkin tidak tersedia.',
       scenariosTitle: 'Skenario dan mode latihan',
       scenariosDescription:
         'Pilih skenario di bawah ini dan buka mode latihan yang tersedia secara bebas.',
@@ -1122,6 +1323,73 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Sesi diakhiri manual dengan ${answered} dari 5 respons tercatat. Status ini dipisahkan dari penyelesaian penuh 5 soal.`,
       cancelledBody:
         'Activity dibatalkan oleh mahasiswa. Tidak ada jawaban yang dinilai.',
+      introTitle: 'Catch the Point',
+      introBody:
+        'Jawab lima pertanyaan berdasarkan skenario referensi. Bacalah detail skenario sebelum memulai.',
+      referenceSentence:
+        'Answer the following questions based on the reference scenario.',
+      structureTitle: 'Struktur lima soal',
+      structureBody:
+        'Sesi ini memilih tepat lima soal unik yang memenuhi syarat. Setiap soal memiliki kategori dan mode jawaban sendiri.',
+      constraintsTitle: 'Batasan sesi',
+      replayLimitLabel: (limit) => `Putar ulang soal diizinkan: ${limit}`,
+      maxDurationLabel: (seconds) => `Durasi maksimal jawaban: ${seconds} dtk`,
+      maxSubmissionsLabel: (count) => `Pengiriman jawaban diizinkan: ${count}`,
+      showQuestionTextLabel: 'Teks soal ditampilkan pada sesi ini',
+      prerequisiteTitle: 'Meet the Guest harus diselesaikan dulu',
+      prerequisiteBody:
+        'Sesi Catch the Point terkategori ini memerlukan sesi Meet the Guest yang selesai untuk skenario ini. Selesaikan sesi tersebut, lalu kembali ke sini untuk memulai.',
+      prerequisiteAction: 'Buka Meet the Guest',
+      questionCategoryLabels: {
+        true_false: 'Benar/Salah',
+        short_answer: 'Jawaban Singkat',
+        sentence_completion: 'Melengkapi Kalimat',
+        case_study: 'Studi Kasus',
+      },
+      unclassifiedCategoryLabel: 'Belum terklasifikasi',
+      answerTypeLabels: {
+        boolean: 'Pilihan Benar/Salah',
+        audio: 'Jawaban lisan',
+      },
+      playedCountLabel: (count) => `Pemutaran: ${count}`,
+      trueLabel: 'Benar',
+      falseLabel: 'Salah',
+      booleanChoiceLabel: 'Pilih jawaban Anda',
+      booleanSubmitAction: 'Kirim jawaban',
+      booleanAcceptedBody: 'Pilihan Anda tercatat untuk soal ini.',
+      audioAcceptedBody: 'Jawaban lisan Anda tercatat untuk soal ini.',
+      startRecordingAction: 'Mulai merekam',
+      stopRecordingAction: 'Hentikan rekaman',
+      recordedPreviewLabel: 'Pratinjau jawaban terekam',
+      recordAgainAction: 'Rekam ulang',
+      submitAudioAction: 'Kirim jawaban',
+      playbackErrorTitle: 'Pemutaran audio gagal',
+      playbackErrorBody:
+        'Audio soal tidak dapat diputar. Coba putar lagi melalui tombol putar ulang.',
+      playbackRetryAction: 'Coba putar lagi',
+      micErrorTitle: 'Mikrofon tidak tersedia',
+      micErrorBody:
+        'Izin mikrofon ditolak atau tidak ada perangkat perekam. Periksa izin peramban lalu coba lagi.',
+      unsupportedFormatBody:
+        'Format audio rekaman tidak didukung. Rekam ulang dengan mikrofon yang tersedia.',
+      emptyRecordingBody:
+        'Tidak ada audio terekam. Mulai rekaman dan bicaralah sebelum menghentikan.',
+      uploadErrorBody:
+        'Jawaban gagal diunggah. Periksa koneksi lalu kirim lagi.',
+      duplicateSubmitBody:
+        'Pengiriman masih berlangsung. Tunggu hingga selesai.',
+      resumeNoticeTitle: 'Sesi dilanjutkan',
+      resumeNoticeBody:
+        'Sesi latihan Anda dipulihkan. Lanjutkan dari soal saat ini.',
+      recoveryCheckingLabel: 'Memeriksa sesi Activity yang masih berjalan...',
+      recoveryErrorTitle: 'Sesi tidak dapat dipulihkan',
+      recoveryErrorBody:
+        'Sesi yang ada tidak dapat diperiksa karena masalah jaringan. Referensi sesi Anda tetap disimpan. Coba lagi sebelum memulai percobaan baru.',
+      recoveryRetryAction: 'Coba pulihkan lagi',
+      staleSessionBody:
+        'Status sesi berubah. Progres terbaru sudah dimuat; tinjau sebelum mengirim lagi.',
+      retryNotAllowedBody:
+        'Batas pengiriman jawaban untuk soal ini sudah tercapai.',
     },
     vocab: {
       title: 'Language Boost',
@@ -1137,13 +1405,39 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         sentence: 'Kalimat',
       },
       referenceLabel: 'Teks referensi',
-      attemptCounter: (count) => `Bacaan: ${count}`,
-      simulatePassAction: 'Tandai bacaan sudah jelas',
-      simulateRetryAction: 'Tandai bacaan perlu ulang',
+      attemptCounter: (count) => `Percobaan akademik terpakai: ${count}`,
+      audioPlayAction: 'Putar pelafalan referensi',
+      audioPlayedCount: (count) => `Pemutaran referensi: ${count}`,
+      audioLimitReached:
+        'Batas pemutaran audio referensi untuk item ini sudah tercapai.',
+      recordAction: 'Rekam pelafalan',
+      stopRecordingAction: 'Hentikan rekaman',
+      submitRecordingAction: 'Kirim pelafalan',
+      recordAgainAction: 'Rekam ulang',
+      previewLabel: 'Pratinjau rekaman',
+      recordingUnavailable:
+        'Akses mikrofon tidak tersedia atau ditolak. Izinkan akses mikrofon lalu coba lagi.',
+      recordingFailed:
+        'Rekaman tidak dapat disiapkan sebagai audio yang didukung. Silakan rekam ulang.',
+      recordingEmpty: 'Tidak ada audio yang direkam. Silakan rekam ulang.',
+      submissionRetryAction: 'Coba kirim pelafalan lagi',
+      technicalFailureTitle: 'Kegagalan penilaian sementara',
+      technicalFailureBody:
+        'Layanan pelafalan mengalami kegagalan teknis. Percobaan akademik tidak terpakai; Anda dapat mengirim lagi.',
+      insufficientTitle: 'Bukti suara belum cukup',
+      insufficientBody:
+        'Rekaman tidak memuat suara yang cukup jelas untuk menilai pelafalan. Silakan rekam ulang.',
+      exhaustedTitle: 'Percobaan akademik habis',
+      exhaustedBody:
+        'Percobaan valid terakhir berada di bawah ambang yang dikonfigurasi. Item ini habis dan tidak ditandai lulus.',
+      retryAvailableTitle: 'Masih ada percobaan',
+      retryAvailableBody:
+        'Percobaan ini belum memenuhi ambang yang dikonfigurasi. Rekam pelafalan lagi jika percobaan masih tersedia.',
       retryPromptTitle: 'Perlu percobaan ulang',
       retryPromptBody: 'Bacaan ini perlu diulang sebelum melanjutkan.',
       passMarkerTitle: 'Bacaan lulus',
-      passMarkerBody: 'Bacaan Anda telah dicatat untuk item ini.',
+      passMarkerBody:
+        'Bacaan ini memenuhi ambang yang dikonfigurasi dan item telah diselesaikan.',
       nextItemAction: 'Item berikutnya',
       previousItemAction: 'Item sebelumnya',
       finishAction: 'Selesaikan Language Boost',

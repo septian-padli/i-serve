@@ -438,22 +438,21 @@ Preserve actual Better Auth behaviour, server-side role/status checks, first-Lec
 | State | Presentation |
 | ----- | ------------ |
 | Loading | Skeleton rows inside the shared card; no layout shift. |
-| Google disconnected | Connect Google action with a short explanation of what is shared (`openid email profile`, no offline access). |
+| Google disconnected | The Google row shows a Google-branded `Connect Google` button in place of the status badge; it starts Google authorization directly from the signed-in session, with a short explanation of what is shared (`openid email profile`, no offline access) and no separate connect card. |
 | Google connected | Provider, linked email and `linkedAt` (localized date-time), plus Disconnect. |
 | Google-only account | Set password form (`newPassword` + `confirmPassword`, 8-128, match required) explaining that recovery needs a password. |
 | Password holder | Change password entry to the existing recovery/change flow; Connect Google stays available. |
 | Last usable method | Disconnect disabled with the reason stated inline (`INVALID_TRANSITION`); the control is never silently hidden. |
-| Reauthentication required | Password confirmation dialog for credential holders; Google-only accounts re-run the Google authorization when the session is older than 300 seconds (`428 PRECONDITION_REQUIRED`). |
+| Reauthentication required | Disconnect and initial password set require fresh proof of possession: password confirmation for credential holders; Google-only accounts re-run the Google authorization when the session is older than 300 seconds (`428 PRECONDITION_REQUIRED`). Connecting Google requires only the signed-in session (`ADR-079`). |
 | Outcome | Success refreshes the whole section from the server response; failures render the mapped RFC 9457 `Problem` detail and never expose tokens, hashes or account identifiers. |
 
-**Guided Google link (`ADR-062`):** when a Google sign-in matches an existing, not-yet-linked account, the login page reports `account_not_linked` and offers one guided path instead of a dead end. The order is fixed:
+**Guided Google link (`ADR-062`, `ADR-079`):** when a Google sign-in matches an existing, not-yet-linked account, the login page reports `account_not_linked` and offers one guided path instead of a dead end. The order is fixed:
 
 1. **Collision notice:** the localized notice explains that a Google address already belongs to an i-serve account and offers `Sign in to connect Google`, which returns to `/login?link=google` with the current locale kept in the href.
 2. **Password sign-in:** the user authenticates with the password for that account, and the normal credential sign-in establishes the session.
-3. **Automatic link authorization:** the same submit starts the explicit Google link from that authenticated session, so Google opens directly at the provider and the user only confirms the connection there.
+3. **Automatic link authorization:** the same submit starts the explicit Google link from that authenticated session without resending the password, so Google opens directly at the provider and the user only confirms the connection there.
 4. **Settings:** when linking does not start, the session is kept and the user lands on `/app/settings` or `/admin/settings`, where a recovery notice states that nothing changed and offers the regular Connect Google action to retry.
-
-Consent alone is not identity proof: the offer never links, merges or authenticates an account by itself, and the password-authenticated session stays the gate that authorizes the link. The guided offer is suppressed while an invitation continuation is active, because that flow owns the next step, and it is not rendered when Google is not configured. The password is used for the link request only and is never stored, logged or prefilled.
+Consent alone is not identity proof: the offer never links, merges or authenticates an account by itself, and the password-authenticated session stays the gate that authorizes the link. The guided offer is suppressed while an invitation continuation is active, because that flow owns the next step, and it is not rendered when Google is not configured. The password authenticates the sign-in only; the link request follows from the resulting session and is never stored, logged or prefilled.
 
 ### 11.1 Transactional email presentation
 

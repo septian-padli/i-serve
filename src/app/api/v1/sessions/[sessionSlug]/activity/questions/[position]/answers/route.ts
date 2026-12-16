@@ -1,4 +1,5 @@
 import { submitActivityAnswer } from '@/features/activity/activity-lifecycle';
+import { booleanAnswerSchema } from '@/contracts/dto';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -41,27 +42,55 @@ export async function POST(
   }
 
   const contentType = request.headers.get('content-type') ?? '';
-  if (!contentType.toLowerCase().includes('multipart/form-data')) {
+  const isJson = contentType.toLowerCase().includes('application/json');
+  const isMultipart = contentType.toLowerCase().includes('multipart/form-data');
+  if (!isJson && !isMultipart) {
     return domainFailureResponse(request, {
       status: 415,
       code: 'MEDIA_NOT_SUPPORTED',
-      detail: 'Expected multipart/form-data upload with audio field',
+      detail:
+        'Expected application/json boolean answer or multipart/form-data audio upload',
     });
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return domainFailureResponse(request, {
-      status: 400,
-      code: 'VALIDATION_FAILED',
-      detail: 'Malformed multipart form payload',
-    });
-  }
+  let audioFile: File | null = null;
+  let booleanAnswer: boolean | null = null;
 
-  const audioEntry = formData.get('audio');
-  const audioFile = audioEntry instanceof File ? audioEntry : null;
+  if (isJson) {
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return domainFailureResponse(request, {
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        detail: 'Malformed JSON answer payload',
+      });
+    }
+    const parsed = booleanAnswerSchema.safeParse(payload);
+    if (!parsed.success) {
+      return domainFailureResponse(request, {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'Boolean answer payload must be {"value": true|false}',
+      });
+    }
+    booleanAnswer = parsed.data.value;
+  } else {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return domainFailureResponse(request, {
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        detail: 'Malformed multipart form payload',
+      });
+    }
+
+    const audioEntry = formData.get('audio');
+    audioFile = audioEntry instanceof File ? audioEntry : null;
+  }
 
   const outcome = await submitActivityAnswer(getAuthDb(), {
     studentId: authResult.identity.profileId,
@@ -70,6 +99,7 @@ export async function POST(
     ifMatchHeader: request.headers.get('if-match'),
     idempotencyKey: request.headers.get('idempotency-key'),
     audioFile,
+    booleanAnswer,
     evidenceStore: getSharedEvidenceStore(),
   });
 

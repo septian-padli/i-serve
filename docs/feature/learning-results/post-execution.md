@@ -2,6 +2,8 @@
 
 > Version: 1.0 | Baseline: 2026-12-11 | Branch: `feature/learning-results` | Codename: `i-serve`
 > Status: Implemented locally with synthetic fixtures; real participant CSV export approval (`O-07`, `O-08`) and pilot statistical metric definitions (`O-13`) remain open gates.
+>
+> **Export note (2026-12-15):** The CSV projection, synthetic-only isolation, pseudonymization and row-cap behavior in this historical record are superseded by the [B10 partial record](../research-export/b10-partial/post-execution.md). Real-participant export remains blocked.
 
 ## 1. Delivered Artifacts
 

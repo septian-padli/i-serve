@@ -27,6 +27,12 @@ function requireLecturerCookies(): StoredCookie[] {
   return lecturerCookies;
 }
 
+function vocabReferenceRow(page: Page, text: string) {
+  return page
+    .locator(`input[value=${JSON.stringify(text)}]`)
+    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+}
+
 async function signInAsLecturer(page: Page): Promise<void> {
   await page.goto('/login');
   await signIn(
@@ -119,6 +125,8 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
   test('configures a scenario: five distinct questions, vocab, conversation and publication readiness', async ({
     page,
   }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(15_000);
     await page.context().addCookies(requireLecturerCookies());
     const slug = `qa-scenario-${Date.now().toString(36)}`;
     await page.goto('/admin/learning/telephone-courtesy/scenarios/create');
@@ -147,10 +155,21 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(activitySwitch).not.toBeChecked();
 
     await page.getByRole('tab', { name: /Catch the Point/ }).click();
+    const categories = [
+      'True/False',
+      'Short Answer',
+      'Sentence Completion',
+      'Case Study',
+      'Case Study',
+    ] as const;
     for (let index = 1; index <= 5; index += 1) {
       await page
         .locator('#act-new-question')
         .fill(`QA bank question ${index} about hospitality service.`);
+      await page.locator('#act-new-category').click();
+      await page
+        .getByRole('option', { name: categories[index - 1], exact: true })
+        .click();
       await page
         .locator('#act-new-ref-answer')
         .fill(`QA reference answer ${index}`);
@@ -159,7 +178,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         .fill(`point ${index}a\npoint ${index}b`);
       await page.getByRole('button', { name: 'Add question to bank' }).click();
       await expect(
-        page.getByText(`${index} / 5`, { exact: true }).first(),
+        page.getByText(new RegExp(`#${index} \\(pos ${index}\\)`)).first(),
       ).toBeVisible();
     }
 
@@ -199,6 +218,31 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await page.getByRole('tab', { name: /Language Boost/ }).click();
     await page.locator('#vocab-new-text').fill('complimentary appetizer');
     await page.getByRole('button', { name: 'Add to vocabulary pool' }).click();
+    await expect(
+      vocabReferenceRow(page, 'complimentary appetizer').getByRole('button', {
+        name: 'Generate TTS',
+      }),
+    ).toBeVisible();
+    await page.locator('#vocab-settings-item-count').fill('1');
+    await page.locator('#vocab-settings-minimum-score').fill('80');
+    await page.locator('#vocab-settings-max-attempts').fill('2');
+    await page.locator('#vocab-settings-audio-enabled').click();
+    await page
+      .getByRole('option', { name: 'Required and reviewed', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(
+      page.getByText('Language Boost settings saved.', { exact: true }),
+    ).toBeVisible();
+    const vocabRow = vocabReferenceRow(page, 'complimentary appetizer');
+    await vocabRow.getByRole('button', { name: 'Generate TTS' }).click();
+    await expect(
+      vocabRow.getByRole('button', { name: 'Approve Audio' }),
+    ).toBeVisible({ timeout: 30_000 });
+    await vocabRow.getByRole('button', { name: 'Approve Audio' }).click();
+    await expect(
+      vocabRow.getByRole('button', { name: 'Approve Audio' }),
+    ).toBeHidden();
     const vocabPublish = page
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Publish' });

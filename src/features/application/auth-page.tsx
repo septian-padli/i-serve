@@ -228,15 +228,15 @@ export function AuthPage({
     const profile = profileSchema.parse(await current.json());
 
     // The guided link establishes the session first, then starts Google
-    // authorization with the same password (reauth). The password is used once
-    // for this request and never stored or logged.
+    // authorization from that authenticated session. Google never links an
+    // existing account without this completed sign-in.
     if (mode === 'login' && linkIntent === 'google' && 'password' in values) {
       const linkResponse = await fetch(
         '/api/v1/account/sign-in-methods/google/link',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: values.password }),
+          body: '{}',
         },
       );
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { getAssetStorageEnvironment } from '../../src/infrastructure/config/env';
 import {
   getAssetStorage,
@@ -21,6 +21,10 @@ function clearStorageEnv(): void {
   for (const key of STORAGE_KEYS) delete process.env[key];
 }
 
+beforeEach(() => {
+  clearStorageEnv();
+  resetAssetStorageForTests();
+});
 afterEach(() => {
   clearStorageEnv();
   resetAssetStorageForTests();

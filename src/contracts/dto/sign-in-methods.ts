@@ -75,9 +75,7 @@ export const googleReauthRequestSchema = z.strictObject({
 });
 export type GoogleReauthRequest = z.infer<typeof googleReauthRequestSchema>;
 
-export const googleLinkRequestSchema = z.strictObject({
-  password: providerPasswordSchema.optional(),
-});
+export const googleLinkRequestSchema = z.strictObject({});
 export type GoogleLinkRequest = z.infer<typeof googleLinkRequestSchema>;
 
 export const googleDisconnectRequestSchema = z.strictObject({

@@ -222,11 +222,59 @@ export const availabilityPatchSchema = z.strictObject({
 
 export type AvailabilityPatch = z.infer<typeof availabilityPatchSchema>;
 
+/**
+ * Catch the Point question categories. `null` means the historical question was
+ * never classified; it is never inferred.
+ */
+export const questionTypeSchema = z.enum([
+  'true_false',
+  'short_answer',
+  'sentence_completion',
+  'case_study',
+]);
+
+export type QuestionType = z.infer<typeof questionTypeSchema>;
+
+/**
+ * Stable academic source identifier (for example `U2-C1-01`). The identifier is
+ * unique inside one configuration version; the persisted `questionKey` remains
+ * the database identity.
+ */
+export const questionSourceKeySchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
+
+/**
+ * Documented maximum points per category. The value is derived so a bank can
+ * never store a category and a conflicting point value side by side.
+ */
+export const QUESTION_MAX_POINTS: Record<QuestionType, 1 | 2> = {
+  true_false: 1,
+  short_answer: 1,
+  sentence_completion: 1,
+  case_study: 2,
+};
+
+/**
+ * Documented attempt composition: the minimum eligible questions per category
+ * that guarantee one compliant five-question package (2 + 1 + 1 + 1).
+ */
+export const QUESTION_CATEGORY_QUORUM: Record<QuestionType, number> = {
+  true_false: 1,
+  short_answer: 1,
+  sentence_completion: 1,
+  case_study: 2,
+};
+
 /** Canonical source: urn:iserve:contract:1:QuestionWrite (docs/contracts/schemas/learning/QuestionWrite.schema.json). */
 export const QUESTION_WRITE_SOURCE_ID = 'urn:iserve:contract:1:QuestionWrite';
 
 export const questionWriteSchema = z.strictObject({
   questionText: z.string().min(1),
+  questionType: questionTypeSchema.nullable(),
+  sourceKey: questionSourceKeySchema.nullable(),
   referenceAnswer: z.string().nullable(),
   expectedPoints: z.array(z.string().min(1)),
   eligible: z.boolean(),
@@ -242,6 +290,9 @@ export const QUESTION_SOURCE_ID = 'urn:iserve:contract:1:Question';
 export const questionSchema = z.strictObject({
   questionKey: uuidV7Schema,
   questionText: z.string().min(1),
+  questionType: questionTypeSchema.nullable(),
+  sourceKey: questionSourceKeySchema.nullable(),
+  maxPoints: z.number().int().min(1).max(2).nullable(),
   referenceAnswer: z.string().nullable(),
   expectedPoints: z.array(z.string().min(1)),
   eligible: z.boolean(),
@@ -309,6 +360,8 @@ export const QUESTION_BATCH_WRITE_SOURCE_ID =
 export const questionBatchItemSchema = z.strictObject({
   questionKey: uuidV7Schema,
   questionText: z.string().min(1),
+  questionType: questionTypeSchema.nullable(),
+  sourceKey: questionSourceKeySchema.nullable(),
   referenceAnswer: z.string().nullable(),
   expectedPoints: z.array(z.string().min(1)),
   eligible: z.boolean(),

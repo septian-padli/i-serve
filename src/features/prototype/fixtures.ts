@@ -517,6 +517,8 @@ function historicalQuestions(
             {
               submissionNo: 1,
               position: index + 1,
+              answerType: 'audio' as const,
+              booleanValue: null,
               status: 'accepted' as const,
               acceptedAt: TIMESTAMPS.updatedAt,
               failureCode: null,

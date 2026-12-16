@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ActivityLimits",
+  "title": "ActivityLimits",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "replayLimit": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Lecturer-configured additional replays; NULL means unconfigured."
+    },
+    "maxAnswerDurationMs": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxAnswerSubmissions": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "showQuestionText": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "replayLimit",
+    "maxAnswerDurationMs",
+    "maxAnswerSubmissions",
+    "showQuestionText"
+  ]
+}

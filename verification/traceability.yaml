@@ -400,12 +400,14 @@ FR-605:
   - getUser
   - listResults
   - getLecturerResult
+  - getLecturerDashboard
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-606:
   operations:
   - listResults
   - exportResults
+  - getLecturerDashboard
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-607:
@@ -427,6 +429,7 @@ FR-608:
   - getOwnSession
   - getOwnResult
   - getLecturerResult
+  - getStudentDashboard
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-609:
@@ -441,6 +444,8 @@ FR-609:
   - getScenarioStatistics
   - getActivityStatistics
   - getPilotStatistics
+  - getStudentDashboard
+  - getLecturerDashboard
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 BR-001:

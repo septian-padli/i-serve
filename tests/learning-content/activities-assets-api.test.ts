@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import {
@@ -10,7 +11,6 @@ import {
   questionAudioSummarySchema,
   questionBatchUpdateSchema,
   questionPageSchema,
-  questionSchema,
   vocabReferencePageSchema,
   vocabReferenceSchema,
 } from '../../src/contracts/dto';
@@ -81,6 +81,64 @@ async function provisionUserCookie(
   });
   expect(res.status).toBe(200);
   return cookieHeader(res);
+}
+
+/**
+ * Simulates pre-B03 writer rows: historical banks receive unclassified
+ * questions through the historical schema path, never through the post-B03
+ * create endpoint, which requires an explicit academic category.
+ */
+async function insertLegacyQuestions(
+  unitSlug: string,
+  scenarioSlug: string,
+  specs: Array<{
+    questionText: string;
+    referenceAnswer: string;
+    expectedPoints: string[];
+    eligible: boolean;
+    position: number;
+  }>,
+): Promise<{ questionKeys: string[]; etag: string }> {
+  const [version] = await sql`
+    SELECT acv.id
+      FROM app.activity_configuration_versions acv
+      JOIN app.activity_configurations ac ON ac.id = acv.configuration_id
+      JOIN app.scenarios s ON s.id = ac.scenario_id
+      JOIN app.learning_units u ON u.id = s.unit_id
+     WHERE u.slug = ${unitSlug}
+       AND s.slug = ${scenarioSlug}
+       AND acv.sealed_at IS NULL
+     LIMIT 1
+  `;
+  const questionKeys: string[] = [];
+  for (const spec of specs) {
+    const [row] = await sql`
+      INSERT INTO app.activity_questions
+        (configuration_version_id, question_text, reference_answer,
+         expected_points, eligible, position)
+      VALUES (
+        ${version.id}, ${spec.questionText}, ${spec.referenceAnswer},
+        ${spec.expectedPoints}, ${spec.eligible}, ${spec.position}
+      )
+      RETURNING question_key
+    `;
+    questionKeys.push(row.question_key);
+  }
+  const readRes = await activityTypeRoute.GET(
+    new Request(
+      `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity`,
+      { headers: { cookie: lecturerCookie } },
+    ),
+    {
+      params: Promise.resolve({
+        unitSlug,
+        scenarioSlug,
+        activityType: 'activity',
+      }),
+    },
+  );
+  expect(readRes.status).toBe(200);
+  return { questionKeys, etag: readRes.headers.get('etag')! };
 }
 
 beforeAll(async () => {
@@ -385,41 +443,20 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(enableBeforePub.status).toBe(409);
 
-    // Add 5 eligible questions
-    const questionKeys: string[] = [];
-    for (let i = 1; i <= 5; i += 1) {
-      const qRes = await questionsRoute.POST(
-        new Request(
-          `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity/questions`,
-          {
-            method: 'POST',
-            headers: {
-              origin: BASE_URL,
-              cookie: lecturerCookie,
-              'if-match': actEtag,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({
-              questionText: `Question ${i}: Would you like a starter?`,
-              referenceAnswer: 'Yes, I would like the soup.',
-              expectedPoints: ['offer starter'],
-              eligible: true,
-              position: i,
-              audioAssetId: null,
-            }),
-          },
-        ),
-        {
-          params: Promise.resolve({
-            unitSlug: 'menu-talk',
-            scenarioSlug: 'order-taking',
-          }),
-        },
-      );
-      expect(qRes.status).toBe(201);
-      actEtag = qRes.headers.get('etag')!;
-      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
-    }
+    // Add 5 eligible historical (unclassified) questions.
+    const legacyBank = await insertLegacyQuestions(
+      'menu-talk',
+      'order-taking',
+      Array.from({ length: 5 }, (_, index) => ({
+        questionText: `Question ${index + 1}: Would you like a starter?`,
+        referenceAnswer: 'Yes, I would like the soup.',
+        expectedPoints: ['offer starter'],
+        eligible: true,
+        position: index + 1,
+      })),
+    );
+    const questionKeys = legacyBank.questionKeys;
+    actEtag = legacyBank.etag;
 
     // Publish fails before TTS audio is generated & reviewed (FR-207)
     const pubWithoutAudio = await activityPublishRoute.POST(
@@ -624,6 +661,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
           },
           body: JSON.stringify({
             questionText: 'Question 1 updated: May I offer an appetizer?',
+            questionType: null,
+            sourceKey: null,
             referenceAnswer: 'Yes, soup please.',
             expectedPoints: ['offer appetizer'],
             eligible: true,
@@ -674,7 +713,7 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
           body: JSON.stringify({
             activityType: 'vocab_focus',
             configuration: {
-              itemCount: 3,
+              itemCount: 1,
               minimumScore: '70',
               maxAcademicAttempts: 3,
               selectionPolicy: null,
@@ -754,6 +793,46 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(genVocabAudio.status).toBe(202);
     vocabEtag = genVocabAudio.headers.get('etag')!;
+    const generatedVocabAsset = assetSchema.parse(await genVocabAudio.json());
+    const [storedVocabAsset] = await sql`
+      SELECT source_digest, sha256, byte_size, generation_metadata
+        FROM app.learning_assets
+       WHERE id = ${generatedVocabAsset.assetId}
+    `;
+    expect(storedVocabAsset.source_digest).toBe(
+      computeTtsSourceDigest({
+        text: 'chef special',
+        kind: 'vocab_example_audio',
+      }),
+    );
+    expect(storedVocabAsset.sha256).toBe(generatedVocabAsset.sha256);
+    expect(Number(storedVocabAsset.byte_size)).toBeGreaterThan(44);
+    const vocabAssetGet = await assetIdRoute.GET(
+      new Request(`${BASE_URL}/api/v1/assets/${generatedVocabAsset.assetId}`, {
+        headers: { cookie: lecturerCookie },
+      }),
+      { params: Promise.resolve({ assetId: generatedVocabAsset.assetId }) },
+    );
+    expect(vocabAssetGet.status).toBe(200);
+    const vocabAssetEtag = vocabAssetGet.headers.get('etag')!;
+    const vocabAssetReview = await assetReviewRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/assets/${generatedVocabAsset.assetId}/review`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': vocabAssetEtag,
+          },
+        },
+      ),
+      { params: Promise.resolve({ assetId: generatedVocabAsset.assetId }) },
+    );
+    expect(vocabAssetReview.status).toBe(200);
+    expect(
+      assetSchema.parse(await vocabAssetReview.json()).reviewedAt,
+    ).toBeTruthy();
 
     const listVocab = await vocabRefsRoute.GET(
       new Request(
@@ -931,36 +1010,19 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(putAct.status).toBe(200);
     let bankEtag = putAct.headers.get('etag')!;
-    const questionKeys: string[] = [];
-
-    for (let index = 1; index <= 20; index += 1) {
-      const qRes = await questionsRoute.POST(
-        new Request(
-          `${BASE_URL}/api/v1/units/${unitSlug}/scenarios/${scenarioSlug}/activities/activity/questions`,
-          {
-            method: 'POST',
-            headers: {
-              origin: BASE_URL,
-              cookie: lecturerCookie,
-              'if-match': bankEtag,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({
-              questionText: `Bulk question ${index}: could I take your order?`,
-              referenceAnswer: 'Yes, please.',
-              expectedPoints: ['offer menu'],
-              eligible: index <= 18,
-              position: index,
-              audioAssetId: null,
-            }),
-          },
-        ),
-        { params: Promise.resolve({ unitSlug, scenarioSlug }) },
-      );
-      expect(qRes.status).toBe(201);
-      bankEtag = qRes.headers.get('etag')!;
-      questionKeys.push(questionSchema.parse(await qRes.json()).questionKey);
-    }
+    const legacyBank = await insertLegacyQuestions(
+      unitSlug,
+      scenarioSlug,
+      Array.from({ length: 20 }, (_, index) => ({
+        questionText: `Bulk question ${index + 1}: could I take your order?`,
+        referenceAnswer: 'Yes, please.',
+        expectedPoints: ['offer menu'],
+        eligible: index + 1 <= 18,
+        position: index + 1,
+      })),
+    );
+    const questionKeys = legacyBank.questionKeys;
+    bankEtag = legacyBank.etag;
 
     const initialAudioAssetIds: string[] = [];
     for (let index = 12; index < 20; index += 1) {
@@ -1192,6 +1254,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
                 questionKey: editedTextKey,
                 questionText:
                   'Changed bulk question text that needs new audio.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Yes, please.',
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1200,6 +1264,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: beforeItems[13]!.questionText,
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Updated reference answer only.',
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1236,6 +1302,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Stale overwrite attempt.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1265,6 +1333,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Duplicate one.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1273,6 +1343,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: editedReferenceKey,
                 questionText: 'Duplicate two.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1302,6 +1374,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: '019b0000-0000-7000-8000-0000000000ff',
                 questionText: 'Foreign question.',
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: null,
                 expectedPoints: ['offer menu'],
                 eligible: true,
@@ -1331,6 +1405,8 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
               {
                 questionKey: questionKeys[0],
                 questionText: beforeItems[0]!.questionText,
+                questionType: null,
+                sourceKey: null,
                 referenceAnswer: 'Yes, please.',
                 expectedPoints: ['offer menu'],
                 eligible: true,

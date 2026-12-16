@@ -1,5 +1,6 @@
 import type { SQL } from 'bun';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
+import { computeTtsSourceDigest } from '../../../src/infrastructure/ai/tts/mock-tts-generator';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
 import { randomSuffix } from '../../database/helpers';
 
@@ -25,18 +26,35 @@ export async function createPublishedActivityFixture(
     replayLimit?: number | null;
     showQuestionText?: boolean | null;
     maxAnswerSubmissions?: number | null;
+    maxAnswerDurationMs?: number | null;
+    /** Optional per-position academic category; omit for a legacy bank. */
+    questionTypes?: ReadonlyArray<string | null>;
+    questionTexts?: ReadonlyArray<string>;
+    questionBankMode?: 'legacy' | 'categorized';
     lecturerProfileId: string;
+    unitTitle?: string;
+    rubricKey?: string;
+    rubricVersionNo?: number;
+    rubricLabel?: string;
+    sourceReference?: string;
+    scoreMin?: string | null;
+    scoreMax?: string | null;
+    formulaKey?: string | null;
+    approvedAt?: string | null;
+    approvalReference?: string | null;
   },
 ): Promise<SealedActivityFixture> {
   const questionCount = options.questionCount ?? 7;
   const replayLimit = options.replayLimit ?? null;
   const showQuestionText = options.showQuestionText ?? false;
   const maxAnswerSubmissions = options.maxAnswerSubmissions ?? null;
+  const maxAnswerDurationMs = options.maxAnswerDurationMs ?? null;
+  const questionBankMode = options.questionBankMode ?? 'legacy';
   const suffix = randomSuffix();
 
   const unitSlug = `synthetic-act-unit-${suffix}`;
   const scenarioSlug = `act-scenario-${suffix}`;
-  const unitTitle = `[SYNTHETIC] Activity Unit ${suffix}`;
+  const unitTitle = options.unitTitle ?? `[SYNTHETIC] Activity Unit ${suffix}`;
 
   const [unit] = await sql`
     INSERT INTO app.learning_units (slug) VALUES (${unitSlug}) RETURNING id
@@ -82,8 +100,29 @@ export async function createPublishedActivityFixture(
   `;
 
   const [rubricVersion] = await sql`
-    INSERT INTO app.rubric_versions (activity_type, rubric_key, version_no, label, source_reference)
-    VALUES ('activity', ${`synthetic-act-rubric-${suffix}`}, 1, '[SYNTHETIC] Activity Rubric', 'synthetic-activity-fixture')
+    INSERT INTO app.rubric_versions
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key, approved_at, approval_reference)
+    VALUES (
+      'activity',
+      ${options.rubricKey ?? `synthetic-act-rubric-${suffix}`},
+      ${options.rubricVersionNo ?? 1},
+      ${options.rubricLabel ?? '[SYNTHETIC] Activity Rubric'},
+      ${
+        options.sourceReference === undefined
+          ? 'synthetic-activity-fixture'
+          : options.sourceReference
+      },
+      ${options.scoreMin === undefined ? '0' : options.scoreMin},
+      ${options.scoreMax === undefined ? '100' : options.scoreMax},
+      ${
+        options.formulaKey === undefined
+          ? 'cefr-weighted-v1'
+          : options.formulaKey
+      },
+      NULL,
+      NULL
+    )
     RETURNING id
   `;
   for (let i = 0; i < SUPPLIED_CEFR_CRITERIA.length; i += 1) {
@@ -96,7 +135,11 @@ export async function createPublishedActivityFixture(
     `;
   }
   await sql`
-    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubricVersion.id}
+    UPDATE app.rubric_versions
+       SET sealed_at = now(),
+           approved_at = ${options.approvedAt ? new Date(options.approvedAt) : null},
+           approval_reference = ${options.approvalReference ?? null}
+     WHERE id = ${rubricVersion.id}
   `;
 
   const [aiBundle] = await sql`
@@ -133,9 +176,13 @@ export async function createPublishedActivityFixture(
 
   await sql`
     INSERT INTO app.spoken_activity_configurations (
-      configuration_version_id, replay_limit, show_question_text, max_answer_submissions
+      configuration_version_id, replay_limit, show_question_text,
+      max_answer_submissions, max_answer_duration_ms, question_bank_mode
     )
-    VALUES (${configVersion.id}, ${replayLimit}, ${showQuestionText}, ${maxAnswerSubmissions})
+    VALUES (
+      ${configVersion.id}, ${replayLimit}, ${showQuestionText},
+      ${maxAnswerSubmissions}, ${maxAnswerDurationMs}, ${questionBankMode}
+    )
   `;
 
   const storage = getAssetStorage();
@@ -182,7 +229,12 @@ export async function createPublishedActivityFixture(
         ${stored.sha256},
         'ready',
         now(),
-        ${stored.sha256},
+        ${computeTtsSourceDigest({
+          text:
+            options.questionTexts?.[i - 1] ??
+            `[SYNTHETIC] Question ${i}: How may I assist your table?`,
+          kind: 'activity_question_audio',
+        })},
         ${aiBundle.id},
         '{"provider":"mock","synthetic":true}'::jsonb,
         ${options.lecturerProfileId},
@@ -195,12 +247,18 @@ export async function createPublishedActivityFixture(
 
     const [insertedQ] = await sql`
       INSERT INTO app.activity_questions (
-        configuration_version_id, position, question_text, audio_asset_id, eligible
+        configuration_version_id, position, question_text, question_type,
+        source_key, audio_asset_id, eligible
       )
       VALUES (
         ${configVersion.id},
         ${i},
-        ${`[SYNTHETIC] Question ${i}: How may I assist your table?`},
+        ${
+          options.questionTexts?.[i - 1] ??
+          `[SYNTHETIC] Question ${i}: How may I assist your table?`
+        },
+        ${options.questionTypes?.[i - 1] ?? null},
+        ${`ACT-${suffix}-${i}`},
         ${asset.id},
         true
       )

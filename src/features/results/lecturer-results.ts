@@ -13,6 +13,7 @@ import {
   practiceSessions,
   scenarioVersions,
   scenarios,
+  rubricVersions,
   userProfiles,
   users,
   type DatabaseClient,
@@ -31,6 +32,7 @@ import {
 import type { DomainFailure } from '../conversation/policy-gate';
 import { getOwnResult } from '../conversation/result-projection';
 import { buildSessionStatus } from '../conversation/session-read';
+import { createExportPseudonymizer } from './export-pseudonym';
 
 type AppDb = DatabaseClient['db'];
 
@@ -226,6 +228,20 @@ export function parseResultFilters(
   if (!fromParsed.ok) return fromParsed;
   const toParsed = parseOptionalDateTime(searchParams.get('to'), 'to');
   if (!toParsed.ok) return toParsed;
+  if (
+    fromParsed.value &&
+    toParsed.value &&
+    fromParsed.value.getTime() >= toParsed.value.getTime()
+  ) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'from timestamp must be strictly before to timestamp',
+      },
+    };
+  }
 
   const rawInteraction = searchParams.get('interactionStatus');
   let interactionStatus: ParsedResultFilters['interactionStatus'] = null;
@@ -505,9 +521,14 @@ export async function getLecturerResultDetail(
   return { ok: true, detail };
 }
 
-function escapeCsvCell(value: string | number | null | undefined): string {
+export function escapeCsvCell(
+  value: string | number | null | undefined,
+): string {
   const raw = value === null || value === undefined ? '' : String(value);
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const safe =
+    /^[\s\u0000-\u001f\u007f-\u009f\ufeff]/.test(raw) || /^[=+\-@]/.test(raw)
+      ? `'${raw}`
+      : raw;
   const escaped = safe.replaceAll('"', '""');
   return `"${escaped}"`;
 }
@@ -533,13 +554,16 @@ export async function exportLecturerResultsCsv(
 
   const parsed = parseResultFilters(searchParams);
   if (!parsed.ok) return parsed;
-  const whereClause = buildFilterConditions(parsed.filters);
+  const filterWhere = buildFilterConditions(parsed.filters);
+  const syntheticOnly = eq(practiceSessions.synthetic, true);
+  const whereClause = filterWhere
+    ? and(syntheticOnly, filterWhere)
+    : syntheticOnly;
 
   const rows = await db
     .select({
-      sessionSlug: practiceSessions.slug,
-      studentSlug: userProfiles.slug,
-      studentName: users.name,
+      sessionId: practiceSessions.id,
+      studentId: practiceSessions.studentId,
       unitSlug: learningUnits.slug,
       unitVersion: learningUnitVersions.versionNo,
       scenarioSlug: scenarios.slug,
@@ -550,15 +574,17 @@ export async function exportLecturerResultsCsv(
       endReason: practiceSessions.endReason,
       assessmentStatus: assessmentResults.status,
       finalScore: assessmentResults.finalScore,
-      weightedMean: assessmentResults.weightedMean,
-      cefrLevel: assessmentResults.cefrLevel,
+      rubricKey: rubricVersions.rubricKey,
+      rubricVersion: rubricVersions.versionNo,
+      formulaKey: rubricVersions.formulaKey,
+      scoreMin: rubricVersions.scoreMin,
+      scoreMax: rubricVersions.scoreMax,
       synthetic: practiceSessions.synthetic,
       createdAt: practiceSessions.createdAt,
       assessedAt: assessmentResults.assessedAt,
     })
     .from(practiceSessions)
     .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
-    .innerJoin(users, eq(users.id, userProfiles.authUserId))
     .innerJoin(
       learningUnitVersions,
       eq(learningUnitVersions.id, practiceSessions.unitVersionId),
@@ -580,14 +606,29 @@ export async function exportLecturerResultsCsv(
       assessmentResults,
       eq(assessmentResults.sessionId, practiceSessions.id),
     )
+    .leftJoin(
+      rubricVersions,
+      eq(rubricVersions.id, assessmentResults.rubricVersionId),
+    )
     .where(whereClause)
     .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
-    .limit(MAX_CSV_ROWS);
+    .limit(MAX_CSV_ROWS + 1);
 
+  if (rows.length > MAX_CSV_ROWS) {
+    return {
+      ok: false,
+      failure: {
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        detail: `Filtered synthetic export exceeds the ${MAX_CSV_ROWS}-row limit; narrow filters`,
+      },
+    };
+  }
+
+  const pseudonymizer = createExportPseudonymizer();
   const header = [
-    'session_slug',
-    'student_slug',
-    'student_name',
+    'record_id',
+    'participant_ref',
     'unit_slug',
     'unit_version',
     'scenario_slug',
@@ -598,8 +639,11 @@ export async function exportLecturerResultsCsv(
     'end_reason',
     'assessment_status',
     'final_score',
-    'weighted_mean',
-    'cefr_level',
+    'rubric_key',
+    'rubric_version',
+    'formula_key',
+    'score_min',
+    'score_max',
     'synthetic',
     'created_at',
     'assessed_at',
@@ -609,9 +653,8 @@ export async function exportLecturerResultsCsv(
 
   const lines = rows.map((row) =>
     [
-      row.sessionSlug,
-      row.studentSlug,
-      row.studentName,
+      pseudonymizer.recordReference(row.sessionId),
+      pseudonymizer.participantReference(row.studentId),
       row.unitSlug,
       row.unitVersion,
       row.scenarioSlug,
@@ -622,9 +665,12 @@ export async function exportLecturerResultsCsv(
       row.endReason,
       row.assessmentStatus,
       row.assessmentStatus === 'completed' ? row.finalScore : null,
-      row.assessmentStatus === 'completed' ? row.weightedMean : null,
-      row.assessmentStatus === 'completed' ? row.cefrLevel : null,
-      row.synthetic ? 'true' : 'false',
+      row.rubricKey,
+      row.rubricVersion,
+      row.formulaKey,
+      row.scoreMin,
+      row.scoreMax,
+      row.synthetic === true ? 'true' : 'false',
       row.createdAt.toISOString(),
       row.assessedAt ? row.assessedAt.toISOString() : null,
     ]

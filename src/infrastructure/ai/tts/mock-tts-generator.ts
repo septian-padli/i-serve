@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { getAiAdapters } from '../runtime';
 import type {
   TtsGeneratorPort,
   TtsSynthesisInput,
@@ -61,8 +60,8 @@ function buildDeterministicWav(seedText: string): Uint8Array {
 }
 
 /**
- * Deterministic mock TTS generator producing valid WAV bytes and provenance
- * metadata until Gemini TTS (`O-11`) is approved and configured.
+ * Deterministic mock TTS generator producing valid WAV bytes and explicit
+ * synthetic provenance. Selected when `AI_TTS_MODE=mock` (the default).
  */
 export class MockTtsGenerator implements TtsGeneratorPort {
   async synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult> {
@@ -91,22 +90,4 @@ export class MockTtsGenerator implements TtsGeneratorPort {
       },
     };
   }
-}
-
-let ttsGeneratorOverride: TtsGeneratorPort | null = null;
-
-/**
- * Shared TTS generator. Resolution follows `AI_TTS_MODE` through the
- * process-wide AI runtime, so question-bank and vocab audio use the configured
- * provider instead of an implicit mock.
- */
-export function getTtsGenerator(): TtsGeneratorPort {
-  return ttsGeneratorOverride ?? getAiAdapters().tts;
-}
-
-/** Test-only override so audio generation can be exercised deterministically. */
-export function setTtsGeneratorForTest(
-  generator: TtsGeneratorPort | null,
-): void {
-  ttsGeneratorOverride = generator;
 }

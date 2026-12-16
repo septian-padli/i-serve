@@ -118,6 +118,9 @@ export async function resolveOrEnsureSyntheticAiConfig(
         versionNo: 1,
         label: `[SYNTHETIC] Default ${activityType} rubric fixture`,
         sourceReference: 'synthetic-default-m02',
+        scoreMin: activityType === 'vocab_focus' ? null : '0',
+        scoreMax: activityType === 'vocab_focus' ? null : '100',
+        formulaKey: activityType === 'vocab_focus' ? null : 'cefr-weighted-v1',
         schemaVersion: 1,
         sealedAt: null,
       })

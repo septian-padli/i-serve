@@ -5,6 +5,7 @@ import type { DatabaseClient } from '../infrastructure/database/client';
 import type { TemporaryEvidenceStore } from '../infrastructure/evidence/types';
 import { getLogger } from '../infrastructure/observability/logger';
 import { ensureConversationQueues } from '../infrastructure/queue/boss';
+import { reconcileGeneratedAudioOrphans } from '../features/learning-content/audio-generation-pipeline';
 import { processAssessActivityJob } from './handlers/assess-activity';
 import { processAssessConversationJob } from './handlers/assess-conversation';
 import { processAssessVocabJob } from './handlers/assess-vocab';
@@ -36,6 +37,17 @@ export interface ConversationWorkerOptions {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   pollingIntervalSeconds?: number;
   orphanSweepIntervalMs?: number;
+  audioOrphanSweepIntervalMs?: number;
+  audioOrphanGraceMs?: number;
+  audioOrphanBatchLimit?: number;
+  onAudioOrphanReconciled?: (result: {
+    inspected: number;
+    cleaned: number;
+    referenced: number;
+    skippedActive: number;
+    skippedGrace: number;
+    failed: number;
+  }) => void;
   maxEvaluatorRetries?: number;
   onStatisticsRecomputed?: (sessionId: string) => Promise<void> | void;
 }
@@ -54,6 +66,8 @@ export function createConversationWorker(
     options.pollingIntervalSeconds ?? 0.5,
   );
   let sweepTimer: ReturnType<typeof setInterval> | null = null;
+  let audioOrphanTimer: ReturnType<typeof setInterval> | null = null;
+  let audioOrphanInFlight: Promise<void> | null = null;
   let started = false;
 
   return {
@@ -181,6 +195,41 @@ export function createConversationWorker(
         }, options.orphanSweepIntervalMs);
       }
 
+      if (
+        options.audioOrphanSweepIntervalMs !== undefined &&
+        options.audioOrphanSweepIntervalMs > 0
+      ) {
+        const graceMs = options.audioOrphanGraceMs;
+        const batchLimit = options.audioOrphanBatchLimit;
+        audioOrphanTimer = setInterval(() => {
+          if (audioOrphanInFlight) return;
+          audioOrphanInFlight = reconcileGeneratedAudioOrphans(options.db, {
+            graceMs,
+            limit: batchLimit,
+          })
+            .then((result) => {
+              logger.info(
+                { component: 'audio-orphan-reconcile', ...result },
+                'Generated audio orphan reconciliation finished',
+              );
+              options.onAudioOrphanReconciled?.(result);
+            })
+            .catch((error: unknown) => {
+              logger.warn(
+                {
+                  component: 'audio-orphan-reconcile',
+                  err: error instanceof Error ? error.message : String(error),
+                },
+                'Generated audio orphan reconciliation failed',
+              );
+            })
+            .finally(() => {
+              audioOrphanInFlight = null;
+            });
+        }, options.audioOrphanSweepIntervalMs);
+        audioOrphanTimer.unref?.();
+      }
+
       started = true;
       logger.info('Conversation pg-boss worker started');
     },
@@ -190,8 +239,15 @@ export function createConversationWorker(
         clearInterval(sweepTimer);
         sweepTimer = null;
       }
+      if (audioOrphanTimer !== null) {
+        clearInterval(audioOrphanTimer);
+        audioOrphanTimer = null;
+      }
       if (!started) return;
       started = false;
+      if (audioOrphanInFlight) {
+        await audioOrphanInFlight.catch(() => undefined);
+      }
       await options.boss.stop({ graceful: true, close: false });
       logger.info('Conversation pg-boss worker stopped');
     },

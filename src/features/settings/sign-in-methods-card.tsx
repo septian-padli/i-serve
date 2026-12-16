@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Heading, Text } from '@/components/ui/typography';
-import { SectionCard } from '@/components/patterns';
+import { GoogleMark, SectionCard } from '@/components/patterns';
 import type { UiLocale } from '@/lib/ui/types';
 import type { SignInMethods } from '@/contracts/dto/sign-in-methods';
 import { getSharedSettingsCopy, type SignInMethodsCopy } from './settings-copy';
@@ -102,11 +102,6 @@ export function SignInMethodsCard({
   );
   const [needsReauth, setNeedsReauth] = React.useState(false);
 
-  const [linkPassword, setLinkPassword] = React.useState('');
-  const [linkPasswordError, setLinkPasswordError] = React.useState<
-    string | null
-  >(null);
-
   const [disconnectPassword, setDisconnectPassword] = React.useState('');
   const [disconnectPasswordError, setDisconnectPasswordError] = React.useState<
     string | null
@@ -156,20 +151,12 @@ export function SignInMethodsCard({
     setNeedsReauth(false);
   }
 
-  async function handleConnectGoogle(event: React.FormEvent) {
-    event.preventDefault();
+  async function handleConnectGoogle() {
     if (!methods) return;
-    if (methods.hasPassword && linkPassword.trim().length === 0) {
-      setLinkPasswordError(copy.linkPasswordRequired);
-      return;
-    }
     resetFeedback();
-    setLinkPasswordError(null);
     setPending('link');
     try {
-      const result = await signInMethodsClient.linkGoogle(
-        methods.hasPassword ? linkPassword : undefined,
-      );
+      const result = await signInMethodsClient.linkGoogle();
       window.location.assign(result.url);
     } catch (error) {
       setActionError(copyForProblem(error, copy));
@@ -347,68 +334,28 @@ export function SignInMethodsCard({
                       : copy.googleMissingDescription}
                   </Text>
                 </div>
-                <Badge
-                  variant={googleConnected ? 'success' : 'neutral'}
-                  className="shrink-0"
-                >
-                  {googleConnected
-                    ? copy.googleConnectedBadge
-                    : copy.googleMissingBadge}
-                </Badge>
+                {googleConnected ? (
+                  <Badge variant="success" className="shrink-0">
+                    {copy.googleConnectedBadge}
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 bg-card text-foreground hover:bg-muted/60"
+                    loading={pending === 'link'}
+                    disabled={isPending && pending !== 'link'}
+                    onClick={() => void handleConnectGoogle()}
+                  >
+                    <GoogleMark />
+                    <span>{copy.connectAction}</span>
+                  </Button>
+                )}
               </div>
             </div>
 
-            {!googleConnected ? (
-              <form
-                onSubmit={(event) => void handleConnectGoogle(event)}
-                noValidate
-                className="space-y-3 rounded-xl border border-border p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Heading as="h3" role="card">
-                    {copy.connectAction}
-                  </Heading>
-                  <Badge variant="neutral" className="shrink-0">
-                    {copy.googleMissingBadge}
-                  </Badge>
-                </div>
-
-                {methods.reauth.method === 'password' ? (
-                  <FormField
-                    id={`${fieldIdBase}-link-password`}
-                    label={copy.linkPasswordLabel}
-                    description={copy.linkPasswordDescription}
-                    required={methods.hasPassword}
-                    error={linkPasswordError}
-                  >
-                    {(fieldProps) => (
-                      <Input
-                        {...fieldProps}
-                        type="password"
-                        autoComplete="current-password"
-                        disabled={isPending}
-                        value={linkPassword}
-                        onChange={(event) => {
-                          setLinkPassword(event.target.value);
-                          setLinkPasswordError(null);
-                          resetFeedback();
-                        }}
-                      />
-                    )}
-                  </FormField>
-                ) : null}
-
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="sm"
-                  loading={pending === 'link'}
-                  disabled={isPending && pending !== 'link'}
-                >
-                  {copy.connectAction}
-                </Button>
-              </form>
-            ) : (
+            {googleConnected ? (
               <form
                 onSubmit={(event) => void handleDisconnectGoogle(event)}
                 noValidate
@@ -457,7 +404,7 @@ export function SignInMethodsCard({
                   {copy.disconnectAction}
                 </Button>
               </form>
-            )}
+            ) : null}
 
             {methods.canSetPassword ? (
               <form

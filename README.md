@@ -86,7 +86,7 @@ bun run db:seed --dev
 bun run dev
 ```
 
-Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`telephone-courtesy-and-reservations`, `menu-talk-and-order-taking`) with four scenarios and four playable Conversation configurations, plus draft Language Boost pools and Catch the Point question banks that wait for approved academic policy and Lecturer TTS audio. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug.
+Open `http://localhost:3000`. Migrations are replay-safe. The seed publishes two explicitly synthetic Units (`menu-talk-and-order-taking`, `handling-complaint`) with four scenarios and four playable Conversation configurations, plus draft Language Boost pools (110 reference rows from 55 unit-level vocabulary items) and draft Catch the Point question banks (80 items, 20 per scenario, each classified 5/5/5/5 across true-false, short answer, sentence completion and case study with stable `U2-C1-01`-style source keys) that wait for approved academic policy, modality and scoring decisions, and Lecturer TTS audio. Content is transcribed from the client-supplied Unit 2 and Unit 5 documents; it is source-faithful, not researcher-approved. It creates no login account, approved rubric, provider binding or assessment result. It requires an explicit target, refuses non-loopback development targets, and is idempotent by Unit slug — a database that already contains these Units keeps whatever it has.
 
 ### Commands
 

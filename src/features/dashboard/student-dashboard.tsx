@@ -6,16 +6,15 @@ import { ArrowRight, Layers, Target } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
-import { summarizeSessions } from '@/features/student/student-helpers';
 import { useBanners } from '@/features/banners/use-banners';
 import {
-  toSessionSummary,
-  toUnitPublic,
-  usePrototype,
-} from '@/features/prototype';
+  buildStudentDashboardData,
+  loadStudentDashboardData,
+} from '@/features/student/student-data';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   EmptyState,
+  ErrorState,
   MetricGrid,
   RowActionLink,
   SectionHeader,
@@ -35,6 +34,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  cardVariants,
 } from '@/components/ui/card';
 import {
   ASSESSMENT_BADGE_VARIANT,
@@ -51,12 +51,11 @@ import {
 import { StudentBannerCarousel } from './student-banner-carousel';
 import {
   toUiIdentity,
-  type ActivityType,
   type DashboardIdentity,
+  type DashboardResourceState,
   type DashboardState,
   type SessionSummary,
-  type StatisticsView,
-  type SyntheticStudentActivitySummary,
+  type StudentDashboardData,
 } from './types';
 
 export interface StudentDashboardProps {
@@ -68,6 +67,7 @@ export interface StudentDashboardProps {
   error?: string | null;
   onRetry?: () => void;
   availableRoutes?: readonly string[];
+  data?: StudentDashboardData | null;
   className?: string;
 }
 
@@ -77,12 +77,6 @@ const DEFAULT_STUDENT_ROUTES = [
   '/app/history',
   '/app/settings',
 ] as const;
-
-const ACTIVITY_ORDER: readonly ActivityType[] = [
-  'conversation',
-  'activity',
-  'vocab_focus',
-];
 
 const INTERACTION_INDICATOR: Record<
   SessionSummary['status']['interactionStatus'],
@@ -246,11 +240,15 @@ export function StudentDashboard({
   error = null,
   onRetry,
   availableRoutes = DEFAULT_STUDENT_ROUTES,
+  data,
   className,
 }: StudentDashboardProps) {
   const copy = getStudentDashboardCopy(locale);
-  const { state: prototypeState } = usePrototype();
   const banners = useBanners(locale);
+  const [liveData, setLiveData] = React.useState<StudentDashboardData | null>(
+    null,
+  );
+  const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
@@ -258,6 +256,47 @@ export function StudentDashboard({
     () => new Set(availableRoutes),
     [availableRoutes],
   );
+
+  React.useEffect(() => {
+    if (data !== undefined) return;
+    let cancelled = false;
+    async function load() {
+      setLiveData(null);
+      try {
+        const loaded = await loadStudentDashboardData({ locale });
+        if (cancelled) return;
+        setLiveData(loaded);
+      } catch {
+        if (cancelled) return;
+        setLiveData(
+          buildStudentDashboardData({
+            locale,
+            units: null,
+            sessions: null,
+            activityStatistics: [],
+            states: {
+              learning: 'error',
+              history: 'error',
+              statistics: 'error',
+            },
+          }),
+        );
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [data, locale, reloadNonce]);
+
+  const resolvedData = data !== undefined ? data : liveData;
+  const retry = React.useCallback(() => {
+    if (onRetry) {
+      onRetry();
+      return;
+    }
+    setReloadNonce((value) => value + 1);
+  }, [onRetry]);
 
   const effectiveState: DashboardState = !resolvedIdentity
     ? 'error'
@@ -267,45 +306,29 @@ export function StudentDashboard({
         ? 'error'
         : state === 'empty'
           ? 'empty'
-          : state;
+          : data !== undefined
+            ? state
+            : resolvedData === null
+              ? 'loading'
+              : state;
 
-  const ownSessions = React.useMemo(
-    () =>
-      prototypeState.activeUserSlug
-        ? prototypeState.sessions.filter(
-            (session) => session.ownerSlug === prototypeState.activeUserSlug,
-          )
-        : [],
-    [prototypeState.activeUserSlug, prototypeState.sessions],
-  );
-
-  const publishedUnits = React.useMemo(
-    () =>
-      prototypeState.units
-        .filter((unit) => unit.status === 'published')
-        .map((unit) => {
-          const publicUnit = toUnitPublic(unit, prototypeState.scenarios);
-          const enabledActivities = Array.from(
-            new Set(
-              publicUnit.scenarios.flatMap((scenario) =>
-                scenario.activities
-                  .filter((activity) => activity.available)
-                  .map((activity) => activity.activityType),
-              ),
-            ),
-          );
-          return {
-            unit,
-            publicUnit,
-            enabledActivities,
-            href: localeHref(`/app/learning/${unit.slug}`, locale),
-          };
-        }),
-    [locale, prototypeState.scenarios, prototypeState.units],
-  );
-
+  const learningState: DashboardResourceState =
+    resolvedData?.sectionStates.learning ?? 'loading';
+  const historyState: DashboardResourceState =
+    resolvedData?.sectionStates.history ?? 'loading';
+  const statisticsState: DashboardResourceState =
+    resolvedData?.sectionStates.statistics ?? 'loading';
+  const recentRows = React.useMemo(() => {
+    return (resolvedData?.recentActivities ?? []).map((summary) => ({
+      routeSlug: summary.status.sessionSlug,
+      summary,
+    }));
+  }, [resolvedData?.recentActivities]);
+  const recentTotal = resolvedData?.attemptSummary?.sessionCount ?? 0;
+  const recentLimited = recentTotal > recentRows.length;
   const liveOverallMetrics = React.useMemo<StatCardProps[]>(() => {
-    const stats = summarizeSessions(ownSessions);
+    const summary = resolvedData?.attemptSummary;
+    if (!summary) return [];
     const tones: NonNullable<StatCardProps['tone']>[] = [
       'ai-activity',
       'conversation',
@@ -315,110 +338,38 @@ export function StudentDashboard({
       'conversation',
     ];
     const metrics: StatCardProps[] = [
-      { label: copy.common.totalSessionsLabel, value: String(stats.total) },
-      { label: copy.common.scoredSessionsLabel, value: String(stats.scored) },
+      {
+        label: copy.common.totalSessionsLabel,
+        value: String(summary.sessionCount),
+      },
+      {
+        label: copy.common.scoredSessionsLabel,
+        value: String(summary.scoredCount),
+      },
       {
         label: copy.common.nonScoredSessionsLabel,
-        value: String(stats.withoutScore),
+        value: String(summary.withoutScoreCount),
       },
       {
         label: copy.common.pendingSessionsLabel,
-        value: String(stats.pending),
+        value: String(summary.pendingCount),
       },
       {
         label: copy.common.withheldSessionsLabel,
-        value: String(stats.withheld),
+        value: String(summary.withheldCount),
       },
       {
         label: copy.common.failedOrCancelledLabel,
-        value: String(stats.failedOrCancelled),
+        value: String(summary.failedOrCancelledCount),
       },
     ];
     return metrics.map((metric, index) => ({
       ...metric,
       tone: tones[index % tones.length],
     }));
-  }, [copy.common, ownSessions]);
-
-  const liveActivitySummaries = React.useMemo<
-    readonly SyntheticStudentActivitySummary[]
-  >(() => {
-    return ACTIVITY_ORDER.map((activityType) => {
-      const matching = ownSessions.filter(
-        (session) => session.activityType === activityType,
-      );
-      const scoredCount = matching.filter(
-        (session) =>
-          session.assessmentStatus === 'completed' &&
-          session.finalScore !== null,
-      ).length;
-      const baseView: StatisticsView = prototypeState.statistics.byActivity[
-        activityType
-      ] ?? { status: 'unavailable', aggregate: null };
-
-      if (!prototypeState.activeUserSlug) {
-        return {
-          activityType,
-          statistics: { status: 'unavailable', aggregate: null },
-        };
-      }
-
-      if (baseView.status === 'pending' || baseView.status === 'unavailable') {
-        return {
-          activityType,
-          statistics: {
-            status: baseView.status,
-            aggregate:
-              matching.length > 0
-                ? {
-                    definitionVersion: 'synthetic-v1',
-                    calculatedAt: '2026-12-09T03:00:00Z',
-                    sourceSessionCount: String(matching.length),
-                    scoredSessionCount: String(scoredCount),
-                    statusCounts: { interaction: {}, assessment: {} },
-                    activityBreakdown: [
-                      {
-                        activityType,
-                        sessionCount: String(matching.length),
-                        scoredSessionCount: String(scoredCount),
-                      },
-                    ],
-                    scoreSeries: [],
-                  }
-                : null,
-          },
-        };
-      }
-
-      return {
-        activityType,
-        statistics: {
-          status: baseView.status,
-          aggregate: baseView.aggregate
-            ? {
-                ...baseView.aggregate,
-                sourceSessionCount: String(matching.length),
-                scoredSessionCount: String(scoredCount),
-                activityBreakdown: [
-                  {
-                    activityType,
-                    sessionCount: String(matching.length),
-                    scoredSessionCount: String(scoredCount),
-                  },
-                ],
-              }
-            : null,
-        },
-      };
-    });
-  }, [ownSessions, prototypeState.activeUserSlug, prototypeState.statistics]);
-
-  const recentRows = React.useMemo(() => {
-    return ownSessions.slice(0, 5).map((session) => {
-      const summary = toSessionSummary(session);
-      return { routeSlug: session.slug, summary };
-    });
-  }, [ownSessions]);
+  }, [copy.common, resolvedData?.attemptSummary]);
+  const progress = resolvedData?.progress;
+  const learningUnits = resolvedData?.learningUnits ?? [];
 
   const canOpenLearning = availableSet.has('/app/learning');
   const canOpenHistory = availableSet.has('/app/history');
@@ -429,6 +380,7 @@ export function StudentDashboard({
   const overallHeadingId = React.useId();
   const activityHeadingId = React.useId();
   const recentHeadingId = React.useId();
+  const resolvedRecentRows = recentRows;
 
   return (
     <div className={cn('space-y-8', className)}>
@@ -479,7 +431,61 @@ export function StudentDashboard({
                 ) : null
               }
             />
-            {publishedUnits.length === 0 ? (
+            <div
+              className={cn(
+                cardVariants({ variant: 'subtle' }),
+                'flex flex-col gap-3 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
+              )}
+            >
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  {copy.student.progressTitle}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.student.progressDescription}
+                </p>
+              </div>
+              <div className="min-w-0 shrink-0 text-sm font-semibold tabular-nums text-foreground sm:text-right">
+                {progress?.status === 'ready' &&
+                progress.completedActivities !== null &&
+                progress.totalActivities !== null &&
+                progress.percent !== null ? (
+                  <>
+                    <span>
+                      {copy.student.progressSummary(
+                        progress.completedActivities,
+                        progress.totalActivities,
+                      )}
+                    </span>
+                    <span className="ml-2 text-muted-foreground">
+                      ({progress.percent}%)
+                    </span>
+                  </>
+                ) : progress?.status === 'empty' ? (
+                  <span className="text-muted-foreground">
+                    {copy.student.progressNoActivities}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {copy.student.progressUnavailable}
+                  </span>
+                )}
+              </div>
+            </div>
+            {progress?.status === 'unavailable' ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.student.progressPartialDescription}
+              </p>
+            ) : null}
+            {learningState === 'error' ? (
+              <ErrorState
+                title={copy.student.learningErrorTitle}
+                description={copy.student.learningErrorDescription}
+                onRetry={retry}
+              />
+            ) : learningState === 'loading' ? (
+              <Skeleton className="h-32 w-full" />
+            ) : learningUnits.length === 0 ? (
               <EmptyState
                 title={copy.student.noPublishedUnits}
                 description={copy.student.freeSelectionNote}
@@ -489,28 +495,31 @@ export function StudentDashboard({
                 <div
                   className={cn(
                     'grid gap-4',
-                    publishedUnits.length > 1 && 'md:grid-cols-2',
+                    learningUnits.length > 1 && 'md:grid-cols-2',
                   )}
                 >
-                  {publishedUnits.map(
-                    ({ unit, publicUnit, enabledActivities, href }) => (
+                  {learningUnits.map((unit) => {
+                    const unitProgress = progress?.byUnit[unit.unitSlug];
+                    return (
                       <Card
-                        key={unit.slug}
+                        key={unit.unitSlug}
                         className="group flex flex-col justify-between transition-[border-color,box-shadow] duration-150 hover:border-foreground/20 hover:shadow-[var(--shadow-raised)]"
                       >
                         <CardHeader className="pb-3">
                           <CardTitle className="text-lg">
-                            {unit.title}
+                            {unit.unitTitle}
                           </CardTitle>
-                          {unit.summary ? (
-                            <CardDescription>{unit.summary}</CardDescription>
+                          {unit.unitSummary ? (
+                            <CardDescription>
+                              {unit.unitSummary}
+                            </CardDescription>
                           ) : null}
                         </CardHeader>
 
                         <CardContent className="pb-4">
-                          {enabledActivities.length > 0 ? (
+                          {unit.enabledActivities.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5">
-                              {enabledActivities.map((activityType) => (
+                              {unit.enabledActivities.map((activityType) => (
                                 <ActivityTypeBadge
                                   key={activityType}
                                   locale={locale}
@@ -524,6 +533,20 @@ export function StudentDashboard({
                               {copy.student.noPublishedScenariosInUnit}
                             </p>
                           )}
+                          {unitProgress ? (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              {unitProgress.status === 'ready' &&
+                              unitProgress.completedActivities !== null &&
+                              unitProgress.totalActivities !== null
+                                ? copy.student.unitProgressSummary(
+                                    unitProgress.completedActivities,
+                                    unitProgress.totalActivities,
+                                  )
+                                : unitProgress.status === 'empty'
+                                  ? copy.student.progressNoActivities
+                                  : copy.student.progressUnavailable}
+                            </p>
+                          ) : null}
                         </CardContent>
 
                         <CardFooter className="justify-between gap-3 bg-muted/35">
@@ -532,7 +555,7 @@ export function StudentDashboard({
                               <Layers className="size-3.5" aria-hidden="true" />
                               <span>
                                 {copy.student.publishedScenariosCount(
-                                  publicUnit.scenarios.length,
+                                  unit.scenarioCount,
                                 )}
                               </span>
                             </span>
@@ -540,7 +563,7 @@ export function StudentDashboard({
                               <Target className="size-3.5" aria-hidden="true" />
                               <span>
                                 {copy.student.objectivesCount(
-                                  publicUnit.objectives.length,
+                                  unit.objectivesCount,
                                 )}
                               </span>
                             </span>
@@ -548,7 +571,7 @@ export function StudentDashboard({
 
                           {canOpenLearning ? (
                             <Button asChild size="sm">
-                              <Link href={href}>
+                              <Link href={unit.href}>
                                 <span>{copy.student.openUnitAction}</span>
                                 <ArrowRight
                                   className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
@@ -559,8 +582,8 @@ export function StudentDashboard({
                           ) : null}
                         </CardFooter>
                       </Card>
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {copy.student.freeSelectionNote}
@@ -576,11 +599,21 @@ export function StudentDashboard({
               description={copy.student.overallDescription}
               divider
             />
-            <MetricGrid
-              items={liveOverallMetrics}
-              columns={6}
-              ariaLabel={copy.student.overallTitle}
-            />
+            {historyState === 'error' ? (
+              <ErrorState
+                title={copy.student.historyErrorTitle}
+                description={copy.student.historyErrorDescription}
+                onRetry={retry}
+              />
+            ) : historyState === 'loading' ? (
+              <Skeleton className="h-24 w-full" />
+            ) : (
+              <MetricGrid
+                items={liveOverallMetrics}
+                columns={6}
+                ariaLabel={copy.student.overallTitle}
+              />
+            )}
             <p className="text-xs leading-relaxed text-muted-foreground">
               {copy.common.noCombinedScoreNote}
             </p>
@@ -592,7 +625,23 @@ export function StudentDashboard({
               description={copy.student.activityStatsDescription}
               divider
             />
-            <ActivityStatsGrid locale={locale} items={liveActivitySummaries} />
+            {statisticsState === 'loading' ? (
+              <Skeleton className="h-48 w-full" />
+            ) : (
+              <>
+                {statisticsState === 'error' ? (
+                  <ErrorState
+                    title={copy.student.statisticsErrorTitle}
+                    description={copy.student.statisticsErrorDescription}
+                    onRetry={retry}
+                  />
+                ) : null}
+                <ActivityStatsGrid
+                  locale={locale}
+                  items={resolvedData?.activityStatistics ?? []}
+                />
+              </>
+            )}
           </section>
 
           <section aria-labelledby={recentHeadingId} className="space-y-4">
@@ -611,7 +660,26 @@ export function StudentDashboard({
                 ) : null
               }
             />
-            {recentRows.length === 0 ? (
+            {recentLimited && historyState === 'ready' ? (
+              <p
+                role="status"
+                className="text-xs leading-relaxed text-muted-foreground"
+              >
+                {copy.student.recentLimitedNotice(
+                  recentRows.length,
+                  recentTotal,
+                )}
+              </p>
+            ) : null}
+            {historyState === 'error' ? (
+              <ErrorState
+                title={copy.student.historyErrorTitle}
+                description={copy.student.historyErrorDescription}
+                onRetry={retry}
+              />
+            ) : historyState === 'loading' ? (
+              <Skeleton className="h-32 w-full" />
+            ) : resolvedRecentRows.length === 0 ? (
               <EmptyState
                 title={copy.student.emptyRecentTitle}
                 description={copy.student.emptyRecentDescription}
@@ -627,7 +695,7 @@ export function StudentDashboard({
               />
             ) : (
               <div className="space-y-3">
-                {recentRows.map(({ routeSlug, summary }) => (
+                {resolvedRecentRows.map(({ routeSlug, summary }) => (
                   <RecentAttemptCard
                     key={routeSlug}
                     routeSlug={routeSlug}

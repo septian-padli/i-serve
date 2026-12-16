@@ -1,4 +1,4 @@
-import type { Readiness } from '../../contracts/dto';
+import { QUESTION_CATEGORY_QUORUM, type Readiness } from '../../contracts/dto';
 import {
   and,
   desc,
@@ -9,21 +9,26 @@ import {
 import {
   activityConfigurations,
   activityConfigurationVersions,
-  activityQuestions,
   conversationConfigurations,
-  learningAssets,
   learningUnits,
   learningUnitVersions,
   scenarios,
   scenarioVersions,
   spokenActivityConfigurations,
   vocabConfigurations,
-  vocabReferences,
 } from '../../infrastructure/database/schema';
+import {
+  CATEGORY_ORDER,
+  hasReviewedQuestionAudio,
+  loadQuestionPool,
+} from './question-eligibility';
 import { findUnreadyLinkedAssetIds } from './rich-text';
 import type { ActivityType } from './synthetic-ai-config';
+import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
+
+type QuestionBankMode = 'legacy' | 'categorized';
 
 function normalizeConversationFacts(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
@@ -46,6 +51,7 @@ export async function evaluateActivityConfigReadiness(
 ): Promise<{
   ready: boolean;
   issues: Array<{ code: string; path: string; message: string }>;
+  questionBankMode: QuestionBankMode | null;
 }> {
   const [cfg] = await db
     .select()
@@ -61,6 +67,7 @@ export async function evaluateActivityConfigReadiness(
   if (!cfg) {
     return {
       ready: false,
+      questionBankMode: null,
       issues: [
         {
           code: 'CONFIG_MISSING',
@@ -87,6 +94,7 @@ export async function evaluateActivityConfigReadiness(
   if (!targetVersionId) {
     return {
       ready: false,
+      questionBankMode: null,
       issues: [
         {
           code: 'VERSION_MISSING',
@@ -98,6 +106,7 @@ export async function evaluateActivityConfigReadiness(
   }
 
   const issues: Array<{ code: string; path: string; message: string }> = [];
+  let bankMode: QuestionBankMode | null = null;
 
   if (activityType === 'conversation') {
     const [conv] = await db
@@ -144,7 +153,11 @@ export async function evaluateActivityConfigReadiness(
     }
   } else if (activityType === 'activity') {
     const [spoken] = await db
-      .select()
+      .select({
+        configurationVersionId:
+          spokenActivityConfigurations.configurationVersionId,
+        questionBankMode: spokenActivityConfigurations.questionBankMode,
+      })
       .from(spokenActivityConfigurations)
       .where(
         eq(
@@ -162,29 +175,11 @@ export async function evaluateActivityConfigReadiness(
       });
     }
 
-    const questions = await db
-      .select({
-        eligible: activityQuestions.eligible,
-        audioAssetId: activityQuestions.audioAssetId,
-        assetKind: learningAssets.kind,
-        assetState: learningAssets.state,
-        assetReviewedAt: learningAssets.reviewedAt,
-      })
-      .from(activityQuestions)
-      .leftJoin(
-        learningAssets,
-        eq(learningAssets.id, activityQuestions.audioAssetId),
-      )
-      .where(eq(activityQuestions.configurationVersionId, targetVersionId));
+    const questions = await loadQuestionPool(db, targetVersionId);
 
     const eligibleTotal = questions.filter((q) => q.eligible).length;
     const eligibleReviewedAudio = questions.filter(
-      (q) =>
-        q.eligible &&
-        q.audioAssetId !== null &&
-        q.assetKind === 'activity_question_audio' &&
-        q.assetState === 'ready' &&
-        q.assetReviewedAt !== null,
+      (q) => q.eligible && hasReviewedQuestionAudio(q),
     ).length;
 
     if (eligibleTotal < 5) {
@@ -199,6 +194,82 @@ export async function evaluateActivityConfigReadiness(
         path: 'questions',
         message: `At least 5 eligible questions must have ready, reviewed TTS audio (found ${eligibleReviewedAudio})`,
       });
+    }
+
+    // Category rules apply only to banks that carry academic categories. The
+    // durable version-level mode is authoritative: once an author deliberately
+    // classifies a question the bank stays categorized even if every current
+    // question is deleted, cleared or marked ineligible. A stray category on a
+    // legacy row still triggers the gate so the classification cannot be lost.
+    const eligibleQuestions = questions.filter((q) => q.eligible);
+    const durableMode: QuestionBankMode =
+      spoken?.questionBankMode === 'categorized' ? 'categorized' : 'legacy';
+    const categorized =
+      durableMode === 'categorized' ||
+      eligibleQuestions.some((q) => q.questionType !== null);
+    bankMode = categorized ? 'categorized' : 'legacy';
+    if (categorized) {
+      const unclassified = eligibleQuestions.filter(
+        (q) => q.questionType === null,
+      ).length;
+      if (unclassified > 0) {
+        issues.push({
+          code: 'UNCLASSIFIED_QUESTIONS',
+          path: 'questions',
+          message: `${unclassified} eligible question(s) have no category; classify them in the draft before publication`,
+        });
+      }
+
+      const counts: Record<string, number> = {
+        true_false: 0,
+        short_answer: 0,
+        sentence_completion: 0,
+        case_study: 0,
+      };
+      for (const question of eligibleQuestions) {
+        if (question.questionType && question.questionType in counts) {
+          counts[question.questionType] += 1;
+        }
+      }
+      const missing: string[] = [];
+      for (const [category, quorum] of Object.entries(
+        QUESTION_CATEGORY_QUORUM,
+      )) {
+        if (counts[category] < quorum) {
+          missing.push(`${category} (${quorum})`);
+        }
+      }
+      if (missing.length > 0) {
+        issues.push({
+          code: 'INSUFFICIENT_QUESTION_CATEGORIES',
+          path: 'questions',
+          message: `A five-question package needs at least ${missing.join(', ')}; add or reclassify eligible questions`,
+        });
+      }
+
+      // The runtime selector draws one compliant package per category, so each
+      // category needs its own quorum of ready, reviewed audio. Aggregate audio
+      // readiness must never satisfy a categorized bank on its own.
+      const missingAudio: string[] = [];
+      for (const questionType of CATEGORY_ORDER) {
+        const reviewedAudio = eligibleQuestions.filter(
+          (question) =>
+            question.questionType === questionType &&
+            hasReviewedQuestionAudio(question),
+        ).length;
+        if (reviewedAudio < QUESTION_CATEGORY_QUORUM[questionType]) {
+          missingAudio.push(
+            `${questionType} (${reviewedAudio}/${QUESTION_CATEGORY_QUORUM[questionType]})`,
+          );
+        }
+      }
+      if (missingAudio.length > 0) {
+        issues.push({
+          code: 'INSUFFICIENT_CATEGORY_AUDIO',
+          path: 'questions',
+          message: `Each category needs ready, reviewed TTS audio; insufficient: ${missingAudio.join(', ')}`,
+        });
+      }
     }
   } else if (activityType === 'vocab_focus') {
     const [vocab] = await db
@@ -215,12 +286,86 @@ export async function evaluateActivityConfigReadiness(
       });
     }
 
-    const refs = await db
-      .select({ eligible: vocabReferences.eligible })
-      .from(vocabReferences)
-      .where(eq(vocabReferences.configurationVersionId, targetVersionId));
+    const pool = await loadVocabPool(db, targetVersionId);
+    const eligibleRefs = pool.filter((r) => r.eligible).length;
+    const readyRefs = pool.filter(isSelectableVocabCandidate).length;
 
-    const eligibleRefs = refs.filter((r) => r.eligible).length;
+    if (!vocab || vocab.itemCount === null) {
+      issues.push({
+        code: 'VOCAB_ITEM_COUNT_REQUIRED',
+        path: 'configuration.itemCount',
+        message: 'A positive Language Boost item count must be configured',
+      });
+    }
+    if (!vocab || vocab.minimumScore === null) {
+      issues.push({
+        code: 'VOCAB_MINIMUM_SCORE_REQUIRED',
+        path: 'configuration.minimumScore',
+        message: 'A minimum pronunciation score must be configured',
+      });
+    }
+    if (!vocab || vocab.maxAcademicAttempts === null) {
+      issues.push({
+        code: 'VOCAB_MAX_ATTEMPTS_REQUIRED',
+        path: 'configuration.maxAcademicAttempts',
+        message: 'Maximum academic attempts must be configured',
+      });
+    }
+    if (!vocab || vocab.referenceAudioEnabled !== true) {
+      issues.push({
+        code: 'VOCAB_REFERENCE_AUDIO_REQUIRED',
+        path: 'configuration.referenceAudioEnabled',
+        message: 'Reviewed reference audio must be enabled for Language Boost',
+      });
+    }
+    if (vocab) {
+      if (
+        vocab.itemCount !== null &&
+        (!Number.isInteger(vocab.itemCount) || vocab.itemCount <= 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_ITEM_COUNT_INVALID',
+          path: 'configuration.itemCount',
+          message: 'Language Boost item count must be a positive integer',
+        });
+      }
+      if (vocab.minimumScore !== null) {
+        const minimumScore = Number(vocab.minimumScore);
+        if (
+          !Number.isFinite(minimumScore) ||
+          minimumScore < 0 ||
+          minimumScore > 100
+        ) {
+          issues.push({
+            code: 'VOCAB_MINIMUM_SCORE_INVALID',
+            path: 'configuration.minimumScore',
+            message: 'Language Boost minimum score must be between 0 and 100',
+          });
+        }
+      }
+      if (
+        vocab.maxAcademicAttempts !== null &&
+        (!Number.isInteger(vocab.maxAcademicAttempts) ||
+          vocab.maxAcademicAttempts <= 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_MAX_ATTEMPTS_INVALID',
+          path: 'configuration.maxAcademicAttempts',
+          message: 'Maximum academic attempts must be a positive integer',
+        });
+      }
+      if (
+        vocab.referenceAudioReplayLimit !== null &&
+        (!Number.isInteger(vocab.referenceAudioReplayLimit) ||
+          vocab.referenceAudioReplayLimit < 0)
+      ) {
+        issues.push({
+          code: 'VOCAB_REFERENCE_REPLAY_INVALID',
+          path: 'configuration.referenceAudioReplayLimit',
+          message: 'Reference audio replay limit must be zero or greater',
+        });
+      }
+    }
     if (eligibleRefs < 1) {
       issues.push({
         code: 'INSUFFICIENT_VOCAB_REFERENCES',
@@ -228,11 +373,28 @@ export async function evaluateActivityConfigReadiness(
         message: 'At least 1 eligible vocabulary reference is required',
       });
     }
+    if (vocab?.itemCount !== null && vocab?.itemCount !== undefined) {
+      if (readyRefs < vocab.itemCount) {
+        issues.push({
+          code: 'INSUFFICIENT_VOCAB_AUDIO',
+          path: 'references',
+          message: `At least ${vocab.itemCount} eligible references need ready, reviewed, source-matching reference audio (found ${readyRefs})`,
+        });
+      }
+    } else if (readyRefs < 1) {
+      issues.push({
+        code: 'INSUFFICIENT_VOCAB_AUDIO',
+        path: 'references',
+        message:
+          'Eligible references need ready, reviewed, source-matching reference audio',
+      });
+    }
   }
 
   return {
     ready: issues.length === 0,
     issues,
+    questionBankMode: bankMode,
   };
 }
 
@@ -329,7 +491,8 @@ export async function evaluateScenarioReadiness(
     activities.push({
       activityType,
       ready: res.ready,
-      issues: res.issues.map((i) => i.message),
+      issues: res.issues,
+      questionBankMode: res.questionBankMode,
     });
   }
 

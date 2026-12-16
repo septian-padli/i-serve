@@ -34,7 +34,13 @@ env:
   TEST_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_test
   QA_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_qa_test
   E2E_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_e2e_test
-
+  # Explicit offline provider configuration: no suite may call a live AI provider.
+  AI_PROVIDER_MODE: mock
+  AI_LIVE_MODE: mock
+  AI_EVALUATOR_MODE: mock
+  AI_SPEECH_MODE: mock
+  AI_TTS_MODE: mock
+  GEMINI_API_KEY: ''
 jobs:
   foundation:
     runs-on: ubuntu-latest

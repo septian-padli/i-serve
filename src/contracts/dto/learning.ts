@@ -258,7 +258,8 @@ export const readinessIssueSchema = z.strictObject({
 export const readinessActivitySchema = z.strictObject({
   activityType: activityTypeSchema,
   ready: z.boolean(),
-  issues: z.array(z.string().min(1)),
+  issues: z.array(readinessIssueSchema),
+  questionBankMode: z.enum(['legacy', 'categorized']).nullable(),
 });
 
 export const readinessSchema = z.strictObject({

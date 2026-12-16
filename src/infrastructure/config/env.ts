@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
+  DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE,
+  DEFAULT_GEMINI_TTS_TIMEOUT_MS,
+  DEFAULT_GEMINI_TTS_VOICE,
+} from '../ai/tts/types';
 /**
  * SMTP delivery is optional at parse time so local development and the test
  * suite run without credentials. A caller that needs to send mail must read the
@@ -60,6 +66,29 @@ const serverEnvironmentSchema = z.object({
    */
   ISERVE_REQUIRED_CAPABILITIES: z.string().trim().default(''),
   /**
+   * Scheduled orphan reconciliation is disabled by default in every process.
+   * Enable it explicitly per environment with a positive interval; destructive
+   * maintenance never starts merely because the worker booted.
+   */
+  AUDIO_ORPHAN_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(0),
+  AUDIO_ORPHAN_RECONCILE_GRACE_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(15 * 60_000),
+  AUDIO_ORPHAN_RECONCILE_BATCH_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(100),
+  /**
    * Hard budget for pg-boss schema bootstrap and queue registration. A hung
    * migration or advisory-lock wait must terminate startup instead of serving
    * traffic without a usable queue.
@@ -99,6 +128,37 @@ const serverEnvironmentSchema = z.object({
   GEMINI_LIVE_MODEL: z.string().trim().default(''),
   GEMINI_EVALUATOR_MODEL: z.string().trim().default(''),
   GEMINI_TTS_MODEL: z.string().trim().default(''),
+  /**
+   * Speech synthesis tuning for the Gemini TTS adapter. The model ID stays
+   * empty by default so a real deployment must pin it explicitly; `AI_TTS_MODE`
+   * selects the provider and falls back to `AI_PROVIDER_MODE`.
+   */
+  GEMINI_TTS_VOICE: z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Za-z][A-Za-z0-9 _-]{0,63}$/,
+      'GEMINI_TTS_VOICE must be a prebuilt voice name',
+    )
+    .default(DEFAULT_GEMINI_TTS_VOICE),
+  GEMINI_TTS_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(60_000)
+    .default(DEFAULT_GEMINI_TTS_TIMEOUT_MS),
+  GEMINI_TTS_REQUESTS_PER_MINUTE: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(60)
+    .default(DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE),
+  GEMINI_TTS_MAX_QUEUE_WAIT_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(15_000)
+    .default(DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS),
   AZURE_SPEECH_KEY: z.string().trim().default(''),
   AZURE_SPEECH_REGION: z.string().trim().default(''),
   AZURE_SPEECH_ENDPOINT: z.union([z.url(), z.literal('')]).default(''),

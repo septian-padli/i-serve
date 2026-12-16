@@ -47,10 +47,13 @@ import {
   SIGN_IN_METHODS_SOURCE_ID,
   activityConfigSchema,
   activityConfigWriteSchema,
+  activityLimitsSchema,
   activityProgressSchema,
   activitySessionSchema,
   aggregateSchema,
   answerSubmissionSchema,
+  answerTypeSchema,
+  booleanAnswerSchema,
   assessmentSchema,
   assetAccessSchema,
   assetPageSchema,
@@ -87,6 +90,7 @@ import {
   invitationRegistrationSchema,
   invitationSchema,
   invitationTokenSchema,
+  lecturerDashboardSchema,
   lecturerResultDetailSchema,
   lecturerResultSummarySchema,
   materialSchema,
@@ -122,6 +126,7 @@ import {
   scenarioVersionPageSchema,
   scenarioVersionSchema,
   scoreSeriesSchema,
+  studentDashboardSchema,
   serverEventSchema,
   sessionCreateSchema,
   sessionFinishSchema,
@@ -154,7 +159,10 @@ import {
 } from '../../../src/contracts/dto';
 import type { DtoName } from '../../../src/contracts/dto';
 import type { ZodType } from 'zod';
-import { activityAuthoredCases } from './activity-parity-cases';
+import {
+  activityAuthoredCases,
+  activityLimitsParityCases,
+} from './activity-parity-cases';
 import { learningAuthoredCases } from './learning-parity-cases';
 import { resultsStatsAuthoredCases } from './results-stats-parity-cases';
 import { vocabAuthoredCases } from './vocab-parity-cases';
@@ -190,12 +198,15 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   questionSlot: questionSlotSchema,
   activityProgress: activityProgressSchema,
   activitySession: activitySessionSchema,
+  activityLimits: activityLimitsSchema,
   vocabSlot: vocabSlotSchema,
   vocabProgress: vocabProgressSchema,
   vocabSession: vocabSessionSchema,
   vocabAttempt: vocabAttemptSchema,
   audioAccess: audioAccessSchema,
   answerSubmission: answerSubmissionSchema,
+  answerType: answerTypeSchema,
+  booleanAnswer: booleanAnswerSchema,
   sessionFinish: sessionFinishSchema,
   historyPage: historyPageSchema,
   connectionTicket: connectionTicketSchema,
@@ -215,6 +226,8 @@ export const dtoValidators: Record<DtoName, ZodType> = {
   aggregate: aggregateSchema,
   statisticsView: statisticsViewSchema,
   pilotStatistics: pilotStatisticsSchema,
+  studentDashboard: studentDashboardSchema,
+  lecturerDashboard: lecturerDashboardSchema,
   offsetMeta: offsetMetaSchema,
   richTextNode: richTextNodeSchema,
   material: materialSchema,
@@ -1421,23 +1434,23 @@ const signInMethodsAuthoredCases: DtoParityCase[] = [
     schemaId: GOOGLE_LINK_REQUEST_SOURCE_ID,
     data: {},
     expectedValid: true,
-    note: 'GoogleLinkRequest password optional for Google-only accounts',
+    note: 'GoogleLinkRequest is an empty body; the session is the gate',
     origin: 'tests/contracts authored case',
   },
   {
     dto: 'googleLinkRequest',
     schemaId: GOOGLE_LINK_REQUEST_SOURCE_ID,
     data: { password: 'synthetic-password' },
-    expectedValid: true,
-    note: 'GoogleLinkRequest password accepted',
+    expectedValid: false,
+    note: 'GoogleLinkRequest rejects password (additionalProperties)',
     origin: 'tests/contracts authored case',
   },
   {
     dto: 'googleLinkRequest',
     schemaId: GOOGLE_LINK_REQUEST_SOURCE_ID,
-    data: { password: '' },
+    data: { extra: true },
     expectedValid: false,
-    note: 'GoogleLinkRequest empty password rejected (minLength: 1)',
+    note: 'GoogleLinkRequest rejects any additional property',
     origin: 'tests/contracts authored case',
   },
   {
@@ -1536,6 +1549,7 @@ export function loadDtoParityCases(): DtoParityCase[] {
     ...signInMethodsAuthoredCases,
     ...learningAuthoredCases,
     ...activityAuthoredCases,
+    ...activityLimitsParityCases,
     ...vocabAuthoredCases,
     ...resultsStatsAuthoredCases,
     ...canonical,

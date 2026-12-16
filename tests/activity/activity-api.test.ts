@@ -84,7 +84,31 @@ async function signUpStudent(email: string, name: string) {
 }
 
 function makeAudioFile(size = 640, type = 'audio/wav') {
-  return new File([new Uint8Array(size).fill(42)], 'answer.wav', { type });
+  const sampleRate = 16_000;
+  const frames = Math.max(1, Math.floor((Math.max(size, 46) - 44) / 2));
+  const dataSize = frames * 2;
+  const bytes = new Uint8Array(44 + dataSize);
+  const view = new DataView(bytes.buffer);
+  const write = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) {
+      view.setUint8(offset + i, text.charCodeAt(i));
+    }
+  };
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, dataSize, true);
+  bytes.fill(42, 44);
+  return new File([bytes.buffer as ArrayBuffer], 'answer.wav', { type });
 }
 
 beforeAll(async () => {
@@ -286,14 +310,29 @@ describe('M04 AI Activity REST lifecycle', () => {
     etag = audioRes.headers.get('etag')!;
     const access = audioAccessSchema.parse(await audioRes.json());
 
-    // Fetch scoped audio stream using returned signed URL
-    const parsedUrl = new URL(access.url);
-    const assetId = parsedUrl.pathname.split('/')[4];
-    const streamOk = await mockContentRoute.GET(
-      new Request(access.url, { headers: { cookie: student1Cookie } }),
-      { params: Promise.resolve({ assetId }) },
-    );
-    expect(streamOk.status).toBe(200);
+    // Fetch the pinned slot asset through the returned authorized URL. The
+    // local mock driver streams through `/mock-content`; a configured object
+    // store returns a presigned URL that is fetched directly. Both must serve
+    // the same ready asset without exposing an unrestricted storage URL.
+    const [slotAsset] = (await sql`
+      SELECT a.audio_asset_id
+        FROM app.activity_session_questions q
+        JOIN app.activity_questions a ON a.id = q.question_id
+        JOIN app.practice_sessions p ON p.id = q.session_id
+       WHERE p.slug = ${slug} AND q.position = 1
+    `) as Array<{ audio_asset_id: string }>;
+    const assetId = slotAsset.audio_asset_id;
+    if (access.url.includes('/mock-content')) {
+      const streamOk = await mockContentRoute.GET(
+        new Request(access.url, { headers: { cookie: student1Cookie } }),
+        { params: Promise.resolve({ assetId }) },
+      );
+      expect(streamOk.status).toBe(200);
+    } else {
+      const streamOk = await fetch(access.url);
+      expect(streamOk.status).toBe(200);
+      expect((await streamOk.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    }
 
     // Unscoped direct access by student must still be 403
     const streamForbidden = await mockContentRoute.GET(
