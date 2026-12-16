@@ -284,6 +284,7 @@ export interface LecturerCopy {
       };
       generateAllTts: string;
       generateAllDisabledNotice: string;
+      generateAllMockNotice: string;
       approveAllAudio: string;
       generateAudio: string;
       regenerateAudio: string;
@@ -975,7 +976,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         },
         generateAllTts: 'Generate All TTS',
         generateAllDisabledNotice:
-          'Batch audio generation is disabled. Generate audio for each question individually.',
+          'Batch audio generation is available only in development. Generate audio for each question individually.',
+        generateAllMockNotice:
+          'Development only: generate mock audio for questions without audio. Existing audio is preserved; review is still required.',
         approveAllAudio: 'Approve All Audio',
         generateAudio: 'Generate Audio',
         regenerateAudio: 'Regenerate',
@@ -1722,7 +1725,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         },
         generateAllTts: 'Buat Semua Audio TTS',
         generateAllDisabledNotice:
-          'Pembuatan audio massal dinonaktifkan. Buat audio untuk setiap soal satu per satu.',
+          'Pembuatan audio massal hanya tersedia di development. Buat audio untuk setiap soal satu per satu.',
+        generateAllMockNotice:
+          'Khusus development: buat audio mock untuk soal tanpa audio. Audio lama dipertahankan dan tetap perlu ditinjau.',
         approveAllAudio: 'Setujui Semua Audio',
         generateAudio: 'Buat Audio',
         regenerateAudio: 'Buat Ulang',

@@ -45,6 +45,56 @@ describe('TTS configuration through the shared AI provider schema', () => {
       maxQueueWaitMs: DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
     });
   });
+  test('development TTS stays synthetic even with explicit real credentials', async () => {
+    const adapters = resolveAiAdapters(
+      environment(REAL_TTS_ENV),
+      'development',
+    );
+    expect(adapters.configuration.tts.mode).toBe('mock');
+    expect(adapters.configuration.tts.apiKey).toBeNull();
+    expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
+    const result = await adapters.tts.synthesize({
+      text: 'Development audio sample.',
+      kind: 'activity_question_audio',
+    });
+    expect(result.generationMetadata.synthetic).toBe(true);
+    expect(result.generationMetadata.provider).toBe('mock-tts');
+    expect(new TextDecoder().decode(result.audioBytes.subarray(0, 4))).toBe(
+      'RIFF',
+    );
+  });
+  test('development TTS does not require real credentials or a model', () => {
+    const adapters = resolveAiAdapters(
+      environment({ AI_TTS_MODE: 'real' }),
+      'development',
+    );
+    expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
+    expect(adapters.configuration.tts.mode).toBe('mock');
+  });
+  test('development TTS ignores an inherited real provider mode', () => {
+    const config = resolveAiProviderConfig(
+      environment({
+        AI_PROVIDER_MODE: 'real',
+        AI_LIVE_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'mock',
+        AI_SPEECH_MODE: 'mock',
+      }),
+      'development',
+    );
+    expect(config.tts.mode).toBe('mock');
+    expect(config.tts.apiKey).toBeNull();
+  });
+  test('production preserves explicitly configured real TTS', () => {
+    const adapters = resolveAiAdapters(
+      environment({
+        ...REAL_TTS_ENV,
+        AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+      }),
+      'production',
+    );
+    expect(adapters.configuration.tts.mode).toBe('real');
+    expect(adapters.tts).toBeInstanceOf(GeminiTtsGenerator);
+  });
   test('AI_TTS_MODE=real resolves the Gemini adapter configuration', () => {
     const config = resolveAiProviderConfig(
       environment({
