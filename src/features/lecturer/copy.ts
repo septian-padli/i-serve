@@ -283,8 +283,12 @@ export interface LecturerCopy {
         failed: string;
       };
       generateAllTts: string;
+      generateAllDisabledNotice: string;
       approveAllAudio: string;
+      generateAudio: string;
       regenerateAudio: string;
+      regenerateApprovedConfirmTitle: string;
+      regenerateApprovedConfirmDescription: string;
       approveAudio: string;
       audioCountsLabel: string;
       totalQuestionsLabel: string;
@@ -970,8 +974,14 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           failed: 'Failed',
         },
         generateAllTts: 'Generate All TTS',
+        generateAllDisabledNotice:
+          'Batch audio generation is disabled. Generate audio for each question individually.',
         approveAllAudio: 'Approve All Audio',
+        generateAudio: 'Generate Audio',
         regenerateAudio: 'Regenerate',
+        regenerateApprovedConfirmTitle: 'Replace approved audio?',
+        regenerateApprovedConfirmDescription:
+          'Generating new audio replaces the approved asset and requires review again before publishing.',
         approveAudio: 'Approve Audio',
         audioCountsLabel: 'Question audio status',
         totalQuestionsLabel: 'Questions',
@@ -1711,8 +1721,14 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           failed: 'Gagal',
         },
         generateAllTts: 'Buat Semua Audio TTS',
+        generateAllDisabledNotice:
+          'Pembuatan audio massal dinonaktifkan. Buat audio untuk setiap soal satu per satu.',
         approveAllAudio: 'Setujui Semua Audio',
+        generateAudio: 'Buat Audio',
         regenerateAudio: 'Buat Ulang',
+        regenerateApprovedConfirmTitle: 'Ganti audio yang sudah disetujui?',
+        regenerateApprovedConfirmDescription:
+          'Membuat audio baru akan mengganti asset yang sudah disetujui dan perlu ditinjau ulang sebelum diterbitkan.',
         approveAudio: 'Setujui Audio',
         audioCountsLabel: 'Status audio soal',
         totalQuestionsLabel: 'Soal',
