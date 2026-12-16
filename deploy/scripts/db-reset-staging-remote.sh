@@ -121,7 +121,8 @@ fi
 # fresh demo cannot inherit objects from the previous dataset. Encrypted
 # backups are never deleted here: the BACKUP_DIR guard above requires an
 # operator to archive them outside the VPS before creating another one.
-compose run --rm --no-deps app sh -c '
+# tmp_evidence is mounted on realtime and worker only (ADR-040), never app.
+compose --profile full run --rm --no-deps worker sh -c '
   dir="${TEMPORARY_EVIDENCE_DIR:-}"
   case "$dir" in
     /var/lib/iserve/*) ;;

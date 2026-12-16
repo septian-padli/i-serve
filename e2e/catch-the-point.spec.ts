@@ -140,15 +140,17 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await expect(page.locator('#act-settings-submissions')).toHaveValue('2');
 
     const generateAll = page.getByRole('button', { name: 'Generate All TTS' });
-    await expect(generateAll).toBeEnabled();
-    await generateAll.click();
-    await expect(
-      page
-        .getByText('Generated: 8. Approved: 0. Skipped: 0. Failed: 0.', {
-          exact: true,
-        })
-        .first(),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(generateAll).toBeDisabled();
+    for (let remaining = 8; remaining > 0; remaining -= 1) {
+      const generate = page
+        .getByRole('button', { name: 'Generate Audio' })
+        .first();
+      await expect(generate).toBeEnabled();
+      await generate.click();
+      await expect(
+        page.getByRole('button', { name: 'Generate Audio' }),
+      ).toHaveCount(remaining - 1);
+    }
     await page.getByRole('button', { name: 'Approve All Audio' }).click();
     await page
       .getByRole('dialog')
