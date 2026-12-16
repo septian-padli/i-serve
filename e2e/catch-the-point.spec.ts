@@ -124,7 +124,7 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
 
     await signInAsLecturer(page);
     await page.goto(LECTURER_PATH);
-    await page.getByRole('tab', { name: /AI Activity/ }).click();
+    await page.getByRole('tab', { name: /Catch the Point/ }).click();
 
     await page.locator('#act-settings-replay').fill('1');
     await page.locator('#act-settings-submissions').fill('2');
@@ -168,7 +168,9 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await publish.click();
     await expect(publish).toBeHidden();
     await page.getByRole('tab', { name: 'Overview and availability' }).click();
-    const activitySwitch = page.getByRole('switch', { name: 'AI Activity' });
+    const activitySwitch = page.getByRole('switch', {
+      name: 'Catch the Point',
+    });
     await expect(activitySwitch).toBeEnabled();
     if (!(await activitySwitch.isChecked())) {
       await activitySwitch.click();
@@ -182,12 +184,12 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await page.goto(ACTIVITY_PATH);
 
     const startButton = page.getByRole('button', {
-      name: 'Start 5-question Activity',
+      name: 'Start Catch the Point',
     });
     await expect(startButton).toBeEnabled();
     await startButton.click();
     await expect(
-      page.getByText('AI Conversation required first', { exact: true }),
+      page.getByText('Meet the Guest required first', { exact: true }),
     ).toBeVisible();
 
     await createCompletedConversation(page);

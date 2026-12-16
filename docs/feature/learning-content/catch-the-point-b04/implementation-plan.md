@@ -51,7 +51,7 @@ These are development decisions authorized for the MVP, not researcher approval.
 | R04 | Session creation and answer submissions keep stable idempotency keys across retries, reconcile through lookup/session detail, and reject conflicting same-key payloads. |
 | R05 | Recording lifecycle guards/cleanup, pinned-duration auto-stop, preview/Record Again and authorized playback retry were verified in Chromium E2E with fake media devices. |
 | R06 | Activity resume uses the authorized own-history endpoint as source of truth with a session-scoped cache fallback; temporary network failures preserve recovery identity. |
-| R07 | Regression tests, browser verification, `ADR-072` and the updated post-execution record cover R01–R07. |
+| R07 | Regression tests, browser verification, `ADR-086` and the updated post-execution record cover R01–R07. |
 
 No schema, migration, OpenAPI shape or academic-policy change was introduced by the remediation pass.
 

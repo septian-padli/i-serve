@@ -212,7 +212,7 @@ export async function loadActivitySessionDetail(
       failure: {
         status: 409,
         code: 'INVALID_TRANSITION',
-        detail: 'Session is not an AI Activity session',
+        detail: 'Session is not a Catch the Point session',
       },
     };
   }
@@ -587,7 +587,7 @@ export async function createActivitySession(
           failure: {
             status: 409,
             code: 'CONTENT_NOT_AVAILABLE',
-            detail: 'AI Activity is not published or enabled',
+            detail: 'Catch the Point is not published or enabled',
           },
         };
       }
@@ -626,7 +626,8 @@ export async function createActivitySession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'AI Activity configuration is not sealed with AI bundle',
+            detail:
+              'Catch the Point configuration is not sealed with AI bundle',
           },
         };
       }
@@ -711,7 +712,7 @@ export async function createActivitySession(
               status: 409,
               code: 'CONVERSATION_PREREQUISITE_REQUIRED',
               detail:
-                'Complete the AI Conversation for this scenario before starting Catch the Point',
+                'Complete Meet the Guest for this scenario before starting Catch the Point',
             },
           };
         }
@@ -755,7 +756,7 @@ export async function createActivitySession(
               status: 409,
               code: 'READINESS_FAILED',
               detail:
-                'AI Activity requires at least five distinct eligible questions with reviewed audio',
+                'Catch the Point requires at least five distinct eligible questions with reviewed audio',
             },
           };
         }
@@ -869,7 +870,7 @@ export async function authorizeQuestionAudioPlayback(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Question audio playback is valid only for AI Activity',
+            detail: 'Question audio playback is valid only for Catch the Point',
           },
         };
       }
@@ -1145,7 +1146,7 @@ export async function submitActivityAnswer(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Answer submission is valid only for AI Activity',
+            detail: 'Answer submission is valid only for Catch the Point',
           },
         };
       }
@@ -1699,7 +1700,7 @@ export async function finishActivitySession(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Session is not an AI Activity session',
+            detail: 'Session is not a Catch the Point session',
           },
         };
       }
@@ -1784,7 +1785,7 @@ export async function finishActivitySession(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail:
-              'AI Activity requires accepted responses for all five questions before finishing',
+              'Catch the Point requires accepted responses for all five questions before finishing',
           },
         };
       }

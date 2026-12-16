@@ -1,6 +1,5 @@
 export type TtsAudioKind = 'activity_question_audio' | 'vocab_example_audio';
 
-export const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 export const DEFAULT_GEMINI_TTS_VOICE = 'Kore';
 export const DEFAULT_GEMINI_TTS_TIMEOUT_MS = 15_000;
 export const DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE = 3;

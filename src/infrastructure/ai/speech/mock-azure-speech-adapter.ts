@@ -214,15 +214,3 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
     return { mode: 'valid', score: 90 };
   }
 }
-
-let sharedSpeechAdapter: SpeechAssessmentAdapter = new MockAzureSpeechAdapter();
-
-export function getSharedSpeechAssessmentAdapter(): SpeechAssessmentAdapter {
-  return sharedSpeechAdapter;
-}
-
-export function setSharedSpeechAssessmentAdapterForTest(
-  adapter: SpeechAssessmentAdapter | null,
-): void {
-  sharedSpeechAdapter = adapter ?? new MockAzureSpeechAdapter();
-}

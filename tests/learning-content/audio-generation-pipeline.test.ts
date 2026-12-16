@@ -75,7 +75,6 @@ if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 
 const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
-const originalTtsProvider = process.env.TTS_PROVIDER;
 let sql: SQL;
 let client: DatabaseClient;
 let lecturerId = '';
@@ -167,11 +166,6 @@ afterAll(async () => {
   } else {
     process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
   }
-  if (originalTtsProvider === undefined) {
-    delete process.env.TTS_PROVIDER;
-  } else {
-    process.env.TTS_PROVIDER = originalTtsProvider;
-  }
   setTtsGeneratorForTest(null);
   resetAssetStorageForTests();
 });
@@ -179,7 +173,6 @@ afterAll(async () => {
 beforeEach(() => {
   process.env.ASSET_STORAGE_DRIVER = 'mock';
   // Never read the ambient provider configuration: this suite is offline.
-  process.env.TTS_PROVIDER = 'mock';
   resetAssetStorageForTests();
   setTtsGeneratorForTest(new MockTtsGenerator());
 });

@@ -629,7 +629,7 @@ describe('B01 Gemini TTS integration through the shared pipeline', () => {
     setTtsGeneratorForTest({
       async synthesize() {
         throw new TtsConfigurationError(
-          'Invalid TTS configuration: GEMINI_API_KEY is required when TTS_PROVIDER=gemini',
+          'Incomplete AI configuration: GEMINI_API_KEY is required for real tts mode',
         );
       },
     });

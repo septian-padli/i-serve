@@ -14,6 +14,7 @@ import {
   probeEmailCapability,
   resolveEmailCapability,
 } from '@/infrastructure/email';
+import { getAiProviderModes } from '@/infrastructure/ai/runtime';
 
 /**
  * Capability vocabulary shared by the readiness gate and the internal report.
@@ -361,10 +362,29 @@ export async function isReady(): Promise<boolean> {
 }
 
 /**
+ * Reports the configured AI provider matrix without probing providers. A
+ * mixed real/mock matrix is `degraded` because some activity results would be
+ * synthetic; invalid configuration is `misconfigured`, never `mock`.
+ */
+function aiCapabilityState(): CapabilityState {
+  try {
+    const modes = Object.values(getAiProviderModes());
+    if (modes.every((mode) => mode === 'mock')) return 'mock';
+    if (modes.every((mode) => mode === 'real')) return 'unknown';
+    return 'degraded';
+  } catch {
+    return 'misconfigured';
+  }
+}
+
+/**
  * Structured capability report for the internal endpoint.
  *
  * Realtime and worker stay `unknown`: a configuration read cannot prove a
- * separate process is alive, so the report never claims it.
+ * separate process is alive, so the report never claims it. AI reports the
+ * configured provider mode: `mock` when every capability is synthetic,
+ * `degraded` for a mixed matrix and `unknown` when real providers are selected
+ * but have not been probed.
  */
 export async function capabilityDocument(): Promise<CapabilityDocument> {
   const required = requiredCapabilities();
@@ -377,7 +397,7 @@ export async function capabilityDocument(): Promise<CapabilityDocument> {
     queue: { state: states.queue, required: required.has('queue') },
     realtime: { state: 'unknown', required: false },
     worker: { state: 'unknown', required: false },
-    ai: { state: 'mock', required: false },
+    ai: { state: aiCapabilityState(), required: false },
   };
 
   return {

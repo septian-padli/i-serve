@@ -104,9 +104,9 @@ test.describe.serial('review remediation regressions', () => {
       };
     };
     const expectedActivities = [
-      { type: 'conversation', label: 'AI Conversation' },
-      { type: 'activity', label: 'AI Activity' },
-      { type: 'vocab_focus', label: 'Vocab Focus' },
+      { type: 'conversation', label: 'Meet the Guest' },
+      { type: 'activity', label: 'Catch the Point' },
+      { type: 'vocab_focus', label: 'Language Boost' },
     ];
     await expect(cards).toHaveCount(expectedActivities.length);
     for (const [index, activity] of expectedActivities.entries()) {

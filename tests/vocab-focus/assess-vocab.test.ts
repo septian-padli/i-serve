@@ -8,10 +8,8 @@ import {
   vocabSessionSchema,
 } from '../../src/contracts/dto';
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
-import {
-  MockAzureSpeechAdapter,
-  setSharedSpeechAssessmentAdapterForTest,
-} from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { setSharedSpeechAssessmentAdapterForTest } from '../../src/infrastructure/ai/runtime';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { LocalFileEvidenceStore } from '../../src/infrastructure/evidence/local-file-evidence-store';
 import {
@@ -353,6 +351,19 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
       const parsed = resultDetailSchema.parse(await resultRes.json());
       expect(parsed.assessment?.status).toBe('withheld');
       expect(parsed.assessment?.finalScore).toBeNull();
+      const [resultRow] = (await sql`
+        SELECT feedback_status, feedback
+          FROM app.assessment_results
+         WHERE session_id = ${direct.sessionId}
+      `) as Array<{ feedback_status: string; feedback: string | null }>;
+      expect(resultRow?.feedback_status).toBe('not_applicable');
+      expect(resultRow?.feedback).toBeNull();
+      const [usageRow] = (await sql`
+        SELECT count(*)::int AS count
+          FROM app.ai_usage_records
+         WHERE session_id = ${direct.sessionId}
+      `) as Array<{ count: number }>;
+      expect(usageRow?.count).toBe(0);
     } finally {
       await dbClient.close();
       await closeDispatchBoss();

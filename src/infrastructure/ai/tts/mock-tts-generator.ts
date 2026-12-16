@@ -61,7 +61,7 @@ function buildDeterministicWav(seedText: string): Uint8Array {
 
 /**
  * Deterministic mock TTS generator producing valid WAV bytes and explicit
- * synthetic provenance. Selected by `TTS_PROVIDER=mock` (the default).
+ * synthetic provenance. Selected when `AI_TTS_MODE=mock` (the default).
  */
 export class MockTtsGenerator implements TtsGeneratorPort {
   async synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult> {

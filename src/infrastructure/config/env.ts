@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
-  DEFAULT_GEMINI_TTS_MODEL,
   DEFAULT_GEMINI_TTS_REQUESTS_PER_MINUTE,
   DEFAULT_GEMINI_TTS_TIMEOUT_MS,
   DEFAULT_GEMINI_TTS_VOICE,
@@ -38,6 +37,13 @@ const serverEnvironmentSchema = z.object({
       ['http:', 'https:'].includes(new URL(value).protocol)
     );
   }, 'BETTER_AUTH_URL must use HTTP or HTTPS'),
+  /**
+   * Forwarded client address used for auth rate limiting. Empty ignores every
+   * forwarded header and keeps the coarse shared limiter. `cf-connecting-ip`
+   * is only safe when the application port is reachable exclusively through
+   * the Cloudflare -> Caddy ingress; the value is validated as an IP address.
+   */
+  TRUSTED_CLIENT_IP_HEADER: z.enum(['', 'cf-connecting-ip']).default(''),
   ...smtpEnvironmentSchema.shape,
   /**
    * Google OAuth is optional. Both values absent keeps email/password
@@ -83,14 +89,50 @@ const serverEnvironmentSchema = z.object({
     .max(500)
     .default(100),
   /**
-   * Speech synthesis provider. `mock` keeps deterministic synthetic audio for
-   * tests, CI and the synthetic demo; `gemini` calls the Google Gemini TTS
-   * API. Selection is explicit so a failing provider never degrades silently
-   * into mock audio.
+   * Hard budget for pg-boss schema bootstrap and queue registration. A hung
+   * migration or advisory-lock wait must terminate startup instead of serving
+   * traffic without a usable queue.
    */
-  TTS_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
+  QUEUE_BOSS_STARTUP_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(300_000)
+    .default(15_000),
+  /**
+   * AI provider selection. `mock` is the deterministic synthetic implementation
+   * used by tests, CI and the staging demo; `real` requires the matching
+   * provider credentials and model IDs. Per-capability overrides
+   * (`AI_<CAPABILITY>_MODE`) fall back to `AI_PROVIDER_MODE`.
+   */
+  AI_PROVIDER_MODE: z.enum(['mock', 'real']).default('mock'),
+  AI_LIVE_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
+  AI_EVALUATOR_MODE: z
+    .union([z.enum(['mock', 'real']), z.literal('')])
+    .default(''),
+  AI_SPEECH_MODE: z
+    .union([z.enum(['mock', 'real']), z.literal('')])
+    .default(''),
+  AI_TTS_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
+  /**
+   * Refuses synthetic AI in production unless this is set explicitly. Only the
+   * public staging demo may opt in; a deployment that processes real
+   * participant data must keep it unset so mock results can never be recorded
+   * as participant performance.
+   */
+  AI_ALLOW_SYNTHETIC_IN_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   GEMINI_API_KEY: z.string().trim().default(''),
-  GEMINI_TTS_MODEL: z.string().trim().min(1).default(DEFAULT_GEMINI_TTS_MODEL),
+  GEMINI_LIVE_MODEL: z.string().trim().default(''),
+  GEMINI_EVALUATOR_MODEL: z.string().trim().default(''),
+  GEMINI_TTS_MODEL: z.string().trim().default(''),
+  /**
+   * Speech synthesis tuning for the Gemini TTS adapter. The model ID stays
+   * empty by default so a real deployment must pin it explicitly; `AI_TTS_MODE`
+   * selects the provider and falls back to `AI_PROVIDER_MODE`.
+   */
   GEMINI_TTS_VOICE: z
     .string()
     .trim()
@@ -117,10 +159,17 @@ const serverEnvironmentSchema = z.object({
     .min(0)
     .max(15_000)
     .default(DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS),
+  AZURE_SPEECH_KEY: z.string().trim().default(''),
+  AZURE_SPEECH_REGION: z.string().trim().default(''),
+  AZURE_SPEECH_ENDPOINT: z.union([z.url(), z.literal('')]).default(''),
+  AZURE_SPEECH_LOCALE: z.string().trim().default('en-US'),
 });
 export type ServerEnvironment = z.infer<typeof serverEnvironmentSchema>;
-export function getServerEnvironment(): ServerEnvironment {
-  const result = serverEnvironmentSchema.safeParse(process.env);
+/** Parses a complete server environment; used by tests with an isolated map. */
+export function parseServerEnvironment(
+  source: NodeJS.ProcessEnv = process.env,
+): ServerEnvironment {
+  const result = serverEnvironmentSchema.safeParse(source);
   if (!result.success) {
     const keys = [
       ...new Set(result.error.issues.map((issue) => issue.path[0])),
@@ -128,6 +177,9 @@ export function getServerEnvironment(): ServerEnvironment {
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`);
   }
   return result.data;
+}
+export function getServerEnvironment(): ServerEnvironment {
+  return parseServerEnvironment();
 }
 
 export interface GoogleOAuthConfig {
@@ -203,43 +255,6 @@ export function getAssetStorageEnvironment(): AssetStorageEnvironment {
     throw new Error(`Invalid S3 storage configuration: ${keys.join(', ')}`);
   }
   return result.data;
-}
-
-export type TtsProviderConfig =
-  | { provider: 'mock' }
-  | {
-      provider: 'gemini';
-      apiKey: string;
-      model: string;
-      voice: string;
-      timeoutMs: number;
-      requestsPerMinute: number;
-      maxQueueWaitMs: number;
-    };
-
-/**
- * Resolves the speech synthesis provider. Gemini mode fails closed without
- * `GEMINI_API_KEY`: a misconfigured deployment must report speech synthesis as
- * unavailable rather than publish mock audio as real speech.
- */
-export function resolveTtsProviderConfig(
-  environment: ServerEnvironment,
-): TtsProviderConfig {
-  if (environment.TTS_PROVIDER === 'mock') return { provider: 'mock' };
-  if (environment.GEMINI_API_KEY === '') {
-    throw new Error(
-      'Invalid TTS configuration: GEMINI_API_KEY is required when TTS_PROVIDER=gemini',
-    );
-  }
-  return {
-    provider: 'gemini',
-    apiKey: environment.GEMINI_API_KEY,
-    model: environment.GEMINI_TTS_MODEL,
-    voice: environment.GEMINI_TTS_VOICE,
-    timeoutMs: environment.GEMINI_TTS_TIMEOUT_MS,
-    requestsPerMinute: environment.GEMINI_TTS_REQUESTS_PER_MINUTE,
-    maxQueueWaitMs: environment.GEMINI_TTS_MAX_QUEUE_WAIT_MS,
-  };
 }
 
 export interface SmtpConfig {

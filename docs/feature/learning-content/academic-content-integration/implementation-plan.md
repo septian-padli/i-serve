@@ -26,7 +26,7 @@ Reused without redesign: the Unit → Scenario → versioned Activity configurat
 4. Seed persistence of `questionType`/`sourceKey`; fixtures untouched (already source-faithful).
 5. Lecturer Question Bank: category select, source-key field, derived max-points display, per-category eligible counts, legacy hint, bilingual copy; audio actions unchanged.
 6. Tests: category validation/conflicts, batch atomicity and audio preservation, draft-fork cloning, readiness and publication gate, migration replay with legacy rows, persisted seed inventory.
-7. Documentation: `DATABASE.md`, `DECISIONS.md` (ADR-068), seed record, README, this record.
+7. Documentation: `DATABASE.md`, `DECISIONS.md` (ADR-082), seed record, README, this record.
 8. Independent source review (S01) and technical review (S02), then targeted verification.
 
 ## 4. Non-goals

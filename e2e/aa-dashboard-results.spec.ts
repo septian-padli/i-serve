@@ -155,7 +155,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        'Meet the Guest, Catch the Point, and Language Boost remain independent. No combined score is computed.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -323,9 +323,9 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
         }),
       })
       .first();
-    await expect(activitySection).toContainText('AI Conversation');
-    await expect(activitySection).toContainText('AI Activity');
-    await expect(activitySection).toContainText('Vocab Focus');
+    await expect(activitySection).toContainText('Meet the Guest');
+    await expect(activitySection).toContainText('Catch the Point');
+    await expect(activitySection).toContainText('Language Boost');
     await expect(activitySection).toContainText(
       'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100:synthetic',
     );
@@ -414,7 +414,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
 
     await selectFilter(page, 'Unit', '[SYNTHETIC] Telephone Courtesy');
     await selectFilter(page, 'Scenario', 'Taking a Reservation by Phone');
-    await selectFilter(page, 'Activity', 'AI Activity');
+    await selectFilter(page, 'Activity', 'Catch the Point');
     await expect(
       page.getByRole('link', { name: fixtures.studentB.name }).first(),
     ).toBeVisible();

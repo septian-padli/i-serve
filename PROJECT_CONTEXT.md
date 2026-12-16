@@ -57,7 +57,7 @@ Precedence: latest mutually confirmed agreement, then the approved proposal, the
 
 ## 6. Academic Context
 
-The book follows five stages: Orient, Explore and Learn, Practice and Apply, Receive Feedback and Refine, and Transfer and Sustain. The application supports relevant activities without implementing every stage as a separate workflow. Initial pilot testing covers **Unit 2 (Menu Talk and Order Taking)** and **Unit 5 (Handling Complaint)** (`ADR-043`); Conversation and Vocab materials are supplied in [docs/academic/](docs/academic/README.md), while M04 AI Activity question banks remain `OPEN`.
+The book follows five stages: Orient, Explore and Learn, Practice and Apply, Receive Feedback and Refine, and Transfer and Sustain. The application supports relevant activities without implementing every stage as a separate workflow. Initial pilot testing covers **Unit 2 (Menu Talk and Order Taking)** and **Unit 5 (Handling Complaint)** (`ADR-043`); Conversation and Language Boost materials are supplied in [docs/academic/](docs/academic/README.md), and the Catch the Point question banks were supplied on 2026-12-13 and indexed there. Scoring, session composition and written-vs-spoken modality remain `OPEN` for the researcher (`ADR-071`).
 
 | Unit | Topic |
 |---|---|
@@ -76,12 +76,12 @@ Unit facts such as menu items, availability and service procedures must come fro
 |---|---|
 | M01 Core System & User Management | Responsive foundation, Google/email-password authentication, account status, password reset, role access. |
 | M02 Learning Content & Scenario Management | Units, materials, scenarios, conversation references, question banks, vocabulary and activity availability. |
-| M03 AI Conversation & Role-Play | Dynamic voice interaction with a Virtual Guest, objectives and post-session assessment. |
-| M04 AI Activity & Spoken Response Assessment | Five unique randomized audio questions, spoken responses, assessment after all answers. |
-| M05 Vocab Focus & Pronunciation Practice | Reference-text pronunciation assessment, thresholds, retries and session scores. |
+| M03 Meet the Guest & Role-Play | Dynamic voice interaction with a Virtual Guest, objectives and post-session assessment. |
+| M04 Catch the Point & Spoken Response Assessment | Five unique randomized audio questions, spoken responses, assessment after all answers. |
+| M05 Language Boost & Pronunciation Practice | Reference-text pronunciation assessment, thresholds, retries and session scores. |
 | M06 Learning Results & Research Monitoring | Independent results, history, lecturer monitoring, filters and CSV export. |
 
-Hierarchy: Unit → one or more Scenarios → optional Conversation, Activity and Vocab Focus. Students freely choose published, available content. Content uses a Draft/Published lifecycle and supports rich text, images, tables and external media links. Both UI languages are supported; exercises remain English.
+Hierarchy: Unit → one or more Scenarios → optional Meet the Guest, Catch the Point and Language Boost. Students freely choose published, available content. Content uses a Draft/Published lifecycle and supports rich text, images, tables and external media links. Both UI languages are supported; exercises remain English.
 
 Out of baseline scope: structured writing submissions, peer feedback, reflection forms, permanent audio archives, real restaurant operations, native apps and unrelated LMS/gamification functionality. Requirements holds detailed boundaries.
 

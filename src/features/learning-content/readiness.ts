@@ -282,7 +282,7 @@ export async function evaluateActivityConfigReadiness(
       issues.push({
         code: 'SUBTYPE_MISSING',
         path: 'configuration',
-        message: 'Vocab Focus subtype settings are missing',
+        message: 'Language Boost subtype settings are missing',
       });
     }
 
@@ -294,7 +294,7 @@ export async function evaluateActivityConfigReadiness(
       issues.push({
         code: 'VOCAB_ITEM_COUNT_REQUIRED',
         path: 'configuration.itemCount',
-        message: 'A positive Vocab Focus item count must be configured',
+        message: 'A positive Language Boost item count must be configured',
       });
     }
     if (!vocab || vocab.minimumScore === null) {
@@ -315,7 +315,7 @@ export async function evaluateActivityConfigReadiness(
       issues.push({
         code: 'VOCAB_REFERENCE_AUDIO_REQUIRED',
         path: 'configuration.referenceAudioEnabled',
-        message: 'Reviewed reference audio must be enabled for Vocab Focus',
+        message: 'Reviewed reference audio must be enabled for Language Boost',
       });
     }
     if (vocab) {
@@ -326,7 +326,7 @@ export async function evaluateActivityConfigReadiness(
         issues.push({
           code: 'VOCAB_ITEM_COUNT_INVALID',
           path: 'configuration.itemCount',
-          message: 'Vocab Focus item count must be a positive integer',
+          message: 'Language Boost item count must be a positive integer',
         });
       }
       if (vocab.minimumScore !== null) {
@@ -339,7 +339,7 @@ export async function evaluateActivityConfigReadiness(
           issues.push({
             code: 'VOCAB_MINIMUM_SCORE_INVALID',
             path: 'configuration.minimumScore',
-            message: 'Vocab Focus minimum score must be between 0 and 100',
+            message: 'Language Boost minimum score must be between 0 and 100',
           });
         }
       }

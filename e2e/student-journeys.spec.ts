@@ -58,16 +58,14 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
   }
 
-  test('AI Activity selects exactly five unique questions and keeps the result unscored', async ({
+  test('Catch the Point selects exactly five unique questions and keeps the result unscored', async ({
     page,
   }) => {
     await ensureStudent(page);
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/activity',
     );
-    await page
-      .getByRole('button', { name: 'Start 5-question Activity' })
-      .click();
+    await page.getByRole('button', { name: 'Start Catch the Point' }).click();
     await page.context().grantPermissions(['microphone']);
 
     const questionAudio: string[] = [];
@@ -132,7 +130,7 @@ test.describe('Student practice journeys', () => {
     );
     await page.goto(`/app/history/${slug}`);
     await expect(
-      page.getByRole('heading', { name: 'AI Activity question slots' }),
+      page.getByRole('heading', { name: 'Catch the Point question slots' }),
     ).toBeVisible();
     await expect(
       page.getByText('Question text is not displayed for this attempt', {
@@ -173,7 +171,7 @@ test.describe('Student practice journeys', () => {
     await page.goto('/app/history');
     await expect(
       page.getByText(
-        'Conversation, AI Activity, and Vocab Focus remain independent. No combined score is computed.',
+        'Meet the Guest, Catch the Point, and Language Boost remain independent. No combined score is computed.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -183,24 +181,24 @@ test.describe('Student practice journeys', () => {
     await cancelPracticeSession(page, slug);
   });
 
-  test('Vocab Focus exposes the honest academic-policy block without inventing a score', async ({
+  test('Language Boost exposes the honest academic-policy block without inventing a score', async ({
     page,
   }) => {
     await ensureStudent(page);
     await page.goto('/app/learning/menu-talk/menu-explanation/vocab-focus');
-    await page.getByRole('button', { name: 'Start Vocab Focus' }).click();
+    await page.getByRole('button', { name: 'Start Language Boost' }).click();
     await expect(
       page.getByText(
-        'Vocab Focus itemCount must be configured before session start',
+        'Language Boost itemCount must be configured before session start',
         { exact: true },
       ),
     ).toBeVisible();
     await expect(
-      page.getByText('Finish Vocab Focus', { exact: true }),
+      page.getByText('Finish Language Boost', { exact: true }),
     ).toHaveCount(0);
   });
 
-  test('AI Conversation completes a simulated turn, barge-in and pending assessment journey', async ({
+  test('Meet the Guest completes a simulated turn, barge-in and pending assessment journey', async ({
     page,
   }) => {
     await ensureStudent(page);
@@ -277,7 +275,7 @@ test.describe('Student practice journeys', () => {
       await expect(page.getByText(item.text, { exact: true })).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: /Start conversation|Start 5-question/i,
+          name: /Start conversation|Start Catch the Point/i,
         }),
       ).toHaveCount(0);
     }
@@ -303,7 +301,7 @@ test.describe('Student practice journeys', () => {
       '/app/learning/telephone-courtesy/reservation-call/activity',
     );
     await expect(
-      page.getByRole('button', { name: 'Start 5-question Activity' }),
+      page.getByRole('button', { name: 'Start Catch the Point' }),
     ).toBeVisible();
     const effects = await readPracticeEffects(page);
     expect(effects).toEqual({

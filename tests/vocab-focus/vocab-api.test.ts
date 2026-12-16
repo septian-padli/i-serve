@@ -8,10 +8,8 @@ import {
   vocabAttemptSchema,
   vocabSessionSchema,
 } from '../../src/contracts/dto';
-import {
-  MockAzureSpeechAdapter,
-  setSharedSpeechAssessmentAdapterForTest,
-} from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { setSharedSpeechAssessmentAdapterForTest } from '../../src/infrastructure/ai/runtime';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import { resetAssetStorageForTests } from '../../src/infrastructure/storage';

@@ -2,6 +2,8 @@
 
 > Date: 2026-12-15 | Branch: `learning-refinement` | Baseline/HEAD: `db6f6c5`
 > Status: **technical implementation complete; offline verification complete; live verification complete (2 of 2 budgeted requests); independent review complete (0 Critical/High/Medium blocking findings; Low findings remediated); academic approval PENDING; PR #55 unmerged; changes remain in the working tree, uncommitted.**
+>
+> Historical note (2026-12-16): this record describes the B01 delivery state on `learning-refinement` before the Developer A/B integration merge. B01 was subsequently committed and integrated into the shared AI runtime (`AI_TTS_MODE`, `ADR-087`); see [Developer A/B merge resolution](../developer-a-b-merge-resolution/post-execution.md). The earlier `TTS_PROVIDER` configuration documented below is superseded; historical verification evidence and the 2-request budget record are preserved unchanged.
 
 This record covers only B01 Gemini TTS provider delivery behind the existing `TtsGeneratorPort`. It does not claim academic approval, B06/B07 scoring completion, Developer A engine delivery, B10/B11 acceptance, release readiness, PR merge or deployment.
 

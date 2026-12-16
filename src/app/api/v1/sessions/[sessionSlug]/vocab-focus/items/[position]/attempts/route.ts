@@ -16,7 +16,7 @@ function parsePositiveInt(raw: string): number | null {
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
-/** Submit temporary spoken reading for immediate Vocab Focus assessment (`submitVocabAttempt`). */
+/** Submit temporary spoken reading for immediate Language Boost assessment (`submitVocabAttempt`). */
 export async function POST(
   request: Request,
   context: { params: Promise<{ sessionSlug: string; position: string }> },

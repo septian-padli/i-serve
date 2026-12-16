@@ -635,7 +635,7 @@ async function runBoundedActivityEvaluation(
         scenarioTitle: claimed.scenarioTitle,
         scenarioContext: claimed.scenarioContext,
         studentRole: 'student',
-        meaning: 'Five-question spoken AI Activity assessment',
+        meaning: 'Five-question spoken Catch the Point assessment',
         rules: [],
         objectiveOutcomes: null,
         timeline: syntheticTimeline,

@@ -27,6 +27,11 @@ const ENV_KEYS = [
   'ISERVE_REQUIRED_CAPABILITIES',
   'ASSET_STORAGE_DRIVER',
   'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_FORCE_PATH_STYLE',
   'ENABLE_QUEUE_DISPATCH',
   ...SMTP_KEYS,
 ] as const;
@@ -189,8 +194,15 @@ describe('capability report', () => {
   });
 
   test('probes S3 storage and reports it unavailable when unreachable', async () => {
+    // A complete synthetic configuration is required: an incomplete one is a
+    // configuration failure, not an unreachable bucket.
     process.env.ASSET_STORAGE_DRIVER = 's3';
     process.env.S3_ENDPOINT = 'http://127.0.0.1:1';
+    process.env.S3_REGION = 'garage';
+    process.env.S3_BUCKET = 'health-probe';
+    process.env.S3_ACCESS_KEY_ID = 'probe';
+    process.env.S3_SECRET_ACCESS_KEY = 'probe-secret';
+    process.env.S3_FORCE_PATH_STYLE = 'true';
     resetHealthCapabilityCacheForTests();
 
     const response = await callCapabilities(TOKEN);

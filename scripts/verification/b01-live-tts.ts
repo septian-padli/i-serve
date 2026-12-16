@@ -96,8 +96,11 @@ function requireOptIn(): void {
       'Refusing to call Gemini: set LIVE_TTS_VERIFICATION=1 to opt in',
     );
   }
-  if ((process.env.TTS_PROVIDER ?? '').trim() !== 'gemini') {
-    throw new Error('Set TTS_PROVIDER=gemini for live verification');
+  if ((process.env.AI_TTS_MODE ?? '').trim() !== 'real') {
+    throw new Error('Set AI_TTS_MODE=real for live verification');
+  }
+  if ((process.env.GEMINI_TTS_MODEL ?? '').trim() === '') {
+    throw new Error('GEMINI_TTS_MODEL is required for live verification');
   }
   if ((process.env.GEMINI_API_KEY ?? '').trim() === '') {
     throw new Error('GEMINI_API_KEY is required for live verification');

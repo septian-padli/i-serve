@@ -134,7 +134,7 @@ export async function selectVocabReferences(
       failure: {
         status: 409,
         code: 'READINESS_FAILED',
-        detail: 'Vocab Focus requires a positive item count',
+        detail: 'Language Boost requires a positive item count',
       },
     };
   }
@@ -150,7 +150,7 @@ export async function selectVocabReferences(
       failure: {
         status: 409,
         code: 'READINESS_FAILED',
-        detail: `Vocab Focus requires at least ${params.targetCount} distinct eligible references with reviewed audio (found ${available.length})`,
+        detail: `Language Boost requires at least ${params.targetCount} distinct eligible references with reviewed audio (found ${available.length})`,
       },
     };
   }
@@ -191,7 +191,7 @@ export async function selectVocabReferences(
         failure: {
           status: 409,
           code: 'READINESS_FAILED',
-          detail: `Vocab Focus requires at least ${params.targetCount} distinct eligible references with reviewed audio`,
+          detail: `Language Boost requires at least ${params.targetCount} distinct eligible references with reviewed audio`,
         },
       };
     }
@@ -207,7 +207,7 @@ export async function selectVocabReferences(
       failure: {
         status: 409,
         code: 'READINESS_FAILED',
-        detail: `Vocab Focus could not select ${params.targetCount} distinct references`,
+        detail: `Language Boost could not select ${params.targetCount} distinct references`,
       },
     };
   }

@@ -868,7 +868,7 @@ export async function putActivityConfig(
           failure: {
             status: 422,
             code: 'VALIDATION_FAILED',
-            detail: 'Vocab Focus minimumScore must be between 0 and 100',
+            detail: 'Language Boost minimumScore must be between 0 and 100',
             issues: [
               {
                 path: 'configuration.minimumScore',

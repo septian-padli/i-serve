@@ -1,7 +1,7 @@
 # Unit 2 — Menu Talk and Order Taking
 
 > Version: 1.0 | Baseline: 2026-12-11 | Source: `iSERVE_UNIT 2 TAKING ORDER.docx`
-> Pilot Status: Selected as initial pilot unit (`O-01`, `ADR-043`). Conversation and Vocab reference data supplied. The M04 Catch the Point question bank was received as a **separate client document** and is integrated into the development fixtures; academic validation and runtime integration remain `PENDING`.
+> Pilot Status: Selected as initial pilot unit (`O-01`, `ADR-043`). Conversation & Vocab reference data supplied; Catch the Point question bank supplied 2026-12-13, indexed in [catch-the-point-unit-2-taking-order.md](catch-the-point-unit-2-taking-order.md) with expected answers, and integrated into the development fixtures with B03 persistence and the B04 categorized runtime. Academic validation, scoring and written-vs-spoken modality remain `OPEN`/`PENDING`.
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Activity                | Source Readiness        | Authoring / Integration Notes                                                                                                                                                                                                                               |
 | ----------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **M03 AI Conversation** | **Ready for authoring** | Two complete scenarios (B1 & B2), shared menu, reference dialogues, adaptive guest prompts, 12-rule Virtual Guest system prompt, and structured Simulation Knowledge Base. Initiator: **Student (Waiter/Waitress)** in both reference dialogues (`CON-03`). |
-| **M04 AI Activity**     | **Received; validation pending** | The 40-item Catch the Point bank (20 per scenario, 5/5/5/5 categories) is supplied in a separate `CATCH THE POINT — Unit 2` document, not in this learning document. It is integrated into development fixtures with source keys, reference answers and points; academic approval, transcript-aware adaptation and category-aware selection (B04) remain pending (`FR-207`, `ADR-043` Option 2). |
-| **M05 Vocab Focus**     | **Partially ready**     | 20 English vocabulary items supplied. Indonesian glosses/meanings, example audio policy, and 2-word phrase rule (`O-06`, `O-12`) remain to be finalized.                                                                                                    |
+| **M03 Meet the Guest** | **Ready for authoring** | Two complete scenarios (B1 & B2), shared menu, reference dialogues, adaptive guest prompts, 12-rule Virtual Guest system prompt, and structured Simulation Knowledge Base. Initiator: **Student (Waiter/Waitress)** in both reference dialogues (`CON-03`). |
+| **M04 Catch the Point**     | **`SUPPLIED / VALIDATION OPEN`** | Catch the Point bank supplied 2026-12-13: 2 conversations × 20 items / 25 points (5 True/False, 5 short answer, 5 sentence completion, 5 case study), with answer keys; see [catch-the-point-unit-2-taking-order.md](catch-the-point-unit-2-taking-order.md). The 40-item bank is integrated into development fixtures with source keys, reference answers and points, and B03/B04 persist categories and implement categorized selection. Scoring basis, the 5-item session rule and written-vs-spoken modality remain `OPEN` (`ADR-043`, `ADR-071`, `ADR-082`–`ADR-086`). |
+| **M05 Language Boost**     | **Partially ready**     | 20 English vocabulary items supplied. Indonesian glosses/meanings, example audio policy, and 2-word phrase rule (`O-06`, `O-12`) remain to be finalized.                                                                                                    |
 
 ---
 
@@ -310,6 +310,6 @@ Ocean View Restaurant • Table 05 • Sarah Johnson
 
 ## 8. Content Gaps and M02 Authoring Notes
 
-- **M04 bank validation:** The received Catch the Point bank still needs academic approval, and the categorized runtime (B04) is not implemented, so the categorized bank stays a draft (`FR-207`, `ADR-043`).
+- **Catch the Point bank supplied:** 2 conversations × 20 items / 25 points with answer keys are indexed in [catch-the-point-unit-2-taking-order.md](catch-the-point-unit-2-taking-order.md). The bank does not settle scoring, the 5-item session rule or written-vs-spoken modality (`O-01`/`O-03`, `ADR-043`, `ADR-071`). The categorized runtime (B04) is technically implemented, but the bank still needs academic approval before publication.
 - **Expected final order ticket for Conversation 2:** Conversation 2 does not include a separate final-ticket table in the source DOCX (the final agreed order in the reference dialogue is: 1 specially prepared herb-seasoned chicken with steamed rice and vegetables, no extra sauce; 1 vegetarian Mushroom Pasta with lighter cream sauce, extra mushrooms, no parmesan, no meat/fish stock; 1 fresh orange juice without added sugar; 1 chilled mineral water; Pumpkin Soup cancelled; all food served together).
 - **Duration alignment:** Suggested durations (5–8 min and 8–10 min) must be reconciled with `CON-06` / `O-04` max-duration runtime defaults.

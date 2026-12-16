@@ -149,7 +149,7 @@ Unit/integration test runner (`TS-01`) remains an `OPEN` product-wide decision; 
 - Verify Azure evidence integration without assuming its OPEN processing timing/mode; test chosen timing after PoC. Recording, replay, text visibility and re-recording policy remain OPEN.
 - Test temporary evidence recovery and expiry; do not score partial submissions as complete. Five-dimension rubric is a proposal, not an approved expectation; use labeled fixture rubrics for software testing.
 
-### Vocab Focus (VOC-01–20)
+### Language Boost (VOC-01-20)
 
 - Verify immediate Azure-backed assessment for each submitted reference item and supported metric detail. Missing or unsupported metrics must be explicit; do not assume scripted mode or locale is finalized.
 - Use synthetic approved-shape fixtures to test threshold/progression, attempt selection, item count and aggregation boundaries; final values and formulas require researcher approval. Technical retry must not silently consume an academic retry.

@@ -210,7 +210,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   const activityStats: StatCardProps[] = [
     {
-      label: 'AI Conversation',
+      label: 'Meet the Guest',
       value: countForActivity('conversation'),
       tone: 'conversation',
       icon: (
@@ -218,13 +218,13 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       ),
     },
     {
-      label: 'AI Activity',
+      label: 'Catch the Point',
       value: countForActivity('activity'),
       tone: 'ai-activity',
       icon: <ActivityIcon className="size-4 text-[var(--activity-ai-ink)]" />,
     },
     {
-      label: 'Vocab Focus',
+      label: 'Language Boost',
       value: countForActivity('vocab_focus'),
       tone: 'vocab-focus',
       icon: <VocabIcon className="size-4 text-[var(--activity-vocab-ink)]" />,

@@ -17,7 +17,7 @@ function parsePositionParam(raw: string): number | null {
   return Number(raw);
 }
 
-/** Submit temporary spoken response for an AI Activity slot (`submitAnswer`). */
+/** Submit temporary spoken response for an Catch the Point slot (`submitAnswer`). */
 export async function POST(
   request: Request,
   context: { params: Promise<{ sessionSlug: string; position: string }> },

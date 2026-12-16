@@ -235,9 +235,9 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
     },
     tones: {
       fuchsia: 'Brand Fuchsia',
-      conversation: 'Lavender (Conversation)',
-      'ai-activity': 'Mint (AI Activity)',
-      'vocab-focus': 'Peach (Vocab Focus)',
+      conversation: 'Lavender (Meet the Guest)',
+      'ai-activity': 'Mint (Catch the Point)',
+      'vocab-focus': 'Peach (Language Boost)',
     },
     routes: {
       '/app/learning': 'Learning Catalog (/app/learning)',
@@ -369,9 +369,9 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
     },
     tones: {
       fuchsia: 'Fuchsia (Utama)',
-      conversation: 'Lavender (Conversation)',
-      'ai-activity': 'Mint (AI Activity)',
-      'vocab-focus': 'Peach (Vocab Focus)',
+      conversation: 'Lavender (Meet the Guest)',
+      'ai-activity': 'Mint (Catch the Point)',
+      'vocab-focus': 'Peach (Language Boost)',
     },
     routes: {
       '/app/learning': 'Katalog Pembelajaran (/app/learning)',

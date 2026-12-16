@@ -108,7 +108,7 @@ The diagram represents one environment; staging and production repeat isolated l
 | M02 Content & Scenarios | Unit/material/scenario management, activity configuration, readiness/publication and asset versions. |
 | M03 Conversation | Full-duplex Live orchestration, ordered evidence, end conditions and assessment scheduling. |
 | M04 Activity | Five distinct eligible questions, reviewed TTS assets, answer capture and whole-session assessment. |
-| M05 Vocab Focus | Reference items, immediate speech evidence, approved retries, deterministic scoring and final feedback. |
+| M05 Language Boost | Reference items, immediate speech evidence, approved retries, deterministic scoring and final feedback. |
 | M06 Results | Personal history/statistics, pilot-wide Lecturer monitoring, filters, versioned results and authorized CSV export. |
 
 **PROPOSED:** thin route/transport adapters call domain services; services enforce business rules and use repositories/provider adapters. Keep authorization, scoring, job handling and evidence cleanup reusable across entry points. Domain code must not depend on UI or a particular transport. Do not create generic abstractions without a concrete use case.

@@ -41,7 +41,7 @@ export function assertVocabScoringAllowed(input: {
       status: 409,
       code: 'ACADEMIC_POLICY_REQUIRED',
       detail:
-        'Real-participant Vocab Focus assessment requires an approved A09 scoring policy and real speech provider integration',
+        'Real-participant Language Boost assessment requires an approved A09 scoring policy and real speech provider integration',
     },
   };
 }

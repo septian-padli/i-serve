@@ -38,7 +38,7 @@ import {
   type VocabAttempt,
   type VocabSession,
 } from '../../contracts/dto';
-import { getSharedSpeechAssessmentAdapter } from '../../infrastructure/ai/speech/mock-azure-speech-adapter';
+import { getSharedSpeechAssessmentAdapter } from '../../infrastructure/ai/runtime';
 import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
 import { getAssetStorage } from '../../infrastructure/storage';
 import {
@@ -268,7 +268,7 @@ export async function loadVocabSessionDetail(
       failure: {
         status: 409,
         code: 'INVALID_TRANSITION',
-        detail: 'Session is not a Vocab Focus session',
+        detail: 'Session is not a Language Boost session',
       },
     };
   }
@@ -471,7 +471,7 @@ export async function createVocabSession(
       failure: {
         status: 422,
         code: 'VALIDATION_FAILED',
-        detail: 'Invalid Vocab Focus session creation request',
+        detail: 'Invalid Language Boost session creation request',
       },
     };
   }
@@ -648,7 +648,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'CONTENT_NOT_AVAILABLE',
-            detail: 'Vocab Focus is not published or enabled',
+            detail: 'Language Boost is not published or enabled',
           },
         };
       }
@@ -692,7 +692,7 @@ export async function createVocabSession(
           failure: {
             status: 409,
             code: 'READINESS_FAILED',
-            detail: 'Vocab Focus configuration is not sealed with AI bundle',
+            detail: 'Language Boost configuration is not sealed with AI bundle',
           },
         };
       }
@@ -773,8 +773,8 @@ export async function createVocabSession(
               ? 'READINESS_FAILED'
               : 'ACADEMIC_POLICY_REQUIRED',
             detail: policyCheck.synthetic
-              ? 'Vocab Focus itemCount must be configured before session start'
-              : 'Approved Vocab Focus item_count is required before non-synthetic session creation',
+              ? 'Language Boost itemCount must be configured before session start'
+              : 'Approved Language Boost item_count is required before non-synthetic session creation',
           },
         };
       }
@@ -789,7 +789,7 @@ export async function createVocabSession(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Approved Vocab Focus minimumScore and maxAcademicAttempts are required before non-synthetic session creation',
+              'Approved Language Boost minimumScore and maxAcademicAttempts are required before non-synthetic session creation',
           },
         };
       }
@@ -800,7 +800,7 @@ export async function createVocabSession(
             status: 409,
             code: 'READINESS_FAILED',
             detail:
-              'Vocab Focus requires reviewed reference audio to be enabled before session start',
+              'Language Boost requires reviewed reference audio to be enabled before session start',
           },
         };
       }
@@ -924,7 +924,7 @@ export async function authorizeReferenceAudioPlayback(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Reference audio playback is valid only for Vocab Focus',
+            detail: 'Reference audio playback is valid only for Language Boost',
           },
         };
       }
@@ -1266,7 +1266,7 @@ export async function submitVocabAttempt(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Vocab attempt submission is valid only for Vocab Focus',
+            detail: 'Vocab attempt submission is valid only for Language Boost',
           },
         };
       }
@@ -1419,7 +1419,7 @@ export async function submitVocabAttempt(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Vocab Focus requires configured minimumScore and maxAcademicAttempts before assessment',
+              'Language Boost requires configured minimumScore and maxAcademicAttempts before assessment',
           },
         };
       }
@@ -1945,7 +1945,7 @@ export async function finishVocabSession(
           failure: {
             status: 409,
             code: 'INVALID_TRANSITION',
-            detail: 'Session is not a Vocab Focus session',
+            detail: 'Session is not a Language Boost session',
           },
         };
       }
@@ -2028,7 +2028,7 @@ export async function finishVocabSession(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail:
-              'All Vocab Focus items must reach a resolved state before finishing',
+              'All Language Boost items must reach a resolved state before finishing',
           },
         };
       }

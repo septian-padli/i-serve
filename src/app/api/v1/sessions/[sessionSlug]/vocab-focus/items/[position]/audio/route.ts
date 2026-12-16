@@ -16,7 +16,7 @@ function parsePositiveInt(raw: string): number | null {
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
-/** Authorize scoped playback of reference audio for a Vocab Focus slot (`playReferenceAudio`). */
+/** Authorize scoped playback of reference audio for a Language Boost slot (`playReferenceAudio`). */
 export async function POST(
   request: Request,
   context: { params: Promise<{ sessionSlug: string; position: string }> },

@@ -222,19 +222,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       emptyValueLabel: copy.common.unavailableLabel,
     },
     {
-      label: 'AI Conversation',
+      label: 'Meet the Guest',
       value: activityCount('conversation'),
       emptyValueLabel: copy.common.unavailableLabel,
       tone: 'primary',
     },
     {
-      label: 'AI Activity',
+      label: 'Catch the Point',
       value: activityCount('activity'),
       emptyValueLabel: copy.common.unavailableLabel,
       tone: 'secondary',
     },
     {
-      label: 'Vocab Focus',
+      label: 'Language Boost',
       value: activityCount('vocab_focus'),
       emptyValueLabel: copy.common.unavailableLabel,
       tone: 'muted',

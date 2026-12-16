@@ -292,56 +292,61 @@ export async function processAssessVocabJob(
 
   const generateFeedback =
     deps.feedbackGenerator ?? defaultVocabFeedbackGenerator;
-  const startedAt = new Date();
   let feedbackText: string | null = null;
   let feedbackSucceeded = false;
 
-  try {
-    const generated = await generateFeedback({
-      sessionId: claimed.sessionId,
-      finalScore,
-      items: summaries,
-    });
-    const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-    const trimmed = generated.feedback.trim();
-    if (trimmed.length > 0) {
-      feedbackText = trimmed;
-      feedbackSucceeded = true;
-    }
+  // Real-participant sessions are withheld pending the approved A09 policy;
+  // they must not receive fabricated mock feedback or a provider provenance
+  // row until a real feedback integration exists.
+  if (claimed.synthetic) {
+    const startedAt = new Date();
+    try {
+      const generated = await generateFeedback({
+        sessionId: claimed.sessionId,
+        finalScore,
+        items: summaries,
+      });
+      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+      const trimmed = generated.feedback.trim();
+      if (trimmed.length > 0) {
+        feedbackText = trimmed;
+        feedbackSucceeded = true;
+      }
 
-    await deps.db
-      .insert(aiUsageRecords)
-      .values({
-        sessionId: claimed.sessionId,
-        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-        operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-        capability: 'vocab_feedback',
-        provider: 'google',
-        actualModel: generated.actualModel,
-        providerRequestId: generated.providerRequestId,
-        status: feedbackSucceeded ? 'succeeded' : 'failed',
-        startedAt,
-        endedAt,
-        usageMetrics: generated.usageMetrics,
-        failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
-      })
-      .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-  } catch {
-    const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-    await deps.db
-      .insert(aiUsageRecords)
-      .values({
-        sessionId: claimed.sessionId,
-        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-        operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-        capability: 'vocab_feedback',
-        provider: 'google',
-        status: 'failed',
-        startedAt,
-        endedAt,
-        failureCode: 'FEEDBACK_PROVIDER_ERROR',
-      })
-      .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      await deps.db
+        .insert(aiUsageRecords)
+        .values({
+          sessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+          capability: 'vocab_feedback',
+          provider: 'google',
+          actualModel: generated.actualModel,
+          providerRequestId: generated.providerRequestId,
+          status: feedbackSucceeded ? 'succeeded' : 'failed',
+          startedAt,
+          endedAt,
+          usageMetrics: generated.usageMetrics,
+          failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
+        })
+        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+    } catch {
+      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+      await deps.db
+        .insert(aiUsageRecords)
+        .values({
+          sessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+          capability: 'vocab_feedback',
+          provider: 'google',
+          status: 'failed',
+          startedAt,
+          endedAt,
+          failureCode: 'FEEDBACK_PROVIDER_ERROR',
+        })
+        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+    }
   }
 
   const now = new Date();
@@ -371,8 +376,12 @@ export async function processAssessVocabJob(
         finalScore,
         weightedMean: null,
         cefrLevel: null,
-        feedbackStatus: feedbackSucceeded ? 'completed' : 'failed',
-        feedback: feedbackSucceeded ? feedbackText : null,
+        feedbackStatus: claimed.synthetic
+          ? feedbackSucceeded
+            ? 'completed'
+            : 'failed'
+          : 'not_applicable',
+        feedback: claimed.synthetic && feedbackSucceeded ? feedbackText : null,
         feedbackLanguage: 'en',
         scoreDetails: {
           kind: 'vocab_focus',
@@ -402,7 +411,7 @@ export async function processAssessVocabJob(
         status: finalScore !== null ? 'completed' : 'withheld',
         finalScore,
       },
-      'Vocab Focus assessment committed',
+      'Language Boost assessment committed',
     );
   }
 

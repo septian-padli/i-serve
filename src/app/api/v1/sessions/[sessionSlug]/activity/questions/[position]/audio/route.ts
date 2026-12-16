@@ -15,7 +15,7 @@ function parsePositionParam(raw: string): number | null {
   return Number(raw);
 }
 
-/** Authorize scoped playback for an AI Activity question slot (`playQuestionAudio`). */
+/** Authorize scoped playback for an Catch the Point question slot (`playQuestionAudio`). */
 export async function POST(
   request: Request,
   context: { params: Promise<{ sessionSlug: string; position: string }> },

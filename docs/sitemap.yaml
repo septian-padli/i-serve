@@ -109,21 +109,21 @@ student:
     - id: student_conversation
       path: /app/learning/[unitSlug]/[scenarioSlug]/conversation
       parent: student_unit_detail
-      title: AI Conversation
+      title: Meet the Guest
       layout: focused
       purpose: Practice a scenario through interactive conversation with a Virtual Guest.
       sections: [scenario_context, voice_interface, session_controls]
     - id: student_activity
       path: /app/learning/[unitSlug]/[scenarioSlug]/activity
       parent: student_unit_detail
-      title: AI Activity
+      title: Catch the Point
       layout: focused
       purpose: Answer five selected questions orally and complete the practice session.
       sections: [question_progress, question_audio, voice_response, session_controls]
     - id: student_vocab_focus
       path: /app/learning/[unitSlug]/[scenarioSlug]/vocab-focus
       parent: student_unit_detail
-      title: Vocab Focus
+      title: Language Boost
       layout: focused
       purpose: Practice pronunciation against configured reference texts.
       sections: [item_progress, reference_text, voice_response, pronunciation_feedback, session_controls]
@@ -198,7 +198,7 @@ lecturer:
       path: /admin/learning/[unitSlug]/scenarios/[scenarioSlug]
       parent: lecturer_unit_detail
       title: Scenario Management
-      purpose: Manage scenario content and all three optional AI activity configurations in one page.
+      purpose: Manage scenario content and all three optional activity configurations in one page.
       sections: [scenario_information, context, objectives, conversation_configuration, activity_question_bank, vocab_focus_configuration, activity_availability, publication, scenario_statistics, activity_statistics]
     - id: lecturer_user_detail
       path: /admin/users/[userSlug]

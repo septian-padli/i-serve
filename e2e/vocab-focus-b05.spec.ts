@@ -74,7 +74,7 @@ async function latestVocabSession(page: Page): Promise<{
   };
 }
 
-test.describe.serial('B05 Vocab Focus browser verification', () => {
+test.describe.serial('B05 Language Boost browser verification', () => {
   test('lecturer configures and publishes reviewed reference audio, then student completes retries and recovery', async ({
     page,
   }) => {
@@ -83,7 +83,7 @@ test.describe.serial('B05 Vocab Focus browser verification', () => {
 
     await signInAsLecturer(page);
     await page.goto(LECTURER_PATH);
-    await page.getByRole('tab', { name: /Vocab Focus/ }).click();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
 
     await page.locator('#vocab-settings-item-count').fill('3');
     await page.locator('#vocab-settings-minimum-score').fill('80');
@@ -93,7 +93,7 @@ test.describe.serial('B05 Vocab Focus browser verification', () => {
     await page.getByRole('option', { name: 'Required and reviewed' }).click();
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(
-      page.getByText('Vocab Focus settings saved.', { exact: true }),
+      page.getByText('Language Boost settings saved.', { exact: true }),
     ).toBeVisible();
     await expect(page.locator('#vocab-settings-item-count')).toHaveValue('3');
 
@@ -124,7 +124,7 @@ test.describe.serial('B05 Vocab Focus browser verification', () => {
     await expect(publish).toBeHidden();
 
     await page.getByRole('tab', { name: 'Overview and availability' }).click();
-    const availability = page.getByRole('switch', { name: 'Vocab Focus' });
+    const availability = page.getByRole('switch', { name: 'Language Boost' });
     await expect(availability).toBeEnabled();
     if (!(await availability.isChecked())) {
       await availability.click();
@@ -137,7 +137,7 @@ test.describe.serial('B05 Vocab Focus browser verification', () => {
     await registerStudent(page, 'QA Vocab Student', studentEmail);
     await page.goto(ACTIVITY_PATH);
 
-    const start = page.getByRole('button', { name: 'Start Vocab Focus' });
+    const start = page.getByRole('button', { name: 'Start Language Boost' });
     await expect(start).toBeEnabled();
     await start.click();
     await expect(
@@ -213,7 +213,7 @@ test.describe.serial('B05 Vocab Focus browser verification', () => {
       }
     }
 
-    await page.getByRole('button', { name: 'Finish Vocab Focus' }).click();
+    await page.getByRole('button', { name: 'Finish Language Boost' }).click();
     await expect(
       page.getByRole('button', { name: 'Start another attempt' }),
     ).toBeVisible({ timeout: 20_000 });

@@ -15,14 +15,14 @@
 | `src/features/student/activity-question-panel.tsx` | True/False and spoken controls, recording/pending/error states, accepted-value display and policy-consistent re-answer controls. |
 | `src/features/lecturer/activity-settings.ts` | Pure form mapping/validation: nullable controls, duration seconds to integer milliseconds conversion, dirty detection. |
 | `src/features/lecturer/scenario-activity-tab.tsx` | Editable Activity Settings card plus Save Settings through the versioned configuration API; guards against conflicting Question Bank mutations; ETag/stale-version handling. |
-| `src/features/learning-content/activity-config-service.ts` | Existing configuration-update fork inherits `question_bank_mode` (`ADR-071`); no change needed for this remediation. |
+| `src/features/learning-content/activity-config-service.ts` | Existing configuration-update fork inherits `question_bank_mode` (`ADR-085`); no change needed for this remediation. |
 | `src/worker/handlers/assess-activity.ts` | Boolean-bearing sessions commit `withheld` (`mixed_modality_pending_b06`) before any speech assessment. |
 | `src/app/api/v1/sessions/[sessionSlug]/activity/questions/[position]/answers/route.ts` | JSON Boolean vs multipart PCM WAV handling; ignores client-reported duration for enforcement. |
 | `tests/activity/b04-catch-the-point.test.ts` | Route-level acceptance, atomic selection rollback, WAV validation/forged duration, idempotency replay/conflict/concurrency, stale ETag, history recovery, pinned settings, readiness and assessment handoff tests. |
 | `src/features/activity/audio-validation.test.ts` | Strict PCM WAV parser edge cases. |
 | `src/features/lecturer/activity-settings.test.ts` | Lecturer settings mapping, validation, null semantics and dirty-state tests. |
 | `e2e/catch-the-point.spec.ts` | Chromium browser journey: Lecturer settings/TTS/approval/publication, Student prerequisite, playback/replay limit, Boolean False + offline retry, fake-media recording/preview/Record Again, resume with and without browser cache, completion and second-attempt non-repetition. |
-| `docs/DECISIONS.md` | `ADR-072` records the B04 remediation decisions. |
+| `docs/DECISIONS.md` | `ADR-086` records the B04 remediation decisions. |
 
 ## 2. Behaviour delivered
 
@@ -48,7 +48,7 @@
 | R04 | End-to-end idempotency and retry recovery | PASS | Stable keys + lookup reconciliation in `activity-practice.tsx`; backend replay/conflict/stale-ETag/concurrency tests; browser offline retry + False preservation. |
 | R05 | Browser recording, playback, interaction verification | PASS | Chromium E2E with fake media device; playback/replay exhaustion, mic denial simulation, recording/stop/preview/Record Again, upload, resume. Physical microphone hardware not verified. |
 | R06 | Reliable session recovery and resume | PASS | Backend-history discovery + cache fallback in `activity-practice.tsx`; history ownership/filter tests; browser refresh and cache-cleared recovery. |
-| R07 | Regression verification, review and documentation | PASS | Combined 648 tests pass, contracts/typecheck/lint/format/build pass, E2E passes, `ADR-072` and this record updated. Native independent review delegation unavailable (provider 503/per-call override conflicts); findings limited to main-agent self-review. |
+| R07 | Regression verification, review and documentation | PASS | Combined 648 tests pass, contracts/typecheck/lint/format/build pass, E2E passes, `ADR-086` and this record updated. Native independent review delegation unavailable (provider 503/per-call override conflicts); findings limited to main-agent self-review. |
 
 ## 4. Verification
 

@@ -310,17 +310,17 @@ export function ResultMonitoring({
         tone: 'primary',
       },
       {
-        label: copy.results.allTimeScoredLabel('AI Conversation'),
+        label: copy.results.allTimeScoredLabel('Meet the Guest'),
         value: conv ? Number(conv.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
       },
       {
-        label: copy.results.allTimeScoredLabel('AI Activity'),
+        label: copy.results.allTimeScoredLabel('Catch the Point'),
         value: act ? Number(act.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
       },
       {
-        label: copy.results.allTimeScoredLabel('Vocab Focus'),
+        label: copy.results.allTimeScoredLabel('Language Boost'),
         value: voc ? Number(voc.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
       },
@@ -628,9 +628,9 @@ export function ResultMonitoring({
             value: activityFilter,
             options: [
               { value: 'all', label: copy.results.allOption },
-              { value: 'conversation', label: 'AI Conversation' },
-              { value: 'activity', label: 'AI Activity' },
-              { value: 'vocab_focus', label: 'Vocab Focus' },
+              { value: 'conversation', label: 'Meet the Guest' },
+              { value: 'activity', label: 'Catch the Point' },
+              { value: 'vocab_focus', label: 'Language Boost' },
             ],
             onChange: (value) => {
               setActivityFilter(value as 'all' | ActivityType);
