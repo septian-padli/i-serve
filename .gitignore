@@ -13,3 +13,4 @@ docs/gemini/
 github-secrets-*.txt
 *.pdf
 *.docx
+.playwright-cli/
