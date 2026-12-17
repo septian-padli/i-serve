@@ -186,6 +186,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Production: no destructive tests, broad load or routine mock-data seeding. Run only explicitly authorized non-destructive smoke checks with designated accounts; respect research privacy and operational limits.
 - Use synthetic audio fixtures with documented format/source. Never store real Student audio, transcripts, credentials or authenticated browser state in Git, screenshots, traces, reports or test artifacts. Secure and expire necessary controlled artifacts.
 - Use controlled clocks/random sources for deterministic unit cases, unique test data for parallel integration/E2E, and explicit setup/cleanup. Verify rollback and isolation without targeting shared production resources.
+- The full local dataset seeder requires the exact local Compose PostgreSQL/Garage services, mock AI modes and the supplied PCM WAV. Unit fixture tests may run without Docker. Clean-seed, repeated-seed, repair, storage restart/playback and browser smoke checks must use a disposable development database and isolated Garage bucket, never the developer's shared database. The full reset currently refuses before dropping schemas because Catch the Point completion conflicts with the no-fabricated-voice-evidence rule; see [full local seed post-execution](chore/full-local-database-seeder/post-execution.md).
 
 ## 8. Browser E2E and Manual Regression
 

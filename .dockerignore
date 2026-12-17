@@ -16,3 +16,7 @@ deploy
 *.md
 *.tsbuildinfo
 .DS_Store
+# Local-only placeholder audio is seeded from the host into Garage, never served by a release image.
+public/assets/audio/tts/questions/dummy-audio.wav
+# Downloaded staging TTS WAVs belong to staging storage, never the release build context.
+public/assets/audio/tts/questions/*/*/*.wav

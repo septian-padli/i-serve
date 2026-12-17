@@ -90,12 +90,13 @@ async function seedScenario(
   unitId: string,
   spec: SeedScenario,
   report: SeedReport,
+  createdAt: Date,
 ): Promise<void> {
-  const sealedAt = new Date();
+  const sealedAt = createdAt;
 
   const [scenario] = await tx
     .insert(scenarios)
-    .values({ unitId, slug: spec.slug })
+    .values({ unitId, slug: spec.slug, createdAt, updatedAt: createdAt })
     .returning({ id: scenarios.id });
 
   const [scenarioVersion] = await tx
@@ -103,6 +104,7 @@ async function seedScenario(
     .values({
       scenarioId: scenario.id,
       versionNo: 1,
+      createdAt,
       sealedAt,
       title: spec.title,
       summary: spec.summary,
@@ -143,6 +145,7 @@ async function seedScenario(
       async (txn, configurationVersionId) => {
         await seedConversation(txn, configurationVersionId, spec.conversation!);
       },
+      { createdAt },
     );
   }
 
@@ -185,6 +188,7 @@ async function seedScenario(
         // DATABASE.md §03 blocks Vocab Focus publication while approved
         // item-count/threshold policies are missing; those values are OPEN.
         publish: false,
+        createdAt,
       },
     );
   }
@@ -232,6 +236,7 @@ async function seedScenario(
         // Mock TTS bytes do not survive the seeding process, so the question bank
         // is seeded as an honest draft a Lecturer can finish in the UI.
         publish: false,
+        createdAt,
       },
     );
   }
@@ -246,13 +251,14 @@ async function seedActivity(
     tx: SeedTx,
   ) => Promise<{ aiConfigurationVersionId: string }>,
   seedSubtype: (tx: SeedTx, configurationVersionId: string) => Promise<void>,
-  options: { publish?: boolean } = {},
+  options: { publish?: boolean; createdAt?: Date } = {},
 ): Promise<void> {
   const publish = options.publish ?? true;
+  const createdAt = options.createdAt ?? new Date();
 
   const [configuration] = await tx
     .insert(activityConfigurations)
-    .values({ scenarioId, activityType })
+    .values({ scenarioId, activityType, createdAt, updatedAt: createdAt })
     .returning({ id: activityConfigurations.id });
 
   const { aiConfigurationVersionId } = await resolveAiConfig(tx);
@@ -262,6 +268,7 @@ async function seedActivity(
     .values({
       configurationId: configuration.id,
       versionNo: 1,
+      createdAt,
       activityType,
       aiConfigurationVersionId,
       trainingParameters: {},
@@ -279,7 +286,7 @@ async function seedActivity(
 
   await tx
     .update(activityConfigurationVersions)
-    .set({ sealedAt: new Date() })
+    .set({ sealedAt: createdAt })
     .where(eq(activityConfigurationVersions.id, version.id));
 
   await tx
@@ -294,12 +301,13 @@ async function seedUnit(
   tx: SeedTx,
   spec: SeedUnit,
   report: SeedReport,
+  createdAt: Date,
 ): Promise<void> {
-  const sealedAt = new Date();
+  const sealedAt = createdAt;
 
   const [unit] = await tx
     .insert(learningUnits)
-    .values({ slug: spec.slug })
+    .values({ slug: spec.slug, createdAt, updatedAt: createdAt })
     .returning({ id: learningUnits.id });
 
   const [unitVersion] = await tx
@@ -307,6 +315,7 @@ async function seedUnit(
     .values({
       unitId: unit.id,
       versionNo: 1,
+      createdAt,
       sealedAt,
       // The `[SYNTHETIC]` marker is required by the development session gate
       // (`assertConversationCreationAllowed`) until O-03/O-07 are approved.
@@ -323,7 +332,7 @@ async function seedUnit(
     .where(eq(learningUnits.id, unit.id));
 
   for (const scenario of spec.scenarios) {
-    await seedScenario(tx, unit.id, scenario, report);
+    await seedScenario(tx, unit.id, scenario, report, createdAt);
   }
 }
 
@@ -343,7 +352,9 @@ async function seedUnit(
  */
 export async function seedDevelopmentContent(
   db: DatabaseClient['db'],
+  options: { createdAt?: Date } = {},
 ): Promise<SeedReport> {
+  const createdAt = options.createdAt ?? new Date();
   return db.transaction(async (tx) => {
     const report: SeedReport = {
       seededUnits: [],
@@ -365,7 +376,7 @@ export async function seedDevelopmentContent(
         continue;
       }
 
-      await seedUnit(tx, spec, report);
+      await seedUnit(tx, spec, report, createdAt);
       report.seededUnits.push(spec.slug);
     }
 

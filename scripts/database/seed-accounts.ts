@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { bootstrapFirstLecturer } from '../../src/features/identity/lecturer-bootstrap';
 import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
+import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { users } from '../../src/infrastructure/database/schema';
-import {
-  assertStagingTarget,
-  isLoopbackTarget,
-  parseDatabaseTarget,
-} from './guard';
+import { assertStagingTarget } from './guard';
+import { seedFullLocalAccounts } from './seed-local-accounts';
+import { assertFullLocalSeedEnvironment } from './seed-full-guard';
+import { assertLocalComposeTargets } from './local-compose-guard';
 
 const LOCAL_ACCOUNTS = [
   { email: 'dosen@example.com', name: 'Dewi Lestari', role: 'lecturer' },
@@ -61,17 +61,20 @@ async function seedAccounts(): Promise<SeededAccount[]> {
 }
 
 export async function seedLocalAccounts(): Promise<SeededAccount[]> {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (
-    process.env.NODE_ENV === 'production' ||
-    !databaseUrl ||
-    !isLoopbackTarget(parseDatabaseTarget(databaseUrl, 'DATABASE_URL'))
-  ) {
-    throw new Error(
-      'Default accounts require a local, non-production database',
-    );
+  assertFullLocalSeedEnvironment(process.env, { requireStorage: false });
+  assertLocalComposeTargets({ requireStorage: false });
+  const client = createDatabaseClient(process.env.DATABASE_URL!);
+  try {
+    const report = await seedFullLocalAccounts(client.db);
+    if (report.conflicts.length) {
+      throw new Error(
+        `Existing fixture identities conflict and were preserved: ${report.conflicts.join(', ')}`,
+      );
+    }
+    return report.results;
+  } finally {
+    await client.close();
   }
-  return seedAccounts();
 }
 
 /**

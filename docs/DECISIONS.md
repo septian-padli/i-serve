@@ -1065,6 +1065,16 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging Garage`, [s3-asset-storage.ts](../src/infrastructure/storage/s3-asset-storage.ts), [mock-content route](../src/app/api/v1/assets/[assetId]/mock-content/route.ts), [storage-driver.test.ts](../tests/learning-content/storage-driver.test.ts).
 - **Supersedes / superseded by:** Refines `ADR-044`/`ADR-046` staging delivery; does not change private-bucket or presigned-URL policy for production.
 
+### ADR-090 — Local Full Dataset and Synthetic Evidence Boundaries (`INTERNAL`)
+
+- **Date / owner:** 2026-12-16; development team, implementation of the project-owner-approved local dataset specification.
+- **Context:** Manual QA needs a complete local database, persistent placeholder audio and historical relationships. Production academic policies remain open, and staging uses a separate seed path.
+- **Decision:** Keep full seeding behind local-only Make/Bun entrypoints and guards for this checkout's Compose database/Garage, with all AI modes set to mock. Use the supplied WAV bytes as explicitly dummy audio, one distinct asset per source reference. Keep the legacy content seeder and staging account seeder behavior separate. Generate only synthetic history and scores supported by current services; withhold Catch the Point and Language Boost final scores when their evidence/policy gates cannot be satisfied without fabricated Student voice evidence. The full reset/preflight refuses before schema drop while Catch the Point completion fixtures conflict with the five-accepted-audio-answer lifecycle gate. Never purge Garage or volumes during local database reset.
+- **Rationale / alternatives:** Reusing the existing mock asset storage would not persist across restarts. Generating or claiming per-text TTS would misrepresent the supplied shared bytes. Fabricating voice references or adding a new score formula would cross privacy/academic boundaries. Reusing staging defaults would leak local policy into a shared environment.
+- **Consequences:** Local full seed requires Docker Compose, the source WAV and local Garage. Synthetic scores and parameters are QA-only. Database-backed complete seed, idempotency and application smoke verification require a disposable target and resolution of the lifecycle conflict; no owner database is reset as part of implementation.
+- **References:** [dataset specification](chore/full-local-database-seeder/dataset-specification.md), [table coverage](chore/full-local-database-seeder/table-coverage.md), [post-execution record](chore/full-local-database-seeder/post-execution.md), [local seed guard](../scripts/database/seed-full-guard.ts).
+- **Supersedes / superseded by:** No existing staging, production, provider, academic approval or scoring decision is superseded.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

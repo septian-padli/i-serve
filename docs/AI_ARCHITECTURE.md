@@ -5,23 +5,23 @@
 
 ## 1. Purpose, Authority and Scope
 
-Define the logical AI architecture for the three independent speaking-practice activities supporting *Beyond the Menu*. This document governs provider responsibilities, evidence flows and assessment processing, not UI component details, physical database schemas, HTTP contracts or new academic rules.
+Define the logical AI architecture for the three independent speaking-practice activities supporting _Beyond the Menu_. This document governs provider responsibilities, evidence flows and assessment processing, not UI component details, physical database schemas, HTTP contracts or new academic rules.
 
 - [Project Context](../PROJECT_CONTEXT.md): scope, authority, privacy and delivery constraints; [Requirements](REQUIREMENTS.md): FR-201–209, FR-301–307, FR-401–405, FR-501–506, FR-601–609, BR-001–006 and NFR-003–007.
 - [Design](DESIGN.md) and [Sitemap](sitemap.yaml): focused practice screens, activity-specific results and existing navigation; [Decisions](DECISIONS.md): rationale and decision history.
-- Academic reference: *iSERVE | CEFR-informed Speaking Assessment Rubric* (`iSERVE_CEFR_Rubric_with_Scoring_Example.docx`), Unit 2 (*Taking Order*) and Unit 5 (*Handling Complaint*) packages, and the 2026-12-08 researcher confirmation (`ADR-043`), distilled in [docs/academic/](academic/README.md). Locally proposed CEFR weights and cut scores still require validation; [ai-metrics-research.md](academic/ai-metrics-research.md) is retained as a non-authoritative engineering research reference only. Keep private academic originals outside the repository.
+- Academic reference: _iSERVE | CEFR-informed Speaking Assessment Rubric_ (`iSERVE_CEFR_Rubric_with_Scoring_Example.docx`), Unit 2 (_Taking Order_) and Unit 5 (_Handling Complaint_) packages, and the 2026-12-08 researcher confirmation (`ADR-043`), distilled in [docs/academic/](academic/README.md). Locally proposed CEFR weights and cut scores still require validation; [ai-metrics-research.md](academic/ai-metrics-research.md) is retained as a non-authoritative engineering research reference only. Keep private academic originals outside the repository.
 - `INTERNAL` means confirmed by the project lead, subject to applicable joint/team and academic approval. `PROPOSED` means not accepted yet; `OPEN` means undecided; `BLOCKED` means dependent work cannot be finalized. Requirements retain authority over scope. Use synthetic fixtures until real participant processing is authorized.
 - Support published content in the existing Unit → Scenario → optional activity hierarchy. No new student-facing AI features, complex rubric builder, general chatbot, permanent student recording archive or combined academic score are introduced.
 
 ## 2. Shared Logical Architecture
 
-| Capability | Selected service (`INTERNAL`) | Responsibility / boundary |
-|---|---|---|
-| Interactive voice | Google Gemini Live | Full-duplex Virtual Guest for Conversation only; not the final evaluator. |
-| Contextual assessment | Google Gemini LLM | Conversation/Activity rubric judgments and feedback; Vocab final feedback only. |
-| Speech generation | Google Gemini TTS | Pre-generated Activity question audio; Vocab examples only if academically approved. |
-| Speech evidence | Microsoft Azure Speech Pronunciation Assessment | Acoustic pronunciation/fluency evidence for all three activities; exact mode and locale are OPEN. |
-| Scoring and persistence | i-serve backend | Validate evidence, enforce approved rules, compute scores and persist authoritative outcomes. |
+| Capability              | Selected service (`INTERNAL`)                   | Responsibility / boundary                                                                         |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Interactive voice       | Google Gemini Live                              | Full-duplex Virtual Guest for Conversation only; not the final evaluator.                         |
+| Contextual assessment   | Google Gemini LLM                               | Conversation/Activity rubric judgments and feedback; Vocab final feedback only.                   |
+| Speech generation       | Google Gemini TTS                               | Pre-generated Activity question audio; Vocab examples only if academically approved.              |
+| Speech evidence         | Microsoft Azure Speech Pronunciation Assessment | Acoustic pronunciation/fluency evidence for all three activities; exact mode and locale are OPEN. |
+| Scoring and persistence | i-serve backend                                 | Validate evidence, enforce approved rules, compute scores and persist authoritative outcomes.     |
 
 There are two selected vendors and four service capabilities. Exact API platform (Gemini Developer API or Vertex AI), model IDs, region, SDKs and account/billing configuration are OPEN. ElevenLabs UI is a visual component choice only, not an additional AI provider. The diagram below is a logical design; [Architecture](ARCHITECTURE.md) selects a modular monolith with a dedicated `ws` gateway (SYS-01/11), `pg-boss` on PostgreSQL (SYS-09), Zod (SYS-08), Cloudflare R2 for persistent storage (SYS-13) and single-VPS Docker Compose deployment (SYS-19/23), while physical container layout, queue schema, worker concurrency and temporary Student audio storage remain `PROPOSED` or `OPEN`.
 
@@ -51,23 +51,23 @@ Conversation and Activity use LLM rubric judgments as inputs to scoring. Vocab s
 
 ### 3.1 Decision Register
 
-| ID | Status | Decision |
-|---|---|---|
-| CON-01 | INTERNAL | Full-duplex natural voice interaction. |
-| CON-02 | INTERNAL | Allow Student interruption (barge-in) of Virtual Guest speech. |
-| CON-03 | INTERNAL | Initiator (Student or AI) is configurable per scenario. |
-| CON-04 | INTERNAL | Backend WebSocket proxy for Live connections; do not expose permanent provider credentials. |
-| CON-05 | OPEN | Transcript visibility: researcher confirmation required. Internal temporary transcription does not imply display or retention permission. |
+| ID     | Status          | Decision                                                                                                                                              |
+| ------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CON-01 | INTERNAL        | Full-duplex natural voice interaction.                                                                                                                |
+| CON-02 | INTERNAL        | Allow Student interruption (barge-in) of Virtual Guest speech.                                                                                        |
+| CON-03 | INTERNAL        | Initiator (Student or AI) is configurable per scenario.                                                                                               |
+| CON-04 | INTERNAL        | Backend WebSocket proxy for Live connections; do not expose permanent provider credentials.                                                           |
+| CON-05 | OPEN            | Transcript visibility: researcher confirmation required. Internal temporary transcription does not imply display or retention permission.             |
 | CON-06 | INTERNAL + OPEN | Finish, objective completion, configurable inactivity and maximum-duration limits; exact values and incomplete-session assessment policy remain OPEN. |
-| CON-07 | INTERNAL | Versioned system prompt with dynamic database-backed scenario data. |
-| CON-08 | INTERNAL | Azure speech assessment runs after the Conversation session ends. |
-| CON-09 | OPEN | Azure assessment mode; compare candidates with Activity during PoC. |
-| CON-10 | INTERNAL | LLM receives transcript, Azure metrics, scenario and rubric; original Student audio only if necessary and permitted. |
-| CON-11 | INTERNAL | Gemini produces six rubric ratings; backend computes the weighted score and estimate under the approved rubric. |
-| CON-12 | INTERNAL | Asynchronous post-session assessment using pg-boss backed by PostgreSQL (ARCHITECTURE.md SYS-09). |
-| CON-13 | INTERNAL | If evidence is insufficient (NE), withhold overall score and CEFR estimate; retain valid status/feedback subject to policy. |
-| CON-14 | INTERNAL | Attempt session resumption; otherwise record interrupted/failed outcome without false completion. |
-| CON-15 | INTERNAL + OPEN | Configurable models; pin approved configuration for each evaluation period after PoC. Exact models remain OPEN. |
+| CON-07 | INTERNAL        | Versioned system prompt with dynamic database-backed scenario data.                                                                                   |
+| CON-08 | INTERNAL        | Azure speech assessment runs after the Conversation session ends.                                                                                     |
+| CON-09 | OPEN            | Azure assessment mode; compare candidates with Activity during PoC.                                                                                   |
+| CON-10 | INTERNAL        | LLM receives transcript, Azure metrics, scenario and rubric; original Student audio only if necessary and permitted.                                  |
+| CON-11 | INTERNAL        | Gemini produces six rubric ratings; backend computes the weighted score and estimate under the approved rubric.                                       |
+| CON-12 | INTERNAL        | Asynchronous post-session assessment using pg-boss backed by PostgreSQL (ARCHITECTURE.md SYS-09).                                                     |
+| CON-13 | INTERNAL        | If evidence is insufficient (NE), withhold overall score and CEFR estimate; retain valid status/feedback subject to policy.                           |
+| CON-14 | INTERNAL        | Attempt session resumption; otherwise record interrupted/failed outcome without false completion.                                                     |
+| CON-15 | INTERNAL + OPEN | Configurable models; pin approved configuration for each evaluation period after PoC. Exact models remain OPEN.                                       |
 
 ### 3.2 Pipeline and Evidence
 
@@ -92,14 +92,14 @@ flowchart TD
 
 ### 3.3 Rubric-to-Evidence Mapping (`PROPOSED`)
 
-| Dimension (supplied rubric) | Weight | Recommended evidence and responsibility |
-|---|---:|---|
-| Overall Oral Production and Coherence | 15% | Gemini LLM: relevance, organization and development across Student turns. |
-| Fluency and Spontaneity | 20% | Gemini LLM: continuity, recovery and spontaneity; Azure and turn timing support acoustic fluency. |
-| Pronunciation and Intelligibility | 15% | Azure acoustic metrics and usable audio; Gemini interprets the approved intelligibility descriptor. |
-| Grammatical Range and Accuracy | 15% | Gemini LLM: Student utterances and communicative effects of errors; account for transcription uncertainty. |
-| Vocabulary Range and Appropriateness | 15% | Gemini LLM: lexical range, precision and register within the scenario. |
-| Interactional and Pragmatic Competence | 20% | Gemini LLM: full attributed dialogue, responses, clarification, repair, politeness and goal achievement. |
+| Dimension (supplied rubric)            | Weight | Recommended evidence and responsibility                                                                    |
+| -------------------------------------- | -----: | ---------------------------------------------------------------------------------------------------------- |
+| Overall Oral Production and Coherence  |    15% | Gemini LLM: relevance, organization and development across Student turns.                                  |
+| Fluency and Spontaneity                |    20% | Gemini LLM: continuity, recovery and spontaneity; Azure and turn timing support acoustic fluency.          |
+| Pronunciation and Intelligibility      |    15% | Azure acoustic metrics and usable audio; Gemini interprets the approved intelligibility descriptor.        |
+| Grammatical Range and Accuracy         |    15% | Gemini LLM: Student utterances and communicative effects of errors; account for transcription uncertainty. |
+| Vocabulary Range and Appropriateness   |    15% | Gemini LLM: lexical range, precision and register within the scenario.                                     |
+| Interactional and Pragmatic Competence |    20% | Gemini LLM: full attributed dialogue, responses, clarification, repair, politeness and goal achievement.   |
 
 All six dimensions are applicable in principle, not guaranteed to be observable in every session. Do not map an Azure 0–100 score linearly to a CEFR rating, infer spontaneity solely from acoustic fluency, or penalize a non-native accent merely for being identifiable. Calibrate evidence-to-descriptor interpretation with the researcher; final academic validity is BLOCKED pending approval and representative human-rated samples.
 
@@ -107,24 +107,24 @@ All six dimensions are applicable in principle, not guaranteed to be observable 
 
 ### 4.1 Decision Register
 
-| ID | Status | Decision |
-|---|---|---|
-| ACT-01 | INTERNAL | Gemini TTS for question audio; no Gemini Live interaction. |
-| ACT-02 | INTERNAL | Pre-generate, store and reuse question audio. |
-| ACT-03 | INTERNAL | Lecturer previews and approves audio before publication. |
-| ACT-04 | OPEN | Question replay policy requires researcher confirmation. |
-| ACT-05 | OPEN | Question text visibility requires researcher confirmation. |
-| ACT-06 | OPEN | Answer recording mechanism (manual, automatic or hybrid). |
-| ACT-07 | OPEN | Answer re-recording requires researcher confirmation. |
-| ACT-08 | INTERNAL | Azure Speech supplies pronunciation and fluency evidence. |
-| ACT-09 | OPEN | Azure processing timing: per submitted answer or after all answers; final rubric evaluation remains post-session. |
-| ACT-10 | OPEN | Azure assessment mode, evaluated alongside Conversation PoC. |
-| ACT-11 | INTERNAL | Gemini evaluator uses transcript, Azure metrics, questions, answer references and rubric; audio only when needed and permitted. |
-| ACT-12 | INTERNAL | Evaluate all five answers as one session; retain evidence association per answer. |
+| ID     | Status                                          | Decision                                                                                                                                                                                                                              |
+| ------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ACT-01 | INTERNAL                                        | Gemini TTS for question audio; no Gemini Live interaction.                                                                                                                                                                            |
+| ACT-02 | INTERNAL                                        | Pre-generate, store and reuse question audio.                                                                                                                                                                                         |
+| ACT-03 | INTERNAL                                        | Lecturer previews and approves audio before publication.                                                                                                                                                                              |
+| ACT-04 | OPEN                                            | Question replay policy requires researcher confirmation.                                                                                                                                                                              |
+| ACT-05 | OPEN                                            | Question text visibility requires researcher confirmation.                                                                                                                                                                            |
+| ACT-06 | OPEN                                            | Answer recording mechanism (manual, automatic or hybrid).                                                                                                                                                                             |
+| ACT-07 | OPEN                                            | Answer re-recording requires researcher confirmation.                                                                                                                                                                                 |
+| ACT-08 | INTERNAL                                        | Azure Speech supplies pronunciation and fluency evidence.                                                                                                                                                                             |
+| ACT-09 | OPEN                                            | Azure processing timing: per submitted answer or after all answers; final rubric evaluation remains post-session.                                                                                                                     |
+| ACT-10 | OPEN                                            | Azure assessment mode, evaluated alongside Conversation PoC.                                                                                                                                                                          |
+| ACT-11 | INTERNAL                                        | Gemini evaluator uses transcript, Azure metrics, questions, answer references and rubric; audio only when needed and permitted.                                                                                                       |
+| ACT-12 | INTERNAL                                        | Evaluate all five answers as one session; retain evidence association per answer.                                                                                                                                                     |
 | ACT-13 | CONTRACTUAL (framework) + BLOCKED (calibration) | Full 6-dimension iSERVE CEFR rubric (`15/20/15/15/15/20`, researcher Option 2, 2026-12-08, `ADR-043`), requiring bank questions to be simulated guest situations; M04 question banks and calibration remain pending (`O-02`, `O-03`). |
-| ACT-14 | INTERNAL | Asynchronous post-session assessment. |
-| ACT-15 | INTERNAL + OPEN | Temporarily retain submitted answers within a valid session; resume only under approved academic and retention policy. |
-| ACT-16 | INTERNAL | Share Conversation model configuration and prompt/versioning principles. |
+| ACT-14 | INTERNAL                                        | Asynchronous post-session assessment.                                                                                                                                                                                                 |
+| ACT-15 | INTERNAL + OPEN                                 | Temporarily retain submitted answers within a valid session; resume only under approved academic and retention policy.                                                                                                                |
+| ACT-16 | INTERNAL                                        | Share Conversation model configuration and prompt/versioning principles.                                                                                                                                                              |
 
 ### 4.2 Content and Practice Pipelines
 
@@ -147,7 +147,7 @@ flowchart TD
 - Use only eligible, published questions from the configured bank; enforce the five-question publication minimum, stable question/answer pairing and a selection snapshot. For a `categorized` bank the server selects exactly one `true_false`, one `short_answer`, one `sentence_completion` and two distinct `case_study` questions in that order, preferring questions not yet used in the active category cycle (`ADR-084`); a legacy bank keeps the unconstrained distinct random selection. Repeated sessions vary as cycles renew; no AI-generated replacement questions.
 - TTS is intended for controlled recitation [G4]. Associate generated audio and review state with the exact question text/version and voice/model configuration. A changed text invalidates the old approval; a regenerated asset must be reviewed before use. Cloudflare R2 is the selected persistent object storage service for generated question audio (ARCHITECTURE.md §7, SYS-13); object layout, access policy, file format, voice, accent, pace and version invalidation implementation remain OPEN. Treat this as part of content preparation, not a separate learning feature.
 - `IMPLEMENTED / TECHNICAL DEFAULT` (B01, `ADR-081`, `ADR-087`): a Gemini TTS provider is implemented behind `TtsGeneratorPort` and selected through the shared `AI_TTS_MODE=mock|real` runtime (`AI_PROVIDER_MODE` fallback; `real` fails closed without `GEMINI_API_KEY` and a pinned `GEMINI_TTS_MODEL`). Unary synthesis returns a complete 24 kHz mono 16-bit PCM WAV; the adapter normalizes and validates it, enforces bounded response/error sizes, performs one attempt with no automatic retries, and uses a process-local fail-fast quota gate. Model `gemini-3.8-flash-lite-tts` and voice `Kore` are provisional technical values (voice has a default; model must be pinned explicitly). Source digest semantics (text + kind + canonical voice key) are unchanged; model/voice changes are metadata and regenerate only by explicit lecturer action. Voice, accent, pace and academic approval of TTS content remain OPEN, as do access policy and other open items above. Record: [B01 post-execution](feature/learning-content/b01-gemini-tts/post-execution.md).
-- Development safety: `NODE_ENV=development` always selects mock TTS, even when `AI_TTS_MODE` or its global fallback requests `real`; no external TTS synthesis is performed. Other environments retain their configured provider and production synthetic safeguards. The lecturer's **Generate All TTS** control is enabled only in development and generates missing audio only, preserving existing audio and the separate review/approval gate.
+- TTS provider selection honors explicit `AI_TTS_MODE`, otherwise inheriting the global provider mode, including development. Real mode requires credentials and a pinned model; invalid real configuration fails rather than silently falling back to mock. Existing production synthetic safeguards remain unchanged. Full local seed and automated test processes explicitly select mock capabilities independently of application runtime. The lecturer's **Generate All TTS** control remains development-only, generates missing audio, preserves existing audio and retains the separate review/approval gate.
 - Collect Student audio separately per question. Validate submissions before advancing progress; retain authorized evidence only for necessary processing. Do not determine replay, text visibility, re-recording, recording controls or answer limits until the relevant policy is established.
 - Azure supplies speech metrics and recognized-text evidence where supported. Exact transcription approach, processing timing, segmentation and assessment mode are OPEN. Do not use reference answer points as mandatory verbatim pronunciation text. Allow semantically equivalent responses under the approved rubric.
 - Final assessment occurs only after five valid answers. Provide the LLM all question versions, reference points, attributed answer evidence, speech metrics and the approved Activity rubric. Assess the session as a whole, not five separately graded answers averaged without authorization. Preserve answer-level evidence linkage. Final academic assessment requires all five valid answers. Incomplete or failed sessions must not produce a successful scored result under the current approved baseline. Any future exception requires explicit researcher approval and an approved requirement change before implementation.
@@ -160,28 +160,28 @@ TTS generation attempts that fail after entering synthesis retain a sanitized `a
 
 ### 5.1 Decision Register
 
-| ID | Status | Decision |
-|---|---|---|
-| VOC-01 | INTERNAL | Azure evaluates pronunciation; Gemini LLM produces final feedback; no Gemini Live. |
-| VOC-02 | OPEN | Azure assessment mode; scripted reading assessment is a PoC candidate, not a selected mode. |
-| VOC-03 | INTERNAL | Full-text, word-level and phoneme-level evidence where supported by locale and service. |
-| VOC-04 | OPEN | Pronunciation locale requires researcher confirmation. |
-| VOC-05 | OPEN | Availability of reference/example audio requires researcher confirmation. |
-| VOC-06 | INTERNAL (conditional) | If reference audio is approved, pre-generate Gemini TTS, obtain Lecturer validation and reuse the asset. |
-| VOC-07 | OPEN | Reference audio playback policy requires researcher confirmation. |
-| VOC-08 | OPEN | Recording mechanism, after PoC and UX discussion. |
-| VOC-09 | OPEN | Audio connection path (backend-mediated or direct with restricted temporary authorization). |
-| VOC-10 | INTERNAL | Assess immediately after each item is submitted. |
-| VOC-11 | INTERNAL | Item feedback uses Azure metrics and deterministic rule-based interpretation. |
-| VOC-12 | INTERNAL | Gemini LLM summarizes final session evidence without changing scores. |
+| ID     | Status                                            | Decision                                                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VOC-01 | INTERNAL                                          | Azure evaluates pronunciation; Gemini LLM produces final feedback; no Gemini Live.                                                                                                                                                                                                  |
+| VOC-02 | OPEN                                              | Azure assessment mode; scripted reading assessment is a PoC candidate, not a selected mode.                                                                                                                                                                                         |
+| VOC-03 | INTERNAL                                          | Full-text, word-level and phoneme-level evidence where supported by locale and service.                                                                                                                                                                                             |
+| VOC-04 | OPEN                                              | Pronunciation locale requires researcher confirmation.                                                                                                                                                                                                                              |
+| VOC-05 | OPEN                                              | Availability of reference/example audio requires researcher confirmation.                                                                                                                                                                                                           |
+| VOC-06 | INTERNAL (conditional)                            | If reference audio is approved, pre-generate Gemini TTS, obtain Lecturer validation and reuse the asset.                                                                                                                                                                            |
+| VOC-07 | OPEN                                              | Reference audio playback policy requires researcher confirmation.                                                                                                                                                                                                                   |
+| VOC-08 | OPEN                                              | Recording mechanism, after PoC and UX discussion.                                                                                                                                                                                                                                   |
+| VOC-09 | OPEN                                              | Audio connection path (backend-mediated or direct with restricted temporary authorization).                                                                                                                                                                                         |
+| VOC-10 | INTERNAL                                          | Assess immediately after each item is submitted.                                                                                                                                                                                                                                    |
+| VOC-11 | INTERNAL                                          | Item feedback uses Azure metrics and deterministic rule-based interpretation.                                                                                                                                                                                                       |
+| VOC-12 | INTERNAL                                          | Gemini LLM summarizes final session evidence without changing scores.                                                                                                                                                                                                               |
 | VOC-13 | CONTRACTUAL (framework) + BLOCKED (numeric rules) | Dedicated length-adaptive pronunciation rubric outside CEFR (researcher Option 1, 2026-12-08, `ADR-043`): single words assess accuracy & completeness; phrases/sentences (`>= 3 words`) add reading fluency & prosody. Exact 2-word rule & numeric formula remain pending (`O-06`). |
-| VOC-14 | INTERNAL | Retain relevant Azure metrics; backend computes academic score using approved formula. |
-| VOC-15 | INTERNAL + OPEN | Configurable selection from reference-text pool; final strategy belongs to researcher. |
-| VOC-16 | INTERNAL + OPEN | Configurable item count, minimum threshold and retry limits; values belong to researcher. |
-| VOC-17 | OPEN | Exhaustion action and attempt selection/aggregation require researcher approval. |
-| VOC-18 | INTERNAL + OPEN | Preserve valid item outcomes; resume only under approved academic policy. |
-| VOC-19 | INTERNAL | Retain approved metrics/results according to research policy; delete raw Student audio after necessary processing. |
-| VOC-20 | INTERNAL | Share model, prompt, content and rubric versioning conventions. |
+| VOC-14 | INTERNAL                                          | Retain relevant Azure metrics; backend computes academic score using approved formula.                                                                                                                                                                                              |
+| VOC-15 | INTERNAL + OPEN                                   | Configurable selection from reference-text pool; final strategy belongs to researcher.                                                                                                                                                                                              |
+| VOC-16 | INTERNAL + OPEN                                   | Configurable item count, minimum threshold and retry limits; values belong to researcher.                                                                                                                                                                                           |
+| VOC-17 | OPEN                                              | Exhaustion action and attempt selection/aggregation require researcher approval.                                                                                                                                                                                                    |
+| VOC-18 | INTERNAL + OPEN                                   | Preserve valid item outcomes; resume only under approved academic policy.                                                                                                                                                                                                           |
+| VOC-19 | INTERNAL                                          | Retain approved metrics/results according to research policy; delete raw Student audio after necessary processing.                                                                                                                                                                  |
+| VOC-20 | INTERNAL                                          | Share model, prompt, content and rubric versioning conventions.                                                                                                                                                                                                                     |
 
 ### 5.2 Item and Session Pipeline
 
@@ -262,14 +262,14 @@ stateDiagram-v2
 
 ## 9. Privacy, Security and Data Lifecycle
 
-| Data class | Handling baseline |
-|---|---|
-| Student raw audio | Necessary temporary processing only; purge on completion, cancellation, failure or expiry after authorized retry window. Never permanently archive, log or back up. |
-| Transcript / audio-derived evidence | Temporary unless exact persistent fields, purpose and retention are approved. Display permission is independent of storage permission. |
-| Generated question audio | Persistent reviewed content asset; versioned separately from Student recordings. Vocab example audio conditional on approval. |
-| Speech metrics, ratings, scores, feedback | Retain only approved research/result data and version identifiers under agreed retention; minimize sensitive embedded text. |
-| Usage / operational metadata | PROPOSED: minimal request IDs, timings, provider/model, units consumed, outcome and cost metadata; no raw speech or transcript logging. |
-| Credentials / resumption handles | Restricted server-side secrets or short-lived session artifacts; never in public code, URLs, results or diagnostic logs. |
+| Data class                                | Handling baseline                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Student raw audio                         | Necessary temporary processing only; purge on completion, cancellation, failure or expiry after authorized retry window. Never permanently archive, log or back up. |
+| Transcript / audio-derived evidence       | Temporary unless exact persistent fields, purpose and retention are approved. Display permission is independent of storage permission.                              |
+| Generated question audio                  | Persistent reviewed content asset; versioned separately from Student recordings. Vocab example audio conditional on approval.                                       |
+| Speech metrics, ratings, scores, feedback | Retain only approved research/result data and version identifiers under agreed retention; minimize sensitive embedded text.                                         |
+| Usage / operational metadata              | PROPOSED: minimal request IDs, timings, provider/model, units consumed, outcome and cost metadata; no raw speech or transcript logging.                             |
+| Credentials / resumption handles          | Restricted server-side secrets or short-lived session artifacts; never in public code, URLs, results or diagnostic logs.                                            |
 
 - Server-side authorization and ownership checks are mandatory for protected sessions, provider access, results and Lecturer monitoring. Client-owned service accounts and least-privilege access remain the baseline. `PROPOSED`: transport encryption, restricted temporary storage with expiry/sweeper, input size/rate checks and removal from backups, traces, crash dumps and diagnostic exports. Temporary Student audio storage mechanism (ARCHITECTURE.md SYS-12; do not assume R2), exact TTL, retention/deletion, threat model and consent remain OPEN; verify deletion for crash/retry paths.
 - Provider handling is separate from application deletion: Gemini Developer API paid terms exclude product-improvement use of prompts/responses but permit limited safety logging; unpaid terms differ [G7]. Azure's speech privacy documentation states no retention for pronunciation assessment [M2]. Verify selected account/tier/region, logging, optional file upload/cleanup, subprocessors/data transfer and applicable consent before real data. Do not infer zero retention or academic approval from provider capability. Use approved synthetic/nonparticipant evidence for PoC until authorized.
@@ -283,30 +283,30 @@ stateDiagram-v2
 
 ## 11. Open Decisions and Academic Dependencies
 
-| Area | Status / owner | Dependency and affected requirements |
-|---|---|---|
-| Scenario/question/reference packages | OPEN / Researcher | Unit 2 & Unit 5 selected (`ADR-043`) with Conversation & Vocab data supplied; M04 simulated guest-situation question banks, Unit 2 Indonesian vocab glosses, and Unit 5 standalone prompt/facts remain pending (`O-01/02`). |
-| Conversation rubric/calibration | BLOCKED / Researcher + team | Full 6-dimension CEFR matrix recorded ([cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)); weight/cut-score validation and human-rated calibration samples remain pending (`O-03`). |
-| Activity rubric | BLOCKED / Researcher | Option 2 confirmed (`ADR-043`: 6-dimension iSERVE rubric with simulated guest-situation questions); question banks and calibration remain pending (`ACT-13`, `O-02/03/05`). |
-| Vocab rubric/progression | BLOCKED / Researcher | Option 1 confirmed (`ADR-043`: length-adaptive non-CEFR pronunciation rubric); 2-word phrase rule, locale, numeric formula, threshold, item count, retries, exhaustion and aggregation remain pending (`VOC-04/13/15–17`, `O-03/06`). |
-| Learning presentation and recovery policy | OPEN / Researcher + team | Transcript display, objective/end rules, Conversation max-duration alignment (`5–8`/`8–10` min vs operational cap), question replay/text/re-recording, Vocab reference audio and resume eligibility (`O-04–06`). |
-| Speech processing | OPEN / Team + researcher | Azure modes for all features, locale, Activity processing timing, recording modes, Vocab audio connection, evidence segmentation and STT validation. |
-| Model/provider configuration | OPEN / Team | Model candidates, Google API platform, region, SDKs, TTS voice/pace and pinned versions; quality/cost/privacy PoC (O-11/12). |
-| Privacy, evidence/export and consent | OPEN / Researcher + team | Transcript persistence, exact retention, consent, provider terms, feedback language, CSV granularity and approved evidence fields (O-07/08/12). |
-| Capacity and infrastructure | OPEN / Team | Pilot size, browser matrix, latency targets, usage/credit, temporary Student audio storage (SYS-12), reverse proxy/Cloudflare proxy mode (SYS-20–21) and reliability/recovery configuration (O-10/11); `pg-boss` on PostgreSQL (SYS-09), dedicated `ws` gateway (SYS-11) and single-VPS Docker Compose (SYS-19/23) are INTERNAL. |
+| Area                                      | Status / owner              | Dependency and affected requirements                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scenario/question/reference packages      | OPEN / Researcher           | Unit 2 & Unit 5 selected (`ADR-043`) with Conversation & Vocab data supplied; M04 simulated guest-situation question banks, Unit 2 Indonesian vocab glosses, and Unit 5 standalone prompt/facts remain pending (`O-01/02`).                                                                                                      |
+| Conversation rubric/calibration           | BLOCKED / Researcher + team | Full 6-dimension CEFR matrix recorded ([cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md)); weight/cut-score validation and human-rated calibration samples remain pending (`O-03`).                                                                                                                                    |
+| Activity rubric                           | BLOCKED / Researcher        | Option 2 confirmed (`ADR-043`: 6-dimension iSERVE rubric with simulated guest-situation questions); question banks and calibration remain pending (`ACT-13`, `O-02/03/05`).                                                                                                                                                      |
+| Vocab rubric/progression                  | BLOCKED / Researcher        | Option 1 confirmed (`ADR-043`: length-adaptive non-CEFR pronunciation rubric); 2-word phrase rule, locale, numeric formula, threshold, item count, retries, exhaustion and aggregation remain pending (`VOC-04/13/15–17`, `O-03/06`).                                                                                            |
+| Learning presentation and recovery policy | OPEN / Researcher + team    | Transcript display, objective/end rules, Conversation max-duration alignment (`5–8`/`8–10` min vs operational cap), question replay/text/re-recording, Vocab reference audio and resume eligibility (`O-04–06`).                                                                                                                 |
+| Speech processing                         | OPEN / Team + researcher    | Azure modes for all features, locale, Activity processing timing, recording modes, Vocab audio connection, evidence segmentation and STT validation.                                                                                                                                                                             |
+| Model/provider configuration              | OPEN / Team                 | Model candidates, Google API platform, region, SDKs, TTS voice/pace and pinned versions; quality/cost/privacy PoC (O-11/12).                                                                                                                                                                                                     |
+| Privacy, evidence/export and consent      | OPEN / Researcher + team    | Transcript persistence, exact retention, consent, provider terms, feedback language, CSV granularity and approved evidence fields (O-07/08/12).                                                                                                                                                                                  |
+| Capacity and infrastructure               | OPEN / Team                 | Pilot size, browser matrix, latency targets, usage/credit, temporary Student audio storage (SYS-12), reverse proxy/Cloudflare proxy mode (SYS-20–21) and reliability/recovery configuration (O-10/11); `pg-boss` on PostgreSQL (SYS-09), dedicated `ws` gateway (SYS-11) and single-VPS Docker Compose (SYS-19/23) are INTERNAL. |
 
 ## 12. Proof of Concept and Release Gates
 
 All PoCs below are `PROPOSED / NOT RUN`. Agree measurable acceptance targets before evaluating; use synthetic fixtures or approved consented samples. Record candidate configuration, input provenance, expected behavior, measured result, failure cases, costs, limitations and decision. See AI_EVALUATION.md and TEST_STRATEGY.md for the detailed protocols when established.
 
-| PoC | Required validation evidence |
-|---|---|
-| POC-01 Live | Full-duplex audio, scenario-grounded role-play, both initiators, barge-in/playback cancellation, objective handling, timing, reconnect and evidence continuity on target browsers. |
-| POC-02 Gemini evaluator | Compare eligible Hydrogen/Flash models on human-rated samples, per-dimension agreement, repeatability, NE detection, transcript/audio evidence quality, valid structured outputs, injection resistance and latency/cost. |
-| POC-03 Azure | Compare spontaneous unscripted versus STT-derived scripted candidates for Conversation/Activity; reference-based candidate for Vocab. Compare locale, segmentation, short/long utterances, missing metrics and Indonesian learners' intelligibility without accent bias. Validate with researcher; evaluate continuous processing constraints. |
-| POC-04 TTS and audio | Accurate recitation, voice/pace, Lecturer review, asset reuse/invalidation; browser recording/playback, format conversion, noise/echo and mobile device support. Vocab examples conditional on academic approval. |
-| POC-05 End-to-end | Exactly five distinct Activity questions, ordered session evidence, immediate Vocab feedback, retries/recovery, idempotent persistence, NE/failed states and score math fixtures. Validate no unauthorized access, no durable raw Student audio and cleanup after crash/expiry. |
-| POC-06 Operations | Measure concurrency, WebSocket stability, queue/processing behavior, quotas, provider failures, usage reconciliation, privacy/account configuration and recovery cost against agreed pilot workload. |
+| PoC                     | Required validation evidence                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POC-01 Live             | Full-duplex audio, scenario-grounded role-play, both initiators, barge-in/playback cancellation, objective handling, timing, reconnect and evidence continuity on target browsers.                                                                                                                                                             |
+| POC-02 Gemini evaluator | Compare eligible Hydrogen/Flash models on human-rated samples, per-dimension agreement, repeatability, NE detection, transcript/audio evidence quality, valid structured outputs, injection resistance and latency/cost.                                                                                                                       |
+| POC-03 Azure            | Compare spontaneous unscripted versus STT-derived scripted candidates for Conversation/Activity; reference-based candidate for Vocab. Compare locale, segmentation, short/long utterances, missing metrics and Indonesian learners' intelligibility without accent bias. Validate with researcher; evaluate continuous processing constraints. |
+| POC-04 TTS and audio    | Accurate recitation, voice/pace, Lecturer review, asset reuse/invalidation; browser recording/playback, format conversion, noise/echo and mobile device support. Vocab examples conditional on academic approval.                                                                                                                              |
+| POC-05 End-to-end       | Exactly five distinct Activity questions, ordered session evidence, immediate Vocab feedback, retries/recovery, idempotent persistence, NE/failed states and score math fixtures. Validate no unauthorized access, no durable raw Student audio and cleanup after crash/expiry.                                                                |
+| POC-06 Operations       | Measure concurrency, WebSocket stability, queue/processing behavior, quotas, provider failures, usage reconciliation, privacy/account configuration and recovery cost against agreed pilot workload.                                                                                                                                           |
 
 Technical PoC success does not establish academic validity. Before real pilot use, obtain approved academic rules/content and consent/retention policies, validate each grading pipeline against researcher expectations, freeze evaluation configuration, confirm operational capacity and complete applicable regression/UAT. Do not report gates as passed without evidence.
 

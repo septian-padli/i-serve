@@ -107,6 +107,25 @@ async function recordAndSubmit(page: Page): Promise<void> {
   ).toBeVisible();
   const preview = page.locator('main audio[src^="blob:"]').last();
   await expect(preview).toBeVisible();
+  const firstUrl = await preview.getAttribute('src');
+  expect(firstUrl).toMatch(/^blob:/);
+  await page.getByRole('button', { name: 'Record again' }).click();
+  await expect(stopRecording).toBeVisible();
+  await page.waitForTimeout(650);
+  await stopRecording.click();
+  await expect(
+    page.getByText('Recorded answer preview', { exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => preview.getAttribute('src')).not.toBe(firstUrl);
+  const revoked = await page.evaluate(
+    () =>
+      (
+        window as typeof window & {
+          __revokedObjectUrls?: string[];
+        }
+      ).__revokedObjectUrls ?? [],
+  );
+  expect(revoked).toContain(firstUrl);
   await page.getByRole('button', { name: 'Submit answer' }).click();
   await expect(
     page.getByText('Your spoken response was recorded for this question.', {
@@ -121,6 +140,17 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
   }) => {
     test.setTimeout(180_000);
     page.setDefaultTimeout(15_000);
+    await page.addInitScript(() => {
+      const original = URL.revokeObjectURL.bind(URL);
+      const record = window as typeof window & {
+        __revokedObjectUrls?: string[];
+      };
+      record.__revokedObjectUrls = [];
+      URL.revokeObjectURL = (url: string) => {
+        record.__revokedObjectUrls?.push(url);
+        original(url);
+      };
+    });
 
     await signInAsLecturer(page);
     await page.goto(LECTURER_PATH);
@@ -296,6 +326,11 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await expect(
       page.getByRole('button', { name: 'Stop recording' }),
     ).toHaveCount(0);
+    const autoPreviewUrl = await page
+      .locator('main audio[src^="blob:"]')
+      .last()
+      .getAttribute('src');
+    expect(autoPreviewUrl).toMatch(/^blob:/);
     await page.getByRole('button', { name: 'Record again' }).click();
     const stopAfterRetry = page.getByRole('button', {
       name: 'Stop recording',
@@ -306,6 +341,20 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await expect(
       page.getByText('Recorded answer preview', { exact: true }),
     ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.locator('main audio[src^="blob:"]').last().getAttribute('src'),
+      )
+      .not.toBe(autoPreviewUrl);
+    const revokedAfterRetry = await page.evaluate(
+      () =>
+        (
+          window as typeof window & {
+            __revokedObjectUrls?: string[];
+          }
+        ).__revokedObjectUrls ?? [],
+    );
+    expect(revokedAfterRetry).toContain(autoPreviewUrl);
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(
       page.getByText('Your spoken response was recorded for this question.', {
@@ -314,6 +363,9 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     ).toBeVisible();
     const afterAudioEntry = await latestActivitySession(page);
     expect(afterAudioEntry.accepted).toEqual([true, true, false, false, false]);
+    await expect(
+      page.getByText('Recorded answer preview', { exact: true }),
+    ).toHaveCount(0);
 
     // Refresh restores progress and accepted False from the backend.
     await page.reload();

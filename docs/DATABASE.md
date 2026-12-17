@@ -2457,3 +2457,9 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 
 ### Verification
 `bun test tests/database` applies the additive migration on the isolated test database and verifies the 50-table catalog, replay no-op, constraints and ownership. Garage persistence is verified separately by `tests/garage/audio-pipeline.test.ts`. These are technical checks; they do not constitute academic approval or production migration authorization.
+
+### Local full development dataset
+
+`make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence.
+
+The current Catch the Point lifecycle requires five accepted audio answers before a session can finish. Because the approved fixture policy forbids creating synthetic Student voice evidence, the requested completed/pending/withheld Catch the Point practice distribution cannot be represented. Full reset/seeding preflight fails before schema drop while this conflict remains. The partial local seeder modules are local-only; no staging or production workflow invokes them. See [full local seed table coverage](chore/full-local-database-seeder/table-coverage.md) and [dataset specification](chore/full-local-database-seeder/dataset-specification.md).

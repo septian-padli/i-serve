@@ -45,16 +45,88 @@ describe('TTS configuration through the shared AI provider schema', () => {
       maxQueueWaitMs: DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
     });
   });
-  test('development TTS stays synthetic even with explicit real credentials', async () => {
+  test('explicit AI_TTS_MODE=real resolves the Gemini adapter in development', () => {
     const adapters = resolveAiAdapters(
       environment(REAL_TTS_ENV),
+      'development',
+    );
+    expect(adapters.configuration.tts.mode).toBe('real');
+    expect(adapters.configuration.tts.apiKey).toBe('unit-test-config-key');
+    expect(adapters.configuration.tts.model).toBe('gemini-tts-custom');
+    expect(adapters.tts).toBeInstanceOf(GeminiTtsGenerator);
+  });
+  test('an inherited real provider mode reaches TTS in development', () => {
+    const config = resolveAiProviderConfig(
+      environment({
+        AI_PROVIDER_MODE: 'real',
+        AI_LIVE_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'mock',
+        AI_SPEECH_MODE: 'mock',
+        GEMINI_API_KEY: 'unit-test-config-key',
+        GEMINI_TTS_MODEL: 'gemini-tts-custom',
+      }),
+      'development',
+    );
+    expect(config.tts.mode).toBe('real');
+    expect(config.tts.apiKey).toBe('unit-test-config-key');
+    expect(config.tts.model).toBe('gemini-tts-custom');
+  });
+  test('an explicit TTS mock override wins over an inherited real global mode', () => {
+    const config = resolveAiProviderConfig(
+      environment({
+        AI_PROVIDER_MODE: 'real',
+        AI_TTS_MODE: 'mock',
+        AI_LIVE_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'mock',
+        AI_SPEECH_MODE: 'mock',
+        GEMINI_API_KEY: 'unit-test-config-key',
+        GEMINI_TTS_MODEL: 'gemini-tts-custom',
+      }),
+      'development',
+    );
+    expect(config.tts.mode).toBe('mock');
+    expect(config.tts.apiKey).toBeNull();
+  });
+  test('real development TTS without credentials fails closed', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          AI_TTS_MODE: 'real',
+          GEMINI_TTS_MODEL: 'gemini-tts-custom',
+        }),
+        'development',
+      ),
+    ).toThrow(/GEMINI_API_KEY is required for real tts mode/);
+  });
+  test('real development TTS without a pinned model fails closed', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          AI_TTS_MODE: 'real',
+          GEMINI_API_KEY: 'unit-test-config-key',
+        }),
+        'development',
+      ),
+    ).toThrow(/GEMINI_TTS_MODEL is required for real tts mode/);
+  });
+  test('scoped mock process settings keep the development runtime offline', async () => {
+    const adapters = resolveAiAdapters(
+      environment({
+        AI_PROVIDER_MODE: 'mock',
+        AI_LIVE_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'mock',
+        AI_SPEECH_MODE: 'mock',
+        AI_TTS_MODE: 'mock',
+        GEMINI_API_KEY: 'unit-test-config-key',
+        GEMINI_TTS_MODEL: 'gemini-tts-custom',
+      }),
       'development',
     );
     expect(adapters.configuration.tts.mode).toBe('mock');
     expect(adapters.configuration.tts.apiKey).toBeNull();
     expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
     const result = await adapters.tts.synthesize({
-      text: 'Development audio sample.',
+      text: 'Offline development audio sample.',
       kind: 'activity_question_audio',
     });
     expect(result.generationMetadata.synthetic).toBe(true);
@@ -62,27 +134,6 @@ describe('TTS configuration through the shared AI provider schema', () => {
     expect(new TextDecoder().decode(result.audioBytes.subarray(0, 4))).toBe(
       'RIFF',
     );
-  });
-  test('development TTS does not require real credentials or a model', () => {
-    const adapters = resolveAiAdapters(
-      environment({ AI_TTS_MODE: 'real' }),
-      'development',
-    );
-    expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
-    expect(adapters.configuration.tts.mode).toBe('mock');
-  });
-  test('development TTS ignores an inherited real provider mode', () => {
-    const config = resolveAiProviderConfig(
-      environment({
-        AI_PROVIDER_MODE: 'real',
-        AI_LIVE_MODE: 'mock',
-        AI_EVALUATOR_MODE: 'mock',
-        AI_SPEECH_MODE: 'mock',
-      }),
-      'development',
-    );
-    expect(config.tts.mode).toBe('mock');
-    expect(config.tts.apiKey).toBeNull();
   });
   test('production preserves explicitly configured real TTS', () => {
     const adapters = resolveAiAdapters(
@@ -94,6 +145,23 @@ describe('TTS configuration through the shared AI provider schema', () => {
     );
     expect(adapters.configuration.tts.mode).toBe('real');
     expect(adapters.tts).toBeInstanceOf(GeminiTtsGenerator);
+  });
+  test('production refuses synthetic TTS without the explicit opt-in', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          AI_PROVIDER_MODE: 'real',
+          AI_TTS_MODE: 'mock',
+          GEMINI_API_KEY: 'unit-test-config-key',
+          GEMINI_LIVE_MODEL: 'live-model',
+          GEMINI_EVALUATOR_MODEL: 'evaluator-model',
+          GEMINI_TTS_MODEL: 'tts-model',
+          AZURE_SPEECH_KEY: 'azure-key',
+          AZURE_SPEECH_REGION: 'southeastasia',
+        }),
+        'production',
+      ),
+    ).toThrow(/Synthetic AI is refused in production for tts/);
   });
   test('AI_TTS_MODE=real resolves the Gemini adapter configuration', () => {
     const config = resolveAiProviderConfig(
