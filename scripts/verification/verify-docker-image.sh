@@ -52,6 +52,16 @@ docker run --rm --entrypoint sh "$IMAGE" -c '
       missing=1
     fi
   done
+  if test -d /app/public/assets/audio/tts/questions && find /app/public/assets/audio/tts/questions -type f -name "*.wav" | grep -q .; then
+    printf "Final image exposes local fixture or downloaded question audio\n" >&2
+    missing=1
+  fi
+  for path in /app/public/assets/images /app/public/assets/logo; do
+    if ! test -d "$path"; then
+      printf "Final image is missing required application assets: %s\n" "$path" >&2
+      missing=1
+    fi
+  done
   if ! bun -e "await Promise.all([import(\"/app/src/infrastructure/ai/tts/gemini-tts-generator.ts\"), import(\"/app/scripts/database/guard.ts\"), import(\"/app/scripts/storage/purge-staging-bucket.ts\")])" >/dev/null; then
     printf "Final image cannot resolve TTS, database, or storage maintenance imports\n" >&2
     missing=1

@@ -42,7 +42,7 @@ export type SeedBannersMode = 'development' | 'staging';
  * Stable UUIDv7 identities keep a re-seed deterministic when the banner table
  * is empty again; storage keys derive from the asset ids.
  */
-const SEED_BANNERS = [
+export const SEED_BANNERS = [
   {
     bannerId: '0190d7a0-7a1b-7000-8000-000000000001',
     assetId: '0190d7a0-7a1b-7000-9000-000000000001',

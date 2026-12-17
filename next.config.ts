@@ -1,7 +1,24 @@
+import { networkInterfaces } from 'node:os';
 import type { NextConfig } from 'next';
 
 /**
- * Development-only bundling workaround.
+ * Resolve hostnames allowed to request development assets and HMR WebSockets.
+ * Includes the host's active non-internal IPv4 addresses so phones on the
+ * local network can hydrate and run client components (such as the landing
+ * WebGL orb) during `next dev`, without hardcoding a single LAN IP.
+ */
+function resolveDevelopmentOrigins(): string[] {
+  const addresses = Object.values(networkInterfaces()).flatMap((group) =>
+    (group ?? [])
+      .filter((iface) => !iface.internal && iface.family === 'IPv4')
+      .map((iface) => iface.address),
+  );
+
+  return Array.from(new Set(['127.0.0.1', ...addresses]));
+}
+
+/**
+ * Development-only bundling and LAN-origin workarounds.
  *
  * `next dev` (Turbopack) externalizes a fixed package list — including `pino`
  * and the AWS SDK — and loads each through a hashed symlink such as
@@ -22,6 +39,7 @@ const developmentOnly: NextConfig =
   process.env.NODE_ENV === 'production'
     ? {}
     : {
+        allowedDevOrigins: resolveDevelopmentOrigins(),
         transpilePackages: [
           'pino',
           'pino-std-serializers',

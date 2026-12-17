@@ -173,7 +173,14 @@ export function ScenarioActivityTab({
     null,
   );
   const [busyAction, setBusyAction] = React.useState<
-    'add' | 'save' | 'settings' | 'delete' | 'approve-all' | 'row' | null
+    | 'add'
+    | 'save'
+    | 'settings'
+    | 'delete'
+    | 'generate-all'
+    | 'approve-all'
+    | 'row'
+    | null
   >(null);
   const [progress, setProgress] = React.useState<string | null>(null);
   const [lastResult, setLastResult] = React.useState<string | null>(null);
@@ -546,6 +553,35 @@ export function ScenarioActivityTab({
     } catch (err) {
       reportError(err);
     } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleGenerateAll = async () => {
+    if (process.env.NODE_ENV !== 'development' || !configEtag || audioOpsLocked)
+      return;
+    setBusyAction('generate-all');
+    setLastResult(null);
+    setProgress(
+      locale === 'id'
+        ? 'Membuat audio mock yang belum tersedia...'
+        : 'Generating missing mock audio...',
+    );
+    try {
+      const res = await m02Client.generateMissingQuestionAudio(
+        unitSlug,
+        scenarioSlug,
+        configEtag,
+      );
+      setSummary(res.data.summary);
+      const message = describeBatch(res.data);
+      setLastResult(message);
+      await onRefresh();
+      onSuccess(message);
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setProgress(null);
       setBusyAction(null);
     }
   };
@@ -945,8 +981,22 @@ export function ScenarioActivityTab({
               type="button"
               variant="outline"
               size="sm"
-              disabled
-              title={copy.scenarioDetail.activity.generateAllDisabledNotice}
+              disabled={
+                process.env.NODE_ENV !== 'development' ||
+                audioOpsLocked ||
+                !summary ||
+                summary.notGenerated === 0
+              }
+              title={
+                process.env.NODE_ENV !== 'development'
+                  ? copy.scenarioDetail.activity.generateAllDisabledNotice
+                  : hasUnsavedChanges
+                    ? copy.scenarioDetail.activity.unsavedNotice
+                    : copy.scenarioDetail.activity.generateAllMockNotice
+              }
+              loading={busyAction === 'generate-all'}
+              loadingLabel={copy.scenarioDetail.activity.generateAllTts}
+              onClick={() => void handleGenerateAll()}
             >
               <Volume2 className="size-4" aria-hidden="true" />
               <span>{copy.scenarioDetail.activity.generateAllTts}</span>

@@ -80,6 +80,7 @@ async function createCycle(
   tx: Tx,
   scope: { studentId: string; scenarioId: string },
   cycleNo: number,
+  createdAt?: Date,
 ): Promise<string> {
   const [created] = await tx
     .insert(vocabSelectionCycles)
@@ -88,6 +89,8 @@ async function createCycle(
       studentId: scope.studentId,
       scenarioId: scope.scenarioId,
       cycleNo,
+      createdAt,
+      updatedAt: createdAt,
     })
     .returning({ id: vocabSelectionCycles.id });
   return created.id;
@@ -97,6 +100,7 @@ async function recordCycleKeys(
   tx: Tx,
   cycleId: string,
   keys: string[],
+  createdAt?: Date,
 ): Promise<void> {
   if (keys.length === 0) return;
   await tx
@@ -105,6 +109,7 @@ async function recordCycleKeys(
       keys.map((referenceKey) => ({
         cycleId,
         referenceKey,
+        createdAt,
       })),
     )
     .onConflictDoNothing();
@@ -125,6 +130,7 @@ export async function selectVocabReferences(
     pool: VocabPoolRow[];
     targetCount: number;
     random?: RandomIndex;
+    selectedAt?: Date;
   },
 ): Promise<VocabSelectionResult> {
   const random = params.random ?? defaultRandom;
@@ -220,17 +226,24 @@ export async function selectVocabReferences(
       tx,
       { studentId: params.studentId, scenarioId: params.scenarioId },
       1,
+      params.selectedAt,
     );
   }
-  await recordCycleKeys(tx, currentCycleId, currentCycleKeys);
+  await recordCycleKeys(
+    tx,
+    currentCycleId,
+    currentCycleKeys,
+    params.selectedAt,
+  );
   if (renews) {
     cycleCount += 1;
     const renewedCycleId = await createCycle(
       tx,
       { studentId: params.studentId, scenarioId: params.scenarioId },
       cycleCount,
+      params.selectedAt,
     );
-    await recordCycleKeys(tx, renewedCycleId, renewalKeys);
+    await recordCycleKeys(tx, renewedCycleId, renewalKeys, params.selectedAt);
   }
 
   return { ok: true, picked, cycleCount };

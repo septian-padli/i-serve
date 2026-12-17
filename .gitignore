@@ -13,3 +13,6 @@ docs/gemini/
 github-secrets-*.txt
 *.pdf
 *.docx
+.playwright-cli/
+# Downloaded staging TTS WAVs are staging-only artifacts, never committed.
+public/assets/audio/tts/questions/*/*/*.wav

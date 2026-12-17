@@ -226,6 +226,8 @@ async function createCycle(
     scenarioId: string;
     questionType: QuestionType;
     cycleNo: number;
+    createdAt?: Date;
+    updatedAt?: Date;
   },
 ): Promise<ActiveCycle> {
   const [created] = await tx
@@ -242,11 +244,12 @@ async function recordCycleKeys(
   tx: Tx,
   cycleId: string,
   keys: string[],
+  createdAt?: Date,
 ): Promise<void> {
   if (keys.length === 0) return;
   await tx
     .insert(activitySelectionCycleQuestions)
-    .values(keys.map((questionKey) => ({ cycleId, questionKey })))
+    .values(keys.map((questionKey) => ({ cycleId, questionKey, createdAt })))
     .onConflictDoNothing();
 }
 
@@ -256,7 +259,12 @@ async function recordCycleKeys(
  */
 async function applySelectionPlan(
   tx: Tx,
-  scope: { studentId: string; scenarioId: string },
+  scope: {
+    studentId: string;
+    scenarioId: string;
+    createdAt?: Date;
+    updatedAt?: Date;
+  },
   plans: CategorySelectionPlan[],
 ): Promise<void> {
   for (const plan of plans) {
@@ -268,14 +276,24 @@ async function applySelectionPlan(
         cycleNo: 1,
       });
     }
-    await recordCycleKeys(tx, currentCycle.id, plan.currentCycleKeys);
+    await recordCycleKeys(
+      tx,
+      currentCycle.id,
+      plan.currentCycleKeys,
+      scope.createdAt,
+    );
     if (plan.renewal) {
       const nextCycle = await createCycle(tx, {
         ...scope,
         questionType: plan.questionType,
         cycleNo: currentCycle.cycleNo + 1,
       });
-      await recordCycleKeys(tx, nextCycle.id, plan.renewalCycleKeys);
+      await recordCycleKeys(
+        tx,
+        nextCycle.id,
+        plan.renewalCycleKeys,
+        scope.createdAt,
+      );
     }
   }
 }
@@ -297,6 +315,7 @@ export async function selectCategorizedQuestionPackage(
     scenarioId: string;
     pool: QuestionPoolRow[];
     random?: RandomIndex;
+    selectedAt?: Date;
   },
 ): Promise<SelectQuestionPackageResult> {
   const random = params.random ?? defaultRandom;
@@ -310,7 +329,12 @@ export async function selectCategorizedQuestionPackage(
 
   await applySelectionPlan(
     tx,
-    { studentId: params.studentId, scenarioId: params.scenarioId },
+    {
+      studentId: params.studentId,
+      scenarioId: params.scenarioId,
+      createdAt: params.selectedAt,
+      updatedAt: params.selectedAt,
+    },
     planned.plans,
   );
   return { ok: true, slots: planned.slots };
