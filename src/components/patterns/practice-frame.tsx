@@ -168,7 +168,7 @@ export function PracticeFrame({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 outline-none sm:px-6 sm:py-8"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pt-[var(--gutter-block-start)] pb-6 outline-none sm:px-6 sm:pb-8"
       >
         {voiceState ? (
           <div

@@ -99,7 +99,7 @@ const STUDENT_EN: RouteCase[] = [
   { path: '/app/learning', heading: 'Learning Catalog' },
   {
     path: '/app/learning/telephone-courtesy',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation',
@@ -126,7 +126,7 @@ const STUDENT_ID: RouteCase[] = [
   { path: '/app/learning?locale=id', heading: 'Katalog Pembelajaran' },
   {
     path: '/app/learning/telephone-courtesy?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation?locale=id',

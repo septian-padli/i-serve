@@ -596,6 +596,7 @@ export function ResultMonitoring({
               onPageSizeChange: urlState.setPageSize,
             }}
             toolbar={{
+              variant: 'embedded',
               search: {
                 value: urlState.searchInput,
                 onChange: urlState.setSearchInput,
@@ -687,10 +688,13 @@ export function ResultMonitoring({
               ],
               hasActiveFilters,
               onReset: resetFilters,
-              actions: (
-                <div className="grid w-full min-w-0 gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[22rem]">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="results-date-from">
+              extraFilters: (
+                <>
+                  <div className="min-w-0">
+                    <Label
+                      htmlFor="results-date-from"
+                      className="mb-1.5 block text-sm leading-5 font-medium"
+                    >
                       {copy.results.dateFromLabel}
                     </Label>
                     <Input
@@ -703,8 +707,11 @@ export function ResultMonitoring({
                       }
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="results-date-to">
+                  <div className="min-w-0">
+                    <Label
+                      htmlFor="results-date-to"
+                      className="mb-1.5 block text-sm leading-5 font-medium"
+                    >
                       {copy.results.dateToLabel}
                     </Label>
                     <Input
@@ -717,11 +724,9 @@ export function ResultMonitoring({
                       }
                     />
                   </div>
-                  <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
-                    {copy.results.dateRangeNote}
-                  </p>
-                </div>
+                </>
               ),
+              helperText: <p>{copy.results.dateRangeNote}</p>,
             }}
             loadingState={<LoadingState label={copy.results.loadingLabel} />}
             errorState={

@@ -35,9 +35,7 @@ export function PageHeader({
       {hasTopNav ? (
         <div className="mb-1 sm:mb-1.5">
           {backLink ? (
-            <div
-              className={cn(breadcrumbs && breadcrumbs.length > 0 && 'mb-2')}
-            >
+            <div className="-mt-3 sm:-mt-2">
               <Link
                 href={backLink.href}
                 className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
@@ -51,7 +49,10 @@ export function PageHeader({
           {breadcrumbs && breadcrumbs.length > 0 ? (
             <nav
               aria-label={breadcrumbLabel}
-              className={cn('-mb-2.5 sm:mb-0', !backLink && '-mt-2 sm:mt-0')}
+              className={cn(
+                '-mb-2.5 sm:-mb-1.5',
+                !backLink && '-mt-3 sm:-mt-2',
+              )}
             >
               <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 {breadcrumbs.map((crumb, index) => {

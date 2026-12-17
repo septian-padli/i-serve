@@ -138,4 +138,35 @@ describe('Unit Detail projection state resolution', () => {
     expect(markup).toContain(copy.unitDetail.progressLoading);
     expect(markup).not.toContain(copy.unitDetail.noAttemptsYet);
   });
+
+  test('renders [SYNTHETIC] prefix as a separate badge while keeping clean heading text', () => {
+    for (const locale of ['en', 'id'] as const) {
+      const copy = getStudentUiCopy(locale);
+      const markup = renderToStaticMarkup(
+        <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
+          <PathnameContext.Provider value="/app/learning/handling-complaint">
+            <SearchParamsContext.Provider value={new URLSearchParams()}>
+              <StudentProtectedDashboard
+                profile={PROFILE}
+                preferredLocale={locale}
+              >
+                <UnitDetailView
+                  unitSlug="handling-complaint"
+                  initialUnit={{
+                    ...UNIT,
+                    slug: 'handling-complaint',
+                    title: '[SYNTHETIC] Handling Complaint',
+                  }}
+                />
+              </StudentProtectedDashboard>
+            </SearchParamsContext.Provider>
+          </PathnameContext.Provider>
+        </AppRouterContext.Provider>,
+      );
+
+      expect(markup).not.toContain('[SYNTHETIC] Handling Complaint');
+      expect(markup).toContain('>Handling Complaint<');
+      expect(markup).toContain(copy.learning.syntheticBadgeLabel);
+    }
+  });
 });

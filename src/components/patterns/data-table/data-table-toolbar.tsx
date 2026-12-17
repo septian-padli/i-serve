@@ -38,11 +38,12 @@ export function DataTableColumnVisibility({
           type="button"
           variant="outline"
           size="sm"
-          className="w-11 px-0 sm:w-9"
+          className="w-11 px-0 sm:w-auto sm:px-3"
           aria-label={copy.columns}
           title={copy.columns}
         >
           <Columns3 className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">{copy.columns}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
@@ -140,6 +141,14 @@ export function DataTableToolbar({
     />
   );
 
+  const actionsNode =
+    viewOptions || toolbar.actions ? (
+      <>
+        {toolbar.actions}
+        {viewOptions}
+      </>
+    ) : undefined;
+
   return (
     <FilterBar
       locale={locale}
@@ -156,15 +165,12 @@ export function DataTableToolbar({
           : undefined
       }
       filters={toolbar.filters}
+      extraFilters={toolbar.extraFilters}
+      helperText={toolbar.helperText}
       onReset={toolbar.onReset}
       resetLabel={toolbar.resetLabel}
       hasActiveFilters={toolbar.hasActiveFilters}
-      actions={
-        <>
-          {viewOptions}
-          {toolbar.actions}
-        </>
-      }
+      actions={actionsNode}
     />
   );
 }

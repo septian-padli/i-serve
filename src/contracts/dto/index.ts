@@ -466,6 +466,9 @@ export {
   studentDashboardSchema,
   type ActivityBreakdown,
   type Aggregate,
+  type CefrDistributionBucket,
+  type CefrLevel,
+  type DailyActivityTrendPoint,
   type LecturerDashboard,
   type PilotStatistics,
   type ScoreSeries,
@@ -473,6 +476,7 @@ export {
   type StatisticsView,
   type StatusCounts,
   type StudentDashboard,
+  type WorkspaceSummary,
 } from './statistics';
 export {
   bannerActionSchema,

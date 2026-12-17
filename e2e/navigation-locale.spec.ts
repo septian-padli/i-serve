@@ -58,7 +58,7 @@ async function expectDestinations(page: Page, links: NavLink[]): Promise<void> {
 }
 
 test.describe.serial('navigation, locale and page composition', () => {
-  test('Student primary navigation exposes exactly the approved destinations', async ({
+  test('Student primary navigation exposes three bar destinations and Settings in the profile menu', async ({
     page,
   }) => {
     await registerStudent(page, 'QA Nav Student', uniqueStudentEmail());
@@ -68,15 +68,33 @@ test.describe.serial('navigation, locale and page composition', () => {
       'Home',
       'Learning',
       'History',
-      'Settings',
     ]);
     expect(links.map((link) => link.href)).toEqual([
       '/app',
       '/app/learning',
       '/app/history',
-      '/app/settings',
     ]);
     await expectDestinations(page, links);
+
+    await page.getByRole('button', { name: /Account controls$/ }).click();
+    const accountMenu = page.getByRole('dialog', { name: 'Account controls' });
+    await expect(accountMenu).toBeVisible();
+    const settingsLink = accountMenu.getByRole('link', {
+      name: 'Settings',
+      exact: true,
+    });
+    await expect(settingsLink).toHaveAttribute('href', '/app/settings');
+    await settingsLink.click();
+    await expect(page).toHaveURL(/\/app\/settings(\?|$)/);
+    await expect(page.locator('main')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+
+    await page.getByRole('button', { name: /Account controls$/ }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Account controls' })
+        .getByRole('link', { name: 'Settings', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   test('Settings persists the Student locale and document language', async ({
@@ -142,12 +160,19 @@ test.describe.serial('navigation, locale and page composition', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.context().addCookies(requireStudentCookies());
+    const accountTrigger = page.getByRole('button', {
+      name: /Account controls$/,
+    });
     for (const route of ['/app', '/app/learning', '/app/history']) {
       await page.goto(route);
       await assertNoHorizontalOverflow(page);
-      await expect(
-        page.getByRole('navigation', { name: 'Mobile navigation' }),
-      ).toBeVisible();
+      await expect(accountTrigger).toBeVisible();
+      const mobileLinks = await captureNavLinks(page, 'Mobile navigation');
+      expect(mobileLinks.map((link) => link.name)).toEqual([
+        'Home',
+        'Learning',
+        'History',
+      ]);
     }
     await page.goto('/app');
     // `/app` streams a loading shell first; wait for the real Student shell so

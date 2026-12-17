@@ -88,6 +88,9 @@ describe('dashboard preview data', () => {
         (row) => row.statistics.aggregate?.sourceSessionCount === '0',
       ),
     ).toBe(true);
+    expect(data.dailyActivityTrend).toEqual([]);
+    expect(data.cefrDistribution).toEqual([]);
+    expect(data.workspaceSummary.publishedUnits).toBe(1);
   });
   test('rejects inverted ranges and invalid dates', () => {
     for (const [from, to] of [

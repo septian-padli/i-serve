@@ -35,6 +35,7 @@ import {
 import { m02Client } from '@/features/learning-content/api-client';
 import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { Button } from '@/components/ui/button';
+import { HistoryOutcomeChart } from './history-outcome-chart';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
@@ -360,8 +361,8 @@ export function HistoryList({
       header: copy.history.columns.scenario,
       isRowHeader: true,
       cell: (row) => (
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-semibold text-foreground">
+        <div className="min-w-0 space-y-1 py-0.5">
+          <p className="font-semibold leading-snug text-foreground">
             <Link
               href={localeHref(`/app/history/${row.routeSlug}`, locale)}
               className="inline-flex items-center gap-1 rounded-sm underline-offset-4 transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -373,7 +374,7 @@ export function HistoryList({
               />
             </Link>
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {row.summary.unitTitle}
           </p>
         </div>
@@ -473,6 +474,7 @@ export function HistoryList({
           <RowActionLink
             href={localeHref(`/app/history/${row.routeSlug}`, locale)}
             label={copy.common.viewResult}
+            visibleLabel={copy.history.viewAction}
             className="relative z-10"
           />
         </div>
@@ -589,10 +591,11 @@ export function HistoryList({
           </div>
         </dl>
 
-        <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
+        <div className="mt-3 flex items-center justify-end border-t border-border pt-2.5">
           <RowActionLink
             href={localeHref(`/app/history/${row.routeSlug}`, locale)}
             label={copy.common.viewResult}
+            visibleLabel={copy.common.viewResult}
           />
         </div>
       </article>
@@ -630,19 +633,36 @@ export function HistoryList({
             {
               label: copy.history.scoredLabel,
               value: summary.scored,
+              tone: 'success',
               icon: <Award className="size-4" />,
             },
             {
               label: copy.history.pendingLabel,
               value: summary.pendingOrWithheld,
+              tone: 'warning',
               icon: <Clock className="size-4" />,
             },
             {
               label: copy.history.failedOrCancelledLabel,
               value: summary.failedOrCancelled,
+              tone: 'muted',
               icon: <AlertTriangle className="size-4" />,
             },
           ]}
+        />
+        <HistoryOutcomeChart
+          total={summary.total}
+          scored={summary.scored}
+          pendingOrWithheld={summary.pendingOrWithheld}
+          failedOrCancelled={summary.failedOrCancelled}
+          title={copy.history.compositionTitle}
+          ariaLabel={copy.history.compositionAriaLabel}
+          labels={{
+            scored: copy.history.scoredLabel,
+            pendingOrWithheld: copy.history.pendingLabel,
+            failedOrCancelled: copy.history.failedOrCancelledLabel,
+            inProgress: copy.history.inProgressLabel,
+          }}
         />
         <p className="text-xs leading-relaxed text-muted-foreground">
           {copy.common.noCombinedScore}

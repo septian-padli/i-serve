@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowRight, History, Layers } from 'lucide-react';
+import { ArrowRight, CheckCircle2, History, Layers } from 'lucide-react';
 import type { UnitPublic } from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
 import {
@@ -30,6 +30,11 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
+import {
+  ProgressMeter,
+  deriveUnitProgressStatus,
+  splitSyntheticTitle,
+} from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { activityIdentityKey } from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
@@ -302,18 +307,50 @@ export function UnitDetailView({
     );
   }
 
+  const { isSynthetic, cleanTitle } = splitSyntheticTitle(publicUnit.title);
+  const {
+    hasReadyProgress,
+    unitTotal,
+    unitCompleted,
+    isUnitCompleted,
+    isUnitInProgress,
+    unitPercent,
+  } = deriveUnitProgressStatus(unitProgress);
+
+  const unitStatusBadges =
+    isSynthetic || isUnitCompleted || isUnitInProgress ? (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {isSynthetic ? (
+          <Badge variant="neutral" size="sm">
+            {copy.learning.syntheticBadgeLabel}
+          </Badge>
+        ) : null}
+        {isUnitCompleted ? (
+          <Badge variant="success" size="sm">
+            <CheckCircle2 aria-hidden="true" />
+            {copy.learning.unitCompletedLabel}
+          </Badge>
+        ) : isUnitInProgress ? (
+          <Badge variant="default" size="sm">
+            {copy.learning.unitInProgressLabel}
+          </Badge>
+        ) : null}
+      </div>
+    ) : undefined;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={publicUnit.title}
+        title={cleanTitle}
         description={publicUnit.summary ?? undefined}
+        status={unitStatusBadges}
         breadcrumbs={[
           { label: copy.nav.home, href: localeHref('/app', locale) },
           {
             label: copy.nav.learning,
             href: localeHref('/app/learning', locale),
           },
-          { label: publicUnit.title },
+          { label: cleanTitle },
         ]}
         backLink={{
           label: copy.common.backToLearning,
@@ -321,61 +358,78 @@ export function UnitDetailView({
         }}
       />
 
-      <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-card/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-            <Layers
-              className="size-3.5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <span>
-              {copy.learning.unitScenariosCount(publicUnit.scenarios.length)}
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <Layers
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span>
+                {copy.learning.unitScenariosCount(publicUnit.scenarios.length)}
+              </span>
             </span>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <History className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {projectionState === 'loading'
-                ? copy.unitDetail.progressLoading
-                : projectionState === 'ready' && unitAttemptSummary
-                  ? copy.learning.attemptsSummary(
-                      unitAttemptSummary.sessionCount,
-                      unitAttemptSummary.scoredCount,
-                    )
-                  : copy.unitDetail.progressUnavailable}
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <History className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {projectionState === 'loading'
+                  ? copy.unitDetail.progressLoading
+                  : projectionState === 'ready' && unitAttemptSummary
+                    ? copy.learning.attemptsSummary(
+                        unitAttemptSummary.sessionCount,
+                        unitAttemptSummary.scoredCount,
+                      )
+                    : copy.unitDetail.progressUnavailable}
+              </span>
             </span>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {projectionState === 'loading'
-              ? copy.unitDetail.progressLoading
-              : unitProgress.status === 'ready' &&
-                  unitProgress.completedActivities !== null &&
-                  unitProgress.totalActivities !== null
-                ? `${copy.unitDetail.progressTitle}: ${copy.unitDetail.progressSummary(
-                    unitProgress.completedActivities,
-                    unitProgress.totalActivities,
-                  )}`
-                : unitProgress.status === 'empty'
-                  ? copy.unitDetail.progressEmpty
-                  : copy.unitDetail.progressUnavailable}
-          </span>
-          {projectionState === 'ready' &&
-          unitAttemptSummary &&
-          unitAttemptSummary.sessionCount > 0 ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <Link
-                href={localeHref('/app/history', locale)}
-                className="font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {copy.unitDetail.viewHistoryAction}
-              </Link>
-            </>
-          ) : null}
+            {projectionState === 'ready' &&
+            unitAttemptSummary &&
+            unitAttemptSummary.sessionCount > 0 ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  href={localeHref('/app/history', locale)}
+                  className="font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {copy.unitDetail.viewHistoryAction}
+                </Link>
+              </>
+            ) : null}
+          </div>
+
+          <div className="text-xs text-muted-foreground sm:text-right">
+            {projectionState === 'loading' ? (
+              <span>{copy.unitDetail.progressLoading}</span>
+            ) : hasReadyProgress ? (
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:justify-end">
+                <span>
+                  {copy.unitDetail.progressSummary(unitCompleted, unitTotal)}
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  ({unitPercent}%)
+                </span>
+              </div>
+            ) : unitProgress.status === 'empty' ? (
+              <span>{copy.unitDetail.progressEmpty}</span>
+            ) : (
+              <span>{copy.unitDetail.progressUnavailable}</span>
+            )}
+          </div>
         </div>
-        <p className="leading-relaxed">{copy.common.noCombinedScore}</p>
+
+        {projectionState === 'ready' && hasReadyProgress ? (
+          <ProgressMeter
+            value={unitPercent}
+            label={copy.unitDetail.progressTitle}
+            size="md"
+          />
+        ) : null}
+
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {copy.common.noCombinedScore}
+        </p>
       </div>
       {projectionState === 'error' ? (
         <p role="alert" className="text-xs leading-relaxed text-destructive">
@@ -580,7 +634,10 @@ export function UnitDetailView({
                                       {latestAttemptState === 'present' &&
                                       latestAttempt ? (
                                         <>
-                                          {latestProjection?.completed ? (
+                                          {latestProjection?.completed &&
+                                          latestAttempt.status
+                                            .interactionStatus !==
+                                            'finished' ? (
                                             <Badge variant="success" size="sm">
                                               {
                                                 copy.common.interactionStatuses

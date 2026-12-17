@@ -4,19 +4,16 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  cardVariants,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/state-feedback';
-import { ActivityBadge } from '@/components/patterns/activity-badge';
+import {
+  ACTIVITY_ICON,
+  ActivityBadge,
+} from '@/components/patterns/activity-badge';
 import { MetricTile } from '@/components/patterns/stat-card';
 import { SectionCard } from '@/components/patterns/section-card';
 import { getDashboardCommonCopy } from './dashboard-copy';
@@ -208,6 +205,27 @@ const STATS_BADGE_VARIANT: Record<
   unavailable: 'neutral',
 };
 
+const ACTIVITY_SURFACE_STYLE: Record<
+  ActivityType,
+  { ink: string; muted: string; divider: string }
+> = {
+  conversation: {
+    ink: 'text-[var(--activity-conversation-ink)]',
+    muted: 'text-[var(--activity-conversation-muted)]',
+    divider: 'border-[var(--activity-conversation-line)]',
+  },
+  activity: {
+    ink: 'text-[var(--activity-ai-ink)]',
+    muted: 'text-[var(--activity-ai-muted)]',
+    divider: 'border-[var(--activity-ai-line)]',
+  },
+  vocab_focus: {
+    ink: 'text-[var(--activity-vocab-ink)]',
+    muted: 'text-[var(--activity-vocab-muted)]',
+    divider: 'border-[var(--activity-vocab-line)]',
+  },
+};
+
 export function ActivityStatsGrid({
   locale,
   items,
@@ -223,6 +241,8 @@ export function ActivityStatsGrid({
         const { activityType, statistics } = item;
         const aggregate = statistics.aggregate;
         const scoreSeries = aggregate?.scoreSeries ?? [];
+        const Icon = ACTIVITY_ICON[activityType];
+        const surface = ACTIVITY_SURFACE_STYLE[activityType];
         const tone =
           activityType === 'conversation'
             ? 'conversation'
@@ -230,110 +250,111 @@ export function ActivityStatsGrid({
               ? 'ai-activity'
               : 'vocab-focus';
         return (
-          <Card
-            key={activityType}
-            tone={tone}
-            className="flex flex-col justify-between"
-          >
+          <Card key={activityType} tone={tone} className="flex flex-col">
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base">
-                  {copy.activityLabels[activityType]}
-                </CardTitle>
-                <Badge variant={STATS_BADGE_VARIANT[statistics.status]}>
-                  {copy.statisticsStatusLabels[statistics.status]}
-                </Badge>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex size-8 shrink-0 items-center justify-center rounded-lg border',
+                      surface.divider,
+                      surface.ink,
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <CardTitle className={cn('text-base', surface.ink)}>
+                    {copy.activityLabels[activityType]}
+                  </CardTitle>
+                </div>
+                {statistics.status !== 'ready' ? (
+                  <Badge variant={STATS_BADGE_VARIANT[statistics.status]}>
+                    {copy.statisticsStatusLabels[statistics.status]}
+                  </Badge>
+                ) : null}
               </div>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
               {aggregate ? (
                 <>
-                  <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                    <div
-                      className={cn(
-                        cardVariants({ variant: 'subtle' }),
-                        'bg-card',
-                        'px-3 py-2',
-                      )}
-                    >
-                      <dt className="text-xs text-muted-foreground">
+                  <dl className="grid grid-cols-2 gap-4">
+                    <div className="min-w-0">
+                      <dt className={cn('text-xs font-medium', surface.muted)}>
                         {copy.totalSessionsLabel}
                       </dt>
-                      <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
+                      <dd
+                        className={cn(
+                          'mt-1 text-2xl font-semibold leading-none tabular-nums',
+                          surface.ink,
+                        )}
+                      >
                         {aggregate.sourceSessionCount}
                       </dd>
                     </div>
-                    <div
-                      className={cn(
-                        cardVariants({ variant: 'subtle' }),
-                        'bg-card',
-                        'px-3 py-2',
-                      )}
-                    >
-                      <dt className="text-xs text-muted-foreground">
+                    <div className="min-w-0">
+                      <dt className={cn('text-xs font-medium', surface.muted)}>
                         {copy.scoredSessionsLabel}
                       </dt>
-                      <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
+                      <dd
+                        className={cn(
+                          'mt-1 text-2xl font-semibold leading-none tabular-nums',
+                          surface.ink,
+                        )}
+                      >
                         {aggregate.scoredSessionCount}
                       </dd>
                     </div>
                   </dl>
-                  {scoreSeries.length > 0 ? (
-                    <div className="space-y-2">
-                      {scoreSeries.map((series) => (
-                        <div
-                          key={`${series.activityType}|${series.comparisonKey}|${series.synthetic === true ? 'synthetic' : 'real'}`}
-                          className={cn(
-                            cardVariants({ variant: 'subtle' }),
-                            'bg-card',
-                            'space-y-1 px-3 py-2.5 text-xs',
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-muted-foreground">
-                              {copy.averageSampleLabel}
-                            </span>
-                            <span className="text-sm font-bold tabular-nums text-foreground">
-                              {series.averageScore ?? copy.noScoreRecorded}
-                            </span>
+                  <div className={cn('border-t pt-3', surface.divider)}>
+                    {scoreSeries.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {scoreSeries.map((series) => (
+                          <div
+                            key={`${series.activityType}|${series.comparisonKey}|${series.synthetic === true ? 'synthetic' : 'real'}`}
+                            className="space-y-1 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={cn('font-medium', surface.muted)}
+                                >
+                                  {copy.averageSampleLabel}
+                                </span>
+                                {series.synthetic === true ? (
+                                  <Badge variant="neutral" size="sm">
+                                    {copy.syntheticSeriesLabel}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <span
+                                className={cn(
+                                  'text-base font-bold tabular-nums',
+                                  surface.ink,
+                                )}
+                              >
+                                {series.averageScore ?? copy.noScoreRecorded}
+                              </span>
+                            </div>
+                            <p className={cn('tabular-nums', surface.muted)}>
+                              {copy.scoreScaleLabel}:{' '}
+                              {series.scoreScale.minimum}
+                              {locale === 'id' ? ' s.d. ' : ' to '}
+                              {series.scoreScale.maximum} ·{' '}
+                              {copy.eligibleCountLabel}: {series.eligibleCount}
+                            </p>
                           </div>
-                          {series.synthetic === true ? (
-                            <Badge variant="neutral" size="sm">
-                              {copy.syntheticSeriesLabel}
-                            </Badge>
-                          ) : null}
-                          <p className="break-words text-muted-foreground">
-                            {series.comparisonKey}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {copy.scoreScaleLabel}: {series.scoreScale.minimum}
-                            {locale === 'id' ? ' s.d. ' : ' to '}
-                            {series.scoreScale.maximum} (
-                            {copy.eligibleCountLabel}: {series.eligibleCount})
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p
-                      className={cn(
-                        cardVariants({ variant: 'subtle' }),
-                        'bg-card',
-                        'px-3 py-2 text-xs text-muted-foreground',
-                      )}
-                    >
-                      {copy.noScoreRecorded}
-                    </p>
-                  )}
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={cn('text-xs', surface.muted)}>
+                        {copy.noScoreRecorded}
+                      </p>
+                    )}
+                  </div>
                 </>
               ) : (
-                <p
-                  className={cn(
-                    cardVariants({ variant: 'subtle' }),
-                    'bg-card',
-                    'px-3 py-2.5 text-xs leading-relaxed text-muted-foreground',
-                  )}
-                >
+                <p className={cn('text-xs leading-relaxed', surface.muted)}>
                   {copy.noScoreRecorded}
                 </p>
               )}
@@ -461,4 +482,106 @@ export function DashboardStateView({
   }
 
   return <EmptyState title={emptyTitle} description={emptyDescription} />;
+}
+
+const SYNTHETIC_TITLE_PATTERN = /^\[SYNTHETIC\]\s*(.+)$/i;
+
+/** Separates `[SYNTHETIC]` fixture prefix so UI views can render it as a discrete badge. */
+export function splitSyntheticTitle(title: string): {
+  isSynthetic: boolean;
+  cleanTitle: string;
+} {
+  const match = title.match(SYNTHETIC_TITLE_PATTERN);
+  if (!match) {
+    return { isSynthetic: false, cleanTitle: title };
+  }
+  return { isSynthetic: true, cleanTitle: match[1].trim() };
+}
+
+export interface UnitProgressEntryInput {
+  status: 'ready' | 'empty' | 'unavailable';
+  completedActivities: number | null;
+  totalActivities: number | null;
+  percent: number | null;
+}
+
+export interface DerivedUnitProgressStatus {
+  hasReadyProgress: boolean;
+  unitTotal: number;
+  unitCompleted: number;
+  isUnitCompleted: boolean;
+  isUnitInProgress: boolean;
+  unitPercent: number;
+}
+
+/** Derives normalized progress flags and percentage for student unit cards and detail headers. */
+export function deriveUnitProgressStatus(
+  unitProgress: UnitProgressEntryInput | undefined,
+): DerivedUnitProgressStatus {
+  const hasReadyProgress =
+    unitProgress?.status === 'ready' &&
+    unitProgress.completedActivities !== null &&
+    unitProgress.totalActivities !== null;
+  const unitTotal = hasReadyProgress ? (unitProgress.totalActivities ?? 0) : 0;
+  const unitCompleted = hasReadyProgress
+    ? (unitProgress.completedActivities ?? 0)
+    : 0;
+  const isUnitCompleted =
+    hasReadyProgress && unitTotal > 0 && unitCompleted >= unitTotal;
+  const isUnitInProgress =
+    hasReadyProgress &&
+    unitTotal > 0 &&
+    unitCompleted > 0 &&
+    unitCompleted < unitTotal;
+  const unitPercent = hasReadyProgress
+    ? (unitProgress.percent ??
+      (unitTotal > 0
+        ? Math.min(100, Math.round((unitCompleted / unitTotal) * 100))
+        : 0))
+    : 0;
+
+  return {
+    hasReadyProgress,
+    unitTotal,
+    unitCompleted,
+    isUnitCompleted,
+    isUnitInProgress,
+    unitPercent,
+  };
+}
+
+/** Accessible horizontal progress bar shared across student dashboard and learning views. */
+export function ProgressMeter({
+  value,
+  label,
+  size = 'md',
+}: {
+  value: number;
+  label: string;
+  size?: 'sm' | 'md';
+}) {
+  const clamped = Math.max(0, Math.min(100, Math.round(value)));
+  const isComplete = clamped >= 100;
+
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={clamped}
+      className={cn(
+        'w-full overflow-hidden rounded-full bg-muted',
+        size === 'sm' ? 'h-1.5' : 'h-2.5',
+      )}
+    >
+      <div
+        className={cn(
+          'h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none',
+          isComplete ? 'bg-success' : 'bg-primary',
+        )}
+        style={{ width: `${clamped}%` }}
+      />
+    </div>
+  );
 }

@@ -179,6 +179,53 @@ export function createSyntheticLecturerDashboardFixture(): LecturerDashboardData
     tableLimits: {
       unitStatistics: { returnedCount: 2, totalCount: 2, truncated: false },
       studentStatistics: { returnedCount: 3, totalCount: 3, truncated: false },
+      dailyActivityTrend: { returnedCount: 2, totalCount: 2, truncated: false },
+    },
+    dailyActivityTrend: [
+      {
+        date: '2026-12-07',
+        totalSessions: 5,
+        conversationSessions: 2,
+        activitySessions: 2,
+        vocabFocusSessions: 1,
+        completedInteractions: 4,
+      },
+      {
+        date: '2026-12-08',
+        totalSessions: 9,
+        conversationSessions: 4,
+        activitySessions: 3,
+        vocabFocusSessions: 2,
+        completedInteractions: 7,
+      },
+    ],
+    cefrDistribution: [
+      {
+        cefrLevel: 'B1',
+        totalCount: 4,
+        conversationCount: 2,
+        activityCount: 1,
+        vocabFocusCount: 1,
+      },
+      {
+        cefrLevel: 'B2',
+        totalCount: 6,
+        conversationCount: 3,
+        activityCount: 2,
+        vocabFocusCount: 1,
+      },
+    ],
+    workspaceSummary: {
+      activeStudents: 3,
+      inactiveStudents: 0,
+      activeLecturers: 1,
+      pendingInvitations: 0,
+      publishedUnits: 1,
+      draftUnits: 1,
+      publishedScenarios: 2,
+      draftScenarios: 1,
+      activeBanners: 2,
+      totalBanners: 3,
     },
     studentStatistics: [
       {

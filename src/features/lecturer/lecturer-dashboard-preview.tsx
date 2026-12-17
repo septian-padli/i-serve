@@ -27,7 +27,13 @@ type Source = 'persisted' | 'mock';
 type Preset = 'ready' | 'empty' | 'loading' | 'error';
 type Detail = { kind: 'student' | 'unit' | 'result'; slug: string };
 const PRESETS: Preset[] = ['ready', 'empty', 'loading', 'error'];
-const MOCK_ROUTES = ['/admin/learning', '/admin/users', '/admin/results'];
+const MOCK_ROUTES = [
+  '/admin/learning',
+  '/admin/learning/create',
+  '/admin/banners',
+  '/admin/users',
+  '/admin/results',
+];
 const subscribeNoop = () => () => {};
 interface Preference {
   source: Source;
@@ -167,84 +173,94 @@ function PreviewControls({
       ? 'empty'
       : preset;
   const controls = (
-    <Card aria-label={id ? 'Pratinjau data dasbor' : 'Dashboard data preview'}>
-      <CardContent className="space-y-3 pt-4 sm:pt-6">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="dashboard-data-source">
-              {id ? 'Sumber data' : 'Data source'}
-            </Label>
-            <Select
-              value={source}
-              onValueChange={(value) => changeSource(value as Source)}
-            >
-              <SelectTrigger id="dashboard-data-source" className="w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="persisted">
-                  {id ? 'Data tersimpan' : 'Persisted data'}
-                </SelectItem>
-                <SelectItem value="mock">Mock UI</SelectItem>
-              </SelectContent>
-            </Select>
+    <Card
+      variant="subtle"
+      className="bg-card/80"
+      aria-label={id ? 'Pratinjau data dasbor' : 'Dashboard data preview'}
+    >
+      <CardContent className="space-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Label
+                htmlFor="dashboard-data-source"
+                className="text-xs text-muted-foreground whitespace-nowrap"
+              >
+                {id ? 'Sumber data' : 'Data source'}
+              </Label>
+              <Select
+                value={source}
+                onValueChange={(value) => changeSource(value as Source)}
+              >
+                <SelectTrigger id="dashboard-data-source" className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="persisted">
+                    {id ? 'Data tersimpan' : 'Persisted data'}
+                  </SelectItem>
+                  <SelectItem value="mock">Mock UI</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {source === 'mock' ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Label
+                    htmlFor="dashboard-preview-state"
+                    className="text-xs text-muted-foreground whitespace-nowrap"
+                  >
+                    {id ? 'Skenario' : 'Preset'}
+                  </Label>
+                  <Select
+                    value={preset}
+                    onValueChange={(value) => changePreset(value as Preset)}
+                  >
+                    <SelectTrigger
+                      id="dashboard-preview-state"
+                      className="w-36"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PRESETS.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {
+                            {
+                              ready: id ? 'Terisi' : 'Populated',
+                              empty: id ? 'Kosong' : 'Empty',
+                              loading: id ? 'Memuat' : 'Loading',
+                              error: id ? 'Gagal' : 'Error',
+                            }[value]
+                          }
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button variant="outline" size="sm" onClick={reset}>
+                  {id ? 'Atur ulang' : 'Reset'}
+                </Button>
+              </>
+            ) : null}
           </div>
           {source === 'mock' ? (
-            <>
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="dashboard-preview-state">
-                  {id ? 'Skenario tampilan' : 'Preview state'}
-                </Label>
-                <Select
-                  value={preset}
-                  onValueChange={(value) => changePreset(value as Preset)}
-                >
-                  <SelectTrigger id="dashboard-preview-state" className="w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PRESETS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {
-                          {
-                            ready: id ? 'Terisi' : 'Populated',
-                            empty: id ? 'Kosong' : 'Empty',
-                            loading: id ? 'Memuat' : 'Loading',
-                            error: id ? 'Gagal' : 'Error',
-                          }[value]
-                        }
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button variant="outline" onClick={reset}>
-                {id ? 'Atur ulang sandbox' : 'Reset sandbox'}
-              </Button>
-              <Badge variant="secondary">
-                {id ? 'Mock · Pratinjau UI' : 'Mock · UI preview'}
-              </Badge>
-            </>
+            <Badge variant="secondary" size="sm">
+              {id ? 'Mock · Pratinjau UI' : 'Mock · UI preview'}
+            </Badge>
           ) : null}
         </div>
-        <p className="max-w-prose text-sm text-muted-foreground" role="status">
+        <p className="text-xs text-muted-foreground" role="status">
           {source === 'mock'
             ? id
-              ? 'Data sintetis untuk perbaikan UI, tidak disimpan ke database. Contoh aktivitas: 7–9 Desember 2026. Pilihan skenario tidak memanggil server.'
-              : 'Synthetic UI data, never saved to the database. Sample activities: December 7–9, 2026. State presets do not call the server.'
+              ? 'Data sintetis di memori (contoh: 7–9 Des 2026). Detail baris dibuka di sandbox; bukan penilaian akademik.'
+              : 'Synthetic in-memory UI data (sample: Dec 7–9, 2026). Row details stay in this sandbox; not academic assessments.'
             : id
-              ? 'Menggunakan API data tersimpan. Data development mungkin berisi seed sintetis.'
-              : 'Using persisted API data. Development data may include synthetic seeds.'}
+              ? 'Menggunakan API data tersimpan (development dapat berisi seed sintetis).'
+              : 'Using persisted API data (development data may include synthetic seeds).'}
         </p>
-        {source === 'mock' ? (
-          <p className="max-w-prose text-xs text-muted-foreground">
-            {id
-              ? 'Detail baris dibuka di sandbox ini. Sidebar dan tautan ke halaman admin lain tetap menggunakan data tersimpan. Ini bukan penilaian akademik.'
-              : 'Row details stay in this sandbox. Sidebar and links to other admin pages use persisted data. These are not academic assessments.'}
-          </p>
-        ) : null}
         {storageBlocked ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-xs text-muted-foreground">
             {id
               ? 'Penyimpanan tab tidak tersedia; pilihan hanya bertahan selama halaman terbuka.'
               : 'Tab storage is unavailable; choices last only while this page stays open.'}
@@ -313,6 +329,19 @@ function PreviewControls({
           onClear: () => {
             setFromDate('');
             setToDate('');
+            setDetail(null);
+          },
+          onSelectPreset: (nextPreset) => {
+            if (nextPreset === 'all') {
+              setFromDate('');
+              setToDate('');
+            } else if (nextPreset === '7d') {
+              setFromDate('2026-12-03');
+              setToDate('2026-12-09');
+            } else {
+              setFromDate('2026-11-10');
+              setToDate('2026-12-09');
+            }
             setDetail(null);
           },
         }}

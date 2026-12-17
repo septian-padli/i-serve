@@ -1,6 +1,9 @@
 import type { LecturerResultSummary, PilotStatistics } from '@/contracts/dto';
 import { createSyntheticLecturerDashboardFixture } from '@/features/dashboard/synthetic-fixtures';
-import type { LecturerDashboardData } from '@/features/dashboard/types';
+import type {
+  LecturerCefrBucket,
+  LecturerDashboardData,
+} from '@/features/dashboard/types';
 import { buildLecturerDashboardData } from './lecturer-dashboard-data';
 
 const CALCULATED_AT = '2026-12-09T23:59:59.000Z';
@@ -136,10 +139,50 @@ export function buildPreviewDashboardData(
       };
     }),
   };
+  const cefrDistribution: LecturerCefrBucket[] = (() => {
+    const scored = results.filter(
+      ({ session }) =>
+        session.status.assessmentStatus === 'completed' &&
+        session.finalScore !== null,
+    );
+    if (scored.length === 0) return [];
+    const counts: Record<
+      'B1' | 'B2',
+      {
+        total: number;
+        conversation: number;
+        activity: number;
+        vocab_focus: number;
+      }
+    > = {
+      B1: { total: 0, conversation: 0, activity: 0, vocab_focus: 0 },
+      B2: { total: 0, conversation: 0, activity: 0, vocab_focus: 0 },
+    };
+    for (const { session } of scored) {
+      const level = Number(session.finalScore) >= 80 ? 'B2' : 'B1';
+      counts[level].total += 1;
+      counts[level][session.status.activityType] += 1;
+    }
+    return (['B1', 'B2'] as const).flatMap((cefrLevel) => {
+      const row = counts[cefrLevel];
+      if (row.total === 0) return [];
+      return [
+        {
+          cefrLevel,
+          totalCount: row.total,
+          conversationCount: row.conversation,
+          activityCount: row.activity,
+          vocabFocusCount: row.vocab_focus,
+        },
+      ];
+    });
+  })();
   const data = buildLecturerDashboardData({
     results,
     units: [],
     pilotStatistics: activityStatistics,
+    cefrDistribution,
+    workspaceSummary: BASE_FIXTURE.workspaceSummary,
     calculatedAt: CALCULATED_AT,
   });
   const catalog = BASE_FIXTURE.unitStatistics;

@@ -188,6 +188,127 @@
         "$ref": "urn:iserve:contract:1:LecturerResultSummary"
       }
     },
+    "dailyActivityTrend": {
+      "type": "array",
+      "maxItems": 90,
+      "description": "Bounded UTC daily session counts split by speaking activity.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "conversationSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "activitySessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "vocabFocusSessions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "completedInteractions": {
+            "$ref": "urn:iserve:contract:1:Count"
+          }
+        },
+        "required": [
+          "date",
+          "totalSessions",
+          "conversationSessions",
+          "activitySessions",
+          "vocabFocusSessions",
+          "completedInteractions"
+        ]
+      }
+    },
+    "cefrDistribution": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "Counts of completed assessed sessions with a persisted CEFR estimate, grouped by CEFR level and activity.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cefrLevel": {
+            "type": "string",
+            "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+          },
+          "totalCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "conversationCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "activityCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          },
+          "vocabFocusCount": {
+            "$ref": "urn:iserve:contract:1:Count"
+          }
+        },
+        "required": [
+          "cefrLevel",
+          "totalCount",
+          "conversationCount",
+          "activityCount",
+          "vocabFocusCount"
+        ]
+      }
+    },
+    "workspaceSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Current persisted account, invitation, catalog, and banner totals independent of reporting period.",
+      "properties": {
+        "activeStudents": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "inactiveStudents": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "activeLecturers": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "pendingInvitations": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "publishedUnits": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "draftUnits": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "publishedScenarios": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "draftScenarios": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "activeBanners": {
+          "$ref": "urn:iserve:contract:1:Count"
+        },
+        "totalBanners": {
+          "$ref": "urn:iserve:contract:1:Count"
+        }
+      },
+      "required": [
+        "activeStudents",
+        "inactiveStudents",
+        "activeLecturers",
+        "pendingInvitations",
+        "publishedUnits",
+        "draftUnits",
+        "publishedScenarios",
+        "draftScenarios",
+        "activeBanners",
+        "totalBanners"
+      ]
+    },
     "tableLimits": {
       "type": "object",
       "additionalProperties": false,
@@ -224,9 +345,25 @@
             }
           },
           "required": ["returnedCount", "totalCount", "truncated"]
+        },
+        "dailyActivityTrend": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "returnedCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "totalCount": {
+              "$ref": "urn:iserve:contract:1:Count"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": ["returnedCount", "totalCount", "truncated"]
         }
       },
-      "required": ["unitStatistics", "studentStatistics"]
+      "required": ["unitStatistics", "studentStatistics", "dailyActivityTrend"]
     }
   },
   "required": [
@@ -237,6 +374,9 @@
     "unitStatistics",
     "studentStatistics",
     "recentActivities",
+    "dailyActivityTrend",
+    "cefrDistribution",
+    "workspaceSummary",
     "tableLimits"
   ]
 }

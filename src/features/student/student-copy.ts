@@ -67,6 +67,13 @@ export interface StudentUiCopy {
     allActivitiesOption: string;
     unitsHeading: string;
     unitVersionPrefix: string;
+    syntheticBadgeLabel: string;
+    unitIndexLabel: (index: number) => string;
+    unitCompletedLabel: string;
+    unitInProgressLabel: string;
+    unitProgressLabel: (completed: number, total: number) => string;
+    continueUnitAction: string;
+    reviewUnitAction: string;
     objectivesCount: (count: number) => string;
     moreObjectivesCount: (count: number) => string;
     scenariosCount: (count: number) => string;
@@ -339,6 +346,10 @@ export interface StudentUiCopy {
     scoredLabel: string;
     pendingLabel: string;
     failedOrCancelledLabel: string;
+    inProgressLabel: string;
+    compositionTitle: string;
+    compositionAriaLabel: string;
+    viewAction: string;
   };
   resultDetail: {
     notFoundTitle: string;
@@ -536,13 +547,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       ownAttemptsLabel: 'Your attempts',
       scoredAttemptsLabel: 'Scored attempts',
       searchLabel: 'Search units',
-      searchPlaceholder: 'Search by unit title, summary, or objective...',
+      searchPlaceholder: 'Search units or objectives...',
       clearSearchLabel: 'Clear search',
       resetFiltersLabel: 'Reset filters',
       activityFilterLabel: 'Available activity',
       allActivitiesOption: 'All activities',
       unitsHeading: 'Available units',
       unitVersionPrefix: 'Version',
+      syntheticBadgeLabel: 'Synthetic',
+      unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
+      unitCompletedLabel: 'Completed',
+      unitInProgressLabel: 'In progress',
+      unitProgressLabel: (completed, total) =>
+        `${completed} / ${total} ${total === 1 ? 'activity' : 'activities'} completed`,
+      continueUnitAction: 'Continue',
+      reviewUnitAction: 'Review',
       objectivesCount: (count) =>
         `${count} ${count === 1 ? 'objective' : 'objectives'}`,
       moreObjectivesCount: (count) => `+${count} more`,
@@ -897,6 +916,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredLabel: 'Scored',
       pendingLabel: 'Pending / withheld',
       failedOrCancelledLabel: 'Failed / cancelled',
+      inProgressLabel: 'In progress',
+      compositionTitle: 'Outcome breakdown',
+      compositionAriaLabel: 'Session outcome breakdown chart',
+      viewAction: 'View',
     },
     resultDetail: {
       notFoundTitle: 'Session or result not found',
@@ -1125,14 +1148,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       ownAttemptsLabel: 'Percobaan Anda',
       scoredAttemptsLabel: 'Percobaan berskor',
       searchLabel: 'Cari unit',
-      searchPlaceholder:
-        'Cari berdasarkan judul unit, ringkasan, atau tujuan...',
+      searchPlaceholder: 'Cari unit atau tujuan...',
       clearSearchLabel: 'Hapus pencarian',
       resetFiltersLabel: 'Atur ulang filter',
       activityFilterLabel: 'Aktivitas tersedia',
       allActivitiesOption: 'Semua aktivitas',
       unitsHeading: 'Unit tersedia',
       unitVersionPrefix: 'Versi',
+      syntheticBadgeLabel: 'Sintetis',
+      unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
+      unitCompletedLabel: 'Selesai',
+      unitInProgressLabel: 'Sedang berjalan',
+      unitProgressLabel: (completed, total) =>
+        `${completed} / ${total} aktivitas selesai`,
+      continueUnitAction: 'Lanjutkan',
+      reviewUnitAction: 'Tinjau ulang',
       objectivesCount: (count) => `${count} tujuan`,
       moreObjectivesCount: (count) => `+${count} lainnya`,
       scenariosCount: (count) => `${count} skenario terbit`,
@@ -1487,6 +1517,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredLabel: 'Berskor',
       pendingLabel: 'Menunggu / ditahan',
       failedOrCancelledLabel: 'Gagal / dibatalkan',
+      inProgressLabel: 'Sedang berjalan',
+      compositionTitle: 'Proporsi status sesi',
+      compositionAriaLabel: 'Diagram proporsi status sesi',
+      viewAction: 'Lihat',
     },
     resultDetail: {
       notFoundTitle: 'Sesi atau hasil tidak ditemukan',

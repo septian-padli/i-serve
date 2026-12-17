@@ -81,6 +81,8 @@ export interface DataTableToolbar {
   onReset?: () => void;
   resetLabel?: string;
   hasActiveFilters?: boolean;
+  extraFilters?: React.ReactNode;
+  helperText?: React.ReactNode;
   actions?: React.ReactNode;
   variant?: 'default' | 'embedded';
   className?: string;

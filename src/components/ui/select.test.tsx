@@ -159,4 +159,58 @@ describe('Select UI component', () => {
     expect(html).toContain('sm:grid-cols-2');
     expect(html).toContain('sm:col-span-2');
   });
+
+  test('FilterBar uses a two-tier symmetric grid for dense multi-filter panels', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        variant="embedded"
+        search={{
+          value: '',
+          onChange: () => {},
+          placeholder: 'Student, unit, scenario',
+        }}
+        filters={[
+          {
+            id: 'student',
+            label: 'Student',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'unit',
+            label: 'Unit',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'scenario',
+            label: 'Scenario',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'activity',
+            label: 'Activity',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+        ]}
+        extraFilters={<div data-testid="date-slot">Date field</div>}
+        helperText={<p>UTC helper note</p>}
+        onReset={() => {}}
+        hasActiveFilters
+        actions={<button type="button">Columns</button>}
+      />,
+    );
+
+    expect(html).toContain('border-b border-border pb-4');
+    expect(html).toContain('sm:grid-cols-2 xl:grid-cols-4');
+    expect(html).toContain('data-testid="date-slot"');
+    expect(html).toContain('UTC helper note');
+    expect(html).toContain('Columns');
+  });
 });

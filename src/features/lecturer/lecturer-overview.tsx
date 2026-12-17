@@ -21,6 +21,17 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin/settings',
 ] as const;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function utcDateOffsetString(daysDelta: number): string {
+  const now = new Date();
+  const shifted = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + daysDelta,
+    ),
+  );
+  return shifted.toISOString().slice(0, 10);
+}
 function utcStartOfDate(value: string): string | undefined {
   if (!DATE_ONLY_RE.test(value)) return undefined;
   return `${value}T00:00:00.000Z`;
@@ -130,6 +141,15 @@ function PersistedLecturerOverview({
         onClear: () => {
           setFromDate('');
           setToDate('');
+        },
+        onSelectPreset: (preset) => {
+          if (preset === 'all') {
+            setFromDate('');
+            setToDate('');
+            return;
+          }
+          setFromDate(utcDateOffsetString(preset === '7d' ? -6 : -29));
+          setToDate(utcDateOffsetString(0));
         },
       }}
       resultsHref={resultsHref}

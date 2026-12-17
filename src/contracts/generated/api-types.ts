@@ -1957,7 +1957,7 @@ export interface paths {
         };
         /**
          * Read bounded, period-filtered Lecturer dashboard aggregate
-         * @description Returns internally consistent operational aggregates for the authorized Lecturer. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
+         * @description Returns internally consistent operational aggregates for the authorized Lecturer, including a bounded UTC daily activity trend (up to 90 days), CEFR level counts for completed assessments, and a current workspace snapshot. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
          */
         get: operations["getLecturerDashboard"];
         put?: never;
@@ -3171,6 +3171,38 @@ export interface components {
                 lastActivityAt: string;
             }[];
             recentActivities: components["schemas"]["LecturerResultSummary"][];
+            /** @description Bounded UTC daily session counts split by speaking activity. */
+            dailyActivityTrend: {
+                /** Format: date */
+                date: string;
+                totalSessions: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                completedInteractions: components["schemas"]["Count"];
+            }[];
+            /** @description Counts of completed assessed sessions with a persisted CEFR estimate, grouped by CEFR level and activity. */
+            cefrDistribution: {
+                /** @enum {string} */
+                cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                totalCount: components["schemas"]["Count"];
+                conversationCount: components["schemas"]["Count"];
+                activityCount: components["schemas"]["Count"];
+                vocabFocusCount: components["schemas"]["Count"];
+            }[];
+            /** @description Current persisted account, invitation, catalog, and banner totals independent of reporting period. */
+            workspaceSummary: {
+                activeStudents: components["schemas"]["Count"];
+                inactiveStudents: components["schemas"]["Count"];
+                activeLecturers: components["schemas"]["Count"];
+                pendingInvitations: components["schemas"]["Count"];
+                publishedUnits: components["schemas"]["Count"];
+                draftUnits: components["schemas"]["Count"];
+                publishedScenarios: components["schemas"]["Count"];
+                draftScenarios: components["schemas"]["Count"];
+                activeBanners: components["schemas"]["Count"];
+                totalBanners: components["schemas"]["Count"];
+            };
             /** @description Truthful bounds for collections that may be truncated by the server row cap. */
             tableLimits: {
                 unitStatistics: {
@@ -3179,6 +3211,11 @@ export interface components {
                     truncated: boolean;
                 };
                 studentStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+                dailyActivityTrend: {
                     returnedCount: components["schemas"]["Count"];
                     totalCount: components["schemas"]["Count"];
                     truncated: boolean;

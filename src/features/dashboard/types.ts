@@ -233,6 +233,39 @@ export interface LecturerReportingPeriod {
   timezone: 'UTC';
 }
 
+export type CefrLevel =
+  components['schemas']['LecturerDashboard']['cefrDistribution'][number]['cefrLevel'];
+
+export interface LecturerDailyTrendPoint {
+  date: string;
+  totalSessions: number;
+  conversationSessions: number;
+  activitySessions: number;
+  vocabFocusSessions: number;
+  completedInteractions: number;
+}
+
+export interface LecturerCefrBucket {
+  cefrLevel: CefrLevel;
+  totalCount: number;
+  conversationCount: number;
+  activityCount: number;
+  vocabFocusCount: number;
+}
+
+export interface LecturerWorkspaceSummary {
+  activeStudents: number;
+  inactiveStudents: number;
+  activeLecturers: number;
+  pendingInvitations: number;
+  publishedUnits: number;
+  draftUnits: number;
+  publishedScenarios: number;
+  draftScenarios: number;
+  activeBanners: number;
+  totalBanners: number;
+}
+
 export interface LecturerTableLimit {
   returnedCount: number;
   totalCount: number;
@@ -246,8 +279,12 @@ export interface LecturerDashboardData {
   unitStatistics: readonly LecturerUnitStat[];
   studentStatistics: readonly LecturerStudentStat[];
   recentActivities: readonly LecturerResultSummary[];
+  dailyActivityTrend: readonly LecturerDailyTrendPoint[];
+  cefrDistribution: readonly LecturerCefrBucket[];
+  workspaceSummary: LecturerWorkspaceSummary;
   tableLimits: {
     unitStatistics: LecturerTableLimit;
     studentStatistics: LecturerTableLimit;
+    dailyActivityTrend: LecturerTableLimit;
   };
 }
