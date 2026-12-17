@@ -4,6 +4,7 @@ import * as React from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Plus, Save } from 'lucide-react';
+import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
@@ -27,9 +28,9 @@ import {
   SectionHeader,
   ConfirmDialog,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { getBannerManagementCopy } from './banner-copy';
 import {
   BANNER_MAX_COUNT,
@@ -40,7 +41,6 @@ import {
 } from './banner-helpers';
 import { BannerRepeaterItem } from './banner-repeater-item';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert } from './shared';
 
 type BusyAction = 'save' | 'discard' | 'create' | 'duplicate' | 'delete' | null;
 
@@ -75,8 +75,6 @@ export function BannerManagement() {
     null,
   );
   const [busy, setBusy] = React.useState<BusyAction>(null);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [previewLocaleOverride, setPreviewLocaleOverride] =
     React.useState<UiLocale | null>(null);
   const previewLocale = previewLocaleOverride ?? locale;
@@ -90,8 +88,6 @@ export function BannerManagement() {
       if (options.showLoading) {
         setLoadState('loading');
       }
-      setActionError(null);
-      setFeedback(null);
       try {
         const { items } = await bannersClient.listAdmin();
         const nextDrafts = toBannerDrafts(items);
@@ -118,7 +114,7 @@ export function BannerManagement() {
         if (options.showLoading) {
           setLoadState('error');
         } else {
-          setActionError(errorMessage(error, options.errorFallback));
+          toast.error(errorMessage(error, options.errorFallback));
         }
       }
     },
@@ -167,6 +163,15 @@ export function BannerManagement() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges]);
 
+  const unsavedNotifiedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (hasUnsavedChanges && !unsavedNotifiedRef.current) {
+      toast.warning(copy.unsavedChangesNotice);
+    }
+    unsavedNotifiedRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges, copy.unsavedChangesNotice]);
+
   const previewCopy = React.useMemo(
     () => getStudentDashboardCopy(previewLocale).student,
     [previewLocale],
@@ -188,7 +193,6 @@ export function BannerManagement() {
     if (fromIndex === toIndex) {
       return;
     }
-    setFeedback(null);
     setDrafts((prev) => {
       if (
         fromIndex < 0 ||
@@ -210,7 +214,6 @@ export function BannerManagement() {
 
   const handleUpdateDraft = React.useCallback(
     (id: string, nextDraft: StudentBannerDraft) => {
-      setFeedback(null);
       setDrafts((prev) =>
         prev.map((item) => (item.id === id ? nextDraft : item)),
       );
@@ -223,8 +226,6 @@ export function BannerManagement() {
       return;
     }
     setBusy('create');
-    setActionError(null);
-    setFeedback(null);
     void (async () => {
       try {
         const base = createEmptyBannerDraft(drafts.length + 1);
@@ -241,7 +242,7 @@ export function BannerManagement() {
         setSavedOrder((prev) => [...prev, draft.id]);
         setExpandedIds((prev) => ({ ...prev, [draft.id]: true }));
       } catch (error) {
-        setActionError(errorMessage(error, copy.saveErrorFallback));
+        toast.error(errorMessage(error, copy.saveErrorFallback));
       } finally {
         setBusy(null);
       }
@@ -255,8 +256,6 @@ export function BannerManagement() {
         return;
       }
       setBusy('duplicate');
-      setActionError(null);
-      setFeedback(null);
       void (async () => {
         try {
           const copyDraft = duplicateBannerDraft(source);
@@ -281,7 +280,7 @@ export function BannerManagement() {
           setSavedOrder((prev) => [...prev, draft.id]);
           setExpandedIds((prev) => ({ ...prev, [draft.id]: true }));
         } catch (error) {
-          setActionError(errorMessage(error, copy.saveErrorFallback));
+          toast.error(errorMessage(error, copy.saveErrorFallback));
         } finally {
           setBusy(null);
         }
@@ -296,7 +295,7 @@ export function BannerManagement() {
         return;
       }
       if (hasUnsavedChanges) {
-        setActionError(copy.unsavedChangesNotice);
+        toast.warning(copy.unsavedChangesNotice);
         return;
       }
       setDeleteTargetId(id);
@@ -309,8 +308,6 @@ export function BannerManagement() {
       return;
     }
     setBusy('delete');
-    setActionError(null);
-    setFeedback(null);
     try {
       const etag = etags[deleteTargetId];
       if (!etag) {
@@ -325,7 +322,7 @@ export function BannerManagement() {
         errorFallback: copy.deleteErrorFallback,
       });
     } catch (error) {
-      setActionError(errorMessage(error, copy.deleteErrorFallback));
+      toast.error(errorMessage(error, copy.deleteErrorFallback));
     } finally {
       setBusy(null);
       setDeleteTargetId(null);
@@ -343,8 +340,6 @@ export function BannerManagement() {
       return;
     }
     setBusy('save');
-    setActionError(null);
-    setFeedback(null);
     void (async () => {
       const writesById = new Map(
         drafts.map((draft) => [
@@ -392,9 +387,9 @@ export function BannerManagement() {
         }
 
         setSavedOrder(drafts.map((draft) => draft.id));
-        setFeedback(copy.saveSuccessMessage);
+        toast.success(copy.saveSuccessMessage);
       } catch (error) {
-        setActionError(errorMessage(error, copy.saveErrorFallback));
+        toast.error(errorMessage(error, copy.saveErrorFallback));
       } finally {
         setBusy(null);
       }
@@ -556,26 +551,19 @@ export function BannerManagement() {
         breadcrumbs={breadcrumbs}
         breadcrumbLabel={lecturerCopy.nav.workspaceNavLabel}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleAddBanner}
-              disabled={addDisabled}
-              title={limitReached ? copy.limitReachedMessage : undefined}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              <span>{copy.addBannerAction}</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="default"
+            className="w-full sm:w-auto"
+            onClick={handleAddBanner}
+            disabled={addDisabled}
+            title={limitReached ? copy.limitReachedMessage : undefined}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>{copy.addBannerAction}</span>
+          </Button>
         }
       />
-
-      {hasUnsavedChanges ? (
-        <Alert variant="warning">{copy.unsavedChangesNotice}</Alert>
-      ) : null}
-
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <SectionCard
         title={copy.previewSectionTitle}
@@ -584,21 +572,29 @@ export function BannerManagement() {
           <div
             role="group"
             aria-label={copy.previewLocaleLabel}
-            className="inline-flex items-center rounded-full border border-border bg-muted p-0.5"
+            className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-muted p-1"
           >
-            {(['en', 'id'] as const).map((targetLocale) => (
-              <Button
-                key={targetLocale}
-                type="button"
-                size="sm"
-                aria-pressed={previewLocale === targetLocale}
-                variant={previewLocale === targetLocale ? 'default' : 'ghost'}
-                onClick={() => setPreviewLocaleOverride(targetLocale)}
-                className="h-8 rounded-full px-3 text-xs"
-              >
-                {targetLocale.toUpperCase()}
-              </Button>
-            ))}
+            {(['en', 'id'] as const).map((targetLocale) => {
+              const isSelected = previewLocale === targetLocale;
+              return (
+                <Button
+                  key={targetLocale}
+                  type="button"
+                  size="sm"
+                  aria-pressed={isSelected}
+                  variant="ghost"
+                  onClick={() => setPreviewLocaleOverride(targetLocale)}
+                  className={cn(
+                    'min-h-10 rounded-full border px-3.5 text-xs sm:min-h-8 sm:px-3',
+                    isSelected
+                      ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] font-semibold text-[var(--activity-conversation-ink)] shadow-[var(--shadow-surface)] hover:bg-[var(--activity-conversation)] hover:text-[var(--activity-conversation-ink)]'
+                      : 'border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground',
+                  )}
+                >
+                  {targetLocale.toUpperCase()}
+                </Button>
+              );
+            })}
           </div>
         }
       >
@@ -624,32 +620,38 @@ export function BannerManagement() {
           title={copy.repeaterSectionTitle}
           description={copy.repeaterSectionDescription}
           divider
+          badge={
+            <Badge variant="neutral" size="sm">
+              {copy.repeaterCountSummary(drafts.length, activeCount)}
+            </Badge>
+          }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="neutral">
-                {copy.repeaterCountSummary(drafts.length, activeCount)}
-              </Badge>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDiscard}
-                disabled={busy !== null || !hasUnsavedChanges}
-              >
-                {copy.discardChangesAction}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSave}
-                disabled={busy !== null || !hasUnsavedChanges}
-                loading={busy === 'save'}
-                loadingLabel={copy.savingLabel}
-              >
-                <Save className="size-4" aria-hidden="true" />
-                <span>{copy.saveChangesAction}</span>
-              </Button>
-            </div>
+            hasUnsavedChanges || busy === 'save' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  onClick={handleDiscard}
+                  disabled={busy !== null || !hasUnsavedChanges}
+                >
+                  {copy.discardChangesAction}
+                </Button>
+                <Button
+                  type="button"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  onClick={handleSave}
+                  disabled={busy !== null || !hasUnsavedChanges}
+                  loading={busy === 'save'}
+                  loadingLabel={copy.savingLabel}
+                >
+                  <Save className="size-4" aria-hidden="true" />
+                  <span>{copy.saveChangesAction}</span>
+                </Button>
+              </>
+            ) : undefined
           }
         />
 

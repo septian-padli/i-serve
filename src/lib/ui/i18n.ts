@@ -206,6 +206,29 @@ export interface UiDictionary {
         deleteTable: string;
       };
     };
+    audioPlayer: {
+      defaultLabel: string;
+      play: string;
+      pause: string;
+      replay: string;
+      replayDisabled: string;
+      seek: string;
+      seekDisabled: string;
+      mute: string;
+      unmute: string;
+      volume: string;
+      playbackRate: string;
+      playbackRateValue: string;
+      loading: string;
+      buffering: string;
+      unknownDuration: string;
+      timeSeparator: string;
+      errorGeneric: string;
+      errorNetwork: string;
+      errorDecode: string;
+      errorUnsupported: string;
+      errorUnavailable: string;
+    };
   };
 }
 
@@ -421,6 +444,29 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
           deleteTable: 'Delete table',
         },
       },
+      audioPlayer: {
+        defaultLabel: 'Audio player',
+        play: 'Play audio',
+        pause: 'Pause audio',
+        replay: 'Replay audio',
+        replayDisabled: 'Playback complete',
+        seek: 'Seek audio position',
+        seekDisabled: 'Seeking is disabled for this audio',
+        mute: 'Mute audio',
+        unmute: 'Unmute audio',
+        volume: 'Audio volume',
+        playbackRate: 'Playback speed',
+        playbackRateValue: 'Playback speed {rate}x',
+        loading: 'Loading audio…',
+        buffering: 'Buffering…',
+        unknownDuration: 'Duration unknown',
+        timeSeparator: '/',
+        errorGeneric: 'Unable to play this audio.',
+        errorNetwork: 'Network error while loading audio.',
+        errorDecode: 'Audio format could not be decoded.',
+        errorUnsupported: 'Audio source is unavailable or unsupported.',
+        errorUnavailable: 'No audio source is available.',
+      },
     },
   },
   id: {
@@ -633,6 +679,29 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
           deleteColumn: 'Hapus kolom',
           deleteTable: 'Hapus tabel',
         },
+      },
+      audioPlayer: {
+        defaultLabel: 'Pemutar audio',
+        play: 'Putar audio',
+        pause: 'Jeda audio',
+        replay: 'Putar ulang audio',
+        replayDisabled: 'Pemutaran selesai',
+        seek: 'Geser posisi audio',
+        seekDisabled: 'Menggeser posisi dinonaktifkan untuk audio ini',
+        mute: 'Bisukan audio',
+        unmute: 'Bunyikan audio',
+        volume: 'Volume audio',
+        playbackRate: 'Kecepatan putar',
+        playbackRateValue: 'Kecepatan putar {rate}x',
+        loading: 'Memuat audio…',
+        buffering: 'Menyangga audio…',
+        unknownDuration: 'Durasi belum diketahui',
+        timeSeparator: '/',
+        errorGeneric: 'Audio tidak dapat diputar.',
+        errorNetwork: 'Kesalahan jaringan saat memuat audio.',
+        errorDecode: 'Format audio tidak dapat diproses.',
+        errorUnsupported: 'Sumber audio tidak tersedia atau tidak didukung.',
+        errorUnavailable: 'Sumber audio belum tersedia.',
       },
     },
   },

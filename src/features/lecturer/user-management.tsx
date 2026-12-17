@@ -3,9 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Eye, MoreHorizontal, UserCheck, UserX } from 'lucide-react';
-import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
-import { cardVariants } from '@/components/ui/card';
 import type { Profile } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
@@ -36,9 +34,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
+import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
 import { InvitationManagement } from './invitation-management';
-import { ActionFeedbackAlert } from './shared';
 
 const PAGE_SIZE = 10;
 
@@ -47,7 +45,6 @@ interface UserRowActionsProps {
   locale: UiLocale;
   copy: LecturerCopy;
   togglePending: boolean;
-  triggerSize?: 'sm' | 'default';
   onRequestToggle: (target: {
     userSlug: string;
     nextStatus: 'active' | 'inactive';
@@ -59,7 +56,6 @@ function UserRowActions({
   locale,
   copy,
   togglePending,
-  triggerSize = 'sm',
   onRequestToggle,
 }: UserRowActionsProps) {
   const openingDialogRef = React.useRef(false);
@@ -71,7 +67,8 @@ function UserRowActions({
       <DropdownMenuTrigger asChild>
         <IconButton
           variant="ghost"
-          size={triggerSize}
+          size="sm"
+          className="size-11 md:size-9"
           label={`${copy.users.columns.action}: ${user.name}`}
           icon={<MoreHorizontal aria-hidden="true" />}
         />
@@ -150,8 +147,6 @@ export function UserManagement() {
     nextStatus: 'active' | 'inactive';
   } | null>(null);
   const [togglePending, setTogglePending] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -203,65 +198,6 @@ export function UserManagement() {
       </span>
     );
 
-  const renderUserCard = (user: Profile) => {
-    const isStudent = user.role === 'student';
-    return (
-      <article className={cn(cardVariants(), 'p-4')}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <Link
-              href={localeHref(`/admin/users/${user.slug}`, locale)}
-              className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {user.name}
-            </Link>
-            <p
-              className="truncate font-mono text-[11px] text-muted-foreground/80"
-              title={user.slug}
-            >
-              {user.slug}
-            </p>
-            <p className="break-words text-sm text-muted-foreground">
-              {user.email}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <StatusBadge status={user.status} locale={locale} />
-            <UserRowActions
-              user={user}
-              locale={locale}
-              copy={copy}
-              togglePending={togglePending}
-              triggerSize="default"
-              onRequestToggle={setPendingToggle}
-            />
-          </div>
-        </div>
-
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
-          <div className="space-y-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.users.columns.role}
-            </dt>
-            <dd className="text-sm text-foreground">
-              <Badge variant={isStudent ? 'outline' : 'secondary'}>
-                {isStudent ? copy.users.roleStudent : copy.users.roleLecturer}
-              </Badge>
-            </dd>
-          </div>
-          <div className="space-y-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.users.columns.locale}
-            </dt>
-            <dd className="text-sm text-foreground">
-              {renderLocaleValue(user.preferredLocale)}
-            </dd>
-          </div>
-        </dl>
-      </article>
-    );
-  };
-
   const resetFilters = () => {
     setSearch('');
     setRoleFilter('all');
@@ -272,8 +208,6 @@ export function UserManagement() {
   const handleConfirmToggle = async () => {
     if (!pendingToggle || togglePending) return;
     const target = pendingToggle;
-    setFeedback(null);
-    setActionError(null);
     setTogglePending(true);
 
     try {
@@ -287,11 +221,11 @@ export function UserManagement() {
         current.etag,
       );
       setPendingToggle(null);
-      setFeedback(copy.common.statusUpdatedFeedback);
+      toast.success(copy.common.statusUpdatedFeedback);
       setReloadNonce((n) => n + 1);
     } catch (error) {
       setPendingToggle(null);
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${
           error instanceof ApiProblemError ? error.message : 'error'
         }`,
@@ -306,6 +240,7 @@ export function UserManagement() {
       id: 'name',
       header: copy.users.columns.name,
       isRowHeader: true,
+      cellClassName: 'whitespace-nowrap',
       cell: (user) => (
         <div className="min-w-0 space-y-0.5">
           <Link
@@ -326,6 +261,7 @@ export function UserManagement() {
     {
       id: 'email',
       header: copy.users.columns.email,
+      cellClassName: 'whitespace-nowrap',
       cell: (user) => (
         <span className="text-xs text-muted-foreground">{user.email}</span>
       ),
@@ -344,6 +280,7 @@ export function UserManagement() {
     {
       id: 'locale',
       header: copy.users.columns.locale,
+      cellClassName: 'whitespace-nowrap',
       cell: (user) => renderLocaleValue(user.preferredLocale),
     },
     {
@@ -381,8 +318,6 @@ export function UserManagement() {
         breadcrumbLabel={copy.nav.workspaceNavLabel}
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
       <SectionCard
         title={copy.users.studentsTitle}
         description={copy.users.studentsDescription}
@@ -395,7 +330,7 @@ export function UserManagement() {
         <div className="space-y-4">
           <FilterBar
             locale={locale}
-            className="border-border/70 bg-background/60 p-3.5"
+            variant="embedded"
             search={{
               value: search,
               onChange: (value) => {
@@ -463,8 +398,7 @@ export function UserManagement() {
                 rows={users}
                 getRowKey={(user) => user.slug}
                 caption={copy.users.studentsTitle}
-                mobileLayout="cards"
-                mobileRender={renderUserCard}
+                mobileLayout="scroll"
                 locale={locale}
                 emptyState={
                   <EmptyState
@@ -492,22 +426,26 @@ export function UserManagement() {
         title={copy.users.lecturersTitle}
         description={copy.users.lecturersDescription}
       >
-        <div className="space-y-4">
-          <div className="space-y-1.5 rounded-[var(--radius-md)] border border-border bg-background/60 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold text-foreground">{profile.name}</p>
+        <div className="space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-base font-semibold text-foreground">
+                {profile.name}
+              </p>
+              <p className="break-words text-sm text-muted-foreground">
+                {profile.email}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Badge variant="secondary">
                 {copy.users.currentAccountBadge}
               </Badge>
               <StatusBadge status={profile.status} locale={locale} />
             </div>
-            <p className="break-words text-sm text-muted-foreground">
-              {profile.email}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {copy.users.realAccountNote}
-            </p>
           </div>
+          <p className="border-t border-border/70 pt-3 text-xs leading-relaxed text-muted-foreground">
+            {copy.users.realAccountNote}
+          </p>
         </div>
       </SectionCard>
 

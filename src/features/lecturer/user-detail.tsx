@@ -44,12 +44,11 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert } from './shared';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
   const { locale } = useProtectedSession();
@@ -72,8 +71,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
   const [copiedSlug, setCopiedSlug] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!copiedSlug) return;
@@ -383,8 +380,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   const handleConfirmToggle = async () => {
     if (togglePending) return;
-    setFeedback(null);
-    setActionError(null);
     setTogglePending(true);
 
     try {
@@ -404,7 +399,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       etagRef.current = updated.etag;
       setUser(updated.data);
       setConfirmOpen(false);
-      setFeedback(copy.common.statusUpdatedFeedback);
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
       setConfirmOpen(false);
       if (error instanceof ApiProblemError && error.status === 412) {
@@ -416,7 +411,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           setUser(refreshed.data);
         }
       }
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${
           error instanceof ApiProblemError ? error.message : 'error'
         }`,
@@ -431,10 +426,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       <PageHeader
         title={user.name}
         description={user.email}
-        backLink={{
-          label: copy.nav.backToUsers,
-          href: localeHref('/admin/users', locale),
-        }}
         breadcrumbs={[
           { label: copy.nav.dashboard, href: localeHref('/admin', locale) },
           {
@@ -448,9 +439,10 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           isStudent ? (
             <Button
               type="button"
-              size="sm"
+              size="default"
               variant={nextStatus === 'active' ? 'subtle' : 'outline'}
               className={cn(
+                'w-full sm:w-auto',
                 nextStatus === 'inactive' &&
                   'border-destructive/30 text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground',
               )}
@@ -473,8 +465,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           )
         }
       />
-
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <SectionCard
         title={copy.userDetail.profileTitle}
@@ -554,9 +544,9 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           </dl>
 
           {!isStudent ? (
-            <Alert variant="info">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {copy.userDetail.statusLecturerBlockedNote}
-            </Alert>
+            </p>
           ) : null}
         </div>
       </SectionCard>

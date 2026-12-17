@@ -6,7 +6,7 @@ import { cardVariants } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { SectionCard, StatusBadge } from '@/components/patterns';
+import { AudioPlayer, SectionCard, StatusBadge } from '@/components/patterns';
 import type { QuestionSlot } from '@/contracts/dto';
 import type { UiLocale } from '@/lib/ui/types';
 import { cn } from '@/lib/ui/cn';
@@ -23,6 +23,7 @@ export interface ActivityQuestionPanelProps {
   allowResubmit: boolean;
   audioUrl: string | null;
   previewUrl: string | null;
+  replayLimit?: number | null;
   selectedBoolean: boolean | null;
   playbackError: string | null;
   inlineError: string | null;
@@ -49,6 +50,7 @@ export function ActivityQuestionPanel({
   allowResubmit,
   audioUrl,
   previewUrl,
+  replayLimit = null,
   selectedBoolean,
   playbackError,
   inlineError,
@@ -256,11 +258,20 @@ export function ActivityQuestionPanel({
             {activity.audioPromptDescription}
           </p>
           {audioUrl ? (
-            <audio
-              ref={audioRef}
-              controls
+            <AudioPlayer
               src={audioUrl}
-              className="mt-3 w-full"
+              type="standard"
+              label={activity.audioPromptTitle}
+              showLabel={false}
+              locale={locale}
+              audioRef={audioRef}
+              allowSeeking={replayLimit === null}
+              allowPlaybackRate={false}
+              allowVolumeControl
+              allowReplayAfterEnded={false}
+              playbackGrantKey={slot.playedCount}
+              playbackScope="student-practice"
+              className="mt-3"
               onError={onPlaybackError}
             />
           ) : null}
@@ -285,7 +296,17 @@ export function ActivityQuestionPanel({
             <p className="text-sm font-semibold text-foreground">
               {activity.recordedPreviewLabel}
             </p>
-            <audio controls src={previewUrl} className="w-full" />
+            <AudioPlayer
+              src={previewUrl}
+              type="standard"
+              label={activity.recordedPreviewLabel}
+              showLabel={false}
+              locale={locale}
+              allowSeeking
+              allowPlaybackRate={false}
+              allowVolumeControl
+              playbackScope="student-practice"
+            />
           </div>
         ) : null}
       </div>

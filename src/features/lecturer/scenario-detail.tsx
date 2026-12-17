@@ -43,11 +43,12 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import { ScenarioActivityTab } from './scenario-activity-tab';
 import { ScenarioConversationTab } from './scenario-conversation-tab';
 import { ScenarioVocabTab } from './scenario-vocab-tab';
-import { ActionFeedbackAlert, ReadinessPanel } from './shared';
+import { ReadinessPanel } from './shared';
 
 const ACTIVITY_ORDER: ReadonlyArray<ConfigManagement['activityType']> = [
   'conversation',
@@ -111,8 +112,6 @@ export function ScenarioDetail({
     createEmptyMaterialDocument(),
   );
 
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [activityDirty, setActivityDirty] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('overview');
@@ -335,10 +334,8 @@ export function ScenarioDetail({
 
   const handleSaveOverview = async (event: React.FormEvent) => {
     event.preventDefault();
-    setFeedback(null);
-    setActionError(null);
     if (!title.trim()) {
-      setActionError(copy.scenarioCreate.validationTitleRequired);
+      toast.error(copy.scenarioCreate.validationTitleRequired);
       return;
     }
 
@@ -362,9 +359,9 @@ export function ScenarioDetail({
         materials: materials as Material,
       });
       await refreshAll();
-      setFeedback(copy.common.savedFeedback);
+      toast.success(copy.common.savedFeedback);
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -378,11 +375,9 @@ export function ScenarioDetail({
     activityType: ConfigManagement['activityType'],
     nextAvailable: boolean,
   ) => {
-    setFeedback(null);
-    setActionError(null);
     const entry = configsByType[activityType];
     if (!entry.config || !entry.etag) {
-      setActionError(
+      toast.error(
         locale === 'id'
           ? 'Konfigurasi aktivitas belum dibuat.'
           : 'Activity configuration has not been created yet.',
@@ -399,9 +394,9 @@ export function ScenarioDetail({
         { enabled: nextAvailable },
       );
       await refreshAll();
-      setFeedback(copy.common.statusUpdatedFeedback);
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -412,8 +407,6 @@ export function ScenarioDetail({
   };
 
   const handleConfirmStatus = async () => {
-    setFeedback(null);
-    setActionError(null);
     const action = statusConfirm;
     setStatusConfirm(null);
     if (!action || !scenario) return;
@@ -432,22 +425,22 @@ export function ScenarioDetail({
           scenarioEtag,
         );
         await refreshAll();
-        setFeedback(copy.common.deletedFeedback);
+        toast.success(copy.common.deletedFeedback);
         return;
       }
       if (action === 'published') {
         await m02Client.publishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
-        setFeedback(copy.common.statusUpdatedFeedback);
+        toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
       if (action === 'unpublish') {
         await m02Client.unpublishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
-        setFeedback(copy.common.statusUpdatedFeedback);
+        toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -510,6 +503,8 @@ export function ScenarioDetail({
   );
   const canDeleteScenario = !scenario.slugLocked && !isPublished && !hasConfigs;
   const canDiscardDraft = hasDraft && scenario.published !== null;
+  const hasLifecycleActions =
+    hasDraft || isPublished || canDiscardDraft || canDeleteScenario;
 
   const eligibleQuestionCount = questions.filter((q) => q.eligible).length;
   const eligibleVocabCount = vocabReferences.filter((r) => r.eligible).length;
@@ -520,212 +515,197 @@ export function ScenarioDetail({
       label: copy.scenarioDetail.tabs.overview,
       content: (
         <div className="space-y-6">
-          <div className="grid gap-6 xl:grid-cols-5 xl:items-start">
-            <form
-              onSubmit={handleSaveOverview}
-              className="min-w-0 space-y-6 xl:col-span-3"
-            >
-              <SectionCard title={copy.scenarioDetail.overview.metadataTitle}>
-                <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      id="sc-overview-title"
-                      label={copy.scenarioDetail.overview.titleLabel}
-                      required
-                      requiredText={
-                        locale === 'id' ? 'Wajib diisi' : 'Required'
-                      }
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          value={title}
-                          onChange={(event) => setTitle(event.target.value)}
-                        />
-                      )}
-                    </FormField>
+          <SectionCard
+            title={copy.scenarioDetail.availabilityTitle}
+            description={copy.scenarioDetail.availabilityDescription}
+          >
+            <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+              {ACTIVITY_ORDER.map((activityType) => {
+                const cfg = configsByType[activityType].config;
+                const actReadiness = readiness.activities.find(
+                  (a) => a.activityType === activityType,
+                );
+                const isAvailable = Boolean(cfg?.enabled && cfg?.published);
+                const isPublishedCfg = Boolean(cfg?.published);
 
-                    <FormField
-                      id="sc-overview-summary"
-                      label={copy.scenarioDetail.overview.summaryLabel}
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          value={summary}
-                          onChange={(event) => setSummary(event.target.value)}
-                        />
-                      )}
-                    </FormField>
-                  </div>
-
-                  <FormField
-                    id="sc-overview-context"
-                    label={copy.scenarioDetail.overview.contextLabel}
+                return (
+                  <div
+                    key={activityType}
+                    className="py-4 first:pt-0 last:pb-0 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0"
                   >
-                    {(fieldProps) => (
-                      <Textarea
-                        {...fieldProps}
-                        rows={4}
-                        value={briefContext}
-                        onChange={(event) =>
-                          setBriefContext(event.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
+                    <Switch
+                      id={`avail-${activityType}`}
+                      label={copy.scenarioDetail.activityLabels[activityType]}
+                      description={
+                        isAvailable
+                          ? copy.scenarioDetail.availabilityEnabled
+                          : isPublishedCfg
+                            ? copy.scenarioDetail.availabilityDisabled
+                            : (actReadiness?.issues[0]?.message ??
+                              (locale === 'id'
+                                ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
+                                : 'Publish configuration before enabling.'))
+                      }
+                      checked={isAvailable}
+                      disabled={busy || activityDirty || !isPublishedCfg}
+                      onCheckedChange={(checked) =>
+                        void handleToggleAvailability(activityType, checked)
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </SectionCard>
 
-                  <div className="space-y-3 border-t border-border pt-5">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {copy.scenarioDetail.overview.objectivesTitle}
-                    </h3>
-                    {objectives.map((objective, idx) => (
-                      <div
-                        key={objective.key}
-                        className="flex items-start gap-2"
+          <form onSubmit={handleSaveOverview} className="space-y-6">
+            <SectionCard title={copy.scenarioDetail.overview.metadataTitle}>
+              <div className="space-y-4">
+                <FormField
+                  id="sc-overview-title"
+                  label={copy.scenarioDetail.overview.titleLabel}
+                  required
+                  requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="sc-overview-summary"
+                  label={copy.scenarioDetail.overview.summaryLabel}
+                >
+                  {(fieldProps) => (
+                    <Textarea
+                      {...fieldProps}
+                      rows={2}
+                      value={summary}
+                      onChange={(event) => setSummary(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="sc-overview-context"
+                  label={copy.scenarioDetail.overview.contextLabel}
+                >
+                  {(fieldProps) => (
+                    <Textarea
+                      {...fieldProps}
+                      rows={4}
+                      value={briefContext}
+                      onChange={(event) => setBriefContext(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <div className="space-y-3 border-t border-border pt-5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {copy.scenarioDetail.overview.objectivesTitle}
+                  </h3>
+                  {objectives.map((objective, idx) => (
+                    <div key={objective.key} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
-                        >
-                          {idx + 1}
-                        </span>
-                        <Input
-                          className="min-w-0 flex-1"
-                          aria-label={`${copy.scenarioDetail.overview.objectivesTitle} ${idx + 1}`}
-                          value={objective.text}
-                          onChange={(event) =>
-                            setObjectives((prev) =>
-                              prev.map((item) =>
-                                item.key === objective.key
-                                  ? { ...item, text: event.target.value }
-                                  : item,
-                              ),
-                            )
-                          }
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                          className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
-                          onClick={() =>
-                            setObjectives((prev) =>
-                              prev.filter((item) => item.key !== objective.key),
-                            )
-                          }
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    ))}
-                    <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
-                      <Input
-                        className="min-w-0 flex-1"
-                        aria-label={copy.scenarioCreate.objectivePlaceholder}
-                        value={newObjective}
+                        {idx + 1}
+                      </span>
+                      <Textarea
+                        rows={2}
+                        className="min-h-11 min-w-0 flex-1 resize-y"
+                        aria-label={`${copy.scenarioDetail.overview.objectivesTitle} ${idx + 1}`}
+                        value={objective.text}
                         onChange={(event) =>
-                          setNewObjective(event.target.value)
+                          setObjectives((prev) =>
+                            prev.map((item) =>
+                              item.key === objective.key
+                                ? { ...item, text: event.target.value }
+                                : item,
+                            ),
+                          )
                         }
-                        placeholder={copy.scenarioCreate.objectivePlaceholder}
                       />
                       <Button
                         type="button"
-                        variant="outline"
-                        className="shrink-0"
-                        onClick={() => {
-                          const trimmed = newObjective.trim();
-                          if (!trimmed) return;
-                          setObjectives((prev) => [
-                            ...prev,
-                            {
-                              key: `sc-obj-${prev.length + 1}-${Date.now().toString(36)}`,
-                              text: trimmed,
-                            },
-                          ]);
-                          setNewObjective('');
-                        }}
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${copy.common.removeItem} ${idx + 1}`}
+                        className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                        onClick={() =>
+                          setObjectives((prev) =>
+                            prev.filter((item) => item.key !== objective.key),
+                          )
+                        }
                       >
-                        <Plus className="size-4" aria-hidden="true" />
-                        <span>{copy.scenarioCreate.addObjective}</span>
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
-
-                  <RichTextEditor
-                    id="sc-overview-notes"
-                    label={copy.scenarioDetail.overview.notesLabel}
-                    value={materials}
-                    onChange={setMaterials}
-                    resolveAssetUrl={(assetId) =>
-                      `/api/v1/assets/${assetId}/mock-content`
-                    }
-                    locale={locale}
-                    surface="inline"
-                  />
-
-                  <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                  ))}
+                  <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                    <Input
+                      className="min-w-0 flex-1"
+                      aria-label={copy.scenarioCreate.objectivePlaceholder}
+                      value={newObjective}
+                      onChange={(event) => setNewObjective(event.target.value)}
+                      placeholder={copy.scenarioCreate.objectivePlaceholder}
+                    />
                     <Button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full sm:w-auto"
+                      type="button"
+                      variant="outline"
+                      className="shrink-0"
+                      onClick={() => {
+                        const trimmed = newObjective.trim();
+                        if (!trimmed) return;
+                        setObjectives((prev) => [
+                          ...prev,
+                          {
+                            key: `sc-obj-${prev.length + 1}-${Date.now().toString(36)}`,
+                            text: trimmed,
+                          },
+                        ]);
+                        setNewObjective('');
+                      }}
                     >
-                      {hasDraft
-                        ? copy.common.saveDraft
-                        : locale === 'id'
-                          ? 'Simpan sebagai draf baru'
-                          : 'Save as new draft'}
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{copy.scenarioCreate.addObjective}</span>
                     </Button>
                   </div>
                 </div>
-              </SectionCard>
-            </form>
 
-            <SectionCard
-              title={copy.scenarioDetail.availabilityTitle}
-              description={copy.scenarioDetail.availabilityDescription}
-              className="min-w-0 xl:col-span-2"
-            >
-              <div className="divide-y divide-border">
-                {ACTIVITY_ORDER.map((activityType) => {
-                  const cfg = configsByType[activityType].config;
-                  const actReadiness = readiness.activities.find(
-                    (a) => a.activityType === activityType,
-                  );
-                  const isAvailable = Boolean(cfg?.enabled && cfg?.published);
-                  const isPublishedCfg = Boolean(cfg?.published);
+                <RichTextEditor
+                  id="sc-overview-notes"
+                  label={copy.scenarioDetail.overview.notesLabel}
+                  value={materials}
+                  onChange={setMaterials}
+                  resolveAssetUrl={(assetId) =>
+                    `/api/v1/assets/${assetId}/mock-content`
+                  }
+                  locale={locale}
+                  surface="inline"
+                />
 
-                  return (
-                    <div
-                      key={activityType}
-                      className="py-4 first:pt-0 last:pb-0"
-                    >
-                      <Switch
-                        id={`avail-${activityType}`}
-                        label={copy.scenarioDetail.activityLabels[activityType]}
-                        description={
-                          isAvailable
-                            ? copy.scenarioDetail.availabilityEnabled
-                            : isPublishedCfg
-                              ? copy.scenarioDetail.availabilityDisabled
-                              : (actReadiness?.issues[0]?.message ??
-                                (locale === 'id'
-                                  ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
-                                  : 'Publish configuration before enabling.'))
-                        }
-                        checked={isAvailable}
-                        disabled={busy || activityDirty || !isPublishedCfg}
-                        onCheckedChange={(checked) =>
-                          void handleToggleAvailability(activityType, checked)
-                        }
-                      />
-                    </div>
-                  );
-                })}
+                <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                  <Button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full sm:w-auto"
+                  >
+                    {hasDraft
+                      ? copy.common.saveDraft
+                      : locale === 'id'
+                        ? 'Simpan sebagai draf baru'
+                        : 'Save as new draft'}
+                  </Button>
+                </div>
               </div>
             </SectionCard>
-          </div>
+          </form>
 
           <SectionCard
             title={copy.scenarioDetail.overview.statsTitle}
@@ -748,14 +728,8 @@ export function ScenarioDetail({
           configEtag={configsByType.conversation.etag}
           locale={locale}
           onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
         />
       ),
     },
@@ -793,14 +767,8 @@ export function ScenarioDetail({
           }}
           locale={locale}
           onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
           onDirtyChange={setActivityDirty}
         />
       ),
@@ -826,14 +794,8 @@ export function ScenarioDetail({
           initialReferences={vocabReferences}
           locale={locale}
           onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
         />
       ),
     },
@@ -861,70 +823,78 @@ export function ScenarioDetail({
           { label: activeScenario?.content.title ?? scenario.slug },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status={scenario.status} locale={locale} />}
-        actions={
-          <div
-            role="group"
-            aria-label={copy.learning.columns.status}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {hasDraft ? (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy || !readiness.ready || activityDirty}
-                title={
-                  activityDirty
-                    ? locale === 'id'
-                      ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
-                      : 'Save or discard Question Bank edits before publishing.'
-                    : undefined
-                }
-                onClick={() => setStatusConfirm('published')}
-              >
-                {copy.common.publishSynthetic}
-              </Button>
-            ) : null}
-            {isPublished ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('unpublish')}
-              >
-                {copy.common.unpublishSynthetic}
-              </Button>
-            ) : null}
-            {canDiscardDraft ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('discard')}
-              >
-                {locale === 'id' ? 'Buang draf' : 'Discard draft'}
-              </Button>
-            ) : null}
-            {canDeleteScenario ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('delete')}
-              >
-                {copy.common.deleteDraft}
-              </Button>
-            ) : null}
-          </div>
-        }
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
-      <ReadinessPanel report={readiness} locale={locale} />
+      <ReadinessPanel
+        report={readiness}
+        locale={locale}
+        isPublished={isPublished}
+        hasDraft={hasDraft}
+        actions={
+          hasLifecycleActions ? (
+            <div
+              role="group"
+              aria-label={copy.learning.columns.status}
+              className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+            >
+              {hasDraft ? (
+                <Button
+                  type="button"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy || !readiness.ready || activityDirty}
+                  title={
+                    activityDirty
+                      ? locale === 'id'
+                        ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
+                        : 'Save or discard Question Bank edits before publishing.'
+                      : undefined
+                  }
+                  onClick={() => setStatusConfirm('published')}
+                >
+                  {copy.common.publishSynthetic}
+                </Button>
+              ) : null}
+              {isPublished ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('unpublish')}
+                >
+                  {copy.common.unpublishSynthetic}
+                </Button>
+              ) : null}
+              {canDiscardDraft ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('discard')}
+                >
+                  {locale === 'id' ? 'Buang draf' : 'Discard draft'}
+                </Button>
+              ) : null}
+              {canDeleteScenario ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('delete')}
+                >
+                  {copy.common.deleteDraft}
+                </Button>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      />
 
       <Tabs
         items={tabItems}

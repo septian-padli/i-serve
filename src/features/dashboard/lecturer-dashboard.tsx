@@ -56,6 +56,9 @@ export interface LecturerDashboardProps {
     onClear: () => void;
   };
   resultsHref?: string;
+  previewControls?: React.ReactNode;
+  onPreviewDetail?: (kind: 'student' | 'unit' | 'result', slug: string) => void;
+  overallDescription?: string;
   className?: string;
 }
 
@@ -107,6 +110,9 @@ export function LecturerDashboard({
   resolveResultHref,
   periodFilter,
   resultsHref,
+  previewControls,
+  onPreviewDetail,
+  overallDescription,
   className,
 }: LecturerDashboardProps) {
   const copy = getLecturerDashboardCopy(locale);
@@ -266,17 +272,32 @@ export function LecturerDashboard({
               align: 'right' as const,
               cell: (row: LecturerStudentStat) => (
                 <div className="flex justify-end">
-                  <RowActionLink
-                    href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
-                    label={copy.lecturer.inspectUserAction}
-                  />
+                  {onPreviewDetail ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        onPreviewDetail('student', row.studentSlug)
+                      }
+                    >
+                      {copy.lecturer.inspectUserAction}
+                    </Button>
+                  ) : (
+                    <RowActionLink
+                      href={localeHref(
+                        `/admin/users/${row.studentSlug}`,
+                        locale,
+                      )}
+                      label={copy.lecturer.inspectUserAction}
+                    />
+                  )}
                 </div>
               ),
             },
           ]
         : []),
     ],
-    [canManageUsers, copy.lecturer, locale],
+    [canManageUsers, copy.lecturer, locale, onPreviewDetail],
   );
 
   const unitColumns = React.useMemo<DataTableColumn<LecturerUnitStat>[]>(
@@ -334,18 +355,34 @@ export function LecturerDashboard({
               align: 'right' as const,
               cell: (row: LecturerUnitStat) => (
                 <div className="flex justify-end">
-                  <RowActionLink
-                    href={localeHref(row.href, locale)}
-                    label={copy.lecturer.manageUnitAction}
-                    icon={<Settings2 aria-hidden="true" />}
-                  />
+                  {onPreviewDetail ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onPreviewDetail('unit', row.unitSlug)}
+                    >
+                      {copy.lecturer.manageUnitAction}
+                    </Button>
+                  ) : (
+                    <RowActionLink
+                      href={localeHref(row.href, locale)}
+                      label={copy.lecturer.manageUnitAction}
+                      icon={<Settings2 aria-hidden="true" />}
+                    />
+                  )}
                 </div>
               ),
             },
           ]
         : []),
     ],
-    [canManageLearning, copy.common.unavailableLabel, copy.lecturer, locale],
+    [
+      canManageLearning,
+      copy.common.unavailableLabel,
+      copy.lecturer,
+      locale,
+      onPreviewDetail,
+    ],
   );
 
   return (
@@ -365,6 +402,8 @@ export function LecturerDashboard({
           ) : null
         }
       />
+
+      {previewControls}
 
       {periodFilter ? (
         <SectionCard
@@ -429,7 +468,7 @@ export function LecturerDashboard({
         <>
           <SectionCard
             title={copy.lecturer.overallTitle}
-            description={copy.lecturer.overallDescription}
+            description={overallDescription ?? copy.lecturer.overallDescription}
           >
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
@@ -713,7 +752,20 @@ export function LecturerDashboard({
                       locale={locale}
                       summary={entry.session}
                     />
-                    {canViewResults ? (
+                    {canViewResults && onPreviewDetail ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onPreviewDetail(
+                            'result',
+                            entry.session.status.sessionSlug,
+                          )
+                        }
+                      >
+                        {copy.lecturer.inspectResultAction}
+                      </Button>
+                    ) : canViewResults ? (
                       <Button asChild variant="outline" size="sm">
                         <Link
                           href={

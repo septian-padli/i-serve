@@ -3,7 +3,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import type {
   ConfigList,
   Material,
@@ -42,9 +48,10 @@ import { cardVariants } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { cn } from '@/lib/ui/cn';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert, ReadinessPanel } from './shared';
+import { ReadinessPanel } from './shared';
 
 interface ScenarioRowMeta {
   scenario: ScenarioManagement;
@@ -92,10 +99,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     type: 'doc',
     content: [],
   });
+  const [materialsOpen, setMaterialsOpen] = React.useState(false);
+  const materialsPanelId = React.useId();
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
@@ -215,29 +222,13 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
       value: totalSessions,
       emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'vocab-focus',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
       value: scoredSessions,
       emptyValueLabel: copy.common.unavailableLabel,
-    },
-    {
-      label: 'Meet the Guest',
-      value: activityCount('conversation'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'primary',
-    },
-    {
-      label: 'Catch the Point',
-      value: activityCount('activity'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'secondary',
-    },
-    {
-      label: 'Language Boost',
-      value: activityCount('vocab_focus'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'muted',
+      tone: 'conversation',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
@@ -246,7 +237,25 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
           ? totalSessions - scoredSessions
           : null,
       emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'muted',
+      tone: 'ai-activity',
+    },
+    {
+      label: 'Meet the Guest',
+      value: activityCount('conversation'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'conversation',
+    },
+    {
+      label: 'Catch the Point',
+      value: activityCount('activity'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'ai-activity',
+    },
+    {
+      label: 'Language Boost',
+      value: activityCount('vocab_focus'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'vocab-focus',
     },
   ];
 
@@ -376,8 +385,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
 
   const handleSaveDraft = async (event: React.FormEvent) => {
     event.preventDefault();
-    setFeedback(null);
-    setActionError(null);
 
     if (!title.trim()) {
       setTitleError(copy.unitCreate.validationTitleRequired);
@@ -399,9 +406,9 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       setEtag(res.etag ?? '');
       syncFormFromUnit(res.data);
       setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-      setFeedback(copy.common.savedFeedback);
+      toast.success(copy.common.savedFeedback);
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -425,8 +432,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   };
 
   const handleConfirmAction = async () => {
-    setFeedback(null);
-    setActionError(null);
     const action = statusConfirm;
     setStatusConfirm(null);
     if (!action || !unit) return;
@@ -441,7 +446,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       if (action === 'discard') {
         await m02Client.discardUnitDraft(unitSlug, etag);
         await refreshAll();
-        setFeedback(copy.common.deletedFeedback);
+        toast.success(copy.common.deletedFeedback);
         return;
       }
       if (action === 'published') {
@@ -450,7 +455,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-        setFeedback(copy.common.statusUpdatedFeedback);
+        toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
       if (action === 'unpublish') {
@@ -459,10 +464,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-        setFeedback(copy.common.statusUpdatedFeedback);
+        toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -592,9 +597,12 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         }
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
-      <ReadinessPanel report={readiness} locale={locale} />
+      <ReadinessPanel
+        report={readiness}
+        locale={locale}
+        isPublished={isPublished}
+        hasDraft={hasDraft}
+      />
 
       <form onSubmit={handleSaveDraft} className="space-y-6" noValidate>
         <SectionCard
@@ -708,25 +716,56 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-border pt-5">
-              <h3 className="text-sm font-semibold text-foreground">
-                {copy.unitCreate.materialsTitle}
+            <div className="border-t border-border pt-5">
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={materialsOpen}
+                  aria-controls={materialsPanelId}
+                  onClick={() => setMaterialsOpen((prev) => !prev)}
+                  className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+                    {copy.unitCreate.materialsTitle}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors lg:size-9',
+                      materialsOpen
+                        ? 'border-transparent bg-primary-subtle text-accent-foreground'
+                        : 'border-[var(--control-border)] bg-transparent text-foreground group-hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]',
+                    )}
+                  >
+                    {materialsOpen ? (
+                      <ChevronsDownUp className="size-4" />
+                    ) : (
+                      <ChevronsUpDown className="size-4" />
+                    )}
+                  </span>
+                </button>
               </h3>
-              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
                 {copy.unitCreate.materialsDescription}
               </p>
 
-              <RichTextEditor
-                id="unit-detail-material"
-                label={copy.unitCreate.materialLabel}
-                value={material}
-                onChange={setMaterial}
-                resolveAssetUrl={(assetId) =>
-                  `/api/v1/assets/${assetId}/mock-content`
-                }
-                locale={locale}
-                surface="inline"
-              />
+              <div
+                id={materialsPanelId}
+                hidden={!materialsOpen}
+                className="pt-4"
+              >
+                <RichTextEditor
+                  id="unit-detail-material"
+                  label={copy.unitCreate.materialLabel}
+                  value={material}
+                  onChange={setMaterial}
+                  resolveAssetUrl={(assetId) =>
+                    `/api/v1/assets/${assetId}/mock-content`
+                  }
+                  locale={locale}
+                  surface="inline"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">

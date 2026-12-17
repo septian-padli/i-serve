@@ -20,12 +20,16 @@ import {
 } from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
 import {
+  AudioPlayer,
   ConfirmDialog,
   EmptyState,
   MetricGrid,
   SectionCard,
   StatusBadge,
+  type StatCardProps,
 } from '@/components/patterns';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
@@ -39,6 +43,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import {
   activitySettingsFromConfig,
@@ -182,8 +187,6 @@ export function ScenarioActivityTab({
     | 'row'
     | null
   >(null);
-  const [progress, setProgress] = React.useState<string | null>(null);
-  const [lastResult, setLastResult] = React.useState<string | null>(null);
   const [approveConfirmOpen, setApproveConfirmOpen] = React.useState(false);
   const [busyQuestionKey, setBusyQuestionKey] = React.useState<string | null>(
     null,
@@ -234,6 +237,24 @@ export function ScenarioActivityTab({
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [hasUnsavedChanges]);
+
+  const unsavedNotifiedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (hasUnsavedChanges && !unsavedNotifiedRef.current) {
+      toast.warning(
+        hasDirty
+          ? copy.scenarioDetail.activity.unsavedNotice
+          : copy.scenarioDetail.activity.settingsUnsavedNotice,
+      );
+    }
+    unsavedNotifiedRef.current = hasUnsavedChanges;
+  }, [
+    hasUnsavedChanges,
+    hasDirty,
+    copy.scenarioDetail.activity.unsavedNotice,
+    copy.scenarioDetail.activity.settingsUnsavedNotice,
+  ]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -420,7 +441,6 @@ export function ScenarioActivityTab({
     }
     setSettingsErrors({});
     setBusyAction('settings');
-    setLastResult(null);
     try {
       const precondition =
         configManagement && configEtag
@@ -456,7 +476,6 @@ export function ScenarioActivityTab({
       updates: changed.map(toQuestionBatchItem),
     };
     setBusyAction('save');
-    setLastResult(null);
     try {
       const res = await m02Client.saveQuestionBatch(
         unitSlug,
@@ -488,7 +507,6 @@ export function ScenarioActivityTab({
     setSettingsBaseline(activeConfig);
     setSettings(nextSettings);
     setSettingsErrors({});
-    setLastResult(null);
     await onRefresh();
   };
 
@@ -561,8 +579,7 @@ export function ScenarioActivityTab({
     if (process.env.NODE_ENV !== 'development' || !configEtag || audioOpsLocked)
       return;
     setBusyAction('generate-all');
-    setLastResult(null);
-    setProgress(
+    const loadingToastId = toast.loading(
       locale === 'id'
         ? 'Membuat audio mock yang belum tersedia...'
         : 'Generating missing mock audio...',
@@ -575,13 +592,13 @@ export function ScenarioActivityTab({
       );
       setSummary(res.data.summary);
       const message = describeBatch(res.data);
-      setLastResult(message);
       await onRefresh();
+      toast.dismiss(loadingToastId);
       onSuccess(message);
     } catch (err) {
+      toast.dismiss(loadingToastId);
       reportError(err);
     } finally {
-      setProgress(null);
       setBusyAction(null);
     }
   };
@@ -591,8 +608,7 @@ export function ScenarioActivityTab({
     if (!configEtag || blockQuestionBankMutation()) return;
     const candidates = summary?.awaitingApproval ?? 0;
     setBusyAction('approve-all');
-    setLastResult(null);
-    setProgress(
+    const loadingToastId = toast.loading(
       locale === 'id'
         ? `Menyetujui ${candidates} audio...`
         : `Approving ${candidates} audio asset(s)...`,
@@ -605,13 +621,13 @@ export function ScenarioActivityTab({
       );
       setSummary(res.data.summary);
       const message = describeBatch(res.data);
-      setLastResult(message);
       await onRefresh();
+      toast.dismiss(loadingToastId);
       onSuccess(message);
     } catch (err) {
+      toast.dismiss(loadingToastId);
       reportError(err);
     } finally {
-      setProgress(null);
       setBusyAction(null);
     }
   };
@@ -637,6 +653,70 @@ export function ScenarioActivityTab({
 
   const summaryValue = (value: number | undefined) =>
     summary ? String(value ?? 0) : '—';
+
+  const audioStatsItems: StatCardProps[] = [
+    {
+      label: copy.scenarioDetail.activity.totalQuestionsLabel,
+      value: summaryValue(summary?.total),
+      tone: 'conversation',
+      className: 'col-span-2 sm:col-span-4 lg:col-span-1',
+    },
+    {
+      label: copy.scenarioDetail.activity.notGeneratedCountLabel,
+      value: summaryValue(summary?.notGenerated),
+      tone: (summary?.notGenerated ?? 0) > 0 ? 'warning' : 'default',
+    },
+    {
+      label: copy.scenarioDetail.activity.awaitingApprovalCountLabel,
+      value: summaryValue(summary?.awaitingApproval),
+      tone: (summary?.awaitingApproval ?? 0) > 0 ? 'vocab-focus' : 'default',
+    },
+    {
+      label: copy.scenarioDetail.activity.approvedCountLabel,
+      value: summaryValue(summary?.approved),
+      tone: (summary?.approved ?? 0) > 0 ? 'ai-activity' : 'default',
+    },
+    {
+      label: copy.scenarioDetail.activity.unprocessedCountLabel,
+      value: summaryValue(summary?.unprocessed),
+      tone: (summary?.unprocessed ?? 0) > 0 ? 'warning' : 'default',
+    },
+  ];
+
+  const categoryQuorumItems: StatCardProps[] = (
+    [
+      {
+        key: 'case_study',
+        label: copy.scenarioDetail.activity.categoryLabels.case_study,
+      },
+      {
+        key: 'true_false',
+        label: copy.scenarioDetail.activity.categoryLabels.true_false,
+      },
+      {
+        key: 'sentence_completion',
+        label: copy.scenarioDetail.activity.categoryLabels.sentence_completion,
+      },
+      {
+        key: 'short_answer',
+        label: copy.scenarioDetail.activity.categoryLabels.short_answer,
+      },
+    ] as const
+  ).map(({ key, label }) => {
+    const count = eligibleByCategory.counts[key];
+    const required = QUESTION_CATEGORY_QUORUM[key];
+    const met = count >= required;
+    return {
+      label,
+      value: count,
+      tone: met ? 'ai-activity' : 'vocab-focus',
+      icon: met ? (
+        <Check className="size-4 text-success" aria-hidden="true" />
+      ) : undefined,
+      helperText:
+        locale === 'id' ? `Min. ${required} soal` : `Min. ${required} required`,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -676,138 +756,126 @@ export function ScenarioActivityTab({
           ) : null
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-5">
           {activityReadiness.state === 'loading' ? (
-            <p className="text-xs text-muted-foreground" role="status">
-              {copy.scenarioDetail.activity.activityReadinessLoading}
-            </p>
+            <Alert variant="info">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.scenarioDetail.activity.activityReadinessLoading}
+              </p>
+            </Alert>
           ) : activityReadiness.state === 'error' ||
             !activityReadiness.readiness ? (
-            <p className="text-xs text-destructive" role="alert">
-              {copy.scenarioDetail.activity.activityReadinessError}
-            </p>
+            <Alert variant="destructive">
+              <p className="text-xs leading-relaxed">
+                {copy.scenarioDetail.activity.activityReadinessError}
+              </p>
+            </Alert>
           ) : activityIssues.length > 0 ? (
-            <ul className="space-y-1" aria-label={copy.common.readinessTitle}>
-              {activityIssues.map((issue) => (
-                <li
-                  key={`${issue.code}:${issue.path}`}
-                  className="text-xs leading-relaxed text-muted-foreground"
-                >
-                  • {issueLabel(issue.code, issue.message)}
-                </li>
-              ))}
-            </ul>
+            <Alert
+              variant="warning"
+              title={copy.scenarioDetail.activity.activityReadinessBlocked}
+            >
+              <ul
+                className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground"
+                aria-label={copy.common.readinessTitle}
+              >
+                {activityIssues.map((issue) => (
+                  <li key={`${issue.code}:${issue.path}`}>
+                    {issueLabel(issue.code, issue.message)}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
           ) : (
-            <p className="text-xs text-success-subtle-foreground">
-              {copy.common.readinessReady}
-            </p>
+            <Alert variant="success" title={copy.common.readinessReady}>
+              {activityReadiness.readiness.questionBankMode === 'categorized' &&
+              categoryCompositionReady ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.scenarioDetail.activity.categoryInventoryCompleteNotice}
+                </p>
+              ) : null}
+            </Alert>
           )}
-          {activityReadiness.readiness?.questionBankMode === 'categorized' &&
-          categoryCompositionReady ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {copy.scenarioDetail.activity.categoryInventoryCompleteNotice}
-            </p>
-          ) : null}
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {copy.scenarioDetail.activity.audioPreviewNotice}
-          </p>
-          <MetricGrid
-            columns={6}
-            ariaLabel={copy.scenarioDetail.activity.audioCountsLabel}
-            items={[
-              {
-                label: copy.scenarioDetail.activity.totalQuestionsLabel,
-                value: summaryValue(summary?.total),
-              },
-              {
-                label: copy.scenarioDetail.activity.notGeneratedCountLabel,
-                value: summaryValue(summary?.notGenerated),
-              },
-              {
-                label: copy.scenarioDetail.activity.awaitingApprovalCountLabel,
-                value: summaryValue(summary?.awaitingApproval),
-              },
-              {
-                label: copy.scenarioDetail.activity.approvedCountLabel,
-                value: summaryValue(summary?.approved),
-              },
-              {
-                label: copy.scenarioDetail.activity.unprocessedCountLabel,
-                value: summaryValue(summary?.unprocessed),
-              },
-            ]}
-          />
-          {!summary ? (
-            <p className="text-xs text-muted-foreground" role="status">
-              {copy.scenarioDetail.activity.loadingAudioStatus}
-            </p>
-          ) : null}
 
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              {copy.scenarioDetail.activity.categoryCountsLabel}
-            </p>
+          <div className="space-y-3 border-t border-border pt-5">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-foreground">
+                {copy.scenarioDetail.activity.audioCountsLabel}
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.scenarioDetail.activity.audioPreviewNotice}
+              </p>
+            </div>
             <MetricGrid
-              columns={6}
-              ariaLabel={copy.scenarioDetail.activity.categoryCountsLabel}
-              items={[
-                {
-                  label: copy.scenarioDetail.activity.categoryLabels.case_study,
-                  value: eligibleByCategory.counts.case_study,
-                },
-                {
-                  label: copy.scenarioDetail.activity.categoryLabels.true_false,
-                  value: eligibleByCategory.counts.true_false,
-                },
-                {
-                  label:
-                    copy.scenarioDetail.activity.categoryLabels
-                      .sentence_completion,
-                  value: eligibleByCategory.counts.sentence_completion,
-                },
-                {
-                  label:
-                    copy.scenarioDetail.activity.categoryLabels.short_answer,
-                  value: eligibleByCategory.counts.short_answer,
-                },
-                {
-                  label: copy.scenarioDetail.activity.unclassifiedCategoryLabel,
-                  value: eligibleByCategory.unclassified,
-                },
-              ]}
+              columns={5}
+              ariaLabel={copy.scenarioDetail.activity.audioCountsLabel}
+              items={audioStatsItems}
             />
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {copy.scenarioDetail.activity.categoryRequiredNote}
-            </p>
-            {hasCategorizedQuestions ? (
-              <StatusBadge
-                status={categoryCompositionReady ? 'ready' : 'pending'}
-                label={
-                  categoryCompositionReady
-                    ? copy.scenarioDetail.activity.categoryReadyLabel
-                    : copy.scenarioDetail.activity.categoryIncompleteLabel
-                }
-                locale={locale}
-              />
-            ) : (
+            {!summary ? (
+              <p className="text-xs text-muted-foreground" role="status">
+                {copy.scenarioDetail.activity.loadingAudioStatus}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-3 border-t border-border pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                {copy.scenarioDetail.activity.categoryCountsLabel}
+              </h3>
+              {hasCategorizedQuestions ? (
+                <StatusBadge
+                  status={categoryCompositionReady ? 'ready' : 'pending'}
+                  label={
+                    categoryCompositionReady
+                      ? copy.scenarioDetail.activity.categoryReadyLabel
+                      : copy.scenarioDetail.activity.categoryIncompleteLabel
+                  }
+                  locale={locale}
+                />
+              ) : null}
+            </div>
+
+            <MetricGrid
+              columns={4}
+              className="grid-cols-2 lg:grid-cols-4"
+              ariaLabel={copy.scenarioDetail.activity.categoryCountsLabel}
+              items={categoryQuorumItems}
+            />
+
+            {eligibleByCategory.unclassified > 0 ? (
+              <Alert
+                variant="warning"
+                title={`${copy.scenarioDetail.activity.unclassifiedCategoryLabel}: ${eligibleByCategory.unclassified}`}
+              >
+                {!hasCategorizedQuestions ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {copy.scenarioDetail.activity.legacyCategoryHint}
+                  </p>
+                ) : null}
+              </Alert>
+            ) : !hasCategorizedQuestions ? (
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.scenarioDetail.activity.legacyCategoryHint}
               </p>
-            )}
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
+                {copy.scenarioDetail.activity.categoryRequiredNote}
+              </p>
+              {eligibleByCategory.unclassified === 0 ? (
+                <Badge variant="neutral" size="sm" className="shrink-0">
+                  {`${copy.scenarioDetail.activity.unclassifiedCategoryLabel}: 0`}
+                </Badge>
+              ) : null}
+            </div>
           </div>
         </div>
       </SectionCard>
 
       <SectionCard title={copy.scenarioDetail.activity.addQuestionTitle}>
         <div className="space-y-4">
-          {hasDirty ? (
-            <p
-              role="status"
-              className="rounded-[var(--radius-control-soft)] border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground"
-            >
-              {copy.scenarioDetail.activity.unsavedNotice}
-            </p>
-          ) : null}
           <FormField
             id="act-new-question"
             label={copy.scenarioDetail.activity.questionTextLabel}
@@ -1041,16 +1109,6 @@ export function ScenarioActivityTab({
           </div>
         ) : null}
 
-        {progress || lastResult ? (
-          <div
-            className="mb-4 space-y-1 text-xs text-muted-foreground"
-            role="status"
-          >
-            {progress ? <p>{progress}</p> : null}
-            {lastResult ? <p>{lastResult}</p> : null}
-          </div>
-        ) : null}
-
         {questions.length === 0 ? (
           <EmptyState
             title={copy.scenarioDetail.activity.bankEmptyTitle}
@@ -1212,11 +1270,14 @@ export function ScenarioActivityTab({
                   </div>
 
                   {audioUrl ? (
-                    <audio
-                      controls
-                      preload="none"
-                      className="h-8 w-full max-w-sm"
+                    <AudioPlayer
                       src={audioUrl}
+                      type="compact"
+                      preload="none"
+                      locale={locale}
+                      label={item.questionText}
+                      playbackScope="lecturer-question-bank"
+                      className="max-w-sm"
                     />
                   ) : null}
 

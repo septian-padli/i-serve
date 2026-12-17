@@ -108,6 +108,23 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | QA integration checks              | `bun run test:integration`                                   |
 | Browser E2E                        | `bun run test:e2e`                                           |
 
+### Isolated Worktree Development
+
+Each simultaneous checkout needs its own `.env`: set a unique `COMPOSE_PROJECT_NAME`, `POSTGRES_DEV_PORT`, `POSTGRES_TEST_PORT`, `GARAGE_S3_PORT` and `GARAGE_ADMIN_PORT`. Both database URLs and `S3_ENDPOINT` must match those ports. Generate independent database, authentication and Garage credentials; do not copy another checkout's secrets. Compose prefixes all database and Garage volumes with the project name.
+
+For the `i-serve-ui-refinement` worktree, use project `iserve-ui-refinement`, PostgreSQL ports `5534`/`5533`, Garage ports `3910`/`3913`, and `BETTER_AUTH_URL=http://127.0.0.1:3002`. Set `BETTER_AUTH_COOKIE_PREFIX=iserve-ui-refinement` because browser cookies do not distinguish ports. During development, both `localhost:3002` and `127.0.0.1:3002` work as entry points: the alternate host temporarily redirects to the loopback origin configured in `BETTER_AUTH_URL`, preserving the path and query. Authentication stays on that single origin so OAuth state and session cookies are not split between hosts; production routing and origin/CSRF checks are unchanged. Register exactly `<BETTER_AUTH_URL>/api/auth/callback/google` in the Google OAuth client's authorized redirect URIs. Restart `next dev` after changing `BETTER_AUTH_URL`. Local application overrides may live in ignored `.env.local`; Compose reads `.env`, not `.env.local`. Do not leave empty Google credential overrides in `.env.local` when the credentials are supplied by `.env`.
+
+```bash
+docker compose up -d --wait
+bun run db:migrate
+bun run db:seed --dev
+bun run db:seed:accounts --dev
+bun run db:seed:banners --dev
+bun run dev --port 3002
+```
+
+If running Conversation, set `REALTIME_PORT=3003` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:3003`, then run `bun run start:realtime` and `bun run start:worker` from this worktree. Keep AI in mock mode, email disabled and Google OAuth credentials empty for offline synthetic development. Never reset or seed another project's database. Restart existing application processes after changing environment settings.
+
 ### Accounts and Test Databases
 
 `make db-seed-accounts` creates the 3 Lecturer and 25 Student local fixtures with the intentionally weak local-only password `password123`; creation is offline and existing credentials, roles and statuses are preserved. The legacy `bun run db:seed:accounts --staging` path continues to seed only the existing staging accounts. Never use these credentials in production or research sessions.

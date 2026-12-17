@@ -38,6 +38,9 @@ export interface LecturerCopy {
     lockedPublishedBody: string;
     readinessTitle: string;
     readinessReady: string;
+    readinessReadyNote: string;
+    readinessPublished: string;
+    readinessPublishedNote: string;
     readinessBlocked: string;
     blockingTag: string;
     advisoryTag: string;
@@ -573,19 +576,22 @@ export interface LecturerCopy {
   settings: {
     title: string;
     description: string;
-    profileTitle: string;
-    profileDescription: string;
+    accountPreferencesTitle: string;
+    accountPreferencesDescription: string;
     nameLabel: string;
     emailLabel: string;
     roleLabel: string;
     statusLabel: string;
     slugLabel: string;
-    preferencesTitle: string;
-    preferencesDescription: string;
     languageLabel: string;
     languageHelper: string;
     localeSavedFeedback: string;
     localeSaveError: string;
+    appearanceLabel: string;
+    appearanceDescription: string;
+    darkModeOption: string;
+    lightModeOption: string;
+    appearanceSaved: string;
     securityTitle: string;
     securityDescription: string;
     editProfileTitle: string;
@@ -605,6 +611,7 @@ export interface LecturerCopy {
     newPasswordMinLength: string;
     newPasswordSameAsCurrent: string;
     confirmPasswordMismatch: string;
+    showPasswordsLabel: string;
     savePasswordAction: string;
     passwordSavedFeedback: string;
     passwordInvalidCurrent: string;
@@ -656,6 +663,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Published or disabled entries cannot be edited directly to protect historical versions. Move this item back to draft to edit fields.',
       readinessTitle: 'Publication readiness checks',
       readinessReady: 'Ready to publish',
+      readinessReadyNote: 'All publishing requirements are met.',
+      readinessPublished: 'Published',
+      readinessPublishedNote: 'Published and available to students.',
       readinessBlocked: 'Blocked by readiness requirements',
       blockingTag: 'Required',
       advisoryTag: 'Advisory',
@@ -835,7 +845,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activity: 'Catch the Point',
         vocab: 'Language Boost',
       },
-      availabilityTitle: 'Independent activity availability (FR-205 / BR-001)',
+      availabilityTitle: 'Activity availability',
       availabilityDescription:
         'Enable or disable each activity independently. Invalid activities are blocked from enabling.',
       activityLabels: {
@@ -1316,22 +1326,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Account Settings',
       description:
         'Update your Lecturer display name, interface language preference, and account password.',
-      profileTitle: 'Authenticated profile',
-      profileDescription:
-        'Identity attributes returned by the Better Auth session guard.',
+      accountPreferencesTitle: 'Account & preferences',
+      accountPreferencesDescription:
+        'Account details, interface language, and theme preference.',
       nameLabel: 'Display name',
       emailLabel: 'Email address',
       roleLabel: 'Assigned role',
       statusLabel: 'Account status',
       slugLabel: 'Account identifier',
-      preferencesTitle: 'Interface preferences',
-      preferencesDescription:
-        'Switch between English and Indonesian interface labels and save your preference without altering English exercise content.',
       languageLabel: 'Interface language',
       languageHelper:
-        'Your preferred language is saved to your profile for future sessions.',
-      localeSavedFeedback: 'Language preference saved.',
-      localeSaveError: 'Unable to save language preference.',
+        'Switch menus and controls between English and Indonesian. Exercises stay in English.',
+      localeSavedFeedback: 'Language saved to your account.',
+      localeSaveError: 'Language was not saved. Try again.',
+      appearanceLabel: 'Appearance',
+      appearanceDescription:
+        'Switch between dark and light mode. Your preference syncs across devices.',
+      darkModeOption: 'Dark mode',
+      lightModeOption: 'Light mode',
+      appearanceSaved: 'Appearance saved to your account.',
       securityTitle: 'Profile and password',
       securityDescription:
         'Update your display name or change your current account password.',
@@ -1355,6 +1368,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       newPasswordSameAsCurrent:
         'New password must differ from your current password.',
       confirmPasswordMismatch: 'Password confirmation does not match.',
+      showPasswordsLabel: 'Show passwords',
       savePasswordAction: 'Update password',
       passwordSavedFeedback: 'Password updated successfully.',
       passwordInvalidCurrent: 'Your current password is incorrect.',
@@ -1391,7 +1405,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       createDraft: 'Buat draf',
       cancel: 'Batal',
       deleteDraft: 'Hapus draf',
-      publishSynthetic: 'Terbitkan',
+      publishSynthetic: 'Publikasikan',
       unpublishSynthetic: 'Kembalikan ke draf',
       disableSynthetic: 'Nonaktifkan',
       restoreDraftSynthetic: 'Pulihkan ke draf',
@@ -1404,7 +1418,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       lockedPublishedBody:
         'Konten berstatus terbit atau nonaktif tidak dapat diubah langsung agar versi historis tetap terjaga. Kembalikan ke draf untuk menyunting.',
       readinessTitle: 'Pemeriksaan kesiapan publikasi',
-      readinessReady: 'Siap diterbitkan',
+      readinessReady: 'Siap dipublikasikan',
+      readinessReadyNote: 'Semua syarat penerbitan telah terpenuhi.',
+      readinessPublished: 'Sudah diterbitkan',
+      readinessPublishedNote: 'Aktif dan tersedia untuk mahasiswa.',
       readinessBlocked: 'Terhalang syarat kesiapan',
       blockingTag: 'Wajib',
       advisoryTag: 'Saran',
@@ -1583,7 +1600,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activity: 'Catch the Point',
         vocab: 'Language Boost',
       },
-      availabilityTitle: 'Ketersediaan aktivitas independen (FR-205 / BR-001)',
+      availabilityTitle: 'Ketersediaan aktivitas',
       availabilityDescription:
         'Aktifkan atau nonaktifkan setiap aktivitas secara terpisah. Aktivitas yang belum memenuhi syarat ditolak.',
       activityLabels: {
@@ -2064,22 +2081,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Pengaturan Akun',
       description:
         'Perbarui nama tampilan Dosen, preferensi bahasa antarmuka, dan kata sandi akun Anda.',
-      profileTitle: 'Profil terautentikasi',
-      profileDescription:
-        'Atribut identitas yang dikembalikan oleh pemeriksaan sesi Better Auth.',
+      accountPreferencesTitle: 'Akun & preferensi',
+      accountPreferencesDescription:
+        'Detail akun, bahasa antarmuka, dan preferensi tema.',
       nameLabel: 'Nama tampilan',
       emailLabel: 'Alamat email',
       roleLabel: 'Peran',
       statusLabel: 'Status akun',
       slugLabel: 'Pengenal akun',
-      preferencesTitle: 'Preferensi antarmuka',
-      preferencesDescription:
-        'Ubah label antarmuka antara bahasa Inggris dan Indonesia serta simpan preferensi Anda tanpa mengubah konten latihan bahasa Inggris.',
       languageLabel: 'Bahasa antarmuka',
       languageHelper:
-        'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
-      localeSavedFeedback: 'Preferensi bahasa disimpan.',
-      localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
+        'Ubah bahasa menu dan kontrol antara Inggris dan Indonesia. Materi latihan tetap berbahasa Inggris.',
+      localeSavedFeedback: 'Bahasa tersimpan di akun Anda.',
+      localeSaveError: 'Bahasa belum tersimpan. Coba lagi.',
+      appearanceLabel: 'Tampilan',
+      appearanceDescription:
+        'Beralih antara mode gelap dan terang. Preferensi Anda tersimpan di semua perangkat.',
+      darkModeOption: 'Mode gelap',
+      lightModeOption: 'Mode terang',
+      appearanceSaved: 'Tampilan tersimpan di akun Anda.',
       securityTitle: 'Profil dan kata sandi',
       securityDescription:
         'Perbarui nama tampilan atau ubah kata sandi akun Anda saat ini.',
@@ -2104,6 +2124,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       newPasswordSameAsCurrent:
         'Kata sandi baru harus berbeda dari kata sandi saat ini.',
       confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      showPasswordsLabel: 'Tampilkan kata sandi',
       savePasswordAction: 'Perbarui kata sandi',
       passwordSavedFeedback: 'Kata sandi berhasil diperbarui.',
       passwordInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',

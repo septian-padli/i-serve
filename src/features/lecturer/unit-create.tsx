@@ -25,12 +25,9 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  isValidContentSlug,
-  slugifyTitle,
-} from './shared';
+import { isValidContentSlug, slugifyTitle } from './shared';
 
 /**
  * The rich text editor emits an update when it mounts with its normalized
@@ -72,7 +69,6 @@ export function UnitCreate() {
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
@@ -134,7 +130,6 @@ export function UnitCreate() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
@@ -177,10 +172,10 @@ export function UnitCreate() {
           setSlugError(copy.unitCreate.validationSlugInUse);
           slugRef.current?.focus();
         } else {
-          setSubmitError(`${copy.common.errorPrefix}: ${err.message}`);
+          toast.error(`${copy.common.errorPrefix}: ${err.message}`);
         }
       } else {
-        setSubmitError(`${copy.common.errorPrefix}: unexpected error`);
+        toast.error(`${copy.common.errorPrefix}: unexpected error`);
       }
     } finally {
       setSubmitting(false);
@@ -203,8 +198,6 @@ export function UnitCreate() {
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         status={<Badge variant="neutral">{copy.unitCreate.newUnitBadge}</Badge>}
       />
-
-      <ActionFeedbackAlert feedback={null} error={submitError} />
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid gap-6 xl:grid-cols-12 xl:items-start">

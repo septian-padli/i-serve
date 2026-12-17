@@ -49,9 +49,9 @@ test('Lecturer creates, edits, activates, uploads and deletes a banner', async (
 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Banner changes saved.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Save changes' }),
-  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(
+    0,
+  );
 
   const cookie = await lecturerCookie();
   const created = (await listFixtureBanners(cookie)).find(
@@ -95,9 +95,9 @@ test('Lecturer creates, edits, activates, uploads and deletes a banner', async (
     .uncheck();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Banner changes saved.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Save changes' }),
-  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(
+    0,
+  );
 
   await page
     .getByRole('button', { name: 'Remove', exact: true })
@@ -182,9 +182,9 @@ test('Lecturer reorders banners and reloads the saved order', async ({
     .click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Banner changes saved.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Save changes' }),
-  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(
+    0,
+  );
 
   const ordered = await listFixtureBanners(cookie);
   expect(ordered.map((banner) => banner.locales.en.title)).toEqual([

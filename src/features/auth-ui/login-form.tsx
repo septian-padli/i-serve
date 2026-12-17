@@ -148,7 +148,7 @@ export function LoginForm({
         className,
       )}
     >
-      <CardHeader className="gap-2 p-5 sm:p-7">
+      <CardHeader className="gap-2 p-5 sm:p-7 lg:p-6 lg:pb-4">
         {headingLevel === 'h1' ? (
           <Heading as="h1" role="page" className={HEADING_CLASS_NAME}>
             {copy.login.title}
@@ -165,8 +165,8 @@ export function LoginForm({
 
       <CardContent
         className={cn(
-          'space-y-4 px-5 pt-0 sm:px-7',
-          registerHref ? 'pb-3 sm:pb-5' : 'pb-5 sm:pb-7',
+          'space-y-4 px-5 pt-0 sm:px-7 lg:space-y-3 lg:px-6',
+          registerHref ? 'pb-3 sm:pb-5 lg:pb-4' : 'pb-5 sm:pb-7 lg:pb-6',
         )}
       >
         {activeError ? (
@@ -208,6 +208,7 @@ export function LoginForm({
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="next"
+                autoFocus
                 disabled={isBusy}
                 placeholder={copy.common.emailPlaceholder}
               />
@@ -258,7 +259,7 @@ export function LoginForm({
             </FormField>
 
             {forgotPasswordHref ? (
-              <div className="mt-2 flex justify-end">
+              <div className="mt-2 flex justify-end lg:mt-1">
                 <Link
                   href={forgotPasswordHref}
                   className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

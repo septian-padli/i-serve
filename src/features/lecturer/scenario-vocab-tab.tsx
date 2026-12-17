@@ -15,12 +15,17 @@ import {
   m02Client,
 } from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
-import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
+import {
+  AudioPlayer,
+  EmptyState,
+  SectionCard,
+  StatusBadge,
+} from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Alert } from '@/components/ui/alert';
+import { toast } from 'sonner';
 import {
   Select,
   SelectContent,
@@ -95,8 +100,15 @@ export function ScenarioVocabTab({
   const [settingsErrors, setSettingsErrors] = React.useState<
     Partial<Record<keyof VocabSettingsDraft, string>>
   >({});
-  const [settingsError, setSettingsError] = React.useState<string | null>(null);
   const settingsDirty = isVocabSettingsDirty(settings, initialSettings);
+  const settingsDirtyNotifiedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (settingsDirty && !settingsDirtyNotifiedRef.current) {
+      toast.info(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+    }
+    settingsDirtyNotifiedRef.current = settingsDirty;
+  }, [settingsDirty, copy.scenarioDetail.vocab.settingsUnsavedNotice]);
 
   React.useEffect(() => {
     const assetIds = initialReferences
@@ -144,7 +156,7 @@ export function ScenarioVocabTab({
 
   const handleAddItem = async () => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     const trimmed = newText.trim();
@@ -242,7 +254,7 @@ export function ScenarioVocabTab({
 
   const handleGenerateAudio = async (referenceKey: string) => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     if (!configEtag) return;
@@ -271,7 +283,7 @@ export function ScenarioVocabTab({
 
   const handleReviewAudio = async (assetId: string) => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     setBusy(true);
@@ -311,7 +323,7 @@ export function ScenarioVocabTab({
 
   const handlePublishVocab = async () => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     if (!configEtag) return;
@@ -353,11 +365,10 @@ export function ScenarioVocabTab({
   };
 
   const handleSaveSettings = async () => {
-    setSettingsError(null);
     const validation = validateVocabSettings(settings, activeConfig);
     if (!validation.ok) {
       setSettingsErrors(validation.errors);
-      setSettingsError(copy.scenarioDetail.vocab.settingsInvalidError);
+      toast.error(copy.scenarioDetail.vocab.settingsInvalidError);
       return;
     }
     setSettingsErrors({});
@@ -376,7 +387,7 @@ export function ScenarioVocabTab({
       await onRefresh();
       onSuccess(copy.scenarioDetail.vocab.settingsSavedFeedback);
     } catch (err) {
-      setSettingsError(
+      toast.error(
         err instanceof ApiProblemError && err.status === 412
           ? copy.scenarioDetail.vocab.settingsStaleError
           : `${copy.common.errorPrefix}: ${
@@ -610,11 +621,14 @@ export function ScenarioVocabTab({
                   </div>
 
                   {item.audioAssetId && assetAccessMap[item.audioAssetId] ? (
-                    <audio
-                      controls
-                      preload="none"
-                      className="h-8 w-full max-w-sm"
+                    <AudioPlayer
                       src={assetAccessMap[item.audioAssetId]}
+                      type="compact"
+                      preload="none"
+                      locale={locale}
+                      label={item.referenceText}
+                      playbackScope="lecturer-vocab-bank"
+                      className="max-w-sm"
                     />
                   ) : null}
 
@@ -894,22 +908,6 @@ export function ScenarioVocabTab({
             {copy.scenarioDetail.vocab.scoringFormulaLabel}:{' '}
             {copy.scenarioDetail.vocab.scoringFormulaValue}
           </p>
-          {settingsDirty ? (
-            <Alert
-              variant="info"
-              title={copy.scenarioDetail.vocab.settingsTitle}
-            >
-              <p>{copy.scenarioDetail.vocab.settingsUnsavedNotice}</p>
-            </Alert>
-          ) : null}
-          {settingsError ? (
-            <Alert
-              variant="destructive"
-              title={copy.scenarioDetail.vocab.settingsTitle}
-            >
-              <p>{settingsError}</p>
-            </Alert>
-          ) : null}
         </div>
       </SectionCard>
     </div>

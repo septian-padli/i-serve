@@ -217,6 +217,7 @@ export function ResetPasswordForm({
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     enterKeyHint="next"
+                    autoFocus
                     disabled={isSubmitting}
                     className="pr-12"
                   />

@@ -44,6 +44,7 @@ export interface FilterBarProps {
   resetLabel?: string;
   hasActiveFilters?: boolean;
   actions?: React.ReactNode;
+  variant?: 'default' | 'embedded';
   locale?: UiLocale;
   className?: string;
 }
@@ -58,12 +59,14 @@ export function FilterBar({
   resetLabel,
   hasActiveFilters,
   actions,
+  variant = 'default',
   locale = 'en',
   className,
 }: FilterBarProps) {
   const copy = getUiCopy(locale).patterns.filterBar;
   const idPrefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const searchId = `${idPrefix}-search`;
+  const singleRowFromSm = filters.length <= 1;
 
   const showReset =
     Boolean(onReset) &&
@@ -76,13 +79,29 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        'flex max-w-full min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4',
+        'flex max-w-full min-w-0 flex-col gap-3',
+        variant === 'embedded'
+          ? 'border-b border-border pb-4'
+          : 'rounded-[var(--radius-card)] border border-border bg-card p-4',
         className,
       )}
     >
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+      <div
+        className={cn(
+          singleRowFromSm
+            ? 'flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end'
+            : 'grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end',
+        )}
+      >
         {search ? (
-          <div className="min-w-0 sm:col-span-2 lg:min-w-60 lg:flex-1">
+          <div
+            className={cn(
+              'min-w-0',
+              singleRowFromSm
+                ? 'sm:min-w-52 sm:flex-1'
+                : 'sm:col-span-2 lg:min-w-60 lg:flex-1',
+            )}
+          >
             <Label
               htmlFor={searchId}
               className="mb-1.5 block text-sm leading-5 font-medium"
@@ -112,7 +131,13 @@ export function FilterBar({
             (option) => option.value === filter.value,
           );
           return (
-            <div key={filter.id} className="min-w-0 lg:min-w-44">
+            <div
+              key={filter.id}
+              className={cn(
+                'min-w-0',
+                singleRowFromSm ? 'sm:w-48' : 'lg:min-w-44',
+              )}
+            >
               <Label
                 htmlFor={selectId}
                 className="mb-1.5 block text-sm leading-5 font-medium"
@@ -142,11 +167,16 @@ export function FilterBar({
         })}
 
         {showReset && onReset ? (
-          <div className="flex min-w-0 items-end">
+          <div
+            className={cn(
+              'flex min-w-0 items-end',
+              singleRowFromSm && 'sm:shrink-0',
+            )}
+          >
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 w-full sm:w-auto"
               onClick={onReset}
             >
               <RotateCcw className="size-4" aria-hidden="true" />
@@ -156,7 +186,14 @@ export function FilterBar({
         ) : null}
 
         {actions ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1 lg:ml-auto">
+          <div
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-2',
+              singleRowFromSm
+                ? 'sm:ml-auto'
+                : 'sm:col-span-2 lg:col-span-1 lg:ml-auto',
+            )}
+          >
             {actions}
           </div>
         ) : null}

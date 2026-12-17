@@ -9,6 +9,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableView,
 } from '@tiptap/extension-table';
 import {
   AlertCircle,
@@ -37,6 +38,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SegmentedSwitch } from '@/components/ui/segmented-switch';
+import { HorizontalOverflowTrack } from './horizontal-overflow-track';
 import { RichTextContent } from './rich-text-content';
 import {
   isSafeHttpsHref,
@@ -276,26 +279,85 @@ function ToolbarButton({
   );
 }
 
+class ScrollableTableView extends TableView {
+  private readonly scroller: HTMLDivElement;
+  private readonly observer: ResizeObserver | null;
+
+  constructor(...args: ConstructorParameters<typeof TableView>) {
+    super(...args);
+    // Keep the scroll container inside `dom` so left/right edge cues stay
+    // pinned while ProseMirror table cells scroll horizontally on narrow screens.
+    this.dom.className = 'tableWrapper rich-text-table-frame';
+    this.scroller = document.createElement('div');
+    this.scroller.className = 'rich-text-table-scroller';
+    this.dom.insertBefore(this.scroller, this.table);
+    this.scroller.appendChild(this.table);
+
+    const leftCue = document.createElement('span');
+    leftCue.setAttribute('aria-hidden', 'true');
+    leftCue.className = 'rich-text-table-cue rich-text-table-cue-left';
+
+    const rightCue = document.createElement('span');
+    rightCue.setAttribute('aria-hidden', 'true');
+    rightCue.className = 'rich-text-table-cue rich-text-table-cue-right';
+
+    this.dom.appendChild(leftCue);
+    this.dom.appendChild(rightCue);
+
+    this.scroller.addEventListener('scroll', this.syncCue, { passive: true });
+    this.observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(this.syncCue)
+        : null;
+    this.observer?.observe(this.scroller);
+    this.observer?.observe(this.table);
+    window.addEventListener('resize', this.syncCue);
+    this.syncCue();
+  }
+
+  private readonly syncCue = () => {
+    const maxScroll = this.scroller.scrollWidth - this.scroller.clientWidth;
+    const hasLeft = this.scroller.scrollLeft > 2;
+    const hasRight = maxScroll > 2 && this.scroller.scrollLeft < maxScroll - 2;
+    this.dom.dataset.overflowLeft = hasLeft ? 'true' : 'false';
+    this.dom.dataset.overflowRight = hasRight ? 'true' : 'false';
+  };
+
+  override update(node: Parameters<TableView['update']>[0]) {
+    const updated = super.update(node);
+    if (updated) {
+      window.requestAnimationFrame(this.syncCue);
+    }
+    return updated;
+  }
+
+  destroy() {
+    this.scroller.removeEventListener('scroll', this.syncCue);
+    this.observer?.disconnect();
+    window.removeEventListener('resize', this.syncCue);
+  }
+}
+
 function EditorToolbar({
   editor,
   disabled,
   locale,
-  flattened,
   onLink,
   onImage,
 }: {
   editor: Editor;
   disabled: boolean;
   locale: UiLocale;
-  flattened: boolean;
   onLink: () => void;
   onImage: () => void;
 }) {
   const copy = getUiCopy(locale).patterns.richText;
-  const toolbarGroupClass = cn(
-    'flex flex-wrap items-center gap-1 rounded-md p-1',
-    flattened ? 'bg-muted/40' : 'border border-border bg-muted/40',
-  );
+  const clusterClass =
+    'inline-flex shrink-0 flex-nowrap items-center gap-0.5 sm:gap-1';
+  const dividerClass =
+    'mx-0.5 inline-block h-5 w-px shrink-0 bg-border lg:mx-1';
+  const rowDividerClass =
+    'mx-0.5 hidden h-5 w-px shrink-0 bg-border lg:mx-1 lg:inline-block';
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) =>
@@ -321,164 +383,204 @@ function EditorToolbar({
     command(editor.chain().focus());
   };
   return (
-    <div className="space-y-2">
-      <div
-        role="toolbar"
-        aria-label={copy.marksLabel}
-        aria-orientation="horizontal"
-        className={toolbarGroupClass}
+    <div className="sticky top-[calc(4rem+1px)] z-20 -mx-1 space-y-2 bg-card px-1 py-1 lg:top-0 lg:pt-2">
+      <HorizontalOverflowTrack
+        ariaLabel={copy.marksLabel}
+        ariaOrientation="horizontal"
+        desktopWrap
+        hideCuesOnDesktop
       >
-        <ToolbarButton
-          label={copy.marks.bold}
-          active={state?.bold}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleBold().run())}
-        >
-          <Bold className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.marks.italic}
-          active={state?.italic}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleItalic().run())}
-        >
-          <Italic className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.marks.underline}
-          active={state?.underline}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleUnderline().run())}
-        >
-          <Underline className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.marks.strike}
-          active={state?.strike}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleStrike().run())}
-        >
-          <Strikethrough className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.marks.code}
-          active={state?.code}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleCode().run())}
-        >
-          <Code className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-        <ToolbarButton
-          label={copy.linkUrlLabel}
-          active={state?.link}
-          disabled={disabled}
-          onClick={onLink}
-        >
-          <Link2 className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.removeLabel}
-          disabled={disabled || !state?.link}
-          onClick={() => run((chain) => chain.unsetLink().run())}
-        >
-          <Link2Off className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-      </div>
-      <div
-        role="toolbar"
-        aria-label={copy.blockTypes.heading}
-        aria-orientation="horizontal"
-        className={toolbarGroupClass}
-      >
-        <ToolbarButton
-          label={copy.blockTypes.paragraph}
-          active={state?.paragraph}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.setParagraph().run())}
-        >
-          <Pilcrow className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={`${copy.blockTypes.heading} 2`}
-          active={state?.heading2}
-          disabled={disabled}
-          onClick={() =>
-            run((chain) => chain.toggleHeading({ level: 2 }).run())
-          }
-        >
-          <Heading2 className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={`${copy.blockTypes.heading} 3`}
-          active={state?.heading3}
-          disabled={disabled}
-          onClick={() =>
-            run((chain) => chain.toggleHeading({ level: 3 }).run())
-          }
-        >
-          <Heading3 className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.blockTypes.bulletList}
-          active={state?.bulletList}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleBulletList().run())}
-        >
-          <List className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.blockTypes.orderedList}
-          active={state?.orderedList}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleOrderedList().run())}
-        >
-          <ListOrdered className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.blockTypes.blockquote}
-          active={state?.blockquote}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.toggleBlockquote().run())}
-        >
-          <Quote className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.blockTypes.horizontalRule}
-          disabled={disabled}
-          onClick={() => run((chain) => chain.setHorizontalRule().run())}
-        >
-          <Minus className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-        <ToolbarButton
-          label={copy.blockTypes.table}
-          active={state?.table}
-          disabled={disabled}
-          onClick={() =>
-            run((chain) =>
-              chain
-                .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                .run(),
-            )
-          }
-        >
-          <Table2 className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={copy.blockTypes.image}
-          disabled={disabled}
-          onClick={onImage}
-        >
-          <ImagePlus className="size-4" aria-hidden="true" />
-        </ToolbarButton>
-      </div>
+        <div className="flex w-max min-w-full flex-col gap-1 lg:w-auto lg:flex-row lg:flex-wrap lg:items-center lg:gap-1">
+          <div className="flex items-center gap-1 lg:contents">
+            <div
+              role="group"
+              aria-label={copy.blockTypes.heading}
+              className={clusterClass}
+            >
+              <ToolbarButton
+                label={copy.blockTypes.paragraph}
+                active={state?.paragraph}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.setParagraph().run())}
+              >
+                <Pilcrow className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={`${copy.blockTypes.heading} 2`}
+                active={state?.heading2}
+                disabled={disabled}
+                onClick={() =>
+                  run((chain) => chain.toggleHeading({ level: 2 }).run())
+                }
+              >
+                <Heading2 className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={`${copy.blockTypes.heading} 3`}
+                active={state?.heading3}
+                disabled={disabled}
+                onClick={() =>
+                  run((chain) => chain.toggleHeading({ level: 3 }).run())
+                }
+              >
+                <Heading3 className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+            </div>
+
+            <span className={dividerClass} aria-hidden="true" />
+
+            <div
+              role="group"
+              aria-label={copy.marksLabel}
+              className={clusterClass}
+            >
+              <ToolbarButton
+                label={copy.marks.bold}
+                active={state?.bold}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleBold().run())}
+              >
+                <Bold className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.marks.italic}
+                active={state?.italic}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleItalic().run())}
+              >
+                <Italic className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.marks.underline}
+                active={state?.underline}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleUnderline().run())}
+              >
+                <Underline className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.marks.strike}
+                active={state?.strike}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleStrike().run())}
+              >
+                <Strikethrough className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.marks.code}
+                active={state?.code}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleCode().run())}
+              >
+                <Code className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+            </div>
+          </div>
+
+          <span className={rowDividerClass} aria-hidden="true" />
+
+          <div className="flex items-center gap-1 lg:contents">
+            <div
+              role="group"
+              aria-label={copy.blockTypes.bulletList}
+              className={clusterClass}
+            >
+              <ToolbarButton
+                label={copy.blockTypes.bulletList}
+                active={state?.bulletList}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleBulletList().run())}
+              >
+                <List className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.blockTypes.orderedList}
+                active={state?.orderedList}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleOrderedList().run())}
+              >
+                <ListOrdered className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.blockTypes.blockquote}
+                active={state?.blockquote}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.toggleBlockquote().run())}
+              >
+                <Quote className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.blockTypes.horizontalRule}
+                disabled={disabled}
+                onClick={() => run((chain) => chain.setHorizontalRule().run())}
+              >
+                <Minus className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+            </div>
+
+            <span className={dividerClass} aria-hidden="true" />
+
+            <div
+              role="group"
+              aria-label={copy.linkUrlLabel}
+              className={clusterClass}
+            >
+              <ToolbarButton
+                label={copy.linkUrlLabel}
+                active={state?.link}
+                disabled={disabled}
+                onClick={onLink}
+              >
+                <Link2 className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.removeLabel}
+                disabled={disabled || !state?.link}
+                onClick={() => run((chain) => chain.unsetLink().run())}
+              >
+                <Link2Off className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+            </div>
+
+            <span className={dividerClass} aria-hidden="true" />
+
+            <div
+              role="group"
+              aria-label={copy.blockTypes.table}
+              className={clusterClass}
+            >
+              <ToolbarButton
+                label={copy.blockTypes.table}
+                active={state?.table}
+                disabled={disabled}
+                onClick={() =>
+                  run((chain) =>
+                    chain
+                      .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+                      .run(),
+                  )
+                }
+              >
+                <Table2 className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={copy.blockTypes.image}
+                disabled={disabled}
+                onClick={onImage}
+              >
+                <ImagePlus className="size-4" aria-hidden="true" />
+              </ToolbarButton>
+            </div>
+          </div>
+        </div>
+      </HorizontalOverflowTrack>
       {state?.table ? (
-        <div
-          role="toolbar"
-          aria-label={copy.blockTypes.table}
-          aria-orientation="horizontal"
-          className={toolbarGroupClass}
+        <HorizontalOverflowTrack
+          ariaLabel={copy.blockTypes.table}
+          ariaOrientation="horizontal"
+          desktopWrap
+          hideCuesOnDesktop
+          scrollerClassName="flex flex-nowrap items-center gap-1 lg:flex-wrap"
         >
           <ToolbarButton
             label={copy.tableActions.addRow}
@@ -492,6 +594,7 @@ function EditorToolbar({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="shrink-0"
             onClick={() => run((chain) => chain.addColumnAfter().run())}
           >
             {copy.tableActions.addColumn}
@@ -501,6 +604,7 @@ function EditorToolbar({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="shrink-0"
             onClick={() => run((chain) => chain.deleteRow().run())}
           >
             {copy.tableActions.deleteRow}
@@ -510,6 +614,7 @@ function EditorToolbar({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="shrink-0"
             onClick={() => run((chain) => chain.deleteColumn().run())}
           >
             {copy.tableActions.deleteColumn}
@@ -519,11 +624,12 @@ function EditorToolbar({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="shrink-0"
             onClick={() => run((chain) => chain.deleteTable().run())}
           >
             {copy.tableActions.deleteTable}
           </Button>
-        </div>
+        </HorizontalOverflowTrack>
       ) : null}
     </div>
   );
@@ -599,7 +705,7 @@ export function RichTextEditor({
           },
         }),
         ImageAsset,
-        Table.configure({ resizable: false }),
+        Table.configure({ resizable: false, View: ScrollableTableView }),
         TableRow,
         TableHeader,
         TableCell,
@@ -608,7 +714,7 @@ export function RichTextEditor({
       editorProps: {
         attributes: {
           class: cn(
-            'rich-text-prose min-h-40 rounded-md border border-input bg-card px-3 py-2 text-base focus:outline-none',
+            'rich-text-prose min-h-40 rounded-md border border-input bg-card px-3.5 py-3 text-base focus:outline-none',
             disabled ? 'bg-muted text-muted-foreground' : '',
           ),
         },
@@ -716,20 +822,32 @@ export function RichTextEditor({
     });
   };
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <Label
-        id={labelId}
-        className={disabled ? undefined : 'cursor-pointer'}
-        required={required}
-        requiredText={uiCopy.actions.requiredIndicator}
-        onClick={focusEditor}
-      >
-        {label}
-      </Label>
+    <div className={cn('flex min-w-0 flex-col gap-2.5', className)}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <Label
+          id={labelId}
+          className={disabled ? undefined : 'cursor-pointer'}
+          required={required}
+          requiredText={uiCopy.actions.requiredIndicator}
+          onClick={focusEditor}
+        >
+          {label}
+        </Label>
+        <SegmentedSwitch
+          value={activeTab}
+          onValueChange={setActiveTab}
+          ariaLabel={label}
+          fullWidthOnMobile
+          options={[
+            { value: 'edit', label: copy.editTab },
+            { value: 'preview', label: copy.previewTab },
+          ]}
+        />
+      </div>
       <>
         <div
           className={cn(
-            'space-y-3',
+            'min-w-0 space-y-3',
             flattened ? undefined : 'rounded-lg border bg-card p-3 sm:p-4',
             flattened
               ? undefined
@@ -738,49 +856,24 @@ export function RichTextEditor({
                 : 'border-input',
           )}
         >
-          <div
-            role="group"
-            aria-label={label}
-            className="flex flex-wrap items-center gap-1 rounded-md bg-muted p-1"
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
-              aria-pressed={activeTab === 'edit'}
-              onClick={() => setActiveTab('edit')}
-            >
-              {copy.editTab}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={activeTab === 'preview' ? 'secondary' : 'ghost'}
-              aria-pressed={activeTab === 'preview'}
-              onClick={() => setActiveTab('preview')}
-            >
-              {copy.previewTab}
-            </Button>
-          </div>
-          <div hidden={activeTab !== 'edit'} className="space-y-2">
+          <div hidden={activeTab !== 'edit'} className="min-w-0 space-y-2">
             {editor ? (
               <>
                 <EditorToolbar
                   editor={editor}
                   disabled={disabled}
                   locale={locale}
-                  flattened={flattened}
                   onLink={openLinkDialog}
                   onImage={openImageDialog}
                 />
                 <EditorContent
                   editor={editor}
-                  className="rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
+                  className="min-w-0 rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
                 />
               </>
             ) : null}
           </div>
-          <div hidden={activeTab !== 'preview'}>
+          <div hidden={activeTab !== 'preview'} className="min-w-0">
             <RichTextContent
               document={value}
               locale={locale}

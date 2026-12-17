@@ -381,6 +381,43 @@ describe('B04 Catch the Point student UI', () => {
     expect(html).toContain(copy.activity.booleanAcceptedBody);
   });
 
+  test('question audio enforces replay seeking restriction while recorded preview allows seeking', () => {
+    const copy = getStudentUiCopy('en');
+    const html = renderWithStudentShell(
+      <ActivityQuestionPanel
+        slot={questionSlot({ position: 2, playedCount: 1 })}
+        activeSlot={2}
+        copy={copy}
+        locale="en"
+        isBusy={false}
+        isRecording={false}
+        isStartingRecording={false}
+        allowResubmit={false}
+        audioUrl="https://example.test/api/v1/assets/question-1/mock-content"
+        previewUrl="blob:https://example.test/recorded-preview"
+        replayLimit={1}
+        selectedBoolean={null}
+        playbackError={null}
+        inlineError={null}
+        onSelectBoolean={() => {}}
+        onSubmitBoolean={() => {}}
+        onPlayAudio={() => {}}
+        onPlaybackError={() => {}}
+        onRetryPlayback={() => {}}
+        onStartRecording={() => {}}
+        onStopRecording={() => {}}
+        onRecordAgain={() => {}}
+        onSubmitAudio={() => {}}
+        audioRef={{ current: null }}
+      />,
+    );
+
+    expect(html).toContain('data-audio-player-type="standard"');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('<media-time-range');
+    expect(html).not.toContain('<audio controls');
+  });
+
   test('copy adds bilingual strings for every new student-facing activity label', () => {
     const en = getStudentUiCopy('en').activity;
     const id = getStudentUiCopy('id').activity;

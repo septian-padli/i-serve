@@ -137,7 +137,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
     <div className="space-y-6">
       <PageHeader
         title={`${session.unitTitle}: ${session.scenarioTitle}`}
-        description={status.sessionSlug}
         backLink={{
           label: copy.nav.backToResults,
           href: localeHref('/admin/results', locale),
@@ -151,118 +150,155 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
           { label: status.sessionSlug },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={
-          <div className="flex flex-wrap items-center gap-2">
-            <ActivityTypeBadge
-              locale={locale}
-              activityType={status.activityType}
-            />
-            <StatusBadge
-              status={
-                status.interactionStatus === 'created'
-                  ? 'pending'
-                  : status.interactionStatus
-              }
-              label={
-                status.interactionStatus === 'created'
-                  ? locale === 'id'
-                    ? 'Dibuat'
-                    : 'Created'
-                  : undefined
-              }
-              locale={locale}
-            />
-            <StatusBadge
-              status={assessmentStatusKind(assessmentStatus)}
-              label={
-                assessmentStatus === 'not_applicable'
-                  ? copy.common.noScoreRecorded
-                  : undefined
-              }
-              locale={locale}
-            />
-          </div>
-        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-        <SectionCard
-          title={copy.resultDetail.assessmentCardTitle}
-          badge={
-            <StatusBadge
-              status={assessmentStatusKind(assessmentStatus)}
-              label={
-                assessmentStatus === 'not_applicable'
-                  ? copy.common.noScoreRecorded
-                  : undefined
-              }
-              locale={locale}
-            />
-          }
-        >
-          <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-              <div className="rounded-lg border border-border bg-muted/40 p-4">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.scoreLabel}
-                </p>
-                <p className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-foreground">
-                  {finalScore !== null
-                    ? finalScore
-                    : copy.common.noScoreRecorded}
-                </p>
-                {assessment?.cefrLevel ? (
-                  <p className="mt-2 text-xs font-semibold text-foreground">
-                    CEFR: {assessment.cefrLevel}
+        <div className="min-w-0 space-y-6">
+          <SectionCard
+            title={copy.resultDetail.assessmentCardTitle}
+            badge={
+              <StatusBadge
+                status={assessmentStatusKind(assessmentStatus)}
+                label={
+                  assessmentStatus === 'not_applicable'
+                    ? copy.common.noScoreRecorded
+                    : undefined
+                }
+                locale={locale}
+              />
+            }
+          >
+            <div className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)]">
+                <div className="min-w-0 space-y-1.5 sm:border-r sm:border-border sm:pr-5">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.scoreLabel}
                   </p>
-                ) : null}
-                {finalScore === null ? (
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    {copy.resultDetail.scoreClearedNote}
+                  {finalScore !== null ? (
+                    <p className="text-3xl font-bold leading-none tracking-tight tabular-nums text-foreground">
+                      {finalScore}
+                    </p>
+                  ) : (
+                    <p className="text-base font-semibold leading-snug text-muted-foreground sm:text-lg">
+                      {copy.common.noScoreRecorded}
+                    </p>
+                  )}
+                  {assessment?.cefrLevel ? (
+                    <p className="pt-0.5 text-xs font-semibold text-foreground">
+                      CEFR: {assessment.cefrLevel}
+                    </p>
+                  ) : null}
+                  {finalScore === null ? (
+                    <p className="pt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {copy.resultDetail.scoreClearedNote}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="min-w-0 space-y-1.5 border-t border-border pt-4 sm:border-t-0 sm:pt-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.feedbackLabel}
                   </p>
-                ) : null}
-              </div>
-
-              <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-4">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {copy.resultDetail.feedbackLabel}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed break-words text-foreground">
-                  {assessment?.feedback ?? copy.resultDetail.noFeedback}
-                </p>
-              </div>
-            </div>
-
-            {assessment && assessment.dimensions.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {assessment.dimensions.map((dim) => (
-                  <div
-                    key={dim.criterionKey}
-                    className="rounded-lg border border-border bg-card p-3 text-sm"
+                  <p
+                    className={
+                      assessment?.feedback
+                        ? 'text-sm leading-relaxed break-words text-foreground'
+                        : 'text-sm leading-relaxed text-muted-foreground'
+                    }
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-foreground">
-                        {dim.label}
-                      </span>
-                      <Badge variant="neutral">
-                        {dim.evidenceStatus === 'rated' && dim.rating !== null
-                          ? dim.rating
-                          : dim.evidenceStatus.toUpperCase()}
-                      </Badge>
-                    </div>
-                    {dim.feedback ? (
-                      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                        {dim.feedback}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
+                    {assessment?.feedback ?? copy.resultDetail.noFeedback}
+                  </p>
+                </div>
               </div>
-            ) : null}
-          </div>
-        </SectionCard>
 
-        <div className="space-y-6">
+              {assessment && assessment.dimensions.length > 0 ? (
+                <div className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
+                  {assessment.dimensions.map((dim) => (
+                    <div
+                      key={dim.criterionKey}
+                      className="rounded-lg border border-border bg-card p-3 text-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-foreground">
+                          {dim.label}
+                        </span>
+                        <Badge variant="neutral">
+                          {dim.evidenceStatus === 'rated' && dim.rating !== null
+                            ? dim.rating
+                            : dim.evidenceStatus.toUpperCase()}
+                        </Badge>
+                      </div>
+                      {dim.feedback ? (
+                        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                          {dim.feedback}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </SectionCard>
+
+          <SectionCard title={copy.resultDetail.versionsTitle}>
+            <div className="space-y-4">
+              <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
+                <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.unitVersionLabel}
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    v{versions.unitVersion}
+                  </dd>
+                </div>
+                <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.scenarioVersionLabel}
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    v{versions.scenarioVersion}
+                  </dd>
+                </div>
+                <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.configVersionLabel}
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    v{versions.configurationVersion}
+                  </dd>
+                </div>
+              </dl>
+
+              <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                <div className="min-w-0 space-y-1">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.rubricVersionLabel}
+                  </dt>
+                  <dd className="font-mono text-xs leading-relaxed break-all text-foreground">
+                    {versions.rubricVersionId ?? copy.common.notSet}
+                  </dd>
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {copy.resultDetail.aiConfigVersionLabel}
+                  </dt>
+                  <dd className="font-mono text-xs leading-relaxed break-all text-foreground">
+                    {versions.aiConfigurationVersionId}
+                  </dd>
+                </div>
+              </dl>
+
+              {provenance ? (
+                <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+                  {provenance.rubricLabel} (v{provenance.rubricVersion}, AI v
+                  {provenance.aiConfigurationVersion})
+                </p>
+              ) : null}
+            </div>
+          </SectionCard>
+        </div>
+
+        <div className="min-w-0 space-y-6">
           <SectionCard
             title={copy.resultDetail.studentCardTitle}
             actions={
@@ -286,7 +322,7 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
                 <dt className="text-xs font-medium text-muted-foreground">
                   Slug
                 </dt>
-                <dd className="truncate text-xs font-medium text-muted-foreground">
+                <dd className="font-mono text-xs leading-relaxed break-all text-muted-foreground">
                   {studentSlug}
                 </dd>
               </div>
@@ -296,6 +332,17 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
           <SectionCard title={copy.resultDetail.sessionOverviewTitle}>
             <dl className="divide-y divide-border">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {copy.results.activityFilterLabel}
+                </dt>
+                <dd>
+                  <ActivityTypeBadge
+                    locale={locale}
+                    activityType={status.activityType}
+                  />
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {copy.resultDetail.interactionLabel}
                 </dt>
@@ -381,63 +428,6 @@ export function ResultDetail({ sessionSlug }: { sessionSlug: string }) {
           </SectionCard>
         </div>
       </div>
-
-      <SectionCard title={copy.resultDetail.versionsTitle}>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="rounded-md border border-border bg-muted/40 p-3">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.resultDetail.unitVersionLabel}
-            </dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-              v{versions.unitVersion}
-            </dd>
-          </div>
-          <div className="rounded-md border border-border bg-muted/40 p-3">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.resultDetail.scenarioVersionLabel}
-            </dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-              v{versions.scenarioVersion}
-            </dd>
-          </div>
-          <div className="rounded-md border border-border bg-muted/40 p-3">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.resultDetail.configVersionLabel}
-            </dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-              v{versions.configurationVersion}
-            </dd>
-          </div>
-          <div className="min-w-0 rounded-md border border-border bg-muted/40 p-3">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.resultDetail.rubricVersionLabel}
-            </dt>
-            <dd
-              className="mt-1 truncate text-xs font-medium text-foreground"
-              title={versions.rubricVersionId ?? ''}
-            >
-              {versions.rubricVersionId ?? copy.common.notSet}
-            </dd>
-          </div>
-          <div className="min-w-0 rounded-md border border-border bg-muted/40 p-3">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.resultDetail.aiConfigVersionLabel}
-            </dt>
-            <dd
-              className="mt-1 truncate text-xs font-medium text-foreground"
-              title={versions.aiConfigurationVersionId}
-            >
-              {versions.aiConfigurationVersionId}
-            </dd>
-          </div>
-        </dl>
-        {provenance ? (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {provenance.rubricLabel} (v{provenance.rubricVersion}, AI v
-            {provenance.aiConfigurationVersion})
-          </p>
-        ) : null}
-      </SectionCard>
 
       {result.speechMetrics.length > 0 ? (
         <SectionCard title={copy.resultDetail.speechEvidenceTitle}>

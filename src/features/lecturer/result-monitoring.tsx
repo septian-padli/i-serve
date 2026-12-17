@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { Download, RotateCcw, Search } from 'lucide-react';
+import { getUiCopy } from '@/lib/ui/i18n';
 import type {
   ActivityType,
   AssessmentStatus,
@@ -26,7 +27,6 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
   LoadingState,
   MetricGrid,
   PageHeader,
@@ -37,11 +37,20 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 const PAGE_SIZE = 10;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,6 +78,7 @@ export function ResultMonitoring({
 } = {}) {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
+  const uiCopy = getUiCopy(locale);
 
   const [search, setSearch] = React.useState('');
   const [studentFilter, setStudentFilter] = React.useState('all');
@@ -103,14 +113,11 @@ export function ResultMonitoring({
     null,
   );
   const [units, setUnits] = React.useState<UnitManagement[]>([]);
-  const [exportNotice, setExportNotice] = React.useState<{
-    variant: 'warning' | 'success' | 'destructive';
-    title: string;
-    message: string;
-  } | null>(null);
   const [isExporting, setIsExporting] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
+  const filterIdPrefix = React.useId();
+  const searchInputId = `${filterIdPrefix}-search`;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -307,28 +314,44 @@ export function ResultMonitoring({
       {
         label: copy.results.matchingResultsLabel,
         value: Number(resultPage?.pagination.total ?? '0'),
-        tone: 'primary',
+        tone: 'muted',
+        helperText:
+          locale === 'id' ? 'Sesuai filter aktif' : 'Current filter query',
       },
       {
         label: copy.results.allTimeScoredLabel('Meet the Guest'),
         value: conv ? Number(conv.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'conversation',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
       {
         label: copy.results.allTimeScoredLabel('Catch the Point'),
         value: act ? Number(act.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'ai-activity',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
       {
         label: copy.results.allTimeScoredLabel('Language Boost'),
         value: voc ? Number(voc.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'vocab-focus',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
     ];
-  }, [copy.common.unavailableLabel, copy.results, pilotStats, resultPage]);
+  }, [
+    copy.common.unavailableLabel,
+    copy.results,
+    locale,
+    pilotStats,
+    resultPage,
+  ]);
 
   const handleExportCsv = async () => {
-    setExportNotice(null);
     setIsExporting(true);
     try {
       const { csv, filename } = await m06Client.exportResultsCsv({
@@ -341,44 +364,34 @@ export function ResultMonitoring({
       anchor.download = filename;
       anchor.click();
       URL.revokeObjectURL(url);
-      setExportNotice({
-        variant: 'success',
-        title: copy.results.csvExportSuccessTitle,
-        message: copy.results.csvExportSuccessMessage,
+      toast.success(copy.results.csvExportSuccessTitle, {
+        description: copy.results.csvExportSuccessMessage,
       });
     } catch (err) {
       if (
         err instanceof ApiProblemError &&
         err.code === 'EXPORT_POLICY_REQUIRED'
       ) {
-        setExportNotice({
-          variant: 'warning',
-          title: copy.results.csvExportTitle,
-          message: copy.results.csvExportPolicyPendingMessage,
+        toast.warning(copy.results.csvExportTitle, {
+          description: copy.results.csvExportPolicyPendingMessage,
         });
       } else if (
         err instanceof ApiProblemError &&
         err.code === 'PAYLOAD_TOO_LARGE'
       ) {
-        setExportNotice({
-          variant: 'warning',
-          title: copy.results.csvExportTitle,
-          message: copy.results.csvExportSizeLimitMessage,
+        toast.warning(copy.results.csvExportTitle, {
+          description: copy.results.csvExportSizeLimitMessage,
         });
       } else if (
         err instanceof ApiProblemError &&
         err.code === 'VALIDATION_FAILED'
       ) {
-        setExportNotice({
-          variant: 'destructive',
-          title: copy.results.csvExportErrorTitle,
-          message: copy.results.csvExportInvalidFilterMessage,
+        toast.error(copy.results.csvExportErrorTitle, {
+          description: copy.results.csvExportInvalidFilterMessage,
         });
       } else {
-        setExportNotice({
-          variant: 'destructive',
-          title: copy.results.csvExportErrorTitle,
-          message: copy.results.csvExportErrorFallback,
+        toast.error(copy.results.csvExportErrorTitle, {
+          description: copy.results.csvExportErrorFallback,
         });
       }
     } finally {
@@ -518,6 +531,105 @@ export function ResultMonitoring({
   const totalCount = Number(resultPage?.pagination.total ?? '0');
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
+  const filterSelects = [
+    {
+      id: 'student',
+      label: copy.results.studentFilterLabel,
+      value: studentFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        ...studentOptions.map((student) => ({
+          value: student.slug,
+          label: student.name,
+        })),
+      ],
+      onChange: (value: string) => {
+        setStudentFilter(value);
+        setPage(1);
+      },
+    },
+    {
+      id: 'unit',
+      label: copy.results.unitFilterLabel,
+      value: unitFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        ...units.map((u) => ({
+          value: u.slug,
+          label: u.published?.content.title ?? u.draft?.content.title ?? u.slug,
+        })),
+      ],
+      onChange: (value: string) => {
+        setUnitFilter(value);
+        setScenarioFilter('all');
+        setScenarioOptions([]);
+        setPage(1);
+      },
+    },
+    {
+      id: 'scenario',
+      label: copy.results.scenarioFilterLabel,
+      value: scenarioFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        ...(unitFilter === 'all' ? [] : scenarioOptions),
+      ],
+      onChange: (value: string) => {
+        setScenarioFilter(value);
+        setPage(1);
+      },
+    },
+    {
+      id: 'activity',
+      label: copy.results.activityFilterLabel,
+      value: activityFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        { value: 'conversation', label: 'Meet the Guest' },
+        { value: 'activity', label: 'Catch the Point' },
+        { value: 'vocab_focus', label: 'Language Boost' },
+      ],
+      onChange: (value: string) => {
+        setActivityFilter(value as 'all' | ActivityType);
+        setPage(1);
+      },
+    },
+    {
+      id: 'interaction',
+      label: copy.results.interactionFilterLabel,
+      value: interactionFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        ...(
+          Object.entries(copy.results.interactionStatuses) as Array<
+            [InteractionStatus, string]
+          >
+        ).map(([value, label]) => ({ value, label })),
+      ],
+      onChange: (value: string) => {
+        setInteractionFilter(value as 'all' | InteractionStatus);
+        setPage(1);
+      },
+    },
+    {
+      id: 'assessment',
+      label: copy.results.assessmentFilterLabel,
+      value: statusFilter,
+      options: [
+        { value: 'all', label: copy.results.allOption },
+        ...(
+          Object.entries(copy.results.assessmentStatuses) as Array<
+            [AssessmentStatus, string]
+          >
+        ).map(([value, label]) => ({ value, label })),
+      ],
+      onChange: (value: string) => {
+        setStatusFilter(value as 'all' | AssessmentStatus);
+        setPage(1);
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -529,184 +641,143 @@ export function ResultMonitoring({
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <div className="flex max-w-xs flex-col gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isExporting}
-                aria-describedby={csvNoteId}
-                onClick={() => void handleExportCsv()}
-              >
-                <Download className="size-4" aria-hidden="true" />
-                <span>{copy.results.csvExportButton}</span>
-              </Button>
-              <Badge variant="neutral">
-                {copy.results.csvUnavailableBadge}
-              </Badge>
-            </div>
-            <p
-              id={csvNoteId}
-              className="text-left text-xs leading-relaxed text-muted-foreground sm:text-right"
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <Badge variant="neutral">{copy.results.csvUnavailableBadge}</Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-initial"
+              disabled={isExporting}
+              aria-describedby={csvNoteId}
+              onClick={() => void handleExportCsv()}
             >
-              {copy.results.csvExportDescription}
-            </p>
+              <Download className="size-4" aria-hidden="true" />
+              <span>{copy.results.csvExportButton}</span>
+            </Button>
           </div>
         }
       />
 
-      {exportNotice ? (
-        <Alert variant={exportNotice.variant} title={exportNotice.title}>
-          <p>{exportNotice.message}</p>
-        </Alert>
-      ) : null}
+      <Card className="space-y-4 p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="min-w-0 sm:col-span-2">
+            <Label
+              htmlFor={searchInputId}
+              className="mb-1.5 block text-sm font-medium leading-5"
+            >
+              {uiCopy.patterns.filterBar.searchLabel}
+            </Label>
+            <div className="relative flex items-center">
+              <Search
+                className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id={searchInputId}
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                }}
+                placeholder={copy.results.searchPlaceholder}
+                className="pl-9"
+              />
+            </div>
+          </div>
 
-      <FilterBar
-        locale={locale}
-        search={{
-          value: search,
-          onChange: (value) => {
-            setSearch(value);
-          },
-          placeholder: copy.results.searchPlaceholder,
-        }}
-        filters={[
-          {
-            id: 'results-student',
-            label: copy.results.studentFilterLabel,
-            value: studentFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...studentOptions.map((student) => ({
-                value: student.slug,
-                label: student.name,
-              })),
-            ],
-            onChange: (value) => {
-              setStudentFilter(value);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-unit',
-            label: copy.results.unitFilterLabel,
-            value: unitFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...units.map((u) => ({
-                value: u.slug,
-                label:
-                  u.published?.content.title ??
-                  u.draft?.content.title ??
-                  u.slug,
-              })),
-            ],
-            onChange: (value) => {
-              setUnitFilter(value);
-              setScenarioFilter('all');
-              setScenarioOptions([]);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-scenario',
-            label: copy.results.scenarioFilterLabel,
-            value: scenarioFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(unitFilter === 'all' ? [] : scenarioOptions),
-            ],
-            onChange: (value) => {
-              setScenarioFilter(value);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-activity',
-            label: copy.results.activityFilterLabel,
-            value: activityFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              { value: 'conversation', label: 'Meet the Guest' },
-              { value: 'activity', label: 'Catch the Point' },
-              { value: 'vocab_focus', label: 'Language Boost' },
-            ],
-            onChange: (value) => {
-              setActivityFilter(value as 'all' | ActivityType);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-interaction',
-            label: copy.results.interactionFilterLabel,
-            value: interactionFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(
-                Object.entries(copy.results.interactionStatuses) as Array<
-                  [InteractionStatus, string]
-                >
-              ).map(([value, label]) => ({ value, label })),
-            ],
-            onChange: (value) => {
-              setInteractionFilter(value as 'all' | InteractionStatus);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-assessment',
-            label: copy.results.assessmentFilterLabel,
-            value: statusFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(
-                Object.entries(copy.results.assessmentStatuses) as Array<
-                  [AssessmentStatus, string]
-                >
-              ).map(([value, label]) => ({ value, label })),
-            ],
-            onChange: (value) => {
-              setStatusFilter(value as 'all' | AssessmentStatus);
-              setPage(1);
-            },
-          },
-        ]}
-        hasActiveFilters={hasActiveFilters}
-        onReset={resetFilters}
-      />
+          <div className="min-w-0">
+            <Label
+              htmlFor="results-date-from"
+              className="mb-1.5 block text-sm font-medium leading-5"
+            >
+              {copy.results.dateFromLabel}
+            </Label>
+            <Input
+              id="results-date-from"
+              type="date"
+              value={fromDate}
+              onChange={(event) => {
+                setFromDate(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
 
-      <div className="grid gap-3 rounded-lg border border-border/80 bg-card/70 p-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="results-date-from">
-            {copy.results.dateFromLabel}
-          </Label>
-          <Input
-            id="results-date-from"
-            type="date"
-            value={fromDate}
-            onChange={(event) => {
-              setFromDate(event.target.value);
-              setPage(1);
-            }}
-          />
+          <div className="min-w-0">
+            <Label
+              htmlFor="results-date-to"
+              className="mb-1.5 block text-sm font-medium leading-5"
+            >
+              {copy.results.dateToLabel}
+            </Label>
+            <Input
+              id="results-date-to"
+              type="date"
+              value={toDate}
+              onChange={(event) => {
+                setToDate(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="results-date-to">{copy.results.dateToLabel}</Label>
-          <Input
-            id="results-date-to"
-            type="date"
-            value={toDate}
-            onChange={(event) => {
-              setToDate(event.target.value);
-              setPage(1);
-            }}
-          />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filterSelects.map((filter) => {
+            const selectId = `${filterIdPrefix}-filter-${filter.id}`;
+            const selectedOption = filter.options.find(
+              (option) => option.value === filter.value,
+            );
+            return (
+              <div key={filter.id} className="min-w-0">
+                <Label
+                  htmlFor={selectId}
+                  className="mb-1.5 block text-sm font-medium leading-5"
+                >
+                  {filter.label}
+                </Label>
+                <Select value={filter.value} onValueChange={filter.onChange}>
+                  <SelectTrigger id={selectId}>
+                    <SelectValue>{selectedOption?.label}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {filter.options.map((option) => (
+                        <SelectItem
+                          key={option.value}
+                          value={option.value}
+                          className="min-h-11 sm:min-h-11"
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            );
+          })}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
-          {copy.results.dateRangeNote}
-        </p>
-      </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {copy.results.dateRangeNote}
+          </p>
+          {hasActiveFilters ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 w-full shrink-0 sm:min-h-9 sm:w-auto"
+              onClick={resetFilters}
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span>{uiCopy.patterns.filterBar.reset}</span>
+            </Button>
+          ) : null}
+        </div>
+      </Card>
 
       <SectionCard
         title={copy.results.statsTitle}
@@ -720,53 +791,61 @@ export function ResultMonitoring({
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>
-        {loadState === 'loading' ? (
-          <LoadingState label={copy.results.loadingLabel} />
-        ) : loadState === 'error' ? (
-          <ErrorState
-            title={copy.common.errorPrefix}
-            description={copy.results.emptyDescription}
-            onRetry={() => setReloadNonce((n) => n + 1)}
-          />
-        ) : (
-          <div className="space-y-4">
-            <DataTable
-              columns={columns}
-              rows={rows}
-              getRowKey={(row) => row.session.status.sessionSlug}
-              caption={copy.results.tableCaption}
-              mobileLayout="cards"
-              locale={locale}
-              emptyState={
-                <EmptyState
-                  title={copy.results.emptyTitle}
-                  description={copy.results.emptyDescription}
-                  action={
-                    hasActiveFilters ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={resetFilters}
-                      >
-                        {copy.results.resetFiltersLabel}
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              }
+        <div className="space-y-4">
+          <p
+            id={csvNoteId}
+            className="text-xs leading-relaxed text-muted-foreground"
+          >
+            {copy.results.csvExportDescription}
+          </p>
+          {loadState === 'loading' ? (
+            <LoadingState label={copy.results.loadingLabel} />
+          ) : loadState === 'error' ? (
+            <ErrorState
+              title={copy.common.errorPrefix}
+              description={copy.results.emptyDescription}
+              onRetry={() => setReloadNonce((n) => n + 1)}
             />
-            {totalCount > 0 ? (
-              <Pagination
-                mode="offset"
-                page={page}
-                totalPages={totalPages}
-                totalItems={totalCount}
-                onPageChange={setPage}
+          ) : (
+            <div className="space-y-4">
+              <DataTable
+                columns={columns}
+                rows={rows}
+                getRowKey={(row) => row.session.status.sessionSlug}
+                caption={copy.results.tableCaption}
+                mobileLayout="cards"
                 locale={locale}
+                emptyState={
+                  <EmptyState
+                    title={copy.results.emptyTitle}
+                    description={copy.results.emptyDescription}
+                    action={
+                      hasActiveFilters ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={resetFilters}
+                        >
+                          {copy.results.resetFiltersLabel}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                }
               />
-            ) : null}
-          </div>
-        )}
+              {totalCount > 0 ? (
+                <Pagination
+                  mode="offset"
+                  page={page}
+                  totalPages={totalPages}
+                  totalItems={totalCount}
+                  onPageChange={setPage}
+                  locale={locale}
+                />
+              ) : null}
+            </div>
+          )}
+        </div>
       </SectionCard>
     </div>
   );

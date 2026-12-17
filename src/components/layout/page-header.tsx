@@ -26,82 +26,98 @@ export function PageHeader({
   actions,
   className,
 }: PageHeaderProps) {
+  const hasTopNav = Boolean(
+    backLink || (breadcrumbs && breadcrumbs.length > 0),
+  );
+
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between',
-        className,
-      )}
-    >
-      <div className="min-w-0 space-y-2">
-        {backLink ? (
-          <div>
-            <Link
-              href={backLink.href}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+    <div className={cn('border-b border-border pb-5', className)}>
+      {hasTopNav ? (
+        <div className="mb-1 sm:mb-1.5">
+          {backLink ? (
+            <div
+              className={cn(breadcrumbs && breadcrumbs.length > 0 && 'mb-2')}
             >
-              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-              <span>{backLink.label}</span>
-            </Link>
-          </div>
-        ) : null}
+              <Link
+                href={backLink.href}
+                className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+              >
+                <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+                <span>{backLink.label}</span>
+              </Link>
+            </div>
+          ) : null}
 
-        {breadcrumbs && breadcrumbs.length > 0 ? (
-          <nav aria-label={breadcrumbLabel}>
-            <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              {breadcrumbs.map((crumb, index) => {
-                const isLast = index === breadcrumbs.length - 1;
-                return (
-                  <li
-                    key={`${crumb.label}-${index}`}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    {index > 0 ? (
-                      <ChevronRight
-                        className="size-3.5 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    {crumb.href && !isLast ? (
-                      <Link
-                        href={crumb.href}
-                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:min-w-0"
-                      >
-                        {crumb.label}
-                      </Link>
-                    ) : (
-                      <span
-                        aria-current={isLast ? 'page' : undefined}
-                        className={isLast ? 'text-foreground' : undefined}
-                      >
-                        {crumb.label}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-        ) : null}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Heading role="page" as="h1" className="text-balance">
-            {title}
-          </Heading>
-          {status}
-        </div>
-
-        {description ? (
-          <Text role="supporting" className="max-w-2xl">
-            {description}
-          </Text>
-        ) : null}
-      </div>
-      {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:justify-end">
-          {actions}
+          {breadcrumbs && breadcrumbs.length > 0 ? (
+            <nav
+              aria-label={breadcrumbLabel}
+              className={cn('-mb-2.5 sm:mb-0', !backLink && '-mt-2 sm:mt-0')}
+            >
+              <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                {breadcrumbs.map((crumb, index) => {
+                  const isLast = index === breadcrumbs.length - 1;
+                  return (
+                    <li
+                      key={`${crumb.label}-${index}`}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      {index > 0 ? (
+                        <ChevronRight
+                          className="size-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      {crumb.href && !isLast ? (
+                        <Link
+                          href={crumb.href}
+                          className={cn(
+                            'inline-flex min-h-11 min-w-11 items-center justify-start rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:min-w-0',
+                            index === 0 && '-ml-1',
+                          )}
+                        >
+                          {crumb.label}
+                        </Link>
+                      ) : (
+                        <span
+                          aria-current={isLast ? 'page' : undefined}
+                          className={cn(
+                            'inline-flex min-h-11 items-center py-0.5 sm:min-h-8',
+                            isLast && 'text-foreground',
+                          )}
+                        >
+                          {crumb.label}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          ) : null}
         </div>
       ) : null}
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Heading role="page" as="h1" className="text-balance">
+              {title}
+            </Heading>
+            {status}
+          </div>
+
+          {description ? (
+            <Text role="supporting" className="mt-2 max-w-2xl">
+              {description}
+            </Text>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:max-w-[50%] sm:shrink-0 sm:justify-end lg:max-w-none">
+            {actions}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

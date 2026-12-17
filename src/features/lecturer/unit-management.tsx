@@ -404,7 +404,7 @@ export function UnitManagement() {
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <Button asChild size="sm">
+          <Button asChild size="default" className="w-full sm:w-auto">
             <Link href={localeHref('/admin/learning/create', locale)}>
               <Plus className="size-4" aria-hidden="true" />
               <span>{copy.learning.createUnitCta}</span>
@@ -427,7 +427,7 @@ export function UnitManagement() {
         <div className="space-y-4">
           <FilterBar
             locale={locale}
-            className="border-border/70 bg-background/60 p-3.5"
+            variant="embedded"
             search={{
               value: search,
               onChange: handleSearchChange,

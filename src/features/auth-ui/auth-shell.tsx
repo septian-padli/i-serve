@@ -72,31 +72,39 @@ export function AuthShell({
     <div
       lang={locale}
       className={cn(
-        'application-surface flex min-h-dvh flex-col bg-background text-foreground',
+        'application-surface flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh lg:overflow-hidden',
         className,
       )}
     >
       <SkipLink label={uiCopy.actions.skipToContent} />
-      <header className="sticky top-0 z-40 border-b border-[color-mix(in_srgb,var(--ink)_10%,transparent)] bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] backdrop-blur-[14px] backdrop-saturate-[1.15]">
+      <header className="sticky top-0 z-40 shrink-0 border-b border-[color-mix(in_srgb,var(--ink)_10%,transparent)] bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] backdrop-blur-[14px] backdrop-saturate-[1.15]">
         <Container
           size="wide"
-          className="flex min-h-[4.25rem] flex-wrap items-center justify-between gap-3 py-2"
+          className="flex h-16 items-center justify-between gap-3"
         >
           <BrandMark
             href={homeHref}
             codename={uiCopy.brand.codename}
             subtitle={uiCopy.brand.moduleName}
+            hideSubtitleOnMobile
           />
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <LanguageSwitcher
               variant="dropdown"
               locale={locale}
               onLocaleChange={handleLocaleChange}
             />
-            <Button asChild variant="outline" size="sm">
-              <Link href={homeHref}>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="w-11 px-0 sm:w-auto sm:px-3.5"
+            >
+              <Link href={homeHref} title={authCopy.shell.backToLanding}>
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                <span>{authCopy.shell.backToLanding}</span>
+                <span className="sr-only sm:not-sr-only">
+                  {authCopy.shell.backToLanding}
+                </span>
               </Link>
             </Button>
           </div>
@@ -107,9 +115,9 @@ export function AuthShell({
         id="main-content"
         tabIndex={-1}
         size="wide"
-        className="flex flex-1 items-center py-8 outline-none sm:py-12 lg:py-16"
+        className="flex min-h-0 flex-1 flex-col py-8 outline-none sm:py-12 lg:overflow-y-auto lg:py-4 xl:py-6"
       >
-        <div className="grid w-full gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-center lg:gap-12 xl:gap-16">
+        <div className="my-auto grid w-full gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-center lg:gap-10 xl:gap-14">
           <div className="min-w-0">{children}</div>
           <div className="min-w-0">
             {aside ?? (
@@ -118,8 +126,8 @@ export function AuthShell({
           </div>
         </div>
       </Container>
-      <footer className="border-t border-border bg-card">
-        <Container className="flex flex-col gap-1 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <footer className="shrink-0 border-t border-border bg-card">
+        <Container className="flex flex-col gap-1 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between lg:py-3">
           <p className="font-medium text-foreground">
             {uiCopy.brand.codename} ({uiCopy.brand.moduleName})
           </p>
@@ -147,7 +155,7 @@ function AuthContextPanel({
       aria-labelledby="auth-context-title"
       className="relative flex h-full flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-muted"
     >
-      <div className="relative px-5 pt-5 sm:px-9 sm:pt-8">
+      <div className="relative px-5 pt-5 sm:px-9 sm:pt-8 lg:px-7 lg:pt-5">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-[var(--brand-fuchsia-wash)]"
@@ -164,11 +172,11 @@ function AuthContextPanel({
           width={art.width}
           height={art.height}
           decoding="async"
-          className="relative mx-auto h-auto w-full max-w-[15rem] sm:max-w-[34rem]"
+          className="relative mx-auto h-auto w-full max-w-[15rem] sm:max-w-[34rem] lg:max-h-[24dvh] lg:w-auto lg:max-w-full xl:max-h-[27dvh]"
         />
       </div>
 
-      <div className="flex flex-1 flex-col px-5 pb-5 pt-3 sm:px-9 sm:pb-8 sm:pt-6">
+      <div className="flex flex-1 flex-col px-5 pb-5 pt-3 sm:px-9 sm:pb-8 sm:pt-6 lg:px-7 lg:pb-5 lg:pt-3">
         <div className="flex items-start gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-primary">
             <ShieldCheck className="size-5" aria-hidden="true" />
@@ -178,28 +186,31 @@ function AuthContextPanel({
               id="auth-context-title"
               as="h2"
               role="section"
-              className="text-balance font-display text-[1.3rem] leading-[1.12] sm:text-[1.6rem]"
+              className="text-balance font-display text-[1.3rem] leading-[1.12] sm:text-[1.6rem] lg:text-[1.45rem] xl:text-[1.55rem]"
             >
               {copy.shell.asideTitle}
             </Heading>
-            <Text role="supporting" className="mt-2 text-pretty">
+            <Text
+              role="supporting"
+              className="mt-2 text-pretty lg:mt-1.5 lg:text-sm"
+            >
               {copy.shell.asideDescription}
             </Text>
           </div>
         </div>
 
-        <ul className="mt-4 flex flex-col divide-y divide-border border-y border-border sm:mt-5">
+        <ul className="mt-4 flex flex-col divide-y divide-border border-y border-border sm:mt-5 lg:mt-3.5">
           {copy.shell.asidePoints.map((point, index) => {
             const Icon = CONTEXT_ICONS[index % CONTEXT_ICONS.length];
             return (
               <li
                 key={point}
-                className="flex items-start gap-3 py-3 first:pt-3.5 last:pb-3.5 sm:py-3.5 sm:first:pt-4 sm:last:pb-4"
+                className="flex items-start gap-3 py-3 first:pt-3.5 last:pb-3.5 sm:py-3.5 sm:first:pt-4 sm:last:pb-4 lg:py-2.5 lg:first:pt-2.5 lg:last:pb-2.5"
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-card text-secondary">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
-                <span className="pt-1 text-sm leading-relaxed text-foreground">
+                <span className="pt-1 text-sm leading-relaxed text-foreground lg:leading-snug">
                   {point}
                 </span>
               </li>
@@ -207,7 +218,7 @@ function AuthContextPanel({
           })}
         </ul>
 
-        <p className="mt-auto pt-5 text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-auto pt-5 text-xs leading-relaxed text-muted-foreground lg:pt-3.5">
           {copy.shell.asideFoundationNote}
         </p>
       </div>

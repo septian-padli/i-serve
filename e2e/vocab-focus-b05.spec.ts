@@ -44,7 +44,10 @@ async function recordPronunciation(page: Page): Promise<void> {
   await expect(
     page.getByText('Recording preview', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('main audio[src^="blob:"]')).toBeVisible();
+  await expect(
+    page.locator('main [data-audio-player-type]').last(),
+  ).toBeVisible();
+  await expect(page.locator('main audio[src^="blob:"]')).toHaveCount(1);
 }
 
 async function submitPronunciation(page: Page): Promise<void> {

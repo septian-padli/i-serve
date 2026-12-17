@@ -96,4 +96,67 @@ describe('Select UI component', () => {
     expect(html).toContain('Assessed (completed)');
     expect(html).toContain('role="combobox"');
   });
+
+  test('FilterBar supports embedded variant without nested card box and single-row tablet layout for one filter', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        variant="embedded"
+        search={{
+          value: '',
+          onChange: () => {},
+          placeholder: 'Search by unit title or slug...',
+        }}
+        filters={[
+          {
+            id: 'unit-status',
+            label: 'Status',
+            value: 'all',
+            options: [{ value: 'all', label: 'All statuses' }],
+            onChange: () => {},
+          },
+        ]}
+        onReset={() => {}}
+        hasActiveFilters
+      />,
+    );
+
+    expect(html).toContain('border-b border-border pb-4');
+    expect(html).not.toContain('rounded-[var(--radius-card)]');
+    expect(html).toContain('sm:flex-row sm:flex-wrap sm:items-end');
+    expect(html).toContain('sm:w-48');
+    expect(html).toContain('w-full sm:w-auto');
+  });
+
+  test('FilterBar uses two-column grid on tablet when multiple filters are present', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        search={{
+          value: '',
+          onChange: () => {},
+        }}
+        filters={[
+          {
+            id: 'role',
+            label: 'Role',
+            value: 'all',
+            options: [{ value: 'all', label: 'All roles' }],
+            onChange: () => {},
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            value: 'all',
+            options: [{ value: 'all', label: 'All statuses' }],
+            onChange: () => {},
+          },
+        ]}
+      />,
+    );
+
+    expect(html).toContain(
+      'rounded-[var(--radius-card)] border border-border bg-card p-4',
+    );
+    expect(html).toContain('sm:grid-cols-2');
+    expect(html).toContain('sm:col-span-2');
+  });
 });

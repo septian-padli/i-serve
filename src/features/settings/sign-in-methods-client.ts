@@ -3,8 +3,39 @@ import {
   ApiProblemError,
   requestJson,
 } from '@/features/learning-content/api-client';
-
+import type { SignInMethodsCopy } from './settings-copy';
 export { ApiProblemError };
+/**
+ * Maps API problem codes to localized copy without exposing server details.
+ */
+export function signInMethodsProblemCopy(
+  error: unknown,
+  copy: SignInMethodsCopy,
+): string {
+  if (!(error instanceof ApiProblemError)) return copy.errorGeneric;
+  switch (error.code) {
+    case 'UNAUTHENTICATED':
+      return copy.errorUnauthenticated;
+    case 'EMAIL_NOT_VERIFIED':
+      return copy.errorEmailNotVerified;
+    case 'ACCOUNT_INACTIVE':
+      return copy.errorAccountInactive;
+    case 'PERMISSION_DENIED':
+      return copy.errorPermissionDenied;
+    case 'PROVIDER_UNAVAILABLE':
+      return copy.errorProviderUnavailable;
+    case 'VALIDATION_FAILED':
+      return copy.errorValidation;
+    case 'PRECONDITION_REQUIRED':
+      return copy.errorPreconditionRequired;
+    case 'INVALID_TRANSITION':
+      return copy.errorInvalidTransition;
+    case 'RATE_LIMITED':
+      return copy.errorRateLimited;
+    default:
+      return copy.errorGeneric;
+  }
+}
 
 const BASE_PATH = '/api/v1/account/sign-in-methods';
 

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
@@ -32,7 +33,32 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   if (Number.isNaN(date.getTime())) return undefined;
   return date.toISOString();
 }
+const DevelopmentPreview =
+  process.env.NODE_ENV === 'development'
+    ? dynamic(() =>
+        import('./lecturer-dashboard-preview').then(
+          (module) => module.LecturerDashboardPreview,
+        ),
+      )
+    : null;
+
 export function LecturerOverview() {
+  return DevelopmentPreview ? (
+    <DevelopmentPreview
+      renderPersisted={(controls) => (
+        <PersistedLecturerOverview previewControls={controls} />
+      )}
+    />
+  ) : (
+    <PersistedLecturerOverview />
+  );
+}
+
+function PersistedLecturerOverview({
+  previewControls,
+}: {
+  previewControls?: React.ReactNode;
+}) {
   const { profile, locale } = useProtectedSession();
   const [data, setData] = React.useState<LecturerDashboardData | null>(null);
   const [viewState, setViewState] = React.useState<DashboardState>('loading');
@@ -89,6 +115,7 @@ export function LecturerOverview() {
     <LecturerDashboard
       profile={profile}
       locale={locale}
+      previewControls={previewControls}
       data={data}
       state={viewState}
       isLoading={viewState === 'loading'}

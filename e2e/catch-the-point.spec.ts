@@ -105,8 +105,11 @@ async function recordAndSubmit(page: Page): Promise<void> {
   await expect(
     page.getByText('Recorded answer preview', { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.locator('main [data-audio-player-type]').last(),
+  ).toBeVisible();
   const preview = page.locator('main audio[src^="blob:"]').last();
-  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute('src', /^blob:/);
   const firstUrl = await preview.getAttribute('src');
   expect(firstUrl).toMatch(/^blob:/);
   await page.getByRole('button', { name: 'Record again' }).click();

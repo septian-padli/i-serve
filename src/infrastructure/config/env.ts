@@ -31,6 +31,12 @@ const serverEnvironmentSchema = z.object({
     );
   }, 'DATABASE_URL must use PostgreSQL'),
   BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_COOKIE_PREFIX: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .default('better-auth'),
   BETTER_AUTH_URL: z.url().refine((value) => {
     return (
       URL.canParse(value) &&

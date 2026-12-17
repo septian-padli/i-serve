@@ -22,11 +22,11 @@ import {
   StatusBadge,
   type DataTableColumn,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cardVariants } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
 
 const PAGE_SIZE = 10;
@@ -81,9 +81,6 @@ export function InvitationManagement() {
   const [emailError, setEmailError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
 
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
-
   const [pendingRevoke, setPendingRevoke] = React.useState<Invitation | null>(
     null,
   );
@@ -130,9 +127,6 @@ export function InvitationManagement() {
     event.preventDefault();
     if (creating) return;
 
-    setFeedback(null);
-    setActionError(null);
-
     const parsed = invitationCreateSchema.safeParse({ email: email.trim() });
     if (!parsed.success) {
       setEmailError(copy.invitations.emailInvalid);
@@ -144,11 +138,11 @@ export function InvitationManagement() {
     try {
       await invitationClient.create(parsed.data.email);
       setEmail('');
-      setFeedback(copy.invitations.createSuccess);
+      toast.success(copy.invitations.createSuccess);
       setPage(1);
       setReloadNonce((value) => value + 1);
     } catch (error) {
-      setActionError(
+      toast.error(
         isDeliveryFailure(error)
           ? `${copy.common.errorPrefix}: ${copy.invitations.deliveryFailureError}`
           : `${copy.common.errorPrefix}: ${problemMessage(
@@ -165,17 +159,15 @@ export function InvitationManagement() {
     if (!pendingRevoke || revokePending) return;
     const target = pendingRevoke;
 
-    setFeedback(null);
-    setActionError(null);
     setRevokePending(true);
     try {
       await invitationClient.revoke(target.invitationId);
       setPendingRevoke(null);
-      setFeedback(copy.invitations.revokeSuccess);
+      toast.success(copy.invitations.revokeSuccess);
       setReloadNonce((value) => value + 1);
     } catch (error) {
       setPendingRevoke(null);
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${problemMessage(
           error,
           copy.invitations.genericError,
@@ -350,11 +342,6 @@ export function InvitationManagement() {
             </p>
           ) : null}
         </form>
-
-        {feedback ? <Alert variant="success">{feedback}</Alert> : null}
-        {actionError ? (
-          <Alert variant="destructive">{actionError}</Alert>
-        ) : null}
 
         {effectiveViewState === 'loading' ? (
           <LoadingState label={copy.invitations.loadingLabel} />

@@ -63,7 +63,13 @@ export {
   RichTextContent,
   type RichTextContentProps,
 } from './rich-text-content';
-export { Tabs, type TabsProps, type TabItem } from './tabs';
+export { Tabs, type TabsProps, type TabItem, type TabsTone } from './tabs';
+export {
+  AudioPlayer,
+  AudioPlayerProvider,
+  type AudioPlayerProps,
+  type AudioPlayerType,
+} from './audio-player';
 export { ResponsiveNav, type ResponsiveNavProps } from './responsive-nav';
 export {
   createEmptyMaterialDocument,

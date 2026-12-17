@@ -34,6 +34,7 @@ import {
   m05Client,
 } from '@/features/vocab-focus/api-client';
 import {
+  AudioPlayer,
   ConfirmDialog,
   ErrorState,
   LoadingState,
@@ -548,9 +549,11 @@ export function VocabFocusPractice({
       setAudioUrl(data.url);
       await refreshSession(sessionSlug);
       if (audioRef.current) {
-        audioRef.current.src = data.url;
+        if (audioRef.current.getAttribute('src') !== data.url) {
+          audioRef.current.src = data.url;
+        }
         void audioRef.current.play().catch(() => {
-          // Autoplay may be blocked; user can use native audio controls.
+          // Autoplay may be blocked; user can use AudioPlayer controls.
         });
       }
     } catch (err) {
@@ -1065,7 +1068,17 @@ export function VocabFocusPractice({
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {copy.vocab.previewLabel}
                   </p>
-                  <audio controls src={previewUrl} className="w-full" />
+                  <AudioPlayer
+                    src={previewUrl}
+                    type="standard"
+                    label={copy.vocab.previewLabel}
+                    showLabel={false}
+                    locale={locale}
+                    allowSeeking
+                    allowPlaybackRate={false}
+                    allowVolumeControl
+                    playbackScope="student-practice"
+                  />
                 </div>
               ) : null}
             </div>
@@ -1083,11 +1096,20 @@ export function VocabFocusPractice({
                 {currentItem.referenceText}
               </p>
               {audioUrl ? (
-                <audio
-                  ref={audioRef}
-                  controls
+                <AudioPlayer
                   src={audioUrl}
-                  className="mt-3 w-full"
+                  type="standard"
+                  label={copy.vocab.referenceLabel}
+                  showLabel={false}
+                  locale={locale}
+                  audioRef={audioRef}
+                  allowSeeking={replayLimit === null}
+                  allowPlaybackRate={false}
+                  allowVolumeControl
+                  allowReplayAfterEnded={false}
+                  playbackGrantKey={currentItem.playedCount}
+                  playbackScope="student-practice"
+                  className="mt-3"
                 />
               ) : null}
             </div>
