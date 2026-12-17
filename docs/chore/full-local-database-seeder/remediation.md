@@ -39,7 +39,11 @@ Content/configuration availability on fresh imports precedes simulated historica
 | Cancelled            |               5 |            5 |               5 |              5 |
 | In progress          |               4 |            4 |               4 |              4 |
 
-These are implementation targets, not observed execution counts. Categorized Catch the Point includes Boolean evidence, so its 70 requested scored fixtures become supported withheld results. The original target is not redefined. B06 approval remains open; F03 cannot be marked fully resolved while approval of this deviation is outstanding. No historical all-audio configuration has been approved as a substitute.
+These are implementation targets, not observed execution counts. Categorized Catch the Point includes Boolean evidence, so its 70 requested scored fixtures become supported withheld results. The original target is not redefined. No historical all-audio configuration has been approved as a substitute.
+
+## Accepted temporary limitation (2026-12-17)
+
+The owner accepts the current withheld Catch the Point fixture distribution for local development: Conversation and Language Boost each retain 70 completed scored results, while Catch the Point keeps 0 scored results. The 75 withheld Catch the Point results combine the 5 original completed-withheld targets with the 70 requested scored fixtures converted to supported withheld outcomes (plus 8 pending, 8 failed, 5 cancelled, 4 in progress). This acceptance does not approve a new academic scoring policy and does not mark F03 academically resolved. B06 remains responsible for mixed-modality assessment finalization.
 
 ## Audio inventory and preservation
 

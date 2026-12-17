@@ -15,9 +15,6 @@ const rows = [
     rubricScoreMax: '100',
     rubricActivityType: 'conversation',
     synthetic: true,
-    startedAt: new Date('2026-12-01T10:00:00Z'),
-    endedAt: new Date('2026-12-01T10:05:00Z'),
-    lastActivityAt: new Date('2026-12-01T10:05:00Z'),
   },
   {
     activityType: 'conversation' as const,
@@ -31,32 +28,25 @@ const rows = [
     rubricScoreMax: '100',
     rubricActivityType: 'conversation',
     synthetic: true,
-    startedAt: new Date('2026-12-02T10:00:00Z'),
-    endedAt: new Date('2026-12-02T10:01:00Z'),
-    lastActivityAt: new Date('2026-12-02T10:01:00Z'),
   },
 ];
 
 describe('seed statistics integrity', () => {
-  test('checks values and excludes failed scores without losing practice duration', () => {
+  test('checks values and excludes failed scores while keeping unapproved metrics empty', () => {
     const expected = computeAggregateFromRows(rows);
     expect(expected.sourceSessionCount).toBe(2);
     expect(expected.scoredSessionCount).toBe(1);
     expect(expected.scoreSeries[0]?.averageScore).toBe('80');
-    expect(expected.metricDetails).toEqual({
-      completedAttempts: '1',
-      practiceDurationMs: '360000',
-      latestActivityAt: '2026-12-02T10:01:00.000Z',
-    });
     expect(
       compareSeedStatistics(expected, {
         definitionVersion: 'synthetic-v1',
         ...expected,
         activityBreakdown: expected.activityBreakdownObj,
+        metricDetails: {},
       }),
     ).toEqual([]);
   });
-  test('rejects corrupted counts, statuses, score averages and duration', () => {
+  test('rejects corrupted counts, statuses, score averages and metric details', () => {
     const expected = computeAggregateFromRows(rows);
     const actual = {
       definitionVersion: 'synthetic-v1',
@@ -66,7 +56,7 @@ describe('seed statistics integrity', () => {
       activityBreakdown: {},
       statusCounts: {},
       scoreSeries: [],
-      metricDetails: {},
+      metricDetails: { practiceDurationMs: '360000' },
     };
     expect(compareSeedStatistics(expected, actual)).toEqual([
       'sourceSessionCount',
@@ -94,6 +84,7 @@ describe('seed statistics integrity', () => {
         ...expected,
         activityBreakdown: expected.activityBreakdownObj,
         scoreSeries: [...expected.scoreSeries].reverse(),
+        metricDetails: {},
       }),
     ).toEqual(['scoreSeries']);
   });

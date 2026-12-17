@@ -31,6 +31,8 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** O-13 is open: metric_details must stay an empty object until metrics are approved. */
+const EXPECTED_METRIC_DETAILS = {};
 export function compareSeedStatistics(
   expected: ComputedGrainStats,
   actual: {
@@ -49,7 +51,7 @@ export function compareSeedStatistics(
     statusCounts: expected.statusCounts,
     activityBreakdown: expected.activityBreakdownObj,
     scoreSeries: expected.scoreSeries,
-    metricDetails: expected.metricDetails,
+    metricDetails: EXPECTED_METRIC_DETAILS,
   };
   const errors = Object.entries(fields)
     .filter(
@@ -117,9 +119,6 @@ export async function verifySeedStatistics(
       rubricScoreMax: rubricVersions.scoreMax,
       rubricActivityType: rubricVersions.activityType,
       synthetic: practiceSessions.synthetic,
-      startedAt: practiceSessions.startedAt,
-      endedAt: practiceSessions.endedAt,
-      lastActivityAt: practiceSessions.lastActivityAt,
     })
     .from(practiceSessions)
     .innerJoin(

@@ -50,9 +50,6 @@ export interface SessionAggregateSource {
   rubricScoreMax: string | null;
   rubricActivityType: string | null;
   synthetic: boolean;
-  startedAt?: Date | null;
-  endedAt?: Date | null;
-  lastActivityAt?: Date | null;
 }
 
 export interface ComputedGrainStats {
@@ -64,11 +61,6 @@ export interface ComputedGrainStats {
     { sessionCount: string; scoredSessionCount: string }
   >;
   scoreSeries: ScoreSeries[];
-  metricDetails: {
-    completedAttempts: string;
-    practiceDurationMs: string;
-    latestActivityAt: string | null;
-  };
   calculatedAt: Date;
 }
 
@@ -239,31 +231,6 @@ export function computeAggregateFromRows(
     },
     activityBreakdownObj,
     scoreSeries,
-    metricDetails: {
-      completedAttempts: String(
-        rows.filter((row) => row.interactionStatus === 'finished').length,
-      ),
-      practiceDurationMs: String(
-        rows.reduce(
-          (total, row) =>
-            total +
-            (row.startedAt && row.endedAt
-              ? Math.max(0, row.endedAt.getTime() - row.startedAt.getTime())
-              : 0),
-          0,
-        ),
-      ),
-      latestActivityAt:
-        rows
-          .reduce<Date | null>(
-            (latest, row) =>
-              row.lastActivityAt && (!latest || row.lastActivityAt > latest)
-                ? row.lastActivityAt
-                : latest,
-            null,
-          )
-          ?.toISOString() ?? null,
-    },
     calculatedAt: new Date(),
   };
 }
@@ -285,9 +252,6 @@ async function queryAggregateSources(
       rubricScoreMax: rubricVersions.scoreMax,
       rubricActivityType: rubricVersions.activityType,
       synthetic: practiceSessions.synthetic,
-      startedAt: practiceSessions.startedAt,
-      endedAt: practiceSessions.endedAt,
-      lastActivityAt: practiceSessions.lastActivityAt,
     })
     .from(practiceSessions)
     .innerJoin(
@@ -322,9 +286,6 @@ async function queryAggregateSources(
       row.rubricScoreMax === null ? null : String(row.rubricScoreMax),
     rubricActivityType: row.rubricActivityType ?? null,
     synthetic: row.synthetic === true,
-    startedAt: row.startedAt,
-    endedAt: row.endedAt,
-    lastActivityAt: row.lastActivityAt,
   }));
 }
 
@@ -401,7 +362,7 @@ export async function recomputeStatisticsForSession(
     statusCounts: stats.statusCounts,
     activityBreakdown: stats.activityBreakdownObj,
     scoreSeries: stats.scoreSeries,
-    metricDetails: stats.metricDetails,
+    metricDetails: {},
     calculatedAt: stats.calculatedAt,
   });
 
