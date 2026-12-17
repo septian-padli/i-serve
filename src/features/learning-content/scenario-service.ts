@@ -1026,7 +1026,10 @@ export async function unpublishScenario(
     const matchCheck = verifyIfMatch(ifMatchHeader, aggregate.etag);
     if (!matchCheck.ok) return matchCheck;
 
-    if (aggregate.scenario.publishedVersionId === null) {
+    if (
+      aggregate.scenario.publishedVersionId === null ||
+      !aggregate.published
+    ) {
       return {
         ok: false,
         failure: {
@@ -1035,6 +1038,33 @@ export async function unpublishScenario(
           detail: 'Scenario is not currently published',
         },
       };
+    }
+
+    if (!aggregate.draft) {
+      const [latest] = await tx
+        .select({ versionNo: scenarioVersions.versionNo })
+        .from(scenarioVersions)
+        .where(eq(scenarioVersions.scenarioId, aggregate.scenario.id))
+        .orderBy(desc(scenarioVersions.versionNo))
+        .limit(1);
+
+      const draftVersionId = Bun.randomUUIDv7();
+      await tx.insert(scenarioVersions).values({
+        id: draftVersionId,
+        scenarioId: aggregate.scenario.id,
+        versionNo: (latest?.versionNo ?? aggregate.published.versionNo) + 1,
+        title: aggregate.published.title,
+        summary: aggregate.published.summary,
+        objectives: aggregate.published.objectives,
+        context: aggregate.published.context,
+        materials: aggregate.published.materials,
+        schemaVersion: aggregate.published.schemaVersion,
+      });
+      await copyAssetLinksForFork(tx, {
+        kind: 'scenario',
+        fromVersionId: aggregate.published.id,
+        toVersionId: draftVersionId,
+      });
     }
 
     await tx
