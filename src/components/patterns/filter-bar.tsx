@@ -100,7 +100,7 @@ export function FilterBar({
                 value={search.value}
                 onChange={(event) => search.onChange(event.target.value)}
                 placeholder={search.placeholder ?? copy.searchPlaceholder}
-                className="pl-9"
+                className="pl-9 sm:min-h-9 sm:py-1"
               />
             </div>
           </div>
@@ -120,7 +120,7 @@ export function FilterBar({
                 {filter.label}
               </Label>
               <Select value={filter.value} onValueChange={filter.onChange}>
-                <SelectTrigger id={selectId}>
+                <SelectTrigger id={selectId} size="sm" className="sm:py-1">
                   <SelectValue>{selectedOption?.label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -143,12 +143,7 @@ export function FilterBar({
 
         {showReset && onReset ? (
           <div className="flex min-w-0 items-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={onReset}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={onReset}>
               <RotateCcw className="size-4" aria-hidden="true" />
               <span>{resetLabel ?? copy.reset}</span>
             </Button>

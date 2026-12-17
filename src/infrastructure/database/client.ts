@@ -67,6 +67,7 @@ export {
   asc,
   desc,
   eq,
+  ilike,
   inArray,
   isNull,
   isNotNull,

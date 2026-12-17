@@ -1,0 +1,149 @@
+'use client';
+
+import * as React from 'react';
+import { Check, Columns3 } from 'lucide-react';
+import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
+import type { UiLocale } from '@/lib/ui/types';
+import { FilterBar } from '@/components/patterns/filter-bar';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import type { DataTableColumn, DataTableToolbar } from './data-table-types';
+
+export interface DataTableToolbarProps {
+  toolbar: DataTableToolbar;
+  locale: UiLocale;
+  columns: readonly DataTableColumn<unknown>[];
+  columnVisibility: Record<string, boolean>;
+  onColumnVisibilityChange: (next: Record<string, boolean>) => void;
+  hideColumnVisibility?: boolean;
+}
+
+export function DataTableToolbar({
+  toolbar,
+  locale,
+  columns,
+  columnVisibility,
+  onColumnVisibilityChange,
+  hideColumnVisibility = false,
+}: DataTableToolbarProps) {
+  const copy = getUiCopy(locale).patterns.table;
+  const search = toolbar.search;
+  const externalSearch = search?.value ?? '';
+  const [searchDraftState, setSearchDraftState] = React.useState({
+    source: externalSearch,
+    value: externalSearch,
+  });
+  const searchDraft =
+    searchDraftState.source === externalSearch
+      ? searchDraftState.value
+      : externalSearch;
+  const searchTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  React.useEffect(
+    () => () => clearTimeout(searchTimerRef.current ?? undefined),
+    [],
+  );
+  const handleSearchChange = React.useCallback(
+    (next: string) => {
+      setSearchDraftState({ source: externalSearch, value: next });
+      clearTimeout(searchTimerRef.current ?? undefined);
+      if (!search) return;
+      if (!next.trim()) {
+        search.onChange('');
+        return;
+      }
+      searchTimerRef.current = setTimeout(
+        () => search.onChange(next),
+        search.debounceMs ?? 250,
+      );
+    },
+    [externalSearch, search],
+  );
+
+  const hideableColumns = columns.filter((column) => column.hideable !== false);
+
+  const viewOptions = hideColumnVisibility ? null : (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-11 px-0 sm:w-9"
+          aria-label={copy.columns}
+          title={copy.columns}
+        >
+          <Columns3 className="size-4" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuLabel>{copy.columns}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {hideableColumns.map((column) => {
+          const visible = columnVisibility[column.id] !== false;
+          return (
+            <DropdownMenuItem
+              key={column.id}
+              onSelect={(event) => {
+                event.preventDefault();
+                onColumnVisibilityChange({
+                  ...columnVisibility,
+                  [column.id]: !visible,
+                });
+              }}
+              aria-checked={visible}
+              role="menuitemcheckbox"
+            >
+              <span
+                className={cn(
+                  'flex size-4 items-center justify-center rounded-sm border border-border',
+                  visible && 'bg-primary text-primary-foreground',
+                )}
+                aria-hidden="true"
+              >
+                {visible ? <Check className="size-3" /> : null}
+              </span>
+              <span>{column.header}</span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  return (
+    <FilterBar
+      locale={locale}
+      className={toolbar.className}
+      search={
+        search
+          ? {
+              value: searchDraft,
+              onChange: handleSearchChange,
+              label: search.label,
+              placeholder: search.placeholder,
+            }
+          : undefined
+      }
+      filters={toolbar.filters}
+      onReset={toolbar.onReset}
+      resetLabel={toolbar.resetLabel}
+      hasActiveFilters={toolbar.hasActiveFilters}
+      actions={
+        <>
+          {viewOptions}
+          {toolbar.actions}
+        </>
+      }
+    />
+  );
+}

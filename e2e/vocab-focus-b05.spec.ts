@@ -30,9 +30,7 @@ async function signInAsLecturer(page: Page): Promise<void> {
 }
 
 function referenceRow(page: Page, text: string) {
-  return page
-    .locator(`input[value=${JSON.stringify(text)}]`)
-    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+  return page.getByRole('row').filter({ hasText: text }).first();
 }
 
 async function recordPronunciation(page: Page): Promise<void> {
@@ -104,11 +102,11 @@ test.describe.serial('B05 Language Boost browser verification', () => {
         row.getByRole('button', { name: 'Approve Audio' }),
       ).toBeVisible({ timeout: 30_000 });
       if (text === REFERENCE_TEXTS[0]) {
+        await row.getByRole('button', { name: 'Expand row' }).click();
         await row.getByRole('button', { name: 'Preview audio' }).click();
-        await expect(row.locator('audio')).toHaveAttribute(
-          'src',
-          /\/api\/v1\/assets\//,
-        );
+        await expect(
+          page.locator('tr[data-expanded-for] audio'),
+        ).toHaveAttribute('src', /\/api\/v1\/assets\//);
       }
       await row.getByRole('button', { name: 'Approve Audio' }).click();
       await expect(

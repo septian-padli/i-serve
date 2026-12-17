@@ -18,14 +18,14 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
   LoadingState,
   PageHeader,
-  Pagination,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
 } from '@/components/patterns';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -40,7 +40,7 @@ import { getLecturerCopy, type LecturerCopy } from './copy';
 import { InvitationManagement } from './invitation-management';
 import { ActionFeedbackAlert } from './shared';
 
-const PAGE_SIZE = 10;
+const USERS_DEFAULT_SORT = { sort: 'createdAt', direction: 'desc' as const };
 
 interface UserRowActionsProps {
   user: Profile;
@@ -126,14 +126,21 @@ export function UserManagement() {
   const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
-  const [search, setSearch] = React.useState('');
-  const [roleFilter, setRoleFilter] = React.useState<
-    'all' | 'student' | 'lecturer'
-  >('all');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | 'active' | 'inactive'
-  >('all');
-  const [page, setPage] = React.useState(1);
+  const urlState = useDataTableUrlState({
+    namespace: 'users',
+    allowedSorts: ['createdAt', 'name', 'email', 'status'],
+    defaultSort: USERS_DEFAULT_SORT,
+    filterDefaults: { role: 'all', status: 'all' },
+  });
+  const search = urlState.search;
+  const searchInput = urlState.searchInput;
+  const setSearchInput = urlState.setSearchInput;
+  const roleFilter =
+    (urlState.filters.role as 'all' | 'student' | 'lecturer') ?? 'all';
+  const statusFilter =
+    (urlState.filters.status as 'all' | 'active' | 'inactive') ?? 'all';
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
@@ -141,7 +148,7 @@ export function UserManagement() {
   const [users, setUsers] = React.useState<Profile[]>([]);
   const [totalItems, setTotalItems] = React.useState(0);
 
-  const queryKey = `${page}:${roleFilter}:${statusFilter}:${search}:${reloadNonce}`;
+  const queryKey = `${page}:${pageSize}:${urlState.sorting.sort}:${urlState.sorting.direction}:${roleFilter}:${statusFilter}:${search}:${reloadNonce}`;
   const effectiveViewState: 'loading' | 'ready' | 'error' =
     loadedKey !== queryKey ? 'loading' : viewState;
 
@@ -160,12 +167,13 @@ export function UserManagement() {
       try {
         const res = await identityClient.listUsers({
           page,
-          pageSize: PAGE_SIZE,
-          sort: 'createdAt',
-          direction: 'desc',
+          pageSize,
+          sort: (urlState.sorting.sort ?? 'createdAt') as
+            'createdAt' | 'name' | 'email' | 'status',
+          direction: urlState.sorting.direction ?? 'desc',
           role: roleFilter === 'all' ? undefined : roleFilter,
           status: statusFilter === 'all' ? undefined : statusFilter,
-          search: search.trim() || undefined,
+          search: search || undefined,
         });
         if (cancelled) return;
         setUsers(res.items);
@@ -184,9 +192,24 @@ export function UserManagement() {
     return () => {
       cancelled = true;
     };
-  }, [page, roleFilter, statusFilter, search, reloadNonce, queryKey]);
+  }, [
+    page,
+    pageSize,
+    urlState.sorting.sort,
+    urlState.sorting.direction,
+    roleFilter,
+    statusFilter,
+    search,
+    reloadNonce,
+    queryKey,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  React.useEffect(() => {
+    if (effectiveViewState === 'ready' && page > totalPages) {
+      urlState.setPage(totalPages);
+    }
+  }, [effectiveViewState, page, totalPages, urlState]);
   const accountCountLabel =
     locale === 'id'
       ? `${totalItems} akun`
@@ -263,10 +286,7 @@ export function UserManagement() {
   };
 
   const resetFilters = () => {
-    setSearch('');
-    setRoleFilter('all');
-    setStatusFilter('all');
-    setPage(1);
+    urlState.reset();
   };
 
   const handleConfirmToggle = async () => {
@@ -306,6 +326,8 @@ export function UserManagement() {
       id: 'name',
       header: copy.users.columns.name,
       isRowHeader: true,
+      enableSorting: true,
+      sortKey: 'name',
       cell: (user) => (
         <div className="min-w-0 space-y-0.5">
           <Link
@@ -326,6 +348,8 @@ export function UserManagement() {
     {
       id: 'email',
       header: copy.users.columns.email,
+      enableSorting: true,
+      sortKey: 'email',
       cell: (user) => (
         <span className="text-xs text-muted-foreground">{user.email}</span>
       ),
@@ -349,12 +373,15 @@ export function UserManagement() {
     {
       id: 'status',
       header: copy.users.columns.status,
+      enableSorting: true,
+      sortKey: 'status',
       cell: (user) => <StatusBadge status={user.status} locale={locale} />,
     },
     {
       id: 'action',
       header: copy.users.columns.action,
       align: 'right',
+      hideable: false,
       cell: (user) => (
         <div className="flex justify-end">
           <UserRowActions
@@ -393,98 +420,105 @@ export function UserManagement() {
         }
       >
         <div className="space-y-4">
-          <FilterBar
-            locale={locale}
-            className="border-border/70 bg-background/60 p-3.5"
-            search={{
-              value: search,
-              onChange: (value) => {
-                setSearch(value);
-                setPage(1);
-              },
-              placeholder: copy.users.searchPlaceholder,
-            }}
-            filters={[
-              {
-                id: 'user-role',
-                label: copy.users.roleFilterLabel,
-                value: roleFilter,
-                options: [
-                  { value: 'all', label: copy.users.allRoles },
-                  { value: 'student', label: copy.users.roleStudent },
-                  { value: 'lecturer', label: copy.users.roleLecturer },
-                ],
-                onChange: (value) => {
-                  setRoleFilter(value as 'all' | 'student' | 'lecturer');
-                  setPage(1);
-                },
-              },
-              {
-                id: 'user-status',
-                label: copy.users.statusFilterLabel,
-                value: statusFilter,
-                options: [
-                  { value: 'all', label: copy.users.allStatuses },
-                  {
-                    value: 'active',
-                    label: locale === 'id' ? 'Aktif' : 'Active',
-                  },
-                  {
-                    value: 'inactive',
-                    label: locale === 'id' ? 'Nonaktif' : 'Inactive',
-                  },
-                ],
-                onChange: (value) => {
-                  setStatusFilter(value as 'all' | 'active' | 'inactive');
-                  setPage(1);
-                },
-              },
-            ]}
-            hasActiveFilters={
-              search.trim().length > 0 ||
-              roleFilter !== 'all' ||
-              statusFilter !== 'all'
+          <DataTable
+            columns={userColumns}
+            rows={users}
+            getRowKey={(user) => user.slug}
+            caption={copy.users.studentsTitle}
+            state={effectiveViewState}
+            refreshing={
+              effectiveViewState === 'ready' &&
+              reloadNonce > 0 &&
+              loadedKey !== queryKey
             }
-            onReset={resetFilters}
-          />
-
-          {effectiveViewState === 'loading' ? (
-            <LoadingState label={copy.users.loadingLabel} />
-          ) : effectiveViewState === 'error' ? (
-            <ErrorState
-              title={copy.users.errorTitle}
-              description={copy.users.errorDescription}
-              onRetry={() => setReloadNonce((n) => n + 1)}
-            />
-          ) : (
-            <>
-              <DataTable
-                columns={userColumns}
-                rows={users}
-                getRowKey={(user) => user.slug}
-                caption={copy.users.studentsTitle}
-                mobileLayout="cards"
-                mobileRender={renderUserCard}
-                locale={locale}
-                emptyState={
-                  <EmptyState
-                    title={copy.users.emptyTitle}
-                    description={copy.users.emptyDescription}
-                  />
+            mobileLayout="cards"
+            mobileRender={renderUserCard}
+            locale={locale}
+            preferences={{ tableId: 'lecturer-users' }}
+            sorting={{
+              sort: urlState.sorting.sort,
+              direction: urlState.sorting.direction,
+              defaultSort: USERS_DEFAULT_SORT,
+              onChange: urlState.setSorting,
+            }}
+            pagination={{
+              mode: 'server',
+              page,
+              pageSize,
+              totalItems,
+              onPageChange: urlState.setPage,
+              onPageSizeChange: urlState.setPageSize,
+            }}
+            toolbar={{
+              className: 'border-border/70 bg-background/60 p-3.5',
+              search: {
+                value: searchInput,
+                onChange: setSearchInput,
+                placeholder: copy.users.searchPlaceholder,
+              },
+              filters: [
+                {
+                  id: 'user-role',
+                  label: copy.users.roleFilterLabel,
+                  value: roleFilter,
+                  options: [
+                    { value: 'all', label: copy.users.allRoles },
+                    { value: 'student', label: copy.users.roleStudent },
+                    { value: 'lecturer', label: copy.users.roleLecturer },
+                  ],
+                  onChange: (value) => urlState.setFilter('role', value),
+                },
+                {
+                  id: 'user-status',
+                  label: copy.users.statusFilterLabel,
+                  value: statusFilter,
+                  options: [
+                    { value: 'all', label: copy.users.allStatuses },
+                    {
+                      value: 'active',
+                      label: locale === 'id' ? 'Aktif' : 'Active',
+                    },
+                    {
+                      value: 'inactive',
+                      label: locale === 'id' ? 'Nonaktif' : 'Inactive',
+                    },
+                  ],
+                  onChange: (value) => urlState.setFilter('status', value),
+                },
+              ],
+              hasActiveFilters: urlState.hasActiveFilters,
+              onReset: resetFilters,
+            }}
+            loadingState={<LoadingState label={copy.users.loadingLabel} />}
+            errorState={
+              <ErrorState
+                title={copy.users.errorTitle}
+                description={copy.users.errorDescription}
+                onRetry={() => setReloadNonce((n) => n + 1)}
+              />
+            }
+            emptyState={
+              <EmptyState
+                title={copy.users.emptyTitle}
+                description={copy.users.emptyDescription}
+              />
+            }
+            noResultsState={
+              <EmptyState
+                title={copy.users.emptyTitle}
+                description={copy.users.emptyDescription}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
+                  </Button>
                 }
               />
-              {totalItems > 0 && totalPages > 1 ? (
-                <Pagination
-                  mode="offset"
-                  page={page}
-                  totalPages={totalPages}
-                  totalItems={totalItems}
-                  onPageChange={setPage}
-                  locale={locale}
-                />
-              ) : null}
-            </>
-          )}
+            }
+          />
         </div>
       </SectionCard>
 

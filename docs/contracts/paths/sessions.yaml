@@ -277,6 +277,14 @@ paths:
           - withheld
           - failed
           - not_applicable
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: Case-insensitive match across unit title, scenario title and session slug. Bound into the signed cursor scope.
       x-error-codes:
         '400':
         - VALIDATION_FAILED

@@ -28,9 +28,7 @@ function requireLecturerCookies(): StoredCookie[] {
 }
 
 function vocabReferenceRow(page: Page, text: string) {
-  return page
-    .locator(`input[value=${JSON.stringify(text)}]`)
-    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+  return page.getByRole('row').filter({ hasText: text }).first();
 }
 
 async function signInAsLecturer(page: Page): Promise<void> {
@@ -249,6 +247,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Publish' });
     await expect(vocabPublish).toBeVisible();
+    await vocabRow.getByRole('button', { name: 'Expand row' }).click();
     const vocabValues = await page
       .locator('main input')
       .evaluateAll((inputs) =>

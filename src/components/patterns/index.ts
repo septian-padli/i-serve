@@ -30,9 +30,26 @@ export {
 } from './activity-badge';
 export {
   DataTable,
+  dataTableFeatures,
+  useDataTableUrlState,
+  useDataTablePreferences,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
   type DataTableProps,
   type DataTableColumn,
-} from './data-table';
+  type DataTableToolbar,
+  type DataTableSorting,
+  type DataTablePagination,
+  type DataTableServerPagination,
+  type DataTableClientPagination,
+  type DataTableCursorPagination,
+  type DataTableSelection,
+  type DataTableExpansion,
+  type DataTablePreferences,
+  type DataTableVariant,
+  type DataTableUrlState,
+  type UseDataTableUrlStateOptions,
+} from './data-table/index';
 export { RowActionLink, type RowActionLinkProps } from './row-action-link';
 export {
   FilterBar,

@@ -118,11 +118,16 @@ export interface UiDictionary {
       label: string;
       previous: string;
       next: string;
+      first: string;
+      last: string;
       pageOf: string;
       itemsTotal: string;
       loadMore: string;
       loadingMore: string;
       allLoaded: string;
+      retry: string;
+      pageSize: string;
+      rangeOf: string;
     };
     filterBar: {
       searchLabel: string;
@@ -141,6 +146,18 @@ export interface UiDictionary {
       loadingLabel: string;
       errorTitle: string;
       errorDescription: string;
+      columns: string;
+      showColumn: string;
+      expandRow: string;
+      collapseRow: string;
+      sortAscending: string;
+      sortDescending: string;
+      sortedAscending: string;
+      sortedDescending: string;
+      selectRow: string;
+      selectAllRows: string;
+      selectedCount: string;
+      refreshing: string;
     };
     statuses: Record<PatternStatusKey, string>;
     practiceFrame: {
@@ -305,11 +322,16 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         label: 'Pagination',
         previous: 'Previous',
         next: 'Next',
+        first: 'First',
+        last: 'Last',
         pageOf: 'Page {page} of {totalPages}',
         itemsTotal: '{total} items',
         loadMore: 'Load more',
         loadingMore: 'Loading more...',
         allLoaded: 'All items shown',
+        retry: 'Retry loading',
+        pageSize: 'Rows per page',
+        rangeOf: '{from}-{to} of {total}',
       },
       filterBar: {
         searchLabel: 'Search',
@@ -329,6 +351,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         loadingLabel: 'Loading records...',
         errorTitle: 'Unable to load records',
         errorDescription: 'An error occurred while preparing this table.',
+        columns: 'Columns',
+        showColumn: 'Show {column}',
+        expandRow: 'Expand row',
+        collapseRow: 'Collapse row',
+        sortAscending: 'Sort ascending: {column}',
+        sortDescending: 'Sort descending: {column}',
+        sortedAscending: '{column}, sorted ascending',
+        sortedDescending: '{column}, sorted descending',
+        selectRow: 'Select row',
+        selectAllRows: 'Select all rows on this page',
+        selectedCount: '{count} selected',
+        refreshing: 'Refreshing records...',
       },
       statuses: {
         draft: 'Draft',
@@ -517,11 +551,16 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         label: 'Paginasi',
         previous: 'Sebelumnya',
         next: 'Berikutnya',
+        first: 'Awal',
+        last: 'Akhir',
         pageOf: 'Halaman {page} dari {totalPages}',
         itemsTotal: '{total} item',
         loadMore: 'Muat lebih banyak',
         loadingMore: 'Memuat...',
         allLoaded: 'Semua item ditampilkan',
+        retry: 'Coba muat ulang',
+        pageSize: 'Baris per halaman',
+        rangeOf: '{from}-{to} dari {total}',
       },
       filterBar: {
         searchLabel: 'Cari',
@@ -541,6 +580,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         loadingLabel: 'Memuat data...',
         errorTitle: 'Gagal memuat data',
         errorDescription: 'Terjadi kendala saat menyiapkan tabel ini.',
+        columns: 'Kolom',
+        showColumn: 'Tampilkan {column}',
+        expandRow: 'Buka baris',
+        collapseRow: 'Tutup baris',
+        sortAscending: 'Urutkan naik: {column}',
+        sortDescending: 'Urutkan turun: {column}',
+        sortedAscending: '{column}, urut naik',
+        sortedDescending: '{column}, urut turun',
+        selectRow: 'Pilih baris',
+        selectAllRows: 'Pilih semua baris di halaman ini',
+        selectedCount: '{count} dipilih',
+        refreshing: 'Menyegarkan data...',
       },
       statuses: {
         draft: 'Draf',
