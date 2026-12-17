@@ -2,8 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Download, RotateCcw, Search } from 'lucide-react';
-import { getUiCopy } from '@/lib/ui/i18n';
+import { Download } from 'lucide-react';
 import type {
   ActivityType,
   AssessmentStatus,
@@ -30,30 +29,24 @@ import {
   LoadingState,
   MetricGrid,
   PageHeader,
-  Pagination,
   RowActionLink,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-const PAGE_SIZE = 10;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const RESULTS_DEFAULT_SORT = {
+  sort: 'createdAt',
+  direction: 'desc' as const,
+};
 
 function utcStartOfDate(value: string): string | undefined {
   if (!DATE_ONLY_RE.test(value)) return undefined;
@@ -78,28 +71,36 @@ export function ResultMonitoring({
 } = {}) {
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-  const uiCopy = getUiCopy(locale);
 
-  const [search, setSearch] = React.useState('');
-  const [studentFilter, setStudentFilter] = React.useState('all');
-  const [unitFilter, setUnitFilter] = React.useState('all');
-  const [scenarioFilter, setScenarioFilter] = React.useState('all');
-  const [activityFilter, setActivityFilter] = React.useState<
-    'all' | ActivityType
-  >('all');
-  const [interactionFilter, setInteractionFilter] = React.useState<
-    'all' | InteractionStatus
-  >('all');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | AssessmentStatus
-  >('all');
-  const [fromDate, setFromDate] = React.useState(
-    DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
-  );
-  const [toDate, setToDate] = React.useState(
-    DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
-  );
-  const [page, setPage] = React.useState(1);
+  const urlState = useDataTableUrlState({
+    allowedSorts: ['createdAt', 'updatedAt', 'studentName', 'activityType'],
+    defaultSort: RESULTS_DEFAULT_SORT,
+    filterDefaults: {
+      student: 'all',
+      unit: 'all',
+      scenario: 'all',
+      activity: 'all',
+      interaction: 'all',
+      assessment: 'all',
+      fromDate: DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
+      toDate: DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
+    },
+  });
+  const search = urlState.search;
+  const studentFilter = urlState.filters.student ?? 'all';
+  const unitFilter = urlState.filters.unit ?? 'all';
+  const scenarioFilter = urlState.filters.scenario ?? 'all';
+  const activityFilter = (urlState.filters.activity ?? 'all') as
+    'all' | ActivityType;
+  const interactionFilter = (urlState.filters.interaction ?? 'all') as
+    'all' | InteractionStatus;
+  const statusFilter = (urlState.filters.assessment ?? 'all') as
+    'all' | AssessmentStatus;
+  const fromDate = urlState.filters.fromDate ?? '';
+  const toDate = urlState.filters.toDate ?? '';
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  const setPage = urlState.setPage;
   const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
   const [scenarioOptions, setScenarioOptions] = React.useState<
     Array<{ value: string; label: string }>
@@ -116,8 +117,6 @@ export function ResultMonitoring({
   const [isExporting, setIsExporting] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
-  const filterIdPrefix = React.useId();
-  const searchInputId = `${filterIdPrefix}-search`;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -219,12 +218,14 @@ export function ResultMonitoring({
       studentSlug: studentFilter === 'all' ? undefined : studentFilter,
       from: utcStartOfDate(fromDate),
       to: utcExclusiveEndOfDate(toDate),
+      search: search || undefined,
     }),
     [
       activityFilter,
       fromDate,
       interactionFilter,
       scenarioFilter,
+      search,
       statusFilter,
       studentFilter,
       toDate,
@@ -240,9 +241,10 @@ export function ResultMonitoring({
         const [pageData, statsData] = await Promise.all([
           m06Client.listResults({
             page,
-            pageSize: PAGE_SIZE,
-            sort: 'createdAt',
-            direction: 'desc',
+            pageSize,
+            sort: (urlState.sorting.sort ?? 'createdAt') as
+              'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+            direction: urlState.sorting.direction ?? 'desc',
             ...resultQuery,
           }),
           m06Client.getPilotStatistics().catch(() => null),
@@ -260,44 +262,23 @@ export function ResultMonitoring({
     return () => {
       cancelled = true;
     };
-  }, [page, reloadNonce, resultQuery]);
+  }, [
+    page,
+    pageSize,
+    urlState.sorting.sort,
+    urlState.sorting.direction,
+    reloadNonce,
+    resultQuery,
+  ]);
 
-  const rows = React.useMemo(() => {
-    const items = resultPage?.items ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.studentName.toLowerCase().includes(q) ||
-        item.session.unitTitle.toLowerCase().includes(q) ||
-        item.session.scenarioTitle.toLowerCase().includes(q) ||
-        item.session.status.sessionSlug.toLowerCase().includes(q),
-    );
-  }, [resultPage, search]);
+  const rows = resultPage?.items ?? [];
 
   const resetFilters = () => {
-    setSearch('');
-    setStudentFilter('all');
-    setUnitFilter('all');
-    setScenarioFilter('all');
-    setActivityFilter('all');
-    setInteractionFilter('all');
-    setStatusFilter('all');
-    setFromDate('');
-    setToDate('');
-    setPage(1);
+    urlState.reset();
   };
 
   const hasActiveFilters =
-    search.trim().length > 0 ||
-    studentFilter !== 'all' ||
-    unitFilter !== 'all' ||
-    scenarioFilter !== 'all' ||
-    activityFilter !== 'all' ||
-    interactionFilter !== 'all' ||
-    statusFilter !== 'all' ||
-    fromDate.length > 0 ||
-    toDate.length > 0;
+    urlState.hasActiveFilters || fromDate.length > 0 || toDate.length > 0;
 
   const summaryStats: StatCardProps[] = React.useMemo(() => {
     const conv = pilotStats?.activities.find(
@@ -404,6 +385,8 @@ export function ResultMonitoring({
       id: 'student',
       header: copy.results.columns.student,
       isRowHeader: true,
+      enableSorting: true,
+      sortKey: 'studentName',
       cell: (row) => (
         <div className="space-y-0.5">
           <Link
@@ -421,6 +404,8 @@ export function ResultMonitoring({
     {
       id: 'activity',
       header: copy.results.columns.activity,
+      enableSorting: true,
+      sortKey: 'activityType',
       cell: (row) => (
         <ActivityTypeBadge
           locale={locale}
@@ -504,6 +489,8 @@ export function ResultMonitoring({
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
+      enableSorting: true,
+      sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
           {formatUtcTimestamp(row.session.status.createdAt, locale)}
@@ -514,6 +501,7 @@ export function ResultMonitoring({
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -529,106 +517,12 @@ export function ResultMonitoring({
   ];
 
   const totalCount = Number(resultPage?.pagination.total ?? '0');
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-
-  const filterSelects = [
-    {
-      id: 'student',
-      label: copy.results.studentFilterLabel,
-      value: studentFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        ...studentOptions.map((student) => ({
-          value: student.slug,
-          label: student.name,
-        })),
-      ],
-      onChange: (value: string) => {
-        setStudentFilter(value);
-        setPage(1);
-      },
-    },
-    {
-      id: 'unit',
-      label: copy.results.unitFilterLabel,
-      value: unitFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        ...units.map((u) => ({
-          value: u.slug,
-          label: u.published?.content.title ?? u.draft?.content.title ?? u.slug,
-        })),
-      ],
-      onChange: (value: string) => {
-        setUnitFilter(value);
-        setScenarioFilter('all');
-        setScenarioOptions([]);
-        setPage(1);
-      },
-    },
-    {
-      id: 'scenario',
-      label: copy.results.scenarioFilterLabel,
-      value: scenarioFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        ...(unitFilter === 'all' ? [] : scenarioOptions),
-      ],
-      onChange: (value: string) => {
-        setScenarioFilter(value);
-        setPage(1);
-      },
-    },
-    {
-      id: 'activity',
-      label: copy.results.activityFilterLabel,
-      value: activityFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        { value: 'conversation', label: 'Meet the Guest' },
-        { value: 'activity', label: 'Catch the Point' },
-        { value: 'vocab_focus', label: 'Language Boost' },
-      ],
-      onChange: (value: string) => {
-        setActivityFilter(value as 'all' | ActivityType);
-        setPage(1);
-      },
-    },
-    {
-      id: 'interaction',
-      label: copy.results.interactionFilterLabel,
-      value: interactionFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        ...(
-          Object.entries(copy.results.interactionStatuses) as Array<
-            [InteractionStatus, string]
-          >
-        ).map(([value, label]) => ({ value, label })),
-      ],
-      onChange: (value: string) => {
-        setInteractionFilter(value as 'all' | InteractionStatus);
-        setPage(1);
-      },
-    },
-    {
-      id: 'assessment',
-      label: copy.results.assessmentFilterLabel,
-      value: statusFilter,
-      options: [
-        { value: 'all', label: copy.results.allOption },
-        ...(
-          Object.entries(copy.results.assessmentStatuses) as Array<
-            [AssessmentStatus, string]
-          >
-        ).map(([value, label]) => ({ value, label })),
-      ],
-      onChange: (value: string) => {
-        setStatusFilter(value as 'all' | AssessmentStatus);
-        setPage(1);
-      },
-    },
-  ];
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  React.useEffect(() => {
+    if (loadState === 'ready' && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [loadState, page, totalPages, setPage]);
 
   return (
     <div className="space-y-6">
@@ -659,126 +553,6 @@ export function ResultMonitoring({
         }
       />
 
-      <Card className="space-y-4 p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="min-w-0 sm:col-span-2">
-            <Label
-              htmlFor={searchInputId}
-              className="mb-1.5 block text-sm font-medium leading-5"
-            >
-              {uiCopy.patterns.filterBar.searchLabel}
-            </Label>
-            <div className="relative flex items-center">
-              <Search
-                className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id={searchInputId}
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                }}
-                placeholder={copy.results.searchPlaceholder}
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <Label
-              htmlFor="results-date-from"
-              className="mb-1.5 block text-sm font-medium leading-5"
-            >
-              {copy.results.dateFromLabel}
-            </Label>
-            <Input
-              id="results-date-from"
-              type="date"
-              value={fromDate}
-              onChange={(event) => {
-                setFromDate(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-
-          <div className="min-w-0">
-            <Label
-              htmlFor="results-date-to"
-              className="mb-1.5 block text-sm font-medium leading-5"
-            >
-              {copy.results.dateToLabel}
-            </Label>
-            <Input
-              id="results-date-to"
-              type="date"
-              value={toDate}
-              onChange={(event) => {
-                setToDate(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filterSelects.map((filter) => {
-            const selectId = `${filterIdPrefix}-filter-${filter.id}`;
-            const selectedOption = filter.options.find(
-              (option) => option.value === filter.value,
-            );
-            return (
-              <div key={filter.id} className="min-w-0">
-                <Label
-                  htmlFor={selectId}
-                  className="mb-1.5 block text-sm font-medium leading-5"
-                >
-                  {filter.label}
-                </Label>
-                <Select value={filter.value} onValueChange={filter.onChange}>
-                  <SelectTrigger id={selectId}>
-                    <SelectValue>{selectedOption?.label}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {filter.options.map((option) => (
-                        <SelectItem
-                          key={option.value}
-                          value={option.value}
-                          className="min-h-11 sm:min-h-11"
-                        >
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {copy.results.dateRangeNote}
-          </p>
-          {hasActiveFilters ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 w-full shrink-0 sm:min-h-9 sm:w-auto"
-              onClick={resetFilters}
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-              <span>{uiCopy.patterns.filterBar.reset}</span>
-            </Button>
-          ) : null}
-        </div>
-      </Card>
-
       <SectionCard
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
@@ -798,53 +572,187 @@ export function ResultMonitoring({
           >
             {copy.results.csvExportDescription}
           </p>
-          {loadState === 'loading' ? (
-            <LoadingState label={copy.results.loadingLabel} />
-          ) : loadState === 'error' ? (
-            <ErrorState
-              title={copy.common.errorPrefix}
-              description={copy.results.emptyDescription}
-              onRetry={() => setReloadNonce((n) => n + 1)}
-            />
-          ) : (
-            <div className="space-y-4">
-              <DataTable
-                columns={columns}
-                rows={rows}
-                getRowKey={(row) => row.session.status.sessionSlug}
-                caption={copy.results.tableCaption}
-                mobileLayout="cards"
-                locale={locale}
-                emptyState={
-                  <EmptyState
-                    title={copy.results.emptyTitle}
-                    description={copy.results.emptyDescription}
-                    action={
-                      hasActiveFilters ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={resetFilters}
-                        >
-                          {copy.results.resetFiltersLabel}
-                        </Button>
-                      ) : undefined
-                    }
-                  />
+          <DataTable
+            columns={columns}
+            rows={rows}
+            getRowKey={(row) => row.session.status.sessionSlug}
+            caption={copy.results.tableCaption}
+            state={loadState}
+            mobileLayout="cards"
+            locale={locale}
+            preferences={{ tableId: 'lecturer-results' }}
+            sorting={{
+              sort: urlState.sorting.sort,
+              direction: urlState.sorting.direction,
+              defaultSort: RESULTS_DEFAULT_SORT,
+              onChange: urlState.setSorting,
+            }}
+            pagination={{
+              mode: 'server',
+              page,
+              pageSize,
+              totalItems: totalCount,
+              onPageChange: urlState.setPage,
+              onPageSizeChange: urlState.setPageSize,
+            }}
+            toolbar={{
+              search: {
+                value: urlState.searchInput,
+                onChange: urlState.setSearchInput,
+                placeholder: copy.results.searchPlaceholder,
+              },
+              filters: [
+                {
+                  id: 'results-student',
+                  label: copy.results.studentFilterLabel,
+                  value: studentFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...studentOptions.map((student) => ({
+                      value: student.slug,
+                      label: student.name,
+                    })),
+                  ],
+                  onChange: (value) => urlState.setFilter('student', value),
+                },
+                {
+                  id: 'results-unit',
+                  label: copy.results.unitFilterLabel,
+                  value: unitFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...units.map((u) => ({
+                      value: u.slug,
+                      label:
+                        u.published?.content.title ??
+                        u.draft?.content.title ??
+                        u.slug,
+                    })),
+                  ],
+                  onChange: (value) => {
+                    urlState.setFilters({ unit: value, scenario: 'all' });
+                    setScenarioOptions([]);
+                  },
+                },
+                {
+                  id: 'results-scenario',
+                  label: copy.results.scenarioFilterLabel,
+                  value: scenarioFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...(unitFilter === 'all' ? [] : scenarioOptions),
+                  ],
+                  onChange: (value) => urlState.setFilter('scenario', value),
+                },
+                {
+                  id: 'results-activity',
+                  label: copy.results.activityFilterLabel,
+                  value: activityFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    { value: 'conversation', label: 'Meet the Guest' },
+                    { value: 'activity', label: 'Catch the Point' },
+                    { value: 'vocab_focus', label: 'Language Boost' },
+                  ],
+                  onChange: (value) => urlState.setFilter('activity', value),
+                },
+                {
+                  id: 'results-interaction',
+                  label: copy.results.interactionFilterLabel,
+                  value: interactionFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...(
+                      Object.entries(copy.results.interactionStatuses) as Array<
+                        [InteractionStatus, string]
+                      >
+                    ).map(([value, label]) => ({ value, label })),
+                  ],
+                  onChange: (value) => urlState.setFilter('interaction', value),
+                },
+                {
+                  id: 'results-assessment',
+                  label: copy.results.assessmentFilterLabel,
+                  value: statusFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...(
+                      Object.entries(copy.results.assessmentStatuses) as Array<
+                        [AssessmentStatus, string]
+                      >
+                    ).map(([value, label]) => ({ value, label })),
+                  ],
+                  onChange: (value) => urlState.setFilter('assessment', value),
+                },
+              ],
+              hasActiveFilters,
+              onReset: resetFilters,
+              actions: (
+                <div className="grid w-full min-w-0 gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[22rem]">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="results-date-from">
+                      {copy.results.dateFromLabel}
+                    </Label>
+                    <Input
+                      id="results-date-from"
+                      type="date"
+                      className="sm:min-h-9 sm:py-1"
+                      value={fromDate}
+                      onChange={(event) =>
+                        urlState.setFilter('fromDate', event.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="results-date-to">
+                      {copy.results.dateToLabel}
+                    </Label>
+                    <Input
+                      id="results-date-to"
+                      type="date"
+                      className="sm:min-h-9 sm:py-1"
+                      value={toDate}
+                      onChange={(event) =>
+                        urlState.setFilter('toDate', event.target.value)
+                      }
+                    />
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
+                    {copy.results.dateRangeNote}
+                  </p>
+                </div>
+              ),
+            }}
+            loadingState={<LoadingState label={copy.results.loadingLabel} />}
+            errorState={
+              <ErrorState
+                title={copy.common.errorPrefix}
+                description={copy.results.emptyDescription}
+                onRetry={() => setReloadNonce((n) => n + 1)}
+              />
+            }
+            emptyState={
+              <EmptyState
+                title={copy.results.emptyTitle}
+                description={copy.results.emptyDescription}
+              />
+            }
+            noResultsState={
+              <EmptyState
+                title={copy.results.emptyTitle}
+                description={copy.results.emptyDescription}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {copy.results.resetFiltersLabel}
+                  </Button>
                 }
               />
-              {totalCount > 0 ? (
-                <Pagination
-                  mode="offset"
-                  page={page}
-                  totalPages={totalPages}
-                  totalItems={totalCount}
-                  onPageChange={setPage}
-                  locale={locale}
-                />
-              ) : null}
-            </div>
-          )}
+            }
+          />
         </div>
       </SectionCard>
     </div>

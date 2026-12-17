@@ -90,6 +90,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     activities: [],
   });
   const [scenarios, setScenarios] = React.useState<ScenarioRowMeta[]>([]);
+  const [scenarioSearch, setScenarioSearch] = React.useState('');
+  const [scenarioStatusFilter, setScenarioStatusFilter] = React.useState<
+    'all' | 'published' | 'draft'
+  >('all');
 
   const [title, setTitle] = React.useState('');
   const [summary, setSummary] = React.useState('');
@@ -118,13 +122,29 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   }, []);
 
   const fetchUnitBundle = React.useCallback(async () => {
-    const [unitRes, readinessRes, scenariosPage] = await Promise.all([
+    const [unitRes, readinessRes] = await Promise.all([
       m02Client.getUnit(unitSlug),
       m02Client.checkUnitReadiness(unitSlug),
-      m02Client.listScenarios(unitSlug, { page: 1, pageSize: 100 }),
     ]);
+    const scenarioItems: ScenarioManagement[] = [];
+    let scenarioPageNo = 1;
+    let scenarioTotal = 0;
+    for (;;) {
+      const pageRes = await m02Client.listScenarios(unitSlug, {
+        page: scenarioPageNo,
+        pageSize: 100,
+        sort: 'updatedAt',
+        direction: 'desc',
+      });
+      scenarioItems.push(...pageRes.items);
+      scenarioTotal = Number(pageRes.pagination.total);
+      if (scenarioItems.length >= scenarioTotal || pageRes.items.length === 0) {
+        break;
+      }
+      scenarioPageNo += 1;
+    }
     const metas = await Promise.all(
-      scenariosPage.items.map(async (scenario) => {
+      scenarioItems.map(async (scenario) => {
         try {
           const configs = await m02Client.listActivityConfigs(
             unitSlug,
@@ -329,11 +349,29 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     );
   };
 
+  const filteredScenarios = React.useMemo(
+    () =>
+      scenarios.filter((row) => {
+        if (
+          scenarioStatusFilter !== 'all' &&
+          row.scenario.status !== scenarioStatusFilter
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [scenarioStatusFilter, scenarios],
+  );
+
   const scenarioColumns: DataTableColumn<ScenarioRowMeta>[] = [
     {
       id: 'scenario',
       header: copy.unitDetail.scenarioColumns.scenario,
       isRowHeader: true,
+      enableSorting: true,
+      sortValue: (row) => scenarioDisplayContent(row.scenario).title,
+      filterValue: (row) =>
+        `${scenarioDisplayContent(row.scenario).title} ${row.scenario.slug}`,
       cell: (row) => {
         const content = scenarioDisplayContent(row.scenario);
         return (
@@ -368,6 +406,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       id: 'action',
       header: copy.unitDetail.scenarioColumns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -804,12 +843,49 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       >
         <DataTable
           columns={scenarioColumns}
-          rows={scenarios}
+          rows={filteredScenarios}
           getRowKey={(row) => row.scenario.slug}
           caption={copy.unitDetail.scenariosTitle}
           mobileLayout="cards"
           mobileRender={renderScenarioCard}
           locale={locale}
+          preferences={{ tableId: 'lecturer-unit-scenarios' }}
+          pagination={{ mode: 'client', initialPageSize: 10 }}
+          toolbar={{
+            className: 'border-border/70 bg-background/60 p-3.5',
+            search: {
+              value: scenarioSearch,
+              onChange: setScenarioSearch,
+              placeholder:
+                locale === 'id' ? 'Cari skenario...' : 'Search scenarios...',
+            },
+            filters: [
+              {
+                id: 'scenario-status',
+                label: locale === 'id' ? 'Status skenario' : 'Scenario status',
+                value: scenarioStatusFilter,
+                options: [
+                  { value: 'all', label: locale === 'id' ? 'Semua' : 'All' },
+                  {
+                    value: 'published',
+                    label: locale === 'id' ? 'Terbit' : 'Published',
+                  },
+                  { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
+                ],
+                onChange: (value) =>
+                  setScenarioStatusFilter(
+                    value as 'all' | 'published' | 'draft',
+                  ),
+              },
+            ],
+            hasActiveFilters:
+              scenarioSearch.trim().length > 0 ||
+              scenarioStatusFilter !== 'all',
+            onReset: () => {
+              setScenarioSearch('');
+              setScenarioStatusFilter('all');
+            },
+          }}
           emptyState={
             <EmptyState
               title={copy.unitDetail.noScenariosTitle}

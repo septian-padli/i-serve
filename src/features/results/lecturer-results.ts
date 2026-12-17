@@ -4,7 +4,9 @@ import {
   desc,
   eq,
   gte,
+  ilike,
   lt,
+  or,
   sql,
   activityConfigurationVersions,
   assessmentResults,
@@ -72,6 +74,14 @@ export interface ParsedResultFilters {
     | 'not_applicable'
     | null;
   studentSlug: string | null;
+  search: string | null;
+}
+
+function escapeIlikePattern(raw: string): string {
+  return raw
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_');
 }
 
 function parseOptionalSlug(
@@ -294,6 +304,29 @@ export function parseResultFilters(
     studentSlug = parsed.data;
   }
 
+  const hasSearch = searchParams.has('search');
+  const rawSearch = searchParams.get('search');
+  if (hasSearch && (!rawSearch || rawSearch.trim().length === 0)) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'search query parameter must not be empty',
+      },
+    };
+  }
+  if (rawSearch && rawSearch.trim().length > 100) {
+    return {
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        detail: 'search query parameter must be 100 characters or fewer',
+      },
+    };
+  }
+
   return {
     ok: true,
     filters: {
@@ -309,6 +342,7 @@ export function parseResultFilters(
       interactionStatus,
       assessmentStatus,
       studentSlug,
+      search: rawSearch ? rawSearch.trim() : null,
     },
   };
 }
@@ -340,6 +374,16 @@ function buildFilterConditions(filters: ParsedResultFilters) {
   }
   if (filters.studentSlug) {
     conditions.push(eq(userProfiles.slug, filters.studentSlug));
+  }
+  if (filters.search) {
+    const pattern = `%${escapeIlikePattern(filters.search)}%`;
+    const searchCondition = or(
+      ilike(users.name, pattern),
+      ilike(learningUnitVersions.title, pattern),
+      ilike(scenarioVersions.title, pattern),
+      ilike(practiceSessions.slug, pattern),
+    );
+    if (searchCondition) conditions.push(searchCondition);
   }
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
@@ -585,6 +629,7 @@ export async function exportLecturerResultsCsv(
     })
     .from(practiceSessions)
     .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+    .innerJoin(users, eq(users.id, userProfiles.authUserId))
     .innerJoin(
       learningUnitVersions,
       eq(learningUnitVersions.id, practiceSessions.unitVersionId),

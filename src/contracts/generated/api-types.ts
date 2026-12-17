@@ -2747,6 +2747,12 @@ export interface components {
         HistoryPage: {
             items: components["schemas"]["SessionSummary"][];
             pagination: components["schemas"]["CursorMeta"];
+            summary?: {
+                total: number;
+                scored: number;
+                pendingOrWithheld: number;
+                failedOrCancelled: number;
+            };
         };
         /** ConversationProgress */
         ConversationProgress: {
@@ -7451,6 +7457,8 @@ export interface operations {
                 to?: string;
                 interactionStatus?: "created" | "active" | "interrupted" | "finished" | "failed" | "cancelled";
                 assessmentStatus?: "pending" | "processing" | "completed" | "withheld" | "failed" | "not_applicable";
+                /** @description Case-insensitive match across unit title, scenario title and session slug. Bound into the signed cursor scope. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -8279,6 +8287,8 @@ export interface operations {
                 interactionStatus?: "created" | "active" | "interrupted" | "finished" | "failed" | "cancelled";
                 assessmentStatus?: "pending" | "processing" | "completed" | "withheld" | "failed" | "not_applicable";
                 studentSlug?: components["schemas"]["UserSlug"];
+                /** @description Case-insensitive match across Student name, unit title, scenario title and session slug. */
+                search?: string;
             };
             header?: never;
             path?: never;

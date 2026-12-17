@@ -133,6 +133,10 @@ The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `S
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 
+## 5.1 Shared Table Architecture
+
+All application data-management tables use TanStack Table V9 through `src/components/patterns/data-table/`. See [component contract](docs/chore/full-tanstack-table-migration/component-contract.md) for variants, URL state conventions, pagination modes, preferences and a consumer example. Do not add a second table engine or a third-party grid theme.
+
 ## 6. Development Workflow
 
 - `main`: approved releases.

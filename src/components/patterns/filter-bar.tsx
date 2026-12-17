@@ -119,7 +119,7 @@ export function FilterBar({
                 value={search.value}
                 onChange={(event) => search.onChange(event.target.value)}
                 placeholder={search.placeholder ?? copy.searchPlaceholder}
-                className="pl-9"
+                className="pl-9 sm:min-h-9 sm:py-1"
               />
             </div>
           </div>
@@ -145,7 +145,7 @@ export function FilterBar({
                 {filter.label}
               </Label>
               <Select value={filter.value} onValueChange={filter.onChange}>
-                <SelectTrigger id={selectId}>
+                <SelectTrigger id={selectId} size="sm" className="sm:py-1">
                   <SelectValue>{selectedOption?.label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -176,7 +176,8 @@ export function FilterBar({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 w-full sm:w-auto"
+              size="sm"
+              className="w-full sm:w-auto"
               onClick={onReset}
             >
               <RotateCcw className="size-4" aria-hidden="true" />

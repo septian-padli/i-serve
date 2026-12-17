@@ -176,11 +176,22 @@ export function ScenarioDetail({
     let nextQuestions: Question[] = [];
     if (nextConfigs.activity.config) {
       try {
-        const qPage = await m02Client.listQuestions(unitSlug, scenarioSlug, {
-          page: 1,
-          pageSize: 100,
-        });
-        nextQuestions = qPage.data.items;
+        let pageNo = 1;
+        let total = 0;
+        for (;;) {
+          const qPage = await m02Client.listQuestions(unitSlug, scenarioSlug, {
+            page: pageNo,
+            pageSize: 100,
+            sort: 'position',
+            direction: 'asc',
+          });
+          nextQuestions.push(...qPage.data.items);
+          total = Number(qPage.data.pagination.total);
+          if (nextQuestions.length >= total || qPage.data.items.length === 0) {
+            break;
+          }
+          pageNo += 1;
+        }
       } catch {
         nextQuestions = [];
       }
@@ -189,12 +200,26 @@ export function ScenarioDetail({
     let nextVocab: VocabReference[] = [];
     if (nextConfigs.vocab_focus.config) {
       try {
-        const vPage = await m02Client.listVocabReferences(
-          unitSlug,
-          scenarioSlug,
-          { page: 1, pageSize: 100 },
-        );
-        nextVocab = vPage.data.items;
+        let pageNo = 1;
+        let total = 0;
+        for (;;) {
+          const vPage = await m02Client.listVocabReferences(
+            unitSlug,
+            scenarioSlug,
+            {
+              page: pageNo,
+              pageSize: 100,
+              sort: 'position',
+              direction: 'asc',
+            },
+          );
+          nextVocab.push(...vPage.data.items);
+          total = Number(vPage.data.pagination.total);
+          if (nextVocab.length >= total || vPage.data.items.length === 0) {
+            break;
+          }
+          pageNo += 1;
+        }
       } catch {
         nextVocab = [];
       }

@@ -30,6 +30,7 @@ export interface ListResultsQuery {
   interactionStatus?: InteractionStatus;
   assessmentStatus?: AssessmentStatus;
   studentSlug?: string;
+  search?: string;
 }
 
 function buildResultsQueryString(query: ListResultsQuery): string {
@@ -51,6 +52,9 @@ function buildResultsQueryString(query: ListResultsQuery): string {
     params.set('assessmentStatus', query.assessmentStatus);
   }
   if (query.studentSlug) params.set('studentSlug', query.studentSlug);
+  if (query.search && query.search.trim().length > 0) {
+    params.set('search', query.search.trim());
+  }
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

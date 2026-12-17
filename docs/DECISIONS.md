@@ -727,6 +727,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Supersedes `ADR-058`.
 
 ### ADR-064 — Self-Provisioning Garage and Coordinated Queue Initialisation (`INTERNAL`)
+
 - **Date / owner:** 2026-12-13; infrastructure hardening after the staging reliability audit.
 - **Context:** Startup had four reliability gaps. (1) Garage v2.6.0 needed a separate `garage-bootstrap.sh` run before assets worked, and the application could answer readiness before usable object storage existed. (2) The realtime gateway failed under concurrent start with `25P02 current transaction is aborted` on `pgboss`. (3) The verification mailer swallowed delivery failures, so registration reported a sent email that never left the process. (4) `/api/health/ready` only probed PostgreSQL while object storage and email could be mock or absent.
 - **Decision:**
@@ -771,6 +772,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-002` (documentation-first) and the illustrative fixtures recorded in `feature/learning-content/seed-content/post-execution.md` version 1.0; does not supersede `ADR-043` or any assessment/scoring decision.
 
 ### ADR-067 — Question Bank Bulk Actions Save Server-Derived Audio State (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; implementation decision for the Lecturer Question Bank enhancement.
 - **Context:** The bank exposed per-question Save Draft and Generate TTS, so a Lecturer could not save several edits atomically, could not generate or approve audio for the whole bank, and could submit a stale `audioAssetId` after changing question text. Bulk generation through repeated individual requests would also churn the configuration ETag and remount local state.
 - **Decision:**
@@ -785,6 +787,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-002` for this feature; does not change `ADR-043` or any assessment/scoring decision.
 
 ### ADR-068 — AI Provider Configuration and Synthetic-Output Guard (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; implementation decision for the shared AI provider foundation (Section A, A01).
 - **Context:** The four AI ports (`live`, `evaluator`, `speech`, `tts`) existed with deterministic mocks, but each runtime assembled its adapters ad hoc and the process environment held no provider configuration. The real Gemini and Azure integrations (A02–A04) are still pending approval of model IDs and account details, so a missing or partial configuration could otherwise be mistaken for a working provider.
 - **Decision:**
@@ -798,6 +801,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-018` (provider allocation); does not change `ADR-043` assessment values. Refined by `ADR-087` for the real TTS adapter wiring.
 
 ### ADR-069 — Staging Reset Purges Temporary Evidence and Orphaned Asset Objects (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; implementation decision for the staging reset (Section A, A00).
 - **Context:** The guarded staging reset dropped the application schemas but left the temporary evidence volume and every object in the staging Garage bucket. After a reset those files were unreferenced, the bucket accumulated obsolete audio and banners, and `DEPLOYMENT.md` documented the missing sweep as a known gap.
 - **Decision:**
@@ -811,6 +815,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Supersedes the "orphan-object gap is unchanged" consequence of `ADR-065`; refines `ADR-046` and `ADR-063`.
 
 ### ADR-070 — Explicit Auth Rate-Limit, Client-IP and Session Policy (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; implementation decision for authentication hardening (Section A, A11).
 - **Context:** Better Auth already had explicit in-memory per-path limits and the custom recovery/resend cooldowns, but public custom routes (Google sign-in start, invitation preview/register/context) had no per-caller bucket, trusted proxy handling was implicit, and the session policy was scattered as inline constants. `O-09` still requires a shared limiter before multi-instance deployment.
 - **Decision:**
@@ -824,6 +829,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-047`, `ADR-053`, `ADR-054` and `ADR-062`; does not resolve `O-09`.
 
 ### ADR-071 — Client-Approved Activity Display Names (`ACCEPTED` / `INTERNAL`)
+
 - **Date / owner:** 2026-12-14; product naming decision confirmed by the client/researcher and applied by Section A.
 - **Context:** The client/researcher confirmed new learner-facing activity names on 2026-12-14. The existing names (`AI Conversation`, `AI Activity`, `Vocab Focus`) are also technical identifiers: route segments, `activityType` enum values, database columns, DTO fields and generated contracts all derive from them.
 - **Decision:**
@@ -837,6 +843,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Supersedes the `DESIGN.md` instruction to keep `AI Conversation`, `AI Activity` and `Vocab Focus` as activity identities; refines `ADR-043` naming only without changing its rubric or assessment values.
 
 ### ADR-072 — Language Boost Session Aggregation Remains Unvalidated (`OPEN` / `INTERNAL` caveat)
+
 - **Date / owner:** 2026-12-14; Section A (A09) audit finding. The product owner chose to keep the current implementation and document it rather than change scoring behavior before researcher sign-off.
 - **Context:** `src/worker/handlers/assess-vocab.ts` derives the session `finalScore` as the unweighted mean of the selected item scores (`sum / scoredItemCount`), with float rounding at two decimals. `FR-505`, `O-06`, `VOC-17` and [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) state that Language Boost aggregation (best vs latest, weighting, missing-item handling) is a researcher decision and must not be invented by developers. The `vocab_configurations` table has no aggregation-policy column; `O-06` is still `BLOCKED` on `O-03`.
 - **Decision:**
@@ -848,7 +855,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** `O-06` remains `OPEN`/`BLOCKED`; the score field is usable for demo continuity only. Any UI or report that shows Language Boost scores must not claim academic validation. The audit evidence is recorded in the Section A plan and this ADR, not in the authoritative formula sections.
 - **References:** [assess-vocab.ts](../src/worker/handlers/assess-vocab.ts), [assess-vocab.test.ts](../tests/vocab-focus/assess-vocab.test.ts), [REQUIREMENTS.md](REQUIREMENTS.md) `FR-505`/`O-06`, [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) `VOC-13`/`VOC-17`, [AI_EVALUATION.md](AI_EVALUATION.md).
 - **Supersedes / superseded by:** Does not supersede `ADR-043` or `ADR-018`; records an accepted temporary gap, to be replaced when `O-06` is approved. Refined by `ADR-087` (owner-approved synthetic-only provisional scoring, 2026-12-16).
+
 ### ADR-082 — Academic Question Metadata Persistence and Category Readiness Gate (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; implementation decision for roadmap issue #40 (B03) by the development team. Academic content approval remains pending with the researcher.
 - **Context:** `ADR-066` kept `sourceKey`, `questionType` and `maxPoints` inside the seed fixtures because B03's persistence scope was not yet approved. The Lecturer Question Bank, the API contracts and publication readiness therefore could not carry Catch the Point categories or trace a persisted question back to its academic source. The documented attempt composition is two Case Study, one True/False, one Sentence Completion and one Short Answer question, while the current session selector takes any five eligible questions.
 - **Decision:**
@@ -864,6 +873,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Supersedes `ADR-066` clause 3 (metadata kept fixture-only only); refines `ADR-067` by adding editable metadata to the same atomic batch save; does not change `ADR-043` or any assessment/scoring decision.
 
 ### ADR-083 — Durable Question-Bank Mode and Authoritative Publication Readiness (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; B03 remediation decision for roadmap issue #40 by the development team. Academic approval remains pending.
 - **Context:** `ADR-082` decided bank categorization by scanning the current eligible question set. Clearing every category, deleting the classified questions or marking them ineligible then silently returned a formerly categorized bank to the pre-B03 five-question gate. The Lecturer UI also derived publication from an inventory count (`eligibleCount >= 5`), so it could show "ready" and enable Publish while the backend rejected the same draft with `CATEGORY_SELECTION_PENDING` or `UNREVIEWED_QUESTION_AUDIO`.
 - **Decision:**
@@ -879,6 +889,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-082` clause 2 and its readiness gate; refines `ADR-067` only for the readiness display. Superseded in part by `ADR-084` (category-aware runtime and category-specific audio readiness replace the temporary `CATEGORY_SELECTION_PENDING` blocker). Does not change `ADR-043`, academic composition or any scoring decision.
 
 ### ADR-084 — Catch the Point MVP Runtime: Prerequisite, Composition and Mixed Modalities (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; B04 implementation decision for roadmap issue #41 by the development team. Academic approval, transcript adaptation and final scoring remain pending.
 - **Context:** `ADR-082`/`ADR-083` persisted academic categories and kept categorized banks unpublishable through `CATEGORY_SELECTION_PENDING` because the runtime selector stayed unconstrained. B04 must serve one compliant five-question package, avoid unnecessary repetition across attempts, accept a Boolean True/False answer alongside spoken answers, and keep the existing session lifecycle. The client documents recommend transcript-aware factual questions, but no approved transcript-aware generator or final scoring exists.
 - **Decision (authorized MVP development decisions; not researcher approval):**
@@ -895,6 +906,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Supersedes `ADR-082` clause 5 and `ADR-083` consequence 2 (the temporary category-selection blocker); refines `ADR-067` for the Student slot projection; does not change `ADR-043`, the shared CEFR evaluator or any approved rubric/scoring rule.
 
 ### ADR-085 — Durable Bank Mode on the Configuration-Update Fork (`INTERNAL`)
+
 - **Date / owner:** 2026-12-14; B03 final remediation by the development team. Academic approval remains pending.
 - **Context:** `ADR-083` preserved `question_bank_mode` in the Question Bank mutation fork (`copySubtypeAndChildren`) but `putActivityConfig()` forked drafts through `insertSubtypeRow()`, which relied on the column default `legacy`. Editing only the Activity settings of a categorized, published bank therefore downgraded the draft to the pre-B03 readiness gate.
 - **Decision:** Every configuration clone path inherits the source version's durable mode. `insertSubtypeRow()` takes the inherited mode, the `putActivityConfig()` fork reads it from the latest sealed version inside the same transaction, and a brand-new bank remains `legacy`. Sealed versions are never updated.
@@ -902,7 +914,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** A categorized bank cannot revert to legacy through settings edits, question deletion, eligibility changes or metadata clearing. Regression coverage exercises `putActivityConfig()` against a sealed categorized bank.
 - **References:** [activity-config-service.ts](../src/features/learning-content/activity-config-service.ts), [question-academic-metadata.test.ts](../tests/learning-content/question-academic-metadata.test.ts), [ADR-083](#adr-083--durable-question-bank-mode-and-authoritative-publication-readiness-internal), [DATABASE.md](DATABASE.md).
 - **Supersedes / superseded by:** Closes the inheritance gap left by `ADR-083`; no other decision changes.
+
 ### ADR-086 — Catch the Point Remediation: Validated PCM WAV, Atomic Selection and Stable Operations (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B04 final remediation by the development team. Academic approval remains pending.
 - **Context:** B04 left five technical gaps: Activity settings were read-only in the Lecturer UI, categorized selection could commit earlier category-cycle writes before a later category failed, only PCM WAV bytes were parsed while non-WAV client duration remained authoritative, the Student client generated a new idempotency key on every retry, and session resume depended on a local slug without backend discovery. The previous WAV parser also trusted partial headers.
 - **Decision:**
@@ -916,7 +930,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Browsers must support Web Audio decoding of their own MediaRecorder output; if decoding fails, the UI reports an unsupported format instead of submitting fabricated audio. Physical microphone hardware was not verified; automated browser evidence uses Chromium fake media devices. Audio answer retries after evidence expiry cannot compare bytes beyond stored size/type/duration metadata. No schema, migration or OpenAPI shape change was required.
 - **References:** [post-execution record](feature/learning-content/catch-the-point-b04/post-execution.md), [implementation plan](feature/learning-content/catch-the-point-b04/implementation-plan.md), [audio-validation.ts](../src/features/activity/audio-validation.ts), [question-selection.ts](../src/features/activity/question-selection.ts), [activity-lifecycle.ts](../src/features/activity/activity-lifecycle.ts), [api-client.ts](../src/features/activity/api-client.ts), [activity-practice.tsx](../src/features/student/activity-practice.tsx), [scenario-activity-tab.tsx](../src/features/lecturer/scenario-activity-tab.tsx), [catch-the-point.spec.ts](../e2e/catch-the-point.spec.ts).
 - **Supersedes / superseded by:** Refines `ADR-084` and `ADR-085`; no change to `ADR-043`, B06 scoring policy, or the static reference-bank MVP decision.
+
 ### ADR-073 — Persistent Learning Audio and Vocab Focus MVP Boundaries (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B02/B05 implementation by the development team. Academic approval remains pending.
 - **Context:** B02 must unify Question Bank and Vocab Focus generated audio without replacing the existing S3-compatible storage architecture. B05 must deliver a Student pronunciation flow while B01 real TTS, A04 real speech assessment, A09 final scoring and B07 result presentation remain unresolved. B04 still compared retried audio submissions by size/type/duration, which cannot distinguish byte-different recordings.
 - **Decision:**
@@ -930,7 +946,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** B02 is technically complete with mock TTS and real isolated Garage persistence; B01/A04 production integration remains pending. B05 is a mock-based MVP; physical microphone UAT and researcher/client approval remain pending. The residual crash-cleanup window and non-synthetic withholding are explicit limitations.
 - **References:** [B02 record](feature/learning-content/persistent-learning-audio/post-execution.md), [B05 record](feature/learning-content/vocab-focus-b05/post-execution.md), [audio-generation-pipeline.ts](../src/features/learning-content/audio-generation-pipeline.ts), [vocab-selection.ts](../src/features/vocab-focus/vocab-selection.ts), [vocab-lifecycle.ts](../src/features/vocab-focus/vocab-lifecycle.ts), [assess-vocab.ts](../src/worker/handlers/assess-vocab.ts), [Garage test](../tests/garage/audio-pipeline.test.ts), [B05 browser test](../e2e/vocab-focus-b05.spec.ts), [DATABASE.md](DATABASE.md).
 - **Supersedes / superseded by:** Extends `ADR-086` for B02/B05; does not change `ADR-043`, `ADR-084`, `ADR-085`, any approved rubric, or client academic source files. Refined by `ADR-075` for object locking, grace/scheduler coordination and the synthetic-only Vocab scoring gate.
+
 ### ADR-074 — Persisted Student/Lecturer Dashboard Integration and Score-Comparability Identity (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B08/B09 technical integration by the development team. Project-owner MVP direction approved; C12/O-13 research-statistics definitions remain pending.
 - **Context:** Student dashboard/history used prototype-derived data, Lecturer dashboard fell back to a synthetic fixture at runtime, and score series only separated activity type and rubric version while silently assuming 0–100 scales and synthetic provenance. Confirmed B08/B09 requirements require persisted data, logical activity progress, latest-attempt honesty, comparable score definitions and server-side filtering.
 - **Decision:**
@@ -944,7 +962,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Dashboard data truthfully reflects persisted records and available fixture states; empty/unavailable/error states replace fabricated values. E2E requires a dedicated seeded database with persisted sessions, historical content version, zero and incompatible score fixtures. No database migration or new endpoint was required in the initial B08/B09 delivery; `ADR-075` adds the bounded dashboard aggregate endpoints and filtering without a new migration.
 - **References:** [implementation plan](feature/dashboard/b08-b09-integration/implementation-plan.md), [post-execution](feature/dashboard/b08-b09-integration/post-execution.md), [statistics-service.ts](../src/features/statistics/statistics-service.ts), [student-data.ts](../src/features/student/student-data.ts), [lecturer-dashboard-data.ts](../src/features/lecturer/lecturer-dashboard-data.ts), [ScoreSeries.schema.json](contracts/schemas/statistics/ScoreSeries.schema.json), [aa-dashboard-results.spec.ts](../e2e/aa-dashboard-results.spec.ts).
 - **Supersedes / superseded by:** Refines M06 `synthetic-v1` score-series separation; leaves C12/O-13 research approvals and upstream assessment integration open. Superseded in part by `ADR-075` for server-side dashboard aggregation and filtering.
+
 ### ADR-075 — B12 Integrated Finalization: Audio Coordination, Synthetic-Only Vocab Policy and Dashboard Aggregates (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B12 integrated finalization by the development team. Academic and research approval remains pending.
 - **Context:** The B02/B05/B08/B09 integrated audit identified P1/P2 gaps: orphan reconciliation could delete objects while a generation transaction was unresolved; provisional Vocab scoring was not explicitly restricted to synthetic sessions at every boundary; dashboard reads fetched all history/result pages and aggregated in the browser; Lecturer overview had no period filter; and invalid Vocab academic values were not rejected by readiness. R03/R04/R08/R09/R10 required contract, regression, documentation, browser and lifecycle closure.
 - **Decision:**
@@ -959,6 +979,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-073` and `ADR-074`; does not change `ADR-084`, `ADR-085`, `ADR-086`, approved academic boundaries or C12 ownership.
 
 ### ADR-076 — Synthetic-Only CSV Export Isolation, Minimization and Pseudonymization (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B10 partial implementation by the development team. Research/data policy approval remains pending.
 - **Context:** The existing export gate failed closed when `ENABLE_SYNTHETIC_CSV_EXPORT` was absent, but the query did not restrict `practice_sessions.synthetic`. Filters could therefore expose non-synthetic rows once the flag was enabled. The projection also exported `student_name` and `student_slug`, applied a narrow formula prefix check, and silently truncated at 5000 rows.
 - **Decision:**
@@ -971,7 +992,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Technical synthetic export is verifiable end to end; real-participant export remains blocked. The allowlist is provisional, not an approved research dataset. No migration or permanent export table was added.
 - **References:** [B10 record](feature/research-export/b10-partial/post-execution.md), [lecturer-results.ts](../src/features/results/lecturer-results.ts), [export-pseudonym.ts](../src/features/results/export-pseudonym.ts), [results path](contracts/paths/results.yaml), [export-security.test.ts](../tests/results/export-security.test.ts).
 - **Supersedes / superseded by:** Extends `ADR-074`/`ADR-075` export gate behavior; does not approve C10/C12 or any real-participant retention policy.
+
 ### ADR-077 — Production Prototype Removal and Bounded Learning Projection (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B11 partial implementation by the development team. B11 remains partial pending upstream assessment integration.
 - **Context:** Authenticated production routes were wrapped in `PrototypeProvider` with synthetic fixtures. Lecturer unit/scenario pages displayed fixture session counts, and Student Catalog/Unit Detail fetched every own-history page to derive attempts and latest attempts.
 - **Decision:**
@@ -984,7 +1007,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Authenticated surfaces use persisted data; catalog/unit detail request count is bounded and no longer grows with history pages. Test fixtures remain available. B06/A08/A09/B07 and final acceptance remain open.
 - **References:** [B11 record](feature/application/b11-finalization/post-execution.md), [student-dashboard-service.ts](../src/features/student/student-dashboard-service.ts), [student-data.ts](../src/features/student/student-data.ts), [dashboard path](contracts/paths/dashboard.yaml), [boundaries.test.tsx](../src/features/prototype/boundaries.test.tsx).
 - **Supersedes / superseded by:** Refines `ADR-074`/`ADR-075`; does not close B11 or change academic scoring.
+
 ### ADR-078 — Dashboard Non-Scored Invariant and Truthful Bounded Tables (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B09/B12 minor remediation by the development team.
 - **Context:** The per-Student `non_scored_sessions` expression used `NOT (ar.status = 'completed' AND ar.final_score IS NOT NULL)` under a `LEFT JOIN`. A missing assessment row produced `NULL`, so the session was excluded from both scored and non-scored counts. Lecturer unit/Student tables were capped at 100 rows without disclosing truncation.
 - **Decision:**
@@ -995,7 +1020,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Dashboard statistics are truthful under three-valued SQL and bounded previews cannot be mistaken for complete collections.
 - **References:** [remediation record](feature/dashboard/b09-b12-minor-remediation/post-execution.md), [lecturer-dashboard-service.ts](../src/features/lecturer/lecturer-dashboard-service.ts), [dashboard-aggregates-api.test.ts](../tests/results/dashboard-aggregates-api.test.ts).
 - **Supersedes / superseded by:** Refines `ADR-074`/`ADR-075`; no academic or research definition change.
+
 ### ADR-079 — Google Account Linking Requires Only the Authenticated Session (`ACCEPTED` / `INTERNAL`)
+
 - **Date / owner:** 2026-12-15; project lead requested and approved the change in-session.
 - **Context:** `ADR-062` required password confirmation (or a fresh session for Google-only accounts) before starting Google linking. A signed-in user connecting Google from Settings had to re-enter the password, even though Better Auth binds the OAuth state to the current session and refuses a mismatched email or an identity owned by another user.
 - **Decision:** Starting an explicit Google link from Settings requires only an active, verified authenticated session. `POST /api/v1/account/sign-in-methods/google/link` accepts an empty strict body and returns the Google authorization URL without password confirmation. Password confirmation stays required for Google disconnect and initial password set. An existing unlinked account still cannot be connected by Google sign-in alone: the provider callback fails closed with `account_not_linked`, and the guided flow requires a password sign-in before it starts the link from that authenticated session.
@@ -1003,7 +1030,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** `GoogleLinkRequest` becomes an empty strict object; the link operation no longer returns `428 PRECONDITION_REQUIRED`; the settings connect form and the guided-login link request carry no password. `ADR-062` item 11 and its linking gate are amended accordingly; item 6 now covers only disconnect and initial password set, and all other `ADR-062` rules stand.
 - **References:** [REQUIREMENTS.md](REQUIREMENTS.md) `FR-102` / `FR-106`, [DESIGN.md](DESIGN.md) §11.0, [TEST_STRATEGY.md](TEST_STRATEGY.md) §4, [contracts/paths/account.yaml](contracts/paths/account.yaml), [contracts/auth-managed.yaml](contracts/auth-managed.yaml), [feature record](feature/auth-google-oauth/connect-without-password/post-execution.md).
 - **Supersedes / superseded by:** Amends `ADR-062` (linking reauthentication and guided-link password forwarding).
+
 ### ADR-080 — Final Developer B Integration Remediation: Writer Pool, Opaque Record Reference and Unit Detail Truthfulness (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; final Developer B integration audit and minor remediation by the development team.
 - **Context:** Final audit found three material gaps: (1) generation transactions registered durable orphan evidence through the same saturated main connection pool, so near-capacity or single-connection pools deadlocked; (2) synthetic CSV export `record_id` still exposed the original session slug; (3) Student Unit Detail rendered `No attempts yet` while the learning projection was loading, failed, truncated, or stale from another unit. B01 Gemini TTS work was absent from every local and remote branch/worktree.
 - **Decision:**
@@ -1015,7 +1044,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Orphan evidence and B12 locking guarantees are preserved under pool saturation; synthetic exports remain unique per row without original slugs; Student Unit Detail never fabricates absence from incomplete data. No schema migration or contract schema change was required. B01 Gemini TTS remains an external blocker because no implementation artifact exists in any branch/worktree; B10/B11 remain partial pending upstream academic/research approvals.
 - **References:** [final integration record](feature/integration/developer-b-final-integration/post-execution.md), [client.ts](../src/infrastructure/database/client.ts), [audio-generation-pipeline.ts](../src/features/learning-content/audio-generation-pipeline.ts), [export-pseudonym.ts](../src/features/results/export-pseudonym.ts), [unit-detail-view.tsx](../src/features/student/unit-detail-view.tsx), [audio-generation-pipeline.test.ts](../tests/learning-content/audio-generation-pipeline.test.ts), [export-security.test.ts](../tests/results/export-security.test.ts), [unit-detail-view.test.tsx](../src/features/student/unit-detail-view.test.tsx).
 - **Supersedes / superseded by:** Refines `ADR-075`, `ADR-076` and `ADR-077`; does not change academic scoring, privacy approvals or C10/C12 research policy. Historical note: the B01 blocker recorded here was resolved by `ADR-081` and integrated in `ADR-087`.
+
 ### ADR-081 — Gemini TTS Provider for Persistent Learning Audio (`INTERNAL`)
+
 - **Date / owner:** 2026-12-15; B01 implementation by the development team. Technical decision only; academic approval of voice, pace and TTS content remains PENDING.
 - **Context:** B01 Gemini TTS was blocked in `ADR-080` because no implementation artifact existed. The persistent learning audio pipeline shared by Catch the Point (B02/B04) and Vocab Focus (B02/B05) accepted only `MockTtsGenerator`. A real provider was needed behind the existing `TtsGeneratorPort` without changing storage, review, publication, idempotency or orphan safeguards.
 - **Decision:**
@@ -1033,6 +1064,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Updates the B01 blocker status recorded in `ADR-080`; reconciled with the shared AI runtime by `ADR-087`; does not approve academic audio content and does not change C05/C09, C10/C12 or other open decisions.
 
 ### ADR-087 — Shared AI Runtime Integration and Synthetic-Only Language Boost Scoring (`ACCEPTED` / `INTERNAL`)
+
 - **Date / owner:** 2026-12-16; project-owner approved reconciliation (D01/D02) for the Developer A/Developer B integration merge on `learning-refinement`. This is an engineering safeguard, not researcher approval of any scoring formula.
 - **Context:** Developer A introduced `AI_PROVIDER_MODE` with per-capability overrides and a shared cached runtime (`ADR-068`). Developer B shipped the real Gemini TTS adapter (`ADR-081`) behind its own `TTS_PROVIDER` selector and a separate factory cache. Both branches also carried conflicting ADR numbers and different Language Boost aggregation stances: `ADR-072` kept the provisional mean and relied on existing gates, while `ADR-075` recorded synthetic-only Vocab scoring and real-participant withholding.
 - **Decision:**
@@ -1057,6 +1089,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines `ADR-081` and `ADR-087`; does not revise provider choice, academic approval or scoring policy.
 
 ### ADR-089 — Staging Asset Delivery Through the App Content Proxy (`INTERNAL`)
+
 - **Date / owner:** 2026-12-16; development team, staging TTS activation.
 - **Context:** Staging Garage has no public hostname, so presigned S3 URLs pointed at the internal `garage:3900` endpoint and could not be loaded by a browser. Real generated TTS audio therefore could not be reviewed or played in the staging UI even though generation succeeded and the object was stored.
 - **Decision:** Add `S3_ACCESS_MODE` to the S3 adapter. It defaults to `presigned` for directly reachable endpoints. Staging sets `S3_ACCESS_MODE=proxy`, which makes `createAccessUrl` return the existing authorized app content route with an expiry; students still need the scoped audio signature, and every request re-checks identity and asset authorization.
@@ -1084,6 +1117,16 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** All user-facing UI audio playback converges on `<AudioPlayer>`; `preload="none"` avoids eager table audio downloads in authoring banks; callers retain `Blob` URL ownership and release responsibility; Playwright cross-browser visibility checks target `[data-audio-player-type]` rather than `<audio slot="media">`. No database schema, API contract, academic threshold, or realtime audio architecture changes.
 - **References:** [implementation plan](chore/shared-audio-player/implementation-plan.md), [consumer inventory](chore/shared-audio-player/audio-consumer-inventory.md), [component contract](chore/shared-audio-player/component-contract.md), [post-execution record](chore/shared-audio-player/post-execution.md).
 - **Supersedes / superseded by:** Preserves all existing learning business rules, storage delivery (`ADR-089`), and visual design foundations (`ADR-038`, `ADR-041`).
+
+### ADR-092 — Shared TanStack Table V9 Foundation and Management UI Standardization (`ACCEPTED` / `INTERNAL`)
+
+- **Date / owner:** 2026-12-17; project owner approved decisions; development team implementation on `change-table`.
+- **Context:** Application tables used a legacy hand-rendered `DataTable` with ad-hoc search/filter/pagination in each feature; Student History search and result search operated only on loaded pages, unit detail truncated scenarios at 100, editable banks were vertically stacked editors, and there was a legacy table file and duplicated controls.
+- **Decision:** Install stable `@tanstack/react-table@9.3.1` and replace every application data-management table with one shared V9 `DataTable` foundation exposing management, compact and editable variants. Use explicit V9 feature registration, controlled state slices, server/client/cursor processing modes, URL-backed table state with namespaces, local versioned column preferences, optional row selection (disabled by default) and expandable row editors with draft state kept outside table rows. Enhance results and Student History APIs with validated search; add filtered summary counts to Student History. Remove the legacy `data-table.tsx`; keep generic `FilterBar` and `Pagination` as shared primitives.
+- **Rationale / alternatives:** Per-table wrappers over V8 or separate engines per variant would recreate duplication and inconsistent state semantics. Client-only filtering would misrepresent paginated datasets. Replacing with a third-party grid theme would break the i-serve design system. Keeping draft state inside row objects would lose edits on sorting/filtering/pagination. No database migration was needed.
+- **Consequences:** Results and Student History accept a bounded `search` parameter; `HistoryPage` gains an optional `summary` object and OpenAPI bundle/types are regenerated. Existing authorization, ETag, publication and academic withholding rules are unchanged. Dashboard summaries sort only the bounded summary rows. Editable banks load complete banks across all API pages before client processing. Existing E2E helpers for editable banks were updated to the row/expand interaction without weakening assertions.
+- **References:** [component contract](chore/full-tanstack-table-migration/component-contract.md), [table inventory](chore/full-tanstack-table-migration/table-inventory.md), [backend matrix](chore/full-tanstack-table-migration/backend-contract-matrix.md), [implementation plan](chore/full-tanstack-table-migration/implementation-plan.md).
+- **Supersedes / superseded by:** Supersedes ad-hoc legacy DataTable usage; does not alter academic, privacy or export policy decisions.
 
 ## 4. Future Decision Entry Template
 

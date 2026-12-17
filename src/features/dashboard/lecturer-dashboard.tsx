@@ -216,6 +216,8 @@ export function LecturerDashboard({
         id: 'participant',
         header: copy.lecturer.columns.participant,
         isRowHeader: true,
+        enableSorting: true,
+        sortValue: (row) => row.studentLabel,
         cell: (row) => (
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">{row.studentLabel}</p>
@@ -227,30 +229,40 @@ export function LecturerDashboard({
         id: 'sessions',
         header: copy.lecturer.columns.sessions,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.sessionCount,
         cell: (row) => row.sessionCount,
       },
       {
         id: 'conversation',
         header: copy.lecturer.columns.conversation,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.conversationSessions,
         cell: (row) => row.conversationSessions,
       },
       {
         id: 'activity',
         header: copy.lecturer.columns.activity,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.activitySessions,
         cell: (row) => row.activitySessions,
       },
       {
         id: 'vocabFocus',
         header: copy.lecturer.columns.vocabFocus,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.vocabFocusSessions,
         cell: (row) => row.vocabFocusSessions,
       },
       {
         id: 'nonScored',
         header: copy.lecturer.columns.nonScored,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.nonScoredSessions,
         cell: (row) => (
           <span className="text-muted-foreground">{row.nonScoredSessions}</span>
         ),
@@ -258,6 +270,8 @@ export function LecturerDashboard({
       {
         id: 'lastActivity',
         header: copy.lecturer.columns.lastActivity,
+        enableSorting: true,
+        sortValue: (row) => row.lastActivityAt,
         cell: (row) => (
           <span className="text-xs text-muted-foreground">
             {formatUtcTimestamp(row.lastActivityAt, locale)}
@@ -270,6 +284,7 @@ export function LecturerDashboard({
               id: 'action',
               header: copy.lecturer.columns.action,
               align: 'right' as const,
+              hideable: false,
               cell: (row: LecturerStudentStat) => (
                 <div className="flex justify-end">
                   {onPreviewDetail ? (
@@ -306,6 +321,8 @@ export function LecturerDashboard({
         id: 'unit',
         header: copy.lecturer.columns.unit,
         isRowHeader: true,
+        enableSorting: true,
+        sortValue: (row) => row.unitTitle,
         cell: (row) => (
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">{row.unitTitle}</p>
@@ -319,6 +336,8 @@ export function LecturerDashboard({
       {
         id: 'status',
         header: copy.lecturer.columns.status,
+        enableSorting: true,
+        sortValue: (row) => row.publicationStatus,
         cell: (row) => (
           <StatusBadge status={row.publicationStatus} locale={locale} />
         ),
@@ -327,24 +346,32 @@ export function LecturerDashboard({
         id: 'sessions',
         header: copy.lecturer.columns.sessions,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.sessionCount,
         cell: (row) => row.sessionCount,
       },
       {
         id: 'conversation',
         header: copy.lecturer.columns.conversation,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.conversationSessions,
         cell: (row) => row.conversationSessions,
       },
       {
         id: 'activity',
         header: copy.lecturer.columns.activity,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.activitySessions,
         cell: (row) => row.activitySessions,
       },
       {
         id: 'vocabFocus',
         header: copy.lecturer.columns.vocabFocus,
         align: 'right',
+        enableSorting: true,
+        sortValue: (row) => row.vocabFocusSessions,
         cell: (row) => row.vocabFocusSessions,
       },
       ...(canManageLearning
@@ -353,6 +380,7 @@ export function LecturerDashboard({
               id: 'action',
               header: copy.lecturer.columns.action,
               align: 'right' as const,
+              hideable: false,
               cell: (row: LecturerUnitStat) => (
                 <div className="flex justify-end">
                   {onPreviewDetail ? (
@@ -624,8 +652,10 @@ export function LecturerDashboard({
               rows={resolvedData.unitStatistics}
               getRowKey={(row) => row.unitSlug}
               caption={copy.lecturer.unitStatsTitle}
-              mobileLayout="cards"
+              variant="compact"
+              mobileLayout="scroll"
               locale={locale}
+              preferences={{ tableId: 'lecturer-dashboard-units' }}
             />
             {resolvedData.tableLimits.unitStatistics.truncated ? (
               <p
@@ -666,8 +696,10 @@ export function LecturerDashboard({
               rows={resolvedData.studentStatistics}
               getRowKey={(row) => row.studentSlug}
               caption={copy.lecturer.studentStatsTitle}
+              variant="compact"
               mobileLayout="cards"
               locale={locale}
+              preferences={{ tableId: 'lecturer-dashboard-students' }}
             />
             {resolvedData.tableLimits.studentStatistics.truncated ? (
               <p

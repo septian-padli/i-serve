@@ -253,6 +253,13 @@ Landing-specific evidence: `e2e/bundle-boundary.spec.ts` confirms no landing mot
 - Use approved acceptance criteria for UAT with the researcher/client. Record feedback, resolutions and explicit acceptance or remaining blockers. Developers verify software; the researcher owns academic approval.
 - Update affected requirement coverage and documentation when behavior changes. Do not claim tests, coverage, sign-off or release readiness that has not been established.
 
+## 11.1 Table Migration Verification
+- Shared foundation tests (`src/components/patterns/data-table/data-table.test.tsx`) cover server pagination/sorting markup, states, selection default-off, expandable rows and client pagination.
+- Backend query tests cover results search validation (`tests/results/lecturer-results-search.test.ts`) and Student History cursor scope binding for search (`tests/conversation/history-search-scope.test.ts`).
+- Representative browser coverage continues to assert table row links, result filters/pagination, question bank creation/audio actions and vocabulary bank audio actions. Editable bank E2E helpers locate rows by reference text and expand the row before inspecting editor inputs/audio players.
+- Seeded QA acceptance uses the isolated full local dataset (28 accounts, 2 units, 4 scenarios, 12 activities, 80 questions, 110 vocabulary references, 190 audio associations, 300 sessions, 273 results). No external Gemini/Azure provider is used in automated tests.
+- Full migration contract and inventory live in `docs/chore/full-tanstack-table-migration/`.
+
 ## 12. Official References
 
 Documentation reviewed 2026-12-08; validate the selected package versions and compatibility during setup.
