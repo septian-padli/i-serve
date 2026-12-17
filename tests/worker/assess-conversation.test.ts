@@ -570,7 +570,11 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
         cb();
       },
     });
-    const logger = createLogger({ destination: sink, name: 'redaction-test' });
+    const logger = createLogger({
+      destination: sink,
+      name: 'redaction-test',
+      level: 'info',
+    });
     logger.info(
       {
         sessionId,
