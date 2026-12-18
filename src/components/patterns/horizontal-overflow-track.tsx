@@ -70,7 +70,7 @@ export function HorizontalOverflowTrack({
   return (
     <div
       className={cn(
-        'relative max-w-full overflow-clip rounded-[var(--radius-md)] border border-border bg-muted/50 shadow-[var(--shadow-surface)]',
+        'relative min-w-0 max-w-full overflow-clip rounded-[var(--radius-md)] border border-border bg-muted/50 shadow-[var(--shadow-surface)]',
         desktopWrap && 'lg:overflow-visible',
         className,
       )}

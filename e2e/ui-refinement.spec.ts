@@ -120,7 +120,9 @@ test.describe.serial('UI refinement contracts', () => {
     });
     await expect(displayName).toHaveValue(STUDENT_NAME);
     await displayName.fill('QA Updated Name');
-    await page.getByRole('button', { name: 'Save name', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save profile', exact: true })
+      .click();
     await expect(
       page.getByText('Display name updated.', { exact: true }),
     ).toBeVisible();
@@ -139,7 +141,7 @@ test.describe.serial('UI refinement contracts', () => {
     });
     await localizedField.fill(STUDENT_NAME);
     await page
-      .getByRole('button', { name: 'Simpan nama', exact: true })
+      .getByRole('button', { name: 'Simpan profil', exact: true })
       .click();
     await expect(
       page.getByText('Nama tampilan diperbarui.', { exact: true }),
@@ -165,9 +167,7 @@ test.describe.serial('UI refinement contracts', () => {
       ),
     ).toBe('rgb(22, 16, 31)');
     await page.goto('/app/settings');
-    await page
-      .locator('input[type=radio][value="light"]')
-      .check({ force: true });
+    await page.getByRole('button', { name: 'Light mode', exact: true }).click();
     await expect(page.locator('[data-appearance="light"]')).toHaveCount(1);
     await expect(page.getByText(/Appearance saved/i)).toBeVisible();
     await page.reload();
@@ -184,9 +184,7 @@ test.describe.serial('UI refinement contracts', () => {
     ).toBe('rgb(250, 244, 233)');
     await publicContext.close();
     await page.goto('/app/settings');
-    await page
-      .locator('input[type=radio][value="dark"]')
-      .check({ force: true });
+    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
     await expect(page.locator('[data-appearance="dark"]')).toHaveCount(1);
   });
 

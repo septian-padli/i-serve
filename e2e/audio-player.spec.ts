@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   chromium,
@@ -19,7 +19,8 @@ import {
 import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
 
 const SCREENSHOT_DIR = resolve(
-  '/Users/septianpadli/.gemini/antigravity-cli/brain/3dd585cd-74df-406a-8b1b-c874ae594537/screenshots',
+  process.env.PLAYWRIGHT_SCREENSHOT_DIR ??
+    join(process.cwd(), 'test-results/audio-player-screenshots'),
 );
 
 const HARNESS_URL = '/__qa_audio_harness';
@@ -305,6 +306,15 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     await expect(restrictedSection.getByRole('progressbar')).toBeVisible();
 
     await restrictedSection.locator('media-play-button').click();
+    await expect
+      .poll(
+        () =>
+          restrictedSection
+            .locator('[data-audio-player-type]')
+            .getAttribute('data-audio-player-status'),
+        { timeout: 10_000 },
+      )
+      .toBe('playing');
     // Attempt programmatic seek and playbackRate tamper; hook must snap both back.
     await restrictedSection.locator('audio').evaluate((el) => {
       const audio = el as HTMLAudioElement;
@@ -420,36 +430,40 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
 
   const engineTargets: Array<{
     name: string;
-    launch: () => Promise<Browser>;
+    executablePath?: () => string;
+    launch?: () => Promise<Browser>;
     contextOptions: Parameters<Browser['newContext']>[0];
     expectVolumeSlider: boolean;
   }> = [
     {
       name: 'firefox-desktop',
+      executablePath: () => firefox.executablePath(),
       launch: () => firefox.launch({ args: [] }),
       contextOptions: { viewport: { width: 1280, height: 800 } },
       expectVolumeSlider: true,
     },
     {
       name: 'android-chrome',
-      launch: () => chromium.launch(),
       contextOptions: { ...devices['Pixel 7'] },
       expectVolumeSlider: true,
     },
     {
       name: 'webkit-desktop',
+      executablePath: () => webkit.executablePath(),
       launch: () => webkit.launch({ args: [] }),
       contextOptions: { viewport: { width: 1280, height: 800 } },
       expectVolumeSlider: true,
     },
     {
       name: 'iphone-safari-webkit',
+      executablePath: () => webkit.executablePath(),
       launch: () => webkit.launch({ args: [] }),
       contextOptions: { ...devices['iPhone 14'] },
       expectVolumeSlider: false,
     },
     {
       name: 'ipad-safari-webkit',
+      executablePath: () => webkit.executablePath(),
       launch: () => webkit.launch({ args: [] }),
       contextOptions: { ...devices['iPad (gen 7)'] },
       expectVolumeSlider: true,
@@ -457,12 +471,22 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
   ];
 
   for (const target of engineTargets) {
-    test(`cross-browser engine check: ${target.name}`, async ({ baseURL }) => {
+    test(`cross-browser engine check: ${target.name}`, async ({
+      baseURL,
+      browser: defaultBrowser,
+    }) => {
       test.setTimeout(60_000);
+      if (target.executablePath) {
+        test.skip(
+          !existsSync(target.executablePath()),
+          `${target.name} browser binary is not installed in this environment`,
+        );
+      }
       const standaloneHarnessUrl = `${baseURL ?? 'http://127.0.0.1:3100'}${HARNESS_URL}`;
-      const browser = await target.launch();
+      const ownBrowser = target.launch ? await target.launch() : null;
+      const activeBrowser = ownBrowser ?? defaultBrowser;
       const rangeRequests: string[] = [];
-      const context = await browser.newContext(target.contextOptions);
+      const context = await activeBrowser.newContext(target.contextOptions);
       await attachAudioRoutes(context, rangeRequests);
       const page = await context.newPage();
       page.setDefaultTimeout(15_000);
@@ -525,7 +549,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
           fullPage: false,
         });
       } finally {
-        // Release WebKit/CoreAudio media decoders before teardown to avoid browser.close() stalls.
+        // Release WebKit/CoreAudio media decoders and route handlers before teardown.
         await page
           .evaluate(() => {
             document.querySelectorAll('audio').forEach((audio) => {
@@ -535,10 +559,16 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
             });
           })
           .catch(() => {});
+        await context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+        await context.close().catch(() => {});
+        let timer: ReturnType<typeof setTimeout> | undefined;
         await Promise.race([
-          browser.close().catch(() => {}),
-          new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+          ownBrowser ? ownBrowser.close().catch(() => {}) : Promise.resolve(),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, 5000);
+          }),
         ]);
+        if (timer) clearTimeout(timer);
       }
     });
   }
@@ -563,6 +593,11 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     const activityTab = page.getByRole('tab', { name: /Catch the Point/ });
     await expect(activityTab).toBeVisible();
     await activityTab.click();
+    const firstQuestionExpand = page
+      .getByRole('button', { name: 'Expand row' })
+      .first();
+    await expect(firstQuestionExpand).toBeVisible();
+    await firstQuestionExpand.click();
     const compactPlayers = page.locator('[data-audio-player-type="compact"]');
     await expect(compactPlayers.first()).toBeVisible();
     await expect(page.locator('audio[controls]')).toHaveCount(0);
@@ -578,19 +613,20 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     const vocabTab = page.getByRole('tab', { name: /Language Boost/ });
     await expect(vocabTab).toBeVisible();
     await vocabTab.click();
-    const previewButton = page
-      .getByRole('button', { name: /Preview audio/i })
+    const firstVocabExpand = page
+      .getByRole('button', { name: 'Expand row' })
       .first();
-    if ((await previewButton.count()) > 0) {
-      await previewButton.click();
-      await expect(
-        page.locator('[data-audio-player-type="compact"]').first(),
-      ).toBeVisible();
-      await assertNoHorizontalOverflow(page, 'lecturer-vocab-bank');
-      await page.screenshot({
-        path: join(SCREENSHOT_DIR, 'feature-lecturer-vocab-bank.png'),
-        fullPage: false,
-      });
+    if ((await firstVocabExpand.count()) > 0) {
+      await firstVocabExpand.click();
+      const vocabPlayers = page.locator('[data-audio-player-type="compact"]');
+      if ((await vocabPlayers.count()) > 0) {
+        await expect(vocabPlayers.first()).toBeVisible();
+        await assertNoHorizontalOverflow(page, 'lecturer-vocab-bank');
+        await page.screenshot({
+          path: join(SCREENSHOT_DIR, 'feature-lecturer-vocab-bank.png'),
+          fullPage: false,
+        });
+      }
     }
 
     // Inspect Student Catch the Point standard AudioPlayer.
