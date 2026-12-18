@@ -7,7 +7,7 @@ import type {
 } from './types';
 
 export const GEMINI_LIVE_WS_URL =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.BidiGenerateContentService.BidiGenerateContent';
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 export const GEMINI_LIVE_DEFAULT_SETUP_TIMEOUT_MS = 15_000;
 export const GEMINI_LIVE_DEFAULT_VOICE = 'Aoede';
 
