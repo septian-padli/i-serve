@@ -8,6 +8,48 @@ import type { UiLocale, UiRole } from '@/lib/ui/types';
  * workspace breadcrumb, role noun) stay role specific, so shared strings live
  * here once instead of drifting between the two role dictionaries.
  */
+export interface WorkspaceSettingsCopy {
+  title: string;
+  accountPreferencesTitle: string;
+  accountPreferencesDescription: string;
+  nameLabel: string;
+  emailLabel: string;
+  slugLabel: string;
+  languageLabel: string;
+  languageHelper: string;
+  localeSavedFeedback: string;
+  localeSaveError: string;
+  appearanceLabel: string;
+  appearanceDescription: string;
+  darkModeOption: string;
+  lightModeOption: string;
+  appearanceSaved: string;
+  securityTitle: string;
+  securityDescription: string;
+  editProfileDescription: string;
+  nameRequired: string;
+  nameTooShort: string;
+  saveProfileAction: string;
+  profileSavedFeedback: string;
+  profileSaveError: string;
+  staleProfileError: string;
+  changePasswordTitle: string;
+  changePasswordDescription: string;
+  currentPasswordLabel: string;
+  newPasswordLabel: string;
+  confirmPasswordLabel: string;
+  currentPasswordRequired: string;
+  newPasswordMinLength: string;
+  newPasswordSameAsCurrent: string;
+  confirmPasswordMismatch: string;
+  showPasswordsLabel: string;
+  savePasswordAction: string;
+  passwordSavedFeedback: string;
+  passwordInvalidCurrent: string;
+  passwordSaveError: string;
+  cancelAction: string;
+}
+
 export interface SharedSettingsCopy {
   title: string;
   description: string;
@@ -37,6 +79,7 @@ export interface SharedSettingsCopy {
   signOutDescription: string;
   signOutAction: string;
   signOutError: string;
+  workspace: WorkspaceSettingsCopy;
   signInMethods: SignInMethodsCopy;
 }
 
@@ -134,6 +177,54 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
     signOutDescription: 'Signing out ends your current authentication session.',
     signOutAction: 'Sign out',
     signOutError: 'Unable to sign out right now. Try again.',
+    workspace: {
+      title: 'Account Settings',
+      accountPreferencesTitle: 'Account & preferences',
+      accountPreferencesDescription:
+        'Account details, interface language, and theme preference.',
+      nameLabel: 'Display name',
+      emailLabel: 'Email address',
+      slugLabel: 'Account identifier',
+      languageLabel: 'Interface language',
+      languageHelper:
+        'Switch menus and controls between English and Indonesian. Exercises stay in English.',
+      localeSavedFeedback: 'Language saved to your account.',
+      localeSaveError: 'Language was not saved. Try again.',
+      appearanceLabel: 'Appearance',
+      appearanceDescription:
+        'Switch between dark and light mode. Your preference syncs across devices.',
+      darkModeOption: 'Dark mode',
+      lightModeOption: 'Light mode',
+      appearanceSaved: 'Appearance saved to your account.',
+      securityTitle: 'Profile and password',
+      securityDescription:
+        'Update your display name or change your current account password.',
+      editProfileDescription: 'Save your display name across the workspace.',
+      nameRequired: 'Display name is required.',
+      nameTooShort: 'Display name must be at least 2 characters.',
+      saveProfileAction: 'Save profile',
+      profileSavedFeedback: 'Display name updated.',
+      profileSaveError: 'Unable to update your profile right now.',
+      staleProfileError:
+        'Your profile was updated elsewhere. The latest state has been loaded, please submit again.',
+      changePasswordTitle: 'Change password',
+      changePasswordDescription:
+        'Enter your current password to set a new password (minimum 8 characters).',
+      currentPasswordLabel: 'Current password',
+      newPasswordLabel: 'New password',
+      confirmPasswordLabel: 'Confirm new password',
+      currentPasswordRequired: 'Current password is required.',
+      newPasswordMinLength: 'New password must be at least 8 characters.',
+      newPasswordSameAsCurrent:
+        'New password must differ from your current password.',
+      confirmPasswordMismatch: 'Password confirmation does not match.',
+      showPasswordsLabel: 'Show passwords',
+      savePasswordAction: 'Update password',
+      passwordSavedFeedback: 'Password updated successfully.',
+      passwordInvalidCurrent: 'Your current password is incorrect.',
+      passwordSaveError: 'Unable to update password. Please try again.',
+      cancelAction: 'Cancel',
+    },
     signInMethods: {
       title: 'Sign-in methods',
       description:
@@ -241,6 +332,56 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
       'Keluar akan mengakhiri sesi autentikasi Anda saat ini.',
     signOutAction: 'Keluar',
     signOutError: 'Tidak dapat keluar saat ini. Silakan coba lagi.',
+    workspace: {
+      title: 'Pengaturan Akun',
+      accountPreferencesTitle: 'Akun & preferensi',
+      accountPreferencesDescription:
+        'Detail akun, bahasa antarmuka, dan preferensi tema.',
+      nameLabel: 'Nama tampilan',
+      emailLabel: 'Alamat email',
+      slugLabel: 'Pengenal akun',
+      languageLabel: 'Bahasa antarmuka',
+      languageHelper:
+        'Ubah bahasa menu dan kontrol antara Inggris dan Indonesia. Materi latihan tetap berbahasa Inggris.',
+      localeSavedFeedback: 'Bahasa tersimpan di akun Anda.',
+      localeSaveError: 'Bahasa belum tersimpan. Coba lagi.',
+      appearanceLabel: 'Tampilan',
+      appearanceDescription:
+        'Beralih antara mode gelap dan terang. Preferensi Anda tersimpan di semua perangkat.',
+      darkModeOption: 'Mode gelap',
+      lightModeOption: 'Mode terang',
+      appearanceSaved: 'Tampilan tersimpan di akun Anda.',
+      securityTitle: 'Profil dan kata sandi',
+      securityDescription:
+        'Perbarui nama tampilan atau ubah kata sandi akun Anda saat ini.',
+      editProfileDescription:
+        'Simpan nama tampilan yang ditampilkan di ruang kerja.',
+      nameRequired: 'Nama tampilan wajib diisi.',
+      nameTooShort: 'Nama tampilan minimal 2 karakter.',
+      saveProfileAction: 'Simpan profil',
+      profileSavedFeedback: 'Nama tampilan diperbarui.',
+      profileSaveError: 'Tidak dapat memperbarui profil saat ini.',
+      staleProfileError:
+        'Profil Anda berubah di tempat lain. Data terbaru telah dimuat, silakan simpan ulang.',
+      changePasswordTitle: 'Ubah kata sandi',
+      changePasswordDescription:
+        'Masukkan kata sandi saat ini untuk mengatur kata sandi baru (minimal 8 karakter).',
+      currentPasswordLabel: 'Kata sandi saat ini',
+      newPasswordLabel: 'Kata sandi baru',
+      confirmPasswordLabel: 'Konfirmasi kata sandi baru',
+      currentPasswordRequired: 'Kata sandi saat ini wajib diisi.',
+      newPasswordMinLength: 'Kata sandi baru minimal 8 karakter.',
+      newPasswordSameAsCurrent:
+        'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+      confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      showPasswordsLabel: 'Tampilkan kata sandi',
+      savePasswordAction: 'Perbarui kata sandi',
+      passwordSavedFeedback: 'Kata sandi berhasil diperbarui.',
+      passwordInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',
+      passwordSaveError:
+        'Tidak dapat memperbarui kata sandi. Silakan coba lagi.',
+      cancelAction: 'Batal',
+    },
     signInMethods: {
       title: 'Metode masuk',
       description:

@@ -182,6 +182,14 @@ export class ConversationRealtimeClient {
     return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
   }
 
+  hasActivePlaybackAudio(): boolean {
+    return Boolean(
+      this.activePlaybackGen &&
+      this.playbackAnalyser &&
+      this.activePlaybackSources.size > 0,
+    );
+  }
+
   getInputVolume(): number {
     if (this.micMuted || !this.captureAnalyser) return 0;
     return computeAnalyserVolume(

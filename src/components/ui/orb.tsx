@@ -6,7 +6,33 @@ import { useTexture } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
-export type AgentState = null | 'thinking' | 'listening' | 'talking';
+import {
+  normalizeOrbAgentState,
+  resolveOrbTargetVolumes,
+  type AgentState,
+  type NormalizedOrbAgentState,
+} from './orb-state';
+
+export {
+  clampOrbVolume,
+  normalizeOrbAgentState,
+  resolveOrbAutoVolumes,
+  resolveOrbTargetVolumes,
+  type AgentState,
+  type NormalizedOrbAgentState,
+} from './orb-state';
+
+function readOptionalVolume(
+  getter?: () => number | undefined,
+): number | undefined {
+  if (!getter) return undefined;
+  try {
+    const value = getter();
+    return typeof value === 'number' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export type OrbProps = {
   colors?: [string, string];
@@ -19,8 +45,8 @@ export type OrbProps = {
   manualOutput?: number;
   inputVolumeRef?: React.RefObject<number>;
   outputVolumeRef?: React.RefObject<number>;
-  getInputVolume?: () => number;
-  getOutputVolume?: () => number;
+  getInputVolume?: () => number | undefined;
+  getOutputVolume?: () => number | undefined;
   inverted?: boolean;
   className?: string;
 };
@@ -56,7 +82,7 @@ export function Orb({
   colorsRef,
   resizeDebounce = 100,
   seed,
-  agentState = null,
+  agentState = 'idle',
   volumeMode = 'auto',
   manualInput,
   manualOutput,
@@ -67,6 +93,7 @@ export function Orb({
   inverted,
   className,
 }: OrbProps) {
+  const normalizedState = normalizeOrbAgentState(agentState);
   const fallback = (
     <div
       aria-hidden="true"
@@ -81,7 +108,7 @@ export function Orb({
     <div
       aria-hidden="true"
       className={className ?? 'relative h-full w-full'}
-      data-orb-agent-state={agentState ?? 'idle'}
+      data-orb-agent-state={normalizedState}
       data-orb-appearance={inverted ? 'dark' : 'light'}
     >
       <OrbErrorBoundary fallback={fallback}>
@@ -98,7 +125,7 @@ export function Orb({
               colors={colors}
               colorsRef={colorsRef}
               seed={seed}
-              agentState={agentState}
+              agentState={normalizedState}
               volumeMode={volumeMode}
               manualInput={manualInput}
               manualOutput={manualOutput}
@@ -132,14 +159,14 @@ function Scene({
   colors: [string, string];
   colorsRef?: React.RefObject<[string, string]>;
   seed?: number;
-  agentState: AgentState;
+  agentState: NormalizedOrbAgentState;
   volumeMode: 'auto' | 'manual';
   manualInput?: number;
   manualOutput?: number;
   inputVolumeRef?: React.RefObject<number>;
   outputVolumeRef?: React.RefObject<number>;
-  getInputVolume?: () => number;
-  getOutputVolume?: () => number;
+  getInputVolume?: () => number | undefined;
+  getOutputVolume?: () => number | undefined;
   inverted?: boolean;
 }) {
   const { gl } = useThree();
@@ -164,8 +191,12 @@ function Scene({
     };
   }, [perlinNoiseTexture]);
 
-  const agentRef = useRef<AgentState>(agentState);
+  const agentRef = useRef<NormalizedOrbAgentState>(agentState);
   const modeRef = useRef<'auto' | 'manual'>(volumeMode);
+  const manualInputRef = useRef(manualInput);
+  const manualOutputRef = useRef(manualOutput);
+  const getInputVolumeRef = useRef(getInputVolume);
+  const getOutputVolumeRef = useRef(getOutputVolume);
   const curInRef = useRef(0);
   const curOutRef = useRef(0);
 
@@ -177,6 +208,22 @@ function Scene({
     modeRef.current = volumeMode;
   }, [volumeMode]);
 
+  useEffect(() => {
+    manualInputRef.current = manualInput;
+  }, [manualInput]);
+
+  useEffect(() => {
+    manualOutputRef.current = manualOutput;
+  }, [manualOutput]);
+
+  useEffect(() => {
+    getInputVolumeRef.current = getInputVolume;
+  }, [getInputVolume]);
+
+  useEffect(() => {
+    getOutputVolumeRef.current = getOutputVolume;
+  }, [getOutputVolume]);
+
   const random = useMemo(() => splitmix32(seed ?? 42), [seed]);
   const offsets = useMemo(
     () =>
@@ -184,10 +231,12 @@ function Scene({
     [random],
   );
 
+  const primaryColor = colors[0];
+  const secondaryColor = colors[1];
   useEffect(() => {
-    targetColor1Ref.current = new THREE.Color(colors[0]);
-    targetColor2Ref.current = new THREE.Color(colors[1]);
-  }, [colors]);
+    targetColor1Ref.current.set(primaryColor);
+    targetColor2Ref.current.set(secondaryColor);
+  }, [primaryColor, secondaryColor]);
 
   useEffect(() => {
     const apply = () => {
@@ -228,54 +277,46 @@ function Scene({
   useFrame((_, delta: number) => {
     const mat = matRef.current;
     if (!mat) return;
+    const dt = Number.isFinite(delta) ? Math.min(Math.max(delta, 0), 0.1) : 0;
     const live = colorsRef?.current;
     if (live) {
       if (live[0]) targetColor1Ref.current.set(live[0]);
       if (live[1]) targetColor2Ref.current.set(live[1]);
     }
     const u = mat.uniforms;
-    u.uTime.value += delta * 0.5;
+    u.uTime.value += dt * 0.5;
     u.uInverted.value = invertedRef.current ? 1 : 0;
 
     if (u.uOpacity.value < 1) {
-      u.uOpacity.value = Math.min(1, u.uOpacity.value + delta * 2);
+      u.uOpacity.value = Math.min(1, u.uOpacity.value + dt * 2);
     }
 
-    let targetIn = 0;
-    let targetOut = 0.3;
-    if (modeRef.current === 'manual') {
-      targetIn = clamp01(
-        manualInput ?? inputVolumeRef?.current ?? getInputVolume?.() ?? 0,
-      );
-      targetOut = clamp01(
-        manualOutput ?? outputVolumeRef?.current ?? getOutputVolume?.() ?? 0,
-      );
-    } else {
-      const t = u.uTime.value * 2;
-      if (agentRef.current === null) {
-        targetIn = 0;
-        targetOut = 0.3;
-      } else if (agentRef.current === 'listening') {
-        targetIn = clamp01(0.55 + Math.sin(t * 3.2) * 0.35);
-        targetOut = 0.45;
-      } else if (agentRef.current === 'talking') {
-        targetIn = clamp01(0.65 + Math.sin(t * 4.8) * 0.22);
-        targetOut = clamp01(0.75 + Math.sin(t * 3.6) * 0.22);
-      } else {
-        const base = 0.38 + 0.07 * Math.sin(t * 0.7);
-        const wander = 0.05 * Math.sin(t * 2.1) * Math.sin(t * 0.37 + 1.2);
-        targetIn = clamp01(base + wander);
-        targetOut = clamp01(0.48 + 0.12 * Math.sin(t * 1.05 + 0.6));
-      }
-    }
+    const resolved = resolveOrbTargetVolumes({
+      state: agentRef.current,
+      timeSeconds: u.uTime.value,
+      volumeMode: modeRef.current,
+      manualInput:
+        manualInputRef.current ??
+        inputVolumeRef?.current ??
+        readOptionalVolume(getInputVolumeRef.current),
+      manualOutput:
+        manualOutputRef.current ??
+        outputVolumeRef?.current ??
+        readOptionalVolume(getOutputVolumeRef.current),
+    });
 
-    curInRef.current += (targetIn - curInRef.current) * 0.2;
-    curOutRef.current += (targetOut - curOutRef.current) * 0.2;
+    curInRef.current += (resolved.input - curInRef.current) * 0.2;
+    curOutRef.current += (resolved.output - curOutRef.current) * 0.2;
 
-    const targetSpeed = 0.1 + (1 - Math.pow(curOutRef.current - 1, 2)) * 0.9;
+    const activeEnergy = Math.max(
+      curOutRef.current,
+      curInRef.current * 0.85,
+      agentRef.current === 'listening' ? 0.32 : 0,
+    );
+    const targetSpeed = 0.1 + (1 - Math.pow(activeEnergy - 1, 2)) * 0.9;
     animSpeedRef.current += (targetSpeed - animSpeedRef.current) * 0.12;
 
-    u.uAnimation.value += delta * animSpeedRef.current;
+    u.uAnimation.value += dt * animSpeedRef.current;
     u.uInputVolume.value = curInRef.current;
     u.uOutputVolume.value = curOutRef.current;
     u.uColor1.value.lerp(targetColor1Ref.current, 0.08);
@@ -319,11 +360,6 @@ function splitmix32(a: number) {
     t = Math.imul(t, 0x735a2d97);
     return ((t = t ^ (t >>> 15)) >>> 0) / 4294967296;
   };
-}
-
-function clamp01(n: number) {
-  if (!Number.isFinite(n)) return 0;
-  return Math.min(1, Math.max(0, n));
 }
 
 const vertexShader = /* glsl */ `

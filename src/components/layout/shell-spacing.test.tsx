@@ -111,6 +111,8 @@ describe('shell and page header top spacing', () => {
     );
     expect(withBackLinkHtml).toContain('min-h-11');
     expect(withBackLinkHtml).toContain('class="-mt-3 sm:-mt-2"');
+    expect(withBackLinkHtml).toContain('sm:hidden');
+    expect(withBackLinkHtml).toContain('hidden sm:block');
     expect(withBackLinkHtml).not.toContain('mb-2"');
     expect(withBackLinkHtml).not.toContain('max-w-2xl');
   });

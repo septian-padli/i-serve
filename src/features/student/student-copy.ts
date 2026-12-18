@@ -264,6 +264,7 @@ export interface StudentUiCopy {
       endCallFinishAction: string;
       endCallCancelAction: string;
       endCallContinueAction: string;
+      exitDialogDescription: string;
     };
     summary: {
       title: string;
@@ -496,6 +497,21 @@ export interface StudentUiCopy {
     speechEvidenceTitle: string;
     speechStatusLabels: Record<string, string>;
     openUnitAction: string;
+    durationLabel: string;
+    scoreScaleSuffix: string;
+    strongestCriterion: string;
+    focusCriterion: string;
+    radarChartLabel: string;
+    speechAverageTitle: string;
+    speechSegmentsTitle: string;
+    speechSegmentLabel: (index: number) => string;
+    showAllSegments: (count: number) => string;
+    showFewerSegments: string;
+    accuracyLabel: string;
+    fluencyLabel: string;
+    completenessLabel: string;
+    pronunciationLabel: string;
+    prosodyLabel: string;
   };
   settings: {
     title: string;
@@ -889,10 +905,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         connectAudioAction: 'Connect live session',
         endCallDialogTitle: 'End this conversation?',
         endCallDialogDescription:
-          'Choose Finish to save and evaluate your session, or Cancel to discard this attempt without scoring.',
+          'Finish to save and score this session, or cancel without scoring.',
         endCallFinishAction: 'Finish conversation',
         endCallCancelAction: 'Cancel session',
         endCallContinueAction: 'Continue talking',
+        exitDialogDescription:
+          'Leaving now ends this active session without scoring.',
       },
       summary: {
         title: 'Session summary',
@@ -1191,6 +1209,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Skipped',
       },
       openUnitAction: 'Open unit',
+      durationLabel: 'Duration',
+      scoreScaleSuffix: '/ 100',
+      strongestCriterion: 'Strongest',
+      focusCriterion: 'Focus area',
+      radarChartLabel: 'Rubric criterion radar chart',
+      speechAverageTitle: 'Average across segments',
+      speechSegmentsTitle: 'Per-segment breakdown',
+      speechSegmentLabel: (index) => `Segment #${index}`,
+      showAllSegments: (count) => `Show all ${count} segments`,
+      showFewerSegments: 'Show fewer',
+      accuracyLabel: 'Accuracy',
+      fluencyLabel: 'Fluency',
+      completenessLabel: 'Completeness',
+      pronunciationLabel: 'Pronunciation',
+      prosodyLabel: 'Prosody',
     },
     settings: {
       title: 'Account Settings',
@@ -1595,10 +1628,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         connectAudioAction: 'Hubungkan sesi langsung',
         endCallDialogTitle: 'Akhiri percakapan ini?',
         endCallDialogDescription:
-          'Pilih Selesaikan untuk menyimpan dan menilai sesi, atau Batalkan untuk menghentikan percobaan tanpa penilaian.',
+          'Selesaikan untuk menyimpan dan menilai sesi, atau Batalkan tanpa penilaian.',
         endCallFinishAction: 'Selesaikan percakapan',
         endCallCancelAction: 'Batalkan sesi',
         endCallContinueAction: 'Lanjut berbicara',
+        exitDialogDescription:
+          'Keluar sekarang akan menghentikan sesi aktif tanpa penilaian.',
       },
       summary: {
         title: 'Ringkasan sesi',
@@ -1899,6 +1934,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Dilewati',
       },
       openUnitAction: 'Buka unit',
+      durationLabel: 'Durasi sesi',
+      scoreScaleSuffix: '/ 100',
+      strongestCriterion: 'Terkuat',
+      focusCriterion: 'Perlu dilatih',
+      radarChartLabel: 'Grafik radar kriteria rubrik',
+      speechAverageTitle: 'Rata-rata seluruh segmen',
+      speechSegmentsTitle: 'Rincian per segmen',
+      speechSegmentLabel: (index) => `Segmen #${index}`,
+      showAllSegments: (count) => `Tampilkan semua ${count} segmen`,
+      showFewerSegments: 'Tampilkan lebih sedikit',
+      accuracyLabel: 'Akurasi',
+      fluencyLabel: 'Kelancaran',
+      completenessLabel: 'Kelengkapan',
+      pronunciationLabel: 'Pelafalan',
+      prosodyLabel: 'Prosodi',
     },
     settings: {
       title: 'Pengaturan Akun',

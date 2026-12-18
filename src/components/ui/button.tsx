@@ -96,7 +96,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       return (
         <Slot
           ref={ref}
-          className={cn(buttonVariants({ variant, size, shape, tone, className }))}
+          className={cn(
+            buttonVariants({ variant, size, shape, tone, className }),
+          )}
           aria-busy={loading || undefined}
           {...props}
         >
@@ -113,7 +115,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
-        className={cn(buttonVariants({ variant, size, shape, tone, className }))}
+        className={cn(
+          buttonVariants({ variant, size, shape, tone, className }),
+        )}
         {...props}
       >
         {loading ? (

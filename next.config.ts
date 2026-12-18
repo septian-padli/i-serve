@@ -3,9 +3,10 @@ import type { NextConfig } from 'next';
 
 /**
  * Resolve hostnames allowed to request development assets and HMR WebSockets.
- * Includes the host's active non-internal IPv4 addresses so phones on the
- * local network can hydrate and run client components (such as the landing
- * WebGL orb) during `next dev`, without hardcoding a single LAN IP.
+ * Includes the host's active non-internal IPv4 addresses and the hostname of
+ * the configured auth origin, so phones can hydrate and run client components
+ * during `next dev` over both a LAN IP and a trusted tunnel or Tailscale Serve
+ * hostname, without hardcoding either.
  */
 function resolveDevelopmentOrigins(): string[] {
   const addresses = Object.values(networkInterfaces()).flatMap((group) =>
@@ -14,7 +15,19 @@ function resolveDevelopmentOrigins(): string[] {
       .map((iface) => iface.address),
   );
 
-  return Array.from(new Set(['127.0.0.1', ...addresses]));
+  const configured = process.env.BETTER_AUTH_URL;
+  const authHostname =
+    configured && URL.canParse(configured)
+      ? new URL(configured).hostname
+      : null;
+
+  return Array.from(
+    new Set([
+      '127.0.0.1',
+      ...addresses,
+      ...(authHostname ? [authHostname] : []),
+    ]),
+  );
 }
 
 /**

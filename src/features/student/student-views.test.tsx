@@ -367,6 +367,26 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(convLiveDark).toContain(convCopy.live.transcriptLabel);
       expect(convLiveDark).toContain(convCopy.live.exitLabel);
       expect(convLiveDark).not.toContain(convCopy.live.captionsEphemeralNote);
+      expect(convLiveDark).toContain(convCopy.live.endCallDialogDescription);
+      expect(convLiveDark).toContain(convCopy.live.exitDialogDescription);
+      expect(convLiveDark).toContain('bg-success text-success-foreground');
+      expect(convLiveDark).toContain('max-w-md');
+      expect(convLiveDark).toContain('w-[min(23rem,90vw)]');
+      expect(convLiveDark).toContain('min-w-0 flex-1 space-y-2');
+      expect(convLiveDark).toContain(
+        'bg-destructive text-destructive-foreground',
+      );
+      expect(convLiveDark).toContain('bg-info-subtle');
+      expect(
+        convLiveDark.indexOf(convCopy.live.captionsToggleLabel),
+      ).toBeLessThan(
+        convLiveDark.indexOf(
+          convCopy.live.objectivesButton(
+            0,
+            reservationScenarioPublic.objectives.length,
+          ),
+        ),
+      );
       expect(convCopy.live.bargeInCompact.split(/\s+/)).toHaveLength(1);
       expect(convCopy.live.endCallCompact.split(/\s+/)).toHaveLength(1);
 
@@ -470,6 +490,60 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(resultZero).toContain(
         getStudentUiCopy(locale).resultDetail.zeroScoreNote,
       );
+      expect(resultZero).not.toContain('[SYNTHETIC] ');
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).conversation.summary.practiceAgainAction,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).resultDetail.contextTitle,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).common.assessmentStatuses.completed,
+      );
+      expect(resultZero).not.toContain(
+        getStudentUiCopy(locale).common.interactionStatuses.finished,
+      );
+      expect(resultZero).toContain('aria-expanded="true"');
+      expect(resultZero).toContain('aria-expanded="false"');
+      expect(resultZero).toContain('hidden lg:block');
+
+      const zeroDetail = toResultDetail(zeroResultFixture);
+      const speechDetail = {
+        ...zeroDetail,
+        speechMetrics: [
+          {
+            source: { kind: 'conversation' as const, segmentNo: 1 },
+            status: 'valid' as const,
+            locale: 'en-US',
+            assessedAt: '2026-12-18T08:00:00.000Z',
+            metrics: {
+              accuracyScore: '92',
+              fluencyScore: '89',
+              completenessScore: '95',
+              prosodyScore: null,
+              pronunciationScore: '90',
+              words: [],
+            },
+          },
+        ],
+      };
+      const resultWithSpeech = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={speechDetail.session.status.sessionSlug}
+          initialDetail={speechDetail}
+        />,
+        locale,
+      );
+      const speechTitleIdx = resultWithSpeech.indexOf(
+        getStudentUiCopy(locale).resultDetail.speechEvidenceTitle,
+      );
+      expect(speechTitleIdx).toBeGreaterThan(-1);
+      const speechCardSnippet = resultWithSpeech.slice(
+        Math.max(0, speechTitleIdx - 220),
+        speechTitleIdx + 480,
+      );
+      expect(speechCardSnippet).not.toContain('lg:hidden');
+      expect(speechCardSnippet).toContain('aria-expanded="false"');
 
       const createdDetail = {
         ...toResultDetail(zeroResultFixture),
@@ -515,6 +589,12 @@ describe('student routes SSR rendering and boundaries', () => {
       const settingsCopy = getStudentUiCopy(locale).settings;
       expect(settings).toContain('Student Test');
       expect(settings).toContain('student-test@example.test');
+      expect(settings).toContain('usr-demo-student-synthetic-1');
+      expect(settings).toContain('settings-language-label');
+      expect(settings).toContain('settings-appearance-label');
+      expect(settings).toContain('settings-profile-name');
+      expect(settings).toContain('aria-label="English (EN)"');
+      expect(settings).toContain('aria-label="Bahasa Indonesia (ID)"');
       expect(settings).toContain(settingsCopy.audioPrivacyTitle);
       expect(settings).toContain(settingsCopy.audioPrivacyDetail);
       expect(settings).not.toContain('Better Auth');

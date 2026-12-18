@@ -93,6 +93,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Purpose                            | Command                                                      |
 | ---------------------------------- | ------------------------------------------------------------ |
 | Development server                 | `bun run dev`                                                |
+| Full dev stack (one terminal)      | `make dev`                                                   |
+| Dev stack over Tailscale           | `make dev:net`                                               |
 | Production build / local server    | `bun run build` / `bun run start`                            |
 | Lint / strict types                | `bun run lint` / `bun run typecheck`                         |
 | Format changed files               | `bunx prettier --write <paths>`                              |
@@ -123,7 +125,7 @@ bun run db:seed:banners --dev
 bun run dev --port 3002
 ```
 
-If running Conversation, set `REALTIME_PORT=3003` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:3003`, then run `bun run start:realtime` and `bun run start:worker` from this worktree. Keep AI in mock mode, email disabled and Google OAuth credentials empty for offline synthetic development. Never reset or seed another project's database. Restart existing application processes after changing environment settings.
+Run the whole stack in one terminal with `make dev` (web, realtime and worker on the localhost origin). For phone access over Tailscale, configure `tailscale serve` for port 443 (web) and 8443 (realtime), then run `make dev:net`: it resolves this machine's Tailscale DNS name, checks Serve, and overrides `BETTER_AUTH_URL`, `REALTIME_PUBLIC_URL` and `REALTIME_ALLOWED_ORIGINS` for that run. Under `dev:net`, authenticate through the Tailscale URL on every device; `localhost` shares neither cookies nor the WebSocket origin. Both targets use ports 3002/3003, so run only one at a time. If running the services separately, set `REALTIME_PORT=3003` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:3003`, then run `bun run start:realtime` and `bun run start:worker` from this worktree. Keep AI in mock mode, email disabled and Google OAuth credentials empty for offline synthetic development. Never reset or seed another project's database. Restart existing application processes after changing environment settings.
 
 ### Accounts and Test Databases
 

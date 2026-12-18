@@ -44,11 +44,12 @@ import {
 } from '@/features/conversation/replay-handoff';
 import { SkipLink } from '@/components/layout/skip-link';
 import {
-  ConfirmDialog,
   ConversationTranscript,
   ErrorState,
   LoadingState,
   StatusBadge,
+  sliceTextAtProgress,
+  type ConversationTranscriptItem,
   type PracticeVoiceState,
 } from '@/components/patterns';
 import type { AgentState as ElevenLabsOrbState } from '@/components/ui/orb';
@@ -86,6 +87,43 @@ function formatDuration(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function ConversationDialogSessionSummary({
+  elapsedSeconds,
+  turns,
+  turnsLabel,
+  objectivesLabel,
+  metCount,
+  objectivesTotal,
+}: {
+  elapsedSeconds: number;
+  turns: number;
+  turnsLabel: string;
+  objectivesLabel: string;
+  metCount: number;
+  objectivesTotal: number;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-soft)] border border-border/80 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+        <Clock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        {formatDuration(elapsedSeconds)}
+      </span>
+      <span>
+        {turnsLabel}:{' '}
+        <strong className="font-semibold text-foreground">{turns}</strong>
+      </span>
+      {objectivesTotal > 0 ? (
+        <span>
+          {objectivesLabel}:{' '}
+          <strong className="font-semibold text-foreground">
+            {metCount}/{objectivesTotal}
+          </strong>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 const DynamicElevenLabsOrb = dynamic(
   () => import('@/components/ui/orb').then((mod) => mod.Orb),
   {
@@ -104,13 +142,16 @@ const ORB_PALETTE_BY_APPEARANCE: Record<'light' | 'dark', [string, string]> = {
   dark: ['#a800b7', '#a9bcff'],
 };
 
+const CONVERSATION_SOFT_BUTTON_CLASS =
+  'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)] hover:bg-[var(--activity-conversation)]';
+
 function mapPhaseToOrbState(phase: ConversationPhase): ElevenLabsOrbState {
   switch (phase) {
     case 'ready':
     case 'completed':
     case 'cancelled':
     case 'error':
-      return null;
+      return 'idle';
     case 'connecting':
     case 'finishing':
     case 'assessment-pending':
@@ -122,6 +163,25 @@ function mapPhaseToOrbState(phase: ConversationPhase): ElevenLabsOrbState {
       return 'talking';
   }
 }
+
+function shapeOrbVoiceVolume(rawVolume: number, floor: number): number {
+  if (!Number.isFinite(rawVolume) || rawVolume <= 0) return floor;
+  const boosted = Math.pow(rawVolume * 3.2, 0.85);
+  return Math.min(1, Math.max(floor, floor + boosted * (1 - floor)));
+}
+
+const MOCK_LOREM_SECONDS_PER_CHAR = 0.042;
+const MOCK_LOREM_GUEST_TURNS = [
+  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.',
+  'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem.',
+  'Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur.',
+] as const;
+
+const MOCK_LOREM_STUDENT_TURNS = [
+  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.',
+  'Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit.',
+  'At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum.',
+] as const;
 
 function appendCaptionLine(
   prev: CaptionLine[],
@@ -195,6 +255,10 @@ export function ConversationLiveView({
 
   const [captionsEnabled, setCaptionsEnabled] = React.useState(false);
   const [captionLines, setCaptionLines] = React.useState<CaptionLine[]>([]);
+  const [mockTurnsLog, setMockTurnsLog] = React.useState<
+    ConversationTranscriptItem[]
+  >([]);
+  const [mockProgressSec, setMockProgressSec] = React.useState(0);
   const [objectivesOpen, setObjectivesOpen] = React.useState(false);
   const [endCallDialogOpen, setEndCallDialogOpen] = React.useState(false);
   const [exitDialogOpen, setExitDialogOpen] = React.useState(false);
@@ -210,9 +274,31 @@ export function ConversationLiveView({
   const pollRunRef = React.useRef(0);
   const replayRef = React.useRef<HTMLAudioElement | null>(null);
   const replayFileRef = React.useRef<File | null>(null);
+  const continueCallRef = React.useRef<HTMLButtonElement>(null);
+  const stayInCallRef = React.useRef<HTMLButtonElement>(null);
+  const elapsedSecondsRef = React.useRef(0);
+  const mockProgressSecRef = React.useRef(0);
+  const mockGuestIndexRef = React.useRef(0);
+  const mockStudentIndexRef = React.useRef(0);
+  React.useEffect(() => {
+    elapsedSecondsRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+  React.useEffect(() => {
+    mockProgressSecRef.current = mockProgressSec;
+  }, [mockProgressSec]);
   React.useEffect(() => {
     replayFileRef.current = replayFile;
   }, [replayFile]);
+  React.useEffect(() => {
+    if (endCallDialogOpen) {
+      continueCallRef.current?.focus();
+    }
+  }, [endCallDialogOpen]);
+  React.useEffect(() => {
+    if (exitDialogOpen) {
+      stayInCallRef.current?.focus();
+    }
+  }, [exitDialogOpen]);
   const launchConfigRef = React.useRef<
     ConversationLaunchConfig | null | undefined
   >(undefined);
@@ -436,20 +522,64 @@ export function ConversationLiveView({
           },
           onPlaybackStart: () => {
             setPhase('guest-speaking');
+            setMockProgressSec(0);
+            const guestIndex = mockGuestIndexRef.current;
+            mockGuestIndexRef.current += 1;
+            const text =
+              MOCK_LOREM_GUEST_TURNS[
+                guestIndex % MOCK_LOREM_GUEST_TURNS.length
+              ]!;
+            const ts = formatDuration(elapsedSecondsRef.current);
+            setMockTurnsLog((prev) => [
+              ...prev.map((item) =>
+                item.final ? item : { ...item, final: true },
+              ),
+              {
+                id: `mock-guest-${guestIndex}`,
+                speaker: 'guest',
+                text,
+                final: false,
+                timestamp: ts,
+                secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
+              },
+            ]);
           },
           onPlaybackStop: (_gen, reason) => {
             if (reason === 'interrupt') {
+              const interruptedProgress = mockProgressSecRef.current;
+              setMockTurnsLog((prev) =>
+                prev.map((item, idx) => {
+                  if (item.final || idx !== prev.length - 1) return item;
+                  const spokenOnly = sliceTextAtProgress(
+                    item.text,
+                    interruptedProgress,
+                    item.secondsPerChar,
+                  );
+                  return {
+                    ...item,
+                    text: spokenOnly || item.text.split(/\s+/)[0] || '',
+                    final: true,
+                  };
+                }),
+              );
               setInterruptions((prev) => prev + 1);
               setPhase('interrupted');
             } else if (reason === 'finished') {
               setCaptionLines([]);
+              setMockTurnsLog([]);
               setPhase('assessment-pending');
             } else if (reason === 'cancelled') {
               setCaptionLines([]);
+              setMockTurnsLog([]);
               setPhase('cancelled');
             }
           },
           onPlaybackIdle: () => {
+            setMockTurnsLog((prev) =>
+              prev.map((item) =>
+                item.final ? item : { ...item, final: true },
+              ),
+            );
             setPhase((prev) =>
               prev === 'guest-speaking' ? 'listening' : prev,
             );
@@ -596,6 +726,64 @@ export function ConversationLiveView({
     }, 1000);
     return () => clearInterval(timer);
   }, [isSessionTimingActive]);
+
+  const shouldTickMockTranscript =
+    captionsEnabled &&
+    !isReplay &&
+    captionLines.length === 0 &&
+    (phase === 'guest-speaking' ||
+      (phase === 'listening' && mockTurnsLog.length === 0));
+
+  React.useEffect(() => {
+    if (!shouldTickMockTranscript) return;
+    const timer = setInterval(() => {
+      setMockProgressSec((prev) => Number((prev + 0.07).toFixed(3)));
+    }, 70);
+    return () => clearInterval(timer);
+  }, [shouldTickMockTranscript]);
+
+  const activeTranscriptItems = React.useMemo<
+    readonly ConversationTranscriptItem[]
+  >(() => {
+    if (captionLines.length > 0) return captionLines;
+    if (isReplay) return [];
+
+    if (mockTurnsLog.length > 0) {
+      return mockTurnsLog.map((item, idx) =>
+        idx === mockTurnsLog.length - 1 && !item.final
+          ? { ...item, progressSeconds: mockProgressSec }
+          : item,
+      );
+    }
+
+    const useGuestInitial =
+      initiator === 'ai' ||
+      phase === 'guest-speaking' ||
+      phase === 'interrupted' ||
+      phase === 'connecting';
+
+    return [
+      {
+        id: 'mock-initial',
+        speaker: useGuestInitial ? 'guest' : 'student',
+        text: useGuestInitial
+          ? MOCK_LOREM_GUEST_TURNS[0]
+          : MOCK_LOREM_STUDENT_TURNS[0],
+        final: false,
+        timestamp: formatDuration(elapsedSeconds),
+        progressSeconds: mockProgressSec,
+        secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
+      },
+    ];
+  }, [
+    captionLines,
+    elapsedSeconds,
+    initiator,
+    isReplay,
+    mockProgressSec,
+    mockTurnsLog,
+    phase,
+  ]);
 
   const isActive =
     phase === 'connecting' ||
@@ -758,6 +946,10 @@ export function ConversationLiveView({
     setActionError(null);
     setMicWarning(null);
     setCaptionLines([]);
+    setMockTurnsLog([]);
+    setMockProgressSec(0);
+    mockGuestIndexRef.current = 0;
+    mockStudentIndexRef.current = 0;
     setElapsedSeconds(0);
 
     if (isReplay) {
@@ -784,6 +976,22 @@ export function ConversationLiveView({
     const client = clientRef.current;
     if (!client || !client.isOpen) return;
     client.sendSimulatedSpeechTurn(2);
+    const studentIdx = mockStudentIndexRef.current;
+    mockStudentIndexRef.current += 1;
+    const studentText =
+      MOCK_LOREM_STUDENT_TURNS[studentIdx % MOCK_LOREM_STUDENT_TURNS.length]!;
+    const ts = formatDuration(elapsedSecondsRef.current);
+    setMockTurnsLog((prev) => [
+      ...prev.map((item) => (item.final ? item : { ...item, final: true })),
+      {
+        id: `mock-student-${studentIdx}`,
+        speaker: 'student',
+        text: studentText,
+        final: true,
+        timestamp: ts,
+        secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
+      },
+    ]);
     setTurns((prev) => prev + 1);
     setPhase('guest-speaking');
   };
@@ -983,7 +1191,7 @@ export function ConversationLiveView({
   const orbColors = ORB_PALETTE_BY_APPEARANCE[appearance];
   const orbVolumeMode: 'auto' | 'manual' =
     phase === 'guest-speaking' ||
-    (phase === 'listening' && micActive && !micMuted) ||
+    phase === 'listening' ||
     phase === 'interrupted'
       ? 'manual'
       : 'auto';
@@ -1027,17 +1235,20 @@ export function ConversationLiveView({
 
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive"
                 size="sm"
+                aria-label={copy.conversation.live.exitLabel}
                 onClick={handleExitRequest}
-                className="shrink-0 gap-1.5 px-3"
+                className="w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3"
               >
                 <LogOut className="size-4" aria-hidden="true" />
-                <span>{copy.conversation.live.exitLabel}</span>
+                <span className="hidden sm:inline">
+                  {copy.conversation.live.exitLabel}
+                </span>
               </Button>
             </div>
 
-            {/* Row 2: Elapsed time, Task/Objectives trigger, and Transcript toggle */}
+            {/* Row 2: Elapsed time, Transcript toggle, and Task/Objectives trigger */}
             <div className="flex items-center justify-between gap-2">
               <span
                 aria-label={copy.conversation.summary.durationLabel}
@@ -1055,33 +1266,38 @@ export function ConversationLiveView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={copy.conversation.live.objectivesButton(
-                    metCount,
-                    objectives.length,
+                  aria-pressed={captionsEnabled}
+                  aria-label={copy.conversation.live.captionsToggleLabel}
+                  onClick={() => setCaptionsEnabled((prev) => !prev)}
+                  className={cn(
+                    'w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
+                    captionsEnabled && CONVERSATION_SOFT_BUTTON_CLASS,
                   )}
-                  onClick={() => setObjectivesOpen(true)}
-                  className="shrink-0 gap-1.5 border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] px-3 text-[var(--activity-conversation-ink)] hover:bg-[var(--activity-conversation-soft)]/80"
                 >
-                  <ListChecks className="size-4" aria-hidden="true" />
-                  <span className="tabular-nums">
-                    {copy.conversation.live.objectivesButton(
-                      metCount,
-                      objectives.length,
-                    )}
+                  <Captions className="size-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {copy.conversation.live.transcriptLabel}
                   </span>
                 </Button>
 
                 <Button
                   type="button"
-                  variant={captionsEnabled ? 'secondary' : 'outline'}
+                  variant="outline"
                   size="sm"
-                  aria-pressed={captionsEnabled}
-                  aria-label={copy.conversation.live.captionsToggleLabel}
-                  onClick={() => setCaptionsEnabled((prev) => !prev)}
-                  className="shrink-0 gap-1.5 px-3"
+                  aria-label={copy.conversation.live.objectivesButton(
+                    metCount,
+                    objectives.length,
+                  )}
+                  onClick={() => setObjectivesOpen(true)}
+                  className="w-11 shrink-0 gap-1.5 border-[color-mix(in_srgb,var(--info)_30%,transparent)] bg-info-subtle px-0 text-info-subtle-foreground hover:bg-[color-mix(in_srgb,var(--info)_24%,transparent)] sm:w-auto sm:px-3"
                 >
-                  <Captions className="size-4" aria-hidden="true" />
-                  <span>{copy.conversation.live.transcriptLabel}</span>
+                  <ListChecks className="size-4" aria-hidden="true" />
+                  <span className="hidden tabular-nums sm:inline">
+                    {copy.conversation.live.objectivesButton(
+                      metCount,
+                      objectives.length,
+                    )}
+                  </span>
                 </Button>
               </div>
             </div>
@@ -1116,16 +1332,28 @@ export function ConversationLiveView({
                   inverted={appearance === 'dark'}
                   volumeMode={orbVolumeMode}
                   getInputVolume={() => {
-                    if (phase === 'interrupted' || micMuted) return 0;
-                    const liveIn = clientRef.current?.getInputVolume() ?? 0;
-                    return phase === 'listening' && micActive
-                      ? Math.max(0.08, liveIn)
-                      : 0;
+                    if (phase !== 'listening' && phase !== 'interrupted') {
+                      return undefined;
+                    }
+                    if (micMuted) return 0;
+                    if (!micActive || !clientRef.current) return undefined;
+                    return shapeOrbVoiceVolume(
+                      clientRef.current.getInputVolume(),
+                      0.12,
+                    );
                   }}
                   getOutputVolume={() => {
-                    if (phase !== 'guest-speaking') return 0;
-                    const liveOut = clientRef.current?.getOutputVolume() ?? 0;
-                    return Math.max(0.24, liveOut);
+                    if (phase !== 'guest-speaking') return undefined;
+                    if (
+                      isReplay ||
+                      !clientRef.current?.hasActivePlaybackAudio()
+                    ) {
+                      return undefined;
+                    }
+                    return shapeOrbVoiceVolume(
+                      clientRef.current.getOutputVolume(),
+                      0.24,
+                    );
                   }}
                   className="size-full"
                 />
@@ -1218,14 +1446,13 @@ export function ConversationLiveView({
 
               {captionsEnabled && phase !== 'ready' ? (
                 <ConversationTranscript
-                  items={captionLines}
+                  items={activeTranscriptItems}
                   speakerLabels={{
                     student: copy.conversation.live.speakerYou,
                     guest: copy.conversation.live.speakerGuest,
                   }}
-                  ephemeralNote={copy.conversation.live.captionsEphemeralNote}
                   emptyLabel={copy.conversation.live.captionsWaiting}
-                  className="mt-3"
+                  className="mt-4"
                 />
               ) : null}
             </div>
@@ -1262,9 +1489,10 @@ export function ConversationLiveView({
                   {phase === 'guest-speaking' ? (
                     <Button
                       type="button"
+                      variant="outline"
                       size="lg"
-                      tone="conversation"
                       onClick={handleBargeIn}
+                      className={CONVERSATION_SOFT_BUTTON_CLASS}
                     >
                       <PauseCircle className="size-4" aria-hidden="true" />
                       <span className="sm:hidden">
@@ -1468,22 +1696,24 @@ export function ConversationLiveView({
                           >
                             {isMet ? <Check className="size-2.5" /> : index + 1}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            {objective.text}
-                          </span>
-                          {prog ? (
-                            <Badge
-                              variant={isMet ? 'conversation' : 'outline'}
-                              size="sm"
-                              className="shrink-0"
-                            >
-                              {
-                                copy.conversation.objectiveProgressLabels[
-                                  prog.status
-                                ]
-                              }
-                            </Badge>
-                          ) : null}
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                            <span className="min-w-0 flex-1">
+                              {objective.text}
+                            </span>
+                            {prog ? (
+                              <Badge
+                                variant={isMet ? 'conversation' : 'outline'}
+                                size="sm"
+                                className="w-fit shrink-0"
+                              >
+                                {
+                                  copy.conversation.objectiveProgressLabels[
+                                    prog.status
+                                  ]
+                                }
+                              </Badge>
+                            ) : null}
+                          </div>
                         </li>
                       );
                     })}
@@ -1542,6 +1772,7 @@ export function ConversationLiveView({
         title={copy.conversation.live.objectivesSheetTitle}
         description={copy.conversation.live.objectivesSheetDescription}
         closeLabel={uiCopy.actions.close}
+        className="w-[min(23rem,90vw)]"
       >
         <dl className="space-y-5 text-sm">
           {isSynthetic ? (
@@ -1577,10 +1808,13 @@ export function ConversationLiveView({
 
           {objectives.length > 0 ? (
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {copy.unitDetail.objectivesTitle}
+              <dt className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>{copy.unitDetail.objectivesTitle}</span>
+                <span className="tabular-nums text-foreground/80">
+                  {metCount}/{objectives.length}
+                </span>
               </dt>
-              <dd className="mt-2">
+              <dd className="mt-2.5">
                 <ol className="space-y-2.5 text-foreground">
                   {objectives.map((objective, index) => {
                     const prog = objectiveProgress.find(
@@ -1590,7 +1824,12 @@ export function ConversationLiveView({
                     return (
                       <li
                         key={objective.key}
-                        className="flex items-start gap-2.5 text-pretty leading-relaxed"
+                        className={cn(
+                          'flex items-start gap-2.5 rounded-[var(--radius-control-soft)] border p-3 text-pretty leading-relaxed transition-colors',
+                          isMet
+                            ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)]/50'
+                            : 'border-border/80 bg-muted/35',
+                        )}
                       >
                         <span
                           aria-hidden="true"
@@ -1598,29 +1837,43 @@ export function ConversationLiveView({
                             'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums',
                             isMet
                               ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]'
-                              : 'border-border bg-muted/70 text-muted-foreground',
+                              : 'border-border bg-card text-muted-foreground',
                           )}
                         >
                           {isMet ? <Check className="size-3" /> : index + 1}
                         </span>
-                        <span className="min-w-0 flex-1">{objective.text}</span>
-                        {prog ? (
-                          <Badge
-                            variant={isMet ? 'conversation' : 'outline'}
-                            className="shrink-0"
-                          >
-                            {
-                              copy.conversation.objectiveProgressLabels[
-                                prog.status
-                              ]
-                            }
-                          </Badge>
-                        ) : (
-                          <Clock
-                            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <p className="text-sm leading-relaxed text-foreground">
+                            {objective.text}
+                          </p>
+                          <div>
+                            {prog ? (
+                              <Badge
+                                variant={isMet ? 'conversation' : 'outline'}
+                                size="sm"
+                              >
+                                {
+                                  copy.conversation.objectiveProgressLabels[
+                                    prog.status
+                                  ]
+                                }
+                              </Badge>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <Clock
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {
+                                    copy.conversation.objectiveProgressLabels
+                                      .pending
+                                  }
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </li>
                     );
                   })}
@@ -1637,49 +1890,99 @@ export function ConversationLiveView({
         title={copy.conversation.live.endCallDialogTitle}
         description={copy.conversation.live.endCallDialogDescription}
         closeLabel={uiCopy.actions.close}
+        maxWidthClassName="max-w-md"
         footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEndCallDialogOpen(false)}
-            >
-              {copy.conversation.live.endCallContinueAction}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground"
-              onClick={() => void handleCancelConfirm()}
-            >
-              {copy.conversation.live.endCallCancelAction}
-            </Button>
-            <Button
-              type="button"
-              tone="conversation"
-              onClick={() => void handleFinish()}
-            >
-              {copy.conversation.live.endCallFinishAction}
-            </Button>
-          </>
+          <Button
+            ref={continueCallRef}
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => setEndCallDialogOpen(false)}
+          >
+            {copy.conversation.live.endCallContinueAction}
+          </Button>
         }
-      />
+      >
+        <div className="space-y-3">
+          <ConversationDialogSessionSummary
+            elapsedSeconds={elapsedSeconds}
+            turns={turns}
+            turnsLabel={copy.conversation.turnsLabel}
+            objectivesLabel={copy.conversation.live.objectivesSheetTitle}
+            metCount={metCount}
+            objectivesTotal={objectives.length}
+          />
 
-      <ConfirmDialog
+          <div className="flex flex-col gap-2.5">
+            <Button
+              type="button"
+              size="lg"
+              onClick={() => void handleFinish()}
+              className="w-full bg-success text-success-foreground shadow-[var(--shadow-surface)] hover:bg-success/90 active:bg-success/85"
+            >
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              <span>{copy.conversation.live.endCallFinishAction}</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="lg"
+              onClick={() => void handleCancelConfirm()}
+              className="w-full"
+            >
+              <PhoneOff className="size-4" aria-hidden="true" />
+              <span>{copy.conversation.live.endCallCancelAction}</span>
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
         open={exitDialogOpen}
         onOpenChange={setExitDialogOpen}
         title={copy.practice.cancelConfirmTitle}
         description={
           isReplay
             ? copy.conversation.replay.cancelDescription
-            : copy.practice.cancelConfirmDescription
+            : copy.conversation.live.exitDialogDescription
         }
-        confirmLabel={copy.practice.cancelConfirmAction}
-        cancelLabel={copy.practice.stayAction}
-        variant="destructive"
-        locale={locale}
-        onConfirm={handleConfirmExit}
-      />
+        closeLabel={uiCopy.actions.close}
+        maxWidthClassName="max-w-md"
+        footer={
+          <Button
+            ref={stayInCallRef}
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => setExitDialogOpen(false)}
+          >
+            {copy.practice.stayAction}
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          <ConversationDialogSessionSummary
+            elapsedSeconds={elapsedSeconds}
+            turns={turns}
+            turnsLabel={copy.conversation.turnsLabel}
+            objectivesLabel={copy.conversation.live.objectivesSheetTitle}
+            metCount={metCount}
+            objectivesTotal={objectives.length}
+          />
+
+          <Button
+            type="button"
+            variant="destructive"
+            size="lg"
+            onClick={handleConfirmExit}
+            className="w-full"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            <span>{copy.practice.cancelConfirmAction}</span>
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

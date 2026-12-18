@@ -22,6 +22,7 @@ import {
   ACTIVITY_ICON,
   ACTIVITY_TINT_CLASS,
 } from '@/components/patterns/activity-badge';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/state-feedback';
@@ -202,7 +203,8 @@ function RecentAttemptCard({
                     {copy.student.scoreLabel}
                   </span>
                   <span className="text-xl font-bold leading-tight tabular-nums text-foreground">
-                    {summary.finalScore}
+                    {formatResultScore(summary.finalScore) ??
+                      summary.finalScore}
                   </span>
                 </div>
               ) : (

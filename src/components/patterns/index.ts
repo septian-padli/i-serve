@@ -79,6 +79,7 @@ export {
 } from './practice-frame';
 export {
   ConversationTranscript,
+  sliceTextAtProgress,
   type ConversationTranscriptProps,
   type ConversationTranscriptItem,
 } from './conversation-transcript';
