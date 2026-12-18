@@ -40,6 +40,15 @@ const buttonVariants = cva(
         pill: 'rounded-full',
         soft: 'rounded-[var(--radius-control-soft)]',
       },
+      tone: {
+        none: '',
+        conversation:
+          'bg-[color:var(--activity-conversation-ink)] text-[color:var(--activity-conversation-soft)] shadow-[var(--shadow-surface)] hover:bg-[color:color-mix(in_srgb,var(--activity-conversation-ink)_88%,var(--activity-conversation-soft))] active:bg-[color:color-mix(in_srgb,var(--activity-conversation-ink)_82%,var(--activity-conversation-soft))]',
+        'ai-activity':
+          'bg-[color:var(--activity-ai-ink)] text-[color:var(--activity-ai-soft)] shadow-[var(--shadow-surface)] hover:bg-[color:color-mix(in_srgb,var(--activity-ai-ink)_88%,var(--activity-ai-soft))] active:bg-[color:color-mix(in_srgb,var(--activity-ai-ink)_82%,var(--activity-ai-soft))]',
+        'vocab-focus':
+          'bg-[color:var(--activity-vocab-ink)] text-[color:var(--activity-vocab-soft)] shadow-[var(--shadow-surface)] hover:bg-[color:color-mix(in_srgb,var(--activity-vocab-ink)_88%,var(--activity-vocab-soft))] active:bg-[color:color-mix(in_srgb,var(--activity-vocab-ink)_82%,var(--activity-vocab-soft))]',
+      },
     },
     compoundVariants: [
       {
@@ -51,6 +60,7 @@ const buttonVariants = cva(
       variant: 'default',
       size: 'default',
       shape: 'pill',
+      tone: 'none',
     },
   },
 );
@@ -71,6 +81,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       variant,
       size,
       shape,
+      tone,
       asChild = false,
       loading = false,
       loadingLabel,
@@ -85,7 +96,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       return (
         <Slot
           ref={ref}
-          className={cn(buttonVariants({ variant, size, shape, className }))}
+          className={cn(buttonVariants({ variant, size, shape, tone, className }))}
           aria-busy={loading || undefined}
           {...props}
         >
@@ -102,7 +113,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
-        className={cn(buttonVariants({ variant, size, shape, className }))}
+        className={cn(buttonVariants({ variant, size, shape, tone, className }))}
         {...props}
       >
         {loading ? (

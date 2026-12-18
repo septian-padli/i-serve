@@ -108,7 +108,7 @@ export function PageHeader({
           </div>
 
           {description ? (
-            <Text role="supporting" className="mt-2 max-w-2xl">
+            <Text role="supporting" className="mt-2">
               {description}
             </Text>
           ) : null}

@@ -282,6 +282,8 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(unitOk).toContain(
         getStudentUiCopy(locale).unitDetail.startActivity.activity,
       );
+      expect(unitOk).toContain('bg-[color:var(--activity-conversation-ink)]');
+      expect(unitOk).toContain('bg-[color:var(--activity-ai-ink)]');
 
       const unitMenu = renderWithStudentShell(
         <UnitDetailView
@@ -294,6 +296,7 @@ describe('student routes SSR rendering and boundaries', () => {
       );
       expect(unitMenu).not.toContain('Taking a Food Order');
       expect(unitMenu).not.toContain('Room Service Requests');
+      expect(unitMenu).toContain('bg-[color:var(--activity-vocab-ink)]');
 
       const unitMissing = renderWithStudentShell(
         <UnitDetailView
@@ -315,8 +318,31 @@ describe('student routes SSR rendering and boundaries', () => {
         />,
         locale,
       );
+      const convCopy = getStudentUiCopy(locale).conversation;
       expect(conv).toContain('<h1');
-      expect(conv).toContain(getStudentUiCopy(locale).conversation.startAction);
+      expect(conv).toContain(convCopy.startAction);
+      expect(conv).toContain(convCopy.stageTitle);
+      expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
+      expect(conv).toContain('bg-[var(--activity-ai)]');
+      expect(conv).toContain('bg-[var(--activity-vocab-soft)]/75');
+      expect(conv).toContain(convCopy.initiatorStudentShort);
+      expect(conv).toContain('bg-[color:var(--activity-conversation-ink)]');
+      expect(conv).not.toContain(convCopy.interruptionsLabel);
+      expect(conv).not.toContain(convCopy.replay.modeLabel);
+
+      const conversationWithReplay = renderWithStudentShell(
+        <ConversationPractice
+          unitSlug={reservationUnitFixture.slug}
+          scenarioSlug={reservationScenarioPublic.slug}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+          enableReplay
+        />,
+        locale,
+      );
+      expect(conversationWithReplay).toContain(convCopy.replay.modeLabel);
+      expect(conversationWithReplay).toContain(convCopy.replay.label);
+      expect(conversationWithReplay).not.toContain(convCopy.replay.fileLabel);
 
       const act = renderWithStudentShell(
         <ActivityPractice
@@ -727,7 +753,7 @@ describe('student routes SSR rendering and boundaries', () => {
     }
   });
 
-  test('LearningCatalog separates [SYNTHETIC] prefix into a badge, caps card objectives at two, and renders illustration', () => {
+  test('LearningCatalog separates [SYNTHETIC] prefix into a badge, caps card objectives at two, and omits header illustration', () => {
     const baseUnit = toUnitPublic(
       PROTOTYPE_FIXTURES.units.filter((u) => u.status === 'published')[0],
       PROTOTYPE_FIXTURES.scenarios,
@@ -766,12 +792,17 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(html).toContain('>Handling Complaint<');
       expect(html).toContain(copy.learning.syntheticBadgeLabel);
       expect(html).toContain(copy.learning.unitIndexLabel(1));
-      expect(html).toContain('/assets/images/book-mic-illustration.webp');
+      expect(html).not.toContain('/assets/images/book-mic-illustration.webp');
       expect(html).toContain('Listen attentively to the guest.');
       expect(html).toContain('Acknowledge concerns with empathy.');
       expect(html).not.toContain('Offer a realistic resolution.');
       expect(html).toContain(copy.learning.moreObjectivesCount(1));
       expect(html).toContain(copy.learning.searchPlaceholder);
+      expect(html).toContain('aria-haspopup="menu"');
+      expect(html).toContain(`aria-label="${copy.learning.activityFilterLabel}"`);
+      expect(html.indexOf(copy.learning.allActivitiesOption)).toBeLessThan(
+        html.indexOf(copy.learning.searchPlaceholder),
+      );
     }
   });
 

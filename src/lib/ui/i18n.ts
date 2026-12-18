@@ -163,6 +163,7 @@ export interface UiDictionary {
     practiceFrame: {
       simulationBadge: string;
       exitLabel: string;
+      exitCompactLabel: string;
       showContext: string;
       hideContext: string;
       exitConfirmTitle: string;
@@ -416,6 +417,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       practiceFrame: {
         simulationBadge: 'Simulation: no audio recorded',
         exitLabel: 'Exit practice',
+        exitCompactLabel: 'Exit',
         showContext: 'Show scenario context',
         hideContext: 'Hide scenario context',
         exitConfirmTitle: 'Leave current practice session?',
@@ -668,6 +670,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       practiceFrame: {
         simulationBadge: 'Simulasi: tanpa rekaman audio',
         exitLabel: 'Keluar latihan',
+        exitCompactLabel: 'Keluar',
         showContext: 'Lihat konteks skenario',
         hideContext: 'Sembunyikan konteks skenario',
         exitConfirmTitle: 'Keluar dari sesi latihan?',

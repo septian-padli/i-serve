@@ -112,6 +112,25 @@ export interface StudentUiCopy {
     latestAttemptLoading: string;
     latestAttemptUnavailable: string;
     latestAttemptIncomplete: string;
+    latestAttemptStatuses: {
+      scored: (score: string) => string;
+      assessed: string;
+      pending: string;
+      processing: string;
+      withheld: string;
+      assessmentFailed: string;
+      finishedNotApplicable: string;
+      inProgress: string;
+      interrupted: string;
+      cancelled: string;
+      failed: string;
+    };
+    latestAttemptHints: {
+      pending: string;
+      withheld: string;
+      assessmentFailed: string;
+    };
+    viewLatestResultAction: string;
     noAttemptsYet: string;
     historyLoadError: string;
     historyTruncatedNotice: string;
@@ -154,9 +173,18 @@ export interface StudentUiCopy {
     studentRoleFallback: string;
     initiatorLabel: string;
     initiatorStudent: string;
+    initiatorStudentShort: string;
     initiatorGuest: string;
+    initiatorGuestShort: string;
+    stageTitle: string;
+    stageReadyHint: string;
     policyNoteTitle: string;
     policyNoteBody: string;
+    objectiveProgressLabels: {
+      met: string;
+      pending: string;
+      unknown: string;
+    };
     turnsLabel: string;
     interruptionsLabel: string;
     startAction: string;
@@ -187,6 +215,17 @@ export interface StudentUiCopy {
     pendingResultTitle: string;
     pendingResultBody: string;
     cancelledResultBody: string;
+    replay: {
+      modeLabel: string;
+      label: string;
+      fileLabel: string;
+      missingFile: string;
+      playbackError: string;
+      listening: string;
+      finishedTitle: string;
+      complete: string;
+      cancelDescription: string;
+    };
   };
   activity: {
     title: string;
@@ -614,6 +653,25 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       latestAttemptLoading: 'Loading latest attempt...',
       latestAttemptUnavailable: 'Latest attempt unavailable',
       latestAttemptIncomplete: 'Attempt history limited',
+      latestAttemptStatuses: {
+        scored: (score) => `Scored · ${score}`,
+        assessed: 'Assessed',
+        pending: 'Pending score',
+        processing: 'Scoring...',
+        withheld: 'Not evaluated',
+        assessmentFailed: 'Evaluation failed',
+        finishedNotApplicable: 'Completed (ungraded)',
+        inProgress: 'In progress',
+        interrupted: 'Interrupted',
+        cancelled: 'Cancelled',
+        failed: 'Failed',
+      },
+      latestAttemptHints: {
+        pending: 'Practice finished; score is being prepared.',
+        withheld: 'Not enough response evidence to calculate a score.',
+        assessmentFailed: 'Could not complete evaluation for this attempt.',
+      },
+      viewLatestResultAction: 'View result',
       noAttemptsYet: 'No attempts yet',
       historyLoadError: 'Your attempt history could not be loaded.',
       historyTruncatedNotice:
@@ -674,10 +732,19 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       studentRoleFallback: 'Hospitality staff (per scenario context)',
       initiatorLabel: 'Turn starter',
       initiatorStudent: 'Student initiates or responds first',
+      initiatorStudentShort: 'I speak first',
       initiatorGuest: 'Virtual Guest initiates turn',
+      initiatorGuestShort: 'Guest speaks first',
+      stageTitle: 'Conversation stage',
+      stageReadyHint: 'Choose who opens the dialogue, then start when ready.',
       policyNoteTitle: 'Session guidelines',
       policyNoteBody:
         'Answer the guest naturally and stay within the scenario details.',
+      objectiveProgressLabels: {
+        met: 'Met',
+        pending: 'In progress',
+        unknown: 'Unverified',
+      },
       turnsLabel: 'Turns',
       interruptionsLabel: 'Barge-in events',
       startAction: 'Start conversation',
@@ -716,6 +783,18 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
       cancelledResultBody:
         'This attempt was cancelled before completion. It appears in your history with Not scored status.',
+      replay: {
+        modeLabel: 'Conversation mode',
+        label: 'AI Replay',
+        fileLabel: 'AI guest clip (WAV)',
+        missingFile: 'Choose a WAV clip to start AI Replay.',
+        playbackError:
+          'This clip could not be played. Choose a valid WAV file.',
+        listening: 'Use Student turn to play the guest clip.',
+        finishedTitle: 'Replay finished',
+        complete: 'Replay runs locally without assessment or history.',
+        cancelDescription: 'Stop this replay and end the preview?',
+      },
     },
     activity: {
       title: 'Catch the Point',
@@ -1214,6 +1293,25 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       latestAttemptLoading: 'Memuat percobaan terbaru...',
       latestAttemptUnavailable: 'Percobaan terbaru tidak tersedia',
       latestAttemptIncomplete: 'Riwayat percobaan dibatasi',
+      latestAttemptStatuses: {
+        scored: (score) => `Ternilai · ${score}`,
+        assessed: 'Ternilai',
+        pending: 'Menunggu nilai',
+        processing: 'Sedang dinilai',
+        withheld: 'Tidak dapat dinilai',
+        assessmentFailed: 'Penilaian gagal',
+        finishedNotApplicable: 'Selesai (tanpa nilai)',
+        inProgress: 'Sedang berlangsung',
+        interrupted: 'Terputus',
+        cancelled: 'Dibatalkan',
+        failed: 'Gagal',
+      },
+      latestAttemptHints: {
+        pending: 'Latihan selesai, nilai sedang disiapkan.',
+        withheld: 'Bukti respons belum cukup untuk memberi skor.',
+        assessmentFailed: 'Penilaian gagal diselesaikan untuk percobaan ini.',
+      },
+      viewLatestResultAction: 'Lihat hasil',
       noAttemptsYet: 'Belum ada percobaan',
       historyLoadError: 'Riwayat percobaan Anda tidak dapat dimuat.',
       historyTruncatedNotice:
@@ -1274,10 +1372,20 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       studentRoleFallback: 'Staf perhotelan (sesuai konteks skenario)',
       initiatorLabel: 'Pemulai giliran',
       initiatorStudent: 'Mahasiswa memulai atau merespons lebih dulu',
+      initiatorStudentShort: 'Saya mulai dulu',
       initiatorGuest: 'Virtual Guest memulai percakapan',
+      initiatorGuestShort: 'Tamu AI mulai dulu',
+      stageTitle: 'Panggung percakapan',
+      stageReadyHint:
+        'Pilih siapa yang membuka dialog, lalu mulai saat Anda siap.',
       policyNoteTitle: 'Panduan sesi',
       policyNoteBody:
         'Jawab tamu secara alami dan tetap mengacu pada detail skenario.',
+      objectiveProgressLabels: {
+        met: 'Tercapai',
+        pending: 'Sedang berjalan',
+        unknown: 'Belum pasti',
+      },
       turnsLabel: 'Giliran',
       interruptionsLabel: 'Interupsi (barge-in)',
       startAction: 'Mulai percakapan',
@@ -1316,6 +1424,18 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Penilaian berjalan setelah sesi berakhir. Skor akan tampil di riwayat Anda setelah evaluasi selesai.',
       cancelledResultBody:
         'Percobaan ini dibatalkan sebelum selesai dan tercatat di riwayat dengan status Tidak dinilai.',
+      replay: {
+        modeLabel: 'Mode percakapan',
+        label: 'Replay AI',
+        fileLabel: 'Klip suara tamu AI (WAV)',
+        missingFile: 'Pilih klip WAV untuk memulai Replay AI.',
+        playbackError:
+          'Klip ini tidak bisa diputar. Pilih file WAV yang valid.',
+        listening: 'Gunakan Giliran mahasiswa untuk memutar klip suara tamu.',
+        finishedTitle: 'Replay selesai',
+        complete: 'Replay berjalan secara lokal tanpa penilaian atau riwayat.',
+        cancelDescription: 'Hentikan pemutaran dan akhiri pratinjau ini?',
+      },
     },
     activity: {
       title: 'Catch the Point',

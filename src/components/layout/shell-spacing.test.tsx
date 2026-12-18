@@ -47,7 +47,16 @@ describe('shell and page header top spacing', () => {
       '/admin/learning',
     );
     const practiceHtml = renderToStaticMarkup(
-      <PracticeFrame title="Practice" locale="en" onExit={() => {}}>
+      <PracticeFrame
+        title="Practice"
+        activityType="conversation"
+        locale="en"
+        onExit={() => {}}
+        layout="split"
+        headerSlot={<h1>Scenario Heading</h1>}
+        contextPanel={<div>Context</div>}
+        controls={<button type="button">Action</button>}
+      >
         <div>Content</div>
       </PracticeFrame>,
     );
@@ -59,6 +68,10 @@ describe('shell and page header top spacing', () => {
     expect(studentMainClass).toContain('pt-[var(--gutter-block-start)]');
     expect(lecturerMainClass).toContain('pt-[var(--gutter-block-start)]');
     expect(practiceMainClass).toContain('pt-[var(--gutter-block-start)]');
+    expect(practiceHtml.indexOf('<h1>Scenario Heading</h1>')).toBeLessThan(
+      practiceHtml.indexOf('<div>Context</div>'),
+    );
+    expect(practiceHtml).not.toContain('mt-auto rounded-[var(--radius-card)]');
     expect(studentMainClass).toContain('pb-28');
     expect(studentMainClass).not.toContain('sr-only');
   });
@@ -87,6 +100,7 @@ describe('shell and page header top spacing', () => {
     const withBackLinkHtml = renderToStaticMarkup(
       <PageHeader
         title="Unit Detail"
+        description="Explore all published hospitality scenarios and speaking activities."
         backLink={{ label: 'Back to Learning', href: '/app/learning' }}
         breadcrumbs={[
           { label: 'Home', href: '/app' },
@@ -98,5 +112,35 @@ describe('shell and page header top spacing', () => {
     expect(withBackLinkHtml).toContain('min-h-11');
     expect(withBackLinkHtml).toContain('class="-mt-3 sm:-mt-2"');
     expect(withBackLinkHtml).not.toContain('mb-2"');
+    expect(withBackLinkHtml).not.toContain('max-w-2xl');
+  });
+
+  test('PracticeFrame keeps mobile header single-row compact and discloses simulation once in main', () => {
+    const html = renderToStaticMarkup(
+      <PracticeFrame
+        title="Meet the Guest"
+        subtitle="Menu Talk and Order Taking"
+        progressLabel="2 / 5"
+        activityType="conversation"
+        locale="id"
+        onExit={() => {}}
+      >
+        <div>Body</div>
+      </PracticeFrame>,
+    );
+
+    const headerEnd = html.indexOf('</header>');
+    const headerHtml = html.slice(0, headerEnd);
+    const mainHtml = html.slice(headerEnd);
+
+    expect(headerHtml).toContain('min-h-14');
+    expect(headerHtml).not.toContain('flex-wrap');
+    expect(headerHtml).toContain('hidden sm:inline-flex');
+    expect(headerHtml).toContain('aria-label="Keluar latihan"');
+    expect(headerHtml).toContain('>Keluar<');
+    expect(headerHtml).not.toContain('Simulasi: tanpa rekaman audio');
+
+    expect(mainHtml.match(/Simulasi: tanpa rekaman audio/g)?.length).toBe(1);
+    expect(mainHtml).toContain('Menu Talk and Order Taking');
   });
 });

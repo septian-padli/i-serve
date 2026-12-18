@@ -1,12 +1,21 @@
 'use client';
 
 import { cn } from '@/lib/ui/cn';
-import { cardVariants } from '@/components/ui/card';
 import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Mic, MicOff, PauseCircle, PhoneOff, Play, Radio } from 'lucide-react';
+import {
+  Check,
+  MessageSquare,
+  Mic,
+  MicOff,
+  PauseCircle,
+  PhoneOff,
+  Play,
+  Radio,
+  Volume2,
+} from 'lucide-react';
 import type {
   ScenarioPublic,
   SessionStatus,
@@ -14,6 +23,7 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
   m02Client,
@@ -36,6 +46,8 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { SegmentedSwitch } from '@/components/ui/segmented-switch';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { getStudentUiCopy } from './student-copy';
 
@@ -51,16 +63,28 @@ type ConversationPhase =
   | 'cancelled'
   | 'error';
 
+const STAGE_WAVE_BARS = [
+  { heightClass: 'h-3', delayMs: '0ms' },
+  { heightClass: 'h-5', delayMs: '120ms' },
+  { heightClass: 'h-7', delayMs: '240ms' },
+  { heightClass: 'h-4', delayMs: '80ms' },
+  { heightClass: 'h-6', delayMs: '200ms' },
+  { heightClass: 'h-5', delayMs: '140ms' },
+  { heightClass: 'h-3', delayMs: '60ms' },
+] as const;
+
 export function ConversationPractice({
   unitSlug,
   scenarioSlug,
   initialUnit,
   initialScenario,
+  enableReplay = false,
 }: {
   unitSlug: string;
   scenarioSlug: string;
   initialUnit?: UnitPublic | null;
   initialScenario?: ScenarioPublic | null;
+  enableReplay?: boolean;
 }) {
   const router = useRouter();
   const { locale } = useProtectedSession();
@@ -97,12 +121,24 @@ export function ConversationPractice({
   const [micActive, setMicActive] = React.useState(false);
   const [micMuted, setMicMuted] = React.useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
+  const [mode, setMode] = React.useState<'mock' | 'replay'>('mock');
+  const [replayFile, setReplayFile] = React.useState<File | null>(null);
+  const isReplay = enableReplay && mode === 'replay';
 
   const clientRef = React.useRef<ConversationRealtimeClient | null>(null);
   const etagRef = React.useRef<string | null>(null);
   const sessionSlugRef = React.useRef<string | null>(null);
   const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRunRef = React.useRef(0);
+  const replayRef = React.useRef<HTMLAudioElement | null>(null);
+
+  const stopReplay = React.useCallback(() => {
+    const audio = replayRef.current;
+    if (!audio) return;
+    replayRef.current = null;
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+  }, []);
 
   const clearPollTimer = React.useCallback(() => {
     pollRunRef.current += 1;
@@ -153,10 +189,11 @@ export function ConversationPractice({
   React.useEffect(() => {
     return () => {
       clearPollTimer();
+      stopReplay();
       clientRef.current?.close();
       clientRef.current = null;
     };
-  }, [clearPollTimer]);
+  }, [clearPollTimer, stopReplay]);
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
@@ -291,7 +328,9 @@ export function ConversationPractice({
         return {
           status: 'listening',
           label: copy.conversation.statusLabels.listening,
-          detail: copy.conversation.statusDetails.listening,
+          detail: isReplay
+            ? copy.conversation.replay.listening
+            : copy.conversation.statusDetails.listening,
         };
       case 'guest-speaking':
         return {
@@ -322,7 +361,9 @@ export function ConversationPractice({
         return {
           status: 'error',
           label: copy.conversation.statusLabels.cancelled,
-          detail: copy.conversation.statusDetails.cancelled,
+          detail: isReplay
+            ? copy.conversation.replay.complete
+            : copy.conversation.statusDetails.cancelled,
         };
       case 'error':
         return {
@@ -333,10 +374,52 @@ export function ConversationPractice({
     }
   })();
 
+  const playReplay = async (countStudentTurn: boolean) => {
+    if (!replayFile) return;
+
+    stopReplay();
+    const audio = new Audio(URL.createObjectURL(replayFile));
+    replayRef.current = audio;
+
+    const failPlayback = () => {
+      if (replayRef.current !== audio) return;
+      stopReplay();
+      setActionError(copy.conversation.replay.playbackError);
+      setPhase('error');
+    };
+
+    audio.onerror = failPlayback;
+    audio.onended = () => {
+      if (replayRef.current !== audio) return;
+      stopReplay();
+      setPhase('listening');
+    };
+
+    try {
+      await audio.play();
+      if (replayRef.current !== audio) return;
+      if (countStudentTurn) setTurns((prev) => prev + 1);
+      setPhase('guest-speaking');
+    } catch {
+      failPlayback();
+    }
+  };
+
   const handleStart = async () => {
     clearPollTimer();
     setActionError(null);
     setMicWarning(null);
+    if (isReplay) {
+      if (!replayFile) {
+        setActionError(copy.conversation.replay.missingFile);
+        return;
+      }
+
+      setPhase('listening');
+      if (initiator === 'ai') await playReplay(false);
+      return;
+    }
+
     setPhase('connecting');
 
     try {
@@ -449,6 +532,11 @@ export function ConversationPractice({
 
   const handleSimulatedSpeechTurn = () => {
     setActionError(null);
+    if (isReplay) {
+      void playReplay(true);
+      return;
+    }
+
     const client = clientRef.current;
     if (!client || !client.isOpen) return;
     client.sendSimulatedSpeechTurn(2);
@@ -466,6 +554,13 @@ export function ConversationPractice({
 
   const handleBargeIn = () => {
     setActionError(null);
+    if (isReplay) {
+      stopReplay();
+      setInterruptions((prev) => prev + 1);
+      setPhase('interrupted');
+      return;
+    }
+
     const client = clientRef.current;
     if (!client) return;
     client.interrupt();
@@ -475,6 +570,12 @@ export function ConversationPractice({
   const handleFinish = async () => {
     clearPollTimer();
     setActionError(null);
+    if (isReplay) {
+      stopReplay();
+      setPhase('completed');
+      return;
+    }
+
     const slug = sessionSlugRef.current;
     if (!slug) return;
 
@@ -512,6 +613,12 @@ export function ConversationPractice({
     clearPollTimer();
     setActionError(null);
     setCancelDialogOpen(false);
+    if (isReplay) {
+      stopReplay();
+      setPhase('cancelled');
+      return;
+    }
+
     const slug = sessionSlugRef.current;
     const client = clientRef.current;
     if (client && client.isOpen) {
@@ -535,6 +642,7 @@ export function ConversationPractice({
 
   const handleExit = () => {
     clearPollTimer();
+    stopReplay();
     if (isActive && clientRef.current?.isOpen) {
       clientRef.current.cancel();
     }
@@ -545,6 +653,7 @@ export function ConversationPractice({
 
   const handleResetToReady = () => {
     clearPollTimer();
+    stopReplay();
     clientRef.current?.close();
     clientRef.current = null;
     etagRef.current = null;
@@ -570,6 +679,21 @@ export function ConversationPractice({
     publicScenario.objectives.length > 0
       ? publicScenario.objectives
       : publicUnit.objectives;
+  const { isSynthetic, cleanTitle: cleanUnitTitle } = splitSyntheticTitle(
+    publicUnit.title,
+  );
+  const isWaveformActive =
+    phase === 'connecting' ||
+    phase === 'listening' ||
+    phase === 'guest-speaking';
+  const StageIcon =
+    phase === 'guest-speaking'
+      ? Volume2
+      : phase === 'listening'
+        ? Mic
+        : phase === 'interrupted'
+          ? PauseCircle
+          : MessageSquare;
 
   const contextPanel = (
     <SectionCard title={copy.conversation.contextTitle}>
@@ -589,9 +713,11 @@ export function ConversationPractice({
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {copy.conversation.studentRoleLabel}
           </dt>
-          <dd className="mt-1.5 text-foreground">
-            {publicScenario.context.studentRole ??
-              copy.conversation.studentRoleFallback}
+          <dd className="mt-2">
+            <span className="inline-flex items-center rounded-full border border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] px-3 py-1 text-xs font-semibold text-[var(--activity-conversation-ink)]">
+              {publicScenario.context.studentRole ??
+                copy.conversation.studentRoleFallback}
+            </span>
           </dd>
         </div>
 
@@ -600,32 +726,46 @@ export function ConversationPractice({
             <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {copy.unitDetail.objectivesTitle}
             </dt>
-            <dd className="mt-1.5">
-              <ul className="space-y-2 text-foreground">
-                {objectives.map((objective) => {
+            <dd className="mt-2">
+              <ol className="space-y-2.5 text-foreground">
+                {objectives.map((objective, index) => {
                   const prog = objectiveProgress.find(
                     (item) => item.key === objective.key,
                   );
+                  const isMet = prog?.status === 'met';
                   return (
                     <li
                       key={objective.key}
-                      className="flex items-start justify-between gap-2 text-pretty leading-relaxed"
+                      className="flex items-start gap-2.5 text-pretty leading-relaxed"
                     >
-                      <span>{objective.text}</span>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums',
+                          isMet
+                            ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]'
+                            : 'border-border bg-muted/70 text-muted-foreground',
+                        )}
+                      >
+                        {isMet ? <Check className="size-3" /> : index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">{objective.text}</span>
                       {prog ? (
                         <Badge
-                          variant={
-                            prog.status === 'met' ? 'default' : 'outline'
-                          }
+                          variant={isMet ? 'conversation' : 'outline'}
                           className="shrink-0"
                         >
-                          {prog.status}
+                          {
+                            copy.conversation.objectiveProgressLabels[
+                              prog.status
+                            ]
+                          }
                         </Badge>
                       ) : null}
                     </li>
                   );
                 })}
-              </ul>
+              </ol>
             </dd>
           </div>
         ) : null}
@@ -636,162 +776,183 @@ export function ConversationPractice({
   return (
     <PracticeFrame
       title={copy.common.activityNames.conversation}
-      subtitle={publicUnit.title}
+      subtitle={cleanUnitTitle}
+      activityType="conversation"
       locale={locale}
       onExit={handleExit}
       confirmExit={isActive}
       layout="split"
+      headerSlot={
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Heading
+            as="h1"
+            role="page"
+            className="max-w-4xl text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
+          >
+            {publicScenario.title}
+          </Heading>
+          {isSynthetic ? (
+            <Badge variant="outline">{copy.learning.syntheticBadgeLabel}</Badge>
+          ) : null}
+          {isReplay && phase !== 'ready' ? (
+            <Badge variant="outline">{copy.conversation.replay.label}</Badge>
+          ) : null}
+        </div>
+      }
       contextTitle={copy.conversation.contextTitle}
       contextPanel={contextPanel}
       voiceState={voiceState}
       controls={
-        <div
-          role="group"
-          aria-label={voiceState.label}
-          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
-        >
-          {phase === 'ready' ? (
-            <Button
-              type="button"
-              size="lg"
-              className="w-full sm:w-auto"
-              onClick={() => void handleStart()}
-            >
-              <Play className="size-4" aria-hidden="true" />
-              <span>{copy.conversation.startAction}</span>
-            </Button>
-          ) : null}
+        phase === 'ready' ? undefined : (
+          <div
+            role="group"
+            aria-label={voiceState.label}
+            className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+          >
+            {phase === 'listening' || phase === 'interrupted' ? (
+              <>
+                <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                  {micActive ? (
+                    <Button
+                      type="button"
+                      size="lg"
+                      variant={micMuted ? 'secondary' : 'default'}
+                      tone={micMuted ? 'none' : 'conversation'}
+                      onClick={handleToggleMute}
+                    >
+                      {micMuted ? (
+                        <MicOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Mic className="size-4" aria-hidden="true" />
+                      )}
+                      <span>
+                        {micMuted
+                          ? locale === 'id'
+                            ? 'Nyalakan mikrofon'
+                            : 'Unmute microphone'
+                          : locale === 'id'
+                            ? 'Bisukan mikrofon'
+                            : 'Mute microphone'}
+                      </span>
+                    </Button>
+                  ) : null}
 
-          {phase === 'listening' || phase === 'interrupted' ? (
-            <>
-              <div className="flex flex-1 flex-wrap items-center gap-2.5">
-                {micActive ? (
                   <Button
                     type="button"
                     size="lg"
-                    variant={micMuted ? 'secondary' : 'default'}
-                    onClick={handleToggleMute}
+                    variant={micActive ? 'outline' : 'default'}
+                    tone={micActive ? 'none' : 'conversation'}
+                    className="w-full sm:w-auto"
+                    onClick={handleSimulatedSpeechTurn}
                   >
-                    {micMuted ? (
-                      <MicOff className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Mic className="size-4" aria-hidden="true" />
-                    )}
-                    <span>
-                      {micMuted
-                        ? locale === 'id'
-                          ? 'Nyalakan mikrofon'
-                          : 'Unmute microphone'
-                        : locale === 'id'
-                          ? 'Bisukan mikrofon'
-                          : 'Mute microphone'}
-                    </span>
+                    <Radio className="size-4" aria-hidden="true" />
+                    <span>{copy.conversation.simulateStudentTurn}</span>
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleFinish()}
+                  >
+                    <span>{copy.conversation.finishAction}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={() => setCancelDialogOpen(true)}
+                  >
+                    <PhoneOff className="size-4" aria-hidden="true" />
+                    <span>{copy.practice.cancelSessionAction}</span>
+                  </Button>
+                </div>
+              </>
+            ) : null}
+
+            {phase === 'guest-speaking' ? (
+              <>
+                <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    size="lg"
+                    tone="conversation"
+                    className="w-full sm:w-auto"
+                    onClick={handleBargeIn}
+                  >
+                    <PauseCircle className="size-4" aria-hidden="true" />
+                    <span>{copy.conversation.bargeInAction}</span>
+                  </Button>
+                  {!isReplay ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={handleSimulatedSpeechTurn}
+                    >
+                      <Radio className="size-4" aria-hidden="true" />
+                      <span>{copy.conversation.simulateStudentTurn}</span>
+                    </Button>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleFinish()}
+                  >
+                    <span>{copy.conversation.finishAction}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={() => setCancelDialogOpen(true)}
+                  >
+                    <PhoneOff className="size-4" aria-hidden="true" />
+                    <span>{copy.practice.cancelSessionAction}</span>
+                  </Button>
+                </div>
+              </>
+            ) : null}
+
+            {phase === 'assessment-pending' ||
+            phase === 'completed' ||
+            phase === 'cancelled' ||
+            phase === 'error' ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {sessionSlug ? (
+                  <Button
+                    asChild
+                    size="lg"
+                    tone="conversation"
+                    className="w-full sm:w-auto"
+                  >
+                    <Link
+                      href={localeHref(`/app/history/${sessionSlug}`, locale)}
+                    >
+                      <span>{copy.practice.viewSessionRecord}</span>
+                    </Link>
                   </Button>
                 ) : null}
-
-                <Button
-                  type="button"
-                  size="lg"
-                  variant={micActive ? 'outline' : 'default'}
-                  className="w-full sm:w-auto"
-                  onClick={handleSimulatedSpeechTurn}
-                >
-                  <Radio className="size-4" aria-hidden="true" />
-                  <span>{copy.conversation.simulateStudentTurn}</span>
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => void handleFinish()}
+                  onClick={handleResetToReady}
                 >
-                  <span>{copy.conversation.finishAction}</span>
+                  <span>{copy.practice.startNewAttempt}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => setCancelDialogOpen(true)}
-                >
-                  <PhoneOff className="size-4" aria-hidden="true" />
-                  <span>{copy.practice.cancelSessionAction}</span>
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {phase === 'guest-speaking' ? (
-            <>
-              <div className="flex flex-1 flex-wrap items-center gap-2.5">
-                <Button
-                  type="button"
-                  size="lg"
-                  className="w-full sm:w-auto"
-                  onClick={handleBargeIn}
-                >
-                  <PauseCircle className="size-4" aria-hidden="true" />
-                  <span>{copy.conversation.bargeInAction}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleSimulatedSpeechTurn}
-                >
-                  <Radio className="size-4" aria-hidden="true" />
-                  <span>{copy.conversation.simulateStudentTurn}</span>
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void handleFinish()}
-                >
-                  <span>{copy.conversation.finishAction}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => setCancelDialogOpen(true)}
-                >
-                  <PhoneOff className="size-4" aria-hidden="true" />
-                  <span>{copy.practice.cancelSessionAction}</span>
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {phase === 'assessment-pending' ||
-          phase === 'completed' ||
-          phase === 'cancelled' ||
-          phase === 'error' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {sessionSlug ? (
-                <Button asChild size="lg" className="w-full sm:w-auto">
+                <Button asChild variant="ghost">
                   <Link
-                    href={localeHref(`/app/history/${sessionSlug}`, locale)}
+                    href={localeHref(
+                      `/app/learning/${publicUnit.slug}`,
+                      locale,
+                    )}
                   >
-                    <span>{copy.practice.viewSessionRecord}</span>
+                    <span>{copy.practice.returnToUnit}</span>
                   </Link>
                 </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleResetToReady}
-              >
-                <span>{copy.practice.startNewAttempt}</span>
-              </Button>
-              <Button asChild variant="ghost">
-                <Link
-                  href={localeHref(`/app/learning/${publicUnit.slug}`, locale)}
-                >
-                  <span>{copy.practice.returnToUnit}</span>
-                </Link>
-              </Button>
-            </div>
-          ) : null}
-        </div>
+              </div>
+            ) : null}
+          </div>
+        )
       }
     >
       {actionError ? (
@@ -811,16 +972,8 @@ export function ConversationPractice({
         </Alert>
       ) : null}
 
-      <Heading
-        as="h1"
-        role="page"
-        className="max-w-[24ch] text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
-      >
-        {publicScenario.title}
-      </Heading>
-
       <SectionCard
-        title={copy.conversation.title}
+        title={copy.conversation.stageTitle}
         description={copy.conversation.policyNoteBody}
         badge={
           sessionStatus ? (
@@ -843,60 +996,217 @@ export function ConversationPractice({
         }
       >
         <div className="space-y-5">
-          {sessionSlug ? (
-            <p className="text-xs text-muted-foreground">
-              {copy.conversation.initiatorLabel}:{' '}
-              <span className="font-medium text-foreground">
-                {initiator === 'ai'
-                  ? copy.conversation.initiatorGuest
-                  : copy.conversation.initiatorStudent}
+          {enableReplay && phase === 'ready' ? (
+            <SegmentedSwitch
+              ariaLabel={copy.conversation.replay.modeLabel}
+              fullWidthOnMobile
+              options={[
+                { value: 'mock', label: 'Mock' },
+                { value: 'replay', label: copy.conversation.replay.label },
+              ]}
+              value={mode}
+              onValueChange={(nextMode) => {
+                setMode(nextMode);
+                setActionError(null);
+                if (nextMode === 'mock') setReplayFile(null);
+              }}
+            />
+          ) : null}
+          {isReplay ? (
+            <div hidden={phase !== 'ready'}>
+              <label className="block space-y-2 text-sm font-medium">
+                <span>{copy.conversation.replay.fileLabel}</span>
+                <Input
+                  type="file"
+                  accept=".wav,audio/wav,audio/x-wav"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (file && (!/\.wav$/i.test(file.name) || !file.size)) {
+                      event.currentTarget.value = '';
+                      setReplayFile(null);
+                      setActionError(copy.conversation.replay.playbackError);
+                      return;
+                    }
+
+                    setReplayFile(file ?? null);
+                    setActionError(null);
+                  }}
+                />
+              </label>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] px-4 py-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--activity-conversation-ink)] text-[color:var(--activity-conversation-soft)]">
+                <StageIcon className="size-5" aria-hidden="true" />
               </span>
-            </p>
-          ) : phase === 'ready' ? (
-            <fieldset
-              className={cn(cardVariants({ variant: 'subtle' }), 'p-4')}
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--activity-conversation-ink)]">
+                  {voiceState.label}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--activity-conversation-ink)]/80">
+                  {phase === 'ready'
+                    ? copy.conversation.stageReadyHint
+                    : (voiceState.detail ?? copy.conversation.policyNoteBody)}
+                </p>
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="flex h-8 shrink-0 items-center gap-1"
             >
-              <legend className="px-1 text-sm font-medium text-foreground">
-                {copy.conversation.initiatorLabel}
-              </legend>
-              <div className="mt-2 flex flex-wrap gap-2">
+              {STAGE_WAVE_BARS.map((bar, index) => (
+                <span
+                  key={index}
+                  style={
+                    isWaveformActive
+                      ? { animationDelay: bar.delayMs }
+                      : undefined
+                  }
+                  className={cn(
+                    'w-1 rounded-full bg-[color:var(--activity-conversation-ink)] transition-opacity',
+                    bar.heightClass,
+                    isWaveformActive
+                      ? 'animate-pulse opacity-90'
+                      : 'opacity-45',
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+
+          {phase === 'ready' ? (
+            <>
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-medium text-foreground">
+                  {copy.conversation.initiatorLabel}
+                </legend>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {[
+                    {
+                      value: 'student' as const,
+                      title: copy.conversation.initiatorStudentShort,
+                      detail: copy.conversation.initiatorStudent,
+                      selectedClass:
+                        'border-[var(--activity-ai-line)] bg-[var(--activity-ai)] text-[var(--activity-ai-ink)] ring-2 ring-[var(--activity-ai-line)] shadow-[var(--shadow-surface)]',
+                      unselectedClass:
+                        'border-[var(--activity-ai-line)]/60 bg-[var(--activity-ai-soft)]/75 text-[var(--activity-ai-ink)] opacity-85 hover:opacity-100 hover:bg-[var(--activity-ai-soft)]',
+                      detailClass: 'text-[var(--activity-ai-ink)]/85',
+                      dotBorderSelectedClass:
+                        'border-[color:var(--activity-ai-ink)] bg-[color:var(--activity-ai-ink)]',
+                      dotBorderUnselectedClass:
+                        'border-[var(--activity-ai-line)] bg-transparent',
+                      dotInnerClass: 'bg-[color:var(--activity-ai-soft)]',
+                    },
+                    {
+                      value: 'ai' as const,
+                      title: copy.conversation.initiatorGuestShort,
+                      detail: copy.conversation.initiatorGuest,
+                      selectedClass:
+                        'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab)] text-[var(--activity-vocab-ink)] ring-2 ring-[var(--activity-vocab-line)] shadow-[var(--shadow-surface)]',
+                      unselectedClass:
+                        'border-[var(--activity-vocab-line)]/60 bg-[var(--activity-vocab-soft)]/75 text-[var(--activity-vocab-ink)] opacity-85 hover:opacity-100 hover:bg-[var(--activity-vocab-soft)]',
+                      detailClass: 'text-[var(--activity-vocab-ink)]/85',
+                      dotBorderSelectedClass:
+                        'border-[color:var(--activity-vocab-ink)] bg-[color:var(--activity-vocab-ink)]',
+                      dotBorderUnselectedClass:
+                        'border-[var(--activity-vocab-line)] bg-transparent',
+                      dotInnerClass: 'bg-[color:var(--activity-vocab-soft)]',
+                    },
+                  ].map((option) => {
+                    const isSelected = initiator === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setInitiator(option.value)}
+                        className={cn(
+                          'flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-left transition-[background-color,border-color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                          isSelected
+                            ? option.selectedClass
+                            : option.unselectedClass,
+                        )}
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold">
+                            {option.title}
+                          </span>
+                          <span
+                            className={cn(
+                              'mt-1 block text-xs leading-relaxed',
+                              option.detailClass,
+                            )}
+                          >
+                            {option.detail}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
+                            isSelected
+                              ? option.dotBorderSelectedClass
+                              : option.dotBorderUnselectedClass,
+                          )}
+                        >
+                          {isSelected ? (
+                            <span
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                option.dotInnerClass,
+                              )}
+                            />
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
                 <Button
                   type="button"
-                  size="sm"
-                  variant={initiator === 'student' ? 'default' : 'outline'}
-                  aria-pressed={initiator === 'student'}
-                  onClick={() => setInitiator('student')}
+                  size="lg"
+                  tone="conversation"
+                  className="w-full sm:w-auto"
+                  onClick={() => void handleStart()}
                 >
-                  {copy.conversation.initiatorStudent}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={initiator === 'ai' ? 'default' : 'outline'}
-                  aria-pressed={initiator === 'ai'}
-                  onClick={() => setInitiator('ai')}
-                >
-                  {copy.conversation.initiatorGuest}
+                  <Play className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.startAction}</span>
                 </Button>
               </div>
-            </fieldset>
-          ) : null}
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                {copy.conversation.initiatorLabel}:{' '}
+                <span className="font-medium text-foreground">
+                  {initiator === 'ai'
+                    ? copy.conversation.initiatorGuest
+                    : copy.conversation.initiatorStudent}
+                </span>
+              </p>
 
-          <MetricGrid
-            columns={2}
-            items={[
-              {
-                label: copy.conversation.turnsLabel,
-                value: turns,
-                tone: phase === 'listening' ? 'primary' : 'default',
-              },
-              {
-                label: copy.conversation.interruptionsLabel,
-                value: interruptions,
-                tone: phase === 'interrupted' ? 'secondary' : 'default',
-              },
-            ]}
-          />
+              <MetricGrid
+                columns={2}
+                items={[
+                  {
+                    label: copy.conversation.turnsLabel,
+                    value: turns,
+                    tone: phase === 'listening' ? 'primary' : 'default',
+                  },
+                  {
+                    label: copy.conversation.interruptionsLabel,
+                    value: interruptions,
+                    tone: phase === 'interrupted' ? 'secondary' : 'default',
+                  },
+                ]}
+              />
+            </>
+          )}
 
           {phase === 'assessment-pending' || phase === 'finishing' ? (
             <Alert variant="info" title={copy.conversation.pendingResultTitle}>
@@ -905,13 +1215,22 @@ export function ConversationPractice({
           ) : null}
 
           {phase === 'completed' ? (
-            <Alert variant="info" title={copy.practice.sessionCompletedTitle}>
+            <Alert
+              variant="info"
+              title={
+                isReplay
+                  ? copy.conversation.replay.finishedTitle
+                  : copy.practice.sessionCompletedTitle
+              }
+            >
               <p>
-                {sessionStatus?.assessmentStatus
-                  ? copy.common.assessmentStatuses[
-                      sessionStatus.assessmentStatus
-                    ]
-                  : copy.conversation.pendingResultBody}
+                {isReplay
+                  ? copy.conversation.replay.complete
+                  : sessionStatus?.assessmentStatus
+                    ? copy.common.assessmentStatuses[
+                        sessionStatus.assessmentStatus
+                      ]
+                    : copy.conversation.pendingResultBody}
               </p>
             </Alert>
           ) : null}
@@ -921,7 +1240,11 @@ export function ConversationPractice({
               variant="warning"
               title={copy.practice.sessionCancelledTitle}
             >
-              <p>{copy.conversation.cancelledResultBody}</p>
+              <p>
+                {isReplay
+                  ? copy.conversation.replay.complete
+                  : copy.conversation.cancelledResultBody}
+              </p>
             </Alert>
           ) : null}
         </div>
@@ -931,7 +1254,11 @@ export function ConversationPractice({
         open={cancelDialogOpen}
         onOpenChange={setCancelDialogOpen}
         title={copy.practice.cancelConfirmTitle}
-        description={copy.practice.cancelConfirmDescription}
+        description={
+          isReplay
+            ? copy.conversation.replay.cancelDescription
+            : copy.practice.cancelConfirmDescription
+        }
         confirmLabel={copy.practice.cancelConfirmAction}
         cancelLabel={copy.practice.stayAction}
         variant="destructive"

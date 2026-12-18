@@ -4,10 +4,12 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   Compass,
   History,
   Layers,
+  ListFilter,
   RotateCcw,
   Search,
   X,
@@ -36,6 +38,14 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { ChipButton } from '@/components/ui/chip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
@@ -93,9 +103,9 @@ export function LearningCatalog({
   const searchInputId = React.useId();
 
   const [search, setSearch] = React.useState('');
-  const [activityFilter, setActivityFilter] = React.useState<
-    'all' | ActivityType
-  >('all');
+  const [selectedActivities, setSelectedActivities] = React.useState<
+    ActivityType[]
+  >([]);
   const [page, setPage] = React.useState(1);
 
   const [units, setUnits] = React.useState<UnitPublic[]>(initialUnits ?? []);
@@ -165,68 +175,92 @@ export function LearningCatalog({
   const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
   const unitProgressMap = projection.data?.progressByUnit ?? {};
 
+  const isAllActivities = selectedActivities.length === 0;
+
   const filteredUnits = React.useMemo(() => {
-    if (activityFilter === 'all') return units;
+    if (isAllActivities) return units;
     return units.filter((unit) =>
-      availableActivitiesForUnit(unit).includes(activityFilter),
+      availableActivitiesForUnit(unit).some((type) =>
+        selectedActivities.includes(type),
+      ),
     );
-  }, [activityFilter, units]);
+  }, [isAllActivities, selectedActivities, units]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
 
-  const hasActiveFilters = search.trim().length > 0 || activityFilter !== 'all';
-  const displayedUnitCount =
-    activityFilter === 'all' ? totalItems : filteredUnits.length;
+  const hasActiveFilters = search.trim().length > 0 || !isAllActivities;
+  const displayedUnitCount = isAllActivities ? totalItems : filteredUnits.length;
 
   const handleSearchChange = (next: string) => {
     setSearch(next);
     setPage(1);
   };
 
-  const handleActivityChange = (next: 'all' | ActivityType) => {
-    setActivityFilter(next);
+  const handleSelectAllActivities = () => {
+    setSelectedActivities([]);
+    setPage(1);
+  };
+
+  const handleToggleActivity = (activityType: ActivityType) => {
+    setSelectedActivities((prev) =>
+      prev.includes(activityType)
+        ? prev.filter((item) => item !== activityType)
+        : ACTIVITY_ORDER.filter(
+            (item) => item === activityType || prev.includes(item),
+          ),
+    );
     setPage(1);
   };
 
   const handleResetFilters = () => {
     setSearch('');
-    setActivityFilter('all');
+    setSelectedActivities([]);
     setPage(1);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-6 border-b border-border pb-5">
-        <PageHeader
-          title={copy.learning.title}
-          description={copy.learning.description}
-          breadcrumbs={[
-            { label: copy.nav.home, href: localeHref('/app', locale) },
-            { label: copy.nav.learning },
-          ]}
-          className="min-w-0 flex-1 border-b-0 pb-0"
-        />
-        <div
-          aria-hidden="true"
-          className="hidden shrink-0 items-center justify-center rounded-2xl border border-border/60 bg-card/75 p-2 shadow-[var(--shadow-surface)] sm:flex"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/assets/images/book-mic-illustration.webp"
-            alt=""
-            width={632}
-            height={632}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="size-16 object-contain lg:size-20"
-          />
-        </div>
-      </div>
+      <PageHeader
+        title={copy.learning.title}
+        description={copy.learning.description}
+        breadcrumbs={[
+          { label: copy.nav.home, href: localeHref('/app', locale) },
+          { label: copy.nav.learning },
+        ]}
+      />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex min-w-0 items-center lg:max-w-md lg:flex-1">
+      <div className="flex items-center gap-2.5 lg:justify-between lg:gap-4">
+        <div
+          role="group"
+          aria-label={copy.learning.activityFilterLabel}
+          className="hidden lg:flex lg:flex-wrap lg:items-center lg:gap-2"
+        >
+          <ChipButton
+            aria-pressed={isAllActivities}
+            onClick={handleSelectAllActivities}
+          >
+            {copy.learning.allActivitiesOption}
+          </ChipButton>
+
+          {ACTIVITY_ORDER.map((activityType) => {
+            const Icon = ACTIVITY_ICON[activityType];
+            const isSelected = selectedActivities.includes(activityType);
+            return (
+              <ChipButton
+                key={activityType}
+                aria-pressed={isSelected}
+                onClick={() => handleToggleActivity(activityType)}
+                className={cn(isSelected && ACTIVITY_CHIP_ACTIVE[activityType])}
+              >
+                <Icon aria-hidden="true" />
+                <span>{copy.common.activityNames[activityType]}</span>
+              </ChipButton>
+            );
+          })}
+        </div>
+
+        <div className="relative flex min-w-0 flex-1 items-center lg:min-w-60 lg:max-w-md">
           <label htmlFor={searchInputId} className="sr-only">
             {copy.learning.searchLabel}
           </label>
@@ -254,33 +288,92 @@ export function LearningCatalog({
           ) : null}
         </div>
 
-        <div
-          role="group"
-          aria-label={copy.learning.activityFilterLabel}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <ChipButton
-            aria-pressed={activityFilter === 'all'}
-            onClick={() => handleActivityChange('all')}
-          >
-            {copy.learning.allActivitiesOption}
-          </ChipButton>
-
-          {ACTIVITY_ORDER.map((activityType) => {
-            const Icon = ACTIVITY_ICON[activityType];
-            const isSelected = activityFilter === activityType;
-            return (
-              <ChipButton
-                key={activityType}
-                aria-pressed={isSelected}
-                onClick={() => handleActivityChange(activityType)}
-                className={cn(isSelected && ACTIVITY_CHIP_ACTIVE[activityType])}
+        <div className="shrink-0 lg:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className={cn(
+                  'min-h-11',
+                  isAllActivities
+                    ? 'w-11 px-0 sm:w-auto sm:px-4'
+                    : 'px-3 sm:px-4',
+                )}
+                aria-label={copy.learning.activityFilterLabel}
+                title={copy.learning.activityFilterLabel}
               >
-                <Icon aria-hidden="true" />
-                <span>{copy.common.activityNames[activityType]}</span>
-              </ChipButton>
-            );
-          })}
+                <ListFilter className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {copy.learning.activityFilterLabel}
+                </span>
+                {!isAllActivities ? (
+                  <span
+                    className="inline-flex size-5 items-center justify-center rounded-full bg-primary text-[0.7rem] font-semibold text-primary-foreground tabular-nums"
+                    aria-hidden="true"
+                  >
+                    {selectedActivities.length}
+                  </span>
+                ) : null}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuLabel>
+                {copy.learning.activityFilterLabel}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  handleSelectAllActivities();
+                }}
+                aria-checked={isAllActivities}
+                role="menuitemcheckbox"
+              >
+                <span
+                  className={cn(
+                    'flex size-4 items-center justify-center rounded-sm border border-border',
+                    isAllActivities && 'bg-primary text-primary-foreground',
+                  )}
+                  aria-hidden="true"
+                >
+                  {isAllActivities ? <Check className="size-3" /> : null}
+                </span>
+                <span>{copy.learning.allActivitiesOption}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {ACTIVITY_ORDER.map((activityType) => {
+                const Icon = ACTIVITY_ICON[activityType];
+                const checked = selectedActivities.includes(activityType);
+                return (
+                  <DropdownMenuItem
+                    key={activityType}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      handleToggleActivity(activityType);
+                    }}
+                    aria-checked={checked}
+                    role="menuitemcheckbox"
+                  >
+                    <span
+                      className={cn(
+                        'flex size-4 items-center justify-center rounded-sm border border-border',
+                        checked && 'bg-primary text-primary-foreground',
+                      )}
+                      aria-hidden="true"
+                    >
+                      {checked ? <Check className="size-3" /> : null}
+                    </span>
+                    <Icon
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.common.activityNames[activityType]}</span>
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -292,7 +385,7 @@ export function LearningCatalog({
           description={copy.learning.errorDescription}
           onRetry={() => setReloadNonce((n) => n + 1)}
         />
-      ) : totalItems === 0 && !search.trim() && activityFilter === 'all' ? (
+      ) : totalItems === 0 && !search.trim() && isAllActivities ? (
         <EmptyState
           title={copy.learning.emptyTitle}
           description={copy.learning.emptyNoUnitsDescription}
