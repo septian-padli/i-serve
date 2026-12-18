@@ -5,6 +5,7 @@ import type { SpeechAssessmentAdapter } from './speech/types';
 import { TtsConfigurationError, type TtsGeneratorPort } from './tts/types';
 import { GeminiEvaluatorAdapter } from './evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from './evaluator/mock-gemini-evaluator-adapter';
+import { GeminiLiveAdapter } from './live/gemini-live-adapter';
 import { MockLiveAdapter } from './live/mock-live-adapter';
 import { AzureSpeechAdapter } from './speech/azure-speech-adapter';
 import { MockAzureSpeechAdapter } from './speech/mock-azure-speech-adapter';
@@ -29,15 +30,21 @@ export interface AiAdapters {
   tts: TtsGeneratorPort;
 }
 
-/**
- * Temporary seam for the remaining Wave 2 provider work (A02–A04). A `real`
- * capability must never silently fall back to the mock adapter: until the real
- * adapter is implemented, resolution fails with an actionable error instead.
- */
-function realAdapterUnavailable(capability: AiCapability): never {
-  throw new AiConfigurationError(
-    `Real AI ${capability} adapter is not implemented yet; keep AI_${capability.toUpperCase()}_MODE=mock until the provider integration lands`,
-  );
+function createLiveAdapter(
+  configuration: GeminiCapabilityConfiguration,
+): LiveAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockLiveAdapter();
+  }
+  if (configuration.apiKey === null || configuration.model === '') {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: GEMINI_API_KEY and GEMINI_LIVE_MODEL are required for real live mode',
+    );
+  }
+  return new GeminiLiveAdapter({
+    apiKey: configuration.apiKey,
+    model: configuration.model,
+  });
 }
 
 function createEvaluatorAdapter(
@@ -107,10 +114,7 @@ export function resolveAiAdapters(
   const configuration = resolveAiProviderConfig(environment, nodeEnvironment);
   return {
     configuration,
-    live:
-      configuration.live.mode === 'mock'
-        ? new MockLiveAdapter()
-        : realAdapterUnavailable('live'),
+    live: createLiveAdapter(configuration.live),
     evaluator: createEvaluatorAdapter(configuration.evaluator),
     speech: createSpeechAdapter(configuration.speech),
     tts: createTtsAdapter(configuration.tts),

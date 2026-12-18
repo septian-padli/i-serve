@@ -12,6 +12,7 @@ import {
 } from '../../src/infrastructure/ai/runtime';
 import { GeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
+import { GeminiLiveAdapter } from '../../src/infrastructure/ai/live/gemini-live-adapter';
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
 import { AzureSpeechAdapter } from '../../src/infrastructure/ai/speech/azure-speech-adapter';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
@@ -170,12 +171,18 @@ describe('resolveAiAdapters', () => {
     expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
   });
 
-  test('never falls back to a mock when a real adapter is selected', () => {
+  test('wires all real adapters when AI_PROVIDER_MODE=real and never falls back to mock on missing credentials', () => {
+    const adapters = resolveAiAdapters(
+      environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),
+      'test',
+    );
+    expect(adapters.live).toBeInstanceOf(GeminiLiveAdapter);
+    expect(adapters.evaluator).toBeInstanceOf(GeminiEvaluatorAdapter);
+    expect(adapters.speech).toBeInstanceOf(AzureSpeechAdapter);
+    expect(adapters.tts).toBeInstanceOf(GeminiTtsGenerator);
+
     expect(() =>
-      resolveAiAdapters(
-        environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),
-        'test',
-      ),
+      resolveAiAdapters(environment({ AI_PROVIDER_MODE: 'real' }), 'test'),
     ).toThrow(AiConfigurationError);
   });
   test('wires the real Gemini TTS adapter while unimplemented capabilities stay checked', () => {
