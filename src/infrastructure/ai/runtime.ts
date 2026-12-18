@@ -1,11 +1,13 @@
-import { resolve } from 'node:path';
 import { getServerEnvironment, type ServerEnvironment } from '../config/env';
 import type { ConversationEvaluatorAdapter } from './evaluator/types';
 import type { LiveAdapter } from './live/types';
 import type { SpeechAssessmentAdapter } from './speech/types';
 import { TtsConfigurationError, type TtsGeneratorPort } from './tts/types';
+import { GeminiEvaluatorAdapter } from './evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from './evaluator/mock-gemini-evaluator-adapter';
+import { GeminiLiveAdapter } from './live/gemini-live-adapter';
 import { MockLiveAdapter } from './live/mock-live-adapter';
+import { AzureSpeechAdapter } from './speech/azure-speech-adapter';
 import { MockAzureSpeechAdapter } from './speech/mock-azure-speech-adapter';
 import { GeminiTtsGenerator } from './tts/gemini-tts-generator';
 import { MockTtsGenerator } from './tts/mock-tts-generator';
@@ -15,6 +17,8 @@ import {
   type AiCapability,
   type AiProviderConfiguration,
   type AiProviderMode,
+  type GeminiCapabilityConfiguration,
+  type SpeechCapabilityConfiguration,
   type TtsCapabilityConfiguration,
 } from './config';
 
@@ -26,15 +30,57 @@ export interface AiAdapters {
   tts: TtsGeneratorPort;
 }
 
-/**
- * Temporary seam for the remaining Wave 2 provider work (A02–A04). A `real`
- * capability must never silently fall back to the mock adapter: until the real
- * adapter is implemented, resolution fails with an actionable error instead.
- */
-function realAdapterUnavailable(capability: AiCapability): never {
-  throw new AiConfigurationError(
-    `Real AI ${capability} adapter is not implemented yet; keep AI_${capability.toUpperCase()}_MODE=mock until the provider integration lands`,
-  );
+function createLiveAdapter(
+  configuration: GeminiCapabilityConfiguration,
+): LiveAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockLiveAdapter();
+  }
+  if (configuration.apiKey === null || configuration.model === '') {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: GEMINI_API_KEY and GEMINI_LIVE_MODEL are required for real live mode',
+    );
+  }
+  return new GeminiLiveAdapter({
+    apiKey: configuration.apiKey,
+    model: configuration.model,
+  });
+}
+
+function createEvaluatorAdapter(
+  configuration: GeminiCapabilityConfiguration,
+): ConversationEvaluatorAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockGeminiEvaluatorAdapter();
+  }
+  if (configuration.apiKey === null || configuration.model === '') {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: GEMINI_API_KEY and GEMINI_EVALUATOR_MODEL are required for real evaluator mode',
+    );
+  }
+  return new GeminiEvaluatorAdapter({
+    apiKey: configuration.apiKey,
+    model: configuration.model,
+  });
+}
+
+function createSpeechAdapter(
+  configuration: SpeechCapabilityConfiguration,
+): SpeechAssessmentAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockAzureSpeechAdapter({ locale: configuration.locale });
+  }
+  if (configuration.key === null || configuration.region === null) {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are required for real speech mode',
+    );
+  }
+  return new AzureSpeechAdapter({
+    key: configuration.key,
+    region: configuration.region,
+    endpoint: configuration.endpoint,
+    locale: configuration.locale,
+  });
 }
 
 function createTtsAdapter(
@@ -68,23 +114,9 @@ export function resolveAiAdapters(
   const configuration = resolveAiProviderConfig(environment, nodeEnvironment);
   return {
     configuration,
-    live:
-      configuration.live.mode === 'mock'
-        ? new MockLiveAdapter({
-            audioWavPath: resolve(
-              process.cwd(),
-              'public/assets/audio/tts/questions/dummy-audio.wav',
-            ),
-          })
-        : realAdapterUnavailable('live'),
-    evaluator:
-      configuration.evaluator.mode === 'mock'
-        ? new MockGeminiEvaluatorAdapter()
-        : realAdapterUnavailable('evaluator'),
-    speech:
-      configuration.speech.mode === 'mock'
-        ? new MockAzureSpeechAdapter()
-        : realAdapterUnavailable('speech'),
+    live: createLiveAdapter(configuration.live),
+    evaluator: createEvaluatorAdapter(configuration.evaluator),
+    speech: createSpeechAdapter(configuration.speech),
     tts: createTtsAdapter(configuration.tts),
   };
 }

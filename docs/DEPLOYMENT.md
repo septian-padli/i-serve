@@ -171,11 +171,17 @@ Sign-up and an anonymous resend answer one generic `503 TECHNICAL_FAILURE` probl
 
 `bash scripts/verification/verify-docker-image.sh <image-ref>` inspects the actual final runner image without starting app or maintenance commands. It checks the runtime's package metadata, Next.js output, production dependencies, database/auth/runtime/storage entrypoints, non-root user and healthcheck; failures identify missing paths. The PR Quality workflow builds one disposable `linux/amd64` runner image for this check (an additional image build, using the GHA cache); the Deploy workflow verifies the already-pushed immutable digest before VPS rollout, reusing its existing build. Unit packaging checks alone do not establish image completeness. Neither gate invokes staging reset, storage purge, database access or AI providers.
 
-## 7. Backup / Restore / Incident (OPEN)
+## 7. Backup / Restore / Incident (SYS-24, ADR-024)
 
-- Encrypted DB backups to R2 + restore testing are required (SYS-24/ADR-024) but **not configured yet**.
-- Define before staging/production: backup schedule, retention, RPO/RTO, restore drill, migration/rollback, secret rotation, incident contacts, and log/metric access.
-- Temporary student audio must never enter backups (ARCHITECTURE §9 / privacy rules).
+- **Tooling implemented (activation pending R2 bucket & `BACKUP_PASSPHRASE` in VPS `.env`):**
+  - `scripts/storage/backup-object.ts`: S3/R2-compatible object CLI (`put`, `get`, `list`, `prune`) using `BACKUP_S3_*` (falling back to `S3_*`), with SHA-256 integrity metadata and retention pruning that always preserves the newest recovery point.
+  - `deploy/scripts/backup-db.sh`: runs `pg_dump --format=custom --no-owner --no-acl` piped into `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt`, uploads to `db-backups/<env>/<timestamp>.dump.enc`, and prunes expired backups (`BACKUP_RETENTION_DAYS`, default `14`).
+  - `deploy/scripts/restore-drill.sh`: downloads the latest (or `--key`) encrypted dump, decrypts it, restores into a disposable `iserve_restore_drill` database, verifies core tables (`app.users`, `app.learning_units`, `drizzle.__drizzle_migrations`), and drops the drill database on exit.
+- **Required VPS activation steps before production launch:**
+  1. Set `BACKUP_PASSPHRASE` (length `>= 16`) and `BACKUP_S3_*` (or `S3_*` pointing to Cloudflare R2) in `/opt/iserve/production/.env` (or `.backup.env` `chmod 600`).
+  2. Install daily cron on the VPS (`0 2 * * * cd /opt/iserve/production && bash /opt/iserve/production/backup-db.sh --env production >> /var/log/iserve-backup.log 2>&1`).
+  3. Execute `bash restore-drill.sh --env production` and record the drill date and measured RPO/RTO.
+- **Privacy rule:** Temporary student audio (`/var/lib/iserve/tmp-evidence`) is never mounted into `db` and must never enter database backups (ARCHITECTURE §9 / BR-006).
 
 ## 8. Open Decisions
 
