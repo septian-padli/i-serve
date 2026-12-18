@@ -3,6 +3,7 @@ import type { ConversationEvaluatorAdapter } from './evaluator/types';
 import type { LiveAdapter } from './live/types';
 import type { SpeechAssessmentAdapter } from './speech/types';
 import { TtsConfigurationError, type TtsGeneratorPort } from './tts/types';
+import { GeminiEvaluatorAdapter } from './evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from './evaluator/mock-gemini-evaluator-adapter';
 import { MockLiveAdapter } from './live/mock-live-adapter';
 import { AzureSpeechAdapter } from './speech/azure-speech-adapter';
@@ -15,6 +16,7 @@ import {
   type AiCapability,
   type AiProviderConfiguration,
   type AiProviderMode,
+  type GeminiCapabilityConfiguration,
   type SpeechCapabilityConfiguration,
   type TtsCapabilityConfiguration,
 } from './config';
@@ -36,6 +38,23 @@ function realAdapterUnavailable(capability: AiCapability): never {
   throw new AiConfigurationError(
     `Real AI ${capability} adapter is not implemented yet; keep AI_${capability.toUpperCase()}_MODE=mock until the provider integration lands`,
   );
+}
+
+function createEvaluatorAdapter(
+  configuration: GeminiCapabilityConfiguration,
+): ConversationEvaluatorAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockGeminiEvaluatorAdapter();
+  }
+  if (configuration.apiKey === null || configuration.model === '') {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: GEMINI_API_KEY and GEMINI_EVALUATOR_MODEL are required for real evaluator mode',
+    );
+  }
+  return new GeminiEvaluatorAdapter({
+    apiKey: configuration.apiKey,
+    model: configuration.model,
+  });
 }
 
 function createSpeechAdapter(
@@ -92,10 +111,7 @@ export function resolveAiAdapters(
       configuration.live.mode === 'mock'
         ? new MockLiveAdapter()
         : realAdapterUnavailable('live'),
-    evaluator:
-      configuration.evaluator.mode === 'mock'
-        ? new MockGeminiEvaluatorAdapter()
-        : realAdapterUnavailable('evaluator'),
+    evaluator: createEvaluatorAdapter(configuration.evaluator),
     speech: createSpeechAdapter(configuration.speech),
     tts: createTtsAdapter(configuration.tts),
   };

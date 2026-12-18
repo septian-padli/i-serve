@@ -10,6 +10,7 @@ import {
   resolveAiAdapters,
   setTtsGeneratorForTest,
 } from '../../src/infrastructure/ai/runtime';
+import { GeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
 import { AzureSpeechAdapter } from '../../src/infrastructure/ai/speech/azure-speech-adapter';
@@ -213,6 +214,25 @@ describe('resolveAiAdapters', () => {
     expect(adapters.configuration.speech.mode).toBe('real');
     expect(adapters.configuration.speech.region).toBe(
       REAL_CREDENTIALS.AZURE_SPEECH_REGION,
+    );
+  });
+  test('wires the real Gemini evaluator adapter when AI_EVALUATOR_MODE=real', () => {
+    const adapters = resolveAiAdapters(
+      environment({
+        AI_PROVIDER_MODE: 'mock',
+        AI_EVALUATOR_MODE: 'real',
+        GEMINI_API_KEY: REAL_CREDENTIALS.GEMINI_API_KEY,
+        GEMINI_EVALUATOR_MODEL: REAL_CREDENTIALS.GEMINI_EVALUATOR_MODEL,
+      }),
+      'test',
+    );
+    expect(adapters.evaluator).toBeInstanceOf(GeminiEvaluatorAdapter);
+    expect(adapters.live).toBeInstanceOf(MockLiveAdapter);
+    expect(adapters.speech).toBeInstanceOf(MockAzureSpeechAdapter);
+    expect(adapters.tts).toBeInstanceOf(MockTtsGenerator);
+    expect(adapters.configuration.evaluator.mode).toBe('real');
+    expect(adapters.configuration.evaluator.model).toBe(
+      REAL_CREDENTIALS.GEMINI_EVALUATOR_MODEL,
     );
   });
   test('resetting the shared runtime clears cached adapters and the TTS override', () => {
