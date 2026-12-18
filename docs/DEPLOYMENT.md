@@ -176,7 +176,7 @@ Sign-up and an anonymous resend answer one generic `503 TECHNICAL_FAILURE` probl
 - **Tooling implemented (activation pending R2 bucket & `BACKUP_PASSPHRASE` in VPS `.env`):**
   - `scripts/storage/backup-object.ts`: S3/R2-compatible object CLI (`put`, `get`, `list`, `prune`) using `BACKUP_S3_*` (falling back to `S3_*`), with SHA-256 integrity metadata and retention pruning that always preserves the newest recovery point.
   - `deploy/scripts/backup-db.sh`: runs `pg_dump --format=custom --no-owner --no-acl` piped into `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt`, uploads to `db-backups/<env>/<timestamp>.dump.enc`, and prunes expired backups (`BACKUP_RETENTION_DAYS`, default `14`).
-  - `deploy/scripts/restore-drill.sh`: downloads the latest (or `--key`) encrypted dump, decrypts it, restores into a disposable `iserve_restore_drill` database, verifies core tables (`app.users`, `app.units`, `drizzle.__drizzle_migrations`), and drops the drill database on exit.
+  - `deploy/scripts/restore-drill.sh`: downloads the latest (or `--key`) encrypted dump, decrypts it, restores into a disposable `iserve_restore_drill` database, verifies core tables (`app.users`, `app.learning_units`, `drizzle.__drizzle_migrations`), and drops the drill database on exit.
 - **Required VPS activation steps before production launch:**
   1. Set `BACKUP_PASSPHRASE` (length `>= 16`) and `BACKUP_S3_*` (or `S3_*` pointing to Cloudflare R2) in `/opt/iserve/production/.env` (or `.backup.env` `chmod 600`).
   2. Install daily cron on the VPS (`0 2 * * * cd /opt/iserve/production && bash /opt/iserve/production/backup-db.sh --env production >> /var/log/iserve-backup.log 2>&1`).
