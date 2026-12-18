@@ -283,18 +283,26 @@ describe('TTS configuration through the shared AI provider schema', () => {
       ),
     ).toThrow(AiConfigurationError);
   });
-  test('unimplemented real providers remain explicitly unavailable', () => {
+  test('real live provider resolves without falling back to mock and fails closed without credentials', () => {
+    const adapters = resolveAiAdapters(
+      environment({
+        AI_PROVIDER_MODE: 'mock',
+        AI_LIVE_MODE: 'real',
+        GEMINI_API_KEY: 'unit-test-config-key',
+        GEMINI_LIVE_MODEL: 'live-model',
+      }),
+      'test',
+    );
+    expect(adapters.configuration.live.mode).toBe('real');
     expect(() =>
       resolveAiAdapters(
         environment({
           AI_PROVIDER_MODE: 'mock',
           AI_LIVE_MODE: 'real',
-          GEMINI_API_KEY: 'unit-test-config-key',
-          GEMINI_LIVE_MODEL: 'live-model',
         }),
         'test',
       ),
-    ).toThrow(/Real AI live adapter is not implemented yet/);
+    ).toThrow(AiConfigurationError);
   });
   test('explicit AI_TTS_MODE=mock resolves the mock adapter', () => {
     const adapters = resolveAiAdapters(
