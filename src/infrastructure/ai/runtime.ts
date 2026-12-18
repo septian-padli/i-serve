@@ -5,6 +5,7 @@ import type { SpeechAssessmentAdapter } from './speech/types';
 import { TtsConfigurationError, type TtsGeneratorPort } from './tts/types';
 import { MockGeminiEvaluatorAdapter } from './evaluator/mock-gemini-evaluator-adapter';
 import { MockLiveAdapter } from './live/mock-live-adapter';
+import { AzureSpeechAdapter } from './speech/azure-speech-adapter';
 import { MockAzureSpeechAdapter } from './speech/mock-azure-speech-adapter';
 import { GeminiTtsGenerator } from './tts/gemini-tts-generator';
 import { MockTtsGenerator } from './tts/mock-tts-generator';
@@ -14,6 +15,7 @@ import {
   type AiCapability,
   type AiProviderConfiguration,
   type AiProviderMode,
+  type SpeechCapabilityConfiguration,
   type TtsCapabilityConfiguration,
 } from './config';
 
@@ -34,6 +36,25 @@ function realAdapterUnavailable(capability: AiCapability): never {
   throw new AiConfigurationError(
     `Real AI ${capability} adapter is not implemented yet; keep AI_${capability.toUpperCase()}_MODE=mock until the provider integration lands`,
   );
+}
+
+function createSpeechAdapter(
+  configuration: SpeechCapabilityConfiguration,
+): SpeechAssessmentAdapter {
+  if (configuration.mode === 'mock') {
+    return new MockAzureSpeechAdapter({ locale: configuration.locale });
+  }
+  if (configuration.key === null || configuration.region === null) {
+    throw new AiConfigurationError(
+      'Incomplete AI configuration: AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are required for real speech mode',
+    );
+  }
+  return new AzureSpeechAdapter({
+    key: configuration.key,
+    region: configuration.region,
+    endpoint: configuration.endpoint,
+    locale: configuration.locale,
+  });
 }
 
 function createTtsAdapter(
@@ -75,10 +96,7 @@ export function resolveAiAdapters(
       configuration.evaluator.mode === 'mock'
         ? new MockGeminiEvaluatorAdapter()
         : realAdapterUnavailable('evaluator'),
-    speech:
-      configuration.speech.mode === 'mock'
-        ? new MockAzureSpeechAdapter()
-        : realAdapterUnavailable('speech'),
+    speech: createSpeechAdapter(configuration.speech),
     tts: createTtsAdapter(configuration.tts),
   };
 }
