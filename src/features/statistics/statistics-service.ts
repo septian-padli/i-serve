@@ -38,7 +38,7 @@ type AppDb = DatabaseClient['db'];
 const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
 
-interface SessionAggregateSource {
+export interface SessionAggregateSource {
   activityType: 'conversation' | 'activity' | 'vocab_focus';
   interactionStatus: string;
   assessmentStatus: string | null;
@@ -52,7 +52,7 @@ interface SessionAggregateSource {
   synthetic: boolean;
 }
 
-interface ComputedGrainStats {
+export interface ComputedGrainStats {
   sourceSessionCount: number;
   scoredSessionCount: number;
   statusCounts: StatusCounts;
@@ -126,7 +126,7 @@ function resolveEligibleScore(
   };
 }
 
-function computeAggregateFromRows(
+export function computeAggregateFromRows(
   rows: SessionAggregateSource[],
 ): ComputedGrainStats {
   const interactionCounts: Record<string, number> = {};

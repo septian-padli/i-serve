@@ -23,7 +23,7 @@ set -eu
 #   docker compose up -d --wait garage-dev
 
 set -a
-. ./.env
+. "${GARAGE_ENV_FILE:-./.env}"
 set +a
 
 for name in S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_BUCKET; do

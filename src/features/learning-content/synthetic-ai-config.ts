@@ -55,6 +55,7 @@ const SYNTHETIC_AI_KEYS: Record<ActivityType, string> = {
 export async function resolveOrEnsureSyntheticAiConfig(
   tx: DbExecutor,
   activityType: ActivityType,
+  options: { createdAt?: Date } = {},
 ): Promise<string> {
   const syntheticKey = SYNTHETIC_AI_KEYS[activityType];
 
@@ -91,7 +92,7 @@ export async function resolveOrEnsureSyntheticAiConfig(
     return anySealed.id;
   }
 
-  const now = new Date();
+  const now = options.createdAt ?? new Date();
   const rubricKey = SYNTHETIC_RUBRIC_KEYS[activityType];
   const [existingRubric] = await tx
     .select({ id: rubricVersions.id })
@@ -122,6 +123,7 @@ export async function resolveOrEnsureSyntheticAiConfig(
         scoreMax: activityType === 'vocab_focus' ? null : '100',
         formulaKey: activityType === 'vocab_focus' ? null : 'cefr-weighted-v1',
         schemaVersion: 1,
+        createdAt: now,
         sealedAt: null,
       })
       .onConflictDoNothing();
@@ -192,6 +194,7 @@ export async function resolveOrEnsureSyntheticAiConfig(
       configDigest,
       schemaVersion: 1,
       sourceRevision: 'synthetic-m02-default',
+      createdAt: now,
       sealedAt: now,
     })
     .onConflictDoNothing();

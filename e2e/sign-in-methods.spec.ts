@@ -9,6 +9,7 @@ import {
 } from './support/auth';
 import { assertNoHorizontalOverflow } from './support/ui';
 import { LECTURER_EMAIL, LECTURER_PASSWORD } from './support/accounts';
+import { e2eBaseUrl } from './support/banners';
 
 async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
   const sql = new SQL(e2eDatabaseUrl(), { max: 1 });
@@ -257,7 +258,7 @@ test.describe('Guided Google link', () => {
   test('the link endpoint still rejects an unauthenticated start', async ({
     request,
   }) => {
-    const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100';
+    const baseUrl = e2eBaseUrl();
     const response = await request.post(
       '/api/v1/account/sign-in-methods/google/link',
       {
@@ -273,7 +274,7 @@ test.describe('Guided Google link', () => {
   test('an invitation continuation suppresses the guided offer', async ({
     page,
   }) => {
-    const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100';
+    const baseUrl = e2eBaseUrl();
     await page.context().addCookies([
       {
         name: 'iserve_invitation_context',
