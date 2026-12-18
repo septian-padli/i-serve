@@ -262,7 +262,10 @@ test.describe.serial('navigation, locale and page composition', () => {
       page.getByRole('heading', { level: 1, name: 'Nav Draft Unit' }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Back to units' }).click();
+    await page
+      .getByRole('navigation', { name: 'Lecturer routes' })
+      .getByRole('link', { name: 'Learning', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
     const row = page.getByRole('row', { name: new RegExp(slug) });
     await expect(row).toBeVisible();
@@ -333,7 +336,10 @@ test.describe.serial('navigation, locale and page composition', () => {
         },
       ),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Back to history' }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'History', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/app\/history(\?|$)/);
     await expect(
       page.locator(`a[href="${recordHref}"]:visible`).first(),

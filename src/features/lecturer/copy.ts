@@ -1239,7 +1239,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Learning Results',
       description:
         'Filter pilot results by participant, unit, activity type, and time period.',
-      searchPlaceholder: 'Student, unit, scenario',
+      searchPlaceholder: 'Name, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
       scenarioFilterLabel: 'Scenario',

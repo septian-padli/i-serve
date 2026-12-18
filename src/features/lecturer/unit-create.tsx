@@ -201,7 +201,7 @@ export function UnitCreate() {
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
-          <div className="space-y-6 xl:col-span-8">
+          <div className="min-w-0 space-y-6 xl:col-span-8">
             <SectionCard title={copy.unitCreate.unitInfoTitle}>
               <div className="space-y-4">
                 <FormField
@@ -368,7 +368,7 @@ export function UnitCreate() {
             </SectionCard>
           </div>
 
-          <aside className="xl:col-span-4 xl:sticky xl:top-24">
+          <aside className="min-w-0 xl:col-span-4 xl:sticky xl:top-24">
             <SectionCard
               title={copy.unitCreate.guidanceTitle}
               description={copy.unitCreate.guidanceBody}

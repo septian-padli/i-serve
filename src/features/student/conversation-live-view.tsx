@@ -1504,10 +1504,9 @@ export function ConversationLiveView({
                     </Button>
                   ) : null}
 
-                  {(!micActive || isReplay) &&
-                  (phase === 'listening' ||
-                    phase === 'interrupted' ||
-                    (phase === 'guest-speaking' && !isReplay)) ? (
+                  {phase === 'listening' ||
+                  phase === 'interrupted' ||
+                  (phase === 'guest-speaking' && !isReplay) ? (
                     <Button
                       type="button"
                       size="lg"
