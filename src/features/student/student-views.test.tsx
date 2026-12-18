@@ -23,6 +23,8 @@ import type { ScenarioPublic } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
+  ConversationDetailView,
+  ConversationLiveView,
   ConversationPractice,
   HistoryList,
   LearningCatalog,
@@ -69,13 +71,14 @@ const MOCK_APP_ROUTER = {
 function renderWithStudentShell(
   node: React.ReactNode,
   locale: 'en' | 'id' = 'en',
+  preferredTheme: Profile['preferredTheme'] = 'dark',
 ) {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
       <PathnameContext.Provider value="/app">
         <SearchParamsContext.Provider value={new URLSearchParams()}>
           <StudentProtectedDashboard
-            profile={SYNTHETIC_PROFILE}
+            profile={{ ...SYNTHETIC_PROFILE, preferredTheme }}
             preferredLocale={locale}
           >
             {node}
@@ -321,17 +324,17 @@ describe('student routes SSR rendering and boundaries', () => {
       const convCopy = getStudentUiCopy(locale).conversation;
       expect(conv).toContain('<h1');
       expect(conv).toContain(convCopy.startAction);
-      expect(conv).toContain(convCopy.stageTitle);
+      expect(conv).toContain(convCopy.detail.micCheckTitle);
+      expect(conv).toContain(convCopy.detail.micCheckAction);
       expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
       expect(conv).toContain('bg-[var(--activity-ai)]');
       expect(conv).toContain('bg-[var(--activity-vocab-soft)]/75');
       expect(conv).toContain(convCopy.initiatorStudentShort);
-      expect(conv).toContain('bg-[color:var(--activity-conversation-ink)]');
       expect(conv).not.toContain(convCopy.interruptionsLabel);
       expect(conv).not.toContain(convCopy.replay.modeLabel);
 
-      const conversationWithReplay = renderWithStudentShell(
-        <ConversationPractice
+      const conversationDetailWithReplay = renderWithStudentShell(
+        <ConversationDetailView
           unitSlug={reservationUnitFixture.slug}
           scenarioSlug={reservationScenarioPublic.slug}
           initialUnit={reservationUnitFixture}
@@ -340,9 +343,44 @@ describe('student routes SSR rendering and boundaries', () => {
         />,
         locale,
       );
-      expect(conversationWithReplay).toContain(convCopy.replay.modeLabel);
-      expect(conversationWithReplay).toContain(convCopy.replay.label);
-      expect(conversationWithReplay).not.toContain(convCopy.replay.fileLabel);
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.modeLabel);
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.label);
+      expect(conversationDetailWithReplay).not.toContain(
+        convCopy.replay.fileLabel,
+      );
+
+      const convLiveDark = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'dark',
+      );
+      expect(convLiveDark).toContain('h-dvh');
+      expect(convLiveDark).toContain('overflow-hidden');
+      expect(convLiveDark).toContain('data-orb-appearance="dark"');
+      expect(convLiveDark).toContain('aria-pressed="false"');
+      expect(convLiveDark).toContain(convCopy.live.captionsToggleLabel);
+      expect(convLiveDark).toContain(convCopy.live.transcriptLabel);
+      expect(convLiveDark).toContain(convCopy.live.exitLabel);
+      expect(convLiveDark).not.toContain(convCopy.live.captionsEphemeralNote);
+      expect(convCopy.live.bargeInCompact.split(/\s+/)).toHaveLength(1);
+      expect(convCopy.live.endCallCompact.split(/\s+/)).toHaveLength(1);
+
+      const convLiveLight = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'light',
+      );
+      expect(convLiveLight).toContain('data-orb-appearance="light"');
 
       const act = renderWithStudentShell(
         <ActivityPractice
@@ -799,7 +837,9 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(html).toContain(copy.learning.moreObjectivesCount(1));
       expect(html).toContain(copy.learning.searchPlaceholder);
       expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain(`aria-label="${copy.learning.activityFilterLabel}"`);
+      expect(html).toContain(
+        `aria-label="${copy.learning.activityFilterLabel}"`,
+      );
       expect(html.indexOf(copy.learning.allActivitiesOption)).toBeLessThan(
         html.indexOf(copy.learning.searchPlaceholder),
       );

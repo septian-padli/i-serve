@@ -78,6 +78,11 @@ export {
   type PracticeVoiceStatus,
 } from './practice-frame';
 export {
+  ConversationTranscript,
+  type ConversationTranscriptProps,
+  type ConversationTranscriptItem,
+} from './conversation-transcript';
+export {
   RichTextContent,
   type RichTextContentProps,
 } from './rich-text-content';

@@ -94,6 +94,22 @@ function downsampleToInt16Pcm(
   return pcm;
 }
 
+export function computeAnalyserVolume(
+  analyser: AnalyserNode | null,
+  buffer: Uint8Array<ArrayBuffer> | null,
+): number {
+  if (!analyser || !buffer || buffer.length === 0) return 0;
+  analyser.getByteTimeDomainData(buffer);
+  let sumSquares = 0;
+  for (let i = 0; i < buffer.length; i += 1) {
+    const sample = (buffer[i] - 128) / 128;
+    sumSquares += sample * sample;
+  }
+  const rms = Math.sqrt(sumSquares / buffer.length);
+  if (!Number.isFinite(rms)) return 0;
+  return Math.max(0, Math.min(1, rms));
+}
+
 export interface ConversationRealtimeCallbacks {
   onReady?: (
     payload: Extract<ServerEvent, { type: 'ready' }>['payload'],
@@ -138,12 +154,17 @@ export class ConversationRealtimeClient {
 
   private mediaStream: MediaStream | null = null;
   private captureContext: AudioContext | null = null;
+  private captureAnalyser: AnalyserNode | null = null;
+  private captureAnalyserBuffer: Uint8Array<ArrayBuffer> | null = null;
   private captureProcessor: ScriptProcessorNode | null = null;
   private captureSource: MediaStreamAudioSourceNode | null = null;
   private captureRemainder = new Int16Array(0);
   private micMuted = false;
 
   private playbackContext: AudioContext | null = null;
+  private playbackAnalyser: AnalyserNode | null = null;
+  private playbackAnalyserBuffer: Uint8Array<ArrayBuffer> | null = null;
+  private playbackFloatScratch: Float32Array<ArrayBuffer> = new Float32Array(0);
   private playbackCursorTime = 0;
   private activePlaybackSources = new Set<AudioBufferSourceNode>();
 
@@ -159,6 +180,22 @@ export class ConversationRealtimeClient {
 
   get isOpen(): boolean {
     return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
+  }
+
+  getInputVolume(): number {
+    if (this.micMuted || !this.captureAnalyser) return 0;
+    return computeAnalyserVolume(
+      this.captureAnalyser,
+      this.captureAnalyserBuffer,
+    );
+  }
+
+  getOutputVolume(): number {
+    if (!this.activePlaybackGen || !this.playbackAnalyser) return 0;
+    return computeAnalyserVolume(
+      this.playbackAnalyser,
+      this.playbackAnalyserBuffer,
+    );
   }
 
   connect(ticket: ConnectionTicket): void {
@@ -330,12 +367,20 @@ export class ConversationRealtimeClient {
     if (this.playbackIdleTimer) {
       clearTimeout(this.playbackIdleTimer);
     }
+    const remainingPlaybackMs = this.playbackContext
+      ? Math.max(
+          600,
+          Math.round(
+            (this.playbackCursorTime - this.playbackContext.currentTime) * 1000,
+          ) + 150,
+        )
+      : 600;
     this.playbackIdleTimer = setTimeout(() => {
       if (this.activePlaybackGen === gen) {
         this.activePlaybackGen = null;
         this.callbacks.onPlaybackIdle?.();
       }
-    }, 600);
+    }, remainingPlaybackMs);
   }
 
   private playOutputPcm(payload: Uint8Array): void {
@@ -358,7 +403,10 @@ export class ConversationRealtimeClient {
       payload.byteOffset,
       sampleCount * 2,
     );
-    const floatSamples = new Float32Array(sampleCount);
+    if (this.playbackFloatScratch.length < sampleCount) {
+      this.playbackFloatScratch = new Float32Array(sampleCount);
+    }
+    const floatSamples = this.playbackFloatScratch.subarray(0, sampleCount);
     for (let i = 0; i < sampleCount; i += 1) {
       floatSamples[i] = view.getInt16(i * 2, true) / 0x8000;
     }
@@ -366,9 +414,24 @@ export class ConversationRealtimeClient {
     const audioBuffer = ctx.createBuffer(1, sampleCount, OUTPUT_SAMPLE_RATE_HZ);
     audioBuffer.copyToChannel(floatSamples, 0);
 
+    if (!this.playbackAnalyser && typeof ctx.createAnalyser === 'function') {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.8;
+      analyser.connect(ctx.destination);
+      this.playbackAnalyser = analyser;
+      this.playbackAnalyserBuffer = new Uint8Array(
+        analyser.frequencyBinCount || analyser.fftSize || 128,
+      );
+    }
+
     const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(ctx.destination);
+    if (this.playbackAnalyser) {
+      source.connect(this.playbackAnalyser);
+    } else {
+      source.connect(ctx.destination);
+    }
 
     const startAt = Math.max(ctx.currentTime, this.playbackCursorTime);
     this.playbackCursorTime = startAt + audioBuffer.duration;
@@ -427,6 +490,16 @@ export class ConversationRealtimeClient {
       this.captureContext = ctx;
       const source = ctx.createMediaStreamSource(stream);
       this.captureSource = source;
+      if (typeof ctx.createAnalyser === 'function') {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.8;
+        source.connect(analyser);
+        this.captureAnalyser = analyser;
+        this.captureAnalyserBuffer = new Uint8Array(
+          analyser.frequencyBinCount || analyser.fftSize || 128,
+        );
+      }
       const processor = ctx.createScriptProcessor(4096, 1, 1);
       this.captureProcessor = processor;
 
@@ -517,6 +590,11 @@ export class ConversationRealtimeClient {
       this.captureProcessor.onaudioprocess = null;
       this.captureProcessor = null;
     }
+    if (this.captureAnalyser) {
+      this.captureAnalyser.disconnect?.();
+      this.captureAnalyser = null;
+    }
+    this.captureAnalyserBuffer = null;
     if (this.captureSource) {
       this.captureSource.disconnect();
       this.captureSource = null;
@@ -572,6 +650,11 @@ export class ConversationRealtimeClient {
     }
     this.stopMicrophone();
     this.stopPlaybackAudio();
+    if (this.playbackAnalyser) {
+      this.playbackAnalyser.disconnect?.();
+      this.playbackAnalyser = null;
+    }
+    this.playbackAnalyserBuffer = null;
     if (this.playbackContext) {
       void this.playbackContext.close();
       this.playbackContext = null;

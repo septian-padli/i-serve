@@ -302,11 +302,15 @@ test.describe.serial('navigation, locale and page composition', () => {
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
     await page.getByRole('button', { name: 'Start conversation' }).click();
+    await expect(page).toHaveURL(
+      /\/app\/learning\/telephone-courtesy\/reservation-call\/conversation\/live(\?|$)/,
+    );
     await page.getByRole('button', { name: 'Student turn' }).click();
     await page
       .getByRole('button', { name: 'Interrupt Guest (barge-in)' })
       .click();
     await page.getByRole('button', { name: 'Student turn' }).click();
+    await page.getByRole('button', { name: 'End call' }).click();
     await page.getByRole('button', { name: 'Finish conversation' }).click();
     await expect(
       page.getByText('Post-session assessment pending', { exact: true }),

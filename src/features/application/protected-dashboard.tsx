@@ -121,7 +121,7 @@ function appearanceErrorCopy(locale: UiLocale): string {
 
 /** Focused practice routes own their header, main landmark and exit controls. */
 const FOCUSED_PRACTICE_ROUTE =
-  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation|activity|vocab-focus)$/;
+  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation(?:\/live)?|activity|vocab-focus)$/;
 
 /**
  * Persistent, role/account-scoped authenticated shell. Appearance and locale

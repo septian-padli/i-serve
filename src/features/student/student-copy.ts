@@ -226,6 +226,60 @@ export interface StudentUiCopy {
       complete: string;
       cancelDescription: string;
     };
+    detail: {
+      subtitle: string;
+      objectivesSubtitle: string;
+      micCheckTitle: string;
+      micCheckAction: string;
+      micChecking: string;
+      micReady: string;
+      micPrompt: string;
+      micDenied: string;
+      micUnsupported: string;
+      latestAttemptTitle: string;
+    };
+    live: {
+      exitLabel: string;
+      objectivesButton: (met: number, total: number) => string;
+      objectivesSheetTitle: string;
+      objectivesSheetDescription: string;
+      transcriptLabel: string;
+      captionsOn: string;
+      captionsOff: string;
+      captionsToggleLabel: string;
+      captionsEphemeralNote: string;
+      captionsWaiting: string;
+      speakerYou: string;
+      speakerGuest: string;
+      muteMic: string;
+      unmuteMic: string;
+      mutedBadge: string;
+      bargeInCompact: string;
+      endCallAction: string;
+      endCallCompact: string;
+      connectAudioTitle: string;
+      connectAudioAction: string;
+      endCallDialogTitle: string;
+      endCallDialogDescription: string;
+      endCallFinishAction: string;
+      endCallCancelAction: string;
+      endCallContinueAction: string;
+    };
+    summary: {
+      title: string;
+      cancelledTitle: string;
+      subtitlePending: string;
+      subtitleReady: string;
+      subtitleCancelled: string;
+      durationLabel: string;
+      assessmentLabel: string;
+      scoreValue: (score: number) => string;
+      objectivesLabel: string;
+      noObjectivesRecorded: string;
+      viewHistoryCta: string;
+      practiceAgainAction: string;
+      backToUnitAction: string;
+    };
   };
   activity: {
     title: string;
@@ -794,6 +848,70 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         finishedTitle: 'Replay finished',
         complete: 'Replay runs locally without assessment or history.',
         cancelDescription: 'Stop this replay and end the preview?',
+      },
+      detail: {
+        subtitle: 'Prepare your role and audio before entering the live call.',
+        objectivesSubtitle:
+          'Cover these points naturally during your conversation.',
+        micCheckTitle: 'Audio readiness',
+        micCheckAction: 'Test microphone',
+        micChecking: 'Checking microphone...',
+        micReady: 'Microphone is ready for live conversation.',
+        micPrompt:
+          'Browser permission will be requested when you start, or test now.',
+        micDenied:
+          'Microphone permission is blocked. You can still practice using simulated speech turns.',
+        micUnsupported:
+          'Microphone capture is unavailable here. Simulated turns will be available during the session.',
+        latestAttemptTitle: 'Previous attempt',
+      },
+      live: {
+        exitLabel: 'Exit',
+        objectivesButton: (met, total) => `${met}/${total} Objectives`,
+        objectivesSheetTitle: 'Scenario brief & objectives',
+        objectivesSheetDescription:
+          'Review your role and target points without leaving the call.',
+        transcriptLabel: 'Transcript',
+        captionsOn: 'Captions on',
+        captionsOff: 'Captions',
+        captionsToggleLabel: 'Toggle live captions',
+        captionsEphemeralNote: 'Temporary on-screen captions only (not saved).',
+        captionsWaiting: 'Spoken lines will appear here temporarily...',
+        speakerYou: 'You',
+        speakerGuest: 'Guest',
+        muteMic: 'Mute',
+        unmuteMic: 'Unmute',
+        mutedBadge: 'Mic muted',
+        bargeInCompact: 'Interrupt',
+        endCallAction: 'End call',
+        endCallCompact: 'End',
+        connectAudioTitle: 'Ready to connect audio',
+        connectAudioAction: 'Connect live session',
+        endCallDialogTitle: 'End this conversation?',
+        endCallDialogDescription:
+          'Choose Finish to save and evaluate your session, or Cancel to discard this attempt without scoring.',
+        endCallFinishAction: 'Finish conversation',
+        endCallCancelAction: 'Cancel session',
+        endCallContinueAction: 'Continue talking',
+      },
+      summary: {
+        title: 'Session summary',
+        cancelledTitle: 'Session cancelled',
+        subtitlePending:
+          'Your conversation has ended. Final assessment is being prepared.',
+        subtitleReady:
+          'Review your session outcome below before opening full details in History.',
+        subtitleCancelled:
+          'This attempt was cancelled before completion and will not be scored.',
+        durationLabel: 'Duration',
+        assessmentLabel: 'Assessment',
+        scoreValue: (score) => `${score} / 100`,
+        objectivesLabel: 'Objectives progress',
+        noObjectivesRecorded:
+          'Objective tracking updates appear after real-time evaluation.',
+        viewHistoryCta: 'View session in history',
+        practiceAgainAction: 'Practice again',
+        backToUnitAction: 'Back to unit',
       },
     },
     activity: {
@@ -1435,6 +1553,71 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         finishedTitle: 'Replay selesai',
         complete: 'Replay berjalan secara lokal tanpa penilaian atau riwayat.',
         cancelDescription: 'Hentikan pemutaran dan akhiri pratinjau ini?',
+      },
+      detail: {
+        subtitle:
+          'Siapkan peran dan audio Anda sebelum masuk ke sesi panggilan langsung.',
+        objectivesSubtitle:
+          'Sampaikan poin-poin berikut secara alami selama percakapan.',
+        micCheckTitle: 'Kesiapan audio',
+        micCheckAction: 'Uji mikrofon',
+        micChecking: 'Memeriksa mikrofon...',
+        micReady: 'Mikrofon siap untuk percakapan langsung.',
+        micPrompt: 'Izin browser akan diminta saat memulai, atau uji sekarang.',
+        micDenied:
+          'Izin mikrofon diblokir. Anda tetap dapat berlatih memakai tombol giliran suara simulasi.',
+        micUnsupported:
+          'Mikrofon tidak tersedia di perangkat ini. Mode giliran suara simulasi tetap dapat digunakan.',
+        latestAttemptTitle: 'Percobaan sebelumnya',
+      },
+      live: {
+        exitLabel: 'Keluar',
+        objectivesButton: (met, total) => `${met}/${total} Target`,
+        objectivesSheetTitle: 'Ringkasan skenario & target',
+        objectivesSheetDescription:
+          'Lihat peran dan poin target Anda tanpa meninggalkan sesi.',
+        transcriptLabel: 'Transkrip',
+        captionsOn: 'Teks aktif',
+        captionsOff: 'Teks',
+        captionsToggleLabel: 'Aktifkan/nonaktifkan teks langsung',
+        captionsEphemeralNote:
+          'Teks sementara hanya di layar (tidak disimpan).',
+        captionsWaiting: 'Ucapan akan tampil sementara di sini...',
+        speakerYou: 'Anda',
+        speakerGuest: 'Tamu',
+        muteMic: 'Bisukan',
+        unmuteMic: 'Suarakan',
+        mutedBadge: 'Mikrofon dibisukan',
+        bargeInCompact: 'Potong',
+        endCallAction: 'Akhiri panggilan',
+        endCallCompact: 'Akhiri',
+        connectAudioTitle: 'Siap menghubungkan audio',
+        connectAudioAction: 'Hubungkan sesi langsung',
+        endCallDialogTitle: 'Akhiri percakapan ini?',
+        endCallDialogDescription:
+          'Pilih Selesaikan untuk menyimpan dan menilai sesi, atau Batalkan untuk menghentikan percobaan tanpa penilaian.',
+        endCallFinishAction: 'Selesaikan percakapan',
+        endCallCancelAction: 'Batalkan sesi',
+        endCallContinueAction: 'Lanjut berbicara',
+      },
+      summary: {
+        title: 'Ringkasan sesi',
+        cancelledTitle: 'Sesi dibatalkan',
+        subtitlePending:
+          'Percakapan telah berakhir. Penilaian akhir sedang disiapkan.',
+        subtitleReady:
+          'Tinjau hasil singkat sesi di bawah sebelum membuka detail lengkap di Riwayat.',
+        subtitleCancelled:
+          'Percobaan ini dibatalkan sebelum selesai dan tidak dinilai.',
+        durationLabel: 'Durasi',
+        assessmentLabel: 'Penilaian',
+        scoreValue: (score) => `${score} / 100`,
+        objectivesLabel: 'Progres target',
+        noObjectivesRecorded:
+          'Progres target akan diperbarui sesuai evaluasi percakapan.',
+        viewHistoryCta: 'Lihat sesi di riwayat',
+        practiceAgainAction: 'Latihan lagi',
+        backToUnitAction: 'Kembali ke unit',
       },
     },
     activity: {
