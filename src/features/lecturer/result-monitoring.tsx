@@ -36,6 +36,7 @@ import {
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -481,7 +482,8 @@ export function ResultMonitoring({
           }
         >
           {row.session.finalScore !== null
-            ? row.session.finalScore
+            ? (formatResultScore(row.session.finalScore) ??
+              row.session.finalScore)
             : copy.common.noScoreRecorded}
         </span>
       ),

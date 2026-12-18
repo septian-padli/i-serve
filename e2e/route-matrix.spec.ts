@@ -196,7 +196,7 @@ const LECTURER_EN: RouteCase[] = [
   { path: '/admin/results', heading: 'Learning Results' },
   {
     path: '/admin/results/__fixture_conversation__',
-    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+    heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/settings', heading: 'Account Settings' },
 ];
@@ -222,7 +222,7 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/results?locale=id', heading: 'Hasil Pembelajaran' },
   {
     path: '/admin/results/__fixture_conversation__?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+    heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/settings?locale=id', heading: 'Pengaturan Akun' },
 ];

@@ -23,6 +23,8 @@ import type { ScenarioPublic } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
+  ConversationDetailView,
+  ConversationLiveView,
   ConversationPractice,
   HistoryList,
   LearningCatalog,
@@ -69,13 +71,14 @@ const MOCK_APP_ROUTER = {
 function renderWithStudentShell(
   node: React.ReactNode,
   locale: 'en' | 'id' = 'en',
+  preferredTheme: Profile['preferredTheme'] = 'dark',
 ) {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
       <PathnameContext.Provider value="/app">
         <SearchParamsContext.Provider value={new URLSearchParams()}>
           <StudentProtectedDashboard
-            profile={SYNTHETIC_PROFILE}
+            profile={{ ...SYNTHETIC_PROFILE, preferredTheme }}
             preferredLocale={locale}
           >
             {node}
@@ -321,17 +324,17 @@ describe('student routes SSR rendering and boundaries', () => {
       const convCopy = getStudentUiCopy(locale).conversation;
       expect(conv).toContain('<h1');
       expect(conv).toContain(convCopy.startAction);
-      expect(conv).toContain(convCopy.stageTitle);
+      expect(conv).toContain(convCopy.detail.micCheckTitle);
+      expect(conv).toContain(convCopy.detail.micCheckAction);
       expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
       expect(conv).toContain('bg-[var(--activity-ai)]');
       expect(conv).toContain('bg-[var(--activity-vocab-soft)]/75');
       expect(conv).toContain(convCopy.initiatorStudentShort);
-      expect(conv).toContain('bg-[color:var(--activity-conversation-ink)]');
       expect(conv).not.toContain(convCopy.interruptionsLabel);
       expect(conv).not.toContain(convCopy.replay.modeLabel);
 
-      const conversationWithReplay = renderWithStudentShell(
-        <ConversationPractice
+      const conversationDetailWithReplay = renderWithStudentShell(
+        <ConversationDetailView
           unitSlug={reservationUnitFixture.slug}
           scenarioSlug={reservationScenarioPublic.slug}
           initialUnit={reservationUnitFixture}
@@ -340,9 +343,64 @@ describe('student routes SSR rendering and boundaries', () => {
         />,
         locale,
       );
-      expect(conversationWithReplay).toContain(convCopy.replay.modeLabel);
-      expect(conversationWithReplay).toContain(convCopy.replay.label);
-      expect(conversationWithReplay).not.toContain(convCopy.replay.fileLabel);
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.modeLabel);
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.label);
+      expect(conversationDetailWithReplay).not.toContain(
+        convCopy.replay.fileLabel,
+      );
+
+      const convLiveDark = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'dark',
+      );
+      expect(convLiveDark).toContain('h-dvh');
+      expect(convLiveDark).toContain('overflow-hidden');
+      expect(convLiveDark).toContain('data-orb-appearance="dark"');
+      expect(convLiveDark).toContain('aria-pressed="false"');
+      expect(convLiveDark).toContain(convCopy.live.captionsToggleLabel);
+      expect(convLiveDark).toContain(convCopy.live.transcriptLabel);
+      expect(convLiveDark).toContain(convCopy.live.exitLabel);
+      expect(convLiveDark).not.toContain(convCopy.live.captionsEphemeralNote);
+      expect(convLiveDark).toContain(convCopy.live.endCallDialogDescription);
+      expect(convLiveDark).toContain(convCopy.live.exitDialogDescription);
+      expect(convLiveDark).toContain('bg-success text-success-foreground');
+      expect(convLiveDark).toContain('max-w-md');
+      expect(convLiveDark).toContain('w-[min(23rem,90vw)]');
+      expect(convLiveDark).toContain('min-w-0 flex-1 space-y-2');
+      expect(convLiveDark).toContain(
+        'bg-destructive text-destructive-foreground',
+      );
+      expect(convLiveDark).toContain('bg-info-subtle');
+      expect(
+        convLiveDark.indexOf(convCopy.live.captionsToggleLabel),
+      ).toBeLessThan(
+        convLiveDark.indexOf(
+          convCopy.live.objectivesButton(
+            0,
+            reservationScenarioPublic.objectives.length,
+          ),
+        ),
+      );
+      expect(convCopy.live.bargeInCompact.split(/\s+/)).toHaveLength(1);
+      expect(convCopy.live.endCallCompact.split(/\s+/)).toHaveLength(1);
+
+      const convLiveLight = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'light',
+      );
+      expect(convLiveLight).toContain('data-orb-appearance="light"');
 
       const act = renderWithStudentShell(
         <ActivityPractice
@@ -432,6 +490,60 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(resultZero).toContain(
         getStudentUiCopy(locale).resultDetail.zeroScoreNote,
       );
+      expect(resultZero).not.toContain('[SYNTHETIC] ');
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).conversation.summary.practiceAgainAction,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).resultDetail.contextTitle,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).common.assessmentStatuses.completed,
+      );
+      expect(resultZero).not.toContain(
+        getStudentUiCopy(locale).common.interactionStatuses.finished,
+      );
+      expect(resultZero).toContain('aria-expanded="true"');
+      expect(resultZero).toContain('aria-expanded="false"');
+      expect(resultZero).toContain('hidden lg:block');
+
+      const zeroDetail = toResultDetail(zeroResultFixture);
+      const speechDetail = {
+        ...zeroDetail,
+        speechMetrics: [
+          {
+            source: { kind: 'conversation' as const, segmentNo: 1 },
+            status: 'valid' as const,
+            locale: 'en-US',
+            assessedAt: '2026-12-18T08:00:00.000Z',
+            metrics: {
+              accuracyScore: '92',
+              fluencyScore: '89',
+              completenessScore: '95',
+              prosodyScore: null,
+              pronunciationScore: '90',
+              words: [],
+            },
+          },
+        ],
+      };
+      const resultWithSpeech = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={speechDetail.session.status.sessionSlug}
+          initialDetail={speechDetail}
+        />,
+        locale,
+      );
+      const speechTitleIdx = resultWithSpeech.indexOf(
+        getStudentUiCopy(locale).resultDetail.speechEvidenceTitle,
+      );
+      expect(speechTitleIdx).toBeGreaterThan(-1);
+      const speechCardSnippet = resultWithSpeech.slice(
+        Math.max(0, speechTitleIdx - 220),
+        speechTitleIdx + 480,
+      );
+      expect(speechCardSnippet).not.toContain('lg:hidden');
+      expect(speechCardSnippet).toContain('aria-expanded="false"');
 
       const createdDetail = {
         ...toResultDetail(zeroResultFixture),
@@ -477,6 +589,12 @@ describe('student routes SSR rendering and boundaries', () => {
       const settingsCopy = getStudentUiCopy(locale).settings;
       expect(settings).toContain('Student Test');
       expect(settings).toContain('student-test@example.test');
+      expect(settings).toContain('usr-demo-student-synthetic-1');
+      expect(settings).toContain('settings-language-label');
+      expect(settings).toContain('settings-appearance-label');
+      expect(settings).toContain('settings-profile-name');
+      expect(settings).toContain('aria-label="English (EN)"');
+      expect(settings).toContain('aria-label="Bahasa Indonesia (ID)"');
       expect(settings).toContain(settingsCopy.audioPrivacyTitle);
       expect(settings).toContain(settingsCopy.audioPrivacyDetail);
       expect(settings).not.toContain('Better Auth');
@@ -799,7 +917,9 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(html).toContain(copy.learning.moreObjectivesCount(1));
       expect(html).toContain(copy.learning.searchPlaceholder);
       expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain(`aria-label="${copy.learning.activityFilterLabel}"`);
+      expect(html).toContain(
+        `aria-label="${copy.learning.activityFilterLabel}"`,
+      );
       expect(html.indexOf(copy.learning.allActivitiesOption)).toBeLessThan(
         html.indexOf(copy.learning.searchPlaceholder),
       );

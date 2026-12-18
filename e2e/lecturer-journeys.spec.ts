@@ -324,7 +324,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+        name: 'Taking a Reservation by Phone',
       }),
     ).toBeVisible();
     await expect(
@@ -338,7 +338,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+        name: 'Taking a Reservation by Phone',
       }),
     ).toBeVisible();
     await expect(

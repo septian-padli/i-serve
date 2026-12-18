@@ -34,6 +34,7 @@ import {
 } from '@/components/patterns';
 import { m02Client } from '@/features/learning-content/api-client';
 import { ActivityBadge } from '@/components/patterns/activity-badge';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Button } from '@/components/ui/button';
 import { HistoryOutcomeChart } from './history-outcome-chart';
 import { getStudentUiCopy } from './student-copy';
@@ -450,7 +451,8 @@ export function HistoryList({
         return score !== null && Number.isFinite(score) ? (
           <div className="ml-auto w-full max-w-28 space-y-1.5">
             <span className="block text-base font-semibold tabular-nums text-foreground">
-              {row.summary.finalScore}
+              {formatResultScore(row.summary.finalScore) ??
+                row.summary.finalScore}
             </span>
             <ScoreMeter score={score} max={scoreScaleMax} />
           </div>
@@ -523,7 +525,7 @@ export function HistoryList({
             {score !== null && Number.isFinite(score) ? (
               <>
                 <p className="text-lg font-semibold tabular-nums text-foreground">
-                  {summary.finalScore}
+                  {formatResultScore(summary.finalScore) ?? summary.finalScore}
                 </p>
                 <ScoreMeter
                   score={score}

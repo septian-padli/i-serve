@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { KeyRound } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -235,7 +234,6 @@ export function SignInMethodsCard({
       title={copy.title}
       description={copy.description}
       className={className}
-      actions={<KeyRound className="size-5 text-primary" aria-hidden="true" />}
     >
       <div className="space-y-5">
         <div

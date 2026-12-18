@@ -1,4 +1,5 @@
 import type { StatusBadgeKind } from '@/components/patterns';
+import { formatLocalDateTime } from '@/components/patterns/result-detail-helpers';
 import type {
   ActivityType,
   AssessmentStatus,
@@ -135,21 +136,5 @@ export function formatStudentDateTime(
   isoTimestamp: string,
   locale: UiLocale,
 ): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
-    return isoTimestamp;
-  }
-  const formatted = new Intl.DateTimeFormat(
-    locale === 'id' ? 'id-ID' : 'en-US',
-    {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'Asia/Jakarta',
-    },
-  ).format(date);
-  return `${formatted} WIB`;
+  return formatLocalDateTime(isoTimestamp, locale);
 }

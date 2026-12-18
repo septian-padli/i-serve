@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { getServerEnvironment, type ServerEnvironment } from '../config/env';
 import type { ConversationEvaluatorAdapter } from './evaluator/types';
 import type { LiveAdapter } from './live/types';
@@ -69,7 +70,12 @@ export function resolveAiAdapters(
     configuration,
     live:
       configuration.live.mode === 'mock'
-        ? new MockLiveAdapter()
+        ? new MockLiveAdapter({
+            audioWavPath: resolve(
+              process.cwd(),
+              'public/assets/audio/tts/questions/dummy-audio.wav',
+            ),
+          })
         : realAdapterUnavailable('live'),
     evaluator:
       configuration.evaluator.mode === 'mock'

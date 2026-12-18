@@ -16,6 +16,7 @@ import {
 } from '@/components/patterns/activity-badge';
 import { MetricTile } from '@/components/patterns/stat-card';
 import { SectionCard } from '@/components/patterns/section-card';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { getDashboardCommonCopy } from './dashboard-copy';
 import type {
   ActivityType,
@@ -433,7 +434,7 @@ export function SessionOutcomeDisplay({
       ) : null}
       <span className="text-sm font-semibold tabular-nums text-foreground">
         {summary.finalScore !== null
-          ? `${summary.finalScore}`
+          ? `${formatResultScore(summary.finalScore) ?? summary.finalScore}`
           : copy.noScoreRecorded}
       </span>
     </div>

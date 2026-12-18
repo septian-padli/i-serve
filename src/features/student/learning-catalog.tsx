@@ -190,7 +190,9 @@ export function LearningCatalog({
   const safePage = Math.min(page, totalPages);
 
   const hasActiveFilters = search.trim().length > 0 || !isAllActivities;
-  const displayedUnitCount = isAllActivities ? totalItems : filteredUnits.length;
+  const displayedUnitCount = isAllActivities
+    ? totalItems
+    : filteredUnits.length;
 
   const handleSearchChange = (next: string) => {
     setSearch(next);
@@ -434,7 +436,7 @@ export function LearningCatalog({
             />
           ) : (
             <div className="space-y-5">
-              <div className="grid gap-5 md:grid-cols-2">
+              <div className="grid gap-5 lg:grid-cols-2">
                 {filteredUnits.map((publicUnit, index) => {
                   const unitHref = localeHref(
                     `/app/learning/${publicUnit.slug}`,
@@ -483,7 +485,11 @@ export function LearningCatalog({
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {isSynthetic ? (
-                              <Badge variant="neutral" size="sm">
+                              <Badge
+                                variant="neutral"
+                                size="sm"
+                                className="hidden sm:inline-flex"
+                              >
                                 {copy.learning.syntheticBadgeLabel}
                               </Badge>
                             ) : null}
@@ -514,8 +520,14 @@ export function LearningCatalog({
                         ) : null}
                       </CardHeader>
 
-                      <CardContent className="flex flex-1 flex-col justify-between gap-4 pb-4">
-                        <div className="space-y-2">
+                      <CardContent
+                        className={cn(
+                          'flex flex-1 flex-col justify-between gap-4 pb-4',
+                          !(projection.state === 'ready' && hasReadyProgress) &&
+                            'hidden sm:flex',
+                        )}
+                      >
+                        <div className="hidden space-y-2 sm:block">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                               {copy.unitDetail.objectivesTitle}
@@ -560,9 +572,9 @@ export function LearningCatalog({
 
                         {availableActivities.length > 0 ||
                         (projection.state === 'ready' && hasReadyProgress) ? (
-                          <div className="space-y-3 border-t border-border/60 pt-3">
+                          <div className="space-y-3 sm:border-t sm:border-border/60 sm:pt-3">
                             {availableActivities.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5">
+                              <div className="hidden flex-wrap gap-1.5 sm:flex">
                                 {availableActivities.map((activityType) => (
                                   <ActivityBadge
                                     key={activityType}
@@ -615,8 +627,10 @@ export function LearningCatalog({
                                 : copy.learning.noPublishedScenarios}
                             </span>
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden="true" className="hidden sm:inline">
+                            ·
+                          </span>
+                          <span className="hidden items-center gap-1.5 sm:inline-flex">
                             <History
                               className="size-3.5 shrink-0"
                               aria-hidden="true"

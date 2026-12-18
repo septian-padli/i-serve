@@ -128,8 +128,29 @@ student:
       parent: student_unit_detail
       title: Meet the Guest
       layout: focused
-      purpose: Practice a scenario through interactive conversation with a Virtual Guest.
-      sections: [scenario_context, voice_interface, session_controls]
+      purpose: Review the scenario brief, student role, conversation objectives, and microphone readiness before starting a live conversation.
+      sections:
+        [
+          scenario_brief,
+          student_role,
+          objectives,
+          audio_readiness,
+          start_action,
+        ]
+    - id: student_conversation_live
+      path: /app/learning/[unitSlug]/[scenarioSlug]/conversation/live
+      parent: student_conversation
+      title: Live Conversation
+      layout: focused
+      purpose: Conduct a real-time voice conversation with a Virtual Guest in a non-scrolling 100dvh live voice stage and review a post-call brief summary before navigating to History.
+      sections:
+        [
+          live_header,
+          voice_orb_stage,
+          live_captions,
+          session_controls,
+          post_call_summary,
+        ]
     - id: student_activity
       path: /app/learning/[unitSlug]/[scenarioSlug]/activity
       parent: student_unit_detail

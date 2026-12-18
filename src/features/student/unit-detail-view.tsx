@@ -19,6 +19,7 @@ import {
   RichTextContent,
   SectionHeader,
 } from '@/components/patterns';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -146,7 +147,9 @@ export function resolveUnitDetailLatestAttemptDisplay(
         badgeVariant: 'success',
         badgeLabel:
           attempt.finalScore !== null
-            ? copy.latestAttemptStatuses.scored(attempt.finalScore)
+            ? copy.latestAttemptStatuses.scored(
+                formatResultScore(attempt.finalScore) ?? attempt.finalScore,
+              )
             : copy.latestAttemptStatuses.assessed,
         hint: null,
       };
@@ -449,9 +452,14 @@ export function UnitDetailView({
 
   const unitStatusBadges =
     isSynthetic || isUnitCompleted || isUnitInProgress ? (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-1.5',
+          !isUnitCompleted && !isUnitInProgress && 'hidden lg:flex',
+        )}
+      >
         {isSynthetic ? (
-          <Badge variant="neutral" size="sm">
+          <Badge variant="neutral" size="sm" className="hidden lg:inline-flex">
             {copy.learning.syntheticBadgeLabel}
           </Badge>
         ) : null}
@@ -489,8 +497,8 @@ export function UnitDetailView({
       />
 
       <div className="space-y-2.5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground lg:justify-start">
             <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
               <Layers
                 className="size-3.5 shrink-0 text-muted-foreground"
@@ -500,8 +508,10 @@ export function UnitDetailView({
                 {copy.learning.unitScenariosCount(publicUnit.scenarios.length)}
               </span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="hidden lg:inline">
+              ·
+            </span>
+            <span className="hidden items-center gap-1.5 lg:inline-flex">
               <History className="size-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {projectionState === 'loading'
@@ -518,7 +528,9 @@ export function UnitDetailView({
             unitAttemptSummary &&
             unitAttemptSummary.sessionCount > 0 ? (
               <>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="hidden lg:inline">
+                  ·
+                </span>
                 <Link
                   href={localeHref('/app/history', locale)}
                   className="font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -529,16 +541,20 @@ export function UnitDetailView({
             ) : null}
           </div>
 
-          <div className="text-xs text-muted-foreground sm:text-right">
+          <div className="text-xs text-muted-foreground lg:text-right">
             {projectionState === 'loading' ? (
               <span>{copy.unitDetail.progressLoading}</span>
             ) : hasReadyProgress ? (
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:justify-end">
-                <span>
+              <div className="flex items-baseline justify-between gap-x-2 gap-y-0.5 lg:justify-end">
+                <span className="lg:hidden">
+                  {copy.learning.unitProgressLabel(unitCompleted, unitTotal)}
+                </span>
+                <span className="hidden lg:inline">
                   {copy.unitDetail.progressSummary(unitCompleted, unitTotal)}
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-foreground">
-                  ({unitPercent}%)
+                  <span className="lg:hidden">{unitPercent}%</span>
+                  <span className="hidden lg:inline">({unitPercent}%)</span>
                 </span>
               </div>
             ) : unitProgress.status === 'empty' ? (
@@ -556,10 +572,6 @@ export function UnitDetailView({
             size="md"
           />
         ) : null}
-
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {copy.common.noCombinedScore}
-        </p>
       </div>
       {projectionState === 'error' ? (
         <p role="alert" className="text-xs leading-relaxed text-destructive">
@@ -914,6 +926,10 @@ export function UnitDetailView({
           </div>
         )}
       </section>
+
+      <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
+        {copy.common.noCombinedScore}
+      </p>
     </div>
   );
 }

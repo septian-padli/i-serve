@@ -151,7 +151,7 @@ test.describe.serial('review remediation regressions', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: /Telephone Courtesy: Taking a Reservation by Phone/,
+        name: /Taking a Reservation by Phone/,
       }),
     ).toBeVisible();
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);

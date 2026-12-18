@@ -7,7 +7,7 @@ import type { BreadcrumbItem } from '@/lib/ui/types';
 
 export interface PageHeaderProps {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   breadcrumbs?: readonly BreadcrumbItem[];
   breadcrumbLabel?: string;
   backLink?: { label: string; href: string };
@@ -38,7 +38,10 @@ export function PageHeader({
             <div className="-mt-3 sm:-mt-2">
               <Link
                 href={backLink.href}
-                className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+                className={cn(
+                  '-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9',
+                  breadcrumbs && breadcrumbs.length > 0 && 'sm:hidden',
+                )}
               >
                 <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
                 <span>{backLink.label}</span>
@@ -52,6 +55,7 @@ export function PageHeader({
               className={cn(
                 '-mb-2.5 sm:-mb-1.5',
                 !backLink && '-mt-3 sm:-mt-2',
+                backLink && 'hidden sm:block',
               )}
             >
               <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -60,11 +64,11 @@ export function PageHeader({
                   return (
                     <li
                       key={`${crumb.label}-${index}`}
-                      className="inline-flex items-center gap-1.5"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1.5"
                     >
                       {index > 0 ? (
                         <ChevronRight
-                          className="size-3.5 text-muted-foreground"
+                          className="size-3.5 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                       ) : null}
@@ -76,17 +80,17 @@ export function PageHeader({
                             index === 0 && '-ml-1',
                           )}
                         >
-                          {crumb.label}
+                          <span className="truncate">{crumb.label}</span>
                         </Link>
                       ) : (
                         <span
                           aria-current={isLast ? 'page' : undefined}
                           className={cn(
-                            'inline-flex min-h-11 items-center py-0.5 sm:min-h-8',
+                            'inline-flex min-h-11 min-w-0 items-center py-0.5 sm:min-h-8',
                             isLast && 'text-foreground',
                           )}
                         >
-                          {crumb.label}
+                          <span className="truncate">{crumb.label}</span>
                         </span>
                       )}
                     </li>

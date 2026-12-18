@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
-import { ConversationPractice } from '@/features/student/conversation-practice';
+import { ConversationDetailView } from '@/features/student/conversation-detail-view';
 
 export const metadata: Metadata = {
   title: 'Conversation practice',
@@ -28,7 +28,7 @@ export default async function StudentConversationPage({
 
   return (
     <ProtectedPage role="student" searchParams={searchParams}>
-      <ConversationPractice
+      <ConversationDetailView
         unitSlug={unitSlug}
         scenarioSlug={scenarioSlug}
         enableReplay={enableReplay}

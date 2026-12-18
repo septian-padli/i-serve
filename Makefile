@@ -9,11 +9,49 @@ SHELL := /bin/sh
 
 LOCAL_MOCK_ENV := AI_PROVIDER_MODE=mock AI_LIVE_MODE=mock AI_EVALUATOR_MODE=mock AI_SPEECH_MODE=mock AI_TTS_MODE=mock
 
-.PHONY: help db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary garage-up garage-verify
+TAILSCALE_BIN ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
 
-help: ## Show available database targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
+# Recursive (=) on purpose: resolved only when a Tailscale target uses it.
+TS_HOST ?= $(shell "$(TAILSCALE_BIN)" status --json 2>/dev/null | bun -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write((j.Self?.DNSName||"").replace(/\.$$/,""))}catch{}})')
+
+.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary garage-up garage-verify
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z_\\:-]+:.*?## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = "[[:space:]]+##[[:space:]]+"}; {match($$1, /^[a-zA-Z_-]+(\\:[a-zA-Z_-]+)?/); name = substr($$1, RSTART, RLENGTH); gsub(/\\/, "", name); printf "  %-20s %s\n", name, $$2}'
+
+dev: ## Run web, realtime and worker in one terminal (localhost origin)
+	@scripts/runtime/dev-stack.sh
+
+dev\:net: ## Run the dev stack over this machine's Tailscale Serve origin
+	@bin="$(TAILSCALE_BIN)"; \
+	host="$(TS_HOST)"; \
+	if [ ! -x "$$bin" ]; then \
+		echo 'Tailscale CLI not found. Use "make dev" for localhost, or install Tailscale.' >&2; \
+		exit 1; \
+	fi; \
+	if ! "$$bin" status >/dev/null 2>&1; then \
+		echo 'Tailscale is not running or not connected. Run "tailscale up" first.' >&2; \
+		exit 1; \
+	fi; \
+	if [ -z "$$host" ]; then \
+		echo 'Could not resolve the Tailscale DNS name for this machine. Enable MagicDNS or pass TS_HOST=...' >&2; \
+		exit 1; \
+	fi; \
+	if ! "$$bin" serve status 2>/dev/null | grep -q '127.0.0.1:3002'; then \
+		echo 'Tailscale Serve is not exposing the web dev server on :443.' >&2; \
+		echo 'Run: tailscale serve --bg --https=443 http://127.0.0.1:3002' >&2; \
+		exit 1; \
+	fi; \
+	if ! "$$bin" serve status 2>/dev/null | grep -q '127.0.0.1:3003'; then \
+		echo 'Tailscale Serve is not exposing the realtime gateway on :8443.' >&2; \
+		echo 'Run: tailscale serve --bg --https=8443 http://127.0.0.1:3003' >&2; \
+		exit 1; \
+	fi; \
+	$(MAKE) dev \
+		BETTER_AUTH_URL="https://$$host" \
+		REALTIME_PUBLIC_URL="https://$$host:8443" \
+		REALTIME_ALLOWED_ORIGINS="https://$$host"
 
 db-reset: ## Reset, migrate, fully seed and verify the local dataset (destructive)
 	@if [ "$$FORCE" != "1" ]; then \

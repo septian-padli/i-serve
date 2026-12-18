@@ -538,26 +538,64 @@ export interface LecturerCopy {
     studentCardTitle: string;
     inspectStudentAction: string;
     sessionOverviewTitle: string;
+    activityLabel: string;
     interactionLabel: string;
     assessmentLabel: string;
     feedbackStatusLabel: string;
     endReasonLabel: string;
+    endReasonPending: string;
+    endReasons: Record<
+      | 'manual_finish'
+      | 'objectives_met'
+      | 'inactivity'
+      | 'duration_limit'
+      | 'all_answers'
+      | 'vocab_policy'
+      | 'cancelled'
+      | 'technical_failure',
+      string
+    >;
+    durationLabel: string;
     startedAtLabel: string;
     endedAtLabel: string;
     assessmentCardTitle: string;
     scoreLabel: string;
+    scoreScaleSuffix: string;
+    meanLabel: string;
+    cefrLabel: string;
+    assessedAtLabel: string;
+    unresolvedMetric: string;
     feedbackLabel: string;
     noFeedback: string;
+    dimensionsTitle: string;
+    dimensionsEmpty: string;
+    strongestCriterion: string;
+    focusCriterion: string;
+    radarChartLabel: string;
     versionsTitle: string;
     unitVersionLabel: string;
     scenarioVersionLabel: string;
     configVersionLabel: string;
     rubricVersionLabel: string;
     aiConfigVersionLabel: string;
+    provenanceLabel: string;
     questionsTitle: string;
+    questionSlotLabel: (position: number) => string;
     questionTextHidden: string;
+    submissionAccepted: string;
     vocabTitle: string;
+    vocabStatusLabels: Record<
+      'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
+      string
+    >;
+    vocabTextKindLabels: Record<'word' | 'phrase' | 'sentence', string>;
+    activityNames: Record<'conversation' | 'activity' | 'vocab_focus', string>;
     speechEvidenceTitle: string;
+    speechAverageTitle: string;
+    speechSegmentsTitle: string;
+    speechSegmentLabel: (index: number) => string;
+    showAllSegments: (count: number) => string;
+    showFewerSegments: string;
     speechStatusLabels: Record<string, string>;
     accuracyLabel: string;
     fluencyLabel: string;
@@ -1280,26 +1318,76 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       studentCardTitle: 'Participant context',
       inspectStudentAction: 'Open user detail',
       sessionOverviewTitle: 'Session overview',
+      activityLabel: 'Activity',
       interactionLabel: 'Interaction status',
       assessmentLabel: 'Assessment status',
       feedbackStatusLabel: 'Feedback status',
       endReasonLabel: 'End reason',
+      endReasonPending: 'Session still open',
+      endReasons: {
+        manual_finish: 'Ended manually',
+        objectives_met: 'Objectives met',
+        inactivity: 'Inactivity',
+        duration_limit: 'Duration limit',
+        all_answers: 'All 5 answers submitted',
+        vocab_policy: 'Vocab session finished',
+        cancelled: 'Cancelled by student',
+        technical_failure: 'Technical failure',
+      },
+      durationLabel: 'Duration',
       startedAtLabel: 'Started at',
       endedAtLabel: 'Ended at',
       assessmentCardTitle: 'Independent assessment outcome',
       scoreLabel: 'Final score',
+      scoreScaleSuffix: '/ 100',
+      meanLabel: 'Weighted mean',
+      cefrLabel: 'CEFR estimate',
+      assessedAtLabel: 'Assessed at',
+      unresolvedMetric: 'Not available',
       feedbackLabel: 'Written feedback',
       noFeedback: 'No written feedback recorded for this session state.',
+      dimensionsTitle: 'Rubric criterion breakdown',
+      dimensionsEmpty:
+        'No criterion-level breakdown is available for this attempt.',
+      strongestCriterion: 'Strongest',
+      focusCriterion: 'Focus area',
+      radarChartLabel: 'Rubric criterion radar chart',
       versionsTitle: 'Pinned assessment versions',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Configuration version',
       rubricVersionLabel: 'Rubric version ID',
       aiConfigVersionLabel: 'AI configuration ID',
+      provenanceLabel: 'Rubric & AI provenance',
       questionsTitle: 'Activity question evidence',
+      questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
+      submissionAccepted: 'Accepted response',
       vocabTitle: 'Language Boost reference items',
+      vocabStatusLabels: {
+        pending: 'Pending',
+        in_progress: 'In progress',
+        passed: 'Passed',
+        exhausted: 'Exhausted',
+        failed: 'Failed',
+        skipped: 'Skipped',
+      },
+      vocabTextKindLabels: {
+        word: 'Word',
+        phrase: 'Phrase',
+        sentence: 'Sentence',
+      },
+      activityNames: {
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
+      },
       speechEvidenceTitle: 'Authorized speech evidence',
+      speechAverageTitle: 'Average across segments',
+      speechSegmentsTitle: 'Per-segment breakdown',
+      speechSegmentLabel: (index) => `Segment #${index}`,
+      showAllSegments: (count) => `Show all ${count} segments`,
+      showFewerSegments: 'Show fewer',
       speechStatusLabels: {
         valid: 'Valid',
         insufficient: 'Insufficient',
@@ -2036,26 +2124,76 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       studentCardTitle: 'Konteks peserta',
       inspectStudentAction: 'Buka detail pengguna',
       sessionOverviewTitle: 'Ringkasan sesi',
+      activityLabel: 'Aktivitas',
       interactionLabel: 'Status interaksi',
       assessmentLabel: 'Status penilaian',
       feedbackStatusLabel: 'Status umpan balik',
       endReasonLabel: 'Alasan berakhir',
+      endReasonPending: 'Sesi belum berakhir',
+      endReasons: {
+        manual_finish: 'Diakhiri manual',
+        objectives_met: 'Tujuan tercapai',
+        inactivity: 'Tidak ada aktivitas',
+        duration_limit: 'Batas durasi',
+        all_answers: '5 jawaban terkirim',
+        vocab_policy: 'Sesi kosakata selesai',
+        cancelled: 'Dibatalkan mahasiswa',
+        technical_failure: 'Kendala teknis',
+      },
+      durationLabel: 'Durasi sesi',
       startedAtLabel: 'Dimulai',
       endedAtLabel: 'Berakhir',
       assessmentCardTitle: 'Hasil penilaian independen',
       scoreLabel: 'Skor akhir',
+      scoreScaleSuffix: '/ 100',
+      meanLabel: 'Rata-rata terbobot',
+      cefrLabel: 'Estimasi CEFR',
+      assessedAtLabel: 'Dinilai pada',
+      unresolvedMetric: 'Tidak tersedia',
       feedbackLabel: 'Umpan balik tertulis',
       noFeedback: 'Tidak ada umpan balik tertulis untuk status sesi ini.',
+      dimensionsTitle: 'Rincian kriteria rubrik',
+      dimensionsEmpty:
+        'Rincian kriteria penilaian belum tersedia untuk sesi ini.',
+      strongestCriterion: 'Terkuat',
+      focusCriterion: 'Perlu perhatian',
+      radarChartLabel: 'Grafik radar kriteria rubrik',
       versionsTitle: 'Versi penilaian tersemat',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
+      provenanceLabel: 'Provenance rubrik & AI',
       questionsTitle: 'Bukti soal Catch the Point',
+      questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
+      submissionAccepted: 'Jawaban diterima',
       vocabTitle: 'Item referensi Language Boost',
+      vocabStatusLabels: {
+        pending: 'Menunggu',
+        in_progress: 'Berlangsung',
+        passed: 'Lulus standar',
+        exhausted: 'Batas habis',
+        failed: 'Gagal',
+        skipped: 'Dilewati',
+      },
+      vocabTextKindLabels: {
+        word: 'Kata',
+        phrase: 'Frasa',
+        sentence: 'Kalimat',
+      },
+      activityNames: {
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
+      },
       speechEvidenceTitle: 'Bukti ucapan yang diizinkan',
+      speechAverageTitle: 'Rata-rata seluruh segmen',
+      speechSegmentsTitle: 'Rincian per segmen',
+      speechSegmentLabel: (index) => `Segmen #${index}`,
+      showAllSegments: (count) => `Tampilkan semua ${count} segmen`,
+      showFewerSegments: 'Tampilkan lebih sedikit',
       speechStatusLabels: {
         valid: 'Valid',
         insufficient: 'Tidak memadai',

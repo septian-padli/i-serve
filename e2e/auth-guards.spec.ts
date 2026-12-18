@@ -142,6 +142,7 @@ test.describe.serial('authentication and authorization boundary', () => {
     for (const route of [
       '/app',
       '/app/learning/telephone-courtesy/reservation-call/conversation',
+      '/app/learning/telephone-courtesy/reservation-call/conversation/live',
       '/app/history/sess-demo-conversation',
       '/app/settings',
     ]) {
