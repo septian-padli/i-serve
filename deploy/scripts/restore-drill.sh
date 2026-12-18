@@ -81,6 +81,6 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in
 
 docker compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d postgres -c \"DROP DATABASE IF EXISTS ${DRILL_DB};\" -c \"CREATE DATABASE ${DRILL_DB};\""
 docker compose exec -T db sh -c "pg_restore -U \"\$POSTGRES_USER\" -d ${DRILL_DB} --no-owner --no-acl --exit-on-error" < "$TMP_DUMP"
-docker compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d ${DRILL_DB} -c \"SELECT count(*) AS users FROM app.users; SELECT count(*) AS units FROM app.units; SELECT count(*) AS migrations FROM drizzle.__drizzle_migrations;\""
+docker compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d ${DRILL_DB} -c \"SELECT count(*) AS users FROM app.users; SELECT count(*) AS learning_units FROM app.learning_units; SELECT count(*) AS migrations FROM drizzle.__drizzle_migrations;\""
 
 echo "RESTORE_DRILL_PASS: verified ${DRILL_DB} and cleaned up"

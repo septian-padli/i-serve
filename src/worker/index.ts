@@ -8,7 +8,10 @@ import { ensureConversationQueues } from '../infrastructure/queue/boss';
 import { reconcileGeneratedAudioOrphans } from '../features/learning-content/audio-generation-pipeline';
 import { processAssessActivityJob } from './handlers/assess-activity';
 import { processAssessConversationJob } from './handlers/assess-conversation';
-import { processAssessVocabJob } from './handlers/assess-vocab';
+import {
+  processAssessVocabJob,
+  type AssessVocabDependencies,
+} from './handlers/assess-vocab';
 import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
@@ -49,6 +52,7 @@ export interface ConversationWorkerOptions {
     failed: number;
   }) => void;
   maxEvaluatorRetries?: number;
+  vocabFeedbackGenerator?: AssessVocabDependencies['feedbackGenerator'];
   onStatisticsRecomputed?: (sessionId: string) => Promise<void> | void;
 }
 
@@ -148,6 +152,7 @@ export function createConversationWorker(
               {
                 db: options.db,
                 boss: options.boss,
+                feedbackGenerator: options.vocabFeedbackGenerator,
               },
               parsed.data,
             );
