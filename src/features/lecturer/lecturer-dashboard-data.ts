@@ -7,10 +7,13 @@ import type {
 } from '@/contracts/dto';
 import { isQualifyingCompletedInteraction } from '@/features/dashboard/semantics';
 import type {
+  LecturerCefrBucket,
+  LecturerDailyTrendPoint,
   LecturerDashboardData,
   LecturerDashboardSummary,
   LecturerStudentStat,
   LecturerUnitStat,
+  LecturerWorkspaceSummary,
   StatusCounts,
 } from '@/features/dashboard/types';
 import { m06Client } from '@/features/results/api-client';
@@ -43,8 +46,12 @@ export interface BuildLecturerDashboardDataInput {
   pilotStatistics: PilotStatistics;
   units: readonly UnitManagement[];
   scenarioCounts?: Readonly<Record<string, number | null>>;
+  cefrDistribution?: readonly LecturerCefrBucket[];
+  workspaceSummary?: Partial<LecturerWorkspaceSummary>;
   calculatedAt?: string;
 }
+
+const DAILY_TREND_LIMIT = 90;
 
 export function buildLecturerDashboardData(
   input: BuildLecturerDashboardDataInput,
@@ -232,6 +239,74 @@ export function buildLecturerDashboardData(
     .sort(compareResultsNewestFirst)
     .slice(0, 5);
 
+  const dailyTrendMap = new Map<
+    string,
+    {
+      date: string;
+      totalSessions: number;
+      conversationSessions: number;
+      activitySessions: number;
+      vocabFocusSessions: number;
+      completedInteractions: number;
+    }
+  >();
+
+  for (const entry of input.results) {
+    const { status } = entry.session;
+    const dateKey = status.createdAt.slice(0, 10);
+    const qualifies = isQualifyingCompletedInteraction(status);
+    const existingDay = dailyTrendMap.get(dateKey) ?? {
+      date: dateKey,
+      totalSessions: 0,
+      conversationSessions: 0,
+      activitySessions: 0,
+      vocabFocusSessions: 0,
+      completedInteractions: 0,
+    };
+    existingDay.totalSessions += 1;
+    if (status.activityType === 'conversation') {
+      existingDay.conversationSessions += 1;
+    } else if (status.activityType === 'activity') {
+      existingDay.activitySessions += 1;
+    } else {
+      existingDay.vocabFocusSessions += 1;
+    }
+    if (qualifies) existingDay.completedInteractions += 1;
+    dailyTrendMap.set(dateKey, existingDay);
+  }
+
+  const allDailyTrend: LecturerDailyTrendPoint[] = [
+    ...dailyTrendMap.values(),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const dailyActivityTrend =
+    allDailyTrend.length > DAILY_TREND_LIMIT
+      ? allDailyTrend.slice(-DAILY_TREND_LIMIT)
+      : allDailyTrend;
+
+  const publishedUnits = input.units.filter(
+    (unit) => unit.status === 'published',
+  ).length;
+  const draftUnits = input.units.filter(
+    (unit) => unit.status === 'draft',
+  ).length;
+  const totalScenarioCount = Object.values(
+    input.scenarioCounts ?? {},
+  ).reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const workspaceSummary: LecturerWorkspaceSummary = {
+    activeStudents:
+      input.workspaceSummary?.activeStudents ?? participantSlugs.size,
+    inactiveStudents: input.workspaceSummary?.inactiveStudents ?? 0,
+    activeLecturers: input.workspaceSummary?.activeLecturers ?? 1,
+    pendingInvitations: input.workspaceSummary?.pendingInvitations ?? 0,
+    publishedUnits: input.workspaceSummary?.publishedUnits ?? publishedUnits,
+    draftUnits: input.workspaceSummary?.draftUnits ?? draftUnits,
+    publishedScenarios:
+      input.workspaceSummary?.publishedScenarios ?? totalScenarioCount,
+    draftScenarios: input.workspaceSummary?.draftScenarios ?? 0,
+    activeBanners: input.workspaceSummary?.activeBanners ?? 0,
+    totalBanners: input.workspaceSummary?.totalBanners ?? 0,
+  };
+
   return {
     calculatedAt,
     summary,
@@ -239,6 +314,9 @@ export function buildLecturerDashboardData(
     unitStatistics,
     studentStatistics,
     recentActivities,
+    dailyActivityTrend,
+    cefrDistribution: input.cefrDistribution ?? [],
+    workspaceSummary,
     tableLimits: {
       unitStatistics: {
         returnedCount: unitStatistics.length,
@@ -249,6 +327,11 @@ export function buildLecturerDashboardData(
         returnedCount: studentStatistics.length,
         totalCount: studentStatistics.length,
         truncated: false,
+      },
+      dailyActivityTrend: {
+        returnedCount: dailyActivityTrend.length,
+        totalCount: allDailyTrend.length,
+        truncated: allDailyTrend.length > dailyActivityTrend.length,
       },
     },
   };
@@ -293,6 +376,11 @@ export function mapLecturerDashboardDto(
         totalCount: Number(dto.tableLimits.studentStatistics.totalCount),
         truncated: dto.tableLimits.studentStatistics.truncated,
       },
+      dailyActivityTrend: {
+        returnedCount: Number(dto.tableLimits.dailyActivityTrend.returnedCount),
+        totalCount: Number(dto.tableLimits.dailyActivityTrend.totalCount),
+        truncated: dto.tableLimits.dailyActivityTrend.truncated,
+      },
     },
     studentStatistics: dto.studentStatistics.map((student) => ({
       studentSlug: student.studentSlug,
@@ -306,6 +394,33 @@ export function mapLecturerDashboardDto(
       lastActivityAt: student.lastActivityAt,
     })),
     recentActivities: dto.recentActivities,
+    dailyActivityTrend: dto.dailyActivityTrend.map((point) => ({
+      date: point.date,
+      totalSessions: Number(point.totalSessions),
+      conversationSessions: Number(point.conversationSessions),
+      activitySessions: Number(point.activitySessions),
+      vocabFocusSessions: Number(point.vocabFocusSessions),
+      completedInteractions: Number(point.completedInteractions),
+    })),
+    cefrDistribution: dto.cefrDistribution.map((bucket) => ({
+      cefrLevel: bucket.cefrLevel,
+      totalCount: Number(bucket.totalCount),
+      conversationCount: Number(bucket.conversationCount),
+      activityCount: Number(bucket.activityCount),
+      vocabFocusCount: Number(bucket.vocabFocusCount),
+    })),
+    workspaceSummary: {
+      activeStudents: Number(dto.workspaceSummary.activeStudents),
+      inactiveStudents: Number(dto.workspaceSummary.inactiveStudents),
+      activeLecturers: Number(dto.workspaceSummary.activeLecturers),
+      pendingInvitations: Number(dto.workspaceSummary.pendingInvitations),
+      publishedUnits: Number(dto.workspaceSummary.publishedUnits),
+      draftUnits: Number(dto.workspaceSummary.draftUnits),
+      publishedScenarios: Number(dto.workspaceSummary.publishedScenarios),
+      draftScenarios: Number(dto.workspaceSummary.draftScenarios),
+      activeBanners: Number(dto.workspaceSummary.activeBanners),
+      totalBanners: Number(dto.workspaceSummary.totalBanners),
+    },
   };
 }
 

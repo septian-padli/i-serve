@@ -12,11 +12,13 @@ import {
 } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Profile } from '@/contracts/dto/profile';
+import { toast } from 'sonner';
 import {
   identityClient,
   ApiProblemError,
 } from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
+import { Toaster } from '@/components/ui/sonner';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -119,7 +121,7 @@ function appearanceErrorCopy(locale: UiLocale): string {
 
 /** Focused practice routes own their header, main landmark and exit controls. */
 const FOCUSED_PRACTICE_ROUTE =
-  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation|activity|vocab-focus)$/;
+  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation(?:\/live)?|activity|vocab-focus)$/;
 
 /**
  * Persistent, role/account-scoped authenticated shell. Appearance and locale
@@ -151,7 +153,6 @@ function ProtectedDashboardSession({
   children,
 }: ProtectedDashboardProps) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [overrideProfile, setOverrideProfile] = useState<Profile | null>(null);
   const [appearance, setAppearance] = useState<AppearanceTheme>(
     profile.preferredTheme,
@@ -185,7 +186,6 @@ function ProtectedDashboardSession({
   );
   async function signOut() {
     setPending(true);
-    setError(null);
     try {
       const response = await fetch('/api/auth/sign-out', {
         method: 'POST',
@@ -195,7 +195,7 @@ function ProtectedDashboardSession({
       if (!response.ok) throw new Error('Sign-out failed');
       window.location.assign(localeHref('/login', locale));
     } catch {
-      setError(
+      toast.error(
         locale === 'id'
           ? 'Tidak dapat keluar. Coba lagi.'
           : 'Unable to sign out. Try again.',
@@ -279,17 +279,10 @@ function ProtectedDashboardSession({
               signOutLoading={pending}
             >
               <DocumentLanguage locale={locale} />
-              {error ? (
-                <p
-                  role="alert"
-                  className="mb-4 rounded-md border border-destructive p-3 text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
               {children}
             </Shell>
           )}
+          <Toaster />
         </div>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>

@@ -1,5 +1,7 @@
 export { LearningCatalog } from './learning-catalog';
 export { UnitDetailView } from './unit-detail-view';
+export { ConversationDetailView } from './conversation-detail-view';
+export { ConversationLiveView } from './conversation-live-view';
 export { ConversationPractice } from './conversation-practice';
 export { ActivityPractice } from './activity-practice';
 export { VocabFocusPractice } from './vocab-focus-practice';

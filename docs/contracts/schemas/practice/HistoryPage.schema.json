@@ -13,6 +13,34 @@
     },
     "pagination": {
       "$ref": "urn:iserve:contract:1:CursorMeta"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pendingOrWithheld": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedOrCancelled": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "total",
+        "scored",
+        "pendingOrWithheld",
+        "failedOrCancelled"
+      ]
     }
   },
   "required": [

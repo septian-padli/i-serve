@@ -399,7 +399,9 @@ export function ActivityPractice({
     if (!audioUrl) return;
     const element = audioRef.current;
     if (!element) return;
-    element.src = audioUrl;
+    if (element.getAttribute('src') !== audioUrl) {
+      element.src = audioUrl;
+    }
     if (pendingAutoplayRef.current) {
       pendingAutoplayRef.current = false;
       void element
@@ -1359,6 +1361,7 @@ export function ActivityPractice({
               allowResubmit={allowResubmit}
               audioUrl={audioUrl}
               previewUrl={previewUrl}
+              replayLimit={sessionData?.limits.replayLimit ?? null}
               selectedBoolean={selectedBoolean}
               playbackError={playbackError}
               inlineError={inlineError}

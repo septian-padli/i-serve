@@ -3,6 +3,7 @@ import { ExternalLink, ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
+import { HorizontalOverflowTrack } from './horizontal-overflow-track';
 import {
   isSafeHttpsHref,
   type RichTextDocument,
@@ -164,18 +165,19 @@ function renderNode(
       const headerRows = firstRowHasHeader ? rows.slice(0, 1) : [];
       const bodyRows = firstRowHasHeader ? rows.slice(1) : rows;
       return (
-        <div
+        <HorizontalOverflowTrack
           key={key}
-          tabIndex={0}
           role="region"
-          aria-label={options.tableLabel}
-          className="my-4 overflow-x-auto rounded-md border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          ariaLabel={options.tableLabel}
+          tabIndex={0}
+          className="rich-text-table-frame my-4 bg-card shadow-none"
+          scrollerClassName="p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <table className="w-full border-collapse text-left text-sm">
             {headerRows.length > 0 ? <thead>{headerRows}</thead> : null}
             <tbody>{bodyRows}</tbody>
           </table>
-        </div>
+        </HorizontalOverflowTrack>
       );
     }
 
@@ -292,7 +294,7 @@ export function RichTextContent({
   }
 
   return (
-    <div className={cn('rich-text-prose', className)}>
+    <div className={cn('rich-text-prose min-w-0 w-full', className)}>
       {contentNodes.map((node, index) =>
         renderNode(node, `rt-${index}`, {
           baseHeadingLevel,

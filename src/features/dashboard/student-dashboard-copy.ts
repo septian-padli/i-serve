@@ -20,6 +20,11 @@ export interface StudentDashboardCopy {
     continueDescription: string;
     freeSelectionNote: string;
     openUnitAction: string;
+    continueUnitAction: string;
+    reviewUnitAction: string;
+    syntheticBadgeLabel: string;
+    unitCompletedLabel: string;
+    unitInProgressLabel: string;
     noPublishedUnits: string;
     noPublishedScenariosInUnit: string;
     publishedScenariosCount: (count: number) => string;
@@ -27,11 +32,13 @@ export interface StudentDashboardCopy {
     recentTitle: string;
     recentDescription: string;
     recentLimitedNotice: (shown: number, total: number) => string;
+    recentMoreHistoryPrompt: (remaining: number) => string;
     viewHistoryAction: string;
     viewDetailAction: string;
     scoreLabel: string;
     progressTitle: string;
     progressDescription: string;
+    progressMethodNote: string;
     progressSummary: (completed: number, total: number) => string;
     progressNoActivities: string;
     progressUnavailable: string;
@@ -86,8 +93,8 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     pageTitle: 'Student Home',
     welcomePrefix: 'Welcome,',
     welcomeSubtitle:
-      'Beyond the Menu speaking practice workspace. Choose any published unit freely and track each activity separately.',
-    browseLearningAction: 'Open learning catalog',
+      'Beyond the Menu speaking practice workspace. Pick any available unit and track each activity separately.',
+    browseLearningAction: 'Learning',
     overallTitle: 'Overall session summary',
     overallDescription:
       'Counts across your practice attempts. Non-scored outcomes stay separate from numeric zero.',
@@ -95,14 +102,20 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     activityStatsDescription:
       'Each activity tracks its own eligible attempts and independent status.',
     continueTitle: 'Continue learning',
-    continueDescription: 'Published Beyond the Menu units ready for practice.',
+    continueDescription:
+      'Choose any available unit to practice at your own pace, in any order.',
     freeSelectionNote:
       'Units and available activities can be opened in any order without prerequisites.',
     openUnitAction: 'Open unit',
-    noPublishedUnits: 'No units are published right now.',
-    noPublishedScenariosInUnit: 'No published scenarios available yet',
+    continueUnitAction: 'Continue',
+    reviewUnitAction: 'Review unit',
+    syntheticBadgeLabel: 'Synthetic',
+    unitCompletedLabel: 'Completed',
+    unitInProgressLabel: 'In progress',
+    noPublishedUnits: 'No units are available right now.',
+    noPublishedScenariosInUnit: 'No scenarios available yet',
     publishedScenariosCount: (count) =>
-      `${count} published ${count === 1 ? 'scenario' : 'scenarios'}`,
+      `${count} ${count === 1 ? 'scenario' : 'scenarios'}`,
     objectivesCount: (count) =>
       `${count} ${count === 1 ? 'objective' : 'objectives'}`,
     recentTitle: 'Recent practice attempts',
@@ -110,12 +123,17 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
       'Latest attempts with independent interaction, assessment, and score states.',
     recentLimitedNotice: (shown, total) =>
       `Showing the latest ${shown} of ${total} practice attempts. Open your full history to view every session.`,
+    recentMoreHistoryPrompt: (remaining) =>
+      remaining === 1
+        ? '1 earlier practice attempt is available on the history page.'
+        : `${remaining} earlier practice attempts are available on the history page.`,
     viewHistoryAction: 'View full history',
     viewDetailAction: 'View result',
     scoreLabel: 'Score',
     progressTitle: 'Learning progress',
     progressDescription:
-      'Completed currently available activities out of all published activities. Interaction completion counts before assessment.',
+      'Your completed activities across all available units.',
+    progressMethodNote: 'Interaction completion counts before assessment.',
     progressSummary: (completed, total) =>
       `${completed} of ${total} available ${total === 1 ? 'activity' : 'activities'} completed`,
     progressNoActivities: 'No available activities yet',
@@ -187,8 +205,8 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     pageTitle: 'Beranda Mahasiswa',
     welcomePrefix: 'Selamat datang,',
     welcomeSubtitle:
-      'Ruang latihan berbicara Beyond the Menu. Pilih unit terbit secara bebas dan pantau hasil tiap aktivitas secara terpisah.',
-    browseLearningAction: 'Buka katalog pembelajaran',
+      'Ruang latihan berbicara Beyond the Menu. Pilih unit secara bebas dan pantau hasil tiap aktivitas secara terpisah.',
+    browseLearningAction: 'Pembelajaran',
     overallTitle: 'Ringkasan sesi keseluruhan',
     overallDescription:
       'Jumlah seluruh percobaan latihan Anda. Status tanpa skor tetap dipisahkan dari nilai nol.',
@@ -196,25 +214,34 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     activityStatsDescription:
       'Setiap aktivitas mencatat percobaan yang memenuhi syarat dan statusnya secara independen.',
     continueTitle: 'Lanjutkan belajar',
-    continueDescription: 'Unit Beyond the Menu terbit yang siap diakses.',
+    continueDescription:
+      'Pilih unit yang tersedia untuk berlatih sesuai ritme Anda, dalam urutan apa pun.',
     freeSelectionNote:
       'Unit dan aktivitas yang tersedia dapat dibuka dalam urutan apa pun tanpa prasyarat.',
     openUnitAction: 'Buka unit',
-    noPublishedUnits: 'Belum ada unit yang diterbitkan saat ini.',
-    noPublishedScenariosInUnit: 'Belum ada skenario terbit',
-    publishedScenariosCount: (count) => `${count} skenario terbit`,
+    continueUnitAction: 'Lanjutkan',
+    reviewUnitAction: 'Tinjau unit',
+    syntheticBadgeLabel: 'Sintetis',
+    unitCompletedLabel: 'Selesai',
+    unitInProgressLabel: 'Sedang berjalan',
+    noPublishedUnits: 'Belum ada unit yang tersedia saat ini.',
+    noPublishedScenariosInUnit: 'Belum ada skenario tersedia',
+    publishedScenariosCount: (count) => `${count} skenario`,
     objectivesCount: (count) => `${count} tujuan`,
     recentTitle: 'Percobaan latihan terbaru',
     recentDescription:
       'Percobaan terbaru beserta status interaksi, penilaian, dan skor yang terpisah.',
     recentLimitedNotice: (shown, total) =>
       `Menampilkan ${shown} percobaan terbaru dari ${total} percobaan. Buka riwayat lengkap untuk melihat semua sesi.`,
+    recentMoreHistoryPrompt: (remaining) =>
+      `${remaining} percobaan latihan lainnya tersedia di halaman riwayat.`,
     viewHistoryAction: 'Lihat seluruh riwayat',
     viewDetailAction: 'Lihat hasil',
     scoreLabel: 'Skor',
     progressTitle: 'Progres pembelajaran',
     progressDescription:
-      'Aktivitas tersedia yang telah selesai dibandingkan seluruh aktivitas terbit. Penyelesaian interaksi dihitung sebelum penilaian.',
+      'Ringkasan aktivitas yang sudah Anda selesaikan dari unit yang tersedia.',
+    progressMethodNote: 'Penyelesaian interaksi dihitung sebelum penilaian.',
     progressSummary: (completed, total) =>
       `${completed} dari ${total} aktivitas tersedia selesai`,
     progressNoActivities: 'Belum ada aktivitas tersedia',

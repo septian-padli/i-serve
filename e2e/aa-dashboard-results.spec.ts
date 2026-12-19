@@ -93,17 +93,16 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       ).toBeVisible();
       await expect(page.getByText('(100%)', { exact: true })).toBeVisible();
       await expect(
-        page
-          .getByText('[SYNTHETIC] Telephone Courtesy', { exact: true })
-          .first(),
+        page.getByRole('heading', { level: 3, name: 'Telephone Courtesy' }),
       ).toBeVisible();
       await expect(
-        page.getByText('[SYNTHETIC] Menu Talk', { exact: true }).first(),
+        page.getByRole('heading', { level: 3, name: 'Menu Talk' }),
       ).toBeVisible();
       await expect(
-        page
-          .getByText('[SYNTHETIC] Catch the Point Lab', { exact: true })
-          .first(),
+        page.getByRole('heading', { level: 3, name: 'Catch the Point Lab' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Synthetic', { exact: true }).first(),
       ).toBeVisible();
       await expect(
         page.getByText('2 / 2 activities completed', { exact: true }),
@@ -123,10 +122,18 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
         has: page.getByRole('heading', { name: 'Recent practice attempts' }),
       });
       const recentCards = recentSection.locator('div.group');
+      await expect(recentCards).toHaveCount(3);
       await expect(recentCards.first()).toContainText('Assessment pending');
       await expect(recentCards.first()).toContainText('No score recorded');
       await expect(recentCards.first()).not.toContainText('84.5');
-      await expect(recentCards.last()).toContainText('84.5');
+      await expect(
+        recentSection.getByText(
+          /Showing the latest 3 of \d+ practice attempts/,
+        ),
+      ).toBeVisible();
+      await expect(
+        recentSection.getByRole('link', { name: 'View full history' }).first(),
+      ).toBeVisible();
       // Banner carousel remains independent of dashboard data loading.
       await expect(
         page.getByRole('region', { name: 'Featured learning banners' }),
@@ -270,6 +277,11 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /Signed in as/ }),
     ).toBeVisible();
+    const pageHeader = page
+      .locator('.border-b.border-border')
+      .filter({ has: page.getByRole('heading', { level: 1 }) })
+      .first();
+    await expect(pageHeader.locator('button, a')).toHaveCount(0);
     await expect(page.getByText('Alya Putri', { exact: true })).toHaveCount(0);
 
     const resultsRes = await page.request.get('/api/v1/results?pageSize=100');
@@ -311,9 +323,59 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       new RegExp(`Total sessions\\s*${results.pagination.total}`),
     );
     await expect(overall).toContainText(
-      new RegExp(`Completed interactions\\s*${completedInteractions}`),
+      `${completedInteractions} completed interactions`,
     );
     await expect(overall).toContainText('Calculated at');
+
+    // TanStack Charts render SVG visualizations for trend, outcomes, score series, and unit volume.
+    await expect(
+      page.getByRole('heading', { name: 'Daily session trend' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Session & assessment outcomes' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Comparable score series' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Workspace capacity' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('img', {
+        name: 'Stacked bar chart showing daily sessions by speaking activity in UTC',
+      }),
+    ).toBeVisible();
+
+    // Tabbed unit & participant monitoring switches cleanly between TanStack tables and supports sorting.
+    await expect(
+      page.getByRole('tab', { name: /Learning units/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const sessionsHeader = page.getByRole('columnheader', {
+      name: /Sessions/i,
+    });
+    await sessionsHeader.getByRole('button').click();
+    await expect(sessionsHeader).toHaveAttribute('aria-sort', 'descending');
+    await sessionsHeader.getByRole('button').click();
+    await expect(sessionsHeader).toHaveAttribute('aria-sort', 'ascending');
+    await page.getByRole('tab', { name: /Participants/ }).click();
+    await expect(
+      page.getByRole('tab', { name: /Participants/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByRole('columnheader', { name: /Participant/i }),
+    ).toBeVisible();
+
+    // Period presets update the active period filter.
+    await page
+      .getByRole('button', { name: 'Last 7 days', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Last 7 days', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'All time', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'All time', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     const activitySection = page
       .locator('[aria-labelledby]')

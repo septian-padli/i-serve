@@ -1,7 +1,5 @@
 'use client';
 
-import { cn } from '@/lib/ui/cn';
-import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Check, Play, Plus, Save, Trash2, Volume2 } from 'lucide-react';
 import type {
@@ -15,12 +13,19 @@ import {
   m02Client,
 } from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
-import { EmptyState, SectionCard, StatusBadge } from '@/components/patterns';
+import {
+  AudioPlayer,
+  DataTable,
+  EmptyState,
+  SectionCard,
+  StatusBadge,
+  type DataTableColumn,
+} from '@/components/patterns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Alert } from '@/components/ui/alert';
+import { toast } from 'sonner';
 import {
   Select,
   SelectContent,
@@ -95,8 +100,15 @@ export function ScenarioVocabTab({
   const [settingsErrors, setSettingsErrors] = React.useState<
     Partial<Record<keyof VocabSettingsDraft, string>>
   >({});
-  const [settingsError, setSettingsError] = React.useState<string | null>(null);
   const settingsDirty = isVocabSettingsDirty(settings, initialSettings);
+  const settingsDirtyNotifiedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (settingsDirty && !settingsDirtyNotifiedRef.current) {
+      toast.info(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+    }
+    settingsDirtyNotifiedRef.current = settingsDirty;
+  }, [settingsDirty, copy.scenarioDetail.vocab.settingsUnsavedNotice]);
 
   React.useEffect(() => {
     const assetIds = initialReferences
@@ -144,7 +156,7 @@ export function ScenarioVocabTab({
 
   const handleAddItem = async () => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     const trimmed = newText.trim();
@@ -242,7 +254,7 @@ export function ScenarioVocabTab({
 
   const handleGenerateAudio = async (referenceKey: string) => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     if (!configEtag) return;
@@ -271,7 +283,7 @@ export function ScenarioVocabTab({
 
   const handleReviewAudio = async (assetId: string) => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     setBusy(true);
@@ -311,7 +323,7 @@ export function ScenarioVocabTab({
 
   const handlePublishVocab = async () => {
     if (settingsDirty) {
-      setSettingsError(copy.scenarioDetail.vocab.settingsUnsavedNotice);
+      toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
       return;
     }
     if (!configEtag) return;
@@ -336,6 +348,323 @@ export function ScenarioVocabTab({
     }
   };
 
+  const [vocabSearch, setVocabSearch] = React.useState('');
+  const [vocabKindFilter, setVocabKindFilter] = React.useState<string>('all');
+  const initialReferenceMap = React.useMemo(
+    () => new Map(initialReferences.map((item) => [item.referenceKey, item])),
+    [initialReferences],
+  );
+
+  const isReferenceDirty = (item: VocabReference): boolean => {
+    const base = initialReferenceMap.get(item.referenceKey);
+    if (!base) return true;
+    return (
+      base.referenceText !== item.referenceText ||
+      base.textKind !== item.textKind ||
+      base.eligible !== item.eligible ||
+      base.position !== item.position ||
+      base.audioAssetId !== item.audioAssetId
+    );
+  };
+
+  const vocabAudioInfo = (item: VocabReference) => {
+    const asset = item.audioAssetId ? assetMap[item.audioAssetId] : undefined;
+    const audioLabel = !item.audioAssetId
+      ? copy.scenarioDetail.activity.audioStatuses.not_generated
+      : asset?.reviewedAt
+        ? locale === 'id'
+          ? 'Disetujui'
+          : 'Reviewed'
+        : copy.scenarioDetail.activity.audioStatuses[
+            asset?.state === 'ready' ? 'ready' : 'pending'
+          ];
+    return {
+      asset,
+      audioLabel,
+      audioStatus: item.audioAssetId
+        ? asset?.state === 'ready'
+          ? ('ready' as const)
+          : ('pending' as const)
+        : ('unavailable' as const),
+      audioUrl:
+        item.audioAssetId && assetAccessMap[item.audioAssetId]
+          ? assetAccessMap[item.audioAssetId]
+          : undefined,
+    };
+  };
+
+  const renderVocabEditor = (item: VocabReference) => {
+    const audio = vocabAudioInfo(item);
+    return (
+      <div className="space-y-3">
+        {audio.audioUrl ? (
+          <AudioPlayer
+            src={audio.audioUrl}
+            type="compact"
+            preload="none"
+            locale={locale}
+            label={item.referenceText}
+            playbackScope="lecturer-vocab-bank"
+            className="max-w-sm"
+          />
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <FormField
+            id={`vocab-text-${item.referenceKey}`}
+            label={copy.scenarioDetail.vocab.referenceTextLabel}
+            className="sm:col-span-2"
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                value={item.referenceText}
+                onChange={(event) =>
+                  setItems((prev) =>
+                    prev.map((v) =>
+                      v.referenceKey === item.referenceKey
+                        ? { ...v, referenceText: event.target.value }
+                        : v,
+                    ),
+                  )
+                }
+              />
+            )}
+          </FormField>
+          <FormField
+            id={`vocab-kind-${item.referenceKey}`}
+            label={copy.scenarioDetail.vocab.textKindLabel}
+          >
+            {(fieldProps) => (
+              <Select
+                required={fieldProps.required}
+                value={item.textKind}
+                onValueChange={(value: string) =>
+                  setItems((prev) =>
+                    prev.map((v) =>
+                      v.referenceKey === item.referenceKey
+                        ? {
+                            ...v,
+                            textKind: value as VocabReference['textKind'],
+                          }
+                        : v,
+                    ),
+                  )
+                }
+              >
+                <SelectTrigger
+                  id={fieldProps.id}
+                  aria-describedby={fieldProps['aria-describedby']}
+                  aria-invalid={fieldProps['aria-invalid']}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="word">
+                      {copy.scenarioDetail.vocab.kinds.word}
+                    </SelectItem>
+                    <SelectItem value="phrase">
+                      {copy.scenarioDetail.vocab.kinds.phrase}
+                    </SelectItem>
+                    <SelectItem value="sentence">
+                      {copy.scenarioDetail.vocab.kinds.sentence}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        </div>
+        <div className="border-t border-border pt-3">
+          <Checkbox
+            label={copy.scenarioDetail.vocab.eligibleCheckboxLabel}
+            checked={item.eligible}
+            onChange={(event) =>
+              setItems((prev) =>
+                prev.map((v) =>
+                  v.referenceKey === item.referenceKey
+                    ? { ...v, eligible: event.target.checked }
+                    : v,
+                ),
+              )
+            }
+          />
+        </div>
+      </div>
+    );
+  };
+
+  const vocabColumns: DataTableColumn<VocabReference>[] = [
+    {
+      id: 'position',
+      header: locale === 'id' ? 'Posisi' : 'Position',
+      enableSorting: true,
+      sortValue: (item) => item.position,
+      cell: (item) => (
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">
+          #{items.findIndex((v) => v.referenceKey === item.referenceKey) + 1}{' '}
+          (pos {item.position})
+        </span>
+      ),
+    },
+    {
+      id: 'reference',
+      header: copy.scenarioDetail.vocab.referenceTextLabel,
+      isRowHeader: true,
+      enableSorting: true,
+      sortValue: (item) => item.referenceText,
+      filterValue: (item) =>
+        `${item.referenceText} ${copy.scenarioDetail.vocab.kinds[item.textKind]}`,
+      cell: (item) => (
+        <div className="space-y-1">
+          <p className="font-medium text-foreground">{item.referenceText}</p>
+          <StatusBadge
+            status={item.eligible ? 'eligible' : 'ineligible'}
+            locale={locale}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'kind',
+      header: copy.scenarioDetail.vocab.textKindLabel,
+      enableSorting: true,
+      sortValue: (item) => copy.scenarioDetail.vocab.kinds[item.textKind],
+      filterValue: (item) => copy.scenarioDetail.vocab.kinds[item.textKind],
+      cell: (item) => (
+        <span className="text-xs text-muted-foreground">
+          {copy.scenarioDetail.vocab.kinds[item.textKind]}
+        </span>
+      ),
+    },
+    {
+      id: 'audio',
+      header: locale === 'id' ? 'Status audio' : 'Audio state',
+      cell: (item) => {
+        const audio = vocabAudioInfo(item);
+        return (
+          <StatusBadge
+            status={audio.audioStatus}
+            label={audio.audioLabel}
+            locale={locale}
+          />
+        );
+      },
+    },
+    {
+      id: 'review',
+      header: locale === 'id' ? 'Status tinjauan' : 'Review state',
+      cell: (item) => {
+        const audio = vocabAudioInfo(item);
+        if (audio.asset?.reviewedAt) {
+          return (
+            <StatusBadge
+              status="ready"
+              label={locale === 'id' ? 'Disetujui' : 'Reviewed'}
+              locale={locale}
+            />
+          );
+        }
+        if (audio.asset?.state === 'ready' && !audio.asset.reviewedAt) {
+          return (
+            <StatusBadge
+              status="pending"
+              label={copy.scenarioDetail.activity.awaitingApprovalCountLabel}
+              locale={locale}
+            />
+          );
+        }
+        return <span className="text-xs text-muted-foreground">—</span>;
+      },
+    },
+    {
+      id: 'draft',
+      header: copy.scenarioDetail.activity.unsavedLabel,
+      cell: (item) =>
+        isReferenceDirty(item) ? (
+          <StatusBadge
+            status="draft"
+            label={copy.scenarioDetail.activity.unsavedLabel}
+            locale={locale}
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
+      id: 'action',
+      header: locale === 'id' ? 'Aksi' : 'Actions',
+      align: 'right',
+      hideable: false,
+      cell: (item) => (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void handleGenerateAudio(item.referenceKey)}
+          >
+            <Volume2 className="size-4" aria-hidden="true" />
+            <span>{locale === 'id' ? 'Buat Audio TTS' : 'Generate TTS'}</span>
+          </Button>
+          {item.audioAssetId &&
+          assetMap[item.audioAssetId]?.state === 'ready' &&
+          !assetMap[item.audioAssetId]?.reviewedAt ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void handleReviewAudio(item.audioAssetId!)}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>{locale === 'id' ? 'Setujui Audio' : 'Approve Audio'}</span>
+            </Button>
+          ) : null}
+          {item.audioAssetId &&
+          assetMap[item.audioAssetId]?.state === 'ready' ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void handlePreviewAudio(item.audioAssetId!)}
+            >
+              <Play className="size-4" aria-hidden="true" />
+              <span>{copy.scenarioDetail.vocab.previewAudioAction}</span>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void handleSaveItem(item)}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            <span>{copy.common.saveDraft}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void handleDeleteItem(item.referenceKey)}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            <span>{copy.common.removeItem}</span>
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const filteredVocabRows =
+    vocabKindFilter === 'all'
+      ? items
+      : items.filter((item) => item.textKind === vocabKindFilter);
+
   const settingsErrorMessage = (key: string): string => {
     if (key === 'positive_integer') {
       return locale === 'id'
@@ -353,11 +682,10 @@ export function ScenarioVocabTab({
   };
 
   const handleSaveSettings = async () => {
-    setSettingsError(null);
     const validation = validateVocabSettings(settings, activeConfig);
     if (!validation.ok) {
       setSettingsErrors(validation.errors);
-      setSettingsError(copy.scenarioDetail.vocab.settingsInvalidError);
+      toast.error(copy.scenarioDetail.vocab.settingsInvalidError);
       return;
     }
     setSettingsErrors({});
@@ -376,7 +704,7 @@ export function ScenarioVocabTab({
       await onRefresh();
       onSuccess(copy.scenarioDetail.vocab.settingsSavedFeedback);
     } catch (err) {
-      setSettingsError(
+      toast.error(
         err instanceof ApiProblemError && err.status === 412
           ? copy.scenarioDetail.vocab.settingsStaleError
           : `${copy.common.errorPrefix}: ${
@@ -490,224 +818,81 @@ export function ScenarioVocabTab({
         title={copy.scenarioDetail.vocab.title}
         description={copy.scenarioDetail.vocab.description}
       >
-        {items.length === 0 ? (
-          <EmptyState
-            title={copy.scenarioDetail.vocab.poolEmptyTitle}
-            description={copy.scenarioDetail.vocab.poolEmptyDescription}
-          />
-        ) : (
-          <div
-            className={cn(
-              cardVariants(),
-              'divide-y divide-border overflow-hidden',
-            )}
-          >
-            {items.map((item) => {
-              const asset = item.audioAssetId
-                ? assetMap[item.audioAssetId]
-                : undefined;
-              const audioLabel = !item.audioAssetId
-                ? copy.scenarioDetail.activity.audioStatuses.not_generated
-                : asset?.reviewedAt
-                  ? locale === 'id'
-                    ? 'Disetujui'
-                    : 'Reviewed'
-                  : copy.scenarioDetail.activity.audioStatuses[
-                      asset?.state === 'ready' ? 'ready' : 'pending'
-                    ];
-              return (
-                <div key={item.referenceKey} className="space-y-3 p-3.5 sm:p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <StatusBadge
-                        status={item.eligible ? 'eligible' : 'ineligible'}
-                        locale={locale}
-                      />
-                      <StatusBadge
-                        status={
-                          item.audioAssetId
-                            ? asset?.state === 'ready'
-                              ? 'ready'
-                              : 'pending'
-                            : 'unavailable'
-                        }
-                        label={audioLabel}
-                        locale={locale}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void handleGenerateAudio(item.referenceKey)
-                        }
-                      >
-                        <Volume2 className="size-4" aria-hidden="true" />
-                        <span>
-                          {locale === 'id' ? 'Buat Audio TTS' : 'Generate TTS'}
-                        </span>
-                      </Button>
-                      {item.audioAssetId &&
-                      asset?.state === 'ready' &&
-                      !asset.reviewedAt ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void handleReviewAudio(item.audioAssetId!)
-                          }
-                        >
-                          <Check className="size-4" aria-hidden="true" />
-                          <span>
-                            {locale === 'id'
-                              ? 'Setujui Audio'
-                              : 'Approve Audio'}
-                          </span>
-                        </Button>
-                      ) : null}
-                      {item.audioAssetId && asset?.state === 'ready' ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void handlePreviewAudio(item.audioAssetId!)
-                          }
-                        >
-                          <Play className="size-4" aria-hidden="true" />
-                          <span>
-                            {copy.scenarioDetail.vocab.previewAudioAction}
-                          </span>
-                        </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void handleSaveItem(item)}
-                      >
-                        <Save className="size-4" aria-hidden="true" />
-                        <span>{copy.common.saveDraft}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void handleDeleteItem(item.referenceKey)}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                        <span>{copy.common.removeItem}</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {item.audioAssetId && assetAccessMap[item.audioAssetId] ? (
-                    <audio
-                      controls
-                      preload="none"
-                      className="h-8 w-full max-w-sm"
-                      src={assetAccessMap[item.audioAssetId]}
-                    />
-                  ) : null}
-
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <FormField
-                      id={`vocab-text-${item.referenceKey}`}
-                      label={copy.scenarioDetail.vocab.referenceTextLabel}
-                      className="sm:col-span-2"
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          value={item.referenceText}
-                          onChange={(event) =>
-                            setItems((prev) =>
-                              prev.map((v) =>
-                                v.referenceKey === item.referenceKey
-                                  ? { ...v, referenceText: event.target.value }
-                                  : v,
-                              ),
-                            )
-                          }
-                        />
-                      )}
-                    </FormField>
-
-                    <FormField
-                      id={`vocab-kind-${item.referenceKey}`}
-                      label={copy.scenarioDetail.vocab.textKindLabel}
-                    >
-                      {(fieldProps) => (
-                        <Select
-                          required={fieldProps.required}
-                          value={item.textKind}
-                          onValueChange={(value: string) =>
-                            setItems((prev) =>
-                              prev.map((v) =>
-                                v.referenceKey === item.referenceKey
-                                  ? {
-                                      ...v,
-                                      textKind:
-                                        value as VocabReference['textKind'],
-                                    }
-                                  : v,
-                              ),
-                            )
-                          }
-                        >
-                          <SelectTrigger
-                            id={fieldProps.id}
-                            aria-describedby={fieldProps['aria-describedby']}
-                            aria-invalid={fieldProps['aria-invalid']}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="word">
-                                {copy.scenarioDetail.vocab.kinds.word}
-                              </SelectItem>
-                              <SelectItem value="phrase">
-                                {copy.scenarioDetail.vocab.kinds.phrase}
-                              </SelectItem>
-                              <SelectItem value="sentence">
-                                {copy.scenarioDetail.vocab.kinds.sentence}
-                              </SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </FormField>
-                  </div>
-
-                  <div className="border-t border-border pt-3">
-                    <Checkbox
-                      label={copy.scenarioDetail.vocab.eligibleCheckboxLabel}
-                      checked={item.eligible}
-                      onChange={(event) =>
-                        setItems((prev) =>
-                          prev.map((v) =>
-                            v.referenceKey === item.referenceKey
-                              ? { ...v, eligible: event.target.checked }
-                              : v,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <DataTable
+          columns={vocabColumns}
+          rows={filteredVocabRows}
+          getRowKey={(item) => item.referenceKey}
+          caption={copy.scenarioDetail.vocab.title}
+          variant="editable"
+          locale={locale}
+          preferences={{ tableId: 'lecturer-vocab-bank' }}
+          pagination={{ mode: 'client', initialPageSize: 10 }}
+          expansion={{ renderExpandedRow: renderVocabEditor }}
+          toolbar={{
+            variant: 'embedded',
+            search: {
+              value: vocabSearch,
+              onChange: setVocabSearch,
+              placeholder:
+                locale === 'id'
+                  ? 'Cari referensi kosakata...'
+                  : 'Search vocabulary...',
+            },
+            filters: [
+              {
+                id: 'vocab-kind-filter',
+                label: copy.scenarioDetail.vocab.textKindLabel,
+                value: vocabKindFilter,
+                options: [
+                  { value: 'all', label: locale === 'id' ? 'Semua' : 'All' },
+                  {
+                    value: 'word',
+                    label: copy.scenarioDetail.vocab.kinds.word,
+                  },
+                  {
+                    value: 'phrase',
+                    label: copy.scenarioDetail.vocab.kinds.phrase,
+                  },
+                  {
+                    value: 'sentence',
+                    label: copy.scenarioDetail.vocab.kinds.sentence,
+                  },
+                ],
+                onChange: setVocabKindFilter,
+              },
+            ],
+            hasActiveFilters:
+              vocabSearch.trim().length > 0 || vocabKindFilter !== 'all',
+            onReset: () => {
+              setVocabSearch('');
+              setVocabKindFilter('all');
+            },
+          }}
+          emptyState={
+            <EmptyState
+              title={copy.scenarioDetail.vocab.poolEmptyTitle}
+              description={copy.scenarioDetail.vocab.poolEmptyDescription}
+            />
+          }
+          noResultsState={
+            <EmptyState
+              title={copy.scenarioDetail.vocab.poolEmptyTitle}
+              description={copy.scenarioDetail.vocab.poolEmptyDescription}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setVocabSearch('');
+                    setVocabKindFilter('all');
+                  }}
+                >
+                  {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
+                </Button>
+              }
+            />
+          }
+        />
       </SectionCard>
 
       <SectionCard
@@ -894,22 +1079,6 @@ export function ScenarioVocabTab({
             {copy.scenarioDetail.vocab.scoringFormulaLabel}:{' '}
             {copy.scenarioDetail.vocab.scoringFormulaValue}
           </p>
-          {settingsDirty ? (
-            <Alert
-              variant="info"
-              title={copy.scenarioDetail.vocab.settingsTitle}
-            >
-              <p>{copy.scenarioDetail.vocab.settingsUnsavedNotice}</p>
-            </Alert>
-          ) : null}
-          {settingsError ? (
-            <Alert
-              variant="destructive"
-              title={copy.scenarioDetail.vocab.settingsTitle}
-            >
-              <p>{settingsError}</p>
-            </Alert>
-          ) : null}
         </div>
       </SectionCard>
     </div>

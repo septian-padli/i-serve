@@ -460,7 +460,12 @@ export const m02Client = {
   listQuestions(
     unitSlug: string,
     scenarioSlug: string,
-    params?: { page?: number; pageSize?: number },
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'position' | 'createdAt';
+      direction?: 'asc' | 'desc';
+    },
   ): Promise<EtagResult<QuestionPage>> {
     return requestJson<QuestionPage>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions${buildQuery(params ?? {})}`,
@@ -596,7 +601,12 @@ export const m02Client = {
   listVocabReferences(
     unitSlug: string,
     scenarioSlug: string,
-    params?: { page?: number; pageSize?: number },
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'position' | 'createdAt';
+      direction?: 'asc' | 'desc';
+    },
   ): Promise<EtagResult<VocabReferencePage>> {
     return requestJson<VocabReferencePage>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/vocab_focus/references${buildQuery(params ?? {})}`,

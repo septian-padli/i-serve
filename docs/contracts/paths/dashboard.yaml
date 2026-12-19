@@ -85,7 +85,7 @@ paths:
       - statistics
       operationId: getLecturerDashboard
       summary: Read bounded, period-filtered Lecturer dashboard aggregate
-      description: Returns internally consistent operational aggregates for the authorized Lecturer. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
+      description: Returns internally consistent operational aggregates for the authorized Lecturer, including a bounded UTC daily activity trend (up to 90 days), CEFR level counts for completed assessments, and a current workspace snapshot. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
       security:
       - sessionCookie: []
       x-access: lecturer
@@ -99,11 +99,13 @@ paths:
       - rubric_versions
       - user_profiles
       - users
+      - lecturer_invitations
       - learning_units
       - learning_unit_versions
       - scenarios
       - scenario_versions
       - activity_configurations
+      - banners
       x-open-dependencies:
       - O-13
       x-idempotency: not-required

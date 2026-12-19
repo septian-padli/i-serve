@@ -67,6 +67,13 @@ export interface StudentUiCopy {
     allActivitiesOption: string;
     unitsHeading: string;
     unitVersionPrefix: string;
+    syntheticBadgeLabel: string;
+    unitIndexLabel: (index: number) => string;
+    unitCompletedLabel: string;
+    unitInProgressLabel: string;
+    unitProgressLabel: (completed: number, total: number) => string;
+    continueUnitAction: string;
+    reviewUnitAction: string;
     objectivesCount: (count: number) => string;
     moreObjectivesCount: (count: number) => string;
     scenariosCount: (count: number) => string;
@@ -105,6 +112,25 @@ export interface StudentUiCopy {
     latestAttemptLoading: string;
     latestAttemptUnavailable: string;
     latestAttemptIncomplete: string;
+    latestAttemptStatuses: {
+      scored: (score: string) => string;
+      assessed: string;
+      pending: string;
+      processing: string;
+      withheld: string;
+      assessmentFailed: string;
+      finishedNotApplicable: string;
+      inProgress: string;
+      interrupted: string;
+      cancelled: string;
+      failed: string;
+    };
+    latestAttemptHints: {
+      pending: string;
+      withheld: string;
+      assessmentFailed: string;
+    };
+    viewLatestResultAction: string;
     noAttemptsYet: string;
     historyLoadError: string;
     historyTruncatedNotice: string;
@@ -147,9 +173,18 @@ export interface StudentUiCopy {
     studentRoleFallback: string;
     initiatorLabel: string;
     initiatorStudent: string;
+    initiatorStudentShort: string;
     initiatorGuest: string;
+    initiatorGuestShort: string;
+    stageTitle: string;
+    stageReadyHint: string;
     policyNoteTitle: string;
     policyNoteBody: string;
+    objectiveProgressLabels: {
+      met: string;
+      pending: string;
+      unknown: string;
+    };
     turnsLabel: string;
     interruptionsLabel: string;
     startAction: string;
@@ -180,6 +215,72 @@ export interface StudentUiCopy {
     pendingResultTitle: string;
     pendingResultBody: string;
     cancelledResultBody: string;
+    replay: {
+      modeLabel: string;
+      label: string;
+      fileLabel: string;
+      missingFile: string;
+      playbackError: string;
+      listening: string;
+      finishedTitle: string;
+      complete: string;
+      cancelDescription: string;
+    };
+    detail: {
+      subtitle: string;
+      objectivesSubtitle: string;
+      micCheckTitle: string;
+      micCheckAction: string;
+      micChecking: string;
+      micReady: string;
+      micPrompt: string;
+      micDenied: string;
+      micUnsupported: string;
+      latestAttemptTitle: string;
+    };
+    live: {
+      exitLabel: string;
+      objectivesButton: (met: number, total: number) => string;
+      objectivesSheetTitle: string;
+      objectivesSheetDescription: string;
+      transcriptLabel: string;
+      captionsOn: string;
+      captionsOff: string;
+      captionsToggleLabel: string;
+      captionsEphemeralNote: string;
+      captionsWaiting: string;
+      speakerYou: string;
+      speakerGuest: string;
+      muteMic: string;
+      unmuteMic: string;
+      mutedBadge: string;
+      bargeInCompact: string;
+      endCallAction: string;
+      endCallCompact: string;
+      connectAudioTitle: string;
+      connectAudioAction: string;
+      endCallDialogTitle: string;
+      endCallDialogDescription: string;
+      endCallFinishAction: string;
+      endCallCancelAction: string;
+      endCallContinueAction: string;
+      exitDialogDescription: string;
+    };
+    summary: {
+      title: string;
+      cancelledTitle: string;
+      subtitlePending: string;
+      subtitleReady: string;
+      subtitleCancelled: string;
+      durationLabel: string;
+      assessmentLabel: string;
+      scoreValue: (score: number) => string;
+      objectivesLabel: string;
+      noObjectivesRecorded: string;
+      viewHistoryCta: string;
+      practiceAgainAction: string;
+      backToUnitAction: string;
+    };
   };
   activity: {
     title: string;
@@ -339,6 +440,10 @@ export interface StudentUiCopy {
     scoredLabel: string;
     pendingLabel: string;
     failedOrCancelledLabel: string;
+    inProgressLabel: string;
+    compositionTitle: string;
+    compositionAriaLabel: string;
+    viewAction: string;
   };
   resultDetail: {
     notFoundTitle: string;
@@ -392,6 +497,21 @@ export interface StudentUiCopy {
     speechEvidenceTitle: string;
     speechStatusLabels: Record<string, string>;
     openUnitAction: string;
+    durationLabel: string;
+    scoreScaleSuffix: string;
+    strongestCriterion: string;
+    focusCriterion: string;
+    radarChartLabel: string;
+    speechAverageTitle: string;
+    speechSegmentsTitle: string;
+    speechSegmentLabel: (index: number) => string;
+    showAllSegments: (count: number) => string;
+    showFewerSegments: string;
+    accuracyLabel: string;
+    fluencyLabel: string;
+    completenessLabel: string;
+    pronunciationLabel: string;
+    prosodyLabel: string;
   };
   settings: {
     title: string;
@@ -536,13 +656,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       ownAttemptsLabel: 'Your attempts',
       scoredAttemptsLabel: 'Scored attempts',
       searchLabel: 'Search units',
-      searchPlaceholder: 'Search by unit title, summary, or objective...',
+      searchPlaceholder: 'Search units or objectives...',
       clearSearchLabel: 'Clear search',
       resetFiltersLabel: 'Reset filters',
       activityFilterLabel: 'Available activity',
       allActivitiesOption: 'All activities',
       unitsHeading: 'Available units',
       unitVersionPrefix: 'Version',
+      syntheticBadgeLabel: 'Synthetic',
+      unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
+      unitCompletedLabel: 'Completed',
+      unitInProgressLabel: 'In progress',
+      unitProgressLabel: (completed, total) =>
+        `${completed} / ${total} ${total === 1 ? 'activity' : 'activities'} completed`,
+      continueUnitAction: 'Continue',
+      reviewUnitAction: 'Review',
       objectivesCount: (count) =>
         `${count} ${count === 1 ? 'objective' : 'objectives'}`,
       moreObjectivesCount: (count) => `+${count} more`,
@@ -595,6 +723,25 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       latestAttemptLoading: 'Loading latest attempt...',
       latestAttemptUnavailable: 'Latest attempt unavailable',
       latestAttemptIncomplete: 'Attempt history limited',
+      latestAttemptStatuses: {
+        scored: (score) => `Scored · ${score}`,
+        assessed: 'Assessed',
+        pending: 'Pending score',
+        processing: 'Scoring...',
+        withheld: 'Not evaluated',
+        assessmentFailed: 'Evaluation failed',
+        finishedNotApplicable: 'Completed (ungraded)',
+        inProgress: 'In progress',
+        interrupted: 'Interrupted',
+        cancelled: 'Cancelled',
+        failed: 'Failed',
+      },
+      latestAttemptHints: {
+        pending: 'Practice finished; score is being prepared.',
+        withheld: 'Not enough response evidence to calculate a score.',
+        assessmentFailed: 'Could not complete evaluation for this attempt.',
+      },
+      viewLatestResultAction: 'View result',
       noAttemptsYet: 'No attempts yet',
       historyLoadError: 'Your attempt history could not be loaded.',
       historyTruncatedNotice:
@@ -655,10 +802,19 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       studentRoleFallback: 'Hospitality staff (per scenario context)',
       initiatorLabel: 'Turn starter',
       initiatorStudent: 'Student initiates or responds first',
+      initiatorStudentShort: 'I speak first',
       initiatorGuest: 'Virtual Guest initiates turn',
+      initiatorGuestShort: 'Guest speaks first',
+      stageTitle: 'Conversation stage',
+      stageReadyHint: 'Choose who opens the dialogue, then start when ready.',
       policyNoteTitle: 'Session guidelines',
       policyNoteBody:
         'Answer the guest naturally and stay within the scenario details.',
+      objectiveProgressLabels: {
+        met: 'Met',
+        pending: 'In progress',
+        unknown: 'Unverified',
+      },
       turnsLabel: 'Turns',
       interruptionsLabel: 'Barge-in events',
       startAction: 'Start conversation',
@@ -697,6 +853,84 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
       cancelledResultBody:
         'This attempt was cancelled before completion. It appears in your history with Not scored status.',
+      replay: {
+        modeLabel: 'Conversation mode',
+        label: 'AI Replay',
+        fileLabel: 'AI guest clip (WAV)',
+        missingFile: 'Choose a WAV clip to start AI Replay.',
+        playbackError:
+          'This clip could not be played. Choose a valid WAV file.',
+        listening: 'Use Student turn to play the guest clip.',
+        finishedTitle: 'Replay finished',
+        complete: 'Replay runs locally without assessment or history.',
+        cancelDescription: 'Stop this replay and end the preview?',
+      },
+      detail: {
+        subtitle: 'Prepare your role and audio before entering the live call.',
+        objectivesSubtitle:
+          'Cover these points naturally during your conversation.',
+        micCheckTitle: 'Audio readiness',
+        micCheckAction: 'Test microphone',
+        micChecking: 'Checking microphone...',
+        micReady: 'Microphone is ready for live conversation.',
+        micPrompt:
+          'Browser permission will be requested when you start, or test now.',
+        micDenied:
+          'Microphone permission is blocked. You can still practice using simulated speech turns.',
+        micUnsupported:
+          'Microphone capture is unavailable here. Simulated turns will be available during the session.',
+        latestAttemptTitle: 'Previous attempt',
+      },
+      live: {
+        exitLabel: 'Exit',
+        objectivesButton: (met, total) => `${met}/${total} Objectives`,
+        objectivesSheetTitle: 'Scenario brief & objectives',
+        objectivesSheetDescription:
+          'Review your role and target points without leaving the call.',
+        transcriptLabel: 'Transcript',
+        captionsOn: 'Captions on',
+        captionsOff: 'Captions',
+        captionsToggleLabel: 'Toggle live captions',
+        captionsEphemeralNote: 'Temporary on-screen captions only (not saved).',
+        captionsWaiting: 'Spoken lines will appear here temporarily...',
+        speakerYou: 'You',
+        speakerGuest: 'Guest',
+        muteMic: 'Mute',
+        unmuteMic: 'Unmute',
+        mutedBadge: 'Mic muted',
+        bargeInCompact: 'Interrupt',
+        endCallAction: 'End call',
+        endCallCompact: 'End',
+        connectAudioTitle: 'Ready to connect audio',
+        connectAudioAction: 'Connect live session',
+        endCallDialogTitle: 'End this conversation?',
+        endCallDialogDescription:
+          'Finish to save and score this session, or cancel without scoring.',
+        endCallFinishAction: 'Finish conversation',
+        endCallCancelAction: 'Cancel session',
+        endCallContinueAction: 'Continue talking',
+        exitDialogDescription:
+          'Leaving now ends this active session without scoring.',
+      },
+      summary: {
+        title: 'Session summary',
+        cancelledTitle: 'Session cancelled',
+        subtitlePending:
+          'Your conversation has ended. Final assessment is being prepared.',
+        subtitleReady:
+          'Review your session outcome below before opening full details in History.',
+        subtitleCancelled:
+          'This attempt was cancelled before completion and will not be scored.',
+        durationLabel: 'Duration',
+        assessmentLabel: 'Assessment',
+        scoreValue: (score) => `${score} / 100`,
+        objectivesLabel: 'Objectives progress',
+        noObjectivesRecorded:
+          'Objective tracking updates appear after real-time evaluation.',
+        viewHistoryCta: 'View session in history',
+        practiceAgainAction: 'Practice again',
+        backToUnitAction: 'Back to unit',
+      },
     },
     activity: {
       title: 'Catch the Point',
@@ -897,6 +1131,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredLabel: 'Scored',
       pendingLabel: 'Pending / withheld',
       failedOrCancelledLabel: 'Failed / cancelled',
+      inProgressLabel: 'In progress',
+      compositionTitle: 'Outcome breakdown',
+      compositionAriaLabel: 'Session outcome breakdown chart',
+      viewAction: 'View',
     },
     resultDetail: {
       notFoundTitle: 'Session or result not found',
@@ -971,6 +1209,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Skipped',
       },
       openUnitAction: 'Open unit',
+      durationLabel: 'Duration',
+      scoreScaleSuffix: '/ 100',
+      strongestCriterion: 'Strongest',
+      focusCriterion: 'Focus area',
+      radarChartLabel: 'Rubric criterion radar chart',
+      speechAverageTitle: 'Average across segments',
+      speechSegmentsTitle: 'Per-segment breakdown',
+      speechSegmentLabel: (index) => `Segment #${index}`,
+      showAllSegments: (count) => `Show all ${count} segments`,
+      showFewerSegments: 'Show fewer',
+      accuracyLabel: 'Accuracy',
+      fluencyLabel: 'Fluency',
+      completenessLabel: 'Completeness',
+      pronunciationLabel: 'Pronunciation',
+      prosodyLabel: 'Prosody',
     },
     settings: {
       title: 'Account Settings',
@@ -1125,14 +1378,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       ownAttemptsLabel: 'Percobaan Anda',
       scoredAttemptsLabel: 'Percobaan berskor',
       searchLabel: 'Cari unit',
-      searchPlaceholder:
-        'Cari berdasarkan judul unit, ringkasan, atau tujuan...',
+      searchPlaceholder: 'Cari unit atau tujuan...',
       clearSearchLabel: 'Hapus pencarian',
       resetFiltersLabel: 'Atur ulang filter',
       activityFilterLabel: 'Aktivitas tersedia',
       allActivitiesOption: 'Semua aktivitas',
       unitsHeading: 'Unit tersedia',
       unitVersionPrefix: 'Versi',
+      syntheticBadgeLabel: 'Sintetis',
+      unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
+      unitCompletedLabel: 'Selesai',
+      unitInProgressLabel: 'Sedang berjalan',
+      unitProgressLabel: (completed, total) =>
+        `${completed} / ${total} aktivitas selesai`,
+      continueUnitAction: 'Lanjutkan',
+      reviewUnitAction: 'Tinjau ulang',
       objectivesCount: (count) => `${count} tujuan`,
       moreObjectivesCount: (count) => `+${count} lainnya`,
       scenariosCount: (count) => `${count} skenario terbit`,
@@ -1184,6 +1444,25 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       latestAttemptLoading: 'Memuat percobaan terbaru...',
       latestAttemptUnavailable: 'Percobaan terbaru tidak tersedia',
       latestAttemptIncomplete: 'Riwayat percobaan dibatasi',
+      latestAttemptStatuses: {
+        scored: (score) => `Ternilai · ${score}`,
+        assessed: 'Ternilai',
+        pending: 'Menunggu nilai',
+        processing: 'Sedang dinilai',
+        withheld: 'Tidak dapat dinilai',
+        assessmentFailed: 'Penilaian gagal',
+        finishedNotApplicable: 'Selesai (tanpa nilai)',
+        inProgress: 'Sedang berlangsung',
+        interrupted: 'Terputus',
+        cancelled: 'Dibatalkan',
+        failed: 'Gagal',
+      },
+      latestAttemptHints: {
+        pending: 'Latihan selesai, nilai sedang disiapkan.',
+        withheld: 'Bukti respons belum cukup untuk memberi skor.',
+        assessmentFailed: 'Penilaian gagal diselesaikan untuk percobaan ini.',
+      },
+      viewLatestResultAction: 'Lihat hasil',
       noAttemptsYet: 'Belum ada percobaan',
       historyLoadError: 'Riwayat percobaan Anda tidak dapat dimuat.',
       historyTruncatedNotice:
@@ -1244,10 +1523,20 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       studentRoleFallback: 'Staf perhotelan (sesuai konteks skenario)',
       initiatorLabel: 'Pemulai giliran',
       initiatorStudent: 'Mahasiswa memulai atau merespons lebih dulu',
+      initiatorStudentShort: 'Saya mulai dulu',
       initiatorGuest: 'Virtual Guest memulai percakapan',
+      initiatorGuestShort: 'Tamu AI mulai dulu',
+      stageTitle: 'Panggung percakapan',
+      stageReadyHint:
+        'Pilih siapa yang membuka dialog, lalu mulai saat Anda siap.',
       policyNoteTitle: 'Panduan sesi',
       policyNoteBody:
         'Jawab tamu secara alami dan tetap mengacu pada detail skenario.',
+      objectiveProgressLabels: {
+        met: 'Tercapai',
+        pending: 'Sedang berjalan',
+        unknown: 'Belum pasti',
+      },
       turnsLabel: 'Giliran',
       interruptionsLabel: 'Interupsi (barge-in)',
       startAction: 'Mulai percakapan',
@@ -1286,6 +1575,85 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Penilaian berjalan setelah sesi berakhir. Skor akan tampil di riwayat Anda setelah evaluasi selesai.',
       cancelledResultBody:
         'Percobaan ini dibatalkan sebelum selesai dan tercatat di riwayat dengan status Tidak dinilai.',
+      replay: {
+        modeLabel: 'Mode percakapan',
+        label: 'Replay AI',
+        fileLabel: 'Klip suara tamu AI (WAV)',
+        missingFile: 'Pilih klip WAV untuk memulai Replay AI.',
+        playbackError:
+          'Klip ini tidak bisa diputar. Pilih file WAV yang valid.',
+        listening: 'Gunakan Giliran mahasiswa untuk memutar klip suara tamu.',
+        finishedTitle: 'Replay selesai',
+        complete: 'Replay berjalan secara lokal tanpa penilaian atau riwayat.',
+        cancelDescription: 'Hentikan pemutaran dan akhiri pratinjau ini?',
+      },
+      detail: {
+        subtitle:
+          'Siapkan peran dan audio Anda sebelum masuk ke sesi panggilan langsung.',
+        objectivesSubtitle:
+          'Sampaikan poin-poin berikut secara alami selama percakapan.',
+        micCheckTitle: 'Kesiapan audio',
+        micCheckAction: 'Uji mikrofon',
+        micChecking: 'Memeriksa mikrofon...',
+        micReady: 'Mikrofon siap untuk percakapan langsung.',
+        micPrompt: 'Izin browser akan diminta saat memulai, atau uji sekarang.',
+        micDenied:
+          'Izin mikrofon diblokir. Anda tetap dapat berlatih memakai tombol giliran suara simulasi.',
+        micUnsupported:
+          'Mikrofon tidak tersedia di perangkat ini. Mode giliran suara simulasi tetap dapat digunakan.',
+        latestAttemptTitle: 'Percobaan sebelumnya',
+      },
+      live: {
+        exitLabel: 'Keluar',
+        objectivesButton: (met, total) => `${met}/${total} Target`,
+        objectivesSheetTitle: 'Ringkasan skenario & target',
+        objectivesSheetDescription:
+          'Lihat peran dan poin target Anda tanpa meninggalkan sesi.',
+        transcriptLabel: 'Transkrip',
+        captionsOn: 'Teks aktif',
+        captionsOff: 'Teks',
+        captionsToggleLabel: 'Aktifkan/nonaktifkan teks langsung',
+        captionsEphemeralNote:
+          'Teks sementara hanya di layar (tidak disimpan).',
+        captionsWaiting: 'Ucapan akan tampil sementara di sini...',
+        speakerYou: 'Anda',
+        speakerGuest: 'Tamu',
+        muteMic: 'Bisukan',
+        unmuteMic: 'Suarakan',
+        mutedBadge: 'Mikrofon dibisukan',
+        bargeInCompact: 'Potong',
+        endCallAction: 'Akhiri panggilan',
+        endCallCompact: 'Akhiri',
+        connectAudioTitle: 'Siap menghubungkan audio',
+        connectAudioAction: 'Hubungkan sesi langsung',
+        endCallDialogTitle: 'Akhiri percakapan ini?',
+        endCallDialogDescription:
+          'Selesaikan untuk menyimpan dan menilai sesi, atau Batalkan tanpa penilaian.',
+        endCallFinishAction: 'Selesaikan percakapan',
+        endCallCancelAction: 'Batalkan sesi',
+        endCallContinueAction: 'Lanjut berbicara',
+        exitDialogDescription:
+          'Keluar sekarang akan menghentikan sesi aktif tanpa penilaian.',
+      },
+      summary: {
+        title: 'Ringkasan sesi',
+        cancelledTitle: 'Sesi dibatalkan',
+        subtitlePending:
+          'Percakapan telah berakhir. Penilaian akhir sedang disiapkan.',
+        subtitleReady:
+          'Tinjau hasil singkat sesi di bawah sebelum membuka detail lengkap di Riwayat.',
+        subtitleCancelled:
+          'Percobaan ini dibatalkan sebelum selesai dan tidak dinilai.',
+        durationLabel: 'Durasi',
+        assessmentLabel: 'Penilaian',
+        scoreValue: (score) => `${score} / 100`,
+        objectivesLabel: 'Progres target',
+        noObjectivesRecorded:
+          'Progres target akan diperbarui sesuai evaluasi percakapan.',
+        viewHistoryCta: 'Lihat sesi di riwayat',
+        practiceAgainAction: 'Latihan lagi',
+        backToUnitAction: 'Kembali ke unit',
+      },
     },
     activity: {
       title: 'Catch the Point',
@@ -1487,6 +1855,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       scoredLabel: 'Berskor',
       pendingLabel: 'Menunggu / ditahan',
       failedOrCancelledLabel: 'Gagal / dibatalkan',
+      inProgressLabel: 'Sedang berjalan',
+      compositionTitle: 'Proporsi status sesi',
+      compositionAriaLabel: 'Diagram proporsi status sesi',
+      viewAction: 'Lihat',
     },
     resultDetail: {
       notFoundTitle: 'Sesi atau hasil tidak ditemukan',
@@ -1562,6 +1934,21 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         skipped: 'Dilewati',
       },
       openUnitAction: 'Buka unit',
+      durationLabel: 'Durasi sesi',
+      scoreScaleSuffix: '/ 100',
+      strongestCriterion: 'Terkuat',
+      focusCriterion: 'Perlu dilatih',
+      radarChartLabel: 'Grafik radar kriteria rubrik',
+      speechAverageTitle: 'Rata-rata seluruh segmen',
+      speechSegmentsTitle: 'Rincian per segmen',
+      speechSegmentLabel: (index) => `Segmen #${index}`,
+      showAllSegments: (count) => `Tampilkan semua ${count} segmen`,
+      showFewerSegments: 'Tampilkan lebih sedikit',
+      accuracyLabel: 'Akurasi',
+      fluencyLabel: 'Kelancaran',
+      completenessLabel: 'Kelengkapan',
+      pronunciationLabel: 'Pelafalan',
+      prosodyLabel: 'Prosodi',
     },
     settings: {
       title: 'Pengaturan Akun',

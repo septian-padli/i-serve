@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
@@ -20,6 +21,17 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin/settings',
 ] as const;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function utcDateOffsetString(daysDelta: number): string {
+  const now = new Date();
+  const shifted = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + daysDelta,
+    ),
+  );
+  return shifted.toISOString().slice(0, 10);
+}
 function utcStartOfDate(value: string): string | undefined {
   if (!DATE_ONLY_RE.test(value)) return undefined;
   return `${value}T00:00:00.000Z`;
@@ -32,7 +44,32 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   if (Number.isNaN(date.getTime())) return undefined;
   return date.toISOString();
 }
+const DevelopmentPreview =
+  process.env.NODE_ENV === 'development'
+    ? dynamic(() =>
+        import('./lecturer-dashboard-preview').then(
+          (module) => module.LecturerDashboardPreview,
+        ),
+      )
+    : null;
+
 export function LecturerOverview() {
+  return DevelopmentPreview ? (
+    <DevelopmentPreview
+      renderPersisted={(controls) => (
+        <PersistedLecturerOverview previewControls={controls} />
+      )}
+    />
+  ) : (
+    <PersistedLecturerOverview />
+  );
+}
+
+function PersistedLecturerOverview({
+  previewControls,
+}: {
+  previewControls?: React.ReactNode;
+}) {
   const { profile, locale } = useProtectedSession();
   const [data, setData] = React.useState<LecturerDashboardData | null>(null);
   const [viewState, setViewState] = React.useState<DashboardState>('loading');
@@ -89,6 +126,7 @@ export function LecturerOverview() {
     <LecturerDashboard
       profile={profile}
       locale={locale}
+      previewControls={previewControls}
       data={data}
       state={viewState}
       isLoading={viewState === 'loading'}
@@ -103,6 +141,15 @@ export function LecturerOverview() {
         onClear: () => {
           setFromDate('');
           setToDate('');
+        },
+        onSelectPreset: (preset) => {
+          if (preset === 'all') {
+            setFromDate('');
+            setToDate('');
+            return;
+          }
+          setFromDate(utcDateOffsetString(preset === '7d' ? -6 : -29));
+          setToDate(utcDateOffsetString(0));
         },
       }}
       resultsHref={resultsHref}

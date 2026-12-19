@@ -7,6 +7,7 @@ export interface BrandMarkProps {
   codename?: string;
   subtitle?: string;
   compact?: boolean;
+  hideSubtitleOnMobile?: boolean;
   className?: string;
 }
 
@@ -15,6 +16,7 @@ export function BrandMark({
   codename = 'i-serve',
   subtitle,
   compact = false,
+  hideSubtitleOnMobile = false,
   className,
 }: BrandMarkProps) {
   const content = (
@@ -33,7 +35,12 @@ export function BrandMark({
             {codename}
           </span>
           {subtitle ? (
-            <span className="truncate text-xs font-normal leading-tight text-muted-foreground">
+            <span
+              className={cn(
+                'truncate text-xs font-normal leading-tight text-muted-foreground',
+                hideSubtitleOnMobile && 'hidden sm:block',
+              )}
+            >
               {subtitle}
             </span>
           ) : null}

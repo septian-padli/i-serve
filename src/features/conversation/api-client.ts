@@ -19,6 +19,7 @@ export { ApiProblemError, type EtagResult };
 export interface HistoryQueryParams {
   unitSlug?: string;
   scenarioSlug?: string;
+  search?: string;
   activityType?: SessionStatus['activityType'];
   interactionStatus?: SessionStatus['interactionStatus'];
   assessmentStatus?: NonNullable<SessionStatus['assessmentStatus']>;

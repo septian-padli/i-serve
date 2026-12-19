@@ -206,6 +206,20 @@ test.describe('Student practice journeys', () => {
       '/app/learning/telephone-courtesy/reservation-call/conversation',
     );
     await page.getByRole('button', { name: 'Start conversation' }).click();
+    await expect(page).toHaveURL(
+      /\/app\/learning\/telephone-courtesy\/reservation-call\/conversation\/live(\?|$)/,
+    );
+
+    const isViewportLocked = await page.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight + 1,
+    );
+    expect(isViewportLocked).toBe(true);
+
+    const captionsToggle = page.getByRole('button', {
+      name: 'Toggle live captions',
+    });
+    await expect(captionsToggle).toHaveAttribute('aria-pressed', 'false');
+
     await page.getByRole('button', { name: 'Student turn' }).click();
     await expect(
       page.getByRole('button', { name: 'Interrupt Guest (barge-in)' }),
@@ -217,6 +231,7 @@ test.describe('Student practice journeys', () => {
       page.getByText('Guest interrupted (barge-in)', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Student turn' }).click();
+    await page.getByRole('button', { name: 'End call' }).click();
     await page.getByRole('button', { name: 'Finish conversation' }).click();
     await expect(
       page

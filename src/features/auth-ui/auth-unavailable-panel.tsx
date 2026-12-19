@@ -59,7 +59,7 @@ export function AuthUnavailablePanel({
   return (
     <section
       aria-label={copy.common.unavailableSectionTitle}
-      className="space-y-4"
+      className="space-y-4 lg:space-y-3"
     >
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateTime } from '../formats';
+import { date, dateTime } from '../formats';
 import {
   activityTypeSchema,
   decimalStringSchema,
@@ -187,6 +187,38 @@ export const studentDashboardSchema = z.strictObject({
     truncated: z.boolean(),
   }),
 });
+export const cefrLevelSchema = z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
+
+export const dailyActivityTrendPointSchema = z.strictObject({
+  date: date(),
+  totalSessions: unsignedIntStringSchema,
+  conversationSessions: unsignedIntStringSchema,
+  activitySessions: unsignedIntStringSchema,
+  vocabFocusSessions: unsignedIntStringSchema,
+  completedInteractions: unsignedIntStringSchema,
+});
+
+export const cefrDistributionBucketSchema = z.strictObject({
+  cefrLevel: cefrLevelSchema,
+  totalCount: unsignedIntStringSchema,
+  conversationCount: unsignedIntStringSchema,
+  activityCount: unsignedIntStringSchema,
+  vocabFocusCount: unsignedIntStringSchema,
+});
+
+export const workspaceSummarySchema = z.strictObject({
+  activeStudents: unsignedIntStringSchema,
+  inactiveStudents: unsignedIntStringSchema,
+  activeLecturers: unsignedIntStringSchema,
+  pendingInvitations: unsignedIntStringSchema,
+  publishedUnits: unsignedIntStringSchema,
+  draftUnits: unsignedIntStringSchema,
+  publishedScenarios: unsignedIntStringSchema,
+  draftScenarios: unsignedIntStringSchema,
+  activeBanners: unsignedIntStringSchema,
+  totalBanners: unsignedIntStringSchema,
+});
+
 /** Canonical source: urn:iserve:contract:1:LecturerDashboard (docs/contracts/schemas/statistics/LecturerDashboard.schema.json). */
 export const LECTURER_DASHBOARD_SOURCE_ID =
   'urn:iserve:contract:1:LecturerDashboard';
@@ -238,11 +270,23 @@ export const lecturerDashboardSchema = z.strictObject({
     )
     .max(100),
   recentActivities: z.array(lecturerResultSummarySchema).max(5),
+  dailyActivityTrend: z.array(dailyActivityTrendPointSchema).max(90),
+  cefrDistribution: z.array(cefrDistributionBucketSchema).max(6),
+  workspaceSummary: workspaceSummarySchema,
   tableLimits: z.strictObject({
     unitStatistics: tableLimitSchema,
     studentStatistics: tableLimitSchema,
+    dailyActivityTrend: tableLimitSchema,
   }),
 });
+export type CefrLevel = z.infer<typeof cefrLevelSchema>;
+export type DailyActivityTrendPoint = z.infer<
+  typeof dailyActivityTrendPointSchema
+>;
+export type CefrDistributionBucket = z.infer<
+  typeof cefrDistributionBucketSchema
+>;
+export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>;
 export type StatusCounts = z.infer<typeof statusCountsSchema>;
 export type ActivityBreakdown = z.infer<typeof activityBreakdownSchema>;
 export type ScoreSeries = z.infer<typeof scoreSeriesSchema>;
