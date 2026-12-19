@@ -11,7 +11,7 @@ export interface TabItem {
   content: React.ReactNode;
 }
 
-export type TabsTone = 'default' | 'lavender' | 'mint' | 'peach';
+export type TabsTone = 'default' | 'secondary' | 'lavender' | 'mint' | 'peach';
 
 export interface TabsProps {
   items: readonly TabItem[];
@@ -27,7 +27,10 @@ export interface TabsProps {
 }
 
 const TAB_INDICATOR_TONE_CLASSES: Record<TabsTone, string> = {
-  default: 'border-transparent bg-card shadow-[var(--shadow-surface)]',
+  default:
+    'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
+  secondary:
+    'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
   lavender:
     'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] shadow-[var(--shadow-surface)]',
   mint: 'border-[var(--activity-ai-line)] bg-[var(--activity-ai)] shadow-[var(--shadow-surface)]',
@@ -36,7 +39,8 @@ const TAB_INDICATOR_TONE_CLASSES: Record<TabsTone, string> = {
 };
 
 const TAB_ACTIVE_TEXT_TONE_CLASSES: Record<TabsTone, string> = {
-  default: 'border-transparent font-semibold text-foreground',
+  default: 'border-transparent font-semibold text-secondary-foreground',
+  secondary: 'border-transparent font-semibold text-secondary-foreground',
   lavender:
     'border-transparent font-semibold text-[var(--activity-conversation-ink)]',
   mint: 'border-transparent font-semibold text-[var(--activity-ai-ink)]',
@@ -46,7 +50,11 @@ const TAB_ACTIVE_TEXT_TONE_CLASSES: Record<TabsTone, string> = {
 const TAB_ACTIVE_FALLBACK_CLASSES: Record<TabsTone, string> = {
   default: cn(
     TAB_INDICATOR_TONE_CLASSES.default,
-    'font-semibold text-foreground',
+    'font-semibold text-secondary-foreground',
+  ),
+  secondary: cn(
+    TAB_INDICATOR_TONE_CLASSES.secondary,
+    'font-semibold text-secondary-foreground',
   ),
   lavender: cn(
     TAB_INDICATOR_TONE_CLASSES.lavender,
@@ -76,7 +84,7 @@ export function Tabs({
   onValueChange,
   ariaLabel,
   header,
-  tone = 'lavender',
+  tone = 'secondary',
   className,
   panelClassName,
 }: TabsProps) {

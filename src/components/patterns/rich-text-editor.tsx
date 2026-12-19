@@ -899,6 +899,7 @@ export function RichTextEditor({
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 disabled={!isSafeHttpsHref(linkInput)}
                 onClick={applyLink}
               >
@@ -946,6 +947,7 @@ export function RichTextEditor({
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 disabled={Boolean(imageError) || imageAlt.trim().length === 0}
                 onClick={insertImage}
               >

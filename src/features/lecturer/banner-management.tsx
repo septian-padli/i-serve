@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Plus, Save } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
@@ -582,13 +582,13 @@ export function BannerManagement() {
                   type="button"
                   size="sm"
                   aria-pressed={isSelected}
-                  variant="ghost"
+                  variant={isSelected ? 'secondary' : 'ghost'}
                   onClick={() => setPreviewLocaleOverride(targetLocale)}
                   className={cn(
-                    'min-h-10 rounded-full border px-3.5 text-xs sm:min-h-8 sm:px-3',
+                    'min-h-10 rounded-full px-3.5 text-xs sm:min-h-8 sm:px-3',
                     isSelected
-                      ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] font-semibold text-[var(--activity-conversation-ink)] shadow-[var(--shadow-surface)] hover:bg-[var(--activity-conversation)] hover:text-[var(--activity-conversation-ink)]'
-                      : 'border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground',
+                      ? 'font-semibold'
+                      : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
                   )}
                 >
                   {targetLocale.toUpperCase()}
@@ -715,6 +715,7 @@ export function BannerManagement() {
         title={copy.deleteDialogTitle}
         description={copy.deleteDialogDescription}
         confirmLabel={copy.deleteConfirmAction}
+        confirmIcon={<Trash2 aria-hidden="true" />}
         variant="destructive"
         loading={busy === 'delete'}
         locale={locale}

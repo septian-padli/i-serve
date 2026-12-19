@@ -1,16 +1,24 @@
 'use client';
 
-import { Heading } from '@/components/ui/typography';
+import { Heading, Text } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  History,
+  Info,
+  LogOut,
   Mic,
+  MicOff,
   PhoneOff,
   Play,
+  RotateCcw,
   Volume2,
 } from 'lucide-react';
 import type {
@@ -25,6 +33,11 @@ import type {
 import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
+import {
+  requestMicrophoneCheck,
+  type MicReadinessStatus,
+} from '@/features/conversation/mic-check';
 import {
   ApiProblemError,
   m02Client,
@@ -34,6 +47,7 @@ import {
   BrowserAudioRecorder,
   m04Client,
 } from '@/features/activity/api-client';
+import { SkipLink } from '@/components/layout/skip-link';
 import {
   ConfirmDialog,
   ErrorState,
@@ -43,7 +57,11 @@ import {
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Sheet } from '@/components/ui/sheet';
+import { toast } from 'sonner';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { ActivityQuestionPanel } from './activity-question-panel';
 import { activityHref } from './student-helpers';
@@ -168,7 +186,6 @@ export function ActivityPractice({
     'checking' | 'done' | 'error'
   >('checking');
   const [recoveryNonce, setRecoveryNonce] = React.useState(0);
-  const [resumeNotice, setResumeNotice] = React.useState(false);
   const [prerequisiteRequired, setPrerequisiteRequired] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [inlineError, setInlineError] = React.useState<string | null>(null);
@@ -177,6 +194,11 @@ export function ActivityPractice({
     null,
   );
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
+  const [infoSheetOpen, setInfoSheetOpen] = React.useState(false);
+  const [micStatus, setMicStatus] = React.useState<MicReadinessStatus>('idle');
+  const [recordingElapsedMs, setRecordingElapsedMs] = React.useState(0);
+  const [recordingStream, setRecordingStream] =
+    React.useState<MediaStream | null>(null);
 
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
@@ -234,7 +256,19 @@ export function ActivityPractice({
     recorderRef.current?.cleanup();
     recorderRef.current = null;
     setIsRecording(false);
+    setRecordingStream(null);
+    setRecordingElapsedMs(0);
+    setRecordingElapsedMs(0);
   }, [clearRecordLimitTimer]);
+
+  React.useEffect(() => {
+    if (!isRecording) return;
+    const startedAt = Date.now();
+    const id = setInterval(() => {
+      setRecordingElapsedMs(Date.now() - startedAt);
+    }, 100);
+    return () => clearInterval(id);
+  }, [isRecording]);
 
   React.useEffect(() => {
     if (initialUnit !== undefined && initialScenario !== undefined) return;
@@ -300,7 +334,10 @@ export function ActivityPractice({
       );
       writeStoredValue(storageKey, data.summary.status.sessionSlug);
       setPhase('active');
-      setResumeNotice(true);
+      toast.info(copy.activity.resumeNoticeTitle, {
+        id: `activity-resume-${data.summary.status.sessionSlug}`,
+        description: copy.activity.resumeNoticeBody,
+      });
       setRecoveryState('done');
       return true;
     };
@@ -409,6 +446,30 @@ export function ActivityPractice({
         .catch(() => setPlaybackError(copy.activity.playbackErrorBody));
     }
   }, [audioUrl, copy.activity.playbackErrorBody]);
+
+  React.useEffect(() => {
+    if (!actionError) return;
+    toast.error(copy.practice.stateErrorTitle, {
+      id: `activity-action-error-${actionError}`,
+      description: actionError,
+    });
+  }, [actionError, copy.practice.stateErrorTitle]);
+
+  React.useEffect(() => {
+    if (!inlineError) return;
+    toast.error(copy.practice.stateErrorTitle, {
+      id: `activity-inline-error-${inlineError}`,
+      description: inlineError,
+    });
+  }, [inlineError, copy.practice.stateErrorTitle]);
+
+  React.useEffect(() => {
+    if (!playbackError) return;
+    toast.warning(copy.activity.playbackErrorTitle, {
+      id: `activity-playback-error-${activeSlot}`,
+      description: playbackError,
+    });
+  }, [playbackError, activeSlot, copy.activity.playbackErrorTitle]);
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
@@ -635,10 +696,48 @@ export function ActivityPractice({
   ) => {
     pendingAnswerRef.current = null;
     releasePreview();
+    const isBooleanAnswer =
+      slots.find((slot) => slot.position === position)?.answerType ===
+      'boolean';
+    toast.success(copy.activity.answerRecordedBadge, {
+      id: `activity-answer-${slug}-${position}`,
+      description: isBooleanAnswer
+        ? copy.activity.booleanAcceptedBody
+        : copy.activity.audioAcceptedBody,
+    });
+    let updatedQuestions = slots.map((slot) =>
+      slot.position === position
+        ? {
+            ...slot,
+            accepted: true,
+            acceptedValue:
+              submission.answerType === 'boolean'
+                ? submission.booleanValue
+                : null,
+          }
+        : slot,
+    );
     try {
-      await refreshSession(slug);
+      const fresh = await refreshSession(slug);
+      updatedQuestions = fresh.progress.questions;
     } catch {
       applyLocalSubmission(position, submission);
+    }
+    if (!mountedRef.current || activeSlotRef.current !== position) return;
+    const nextUnanswered =
+      updatedQuestions.find(
+        (slot) => slot.position > position && !slot.accepted,
+      ) ?? updatedQuestions.find((slot) => !slot.accepted);
+    if (nextUnanswered) {
+      pendingAutoplayRef.current = false;
+      setAudioUrl(null);
+      setPlaybackError(null);
+      setActionError(null);
+      setInlineError(null);
+      stopRecorder();
+      releasePreview();
+      setSelectedBoolean(nextUnanswered.acceptedValue ?? null);
+      setActiveSlot(nextUnanswered.position);
     }
   };
 
@@ -653,7 +752,6 @@ export function ActivityPractice({
     setActionError(null);
     setInlineError(null);
     setPrerequisiteRequired(false);
-    setResumeNotice(false);
     setAudioUrl(null);
     setPlaybackError(null);
     setIsBusy(true);
@@ -685,10 +783,11 @@ export function ActivityPractice({
       ) {
         setPrerequisiteRequired(true);
         setActionError(null);
+        toast.error(copy.activity.prerequisiteBody);
       } else {
-        setActionError(
-          err instanceof Error ? err.message : copy.practice.stateErrorTitle,
-        );
+        const message =
+          err instanceof Error ? err.message : copy.practice.stateErrorTitle;
+        setActionError(message);
       }
     } finally {
       inFlightRef.current = false;
@@ -884,6 +983,8 @@ export function ActivityPractice({
     setActionError(null);
     setInlineError(null);
     setIsRecording(false);
+    setRecordingStream(null);
+    setRecordingElapsedMs(0);
     recorderTransitionRef.current = true;
     try {
       const blob = await recorder.stop();
@@ -952,6 +1053,8 @@ export function ActivityPractice({
         return;
       }
       recordedPositionRef.current = positionAtStart;
+      setRecordingStream(recorder.activeStream);
+      setRecordingElapsedMs(0);
       setIsRecording(true);
       const limitMs = sessionData?.limits.maxAnswerDurationMs ?? null;
       if (limitMs !== null) {
@@ -1049,8 +1152,21 @@ export function ActivityPractice({
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
   };
 
+  const firstUnansweredPosition =
+    slots.find((slot) => !slot.accepted)?.position ?? null;
+
+  const isSlotReachable = (position: number) => {
+    const slot = slots.find((entry) => entry.position === position);
+    if (!slot) return false;
+    if (slot.accepted) return true;
+    return (
+      firstUnansweredPosition !== null && position === firstUnansweredPosition
+    );
+  };
+
   const changeSlot = (position: number) => {
     if (inFlightRef.current || recorderTransitionRef.current) return;
+    if (!isSlotReachable(position)) return;
     pendingAutoplayRef.current = false;
     setAudioUrl(null);
     setPlaybackError(null);
@@ -1064,141 +1180,652 @@ export function ActivityPractice({
     setActiveSlot(position);
   };
 
+  const handleMicCheck = async () => {
+    setMicStatus('checking');
+    const result = await requestMicrophoneCheck();
+    setMicStatus(result.status);
+  };
+
   const scenarioSummary =
     publicScenario.context.brief ??
     publicScenario.summary ??
     publicScenario.context.setting ??
     '';
+  const { isSynthetic, cleanTitle: cleanUnitTitle } = splitSyntheticTitle(
+    publicUnit.title,
+  );
+  const micMessage =
+    micStatus === 'checking'
+      ? copy.conversation.detail.micChecking
+      : micStatus === 'ready'
+        ? copy.conversation.detail.micReady
+        : micStatus === 'denied'
+          ? copy.conversation.detail.micDenied
+          : micStatus === 'unsupported'
+            ? copy.conversation.detail.micUnsupported
+            : copy.conversation.detail.micPrompt;
+  const MicIcon =
+    micStatus === 'ready'
+      ? CheckCircle2
+      : micStatus === 'denied'
+        ? MicOff
+        : micStatus === 'unsupported'
+          ? AlertCircle
+          : Mic;
+  const structureItems = [copy.activity.structureBody, ...constraints];
+  const uiCopy = getUiCopy(locale);
+  const isSummaryPhase =
+    phase === 'finishing' ||
+    phase === 'assessment-pending' ||
+    phase === 'completed' ||
+    phase === 'cancelled';
+
+  if (phase === 'active' && sessionData) {
+    return (
+      <div className="application-surface relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+        <SkipLink label={uiCopy.actions.skipToContent} />
+
+        {/* Compact Studio Header matching Meet the Guest */}
+        <header className="shrink-0 border-b border-border/60 bg-card/85 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex w-full max-w-5xl flex-col gap-2">
+            {/* Row 1: Title + badges on left, Exit on right */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Heading
+                  as="h1"
+                  role="subsection"
+                  className="min-w-0 truncate text-base font-semibold leading-snug tracking-tight sm:text-lg"
+                >
+                  {publicScenario.title}
+                </Heading>
+                {isSynthetic ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    className="hidden shrink-0 sm:inline-flex"
+                  >
+                    {copy.learning.syntheticBadgeLabel}
+                  </Badge>
+                ) : null}
+                <Badge
+                  variant="ai-activity"
+                  size="sm"
+                  className="hidden shrink-0 sm:inline-flex"
+                >
+                  {copy.common.activityNames.activity}
+                </Badge>
+              </div>
+
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                aria-label={copy.practice.cancelSessionAction}
+                onClick={() => setCancelDialogOpen(true)}
+                className="w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {copy.practice.cancelSessionAction}
+                </span>
+              </Button>
+            </div>
+
+            {/* Row 2: Slim Q1–Q5 Stepper + Info/Limits Sheet Trigger */}
+            <div className="flex items-center justify-between gap-2">
+              <nav
+                aria-label={copy.activity.progressLabel(acceptedCount)}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-1 py-1.5"
+              >
+                <span className="hidden shrink-0 rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground md:inline-flex">
+                  {copy.activity.progressLabel(acceptedCount)}
+                </span>
+                <ol className="flex items-center gap-1.5">
+                  {slots.map((slot) => {
+                    const answered = slot.accepted;
+                    const played = slot.playedCount > 0;
+                    const selected = activeSlot === slot.position;
+                    const reachable = isSlotReachable(slot.position);
+                    return (
+                      <li key={slot.position} className="shrink-0">
+                        <button
+                          type="button"
+                          aria-current={selected ? 'step' : undefined}
+                          aria-label={`${copy.activity.slotHeading(slot.position)}: ${
+                            answered
+                              ? copy.activity.answerRecordedBadge
+                              : played
+                                ? copy.activity.audioPlayedBadge
+                                : copy.activity.answerPendingBadge
+                          }`}
+                          disabled={
+                            !reachable ||
+                            isRecording ||
+                            isBusy ||
+                            isStartingRecording
+                          }
+                          onClick={() => changeSlot(slot.position)}
+                          className={cn(
+                            'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors',
+                            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                            'disabled:cursor-not-allowed disabled:opacity-60',
+                            selected
+                              ? 'border-[var(--activity-ai-ink)] bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]'
+                              : answered
+                                ? 'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)]/45 text-[var(--activity-ai-ink)]'
+                                : 'border-border bg-background/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                          )}
+                        >
+                          {answered ? (
+                            <Check
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : played ? (
+                            <Volume2
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span>Q{slot.position}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={copy.activity.constraintsTitle}
+                onClick={() => setInfoSheetOpen(true)}
+                className="w-11 shrink-0 gap-1.5 border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)]/40 px-0 text-[var(--activity-ai-ink)] hover:bg-[var(--activity-ai-soft)] sm:w-auto sm:px-3"
+              >
+                <Info className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {copy.activity.constraintsTitle}
+                </span>
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Focus Stage */}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-y-auto px-3 py-4 outline-none sm:px-6 sm:py-6"
+        >
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+            {activeSlotObj ? (
+              <ActivityQuestionPanel
+                slot={activeSlotObj}
+                activeSlot={activeSlot}
+                copy={copy}
+                locale={locale}
+                isBusy={isBusy}
+                isRecording={isRecording}
+                isStartingRecording={isStartingRecording}
+                allowResubmit={allowResubmit}
+                audioUrl={audioUrl}
+                previewUrl={previewUrl}
+                replayLimit={sessionData.limits.replayLimit ?? null}
+                maxAnswerDurationMs={
+                  sessionData.limits.maxAnswerDurationMs ?? null
+                }
+                recordingElapsedMs={recordingElapsedMs}
+                recordingStream={recordingStream}
+                selectedBoolean={selectedBoolean}
+                playbackError={playbackError}
+                inlineError={inlineError}
+                onSelectBoolean={handleSelectBoolean}
+                onSubmitBoolean={handleSubmitBoolean}
+                onPlayAudio={() => void handlePlayAudio()}
+                onPlaybackError={handlePlaybackError}
+                onRetryPlayback={handleRetryPlayback}
+                onStartRecording={() => void handleStartRecording()}
+                onStopRecording={() => void handleStopRecording()}
+                onRecordAgain={handleRecordAgain}
+                onSubmitAudio={handleSubmitAudio}
+                audioRef={audioRef}
+              />
+            ) : null}
+          </div>
+        </main>
+
+        {/* Floating Action Dock matching Meet the Guest */}
+        <div className="shrink-0 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+          <div
+            role="group"
+            aria-label={copy.activity.progressLabel(acceptedCount)}
+            className="mx-auto grid w-full max-w-md grid-cols-2 items-center gap-2.5 rounded-[var(--radius-panel)] border border-border/70 bg-card/90 p-2.5 shadow-[var(--shadow-raised)] backdrop-blur-md sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:justify-center sm:gap-3 sm:rounded-full sm:px-3 sm:py-2"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={
+                activeSlot <= 1 || isRecording || isBusy || isStartingRecording
+              }
+              onClick={() => changeSlot(Math.max(1, activeSlot - 1))}
+              className={cn(
+                'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
+                !(isSlotAccepted && activeSlot < 5) &&
+                  'col-span-2 sm:col-span-1',
+              )}
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+              <span className="sm:hidden">
+                {uiCopy.patterns.pagination.previous}
+              </span>
+              <span className="hidden sm:inline">
+                {copy.activity.previousSlot}
+              </span>
+            </Button>
+
+            {isSlotAccepted && activeSlot < 5 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={
+                  !isSlotReachable(activeSlot + 1) ||
+                  isRecording ||
+                  isBusy ||
+                  isStartingRecording
+                }
+                onClick={() => changeSlot(Math.min(5, activeSlot + 1))}
+                className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+              >
+                <span className="sm:hidden">
+                  {uiCopy.patterns.pagination.next}
+                </span>
+                <span className="hidden sm:inline">
+                  {copy.activity.nextSlot}
+                </span>
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null}
+
+            {acceptedCount === 5 ? (
+              <Button
+                type="button"
+                size="xs"
+                tone="ai-activity"
+                disabled={isBusy || isRecording || isStartingRecording}
+                onClick={() => void handleFinishAll()}
+                className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+              >
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                <span>{copy.activity.finishAllAction}</span>
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="xs"
+              onClick={handleExit}
+              className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+            >
+              <PhoneOff className="size-4" aria-hidden="true" />
+              <span className="sm:hidden">
+                {copy.conversation.live.endCallCompact}
+              </span>
+              <span className="hidden sm:inline">
+                {copy.practice.returnToUnit}
+              </span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Side Sheet for Scenario Context & Session Constraints */}
+        <Sheet
+          open={infoSheetOpen}
+          onOpenChange={setInfoSheetOpen}
+          side="right"
+          title={copy.activity.constraintsTitle}
+          description={cleanUnitTitle}
+          closeLabel={uiCopy.actions.close}
+          className="w-[min(23rem,90vw)]"
+        >
+          <dl className="space-y-5 text-sm">
+            {isSynthetic ? (
+              <div>
+                <Badge variant="outline">
+                  {copy.learning.syntheticBadgeLabel}
+                </Badge>
+              </div>
+            ) : null}
+
+            {scenarioSummary ? (
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {copy.conversation.contextSummaryLabel}
+                </dt>
+                <dd className="mt-1.5 text-pretty leading-relaxed text-foreground">
+                  {scenarioSummary}
+                </dd>
+              </div>
+            ) : null}
+
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {copy.activity.introTitle}
+              </dt>
+              <dd className="mt-2">
+                <span
+                  lang="en"
+                  className="inline-flex items-center rounded-xl border border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] px-3 py-2 text-xs font-semibold text-[var(--activity-ai-ink)]"
+                >
+                  {copy.activity.referenceSentence}
+                </span>
+              </dd>
+            </div>
+
+            {constraints.length > 0 ? (
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {copy.activity.constraintsTitle}
+                </dt>
+                <dd className="mt-2">
+                  <ul className="space-y-2">
+                    {constraints.map((line) => (
+                      <li
+                        key={line}
+                        className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs font-medium text-foreground"
+                      >
+                        <Clock
+                          className="size-3.5 shrink-0 text-[var(--activity-ai-ink)]"
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </Sheet>
+
+        <ConfirmDialog
+          open={cancelDialogOpen}
+          onOpenChange={setCancelDialogOpen}
+          title={copy.practice.cancelConfirmTitle}
+          description={copy.practice.cancelConfirmDescription}
+          confirmLabel={copy.practice.cancelConfirmAction}
+          cancelLabel={copy.practice.stayAction}
+          variant="destructive"
+          locale={locale}
+          onConfirm={() => void handleCancelConfirm()}
+        />
+      </div>
+    );
+  }
+
+  if (isSummaryPhase) {
+    const isCancelled = phase === 'cancelled';
+    const isCompleted = phase === 'completed';
+    const assessmentStatus = sessionStatus?.assessmentStatus ?? null;
+    const isFullSubmission = acceptedCount >= 5;
+
+    const summaryTitle = isCancelled
+      ? copy.practice.sessionCancelledTitle
+      : isFullSubmission
+        ? copy.activity.completedAllTitle
+        : copy.activity.completedEarlyTitle;
+
+    const summaryBody = isCancelled
+      ? copy.activity.cancelledBody
+      : isCompleted && assessmentStatus
+        ? copy.common.assessmentStatuses[assessmentStatus]
+        : isFullSubmission
+          ? copy.activity.completedAllBody
+          : copy.activity.completedEarlyBody(acceptedCount);
+
+    const slotStates = Array.from({ length: 5 }, (_, index) => {
+      const slot = sessionData?.progress.questions.find(
+        (item) => item.position === index + 1,
+      );
+      return slot ? slot.accepted : index < acceptedCount;
+    });
+
+    const timelineSteps = [
+      {
+        key: 'submitted',
+        state: 'done' as const,
+        title: copy.activity.summarySteps.submittedTitle,
+        detail: copy.activity.summarySteps.submittedDetail(acceptedCount),
+      },
+      {
+        key: 'evaluating',
+        state: isCompleted ? ('done' as const) : ('active' as const),
+        title: copy.activity.summarySteps.evaluatingTitle,
+        detail: isCompleted
+          ? assessmentStatus
+            ? copy.common.assessmentStatuses[assessmentStatus]
+            : copy.conversation.statusLabels.finished
+          : copy.activity.summarySteps.evaluatingDetail,
+      },
+      {
+        key: 'result',
+        state: isCompleted ? ('done' as const) : ('upcoming' as const),
+        title: copy.activity.summarySteps.resultTitle,
+        detail: copy.activity.summarySteps.resultDetail,
+      },
+    ];
+
+    return (
+      <div className="application-surface relative flex h-dvh max-h-screen w-full flex-col overflow-hidden bg-background text-foreground">
+        <SkipLink label={uiCopy.actions.skipToContent} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 items-center justify-center px-4 py-3 outline-none sm:py-4"
+        >
+          <div className="max-h-full w-full max-w-md overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--shadow-raised)]">
+            <div
+              className={cn(
+                'flex flex-col items-center border-b border-border/60 px-5 py-4 text-center sm:px-6 sm:py-5',
+                isCancelled
+                  ? 'bg-warning-subtle/35'
+                  : 'bg-[var(--activity-ai-soft)]/35',
+              )}
+            >
+              <Heading
+                as="h1"
+                role="section"
+                className="text-balance text-xl font-bold tracking-tight sm:text-2xl"
+              >
+                {summaryTitle}
+              </Heading>
+              <Text role="supporting" className="mt-1.5 max-w-sm">
+                {summaryBody}
+              </Text>
+            </div>
+
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="rounded-[var(--radius-card)] border border-border/70 bg-muted/35 p-3.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {cleanUnitTitle}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold leading-snug text-foreground">
+                    {publicScenario.title}
+                  </p>
+                </div>
+
+                <div className="my-2.5 h-px bg-border/60" />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {copy.common.activityNames.activity}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-foreground">
+                    {acceptedCount} / 5
+                  </span>
+                </div>
+
+                <div
+                  className="mt-2 grid grid-cols-5 gap-1.5"
+                  role="img"
+                  aria-label={`${acceptedCount} / 5`}
+                >
+                  {slotStates.map((accepted, index) => (
+                    <span
+                      key={index}
+                      className={cn(
+                        'h-1.5 rounded-full transition-colors',
+                        accepted
+                          ? isCancelled
+                            ? 'bg-warning'
+                            : 'bg-[var(--activity-ai-ink)]'
+                          : 'bg-border/70',
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {!isCancelled ? (
+                <ol className="space-y-2.5 rounded-[var(--radius-card)] border border-border/70 bg-background/40 p-3.5">
+                  {timelineSteps.map((step, index) => {
+                    const isLast = index === timelineSteps.length - 1;
+                    return (
+                      <li
+                        key={step.key}
+                        className="relative flex items-start gap-3"
+                      >
+                        {!isLast ? (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'absolute bottom-[-10px] left-[11px] top-6 w-px',
+                              step.state === 'done'
+                                ? 'bg-[var(--activity-ai-line)]'
+                                : 'bg-border/70',
+                            )}
+                          />
+                        ) : null}
+
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border',
+                            step.state === 'done' &&
+                              'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]',
+                            step.state === 'active' &&
+                              'border-warning/40 bg-warning-subtle text-warning',
+                            step.state === 'upcoming' &&
+                              'border-border bg-muted/50 text-muted-foreground',
+                          )}
+                        >
+                          {step.state === 'done' ? (
+                            <Check className="size-3.5" />
+                          ) : step.state === 'active' ? (
+                            <Clock className="size-3.5" />
+                          ) : (
+                            <span className="size-1.5 rounded-full bg-current" />
+                          )}
+                        </span>
+
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'text-xs font-semibold leading-tight',
+                              step.state === 'upcoming'
+                                ? 'text-muted-foreground'
+                                : 'text-foreground',
+                            )}
+                          >
+                            {step.title}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                            {step.detail}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : null}
+
+              <div className="flex flex-col gap-2 pt-1">
+                {sessionSlug ? (
+                  <Button
+                    asChild
+                    tone="ai-activity"
+                    className="w-full"
+                  >
+                    <Link
+                      href={localeHref(`/app/history/${sessionSlug}`, locale)}
+                    >
+                      <History className="size-4" aria-hidden="true" />
+                      <span>{copy.practice.viewSessionRecord}</span>
+                    </Link>
+                  </Button>
+                ) : null}
+
+                <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void handleStart()}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <span>{copy.practice.startNewAttempt}</span>
+                  </Button>
+
+                  <Button asChild variant="ghost" className="w-full">
+                    <Link
+                      href={localeHref(
+                        `/app/learning/${publicUnit.slug}`,
+                        locale,
+                      )}
+                    >
+                      <span>{copy.practice.returnToUnit}</span>
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <PracticeFrame
       title={copy.common.activityNames.activity}
-      subtitle={publicUnit.title}
-      progressLabel={copy.activity.progressLabel(acceptedCount)}
+      subtitle={cleanUnitTitle}
+      activityType="activity"
+      progressLabel={undefined}
       locale={locale}
       onExit={handleExit}
-      confirmExit={phase === 'active'}
+      confirmExit={false}
       layout="centered"
       voiceState={voiceState}
-      controls={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {phase === 'ready' ? (
-            <Button
-              type="button"
-              disabled={isBusy || recoveryState !== 'done'}
-              onClick={() => void handleStart()}
-            >
-              <Play className="size-4" aria-hidden="true" />
-              <span>{copy.activity.startAction}</span>
-            </Button>
-          ) : null}
-
-          {phase === 'active' ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    activeSlot <= 1 ||
-                    isRecording ||
-                    isBusy ||
-                    isStartingRecording
-                  }
-                  onClick={() => changeSlot(Math.max(1, activeSlot - 1))}
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                  <span>{copy.activity.previousSlot}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    activeSlot >= 5 ||
-                    isRecording ||
-                    isBusy ||
-                    isStartingRecording
-                  }
-                  onClick={() => changeSlot(Math.min(5, activeSlot + 1))}
-                >
-                  <span>{copy.activity.nextSlot}</span>
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {acceptedCount === 5 ? (
-                  <Button
-                    type="button"
-                    disabled={isBusy || isRecording || isStartingRecording}
-                    onClick={() => void handleFinishAll()}
-                  >
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
-                    <span>{copy.activity.finishAllAction}</span>
-                  </Button>
-                ) : null}
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground"
-                  onClick={() => setCancelDialogOpen(true)}
-                >
-                  <PhoneOff className="size-4" aria-hidden="true" />
-                  <span>{copy.practice.cancelSessionAction}</span>
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {phase === 'assessment-pending' ||
-          phase === 'completed' ||
-          phase === 'cancelled' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {sessionSlug ? (
-                <Button asChild>
-                  <Link
-                    href={localeHref(`/app/history/${sessionSlug}`, locale)}
-                  >
-                    <span>{copy.practice.viewSessionRecord}</span>
-                  </Link>
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleStart()}
-              >
-                <span>{copy.practice.startNewAttempt}</span>
-              </Button>
-              <Button asChild variant="ghost">
-                <Link
-                  href={localeHref(`/app/learning/${publicUnit.slug}`, locale)}
-                >
-                  <span>{copy.practice.returnToUnit}</span>
-                </Link>
-              </Button>
-            </div>
+      headerSlot={
+        <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2.5">
+          <Heading
+            as="h1"
+            role="page"
+            className="max-w-4xl text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
+          >
+            {publicScenario.title}
+          </Heading>
+          {isSynthetic ? (
+            <Badge variant="outline">{copy.learning.syntheticBadgeLabel}</Badge>
           ) : null}
         </div>
       }
+      controls={undefined}
     >
-      <Heading
-        as="h1"
-        role="page"
-        className="text-balance text-2xl font-bold tracking-tight sm:text-3xl"
-      >
-        {publicScenario.title}
-      </Heading>
-
-      {actionError ? (
-        <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
-          <p>{actionError}</p>
-        </Alert>
-      ) : null}
-
       {recoveryState === 'checking' ? (
         <Alert variant="info" title={copy.activity.recoveryCheckingLabel}>
           <p>{copy.activity.recoveryCheckingLabel}</p>
@@ -1231,175 +1858,128 @@ export function ActivityPractice({
         </Alert>
       ) : null}
 
-      {resumeNotice && phase === 'active' ? (
-        <Alert variant="info" title={copy.activity.resumeNoticeTitle}>
-          <p>{copy.activity.resumeNoticeBody}</p>
-        </Alert>
-      ) : null}
-
       {phase === 'ready' ? (
-        <div className="space-y-4">
+        <>
           <SectionCard
-            title={copy.activity.introTitle}
-            description={scenarioSummary || undefined}
+            title={copy.conversation.contextTitle}
+            description={copy.activity.introBody}
           >
-            <div className="space-y-3">
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {copy.activity.introBody}
-              </p>
-              <p
-                lang="en"
-                className="rounded-lg border border-border bg-card p-3.5 text-sm font-medium text-foreground"
-              >
-                {copy.activity.referenceSentence}
-              </p>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {copy.activity.structureTitle}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {copy.activity.structureBody}
-                </p>
-              </div>
-              {constraints.length > 0 ? (
+            <dl className="space-y-5 text-sm">
+              {scenarioSummary ? (
                 <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    {copy.activity.constraintsTitle}
-                  </p>
-                  <ul className="mt-1 space-y-1 text-sm leading-relaxed text-muted-foreground">
-                    {constraints.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {copy.conversation.contextSummaryLabel}
+                  </dt>
+                  <dd className="mt-1.5 max-w-prose text-pretty leading-relaxed text-foreground">
+                    {scenarioSummary}
+                  </dd>
                 </div>
               ) : null}
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {copy.activity.introTitle}
+                </dt>
+                <dd className="mt-2">
+                  <span
+                    lang="en"
+                    className="inline-flex items-center rounded-full border border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--activity-ai-ink)]"
+                  >
+                    {copy.activity.referenceSentence}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </SectionCard>
+
+          <SectionCard
+            title={copy.activity.structureTitle}
+            description={
+              constraints.length > 0
+                ? copy.activity.constraintsTitle
+                : undefined
+            }
+          >
+            <ol className="space-y-2.5 text-sm text-foreground">
+              {structureItems.map((line, index) => (
+                <li
+                  key={line}
+                  className="flex items-start gap-2.5 text-pretty leading-relaxed"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted/70 text-[11px] font-semibold tabular-nums text-muted-foreground"
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">{line}</span>
+                </li>
+              ))}
+            </ol>
+          </SectionCard>
+
+          <SectionCard
+            title={copy.conversation.detail.micCheckTitle}
+            description={copy.conversation.policyNoteBody}
+          >
+            <div className="space-y-5">
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  'flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between',
+                  micStatus === 'ready'
+                    ? 'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]'
+                    : micStatus === 'denied' || micStatus === 'unsupported'
+                      ? 'border-warning/40 bg-warning-subtle text-foreground'
+                      : 'border-border/70 bg-muted/40 text-foreground',
+                )}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className={cn(
+                      'flex size-9 shrink-0 items-center justify-center rounded-full',
+                      micStatus === 'ready'
+                        ? 'bg-[color:var(--activity-ai-ink)] text-[color:var(--activity-ai-soft)]'
+                        : 'bg-background text-foreground',
+                    )}
+                  >
+                    <MicIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <p className="min-w-0 self-center text-sm leading-relaxed">
+                    {micMessage}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={micStatus === 'checking'}
+                  loadingLabel={copy.conversation.detail.micChecking}
+                  onClick={() => void handleMicCheck()}
+                  className="shrink-0 self-start sm:self-center"
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                  <span>{copy.conversation.detail.micCheckAction}</span>
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/60 pt-4">
+                <Button
+                  type="button"
+                  size="lg"
+                  tone="ai-activity"
+                  className="w-full sm:w-auto"
+                  disabled={isBusy || recoveryState !== 'done'}
+                  onClick={() => void handleStart()}
+                >
+                  <Play className="size-4" aria-hidden="true" />
+                  <span>{copy.activity.startAction}</span>
+                </Button>
+              </div>
             </div>
           </SectionCard>
-        </div>
-      ) : null}
-
-      {phase === 'active' && sessionData ? (
-        <div className="space-y-4">
-          <nav
-            aria-label={copy.activity.progressLabel(acceptedCount)}
-            className="rounded-xl bg-muted/60 p-2 sm:p-3"
-          >
-            <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
-              {slots.map((slot) => {
-                const answered = slot.accepted;
-                const played = slot.playedCount > 0;
-                const selected = activeSlot === slot.position;
-                return (
-                  <li key={slot.position} className="min-w-0">
-                    <button
-                      type="button"
-                      aria-current={selected ? 'step' : undefined}
-                      disabled={isRecording || isBusy || isStartingRecording}
-                      onClick={() => changeSlot(slot.position)}
-                      className={cn(
-                        'flex h-full min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-center transition-colors',
-                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                        selected
-                          ? 'border-primary bg-primary-subtle text-accent-foreground'
-                          : answered
-                            ? 'border-success/40 bg-success-subtle text-success-subtle-foreground'
-                            : 'border-border bg-card text-foreground hover:bg-muted',
-                      )}
-                    >
-                      <span className="flex items-center gap-1 text-xs font-semibold">
-                        {answered ? (
-                          <CheckCircle2
-                            className="size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : played ? (
-                          <Volume2
-                            className="size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Mic
-                            className="size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="tabular-nums">Q{slot.position}</span>
-                      </span>
-                      <span className="text-xs font-medium leading-tight">
-                        {answered
-                          ? copy.activity.answerRecordedBadge
-                          : played
-                            ? copy.activity.audioPlayedBadge
-                            : copy.activity.answerPendingBadge}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-
-          {constraints.length > 0 ? (
-            <SectionCard title={copy.activity.constraintsTitle}>
-              <ul className="space-y-1 text-sm leading-relaxed text-muted-foreground">
-                {constraints.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </SectionCard>
-          ) : null}
-
-          {activeSlotObj ? (
-            <ActivityQuestionPanel
-              slot={activeSlotObj}
-              activeSlot={activeSlot}
-              copy={copy}
-              locale={locale}
-              isBusy={isBusy}
-              isRecording={isRecording}
-              isStartingRecording={isStartingRecording}
-              allowResubmit={allowResubmit}
-              audioUrl={audioUrl}
-              previewUrl={previewUrl}
-              replayLimit={sessionData?.limits.replayLimit ?? null}
-              selectedBoolean={selectedBoolean}
-              playbackError={playbackError}
-              inlineError={inlineError}
-              onSelectBoolean={handleSelectBoolean}
-              onSubmitBoolean={handleSubmitBoolean}
-              onPlayAudio={() => void handlePlayAudio()}
-              onPlaybackError={handlePlaybackError}
-              onRetryPlayback={handleRetryPlayback}
-              onStartRecording={() => void handleStartRecording()}
-              onStopRecording={() => void handleStopRecording()}
-              onRecordAgain={handleRecordAgain}
-              onSubmitAudio={handleSubmitAudio}
-              audioRef={audioRef}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      {phase === 'finishing' || phase === 'assessment-pending' ? (
-        <Alert variant="info" title={copy.conversation.pendingResultTitle}>
-          <p>{copy.conversation.pendingResultBody}</p>
-        </Alert>
-      ) : null}
-
-      {phase === 'completed' ? (
-        <Alert variant="success" title={copy.activity.completedAllTitle}>
-          <p>
-            {sessionStatus?.assessmentStatus
-              ? copy.common.assessmentStatuses[sessionStatus.assessmentStatus]
-              : copy.activity.completedAllBody}
-          </p>
-        </Alert>
-      ) : null}
-
-      {phase === 'cancelled' ? (
-        <Alert variant="warning" title={copy.practice.sessionCancelledTitle}>
-          <p>{copy.activity.cancelledBody}</p>
-        </Alert>
+        </>
       ) : null}
 
       <ConfirmDialog

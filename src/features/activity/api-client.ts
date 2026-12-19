@@ -168,6 +168,11 @@ export class BrowserAudioRecorder {
   /** Machine-readable reason when start or conversion failed. */
   lastError: string | null = null;
 
+  /** Active microphone stream while recording, for live waveform visualization. */
+  get activeStream(): MediaStream | null {
+    return this.stream;
+  }
+
   async start(): Promise<{ ok: true } | { ok: false; reason: string }> {
     if (this.starting || this.recorder) {
       return { ok: false, reason: 'Recording is already in progress.' };

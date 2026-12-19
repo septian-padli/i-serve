@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { localeHref } from '@/features/application/locale';
 import type { UiLocale } from '@/lib/ui/types';
 import { EmptyState, PracticeFrame } from '@/components/patterns';
+import type { LearningActivityType } from '@/components/patterns/activity-badge';
 import { Button } from '@/components/ui/button';
 import { getStudentUiCopy } from './student-copy';
 
@@ -15,12 +16,14 @@ export function PracticeUnavailableState({
   hasPublishedUnit,
   reason,
   locale,
+  activityType,
 }: {
   title: string;
   unitSlug: string;
   hasPublishedUnit: boolean;
   reason: string;
   locale: UiLocale;
+  activityType?: LearningActivityType;
 }) {
   const router = useRouter();
   const copy = getStudentUiCopy(locale);
@@ -35,6 +38,7 @@ export function PracticeUnavailableState({
   return (
     <PracticeFrame
       title={title}
+      activityType={activityType}
       locale={locale}
       onExit={() => router.push(backHref)}
       exitLabel={backLabel}

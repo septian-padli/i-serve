@@ -803,6 +803,7 @@ export function ScenarioVocabTab({
             />
             <Button
               type="button"
+              variant="secondary"
               disabled={busy}
               className="w-full sm:w-auto"
               onClick={() => void handleAddItem()}

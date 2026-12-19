@@ -162,7 +162,7 @@ function AuthContextPanel({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -left-16 bottom-1 size-40 rounded-full bg-[var(--brand-cobalt-wash)]"
+          className="pointer-events-none absolute -left-16 bottom-1 size-40 rounded-full bg-[var(--brand-blue-wash)]"
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

@@ -493,12 +493,12 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             <Button
               type="button"
               size="default"
-              variant={nextStatus === 'active' ? 'subtle' : 'outline'}
-              className={cn(
-                'w-full sm:w-auto',
-                nextStatus === 'inactive' &&
-                  'border-destructive/30 text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground',
-              )}
+              variant={
+                nextStatus === 'active'
+                  ? 'success-outline'
+                  : 'destructive-outline'
+              }
+              className="w-full sm:w-auto"
               disabled={togglePending}
               onClick={() => setConfirmOpen(true)}
             >
@@ -717,7 +717,14 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             ? copy.users.confirmActivateBody
             : copy.users.confirmDeactivateBody
         }
-        variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
+        confirmIcon={
+          nextStatus === 'active' ? (
+            <UserCheck aria-hidden="true" />
+          ) : (
+            <UserX aria-hidden="true" />
+          )
+        }
+        variant={nextStatus === 'inactive' ? 'destructive' : 'success'}
         locale={locale}
         onConfirm={() => void handleConfirmToggle()}
       />

@@ -47,39 +47,6 @@ import {
 
 const PAGE_LIMIT = 10;
 
-/**
- * Decorative score gauge. The academic score scale is not ratified, so the bar
- * is normalised against the highest visible score in the current list instead
- * of a hardcoded maximum. The numeric value stays authoritative and the bar is
- * hidden from assistive technology.
- */
-function ScoreMeter({
-  score,
-  max,
-  className,
-}: {
-  score: number;
-  max: number;
-  className?: string;
-}) {
-  if (!(max > 0) || !Number.isFinite(score)) return null;
-  const ratio = Math.min(1, Math.max(0, score / max));
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'block h-1.5 w-full overflow-hidden rounded-full bg-muted',
-        className,
-      )}
-    >
-      <span
-        className="block h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-        style={{ width: `${Math.max(6, Math.round(ratio * 100))}%` }}
-      />
-    </span>
-  );
-}
-
 function HistoryTableSkeleton({ label }: { label: string }) {
   return (
     <div
@@ -323,17 +290,6 @@ export function HistoryList({
     ];
   }, [copy.history.allOption, items, unitOptions]);
 
-  const scoreScaleMax = React.useMemo(() => {
-    let max = 0;
-    for (const item of items) {
-      const parsed = item.finalScore === null ? NaN : Number(item.finalScore);
-      if (Number.isFinite(parsed) && parsed > max) {
-        max = parsed;
-      }
-    }
-    return max;
-  }, [items]);
-
   const rows = React.useMemo<HistoryRow[]>(
     () =>
       items.map((item) => ({
@@ -449,13 +405,10 @@ export function HistoryList({
             ? null
             : Number(row.summary.finalScore);
         return score !== null && Number.isFinite(score) ? (
-          <div className="ml-auto w-full max-w-28 space-y-1.5">
-            <span className="block text-base font-semibold tabular-nums text-foreground">
-              {formatResultScore(row.summary.finalScore) ??
-                row.summary.finalScore}
-            </span>
-            <ScoreMeter score={score} max={scoreScaleMax} />
-          </div>
+          <span className="block text-base font-semibold tabular-nums text-primary">
+            {formatResultScore(row.summary.finalScore) ??
+              row.summary.finalScore}
+          </span>
         ) : (
           <span
             aria-label={copy.common.noScore}
@@ -496,111 +449,76 @@ export function HistoryList({
       summary.status.createdAt,
       locale,
     );
+    const hasScore = score !== null && Number.isFinite(score);
+    const detailHref = localeHref(`/app/history/${row.routeSlug}`, locale);
     return (
-      <article
+      <Link
+        href={detailHref}
         className={cn(
           cardVariants(),
-          'p-4 transition-shadow duration-150 hover:shadow-[var(--shadow-raised)] motion-reduce:transition-none',
+          'block p-3.5 transition-colors duration-150 hover:bg-muted/20 active:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
         )}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <ActivityBadge activityType={summary.status.activityType}>
-              {copy.common.activityNames[summary.status.activityType]}
-            </ActivityBadge>
-            <h3 className="text-base font-semibold leading-snug text-foreground">
-              <Link
-                href={localeHref(`/app/history/${row.routeSlug}`, locale)}
-                className="rounded-sm underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {summary.scenarioTitle}
-              </Link>
-            </h3>
-            <p className="text-sm text-muted-foreground">{summary.unitTitle}</p>
-          </div>
-          <div className="w-28 shrink-0 text-right">
-            <p className="text-xs font-medium text-muted-foreground">
-              {copy.history.columns.score}
-            </p>
-            {score !== null && Number.isFinite(score) ? (
-              <>
-                <p className="text-lg font-semibold tabular-nums text-foreground">
-                  {formatResultScore(summary.finalScore) ?? summary.finalScore}
-                </p>
-                <ScoreMeter
-                  score={score}
-                  max={scoreScaleMax}
-                  className="mt-1.5"
-                />
-              </>
-            ) : (
-              <p
-                aria-label={copy.common.noScore}
-                className="text-base font-medium text-muted-foreground"
-              >
-                -
-              </p>
-            )}
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <ActivityBadge activityType={summary.status.activityType}>
+            {copy.common.activityNames[summary.status.activityType]}
+          </ActivityBadge>
+          <span
+            className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+            title={relativeDate ? absoluteDate : undefined}
+          >
+            <span className="sr-only">{copy.history.columns.date}: </span>
+            <span>{relativeDate ?? absoluteDate}</span>
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+          </span>
         </div>
 
-        <p
-          className="mt-3 text-xs text-muted-foreground"
-          title={relativeDate ? absoluteDate : undefined}
-        >
-          <span className="sr-only">{copy.history.columns.date}: </span>
-          {relativeDate ?? absoluteDate}
-        </p>
+        <div className="mt-2.5 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
+              {summary.scenarioTitle}
+            </h3>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {summary.unitTitle}
+            </p>
+          </div>
+          {hasScore ? (
+            <div className="shrink-0 text-right">
+              <span className="sr-only">{copy.history.columns.score}: </span>
+              <p className="text-base font-semibold leading-none tabular-nums text-primary">
+                {formatResultScore(summary.finalScore) ?? summary.finalScore}
+              </p>
+            </div>
+          ) : (
+            <span className="sr-only">
+              {copy.history.columns.score}: {copy.common.noScore}
+            </span>
+          )}
+        </div>
 
-        <dl className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
-          <div className="min-w-0 space-y-1">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.history.columns.interaction}
-            </dt>
-            <dd>
-              <StatusBadge
-                status={interactionStatusBadgeKind(
-                  summary.status.interactionStatus,
-                )}
-                label={
-                  copy.common.interactionStatuses[
-                    summary.status.interactionStatus
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <StatusBadge
+            status={interactionStatusBadgeKind(
+              summary.status.interactionStatus,
+            )}
+            label={
+              copy.common.interactionStatuses[summary.status.interactionStatus]
+            }
+            locale={locale}
+          />
+          <StatusBadge
+            status={assessmentStatusBadgeKind(summary.status.assessmentStatus)}
+            label={
+              summary.status.assessmentStatus
+                ? copy.common.assessmentStatuses[
+                    summary.status.assessmentStatus
                   ]
-                }
-                locale={locale}
-              />
-            </dd>
-          </div>
-          <div className="min-w-0 space-y-1">
-            <dt className="text-xs font-medium text-muted-foreground">
-              {copy.history.columns.assessment}
-            </dt>
-            <dd>
-              <StatusBadge
-                status={assessmentStatusBadgeKind(
-                  summary.status.assessmentStatus,
-                )}
-                label={
-                  summary.status.assessmentStatus
-                    ? copy.common.assessmentStatuses[
-                        summary.status.assessmentStatus
-                      ]
-                    : copy.common.noScore
-                }
-                locale={locale}
-              />
-            </dd>
-          </div>
-        </dl>
-
-        <div className="mt-3 flex items-center justify-end border-t border-border pt-2.5">
-          <RowActionLink
-            href={localeHref(`/app/history/${row.routeSlug}`, locale)}
-            label={copy.common.viewResult}
-            visibleLabel={copy.common.viewResult}
+                : copy.common.noScore
+            }
+            locale={locale}
           />
         </div>
-      </article>
+      </Link>
     );
   };
 
@@ -689,11 +607,11 @@ export function HistoryList({
           hasMore,
           onLoadMore: () => void handleLoadMore(),
           loadingMore,
-          loadedCount: rows.length,
           error: loadMoreError,
           onRetry: () => void handleLoadMore(),
         }}
         toolbar={{
+          mobileCollapsible: true,
           className:
             'bg-card/95 lg:sticky lg:top-16 lg:z-20 lg:backdrop-blur-sm',
           search: {
@@ -779,7 +697,7 @@ export function HistoryList({
             title={copy.history.emptyTitle}
             description={copy.history.emptyNoSessionsDescription}
             action={
-              <Button asChild size="sm" className="min-h-11 sm:min-h-11">
+              <Button asChild variant="secondary" size="sm" className="min-h-11 sm:min-h-11">
                 <Link href={localeHref('/app/learning', locale)}>
                   {copy.history.browseUnitsAction}
                 </Link>

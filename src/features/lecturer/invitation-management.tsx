@@ -423,6 +423,7 @@ export function InvitationManagement() {
             ? copy.invitations.confirmRevokeBody(pendingRevoke.email)
             : ''
         }
+        confirmIcon={<XCircle aria-hidden="true" />}
         variant="destructive"
         loading={revokePending}
         locale={locale}

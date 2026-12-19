@@ -26,19 +26,11 @@ import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/state-feedback';
+import { Heading } from '@/components/ui/typography';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  cardVariants,
-} from '@/components/ui/card';
-import {
+  ACTIVITY_ILLUSTRATION,
   ASSESSMENT_BADGE_VARIANT,
   ActivityStatsGrid,
-  ActivityTypeBadge,
   DashboardStateView,
   ProgressMeter,
   deriveUnitProgressStatus,
@@ -58,6 +50,8 @@ import {
   type DashboardState,
   type SessionSummary,
   type StudentDashboardData,
+  type StudentLearningUnitView,
+  type StudentProgressSummary,
 } from './types';
 
 export interface StudentDashboardProps {
@@ -112,18 +106,629 @@ const INTERACTION_INDICATOR: Record<
   },
 };
 
-function RecentAttemptCard({
+const PROGRESS_RING_RADIUS = 44;
+const PROGRESS_RING_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RING_RADIUS;
+
+function UnitProgressRing({
+  percent,
+  completed,
+  total,
+  label,
+  isCompleted,
+}: {
+  percent: number;
+  completed: number;
+  total: number;
+  label: string;
+  isCompleted: boolean;
+}) {
+  const clamped = Math.max(0, Math.min(100, percent));
+  const offset = PROGRESS_RING_CIRCUMFERENCE * (1 - clamped / 100);
+
+  return (
+    <div
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+      className="relative flex size-28 shrink-0 items-center justify-center sm:size-32"
+    >
+      <svg
+        viewBox="0 0 108 108"
+        aria-hidden="true"
+        className="size-full -rotate-90"
+      >
+        <circle
+          cx="54"
+          cy="54"
+          r={PROGRESS_RING_RADIUS}
+          fill="none"
+          strokeWidth="8"
+          className="stroke-border/70"
+        />
+        <circle
+          cx="54"
+          cy="54"
+          r={PROGRESS_RING_RADIUS}
+          fill="none"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={PROGRESS_RING_CIRCUMFERENCE}
+          strokeDashoffset={offset}
+          className={cn(
+            'transition-[stroke-dashoffset] duration-300',
+            isCompleted ? 'stroke-success' : 'stroke-primary',
+          )}
+        />
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-2xl font-bold leading-none tabular-nums text-foreground">
+          {clamped}%
+        </span>
+        <span className="mt-1 text-[0.6875rem] font-medium tabular-nums text-muted-foreground">
+          {completed}/{total}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SpotlightUnitPanel({
+  unit,
+  unitProgress,
+  copy,
+  canOpenLearning,
+}: {
+  unit: StudentLearningUnitView;
+  unitProgress?: StudentProgressSummary['byUnit'][string];
+  copy: StudentDashboardCopy;
+  canOpenLearning: boolean;
+}) {
+  const { isSynthetic, cleanTitle } = splitSyntheticTitle(unit.unitTitle);
+  const {
+    hasReadyProgress,
+    unitTotal,
+    unitCompleted,
+    isUnitCompleted,
+    isUnitInProgress,
+    unitPercent,
+  } = deriveUnitProgressStatus(unitProgress);
+
+  return (
+    <div
+      className={cn(
+        'group relative overflow-hidden rounded-[var(--radius-panel)] border bg-card p-5 shadow-[var(--shadow-raised)] transition-[border-color,box-shadow] duration-200 hover:border-primary/40 sm:p-6 md:p-8',
+        isUnitCompleted
+          ? 'border-success/35 bg-[radial-gradient(90%_120%_at_100%_0%,color-mix(in_srgb,var(--success-subtle)_65%,transparent)_0%,transparent_65%)]'
+          : 'border-primary/25 bg-[radial-gradient(90%_120%_at_100%_0%,color-mix(in_srgb,var(--activity-conversation-soft)_72%,transparent)_0%,color-mix(in_srgb,var(--primary-subtle)_35%,transparent)_35%,transparent_72%)]',
+      )}
+    >
+      <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-10">
+        <div className="min-w-0 flex-1 space-y-3.5 sm:space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {isUnitCompleted ? (
+              <Badge variant="success" size="sm">
+                <CheckCircle2 aria-hidden="true" />
+                {copy.student.unitCompletedLabel}
+              </Badge>
+            ) : isUnitInProgress ? (
+              <Badge variant="default" size="sm">
+                {copy.student.unitInProgressLabel}
+              </Badge>
+            ) : (
+              <Badge variant="default" size="sm">
+                {copy.student.nextFocusLabel}
+              </Badge>
+            )}
+            {isSynthetic ? (
+              <Badge variant="neutral" size="sm">
+                {copy.student.syntheticBadgeLabel}
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5 sm:space-y-2">
+            <Heading
+              as="h3"
+              role="section"
+              className="text-[1.45rem] leading-tight sm:text-2xl md:text-[1.85rem]"
+            >
+              {canOpenLearning ? (
+                <Link
+                  href={unit.href}
+                  className="transition-colors duration-150 hover:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {cleanTitle}
+                </Link>
+              ) : (
+                cleanTitle
+              )}
+            </Heading>
+            {unit.unitSummary ? (
+              <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-[0.95rem]">
+                {unit.unitSummary}
+              </p>
+            ) : null}
+          </div>
+
+          {unit.enabledActivities.length > 0 ? (
+            <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-0.5 sm:gap-2.5">
+              {unit.enabledActivities.map((activityType) => {
+                const illustration = ACTIVITY_ILLUSTRATION[activityType];
+                return (
+                  <li
+                    key={activityType}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/90 sm:gap-2 sm:rounded-full sm:border sm:border-border/60 sm:bg-background/60 sm:py-1 sm:pl-1 sm:pr-3"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/95 p-0.5 sm:size-6"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={illustration.src}
+                        alt=""
+                        width={illustration.width}
+                        height={illustration.height}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        className="size-full object-contain"
+                      />
+                    </span>
+                    <span className="whitespace-nowrap">
+                      {copy.common.activityLabels[activityType]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-xs font-medium text-muted-foreground">
+              {copy.student.noPublishedScenariosInUnit}
+            </p>
+          )}
+
+          {unitProgress ? (
+            <div className="space-y-1.5 pt-1 md:hidden">
+              {hasReadyProgress ? (
+                <>
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground">
+                      {copy.student.unitProgressSummary(
+                        unitCompleted,
+                        unitTotal,
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        'font-bold tabular-nums',
+                        isUnitCompleted ? 'text-success' : 'text-primary',
+                      )}
+                    >
+                      {unitPercent}%
+                    </span>
+                  </div>
+                  <ProgressMeter
+                    value={unitPercent}
+                    label={`${cleanTitle} - ${copy.student.progressTitle}`}
+                    size="sm"
+                  />
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {unitProgress.status === 'empty'
+                    ? copy.student.progressNoActivities
+                    : copy.student.progressUnavailable}
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-3 pt-1 md:flex-row md:flex-wrap md:items-center md:gap-x-5 md:gap-y-3 md:pt-2">
+            {canOpenLearning ? (
+              <Button
+                asChild
+                size="default"
+                variant={isUnitCompleted ? 'outline' : 'default'}
+                className="w-full md:w-auto"
+              >
+                <Link href={unit.href}>
+                  <span>
+                    {isUnitCompleted
+                      ? copy.student.reviewUnitAction
+                      : isUnitInProgress
+                        ? copy.student.continueUnitAction
+                        : copy.student.openUnitAction}
+                  </span>
+                  <ArrowRight
+                    className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </Button>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground md:justify-start">
+              <span className="inline-flex items-center gap-1.5">
+                <Layers className="size-3.5" aria-hidden="true" />
+                <span>
+                  {copy.student.publishedScenariosCount(unit.scenarioCount)}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Target className="size-3.5" aria-hidden="true" />
+                <span>
+                  {copy.student.objectivesCount(unit.objectivesCount)}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {unitProgress ? (
+          <div className="hidden md:flex md:flex-col md:items-center md:gap-2 md:text-center">
+            {hasReadyProgress ? (
+              <>
+                <UnitProgressRing
+                  percent={unitPercent}
+                  completed={unitCompleted}
+                  total={unitTotal}
+                  label={`${cleanTitle} - ${copy.student.progressTitle}`}
+                  isCompleted={isUnitCompleted}
+                />
+                <p className="max-w-[9rem] text-xs font-medium text-muted-foreground">
+                  {copy.student.unitProgressSummary(unitCompleted, unitTotal)}
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {unitProgress.status === 'empty'
+                  ? copy.student.progressNoActivities
+                  : copy.student.progressUnavailable}
+              </p>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function OtherUnitRow({
+  unit,
+  unitProgress,
+  copy,
+  canOpenLearning,
+}: {
+  unit: StudentLearningUnitView;
+  unitProgress?: StudentProgressSummary['byUnit'][string];
+  copy: StudentDashboardCopy;
+  canOpenLearning: boolean;
+}) {
+  const { isSynthetic, cleanTitle } = splitSyntheticTitle(unit.unitTitle);
+  const {
+    hasReadyProgress,
+    unitTotal,
+    unitCompleted,
+    isUnitCompleted,
+    isUnitInProgress,
+    unitPercent,
+  } = deriveUnitProgressStatus(unitProgress);
+
+  return (
+    <li className="group py-4 transition-colors duration-150">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-base font-semibold leading-snug text-foreground">
+              {canOpenLearning ? (
+                <Link
+                  href={unit.href}
+                  className="transition-colors duration-150 hover:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {cleanTitle}
+                </Link>
+              ) : (
+                cleanTitle
+              )}
+            </h4>
+            {isSynthetic ? (
+              <Badge variant="neutral" size="sm">
+                {copy.student.syntheticBadgeLabel}
+              </Badge>
+            ) : null}
+            {isUnitCompleted ? (
+              <Badge variant="success" size="sm">
+                <CheckCircle2 aria-hidden="true" />
+                {copy.student.unitCompletedLabel}
+              </Badge>
+            ) : isUnitInProgress ? (
+              <Badge variant="neutral" size="sm">
+                {copy.student.unitInProgressLabel}
+              </Badge>
+            ) : null}
+          </div>
+
+          {unit.unitSummary ? (
+            <p className="line-clamp-2 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {unit.unitSummary}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Layers className="size-3.5" aria-hidden="true" />
+              <span>
+                {copy.student.publishedScenariosCount(unit.scenarioCount)}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Target className="size-3.5" aria-hidden="true" />
+              <span>{copy.student.objectivesCount(unit.objectivesCount)}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:w-64 sm:shrink-0 sm:items-end">
+          {unitProgress ? (
+            hasReadyProgress ? (
+              <div className="w-full space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    {copy.student.unitProgressSummary(unitCompleted, unitTotal)}
+                  </span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {unitPercent}%
+                  </span>
+                </div>
+                <ProgressMeter
+                  value={unitPercent}
+                  label={`${cleanTitle} - ${copy.student.progressTitle}`}
+                  size="sm"
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {unitProgress.status === 'empty'
+                  ? copy.student.progressNoActivities
+                  : copy.student.progressUnavailable}
+              </p>
+            )
+          ) : null}
+
+          {canOpenLearning ? (
+            <Button asChild size="sm" variant="outline" className="w-fit">
+              <Link href={unit.href}>
+                <span>
+                  {isUnitCompleted
+                    ? copy.student.reviewUnitAction
+                    : isUnitInProgress
+                      ? copy.student.continueUnitAction
+                      : copy.student.openUnitAction}
+                </span>
+                <ArrowRight
+                  className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function SessionCompositionSummary({
+  summary,
+  copy,
+}: {
+  summary: StudentDashboardData['attemptSummary'];
+  copy: StudentDashboardCopy;
+}) {
+  const total = summary?.sessionCount ?? 0;
+  const scored = summary?.scoredCount ?? 0;
+  const pending = summary?.pendingCount ?? 0;
+  const withheld = summary?.withheldCount ?? 0;
+  const failed = summary?.failedOrCancelledCount ?? 0;
+  const withoutScore = summary?.withoutScoreCount ?? 0;
+
+  const breakdownSum = pending + withheld + failed;
+  const canSplitBreakdown =
+    total > 0 && scored + withoutScore === total && breakdownSum <= withoutScore;
+  const otherWithoutScore = canSplitBreakdown
+    ? Math.max(0, withoutScore - breakdownSum)
+    : 0;
+
+  const segments =
+    total <= 0
+      ? []
+      : canSplitBreakdown
+        ? [
+            {
+              key: 'scored',
+              label: copy.common.scoredSessionsLabel,
+              count: scored,
+              barClass: 'bg-success',
+              dotClass: 'bg-success',
+            },
+            {
+              key: 'pending',
+              label: copy.common.pendingSessionsLabel,
+              count: pending,
+              barClass: 'bg-info',
+              dotClass: 'bg-info',
+            },
+            {
+              key: 'withheld',
+              label: copy.common.withheldSessionsLabel,
+              count: withheld,
+              barClass: 'bg-warning',
+              dotClass: 'bg-warning',
+            },
+            {
+              key: 'failed',
+              label: copy.common.failedOrCancelledLabel,
+              count: failed,
+              barClass: 'bg-destructive',
+              dotClass: 'bg-destructive',
+            },
+            {
+              key: 'other',
+              label: copy.common.nonScoredSessionsLabel,
+              count: otherWithoutScore,
+              barClass: 'bg-muted-foreground/35',
+              dotClass: 'bg-muted-foreground/45',
+            },
+          ].filter((segment) => segment.count > 0)
+        : [
+            {
+              key: 'scored',
+              label: copy.common.scoredSessionsLabel,
+              count: scored,
+              barClass: 'bg-success',
+              dotClass: 'bg-success',
+            },
+            {
+              key: 'withoutScore',
+              label: copy.common.nonScoredSessionsLabel,
+              count: withoutScore,
+              barClass: 'bg-muted-foreground/35',
+              dotClass: 'bg-muted-foreground/45',
+            },
+          ].filter((segment) => segment.count > 0);
+
+  const legendItems = [
+    {
+      key: 'scored',
+      label: copy.common.scoredSessionsLabel,
+      count: summary ? String(scored) : '-',
+      dotClass: 'bg-success',
+    },
+    {
+      key: 'pending',
+      label: copy.common.pendingSessionsLabel,
+      count: summary ? String(pending) : '-',
+      dotClass: 'bg-info',
+    },
+    ...(withheld > 0
+      ? [
+          {
+            key: 'withheld',
+            label: copy.common.withheldSessionsLabel,
+            count: String(withheld),
+            dotClass: 'bg-warning',
+          },
+        ]
+      : []),
+    ...(failed > 0
+      ? [
+          {
+            key: 'failed',
+            label: copy.common.failedOrCancelledLabel,
+            count: String(failed),
+            dotClass: 'bg-destructive',
+          },
+        ]
+      : []),
+    ...(otherWithoutScore > 0 || !canSplitBreakdown
+      ? [
+          {
+            key: 'withoutScore',
+            label: copy.common.nonScoredSessionsLabel,
+            count: summary
+              ? String(canSplitBreakdown ? otherWithoutScore : withoutScore)
+              : '-',
+            dotClass: 'bg-muted-foreground/45',
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div aria-label={copy.student.overallTitle} className="space-y-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="flex items-baseline gap-2 tabular-nums">
+          <span className="text-2xl font-bold leading-none tracking-tight text-foreground">
+            {summary ? String(total) : '-'}
+          </span>
+          <span className="text-xs font-medium text-muted-foreground sm:text-sm">
+            {copy.common.totalSessionsLabel}
+          </span>
+        </div>
+        {summary ? (
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {copy.common.nonScoredSessionsLabel}:{' '}
+            <span className="font-semibold text-foreground">
+              {withoutScore}
+            </span>
+          </p>
+        ) : null}
+      </div>
+
+      {segments.length > 0 ? (
+        <div
+          aria-hidden="true"
+          className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted/60"
+        >
+          {segments.map((segment) => (
+            <span
+              key={segment.key}
+              title={`${segment.label}: ${segment.count}`}
+              className={cn(
+                'h-full transition-[width] duration-300',
+                segment.barClass,
+              )}
+              style={{ width: `${(segment.count / total) * 100}%` }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="h-2.5 w-full rounded-full bg-muted/60"
+        />
+      )}
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs tabular-nums sm:flex sm:flex-wrap sm:items-center sm:gap-x-6">
+        {legendItems.map((item) => (
+          <div
+            key={item.key}
+            className="flex items-center justify-between gap-2 sm:justify-start"
+          >
+            <dt className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className={cn('size-2 shrink-0 rounded-full', item.dotClass)}
+              />
+              <span className="truncate">{item.label}</span>
+            </dt>
+            <dd className="shrink-0 font-semibold text-foreground">
+              {item.count}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function RecentAttemptRow({
   routeSlug,
   summary,
   locale,
   copy,
   canOpenHistory,
+  isLast,
 }: {
   routeSlug: string;
   summary: SessionSummary;
   locale: UiLocale;
   copy: StudentDashboardCopy;
   canOpenHistory: boolean;
+  isLast: boolean;
 }) {
   const { activityType, interactionStatus, assessmentStatus, createdAt } =
     summary.status;
@@ -132,30 +737,34 @@ function RecentAttemptCard({
   const hasScore = summary.finalScore !== null;
 
   return (
-    <Card className="group transition-[border-color,box-shadow] duration-150 hover:border-foreground/20 hover:shadow-[var(--shadow-raised)]">
-      <div className="flex flex-col gap-3.5 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5 sm:py-4">
-        <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
+    <li className="group relative flex gap-4 pb-5 last:pb-0">
+      <div className="relative flex flex-col items-center">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'relative z-10 flex size-10 shrink-0 items-center justify-center rounded-xl shadow-[var(--shadow-surface)]',
+            ACTIVITY_TINT_CLASS[activityType],
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        {!isLast ? (
           <span
             aria-hidden="true"
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-md sm:size-11',
-              ACTIVITY_TINT_CLASS[activityType],
-            )}
-          >
-            <Icon className="size-4 sm:size-5" />
-          </span>
+            className="mt-2 w-px flex-1 bg-border/70"
+          />
+        ) : null}
+      </div>
 
+      <div className="min-w-0 flex-1 rounded-[var(--radius-card)] px-3 py-2 -mt-1.5 transition-colors duration-150 group-hover:bg-card/85">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <ActivityTypeBadge
-                locale={locale}
-                activityType={activityType}
-                size="sm"
-                showIcon={false}
-              />
-              <span className="truncate font-medium text-muted-foreground">
-                {summary.unitTitle}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground/85">
+                {copy.common.activityLabels[activityType]}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{summary.unitTitle}</span>
               <span aria-hidden="true">·</span>
               <time
                 dateTime={createdAt}
@@ -166,7 +775,7 @@ function RecentAttemptCard({
               </time>
             </div>
 
-            <h3 className="text-base font-semibold leading-snug text-foreground">
+            <h3 className="text-sm font-semibold leading-snug text-foreground sm:text-base">
               {summary.scenarioTitle}
             </h3>
 
@@ -183,56 +792,46 @@ function RecentAttemptCard({
               </span>
             </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 sm:shrink-0 sm:justify-end sm:gap-5 sm:border-t-0 sm:pt-0">
-          <div className="flex flex-wrap items-center gap-3.5">
-            {assessmentStatus ? (
-              <Badge
-                variant={ASSESSMENT_BADGE_VARIANT[assessmentStatus]}
-                size="sm"
-              >
-                {copy.common.assessmentStatusLabels[assessmentStatus]}
-              </Badge>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:shrink-0 sm:justify-end sm:gap-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {assessmentStatus ? (
+                <Badge
+                  variant={ASSESSMENT_BADGE_VARIANT[assessmentStatus]}
+                  size="sm"
+                >
+                  {copy.common.assessmentStatusLabels[assessmentStatus]}
+                </Badge>
+              ) : null}
 
-            <div className="min-w-[5.25rem] sm:text-right">
               {hasScore ? (
-                <div className="flex flex-col sm:items-end">
-                  <span className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                <div className="inline-flex items-baseline gap-1.5 rounded-full border border-border/70 bg-background/70 px-3 py-1">
+                  <span className="text-[0.6875rem] font-medium text-muted-foreground">
                     {copy.student.scoreLabel}
                   </span>
-                  <span className="text-xl font-bold leading-tight tabular-nums text-foreground">
+                  <span className="text-sm font-bold leading-none tabular-nums text-foreground">
                     {formatResultScore(summary.finalScore) ??
                       summary.finalScore}
                   </span>
                 </div>
               ) : (
-                <div className="flex flex-col sm:items-end">
-                  <span
-                    aria-hidden="true"
-                    className="text-lg font-semibold leading-tight tabular-nums text-muted-foreground"
-                  >
-                    —
-                  </span>
-                  <span className="text-xs leading-tight text-muted-foreground">
-                    {copy.common.noScoreRecorded}
-                  </span>
-                </div>
+                <span className="text-xs leading-tight text-muted-foreground">
+                  {copy.common.noScoreRecorded}
+                </span>
               )}
             </div>
-          </div>
 
-          {canOpenHistory ? (
-            <RowActionLink
-              href={localeHref(`/app/history/${routeSlug}`, locale)}
-              label={copy.student.viewDetailAction}
-              className="text-foreground/80 group-hover:bg-muted group-hover:text-foreground"
-            />
-          ) : null}
+            {canOpenHistory ? (
+              <RowActionLink
+                href={localeHref(`/app/history/${routeSlug}`, locale)}
+                label={copy.student.viewDetailAction}
+                className="text-foreground/80 group-hover:bg-muted group-hover:text-foreground"
+              />
+            ) : null}
+          </div>
         </div>
       </div>
-    </Card>
+    </li>
   );
 }
 
@@ -338,29 +937,47 @@ export function StudentDashboard({
   );
   const recentLimited = recentTotal > recentRows.length;
   const overallSummary = resolvedData?.attemptSummary ?? null;
-  const overallMetrics = React.useMemo(
-    () => [
-      {
-        label: copy.common.totalSessionsLabel,
-        value: overallSummary ? String(overallSummary.sessionCount) : '-',
-      },
-      {
-        label: copy.common.scoredSessionsLabel,
-        value: overallSummary ? String(overallSummary.scoredCount) : '-',
-      },
-      {
-        label: copy.common.pendingSessionsLabel,
-        value: overallSummary ? String(overallSummary.pendingCount) : '-',
-      },
-      {
-        label: copy.common.nonScoredSessionsLabel,
-        value: overallSummary ? String(overallSummary.withoutScoreCount) : '-',
-      },
-    ],
-    [copy.common, overallSummary],
-  );
   const progress = resolvedData?.progress;
-  const learningUnits = resolvedData?.learningUnits ?? [];
+  const learningUnits = React.useMemo(
+    () => resolvedData?.learningUnits ?? [],
+    [resolvedData?.learningUnits],
+  );
+  const primaryUnitSlug = React.useMemo(() => {
+    let bestSlug: string | null = null;
+    let bestPercent = -1;
+    for (const unit of learningUnits) {
+      const status = deriveUnitProgressStatus(progress?.byUnit[unit.unitSlug]);
+      if (status.isUnitCompleted) continue;
+      if (status.isUnitInProgress && status.unitPercent > bestPercent) {
+        bestSlug = unit.unitSlug;
+        bestPercent = status.unitPercent;
+      }
+    }
+    if (bestSlug) return bestSlug;
+    const firstIncomplete = learningUnits.find(
+      (unit) =>
+        !deriveUnitProgressStatus(progress?.byUnit[unit.unitSlug])
+          .isUnitCompleted,
+    );
+    return firstIncomplete?.unitSlug ?? null;
+  }, [learningUnits, progress?.byUnit]);
+
+  const primaryUnit = React.useMemo(() => {
+    if (learningUnits.length === 0) return null;
+    if (primaryUnitSlug) {
+      return (
+        learningUnits.find((unit) => unit.unitSlug === primaryUnitSlug) ??
+        learningUnits[0]
+      );
+    }
+    return learningUnits[0];
+  }, [learningUnits, primaryUnitSlug]);
+  const otherUnits = React.useMemo(() => {
+    if (!primaryUnit) return [];
+    return learningUnits.filter(
+      (unit) => unit.unitSlug !== primaryUnit.unitSlug,
+    );
+  }, [learningUnits, primaryUnit]);
 
   const canOpenLearning = availableSet.has('/app/learning');
   const canOpenHistory = availableSet.has('/app/history');
@@ -368,41 +985,16 @@ export function StudentDashboard({
     ? `${copy.student.welcomePrefix} ${resolvedIdentity.displayName}`
     : copy.student.pageTitle;
   const continueHeadingId = React.useId();
-  const overallHeadingId = React.useId();
-  const activityHeadingId = React.useId();
+  const studioHeadingId = React.useId();
   const recentHeadingId = React.useId();
   const resolvedRecentRows = recentRows;
 
-  const showWelcomeIllustration =
-    effectiveState !== 'ready' || banners.state !== 'ready';
-
   return (
-    <div className={cn('space-y-8', className)}>
-      <div className="flex items-start justify-between gap-6 border-b border-border pb-5">
-        <PageHeader
-          title={welcomeTitle}
-          description={copy.student.welcomeSubtitle}
-          className="min-w-0 flex-1 border-b-0 pb-0"
-        />
-        {showWelcomeIllustration ? (
-          <div
-            aria-hidden="true"
-            className="hidden shrink-0 items-center justify-center rounded-2xl border border-border/60 bg-card/75 p-2 shadow-[var(--shadow-surface)] sm:flex"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/images/book-mic-illustration.webp"
-              alt=""
-              width={632}
-              height={632}
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              className="size-16 object-contain lg:size-20"
-            />
-          </div>
-        ) : null}
-      </div>
+    <div className={cn('space-y-10', className)}>
+      <PageHeader
+        title={welcomeTitle}
+        description={copy.student.welcomeSubtitle}
+      />
 
       {effectiveState === 'ready' ? (
         banners.state === 'loading' ? (
@@ -430,12 +1022,11 @@ export function StudentDashboard({
         />
       ) : (
         <>
-          <section aria-labelledby={continueHeadingId} className="space-y-4">
+          <section aria-labelledby={continueHeadingId} className="space-y-6">
             <SectionHeader
               id={continueHeadingId}
               title={copy.student.continueTitle}
               description={copy.student.continueDescription}
-              divider
               actions={
                 canOpenLearning ? (
                   <Button
@@ -451,72 +1042,50 @@ export function StudentDashboard({
                 ) : null
               }
             />
-            <div
-              className={cn(
-                cardVariants({ variant: 'subtle' }),
-                'space-y-3 bg-card px-5 py-4',
-              )}
-            >
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-foreground">
-                      {copy.student.progressTitle}
-                    </p>
-                    <span
-                      title={copy.student.progressMethodNote}
-                      className="inline-flex items-center text-muted-foreground/80"
-                    >
-                      <Info className="size-3.5" aria-hidden="true" />
-                      <span className="sr-only">
-                        {copy.student.progressMethodNote}
-                      </span>
-                    </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {copy.student.progressDescription}
-                  </p>
-                </div>
-                <div className="min-w-0 shrink-0 text-sm font-semibold tabular-nums text-foreground sm:text-right">
-                  {progress?.status === 'ready' &&
-                  progress.completedActivities !== null &&
-                  progress.totalActivities !== null &&
-                  progress.percent !== null ? (
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:justify-end">
-                      <span className="text-xs font-medium text-muted-foreground sm:text-sm">
-                        {copy.student.progressSummary(
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs sm:text-sm">
+                <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {progress?.status === 'ready' &&
+                    progress.completedActivities !== null &&
+                    progress.totalActivities !== null
+                      ? copy.student.progressSummary(
                           progress.completedActivities,
                           progress.totalActivities,
-                        )}
-                      </span>
-                      <span className="text-lg font-bold text-foreground">
-                        ({progress.percent}%)
-                      </span>
-                    </div>
-                  ) : progress?.status === 'empty' ? (
-                    <span className="text-muted-foreground">
-                      {copy.student.progressNoActivities}
+                        )
+                      : progress?.status === 'empty'
+                        ? copy.student.progressNoActivities
+                        : copy.student.progressUnavailable}
+                  </span>
+                  <span
+                    title={copy.student.progressMethodNote}
+                    className="inline-flex items-center text-muted-foreground/80"
+                  >
+                    <Info className="size-3.5" aria-hidden="true" />
+                    <span className="sr-only">
+                      {copy.student.progressMethodNote}
                     </span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {copy.student.progressUnavailable}
-                    </span>
-                  )}
+                  </span>
                 </div>
+                {progress?.status === 'ready' && progress.percent !== null ? (
+                  <span className="text-sm font-bold tabular-nums text-primary">
+                    {progress.percent}%
+                  </span>
+                ) : null}
               </div>
               {progress?.status === 'ready' && progress.percent !== null ? (
                 <ProgressMeter
                   value={progress.percent}
                   label={copy.student.progressTitle}
-                  size="md"
+                  size="sm"
                 />
               ) : null}
+              {progress?.status === 'unavailable' ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.student.progressPartialDescription}
+                </p>
+              ) : null}
             </div>
-            {progress?.status === 'unavailable' ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {copy.student.progressPartialDescription}
-              </p>
-            ) : null}
             {learningState === 'error' ? (
               <ErrorState
                 title={copy.student.learningErrorTitle}
@@ -524,225 +1093,51 @@ export function StudentDashboard({
                 onRetry={retry}
               />
             ) : learningState === 'loading' ? (
-              <Skeleton className="h-32 w-full" />
-            ) : learningUnits.length === 0 ? (
+              <Skeleton className="h-56 w-full rounded-[var(--radius-panel)]" />
+            ) : !primaryUnit ? (
               <EmptyState
                 title={copy.student.noPublishedUnits}
                 description={copy.student.freeSelectionNote}
               />
             ) : (
-              <div
-                className={cn(
-                  'grid gap-4',
-                  learningUnits.length > 1 && 'md:grid-cols-2',
-                )}
-              >
-                {learningUnits.map((unit) => {
-                  const unitProgress = progress?.byUnit[unit.unitSlug];
-                  const { isSynthetic, cleanTitle } = splitSyntheticTitle(
-                    unit.unitTitle,
-                  );
-                  const {
-                    hasReadyProgress,
-                    unitTotal,
-                    unitCompleted,
-                    isUnitCompleted,
-                    isUnitInProgress,
-                    unitPercent,
-                  } = deriveUnitProgressStatus(unitProgress);
+              <div className="space-y-6">
+                <SpotlightUnitPanel
+                  unit={primaryUnit}
+                  unitProgress={progress?.byUnit[primaryUnit.unitSlug]}
+                  copy={copy}
+                  canOpenLearning={canOpenLearning}
+                />
 
-                  return (
-                    <Card
-                      key={unit.unitSlug}
-                      className="group flex flex-col justify-between transition-[border-color,box-shadow] duration-150 hover:border-foreground/20 hover:shadow-[var(--shadow-raised)]"
-                    >
-                      <CardHeader className="space-y-2 pb-3">
-                        {isSynthetic || isUnitCompleted || isUnitInProgress ? (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            {isSynthetic ? (
-                              <Badge variant="neutral" size="sm">
-                                {copy.student.syntheticBadgeLabel}
-                              </Badge>
-                            ) : (
-                              <span />
-                            )}
-                            {isUnitCompleted ? (
-                              <Badge variant="success" size="sm">
-                                <CheckCircle2 aria-hidden="true" />
-                                {copy.student.unitCompletedLabel}
-                              </Badge>
-                            ) : isUnitInProgress ? (
-                              <Badge variant="default" size="sm">
-                                {copy.student.unitInProgressLabel}
-                              </Badge>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <CardTitle className="text-lg leading-snug">
-                          {cleanTitle}
-                        </CardTitle>
-                        {unit.unitSummary ? (
-                          <CardDescription className="line-clamp-2">
-                            {unit.unitSummary}
-                          </CardDescription>
-                        ) : null}
-                      </CardHeader>
-
-                      <CardContent className="space-y-3.5 pb-4">
-                        {unit.enabledActivities.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {unit.enabledActivities.map((activityType) => (
-                              <ActivityTypeBadge
-                                key={activityType}
-                                locale={locale}
-                                activityType={activityType}
-                                size="sm"
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-xs font-medium text-muted-foreground">
-                            {copy.student.noPublishedScenariosInUnit}
-                          </p>
-                        )}
-                        {unitProgress ? (
-                          hasReadyProgress ? (
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2 text-xs">
-                                <span className="text-muted-foreground">
-                                  {copy.student.unitProgressSummary(
-                                    unitCompleted,
-                                    unitTotal,
-                                  )}
-                                </span>
-                                <span className="font-semibold tabular-nums text-foreground">
-                                  {unitPercent}%
-                                </span>
-                              </div>
-                              <ProgressMeter
-                                value={unitPercent}
-                                label={`${cleanTitle} - ${copy.student.progressTitle}`}
-                                size="sm"
-                              />
-                            </div>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              {unitProgress.status === 'empty'
-                                ? copy.student.progressNoActivities
-                                : copy.student.progressUnavailable}
-                            </p>
-                          )
-                        ) : null}
-                      </CardContent>
-
-                      <CardFooter className="justify-between gap-3 border-t border-border/50 pt-3.5">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Layers className="size-3.5" aria-hidden="true" />
-                            <span>
-                              {copy.student.publishedScenariosCount(
-                                unit.scenarioCount,
-                              )}
-                            </span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <Target className="size-3.5" aria-hidden="true" />
-                            <span>
-                              {copy.student.objectivesCount(
-                                unit.objectivesCount,
-                              )}
-                            </span>
-                          </span>
-                        </div>
-
-                        {canOpenLearning ? (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant={isUnitCompleted ? 'outline' : 'default'}
-                          >
-                            <Link href={unit.href}>
-                              <span>
-                                {isUnitCompleted
-                                  ? copy.student.reviewUnitAction
-                                  : isUnitInProgress
-                                    ? copy.student.continueUnitAction
-                                    : copy.student.openUnitAction}
-                              </span>
-                              <ArrowRight
-                                className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          </Button>
-                        ) : null}
-                      </CardFooter>
-                    </Card>
-                  );
-                })}
+                {otherUnits.length > 0 ? (
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                      {copy.student.otherUnitsTitle}
+                    </h3>
+                    <ul className="divide-y divide-border/60 border-y border-border/60">
+                      {otherUnits.map((unit) => (
+                        <OtherUnitRow
+                          key={unit.unitSlug}
+                          unit={unit}
+                          unitProgress={progress?.byUnit[unit.unitSlug]}
+                          copy={copy}
+                          canOpenLearning={canOpenLearning}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             )}
           </section>
 
-          <section aria-labelledby={overallHeadingId} className="space-y-4">
+          <section aria-labelledby={studioHeadingId} className="space-y-5">
             <SectionHeader
-              id={overallHeadingId}
-              title={copy.student.overallTitle}
-              description={copy.student.overallDescription}
-              divider
-            />
-            {historyState === 'error' ? (
-              <ErrorState
-                title={copy.student.historyErrorTitle}
-                description={copy.student.historyErrorDescription}
-                onRetry={retry}
-              />
-            ) : historyState === 'loading' ? (
-              <Skeleton className="h-24 w-full" />
-            ) : (
-              <Card aria-label={copy.student.overallTitle}>
-                <dl className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border/60 sm:p-0">
-                  {overallMetrics.map((metric) => (
-                    <div key={metric.label} className="min-w-0 sm:px-5 sm:py-4">
-                      <dt className="text-xs font-medium leading-snug text-muted-foreground">
-                        {metric.label}
-                      </dt>
-                      <dd className="mt-1.5 text-2xl font-semibold leading-tight tracking-tight tabular-nums text-foreground">
-                        {metric.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {overallSummary &&
-                (overallSummary.withheldCount > 0 ||
-                  overallSummary.failedOrCancelledCount > 0) ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/50 px-4 py-2.5 text-xs text-muted-foreground tabular-nums sm:px-5">
-                    <span>
-                      {copy.common.withheldSessionsLabel}:{' '}
-                      {overallSummary.withheldCount}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {copy.common.failedOrCancelledLabel}:{' '}
-                      {overallSummary.failedOrCancelledCount}
-                    </span>
-                  </div>
-                ) : null}
-              </Card>
-            )}
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {copy.common.noCombinedScoreNote}
-            </p>
-          </section>
-          <section aria-labelledby={activityHeadingId} className="space-y-4">
-            <SectionHeader
-              id={activityHeadingId}
-              title={copy.student.activityStatsTitle}
-              description={copy.student.activityStatsDescription}
-              divider
+              id={studioHeadingId}
+              title={copy.student.studioModesTitle}
+              description={copy.student.studioModesDescription}
             />
             {statisticsState === 'loading' ? (
-              <Skeleton className="h-48 w-full" />
+              <Skeleton className="h-44 w-full" />
             ) : (
               <>
                 {statisticsState === 'error' ? (
@@ -755,17 +1150,37 @@ export function StudentDashboard({
                 <ActivityStatsGrid
                   locale={locale}
                   items={resolvedData?.activityStatistics ?? []}
+                  hints={copy.student.activityShortHints}
                 />
               </>
             )}
+
+            <div className="space-y-4 border-t border-border/60 pt-5">
+              {historyState === 'error' ? (
+                <ErrorState
+                  title={copy.student.historyErrorTitle}
+                  description={copy.student.historyErrorDescription}
+                  onRetry={retry}
+                />
+              ) : historyState === 'loading' ? (
+                <Skeleton className="h-16 w-full" />
+              ) : (
+                <SessionCompositionSummary
+                  summary={overallSummary}
+                  copy={copy}
+                />
+              )}
+              <p className="text-xs leading-relaxed text-muted-foreground/85">
+                {copy.common.noCombinedScoreNote}
+              </p>
+            </div>
           </section>
 
-          <section aria-labelledby={recentHeadingId} className="space-y-4">
+          <section aria-labelledby={recentHeadingId} className="space-y-5">
             <SectionHeader
               id={recentHeadingId}
               title={copy.student.recentTitle}
               description={copy.student.recentDescription}
-              divider
               actions={
                 canOpenHistory ? (
                   <Button asChild variant="outline" size="sm">
@@ -801,7 +1216,7 @@ export function StudentDashboard({
                 description={copy.student.emptyRecentDescription}
                 action={
                   canOpenLearning ? (
-                    <Button asChild size="sm">
+                    <Button asChild variant="secondary" size="sm">
                       <Link href={localeHref('/app/learning', locale)}>
                         {copy.student.browseLearningAction}
                       </Link>
@@ -810,35 +1225,34 @@ export function StudentDashboard({
                 }
               />
             ) : (
-              <div className="space-y-3">
-                {resolvedRecentRows.map(({ routeSlug, summary }) => (
-                  <RecentAttemptCard
-                    key={routeSlug}
-                    routeSlug={routeSlug}
-                    summary={summary}
-                    locale={locale}
-                    copy={copy}
-                    canOpenHistory={canOpenHistory}
-                  />
-                ))}
+              <div className="space-y-4">
+                <ol className="pt-1">
+                  {resolvedRecentRows.map(({ routeSlug, summary }, index) => (
+                    <RecentAttemptRow
+                      key={routeSlug}
+                      routeSlug={routeSlug}
+                      summary={summary}
+                      locale={locale}
+                      copy={copy}
+                      canOpenHistory={canOpenHistory}
+                      isLast={index === resolvedRecentRows.length - 1}
+                    />
+                  ))}
+                </ol>
                 {recentLimited && canOpenHistory ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border/80 bg-card/70 px-4 py-3">
-                    <p className="text-xs leading-relaxed text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3.5 text-xs text-muted-foreground">
+                    <p className="leading-relaxed">
                       {copy.student.recentMoreHistoryPrompt(
                         recentTotal - resolvedRecentRows.length,
                       )}
                     </p>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="w-full sm:w-auto"
+                    <Link
+                      href={localeHref('/app/history', locale)}
+                      className="inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
                     >
-                      <Link href={localeHref('/app/history', locale)}>
-                        <span>{copy.student.viewHistoryAction}</span>
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </Link>
-                    </Button>
+                      <span>{copy.student.viewHistoryAction}</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Link>
                   </div>
                 ) : null}
               </div>

@@ -37,6 +37,7 @@ export interface DataTablePaginationBarProps {
   canNext: boolean;
   onPageChange: (pageIndex: number) => void;
   onPageSizeChange: (pageSize: number) => void;
+  centerCursorOnMobile?: boolean;
 }
 
 export function DataTablePaginationBar({
@@ -50,6 +51,7 @@ export function DataTablePaginationBar({
   canNext,
   onPageChange,
   onPageSizeChange,
+  centerCursorOnMobile = false,
 }: DataTablePaginationBarProps) {
   const copy = getUiCopy(locale).patterns.pagination;
 
@@ -82,6 +84,13 @@ export function DataTablePaginationBar({
           loadedCount={pagination.loadedCount}
           totalCount={pagination.totalCount}
           locale={locale}
+          className={
+            centerCursorOnMobile
+              ? pagination.loadedCount !== undefined
+                ? 'justify-center md:justify-between'
+                : 'justify-center md:justify-end'
+              : undefined
+          }
         />
       </div>
     );

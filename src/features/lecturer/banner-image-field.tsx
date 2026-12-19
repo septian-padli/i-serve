@@ -317,9 +317,9 @@ export function BannerImageField({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="destructive-outline"
                 size="sm"
-                className="col-span-full w-full justify-center text-destructive-subtle-foreground hover:bg-destructive-subtle hover:text-destructive-subtle-foreground sm:w-auto"
+                className="col-span-full w-full justify-center sm:w-auto"
                 disabled={busy}
                 onClick={() => setRemoveDialogOpen(true)}
               >
@@ -377,6 +377,7 @@ export function BannerImageField({
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 size="sm"
                 className="w-full justify-center sm:w-auto"
                 disabled={busy}
@@ -432,6 +433,7 @@ export function BannerImageField({
         title={copy.removeDialogTitle}
         description={copy.removeDialogDescription}
         confirmLabel={copy.removeConfirmAction}
+        confirmIcon={<Trash2 aria-hidden="true" />}
         variant="destructive"
         loading={removing}
         locale={locale}

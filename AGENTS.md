@@ -25,6 +25,15 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 - Use targeted searches and bounded reads; do not scan the repository or all documentation by default.
 - A placeholder, missing specification or unverified assumption is not an approval.
 
+## Agent Tooling
+
+Use the project-local agent tools in every session:
+
+- **RTK**: prefix shell commands with `rtk` so output is filtered before it reaches context. Use `rtk proxy <cmd>` only when raw output is needed for debugging. See [RTK.md](RTK.md).
+- **Caveman**: load the `caveman` skill from `.agents/skills/caveman/SKILL.md` when terse caveman chat mode is requested or active. Keep code, comments, commits and docs normal.
+- **Ponytail**: load the `ponytail` skill from `.agents/skills/ponytail/SKILL.md` for coding tasks. Prefer the smallest change that fully solves the task.
+- **CodeGraph**: the project index lives in `.codegraph/`. Use the `codegraph_explore` MCP tool or `codegraph explore "<question>"` before grep/find when locating or understanding code.
+
 ## Authority and Autonomy
 
 - Follow the user's task within approved scope and constraints.
@@ -95,3 +104,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+@RTK.md

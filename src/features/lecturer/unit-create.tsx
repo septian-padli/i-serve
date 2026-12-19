@@ -298,10 +298,10 @@ export function UnitCreate() {
                     />
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="destructive-outline"
                       size="icon"
                       aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                      className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                      className="shrink-0"
                       onClick={() => handleRemoveObjective(objective.key)}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />

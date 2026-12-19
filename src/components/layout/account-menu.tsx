@@ -106,7 +106,7 @@ export function AccountMenu({
               <Button
                 asChild
                 variant="ghost"
-                className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+                className="w-full justify-start gap-2.5 px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
               >
                 <Link
                   href={settingsHref}
@@ -126,7 +126,7 @@ export function AccountMenu({
                 variant="ghost"
                 loading={signOutLoading}
                 onClick={onSignOut}
-                className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full justify-start gap-2.5 px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <LogOut aria-hidden="true" />
                 <span>{copy.actions.signOut}</span>

@@ -322,7 +322,8 @@ export async function loadActivitySessionDetail(
       rubricVersionId: row.rubricVersionId,
     },
     limits: {
-      replayLimit: row.replayLimit,
+      replayLimit:
+        process.env.NODE_ENV === 'development' ? null : row.replayLimit,
       maxAnswerDurationMs: row.maxAnswerDurationMs,
       maxAnswerSubmissions: row.maxAnswerSubmissions,
       showQuestionText: row.showQuestionText,
@@ -943,7 +944,10 @@ export async function authorizeQuestionAudioPlayback(
         };
       }
 
-      const replayLimit = spokenConfig?.replayLimit ?? null;
+      const replayLimit =
+        process.env.NODE_ENV === 'development'
+          ? null
+          : (spokenConfig?.replayLimit ?? null);
       if (replayLimit !== null && slot.playedCount >= replayLimit + 1) {
         return {
           ok: false,

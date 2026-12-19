@@ -592,8 +592,8 @@ export function UnitDetailView({
         aria-label={copy.unitDetail.guideTitle}
         className="overflow-clip"
       >
-        <CardContent className="grid gap-6 pt-4 sm:pt-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-8">
-          <div>
+        <CardContent className="grid grid-cols-1 gap-6 pt-4 sm:pt-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-8">
+          <div className="min-w-0">
             <div className="space-y-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:pr-1">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 <button
@@ -642,7 +642,7 @@ export function UnitDetailView({
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-border/80 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+          <div className="min-w-0 space-y-2 border-t border-border/80 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
               <button
                 type="button"
@@ -669,7 +669,7 @@ export function UnitDetailView({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.unitDetail.materialsDescription}
               </p>
-              <div className="max-w-prose">
+              <div className="min-w-0 max-w-prose">
                 <RichTextContent
                   document={publicUnit.materials}
                   resolveAssetUrl={(assetId) =>

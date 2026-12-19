@@ -88,6 +88,7 @@ export interface DataTableToolbarProps {
   columnVisibility: Record<string, boolean>;
   onColumnVisibilityChange: (next: Record<string, boolean>) => void;
   hideColumnVisibility?: boolean;
+  hideColumnsOnMobile?: boolean;
 }
 
 export function DataTableToolbar({
@@ -97,6 +98,7 @@ export function DataTableToolbar({
   columnVisibility,
   onColumnVisibilityChange,
   hideColumnVisibility = false,
+  hideColumnsOnMobile = false,
 }: DataTableToolbarProps) {
   const search = toolbar.search;
   const externalSearch = search?.value ?? '';
@@ -133,12 +135,14 @@ export function DataTableToolbar({
   );
 
   const viewOptions = hideColumnVisibility ? null : (
-    <DataTableColumnVisibility
-      locale={locale}
-      columns={columns}
-      columnVisibility={columnVisibility}
-      onColumnVisibilityChange={onColumnVisibilityChange}
-    />
+    <div className={hideColumnsOnMobile ? 'hidden md:block' : undefined}>
+      <DataTableColumnVisibility
+        locale={locale}
+        columns={columns}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={onColumnVisibilityChange}
+      />
+    </div>
   );
 
   const actionsNode =
@@ -153,6 +157,7 @@ export function DataTableToolbar({
     <FilterBar
       locale={locale}
       variant={toolbar.variant}
+      mobileCollapsible={toolbar.mobileCollapsible}
       className={toolbar.className}
       search={
         search

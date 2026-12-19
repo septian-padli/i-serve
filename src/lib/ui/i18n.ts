@@ -134,6 +134,8 @@ export interface UiDictionary {
       searchPlaceholder: string;
       reset: string;
       allOption: string;
+      filters: string;
+      apply: string;
     };
     confirmDialog: {
       cancel: string;
@@ -362,6 +364,8 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         searchPlaceholder: 'Filter by title or keyword...',
         reset: 'Reset filters',
         allOption: 'All',
+        filters: 'Filters',
+        apply: 'Apply',
       },
       confirmDialog: {
         cancel: 'Cancel',
@@ -615,6 +619,8 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         searchPlaceholder: 'Saring berdasarkan judul atau kata kunci...',
         reset: 'Atur ulang filter',
         allOption: 'Semua',
+        filters: 'Filter',
+        apply: 'Terapkan',
       },
       confirmDialog: {
         cancel: 'Batal',

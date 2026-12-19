@@ -18,6 +18,10 @@ export interface AudioPlayerProps {
   src: string;
   /** Visual presentation variant. Does not alter learning rules or authorization. */
   type?: AudioPlayerType;
+  /** Optional progress track presentation. Defaults to `'bar'`. */
+  visual?: 'bar' | 'waveform';
+  /** Optional CSS color used for waveform bars when `visual="waveform"`. */
+  waveformColor?: string;
   className?: string;
   /** Optional accessible/visible label describing the audio item. */
   label?: string;
