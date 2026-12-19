@@ -17,19 +17,22 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cardVariants } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
 
-const PAGE_SIZE = 10;
+const INVITATIONS_DEFAULT_SORT = {
+  sort: 'createdAt',
+  direction: 'desc' as const,
+};
 
 function problemMessage(error: unknown, fallback: string): string {
   return error instanceof ApiProblemError ? error.message : fallback;
@@ -68,7 +71,14 @@ export function InvitationManagement() {
   const copy = getLecturerCopy(locale);
   const emailFieldId = React.useId();
 
-  const [page, setPage] = React.useState(1);
+  const urlState = useDataTableUrlState({
+    namespace: 'invitations',
+    allowedSorts: ['createdAt', 'expiresAt'],
+    defaultSort: INVITATIONS_DEFAULT_SORT,
+  });
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  const setPage = urlState.setPage;
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
   const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
@@ -81,15 +91,12 @@ export function InvitationManagement() {
   const [emailError, setEmailError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
 
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
-
   const [pendingRevoke, setPendingRevoke] = React.useState<Invitation | null>(
     null,
   );
   const [revokePending, setRevokePending] = React.useState(false);
 
-  const queryKey = `${page}:${reloadNonce}`;
+  const queryKey = `${page}:${pageSize}:${urlState.sorting.sort}:${urlState.sorting.direction}:${reloadNonce}`;
   const effectiveViewState: 'loading' | 'ready' | 'error' =
     loadedKey !== queryKey ? 'loading' : viewState;
 
@@ -100,9 +107,10 @@ export function InvitationManagement() {
       try {
         const result = await invitationClient.list({
           page,
-          pageSize: PAGE_SIZE,
-          sort: 'createdAt',
-          direction: 'desc',
+          pageSize,
+          sort: (urlState.sorting.sort ?? 'createdAt') as
+            'createdAt' | 'expiresAt',
+          direction: urlState.sorting.direction ?? 'desc',
         });
         if (cancelled) return;
         setInvitations(result.items);
@@ -122,16 +130,25 @@ export function InvitationManagement() {
     return () => {
       cancelled = true;
     };
-  }, [page, reloadNonce, queryKey]);
+  }, [
+    page,
+    pageSize,
+    urlState.sorting.sort,
+    urlState.sorting.direction,
+    reloadNonce,
+    queryKey,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  React.useEffect(() => {
+    if (effectiveViewState === 'ready' && page > totalPages) {
+      urlState.setPage(totalPages);
+    }
+  }, [effectiveViewState, page, totalPages, urlState]);
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (creating) return;
-
-    setFeedback(null);
-    setActionError(null);
 
     const parsed = invitationCreateSchema.safeParse({ email: email.trim() });
     if (!parsed.success) {
@@ -144,11 +161,11 @@ export function InvitationManagement() {
     try {
       await invitationClient.create(parsed.data.email);
       setEmail('');
-      setFeedback(copy.invitations.createSuccess);
+      toast.success(copy.invitations.createSuccess);
       setPage(1);
       setReloadNonce((value) => value + 1);
     } catch (error) {
-      setActionError(
+      toast.error(
         isDeliveryFailure(error)
           ? `${copy.common.errorPrefix}: ${copy.invitations.deliveryFailureError}`
           : `${copy.common.errorPrefix}: ${problemMessage(
@@ -165,17 +182,15 @@ export function InvitationManagement() {
     if (!pendingRevoke || revokePending) return;
     const target = pendingRevoke;
 
-    setFeedback(null);
-    setActionError(null);
     setRevokePending(true);
     try {
       await invitationClient.revoke(target.invitationId);
       setPendingRevoke(null);
-      setFeedback(copy.invitations.revokeSuccess);
+      toast.success(copy.invitations.revokeSuccess);
       setReloadNonce((value) => value + 1);
     } catch (error) {
       setPendingRevoke(null);
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${problemMessage(
           error,
           copy.invitations.genericError,
@@ -207,6 +222,8 @@ export function InvitationManagement() {
     {
       id: 'createdAt',
       header: copy.invitations.columns.createdAt,
+      enableSorting: true,
+      sortKey: 'createdAt',
       headerClassName: 'whitespace-nowrap',
       cellClassName: 'whitespace-nowrap',
       cell: (invitation) => (
@@ -218,6 +235,8 @@ export function InvitationManagement() {
     {
       id: 'expiresAt',
       header: copy.invitations.columns.expiresAt,
+      enableSorting: true,
+      sortKey: 'expiresAt',
       headerClassName: 'whitespace-nowrap',
       cellClassName: 'whitespace-nowrap',
       cell: (invitation) => (
@@ -230,6 +249,7 @@ export function InvitationManagement() {
       id: 'action',
       header: copy.invitations.columns.action,
       align: 'right',
+      hideable: false,
       cell: (invitation) =>
         invitation.status === 'pending' ? (
           <div className="flex justify-end">
@@ -351,48 +371,45 @@ export function InvitationManagement() {
           ) : null}
         </form>
 
-        {feedback ? <Alert variant="success">{feedback}</Alert> : null}
-        {actionError ? (
-          <Alert variant="destructive">{actionError}</Alert>
-        ) : null}
-
-        {effectiveViewState === 'loading' ? (
-          <LoadingState label={copy.invitations.loadingLabel} />
-        ) : effectiveViewState === 'error' ? (
-          <ErrorState
-            title={copy.invitations.errorTitle}
-            description={loadError ?? copy.invitations.errorDescription}
-            onRetry={() => setReloadNonce((value) => value + 1)}
-          />
-        ) : (
-          <>
-            <DataTable
-              columns={columns}
-              rows={invitations}
-              getRowKey={(invitation) => invitation.invitationId}
-              caption={copy.invitations.listCaption}
-              mobileLayout="cards"
-              mobileRender={renderInvitationCard}
-              locale={locale}
-              emptyState={
-                <EmptyState
-                  title={copy.invitations.emptyTitle}
-                  description={copy.invitations.emptyDescription}
-                />
-              }
+        <DataTable
+          columns={columns}
+          rows={invitations}
+          getRowKey={(invitation) => invitation.invitationId}
+          caption={copy.invitations.listCaption}
+          state={effectiveViewState}
+          mobileLayout="cards"
+          mobileRender={renderInvitationCard}
+          locale={locale}
+          preferences={{ tableId: 'lecturer-invitations' }}
+          sorting={{
+            sort: urlState.sorting.sort,
+            direction: urlState.sorting.direction,
+            defaultSort: INVITATIONS_DEFAULT_SORT,
+            onChange: urlState.setSorting,
+          }}
+          pagination={{
+            mode: 'server',
+            page,
+            pageSize,
+            totalItems,
+            onPageChange: urlState.setPage,
+            onPageSizeChange: urlState.setPageSize,
+          }}
+          loadingState={<LoadingState label={copy.invitations.loadingLabel} />}
+          errorState={
+            <ErrorState
+              title={copy.invitations.errorTitle}
+              description={loadError ?? copy.invitations.errorDescription}
+              onRetry={() => setReloadNonce((value) => value + 1)}
             />
-            {totalItems > 0 && totalPages > 1 ? (
-              <Pagination
-                mode="offset"
-                page={page}
-                totalPages={totalPages}
-                totalItems={totalItems}
-                onPageChange={setPage}
-                locale={locale}
-              />
-            ) : null}
-          </>
-        )}
+          }
+          emptyState={
+            <EmptyState
+              title={copy.invitations.emptyTitle}
+              description={copy.invitations.emptyDescription}
+            />
+          }
+        />
       </div>
 
       <ConfirmDialog

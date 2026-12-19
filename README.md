@@ -93,6 +93,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Purpose                            | Command                                                      |
 | ---------------------------------- | ------------------------------------------------------------ |
 | Development server                 | `bun run dev`                                                |
+| Full dev stack (one terminal)      | `make dev`                                                   |
+| Dev stack over Tailscale           | `make dev:net`                                               |
 | Production build / local server    | `bun run build` / `bun run start`                            |
 | Lint / strict types                | `bun run lint` / `bun run typecheck`                         |
 | Format changed files               | `bunx prettier --write <paths>`                              |
@@ -108,6 +110,23 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | QA integration checks              | `bun run test:integration`                                   |
 | Browser E2E                        | `bun run test:e2e`                                           |
 
+### Isolated Worktree Development
+
+Each simultaneous checkout needs its own `.env`: set a unique `COMPOSE_PROJECT_NAME`, `POSTGRES_DEV_PORT`, `POSTGRES_TEST_PORT`, `GARAGE_S3_PORT` and `GARAGE_ADMIN_PORT`. Both database URLs and `S3_ENDPOINT` must match those ports. Generate independent database, authentication and Garage credentials; do not copy another checkout's secrets. Compose prefixes all database and Garage volumes with the project name.
+
+For the `i-serve-ui-refinement` worktree, use project `iserve-ui-refinement`, PostgreSQL ports `5534`/`5533`, Garage ports `3910`/`3913`, and `BETTER_AUTH_URL=http://127.0.0.1:3002`. Set `BETTER_AUTH_COOKIE_PREFIX=iserve-ui-refinement` because browser cookies do not distinguish ports. During development, both `localhost:3002` and `127.0.0.1:3002` work as entry points: the alternate host temporarily redirects to the loopback origin configured in `BETTER_AUTH_URL`, preserving the path and query. Authentication stays on that single origin so OAuth state and session cookies are not split between hosts; production routing and origin/CSRF checks are unchanged. Register exactly `<BETTER_AUTH_URL>/api/auth/callback/google` in the Google OAuth client's authorized redirect URIs. Restart `next dev` after changing `BETTER_AUTH_URL`. Local application overrides may live in ignored `.env.local`; Compose reads `.env`, not `.env.local`. Do not leave empty Google credential overrides in `.env.local` when the credentials are supplied by `.env`.
+
+```bash
+docker compose up -d --wait
+bun run db:migrate
+bun run db:seed --dev
+bun run db:seed:accounts --dev
+bun run db:seed:banners --dev
+bun run dev --port 3002
+```
+
+Run the whole stack in one terminal with `make dev` (web, realtime and worker on the localhost origin). For phone access over Tailscale, configure `tailscale serve` for port 443 (web) and 8443 (realtime), then run `make dev:net`: it resolves this machine's Tailscale DNS name, checks Serve, and overrides `BETTER_AUTH_URL`, `REALTIME_PUBLIC_URL` and `REALTIME_ALLOWED_ORIGINS` for that run. Under `dev:net`, authenticate through the Tailscale URL on every device; `localhost` shares neither cookies nor the WebSocket origin. Both targets use ports 3002/3003, so run only one at a time. If running the services separately, set `REALTIME_PORT=3003` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:3003`, then run `bun run start:realtime` and `bun run start:worker` from this worktree. Keep AI in mock mode, email disabled and Google OAuth credentials empty for offline synthetic development. Never reset or seed another project's database. Restart existing application processes after changing environment settings.
+
 ### Accounts and Test Databases
 
 `make db-seed-accounts` creates the 3 Lecturer and 25 Student local fixtures with the intentionally weak local-only password `password123`; creation is offline and existing credentials, roles and statuses are preserved. The legacy `bun run db:seed:accounts --staging` path continues to seed only the existing staging accounts. Never use these credentials in production or research sessions.
@@ -115,6 +134,10 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `SEED_DATASET_ANCHOR` supplies deterministic isolated test input; a conflicting override fails. Catch the Point retains mixed-modality withholding rather than inventing scored Boolean evidence. See [F01–F07 remediation status](docs/chore/full-local-database-seeder/remediation.md) for supported outcomes and actual verification evidence.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
+
+## 5.1 Shared Table Architecture
+
+All application data-management tables use TanStack Table V9 through `src/components/patterns/data-table/`. See [component contract](docs/chore/full-tanstack-table-migration/component-contract.md) for variants, URL state conventions, pagination modes, preferences and a consumer example. Do not add a second table engine or a third-party grid theme.
 
 ## 6. Development Workflow
 

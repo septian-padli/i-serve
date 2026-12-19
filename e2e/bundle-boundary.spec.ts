@@ -28,6 +28,15 @@ const LECTURER_ONLY_TOKENS = [
 
 const EDITOR_MARKER = 'prosemirror-view';
 const LANDING_MOTION_MARKERS = ['ScrollTrigger', 'ShaderMaterial'];
+const CONVERSATION_LIVE_MANIFEST_SUFFIX = join(
+  'app',
+  'learning',
+  '[unitSlug]',
+  '[scenarioSlug]',
+  'conversation',
+  'live',
+  'page_client-reference-manifest.js',
+);
 const LECTURER_SHELL_MARKER = 'w-[4.5rem]';
 // `max-w-36 truncate` appears in both shells, so the Student header class string
 // is the marker that can actually prove StudentShell is absent from Lecturer chunks.
@@ -164,6 +173,10 @@ function isEditorManifest(manifest: string): boolean {
   return EDITOR_MANIFEST_SUFFIXES.some((suffix) => manifest.endsWith(suffix));
 }
 
+function isConversationLiveManifest(manifest: string): boolean {
+  return manifest.endsWith(CONVERSATION_LIVE_MANIFEST_SUFFIX);
+}
+
 test('Student production client manifests exclude Lecturer-only configuration and answers', () => {
   const manifests = clientReferenceManifests('(student)');
   expect(manifests.length, 'Student route client-reference manifests').toBe(
@@ -176,9 +189,19 @@ test('Student production client manifests exclude Lecturer-only configuration an
   for (const token of LECTURER_ONLY_TOKENS) {
     assertChunksExclude(chunks, token, 'Student');
   }
-  for (const token of LANDING_MOTION_MARKERS) {
-    assertChunksExclude(chunks, token, 'Student');
-  }
+  assertChunksExclude(chunks, 'ScrollTrigger', 'Student');
+
+  // Official ElevenLabs UI <Orb /> uses Three.js ShaderMaterial exclusively on
+  // the dynamic /conversation/live route; all other Student routes must stay free of it.
+  const nonLiveManifests = manifests.filter(
+    (manifest) => !isConversationLiveManifest(manifest),
+  );
+  const nonLiveChunks = readChunkSources(
+    chunkNamesFor(nonLiveManifests),
+    'Non-live Student',
+  );
+  assertChunksExclude(nonLiveChunks, 'ShaderMaterial', 'Non-live Student');
+
   assertChunksExclude(chunks, EDITOR_MARKER, 'Student');
   assertChunksExclude(chunks, LECTURER_SHELL_MARKER, 'Student');
   expect(

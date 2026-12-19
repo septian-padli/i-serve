@@ -64,6 +64,39 @@ const BANNER_TONE_CLASSES: Record<
   },
 };
 
+interface ResolvedBannerAction {
+  href: string;
+  external: boolean;
+  openInNewTab: boolean;
+}
+
+function BannerActionLink({
+  resolvedAction,
+  children,
+  ...props
+}: {
+  resolvedAction: ResolvedBannerAction;
+  children?: React.ReactNode;
+} & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+  if (resolvedAction.external || resolvedAction.openInNewTab) {
+    return (
+      <a
+        href={resolvedAction.href}
+        target={resolvedAction.openInNewTab ? '_blank' : undefined}
+        rel={resolvedAction.openInNewTab ? 'noopener noreferrer' : undefined}
+        {...props}
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={resolvedAction.href} {...props}>
+      {children}
+    </Link>
+  );
+}
+
 export interface StudentBannerCarouselProps {
   locale: UiLocale;
   copy: StudentDashboardCopy['student'];
@@ -203,7 +236,7 @@ export function StudentBannerCarousel({
                   aria-roledescription="slide"
                   className="min-w-0 flex-[0_0_100%]"
                 >
-                  <div className="relative grid h-full min-h-[204px] w-full overflow-hidden sm:min-h-[220px] lg:min-h-0 lg:aspect-[4/1]">
+                  <div className="relative grid aspect-[4/1] w-full overflow-hidden">
                     {slide.image ? (
                       <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -218,7 +251,7 @@ export function StudentBannerCarousel({
                         />
                         <div
                           aria-hidden="true"
-                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_92%,transparent)_45%,color-mix(in_srgb,var(--background)_78%,transparent)_86%,transparent_100%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_94%,transparent)_46%,color-mix(in_srgb,var(--background)_72%,transparent)_60%,transparent_74%)]"
+                          className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_90%,transparent)_45%,color-mix(in_srgb,var(--background)_70%,transparent)_58%,transparent_74%)] sm:bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_94%,transparent)_46%,color-mix(in_srgb,var(--background)_72%,transparent)_60%,transparent_74%)]"
                         />
                       </>
                     ) : (
@@ -228,59 +261,42 @@ export function StudentBannerCarousel({
                       />
                     )}
 
-                    <div className="relative flex items-center justify-between gap-6 px-6 pt-5 pb-11 sm:px-14 sm:pt-6 sm:pb-12">
-                      <div className="min-w-0 max-w-lg space-y-2">
+                    <div className="relative flex items-center justify-between gap-3 px-4 pt-2 pb-7 sm:gap-6 sm:px-14 sm:pt-6 sm:pb-12">
+                      <div className="flex min-w-0 max-w-[58%] items-center gap-3 sm:block sm:max-w-lg sm:space-y-2">
                         {slide.badgeLabel?.trim() ? (
-                          <Badge variant={toneStyle.badgeVariant} size="sm">
+                          <Badge
+                            variant={toneStyle.badgeVariant}
+                            size="sm"
+                            className="hidden sm:inline-flex"
+                          >
                             {slide.badgeLabel.trim()}
                           </Badge>
                         ) : null}
                         <Heading
                           as="p"
                           role="section"
-                          className="text-balance text-lg leading-snug sm:text-2xl"
+                          className="line-clamp-2 min-w-0 text-balance text-base leading-tight sm:line-clamp-none sm:text-2xl sm:leading-snug"
                         >
                           {slide.title}
                         </Heading>
-                        <Text
-                          role="supporting"
-                          className="line-clamp-2 text-xs sm:text-sm"
-                        >
-                          {slide.description}
-                        </Text>
+                        <span className="hidden sm:block">
+                          <Text
+                            role="supporting"
+                            className="line-clamp-2 text-xs sm:text-sm"
+                          >
+                            {slide.description}
+                          </Text>
+                        </span>
                         {resolvedAction && slide.action ? (
-                          <div className="pt-1">
+                          <div className="hidden shrink-0 sm:block sm:pt-1">
                             <Button asChild size="sm">
-                              {resolvedAction.external ||
-                              resolvedAction.openInNewTab ? (
-                                <a
-                                  href={resolvedAction.href}
-                                  target={
-                                    resolvedAction.openInNewTab
-                                      ? '_blank'
-                                      : undefined
-                                  }
-                                  rel={
-                                    resolvedAction.openInNewTab
-                                      ? 'noopener noreferrer'
-                                      : undefined
-                                  }
-                                >
-                                  <span>{slide.action.label}</span>
-                                  <ArrowRight
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                </a>
-                              ) : (
-                                <Link href={resolvedAction.href}>
-                                  <span>{slide.action.label}</span>
-                                  <ArrowRight
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                </Link>
-                              )}
+                              <BannerActionLink resolvedAction={resolvedAction}>
+                                <span>{slide.action.label}</span>
+                                <ArrowRight
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              </BannerActionLink>
                             </Button>
                           </div>
                         ) : null}
@@ -301,6 +317,13 @@ export function StudentBannerCarousel({
                         </div>
                       )}
                     </div>
+                    {resolvedAction && slide.action ? (
+                      <BannerActionLink
+                        resolvedAction={resolvedAction}
+                        aria-label={slide.action.label}
+                        className="absolute inset-0 sm:hidden"
+                      />
+                    ) : null}
                   </div>
                 </div>
               );
@@ -316,7 +339,7 @@ export function StudentBannerCarousel({
               size="sm"
               onClick={() => emblaApi?.scrollPrev()}
               icon={<ChevronLeft aria-hidden="true" />}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 bg-card/90 shadow-[var(--shadow-surface)] backdrop-blur-xs hover:bg-card sm:left-3"
+              className="absolute left-2.5 top-1/2 hidden -translate-y-1/2 bg-card/90 shadow-[var(--shadow-surface)] backdrop-blur-xs hover:bg-card sm:left-3 sm:inline-flex"
             />
             <IconButton
               label={copy.bannerNextAction}
@@ -324,10 +347,10 @@ export function StudentBannerCarousel({
               size="sm"
               onClick={() => emblaApi?.scrollNext()}
               icon={<ChevronRight aria-hidden="true" />}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-card/90 shadow-[var(--shadow-surface)] backdrop-blur-xs hover:bg-card sm:right-3"
+              className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 bg-card/90 shadow-[var(--shadow-surface)] backdrop-blur-xs hover:bg-card sm:right-3 sm:inline-flex"
             />
 
-            <div className="absolute bottom-2.5 left-12 flex items-center gap-1.5 sm:bottom-3.5 sm:left-14">
+            <div className="absolute bottom-2.5 left-4 flex items-center gap-1.5 sm:bottom-3.5 sm:left-14">
               {slides.map((slide, index) => {
                 const isSelected = index === selectedIndex;
                 return (

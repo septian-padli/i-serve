@@ -41,15 +41,15 @@ import {
   RowActionLink,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert } from './shared';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
   const { locale } = useProtectedSession();
@@ -63,7 +63,18 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   const [user, setUser] = React.useState<Profile | null>(null);
   const [stats, setStats] = React.useState<StatisticsView | null>(null);
   const [sessions, setSessions] = React.useState<LecturerResultSummary[]>([]);
+  const [totalItems, setTotalItems] = React.useState(0);
+  const [historyState, setHistoryState] = React.useState<
+    'loading' | 'ready' | 'error'
+  >('loading');
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const urlState = useDataTableUrlState({
+    namespace: 'user-detail',
+    allowedSorts: ['createdAt'],
+    defaultSort: { sort: 'createdAt', direction: 'desc' },
+  });
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
 
   const detailKey = `${userSlug}:${reloadNonce}`;
   const effectiveViewState: 'loading' | 'ready' | 'not_found' | 'error' =
@@ -72,8 +83,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
   const [copiedSlug, setCopiedSlug] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!copiedSlug) return;
@@ -92,24 +101,16 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         setUser(res.data);
 
         if (res.data.role === 'student') {
-          const [statsRes, resultsRes] = await Promise.all([
-            identityClient.getUserStatistics(userSlug).catch(() => null),
-            m06Client
-              .listResults({
-                studentSlug: userSlug,
-                page: 1,
-                pageSize: 20,
-                sort: 'createdAt',
-                direction: 'desc',
-              })
-              .catch(() => null),
-          ]);
+          const statsRes = await identityClient
+            .getUserStatistics(userSlug)
+            .catch(() => null);
           if (cancelled) return;
           setStats(statsRes);
-          setSessions(resultsRes?.items ?? []);
         } else {
           setStats(null);
           setSessions([]);
+          setTotalItems(0);
+          setHistoryState('ready');
         }
         setViewState('ready');
         setLoadedKey(detailKey);
@@ -132,6 +133,52 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       cancelled = true;
     };
   }, [userSlug, reloadNonce, detailKey]);
+
+  React.useEffect(() => {
+    if (!user || user.role !== 'student') return;
+    let cancelled = false;
+    async function loadHistory() {
+      setHistoryState('loading');
+      try {
+        const results = await m06Client.listResults({
+          studentSlug: userSlug,
+          page,
+          pageSize,
+          sort: (urlState.sorting.sort ?? 'createdAt') as
+            'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+          direction: urlState.sorting.direction ?? 'desc',
+          search: urlState.search || undefined,
+        });
+        if (cancelled) return;
+        setSessions(results.items);
+        setTotalItems(Number(results.pagination.total) || 0);
+        setHistoryState('ready');
+      } catch {
+        if (cancelled) return;
+        setHistoryState('error');
+      }
+    }
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    user,
+    userSlug,
+    page,
+    pageSize,
+    urlState.sorting.sort,
+    urlState.sorting.direction,
+    urlState.search,
+    reloadNonce,
+  ]);
+
+  const historyTotalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  React.useEffect(() => {
+    if (historyState === 'ready' && page > historyTotalPages) {
+      urlState.setPage(historyTotalPages);
+    }
+  }, [historyState, page, historyTotalPages, urlState]);
 
   if (effectiveViewState === 'loading') {
     return (
@@ -310,6 +357,8 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
+      enableSorting: true,
+      sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
           {formatUtcTimestamp(row.session.status.createdAt, locale)}
@@ -320,6 +369,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -383,8 +433,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   const handleConfirmToggle = async () => {
     if (togglePending) return;
-    setFeedback(null);
-    setActionError(null);
     setTogglePending(true);
 
     try {
@@ -404,7 +452,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       etagRef.current = updated.etag;
       setUser(updated.data);
       setConfirmOpen(false);
-      setFeedback(copy.common.statusUpdatedFeedback);
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
       setConfirmOpen(false);
       if (error instanceof ApiProblemError && error.status === 412) {
@@ -416,7 +464,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           setUser(refreshed.data);
         }
       }
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${
           error instanceof ApiProblemError ? error.message : 'error'
         }`,
@@ -431,10 +479,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       <PageHeader
         title={user.name}
         description={user.email}
-        backLink={{
-          label: copy.nav.backToUsers,
-          href: localeHref('/admin/users', locale),
-        }}
         breadcrumbs={[
           { label: copy.nav.dashboard, href: localeHref('/admin', locale) },
           {
@@ -448,9 +492,10 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           isStudent ? (
             <Button
               type="button"
-              size="sm"
+              size="default"
               variant={nextStatus === 'active' ? 'subtle' : 'outline'}
               className={cn(
+                'w-full sm:w-auto',
                 nextStatus === 'inactive' &&
                   'border-destructive/30 text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground',
               )}
@@ -473,8 +518,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           )
         }
       />
-
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <SectionCard
         title={copy.userDetail.profileTitle}
@@ -554,9 +597,9 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           </dl>
 
           {!isStudent ? (
-            <Alert variant="info">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {copy.userDetail.statusLecturerBlockedNote}
-            </Alert>
+            </p>
           ) : null}
         </div>
       </SectionCard>
@@ -596,8 +639,8 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             title={copy.userDetail.historyTitle}
             description={copy.userDetail.historyDescription}
             badge={
-              sessions.length > 0 ? (
-                <Badge variant="neutral">{sessions.length}</Badge>
+              totalItems > 0 ? (
+                <Badge variant="neutral">{totalItems}</Badge>
               ) : undefined
             }
           >
@@ -606,14 +649,56 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               rows={sessions}
               getRowKey={(row) => row.session.status.sessionSlug}
               caption={copy.userDetail.historyTitle}
+              state={historyState}
               mobileLayout="cards"
               mobileRender={renderHistoryCard}
               locale={locale}
+              preferences={{ tableId: 'lecturer-user-detail-history' }}
+              sorting={{
+                sort: urlState.sorting.sort,
+                direction: urlState.sorting.direction,
+                defaultSort: { sort: 'createdAt', direction: 'desc' },
+                onChange: urlState.setSorting,
+              }}
+              pagination={{
+                mode: 'server',
+                page,
+                pageSize,
+                totalItems,
+                onPageChange: urlState.setPage,
+                onPageSizeChange: urlState.setPageSize,
+              }}
+              toolbar={{
+                className: 'border-border/70 bg-background/60 p-3.5',
+                search: {
+                  value: urlState.searchInput,
+                  onChange: urlState.setSearchInput,
+                  placeholder: copy.results.searchPlaceholder,
+                },
+                hasActiveFilters: urlState.hasActiveFilters,
+                onReset: urlState.reset,
+              }}
+              loadingState={
+                <LoadingState label={copy.userDetail.loadingLabel} />
+              }
+              errorState={
+                <ErrorState
+                  title={copy.userDetail.errorTitle}
+                  description={copy.userDetail.errorDescription}
+                  onRetry={() => setReloadNonce((n) => n + 1)}
+                />
+              }
               emptyState={
                 <EmptyState
                   title={copy.userDetail.historyEmptyTitle}
                   description={copy.userDetail.historyEmptyDescription}
                   className="items-center border-dashed bg-background/50 py-10 text-center shadow-none"
+                />
+              }
+              noResultsState={
+                <EmptyState
+                  title={copy.userDetail.historyEmptyTitle}
+                  description={copy.userDetail.historyEmptyDescription}
                 />
               }
             />

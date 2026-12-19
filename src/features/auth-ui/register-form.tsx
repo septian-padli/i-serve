@@ -215,6 +215,7 @@ export function RegisterForm({
                 type="text"
                 autoComplete="name"
                 enterKeyHint="next"
+                autoFocus
                 disabled={isBusy}
                 placeholder={copy.register.namePlaceholder}
               />

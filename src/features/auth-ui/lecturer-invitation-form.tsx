@@ -226,6 +226,7 @@ export function LecturerInvitationForm({
                 type="text"
                 autoComplete="name"
                 enterKeyHint="next"
+                autoFocus
                 disabled={isBusy}
                 placeholder={copy.inviteRegistration.namePlaceholder}
               />

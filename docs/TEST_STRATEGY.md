@@ -196,6 +196,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Verify mobile/desktop layout, keyboard/focus, labels, contrast, reduced motion, async announcements and bilingual text expansion against DESIGN.md's WCAG 2.2 AA target. Exact browser/device matrix and measurable acceptance targets are OPEN.
 - Maintain a concise regression checklist for affected modules and shared auth, publication, session/assessment, results and privacy flows. Expand scope when shared contracts or release changes justify it; no mandatory full manual sweep for every routine edit.
 - Shared component changes (`src/components/ui`, `patterns`, `layout`) require variant coverage for the touched primitives: default and alternative variants, sizes, shape axis, `asChild`/link semantics, loading/disabled, semantic and activity badges, form states, card/panel variants, heading hierarchy, keyboard/focus visibility, and dialog/sheet focus management. Update tests that pin changed contracts; never weaken semantic assertions.
+- Shared `AudioPlayer` (`src/components/patterns/audio-player/`) coverage uses `src/components/patterns/audio-player/audio-player.test.tsx`, `src/features/student/activity-practice.test.tsx`, and cross-browser Playwright checks in `e2e/audio-player.spec.ts` (Chromium, Firefox, WebKit desktop + Android/iPhone/iPad emulation across `320px`–`1920px`, HTTP `206` range seeking, Blob URLs, coordinator isolation, and tamper-resistant replay/seeking restrictions). Emulated WebKit/mobile runs complement, but do not replace, agreed physical-device hardware checks.
 - Visual verification uses the browser on the real rendered app: landing and Student Dashboard at desktop, tablet and mobile in English and Indonesian after shared-foundation changes. Compare against retained before screenshots and check radius, typography, colour hierarchy, padding, borders, elevation, iconography, interaction states, activity identity and responsive behaviour. Static source review is not visual evidence.
 - Bundle-boundary checks cover shared primitives: no heavy motion/WebGL module may reach authenticated route chunks; the compact landing mounts none (ADR-059). Run the production build and inspect client chunks when primitives or shells change.
 
@@ -251,6 +252,13 @@ Landing-specific evidence: `e2e/bundle-boundary.spec.ts` confirms no landing mot
 - Track defects in GitHub Issues/Projects with reproduction, expected/actual behavior, impact, sanitized evidence and regression verification. Prioritize security, privacy, research integrity and blocked journeys. Exact severity labels remain OPEN.
 - Use approved acceptance criteria for UAT with the researcher/client. Record feedback, resolutions and explicit acceptance or remaining blockers. Developers verify software; the researcher owns academic approval.
 - Update affected requirement coverage and documentation when behavior changes. Do not claim tests, coverage, sign-off or release readiness that has not been established.
+
+## 11.1 Table Migration Verification
+- Shared foundation tests (`src/components/patterns/data-table/data-table.test.tsx`) cover server pagination/sorting markup, states, selection default-off, expandable rows and client pagination.
+- Backend query tests cover results search validation (`tests/results/lecturer-results-search.test.ts`) and Student History cursor scope binding for search (`tests/conversation/history-search-scope.test.ts`).
+- Representative browser coverage continues to assert table row links, result filters/pagination, question bank creation/audio actions and vocabulary bank audio actions. Editable bank E2E helpers locate rows by reference text and expand the row before inspecting editor inputs/audio players.
+- Seeded QA acceptance uses the isolated full local dataset (28 accounts, 2 units, 4 scenarios, 12 activities, 80 questions, 110 vocabulary references, 190 audio associations, 300 sessions, 273 results). No external Gemini/Azure provider is used in automated tests.
+- Full migration contract and inventory live in `docs/chore/full-tanstack-table-migration/`.
 
 ## 12. Official References
 

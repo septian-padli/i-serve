@@ -151,41 +151,41 @@ export function ScenarioConversationTab({
 
   return (
     <div className="space-y-6">
-      <SectionCard
-        title={copy.scenarioDetail.conversation.title}
-        description={copy.scenarioDetail.conversation.description}
-        badge={
-          <StatusBadge
-            status={configManagement?.published ? 'published' : 'draft'}
-            locale={locale}
-          />
-        }
-        actions={
-          hasDraft && configEtag ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handlePublishConfig()}
-            >
-              {copy.common.publishSynthetic}
-            </Button>
-          ) : null
-        }
-      >
-        <p className="text-xs text-muted-foreground">
-          {configManagement
-            ? hasDraft
-              ? `Draft v${configManagement.draft!.version}`
-              : `Published v${configManagement.published?.version ?? 1}`
-            : locale === 'id'
-              ? 'Belum ada konfigurasi; simpan untuk membuat draf v1.'
-              : 'No configuration yet; save to create draft v1.'}
-        </p>
-      </SectionCard>
-
       <form onSubmit={handleSave} className="space-y-6">
-        <SectionCard title={copy.scenarioDetail.conversation.title}>
+        <SectionCard
+          title={copy.scenarioDetail.conversation.title}
+          description={copy.scenarioDetail.conversation.description}
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                status={configManagement?.published ? 'published' : 'draft'}
+                locale={locale}
+              />
+              <span className="text-xs font-medium text-muted-foreground">
+                {configManagement
+                  ? hasDraft
+                    ? `Draft v${configManagement.draft!.version}`
+                    : `Published v${configManagement.published?.version ?? 1}`
+                  : locale === 'id'
+                    ? 'Belum ada konfigurasi'
+                    : 'Not saved yet'}
+              </span>
+            </div>
+          }
+          actions={
+            hasDraft && configEtag ? (
+              <Button
+                type="button"
+                size="default"
+                className="w-full sm:w-auto"
+                disabled={busy}
+                onClick={() => void handlePublishConfig()}
+              >
+                {copy.common.publishSynthetic}
+              </Button>
+            ) : undefined
+          }
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="conv-initiator"
@@ -667,17 +667,16 @@ export function ScenarioConversationTab({
               </Button>
             </div>
           </div>
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+            <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+              {hasDraft || !configManagement
+                ? copy.common.saveDraft
+                : locale === 'id'
+                  ? 'Simpan sebagai draf baru'
+                  : 'Save as new draft'}
+            </Button>
+          </div>
         </SectionCard>
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy} className="w-full sm:w-auto">
-            {hasDraft || !configManagement
-              ? copy.common.saveDraft
-              : locale === 'id'
-                ? 'Simpan sebagai draf baru'
-                : 'Save as new draft'}
-          </Button>
-        </div>
       </form>
 
       <SectionCard

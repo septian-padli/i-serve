@@ -899,7 +899,7 @@ export async function unpublishUnit(
     const matchCheck = verifyIfMatch(ifMatchHeader, aggregate.etag);
     if (!matchCheck.ok) return matchCheck;
 
-    if (aggregate.unit.publishedVersionId === null) {
+    if (aggregate.unit.publishedVersionId === null || !aggregate.published) {
       return {
         ok: false,
         failure: {
@@ -908,6 +908,32 @@ export async function unpublishUnit(
           detail: 'Unit is not currently published',
         },
       };
+    }
+
+    if (!aggregate.draft) {
+      const [latest] = await tx
+        .select({ versionNo: learningUnitVersions.versionNo })
+        .from(learningUnitVersions)
+        .where(eq(learningUnitVersions.unitId, aggregate.unit.id))
+        .orderBy(desc(learningUnitVersions.versionNo))
+        .limit(1);
+
+      const draftVersionId = Bun.randomUUIDv7();
+      await tx.insert(learningUnitVersions).values({
+        id: draftVersionId,
+        unitId: aggregate.unit.id,
+        versionNo: (latest?.versionNo ?? aggregate.published.versionNo) + 1,
+        title: aggregate.published.title,
+        summary: aggregate.published.summary,
+        objectives: aggregate.published.objectives,
+        materials: aggregate.published.materials,
+        schemaVersion: aggregate.published.schemaVersion,
+      });
+      await copyAssetLinksForFork(tx, {
+        kind: 'unit',
+        fromVersionId: aggregate.published.id,
+        toVersionId: draftVersionId,
+      });
     }
 
     await tx

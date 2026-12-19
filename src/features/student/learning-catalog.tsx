@@ -4,9 +4,12 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Check,
+  CheckCircle2,
   Compass,
   History,
   Layers,
+  ListFilter,
   RotateCcw,
   Search,
   X,
@@ -35,11 +38,24 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { ChipButton } from '@/components/ui/chip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
+import {
+  ProgressMeter,
+  deriveUnitProgressStatus,
+  splitSyntheticTitle,
+} from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
 import {
@@ -48,7 +64,7 @@ import {
 } from './student-data';
 
 const PAGE_SIZE = 6;
-const MAX_CARD_OBJECTIVES = 3;
+const MAX_CARD_OBJECTIVES = 2;
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -87,9 +103,9 @@ export function LearningCatalog({
   const searchInputId = React.useId();
 
   const [search, setSearch] = React.useState('');
-  const [activityFilter, setActivityFilter] = React.useState<
-    'all' | ActivityType
-  >('all');
+  const [selectedActivities, setSelectedActivities] = React.useState<
+    ActivityType[]
+  >([]);
   const [page, setPage] = React.useState(1);
 
   const [units, setUnits] = React.useState<UnitPublic[]>(initialUnits ?? []);
@@ -157,32 +173,51 @@ export function LearningCatalog({
   }, [page, search, reloadNonce]);
 
   const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
+  const unitProgressMap = projection.data?.progressByUnit ?? {};
+
+  const isAllActivities = selectedActivities.length === 0;
 
   const filteredUnits = React.useMemo(() => {
-    if (activityFilter === 'all') return units;
+    if (isAllActivities) return units;
     return units.filter((unit) =>
-      availableActivitiesForUnit(unit).includes(activityFilter),
+      availableActivitiesForUnit(unit).some((type) =>
+        selectedActivities.includes(type),
+      ),
     );
-  }, [activityFilter, units]);
+  }, [isAllActivities, selectedActivities, units]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
 
-  const hasActiveFilters = search.trim().length > 0 || activityFilter !== 'all';
+  const hasActiveFilters = search.trim().length > 0 || !isAllActivities;
+  const displayedUnitCount = isAllActivities
+    ? totalItems
+    : filteredUnits.length;
 
   const handleSearchChange = (next: string) => {
     setSearch(next);
     setPage(1);
   };
 
-  const handleActivityChange = (next: 'all' | ActivityType) => {
-    setActivityFilter(next);
+  const handleSelectAllActivities = () => {
+    setSelectedActivities([]);
+    setPage(1);
+  };
+
+  const handleToggleActivity = (activityType: ActivityType) => {
+    setSelectedActivities((prev) =>
+      prev.includes(activityType)
+        ? prev.filter((item) => item !== activityType)
+        : ACTIVITY_ORDER.filter(
+            (item) => item === activityType || prev.includes(item),
+          ),
+    );
     setPage(1);
   };
 
   const handleResetFilters = () => {
     setSearch('');
-    setActivityFilter('all');
+    setSelectedActivities([]);
     setPage(1);
   };
 
@@ -197,21 +232,37 @@ export function LearningCatalog({
         ]}
       />
 
-      <p className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-card/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-        <Compass
-          className="mt-0.5 size-4 shrink-0 text-secondary"
-          aria-hidden="true"
-        />
-        <span>
-          <span className="font-medium text-foreground">
-            {copy.learning.freeSelectionNote}
-          </span>{' '}
-          {copy.common.noCombinedScore}
-        </span>
-      </p>
+      <div className="flex items-center gap-2.5 lg:justify-between lg:gap-4">
+        <div
+          role="group"
+          aria-label={copy.learning.activityFilterLabel}
+          className="hidden lg:flex lg:flex-wrap lg:items-center lg:gap-2"
+        >
+          <ChipButton
+            aria-pressed={isAllActivities}
+            onClick={handleSelectAllActivities}
+          >
+            {copy.learning.allActivitiesOption}
+          </ChipButton>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex min-w-0 items-center lg:max-w-sm lg:flex-1">
+          {ACTIVITY_ORDER.map((activityType) => {
+            const Icon = ACTIVITY_ICON[activityType];
+            const isSelected = selectedActivities.includes(activityType);
+            return (
+              <ChipButton
+                key={activityType}
+                aria-pressed={isSelected}
+                onClick={() => handleToggleActivity(activityType)}
+                className={cn(isSelected && ACTIVITY_CHIP_ACTIVE[activityType])}
+              >
+                <Icon aria-hidden="true" />
+                <span>{copy.common.activityNames[activityType]}</span>
+              </ChipButton>
+            );
+          })}
+        </div>
+
+        <div className="relative flex min-w-0 flex-1 items-center lg:min-w-60 lg:max-w-md">
           <label htmlFor={searchInputId} className="sr-only">
             {copy.learning.searchLabel}
           </label>
@@ -239,33 +290,92 @@ export function LearningCatalog({
           ) : null}
         </div>
 
-        <div
-          role="group"
-          aria-label={copy.learning.activityFilterLabel}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <ChipButton
-            aria-pressed={activityFilter === 'all'}
-            onClick={() => handleActivityChange('all')}
-          >
-            {copy.learning.allActivitiesOption}
-          </ChipButton>
-
-          {ACTIVITY_ORDER.map((activityType) => {
-            const Icon = ACTIVITY_ICON[activityType];
-            const isSelected = activityFilter === activityType;
-            return (
-              <ChipButton
-                key={activityType}
-                aria-pressed={isSelected}
-                onClick={() => handleActivityChange(activityType)}
-                className={cn(isSelected && ACTIVITY_CHIP_ACTIVE[activityType])}
+        <div className="shrink-0 lg:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className={cn(
+                  'min-h-11',
+                  isAllActivities
+                    ? 'w-11 px-0 sm:w-auto sm:px-4'
+                    : 'px-3 sm:px-4',
+                )}
+                aria-label={copy.learning.activityFilterLabel}
+                title={copy.learning.activityFilterLabel}
               >
-                <Icon aria-hidden="true" />
-                <span>{copy.common.activityNames[activityType]}</span>
-              </ChipButton>
-            );
-          })}
+                <ListFilter className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {copy.learning.activityFilterLabel}
+                </span>
+                {!isAllActivities ? (
+                  <span
+                    className="inline-flex size-5 items-center justify-center rounded-full bg-primary text-[0.7rem] font-semibold text-primary-foreground tabular-nums"
+                    aria-hidden="true"
+                  >
+                    {selectedActivities.length}
+                  </span>
+                ) : null}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuLabel>
+                {copy.learning.activityFilterLabel}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  handleSelectAllActivities();
+                }}
+                aria-checked={isAllActivities}
+                role="menuitemcheckbox"
+              >
+                <span
+                  className={cn(
+                    'flex size-4 items-center justify-center rounded-sm border border-border',
+                    isAllActivities && 'bg-primary text-primary-foreground',
+                  )}
+                  aria-hidden="true"
+                >
+                  {isAllActivities ? <Check className="size-3" /> : null}
+                </span>
+                <span>{copy.learning.allActivitiesOption}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {ACTIVITY_ORDER.map((activityType) => {
+                const Icon = ACTIVITY_ICON[activityType];
+                const checked = selectedActivities.includes(activityType);
+                return (
+                  <DropdownMenuItem
+                    key={activityType}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      handleToggleActivity(activityType);
+                    }}
+                    aria-checked={checked}
+                    role="menuitemcheckbox"
+                  >
+                    <span
+                      className={cn(
+                        'flex size-4 items-center justify-center rounded-sm border border-border',
+                        checked && 'bg-primary text-primary-foreground',
+                      )}
+                      aria-hidden="true"
+                    >
+                      {checked ? <Check className="size-3" /> : null}
+                    </span>
+                    <Icon
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.common.activityNames[activityType]}</span>
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -277,7 +387,7 @@ export function LearningCatalog({
           description={copy.learning.errorDescription}
           onRetry={() => setReloadNonce((n) => n + 1)}
         />
-      ) : totalItems === 0 && !search.trim() && activityFilter === 'all' ? (
+      ) : totalItems === 0 && !search.trim() && isAllActivities ? (
         <EmptyState
           title={copy.learning.emptyTitle}
           description={copy.learning.emptyNoUnitsDescription}
@@ -291,7 +401,7 @@ export function LearningCatalog({
               <Badge variant="neutral">
                 <span className="sr-only">{copy.learning.unitsHeading}: </span>
                 <span className="tabular-nums" aria-live="polite">
-                  {totalItems}
+                  {displayedUnitCount}
                 </span>
               </Badge>
             }
@@ -326,13 +436,26 @@ export function LearningCatalog({
             />
           ) : (
             <div className="space-y-5">
-              <div className="grid gap-5 md:grid-cols-2">
-                {filteredUnits.map((publicUnit) => {
+              <div className="grid gap-5 lg:grid-cols-2">
+                {filteredUnits.map((publicUnit, index) => {
                   const unitHref = localeHref(
                     `/app/learning/${publicUnit.slug}`,
                     locale,
                   );
+                  const { isSynthetic, cleanTitle } = splitSyntheticTitle(
+                    publicUnit.title,
+                  );
+                  const unitNumber = (safePage - 1) * PAGE_SIZE + index + 1;
                   const unitStats = unitSessionStats[publicUnit.slug];
+                  const unitProgress = unitProgressMap[publicUnit.slug];
+                  const {
+                    hasReadyProgress,
+                    unitTotal,
+                    unitCompleted,
+                    isUnitCompleted,
+                    isUnitInProgress,
+                    unitPercent,
+                  } = deriveUnitProgressStatus(unitProgress);
                   const availableActivities =
                     availableActivitiesForUnit(publicUnit);
                   const publishedScenarioCount = publicUnit.scenarios.length;
@@ -344,19 +467,50 @@ export function LearningCatalog({
                     0,
                     publicUnit.objectives.length - MAX_CARD_OBJECTIVES,
                   );
+                  const ctaLabel = isUnitCompleted
+                    ? copy.learning.reviewUnitAction
+                    : isUnitInProgress
+                      ? copy.learning.continueUnitAction
+                      : copy.common.openUnit;
 
                   return (
                     <Card
                       key={publicUnit.slug}
                       className="group relative flex h-full flex-col justify-between overflow-hidden transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-[var(--shadow-raised)] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring"
                     >
-                      <CardHeader className="pb-4">
+                      <CardHeader className="space-y-2 pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-display text-xs font-medium tracking-wide text-muted-foreground tabular-nums">
+                            {copy.learning.unitIndexLabel(unitNumber)}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {isSynthetic ? (
+                              <Badge
+                                variant="neutral"
+                                size="sm"
+                                className="hidden sm:inline-flex"
+                              >
+                                {copy.learning.syntheticBadgeLabel}
+                              </Badge>
+                            ) : null}
+                            {isUnitCompleted ? (
+                              <Badge variant="success" size="sm">
+                                <CheckCircle2 aria-hidden="true" />
+                                {copy.learning.unitCompletedLabel}
+                              </Badge>
+                            ) : isUnitInProgress ? (
+                              <Badge variant="default" size="sm">
+                                {copy.learning.unitInProgressLabel}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </div>
                         <CardTitle className="text-lg leading-snug tracking-tight">
                           <Link
                             href={unitHref}
                             className="transition-colors duration-150 after:absolute after:inset-0 group-hover:text-primary focus-visible:outline-none"
                           >
-                            {publicUnit.title}
+                            {cleanTitle}
                           </Link>
                         </CardTitle>
                         {publicUnit.summary ? (
@@ -366,8 +520,14 @@ export function LearningCatalog({
                         ) : null}
                       </CardHeader>
 
-                      <CardContent className="flex flex-1 flex-col justify-between gap-4 pb-5">
-                        <div className="space-y-2">
+                      <CardContent
+                        className={cn(
+                          'flex flex-1 flex-col justify-between gap-4 pb-4',
+                          !(projection.state === 'ready' && hasReadyProgress) &&
+                            'hidden sm:flex',
+                        )}
+                      >
+                        <div className="hidden space-y-2 sm:block">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                               {copy.unitDetail.objectivesTitle}
@@ -388,9 +548,9 @@ export function LearningCatalog({
                                 >
                                   <span
                                     aria-hidden="true"
-                                    className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-primary/80"
+                                    className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-primary/80"
                                   />
-                                  <span className="min-w-0">
+                                  <span className="line-clamp-1 min-w-0">
                                     {objective.text}
                                   </span>
                                 </li>
@@ -410,26 +570,49 @@ export function LearningCatalog({
                           )}
                         </div>
 
-                        {availableActivities.length > 0 ? (
-                          <div className="space-y-2 border-t border-border/70 pt-3.5">
-                            <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                              {copy.unitDetail.practiceHeading}
-                            </h4>
-                            <div className="flex flex-wrap gap-2">
-                              {availableActivities.map((activityType) => (
-                                <ActivityBadge
-                                  key={activityType}
-                                  activityType={activityType}
-                                >
-                                  {copy.common.activityNames[activityType]}
-                                </ActivityBadge>
-                              ))}
-                            </div>
+                        {availableActivities.length > 0 ||
+                        (projection.state === 'ready' && hasReadyProgress) ? (
+                          <div className="space-y-3 sm:border-t sm:border-border/60 sm:pt-3">
+                            {availableActivities.length > 0 ? (
+                              <div className="hidden flex-wrap gap-1.5 sm:flex">
+                                {availableActivities.map((activityType) => (
+                                  <ActivityBadge
+                                    key={activityType}
+                                    activityType={activityType}
+                                    size="sm"
+                                  >
+                                    {copy.common.activityNames[activityType]}
+                                  </ActivityBadge>
+                                ))}
+                              </div>
+                            ) : null}
+
+                            {projection.state === 'ready' &&
+                            hasReadyProgress ? (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-muted-foreground">
+                                    {copy.learning.unitProgressLabel(
+                                      unitCompleted,
+                                      unitTotal,
+                                    )}
+                                  </span>
+                                  <span className="font-semibold tabular-nums text-foreground">
+                                    {unitPercent}%
+                                  </span>
+                                </div>
+                                <ProgressMeter
+                                  value={unitPercent}
+                                  label={`${cleanTitle} - ${copy.unitDetail.progressTitle}`}
+                                  size="sm"
+                                />
+                              </div>
+                            ) : null}
                           </div>
                         ) : null}
                       </CardContent>
 
-                      <CardFooter className="justify-between gap-3 border-t border-border/70 bg-muted/30">
+                      <CardFooter className="justify-between gap-3 border-t border-border/60 pt-3.5">
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
                             <Layers
@@ -444,8 +627,10 @@ export function LearningCatalog({
                                 : copy.learning.noPublishedScenarios}
                             </span>
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden="true" className="hidden sm:inline">
+                            ·
+                          </span>
+                          <span className="hidden items-center gap-1.5 sm:inline-flex">
                             <History
                               className="size-3.5 shrink-0"
                               aria-hidden="true"
@@ -463,9 +648,14 @@ export function LearningCatalog({
 
                         <span
                           aria-hidden="true"
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--control-border)] bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors duration-150 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground group-focus-within:border-primary group-focus-within:bg-primary group-focus-within:text-primary-foreground"
+                          className={cn(
+                            'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150',
+                            isUnitCompleted
+                              ? 'border-[var(--control-border)] bg-card text-foreground group-hover:border-primary group-hover:text-primary group-focus-within:border-primary group-focus-within:text-primary'
+                              : 'border-primary bg-primary text-primary-foreground group-hover:bg-primary/90',
+                          )}
                         >
-                          <span>{copy.common.openUnit}</span>
+                          <span>{ctaLabel}</span>
                           <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                         </span>
                       </CardFooter>
@@ -484,6 +674,17 @@ export function LearningCatalog({
                   locale={locale}
                 />
               ) : null}
+
+              <p className="flex items-start gap-2 pt-1 text-xs leading-relaxed text-muted-foreground">
+                <Compass
+                  className="mt-0.5 size-3.5 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <span>
+                  {copy.learning.freeSelectionNote}{' '}
+                  {copy.common.noCombinedScore}
+                </span>
+              </p>
             </div>
           )}
         </div>

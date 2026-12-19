@@ -178,6 +178,7 @@ export function ForgotPasswordForm({
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="send"
+                  autoFocus
                   disabled={isSubmitting}
                   placeholder={copy.common.emailPlaceholder}
                 />

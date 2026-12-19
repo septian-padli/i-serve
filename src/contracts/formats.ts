@@ -147,6 +147,10 @@ export function uri() {
   return z.string().refine(isUri, { message: 'Invalid URI' });
 }
 
+export function date() {
+  return z.string().refine(isDate, { message: 'Invalid date' });
+}
+
 export function dateTime() {
   return z.string().refine(isDateTime, { message: 'Invalid date-time' });
 }

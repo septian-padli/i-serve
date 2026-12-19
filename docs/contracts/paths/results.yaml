@@ -258,6 +258,14 @@ paths:
         required: false
         schema:
           $ref: ../common/UserSlug.schema.json
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: Case-insensitive match across Student name, unit title, scenario title and session slug.
       x-error-codes:
         '400':
         - VALIDATION_FAILED

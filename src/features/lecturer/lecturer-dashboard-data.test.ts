@@ -257,5 +257,64 @@ describe('buildLecturerDashboardData', () => {
     expect(data.recentActivities[0]?.session.status.createdAt).toBe(
       '2026-12-16T10:00:00.000Z',
     );
+    expect(data.dailyActivityTrend).toHaveLength(7);
+    expect(data.dailyActivityTrend[0]?.date).toBe('2026-12-10');
+    expect(data.dailyActivityTrend[6]?.date).toBe('2026-12-16');
+  });
+
+  test('computes daily UTC trend and workspace summary from inputs', () => {
+    const results = [
+      result({
+        sessionSlug: 'ses-0000000000000000000000101',
+        activityType: 'conversation',
+        createdAt: '2026-12-10T08:00:00.000Z',
+      }),
+      result({
+        sessionSlug: 'ses-0000000000000000000000102',
+        activityType: 'activity',
+        interactionStatus: 'cancelled',
+        createdAt: '2026-12-10T18:00:00.000Z',
+      }),
+      result({
+        sessionSlug: 'ses-0000000000000000000000103',
+        activityType: 'vocab_focus',
+        createdAt: '2026-12-12T09:00:00.000Z',
+      }),
+    ];
+    const data = buildLecturerDashboardData({
+      results,
+      pilotStatistics: PILOT,
+      units: [
+        unit('unit-one', 'Unit One', 'published'),
+        unit('unit-two', 'Unit Two', 'draft'),
+      ],
+      scenarioCounts: { 'unit-one': 3, 'unit-two': 1 },
+    });
+    expect(data.dailyActivityTrend).toEqual([
+      {
+        date: '2026-12-10',
+        totalSessions: 2,
+        conversationSessions: 1,
+        activitySessions: 1,
+        vocabFocusSessions: 0,
+        completedInteractions: 1,
+      },
+      {
+        date: '2026-12-12',
+        totalSessions: 1,
+        conversationSessions: 0,
+        activitySessions: 0,
+        vocabFocusSessions: 1,
+        completedInteractions: 1,
+      },
+    ]);
+    expect(data.workspaceSummary.publishedUnits).toBe(1);
+    expect(data.workspaceSummary.draftUnits).toBe(1);
+    expect(data.workspaceSummary.publishedScenarios).toBe(4);
+    expect(data.tableLimits.dailyActivityTrend).toEqual({
+      returnedCount: 2,
+      totalCount: 2,
+      truncated: false,
+    });
   });
 });

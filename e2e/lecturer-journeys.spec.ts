@@ -28,9 +28,7 @@ function requireLecturerCookies(): StoredCookie[] {
 }
 
 function vocabReferenceRow(page: Page, text: string) {
-  return page
-    .locator(`input[value=${JSON.stringify(text)}]`)
-    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+  return page.getByRole('row').filter({ hasText: text }).first();
 }
 
 async function signInAsLecturer(page: Page): Promise<void> {
@@ -75,6 +73,13 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .fill('Handle guest requests politely.');
     await page.getByRole('button', { name: 'Add objective' }).click();
 
+    const materialsToggle = page.getByRole('button', {
+      name: 'Learning materials',
+    });
+    if ((await materialsToggle.getAttribute('aria-expanded')) === 'false') {
+      await materialsToggle.click();
+    }
+
     const editor = page.locator('[contenteditable="true"]').first();
     await editor.fill('Synthetic unit material typed during the QA journey.');
     await editor.press('ControlOrMeta+a');
@@ -90,7 +95,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .getByRole('button', { name: 'Confirm' })
       .click();
     await expect(
-      page.getByText('Status updated.', { exact: true }),
+      page.getByText('Status updated.', { exact: true }).first(),
     ).toBeVisible();
     await expect(
       page.getByText('Published', { exact: true }).first(),
@@ -249,6 +254,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Publish' });
     await expect(vocabPublish).toBeVisible();
+    await vocabRow.getByRole('button', { name: 'Expand row' }).click();
     const vocabValues = await page
       .locator('main input')
       .evaluateAll((inputs) =>
@@ -309,7 +315,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .getByRole('button', { name: 'Confirm' })
       .click();
     await expect(
-      page.getByText('Status updated.', { exact: true }),
+      page.getByText('Status updated.', { exact: true }).first(),
     ).toBeVisible();
     await expect(
       page.getByText('Published', { exact: true }).first(),
@@ -325,7 +331,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+        name: 'Taking a Reservation by Phone',
       }),
     ).toBeVisible();
     await expect(
@@ -339,7 +345,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+        name: 'Taking a Reservation by Phone',
       }),
     ).toBeVisible();
     await expect(
@@ -382,8 +388,13 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByRole('button', { name: 'Save profile' }),
     ).toBeEnabled();
+    const changePasswordButton = page.getByRole('button', {
+      name: 'Change password',
+    });
+    await expect(changePasswordButton).toBeEnabled();
+    await changePasswordButton.click();
     await expect(
-      page.getByRole('button', { name: 'Update password' }),
+      page.getByRole('dialog').getByRole('button', { name: 'Update password' }),
     ).toBeEnabled();
   });
 

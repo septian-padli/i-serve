@@ -127,10 +127,11 @@
   --shadow-raised: 0 12px 32px -20px rgba(33, 23, 48, 0.32);
   --shadow-header: 0 18px 44px -42px rgba(33, 23, 48, 0.6);
 
-  /* Layout containers and the shared inline gutter. */
+  /* Layout containers and the shared gutters. */
   --container-content: 72rem;
   --container-wide: 80rem;
   --gutter-inline: clamp(1rem, 4vw, 2rem);
+  --gutter-block-start: clamp(1rem, 0.6rem + 1.6vw, 1.75rem);
 
   /*
    * Activity identity: decorative environment, never status. Canonical
@@ -538,8 +539,22 @@ body:has([data-appearance='dark']) ::selection {
   color: var(--night-deep);
 }
 
+:where(
+  html:has([data-appearance]),
+  body:has([data-appearance]),
+  [data-appearance] .application-surface,
+  [data-appearance] .application-surface *
+) {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease;
+}
+
 /* App-only preference pass; the global reduce rule still covers landing. */
 @media (prefers-reduced-motion: reduce) {
+  html:has(.application-surface),
+  body:has(.application-surface),
   .application-surface *,
   .application-surface *::before,
   .application-surface *::after,
@@ -554,6 +569,8 @@ body:has([data-appearance='dark']) ::selection {
 }
 
 .rich-text-prose {
+  min-width: 0;
+  width: 100%;
   max-width: 68ch;
   color: var(--foreground);
   font-size: 1rem;
@@ -619,6 +636,14 @@ body:has([data-appearance='dark']) ::selection {
   margin: 1.5rem 0;
 }
 
+.rich-text-prose > :first-child {
+  margin-top: 0;
+}
+
+.rich-text-prose > :last-child {
+  margin-bottom: 0;
+}
+
 .rich-text-prose code {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -638,6 +663,65 @@ body:has([data-appearance='dark']) ::selection {
   color: var(--primary-hover);
 }
 
+.rich-text-prose .rich-text-table-frame {
+  position: relative;
+  margin: 1rem 0;
+  max-width: 100%;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+}
+
+.rich-text-prose .rich-text-table-scroller {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.rich-text-prose .rich-text-table-cue {
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  z-index: 10;
+  width: 2rem;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.rich-text-prose .rich-text-table-cue-left {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    var(--card),
+    color-mix(in srgb, var(--card) 75%, transparent) 55%,
+    transparent
+  );
+  box-shadow: inset 12px 0 16px -10px
+    color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+
+.rich-text-prose .rich-text-table-cue-right {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    var(--card),
+    color-mix(in srgb, var(--card) 75%, transparent) 55%,
+    transparent
+  );
+  box-shadow: inset -12px 0 16px -10px
+    color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+
+.rich-text-prose
+  .rich-text-table-frame[data-overflow-left='true']
+  > .rich-text-table-cue-left,
+.rich-text-prose
+  .rich-text-table-frame[data-overflow-right='true']
+  > .rich-text-table-cue-right {
+  opacity: 1;
+}
+
 .rich-text-prose table {
   width: 100%;
   border-collapse: collapse;
@@ -647,9 +731,34 @@ body:has([data-appearance='dark']) ::selection {
 .rich-text-prose th,
 .rich-text-prose td {
   border: 1px solid var(--border);
-  padding: 0.5rem 0.75rem;
+  padding: 0.45rem 0.65rem;
   text-align: left;
   vertical-align: top;
+}
+
+@media (min-width: 640px) {
+  .rich-text-prose th,
+  .rich-text-prose td {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+.rich-text-prose .rich-text-table-frame table tr:first-child th,
+.rich-text-prose .rich-text-table-frame table tr:first-child td {
+  border-top: 0;
+}
+
+.rich-text-prose .rich-text-table-frame table tr:last-child th,
+.rich-text-prose .rich-text-table-frame table tr:last-child td {
+  border-bottom: 0;
+}
+
+.rich-text-prose .rich-text-table-frame table tr > :first-child {
+  border-left: 0;
+}
+
+.rich-text-prose .rich-text-table-frame table tr > :last-child {
+  border-right: 0;
 }
 
 .rich-text-prose th {
@@ -669,6 +778,8 @@ body:has([data-appearance='dark']) ::selection {
 }
 
 .rich-text-prose.ProseMirror {
+  min-width: 0;
+  width: 100%;
   max-width: none;
 }
 

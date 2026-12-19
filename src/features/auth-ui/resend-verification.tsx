@@ -15,6 +15,7 @@ export interface ResendVerificationControlProps {
   locale?: UiLocale;
   /** Prefills the address when the caller already knows it. */
   email?: string;
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -27,6 +28,7 @@ export interface ResendVerificationControlProps {
 export function ResendVerificationControl({
   locale = 'en',
   email,
+  autoFocus = false,
   className,
 }: ResendVerificationControlProps) {
   const copy = getAuthCopy(locale);
@@ -78,6 +80,7 @@ export function ResendVerificationControl({
               name="email"
               autoComplete="email"
               inputMode="email"
+              autoFocus={autoFocus}
               placeholder={copy.resend.emailPlaceholder}
               value={value}
               onChange={(event) => setValue(event.target.value)}

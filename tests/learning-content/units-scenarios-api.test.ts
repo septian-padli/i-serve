@@ -36,6 +36,8 @@ type ScenariosRoute =
   typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/route');
 type ScenarioPublishRoute =
   typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/publish/route');
+type ScenarioUnpublishRoute =
+  typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/unpublish/route');
 type ActivityTypeRoute =
   typeof import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/route');
 type ActivityPublishRoute =
@@ -58,6 +60,7 @@ let unitUnpublishRoute: UnitUnpublishRoute;
 let unitDraftRoute: UnitDraftRoute;
 let scenariosRoute: ScenariosRoute;
 let scenarioPublishRoute: ScenarioPublishRoute;
+let scenarioUnpublishRoute: ScenarioUnpublishRoute;
 let activityTypeRoute: ActivityTypeRoute;
 let activityPublishRoute: ActivityPublishRoute;
 let activityAvailRoute: ActivityAvailRoute;
@@ -121,6 +124,8 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/route');
   scenarioPublishRoute =
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/publish/route');
+  scenarioUnpublishRoute =
+    await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/unpublish/route');
   activityTypeRoute =
     await import('../../src/app/api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/route');
   activityPublishRoute =
@@ -452,6 +457,62 @@ describe('M02 Units, Scenarios, and Student Learning Catalog API', () => {
     );
     expect(pubScRes.status).toBe(200);
 
+    // Unpublishing a scenario restores its published content as a draft
+    const unpubScRes = await scenarioUnpublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/telephone-courtesy/scenarios/reservation-call/unpublish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': pubScRes.headers.get('etag')!,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'telephone-courtesy',
+          scenarioSlug: 'reservation-call',
+        }),
+      },
+    );
+    expect(unpubScRes.status).toBe(200);
+    const unpubSc = scenarioManagementSchema.parse(await unpubScRes.json());
+    expect(unpubSc.status).toBe('draft');
+    expect(unpubSc.published).toBeNull();
+    expect(unpubSc.draft?.version).toBe(2);
+    expect(unpubSc.draft?.content.title).toBe('[SYNTHETIC] Reservation Call');
+    expect(unpubSc.draft?.content.objectives).toEqual([
+      { key: 'date', text: 'Confirm date and time.' },
+    ]);
+
+    // Republishing seals the restored draft without losing content
+    const repubScRes = await scenarioPublishRoute.POST(
+      new Request(
+        `${BASE_URL}/api/v1/units/telephone-courtesy/scenarios/reservation-call/publish`,
+        {
+          method: 'POST',
+          headers: {
+            origin: BASE_URL,
+            cookie: lecturerCookie,
+            'if-match': unpubScRes.headers.get('etag')!,
+          },
+        },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'telephone-courtesy',
+          scenarioSlug: 'reservation-call',
+        }),
+      },
+    );
+    expect(repubScRes.status).toBe(200);
+    const repubSc = scenarioManagementSchema.parse(await repubScRes.json());
+    expect(repubSc.status).toBe('published');
+    expect(repubSc.published?.version).toBe(2);
+    expect(repubSc.draft).toBeNull();
+
     // Create, publish, and enable conversation config
     const putConv = await activityTypeRoute.PUT(
       new Request(
@@ -617,6 +678,25 @@ describe('M02 Units, Scenarios, and Student Learning Catalog API', () => {
       { params: Promise.resolve({ unitSlug: 'telephone-courtesy' }) },
     );
     expect(unpubRes.status).toBe(200);
+    const unpubUnit = unitManagementSchema.parse(await unpubRes.json());
+    expect(unpubUnit.status).toBe('draft');
+    expect(unpubUnit.published).toBeNull();
+    expect(unpubUnit.draft?.version).toBe(2);
+    expect(unpubUnit.draft?.content.title).toBe(
+      '[SYNTHETIC] Telephone Courtesy',
+    );
+    expect(unpubUnit.draft?.content.objectives).toEqual([
+      { key: 'greet', text: 'Answer within 3 rings.' },
+    ]);
+    expect(unpubUnit.draft?.content.materials).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Warm greeting protocol.' }],
+        },
+      ],
+    });
 
     const hiddenUnitRes = await learningUnitRoute.GET(
       new Request(`${BASE_URL}/api/v1/learning/units/telephone-courtesy`, {

@@ -276,7 +276,7 @@ export function LecturerShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[var(--container-wide)] flex-1 space-y-6 px-[var(--gutter-inline)] py-6 outline-none sm:py-8"
+          className="mx-auto w-full max-w-[var(--container-wide)] flex-1 space-y-6 px-[var(--gutter-inline)] pt-[var(--gutter-block-start)] pb-8 outline-none sm:pb-10 lg:pb-12"
         >
           {banner}
           {children}

@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { KeyRound } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,8 +10,12 @@ import { Heading, Text } from '@/components/ui/typography';
 import { GoogleMark, SectionCard } from '@/components/patterns';
 import type { UiLocale } from '@/lib/ui/types';
 import type { SignInMethods } from '@/contracts/dto/sign-in-methods';
-import { getSharedSettingsCopy, type SignInMethodsCopy } from './settings-copy';
-import { ApiProblemError, signInMethodsClient } from './sign-in-methods-client';
+import { getSharedSettingsCopy } from './settings-copy';
+import {
+  ApiProblemError,
+  signInMethodsClient,
+  signInMethodsProblemCopy,
+} from './sign-in-methods-client';
 
 const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
@@ -28,32 +31,6 @@ function formatLinkedDate(isoTimestamp: string, locale: UiLocale): string {
     year: 'numeric',
     timeZone: 'Asia/Jakarta',
   }).format(date);
-}
-
-function copyForProblem(error: unknown, copy: SignInMethodsCopy): string {
-  if (!(error instanceof ApiProblemError)) return copy.errorGeneric;
-  switch (error.code) {
-    case 'UNAUTHENTICATED':
-      return copy.errorUnauthenticated;
-    case 'EMAIL_NOT_VERIFIED':
-      return copy.errorEmailNotVerified;
-    case 'ACCOUNT_INACTIVE':
-      return copy.errorAccountInactive;
-    case 'PERMISSION_DENIED':
-      return copy.errorPermissionDenied;
-    case 'PROVIDER_UNAVAILABLE':
-      return copy.errorProviderUnavailable;
-    case 'VALIDATION_FAILED':
-      return copy.errorValidation;
-    case 'PRECONDITION_REQUIRED':
-      return copy.errorPreconditionRequired;
-    case 'INVALID_TRANSITION':
-      return copy.errorInvalidTransition;
-    case 'RATE_LIMITED':
-      return copy.errorRateLimited;
-    default:
-      return copy.errorGeneric;
-  }
 }
 
 // Stable callbacks for `useSyncExternalStore`: inline arrows would resubscribe
@@ -76,6 +53,13 @@ export interface SignInMethodsCardProps {
    * accounts) without a second fetch.
    */
   onMethodsChange?: (methods: SignInMethods | null) => void;
+  /**
+   * Hides the inline set-password block when the surrounding settings page
+   * owns password setup (for example, the Lecturer password modal).
+   */
+  showSetPassword?: boolean;
+  /** Increment to reload the methods without clearing the current view. */
+  refreshKey?: number;
 }
 
 /**
@@ -88,6 +72,8 @@ export function SignInMethodsCard({
   locale,
   className,
   onMethodsChange,
+  showSetPassword = true,
+  refreshKey = 0,
 }: SignInMethodsCardProps) {
   const copy = getSharedSettingsCopy(locale).signInMethods;
   const [methods, setMethods] = React.useState<SignInMethods | null>(null);
@@ -120,7 +106,7 @@ export function SignInMethodsCard({
       const data = await signInMethodsClient.get();
       setMethods(data);
     } catch (error) {
-      setLoadError(copyForProblem(error, copy));
+      setLoadError(signInMethodsProblemCopy(error, copy));
     } finally {
       setPending(null);
     }
@@ -131,7 +117,7 @@ export function SignInMethodsCard({
       void load();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, refreshKey]);
 
   React.useEffect(() => {
     onMethodsChange?.(methods);
@@ -159,7 +145,7 @@ export function SignInMethodsCard({
       const result = await signInMethodsClient.linkGoogle();
       window.location.assign(result.url);
     } catch (error) {
-      setActionError(copyForProblem(error, copy));
+      setActionError(signInMethodsProblemCopy(error, copy));
       setPending(null);
     }
   }
@@ -181,7 +167,7 @@ export function SignInMethodsCard({
       setDisconnectPassword('');
       setStatusMessage(copy.disconnectSuccess);
     } catch (error) {
-      setActionError(copyForProblem(error, copy));
+      setActionError(signInMethodsProblemCopy(error, copy));
     } finally {
       setPending(null);
     }
@@ -221,7 +207,7 @@ export function SignInMethodsCard({
         setNeedsReauth(true);
         setActionError(copy.reauthRequiredBody);
       } else {
-        setActionError(copyForProblem(error, copy));
+        setActionError(signInMethodsProblemCopy(error, copy));
       }
     } finally {
       setPending(null);
@@ -235,7 +221,7 @@ export function SignInMethodsCard({
       const result = await signInMethodsClient.reauthGoogle(locale);
       window.location.assign(result.url);
     } catch (error) {
-      setActionError(copyForProblem(error, copy));
+      setActionError(signInMethodsProblemCopy(error, copy));
       setPending(null);
     }
   }
@@ -248,7 +234,6 @@ export function SignInMethodsCard({
       title={copy.title}
       description={copy.description}
       className={className}
-      actions={<KeyRound className="size-5 text-primary" aria-hidden="true" />}
     >
       <div className="space-y-5">
         <div
@@ -406,7 +391,7 @@ export function SignInMethodsCard({
               </form>
             ) : null}
 
-            {methods.canSetPassword ? (
+            {showSetPassword && methods.canSetPassword ? (
               <form
                 onSubmit={(event) => void handleSetPassword(event)}
                 noValidate

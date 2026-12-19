@@ -69,12 +69,6 @@ export function buildStudentNavItems(
       href: '/app/history',
       icon: 'history',
     },
-    {
-      id: 'student_settings',
-      label: copy.nav.student.settings,
-      href: '/app/settings',
-      icon: 'settings',
-    },
   ];
 
   return applyAvailability(base, locale, options);
