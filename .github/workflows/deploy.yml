@@ -132,7 +132,7 @@ jobs:
 
   deploy-staging:
     needs: [build-and-push]
-    if: needs.build-and-push.outputs.environment == 'staging'
+    if: ${{ !cancelled() && needs.build-and-push.result == 'success' && needs.build-and-push.outputs.environment == 'staging' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -269,7 +269,7 @@ jobs:
 
   deploy-production:
     needs: [build-and-push]
-    if: needs.build-and-push.outputs.environment == 'production'
+    if: ${{ !cancelled() && needs.build-and-push.result == 'success' && needs.build-and-push.outputs.environment == 'production' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
