@@ -255,6 +255,7 @@ export interface StudentUiCopy {
       unmuteMic: string;
       mutedBadge: string;
       bargeInCompact: string;
+      simulateTurnCompact: string;
       endCallAction: string;
       endCallCompact: string;
       connectAudioTitle: string;
@@ -311,6 +312,14 @@ export interface StudentUiCopy {
     completedEarlyTitle: string;
     completedEarlyBody: (answered: number) => string;
     cancelledBody: string;
+    summarySteps: {
+      submittedTitle: string;
+      submittedDetail: (answered: number) => string;
+      evaluatingTitle: string;
+      evaluatingDetail: string;
+      resultTitle: string;
+      resultDetail: string;
+    };
     introTitle: string;
     introBody: string;
     referenceSentence: string;
@@ -402,6 +411,35 @@ export interface StudentUiCopy {
     completedTitle: string;
     completedBody: string;
     cancelledBody: string;
+    structureTitle: string;
+    structureItems: readonly [string, string, string];
+    rulesSheetTitle: string;
+    rulesReplayLimit: (plays: number) => string;
+    rulesNoReplayLimit: string;
+    itemStatusLabels: {
+      passed: string;
+      exhausted: string;
+      failed: string;
+      skipped: string;
+      in_progress: string;
+      pending: string;
+    };
+    scoreLabel: string;
+    recordingLabel: string;
+    sessionSavedTitle: string;
+    sessionSavedBody: string;
+    exitLabel: string;
+    cancelCompactLabel: string;
+    summarySteps: {
+      submittedTitle: string;
+      submittedDetail: (resolved: number, total: number) => string;
+      evaluatingTitle: string;
+      evaluatingDetail: string;
+      resultTitle: string;
+      resultDetail: string;
+    };
+    completedAllBody: string;
+    completedEarlyBody: (resolved: number, total: number) => string;
   };
   history: {
     title: string;
@@ -899,6 +937,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         unmuteMic: 'Unmute',
         mutedBadge: 'Mic muted',
         bargeInCompact: 'Interrupt',
+        simulateTurnCompact: 'Your turn',
         endCallAction: 'End call',
         endCallCompact: 'End',
         connectAudioTitle: 'Ready to connect audio',
@@ -967,6 +1006,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Session ended manually with ${answered} of 5 responses recorded. It is kept distinct from a complete 5-answer attempt.`,
       cancelledBody:
         'Activity cancelled by student. No responses are evaluated.',
+      summarySteps: {
+        submittedTitle: 'Answers submitted',
+        submittedDetail: (answered) =>
+          `${answered} of 5 responses saved for this attempt.`,
+        evaluatingTitle: 'Post-session evaluation',
+        evaluatingDetail: 'Scoring runs after the session ends.',
+        resultTitle: 'Score in history',
+        resultDetail: 'View the final result once evaluation finishes.',
+      },
       introTitle: 'Catch the Point',
       introBody:
         'Answer five questions based on the reference scenario. Read the scenario details before you start.',
@@ -1090,6 +1138,45 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Your session has been saved. The assessment will appear once scoring is complete.',
       cancelledBody:
         'Language Boost cancelled by student. No score is recorded.',
+      structureTitle: 'How it works',
+      structureItems: [
+        'Listen to the reference audio when available, then read the English phrase clearly.',
+        'Record your pronunciation, preview it, and submit for assessment.',
+        'Retry items when attempts remain, then finish once every item is resolved.',
+      ],
+      rulesSheetTitle: 'Context & rules',
+      rulesReplayLimit: (plays) => `Reference plays allowed per item: ${plays}`,
+      rulesNoReplayLimit:
+        'Reference audio can be replayed without a fixed limit.',
+      itemStatusLabels: {
+        passed: 'Passed',
+        exhausted: 'Attempts exhausted',
+        failed: 'Failed',
+        skipped: 'Skipped',
+        in_progress: 'In progress',
+        pending: 'Not attempted',
+      },
+      scoreLabel: 'Score',
+      recordingLabel: 'Recording',
+      sessionSavedTitle: 'Progress saved',
+      sessionSavedBody:
+        'Your Language Boost session is saved. You can resume where you left off.',
+      exitLabel: 'Leave',
+      cancelCompactLabel: 'Cancel',
+      summarySteps: {
+        submittedTitle: 'Pronunciation submitted',
+        submittedDetail: (resolved, total) =>
+          `${resolved} of ${total} items resolved.`,
+        evaluatingTitle: 'Evaluating assessment',
+        evaluatingDetail: 'Your pronunciation results are being finalized.',
+        resultTitle: 'Results ready',
+        resultDetail:
+          'Open Learning History to review your detailed feedback.',
+      },
+      completedAllBody:
+        'All items have been resolved and saved. Your assessment will appear once scoring is complete.',
+      completedEarlyBody: (resolved, total) =>
+        `${resolved} of ${total} items were resolved before this session ended.`,
     },
     history: {
       title: 'Learning History',
@@ -1622,6 +1709,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         unmuteMic: 'Suarakan',
         mutedBadge: 'Mikrofon dibisukan',
         bargeInCompact: 'Potong',
+        simulateTurnCompact: 'Giliran Anda',
         endCallAction: 'Akhiri panggilan',
         endCallCompact: 'Akhiri',
         connectAudioTitle: 'Siap menghubungkan audio',
@@ -1691,6 +1779,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         `Sesi diakhiri manual dengan ${answered} dari 5 respons tercatat. Status ini dipisahkan dari penyelesaian penuh 5 soal.`,
       cancelledBody:
         'Activity dibatalkan oleh mahasiswa. Tidak ada jawaban yang dinilai.',
+      summarySteps: {
+        submittedTitle: 'Jawaban terkirim',
+        submittedDetail: (answered) =>
+          `${answered} dari 5 respons tersimpan untuk percobaan ini.`,
+        evaluatingTitle: 'Evaluasi pasca-sesi',
+        evaluatingDetail: 'Penilaian berjalan setelah sesi berakhir.',
+        resultTitle: 'Skor di riwayat',
+        resultDetail: 'Lihat hasil akhir setelah evaluasi selesai.',
+      },
       introTitle: 'Catch the Point',
       introBody:
         'Jawab lima pertanyaan berdasarkan skenario referensi. Bacalah detail skenario sebelum memulai.',
@@ -1814,6 +1911,46 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Sesi Anda telah disimpan. Penilaian akan tampil setelah penilaian selesai.',
       cancelledBody:
         'Language Boost dibatalkan oleh mahasiswa. Tidak ada skor yang dicatat.',
+      structureTitle: 'Cara kerja sesi',
+      structureItems: [
+        'Dengarkan audio referensi jika tersedia, lalu baca teks bahasa Inggris dengan jelas.',
+        'Rekam pelafalan Anda, dengarkan pratinjau, lalu kirim untuk dinilai.',
+        'Ulangi item selama percobaan masih tersedia, lalu selesaikan setelah semua item tuntas.',
+      ],
+      rulesSheetTitle: 'Konteks & aturan',
+      rulesReplayLimit: (plays) =>
+        `Batas putar audio referensi per item: ${plays} kali`,
+      rulesNoReplayLimit:
+        'Audio referensi dapat diputar ulang tanpa batas tetap.',
+      itemStatusLabels: {
+        passed: 'Lulus',
+        exhausted: 'Percobaan habis',
+        failed: 'Gagal',
+        skipped: 'Dilewati',
+        in_progress: 'Berlangsung',
+        pending: 'Belum dicoba',
+      },
+      scoreLabel: 'Skor pengucapan',
+      recordingLabel: 'Merekam',
+      sessionSavedTitle: 'Progres tersimpan',
+      sessionSavedBody:
+        'Sesi Language Boost Anda tersimpan. Anda dapat melanjutkannya kembali nanti.',
+      exitLabel: 'Keluar',
+      cancelCompactLabel: 'Batal',
+      summarySteps: {
+        submittedTitle: 'Pelafalan terkirim',
+        submittedDetail: (resolved, total) =>
+          `${resolved} dari ${total} item telah tuntas.`,
+        evaluatingTitle: 'Menilai hasil',
+        evaluatingDetail: 'Hasil pelafalan Anda sedang difinalisasi.',
+        resultTitle: 'Hasil tersedia',
+        resultDetail:
+          'Buka Riwayat Pembelajaran untuk meninjau umpan balik lengkap.',
+      },
+      completedAllBody:
+        'Seluruh item telah diselesaikan dan disimpan. Penilaian akan tampil setelah proses selesai.',
+      completedEarlyBody: (resolved, total) =>
+        `${resolved} dari ${total} item selesai sebelum sesi ini diakhiri.`,
     },
     history: {
       title: 'Riwayat Pembelajaran',

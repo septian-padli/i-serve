@@ -211,7 +211,12 @@ export function PracticeFrame({
               'flex flex-col gap-3 rounded-[var(--radius-card)] border bg-card px-4 py-3 shadow-[var(--shadow-surface)] sm:flex-row sm:items-center sm:justify-between',
               activityType === 'conversation' && voiceState.status !== 'error'
                 ? 'border-[var(--activity-conversation-line)]'
-                : 'border-border/70',
+                : activityType === 'activity' && voiceState.status !== 'error'
+                  ? 'border-[var(--activity-ai-line)]'
+                  : activityType === 'vocab_focus' &&
+                      voiceState.status !== 'error'
+                    ? 'border-[var(--activity-vocab-line)]'
+                    : 'border-border/70',
             )}
           >
             <div className="flex min-w-0 items-start gap-3">
@@ -301,6 +306,7 @@ export function PracticeFrame({
         description={frameCopy.exitConfirmDescription}
         confirmLabel={frameCopy.exitConfirmAction}
         cancelLabel={frameCopy.stayAction}
+        confirmIcon={<LogOut aria-hidden="true" />}
         variant="destructive"
         locale={locale}
         onConfirm={() => {

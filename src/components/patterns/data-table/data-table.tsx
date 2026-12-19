@@ -422,6 +422,7 @@ export function DataTable<T>({
       hideColumnVisibility={columns.every(
         (column) => column.hideable === false,
       )}
+      hideColumnsOnMobile={mobileLayout === 'cards'}
     />
   ) : null;
 
@@ -526,7 +527,6 @@ export function DataTable<T>({
           type="button"
           variant="ghost"
           size="sm"
-          shape="soft"
           className="size-9 min-h-9 px-0"
           aria-expanded={isExpanded}
           aria-label={isExpanded ? tableCopy.collapseRow : tableCopy.expandRow}
@@ -816,6 +816,7 @@ export function DataTable<T>({
         <DataTablePaginationBar
           pagination={pagination}
           locale={locale as UiLocale}
+          centerCursorOnMobile={mobileLayout === 'cards'}
           pageIndex={currentPageIndex}
           pageSize={currentPageSize}
           totalItems={rowCount}

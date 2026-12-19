@@ -1166,6 +1166,20 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [ux-design.md](feature/conversation/live-ux-redesign/ux-design.md), [implementation-plan.md](feature/conversation/live-ux-redesign/implementation-plan.md), [sitemap.yaml](sitemap.yaml), [DESIGN.md](DESIGN.md) §§15–17, 24, [orb.tsx](../src/components/ui/orb.tsx), [conversation.tsx](../src/components/ui/conversation.tsx), [message.tsx](../src/components/ui/message.tsx), [conversation-transcript.tsx](../src/components/patterns/conversation-transcript.tsx), [realtime-client.ts](../src/features/conversation/realtime-client.ts), [mic-check.ts](../src/features/conversation/mic-check.ts), [replay-handoff.ts](../src/features/conversation/replay-handoff.ts).
 - **Supersedes / superseded by:** Refines `ADR-052` and `ADR-059` solely by permitting the official ElevenLabs UI Three.js `Orb` (`ShaderMaterial`) exclusively on the Student `/conversation/live` route via dynamic import; retains bundle isolation on all other Student routes and all reduced-motion, privacy, and non-scored boundaries.
 
+### ADR-096 — Consistent activity colour roles for Meet the Guest and Catch the Point (`INTERNAL`)
+
+- **Date / owner:** 2026-12-20; project-owner request on `ui-refinement` after Student learning colour review.
+- **Context:** Catch the Point (mint) and Meet the Guest (lavender) used their activity families inconsistently. Meet the Guest initiator choices used mint and peach tokens, live controls and transcript labels used neutral/status colours, and the end-call finish action used `success`. Catch the Point retained lavender tokens in its recording panel. Existing DESIGN wording reserved fuchsia for primary actions while focused practice already used activity tones.
+- **Decision:**
+  1. Keep one activity mapping: Meet the Guest uses `activity-conversation` lavender tokens throughout; Catch the Point uses `activity-ai` mint tokens throughout. Remove cross-activity tokens from both flows.
+  2. Keep activity tone for primary actions inside focused learning activities (Meet the Guest and Catch the Point), including start/connect, submit/finish, and post-session primary actions; primary actions outside learning activities remain fuchsia.
+  3. Separate status from activity identity: simulation status uses `StatusBadge` (`simulation`), while the activity label uses `ActivityBadge` (`conversation`). Destructive, warning, success, and error status semantics remain unchanged. Boolean True/False answer-card colours remain unchanged.
+  4. Use lavender ink for the guest speaker label and neutral foreground for the student speaker label in the live transcript.
+  5. Keep the Meet the Guest Orb palette unchanged by explicit owner decision.
+- **Rationale / alternatives:** Activity colours must identify the activity, not pass/fail or simulation status. Aligning Meet the Guest to Catch the Point preserves a predictable learning workflow while leaving status feedback semantic. The Orb palette was left untouched because its existing voice-stage identity was explicitly accepted.
+- **Consequences:** `docs/DESIGN.md` §§3.3, 3.5, Student Meet the Guest detail/live views, Catch the Point question panel, conversation transcript, and colour-related Student view tests are updated. No database schema, API contract, academic rule, Orb implementation, or routing change.
+- **References:** [DESIGN.md](DESIGN.md) §3.3, §3.5; [conversation-detail-view.tsx](../src/features/student/conversation-detail-view.tsx), [conversation-live-view.tsx](../src/features/student/conversation-live-view.tsx), [activity-question-panel.tsx](../src/features/student/activity-question-panel.tsx), [conversation-transcript.tsx](../src/components/patterns/conversation-transcript.tsx).
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

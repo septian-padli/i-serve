@@ -213,7 +213,7 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(home).toContain('Student Test');
       expect(home).toContain('Telephone Courtesy');
       expect(home).toContain('role="progressbar"');
-      expect(home).toContain('book-mic-illustration.webp');
+      expect(home).not.toContain('book-mic-illustration.webp');
       if (locale === 'en') {
         expect(home).toContain('Completed');
         expect(home).toContain('Review unit');
@@ -327,8 +327,10 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(conv).toContain(convCopy.detail.micCheckTitle);
       expect(conv).toContain(convCopy.detail.micCheckAction);
       expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
-      expect(conv).toContain('bg-[var(--activity-ai)]');
-      expect(conv).toContain('bg-[var(--activity-vocab-soft)]/75');
+      expect(conv).toContain('bg-[var(--activity-conversation)]');
+      expect(conv).toContain('bg-[var(--activity-conversation-soft)]/75');
+      expect(conv).not.toContain('bg-[var(--activity-ai)]');
+      expect(conv).not.toContain('bg-[var(--activity-vocab-soft)]/75');
       expect(conv).toContain(convCopy.initiatorStudentShort);
       expect(conv).not.toContain(convCopy.interruptionsLabel);
       expect(conv).not.toContain(convCopy.replay.modeLabel);
@@ -369,7 +371,9 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(convLiveDark).not.toContain(convCopy.live.captionsEphemeralNote);
       expect(convLiveDark).toContain(convCopy.live.endCallDialogDescription);
       expect(convLiveDark).toContain(convCopy.live.exitDialogDescription);
-      expect(convLiveDark).toContain('bg-success text-success-foreground');
+      expect(convLiveDark).toContain(
+        'bg-[color:var(--activity-conversation-ink)]',
+      );
       expect(convLiveDark).toContain('max-w-md');
       expect(convLiveDark).toContain('w-[min(23rem,90vw)]');
       expect(convLiveDark).toContain('min-w-0 flex-1 space-y-2');
@@ -377,6 +381,9 @@ describe('student routes SSR rendering and boundaries', () => {
         'bg-destructive text-destructive-foreground',
       );
       expect(convLiveDark).toContain('bg-info-subtle');
+      expect(convLiveDark).toContain(
+        'bg-[var(--activity-conversation-soft)]/40',
+      );
       expect(
         convLiveDark.indexOf(convCopy.live.captionsToggleLabel),
       ).toBeLessThan(
@@ -753,6 +760,9 @@ describe('student routes SSR rendering and boundaries', () => {
 
       expect(html).not.toContain('[SYNTHETIC] Handling Complaint');
       expect(html).toContain('>Handling Complaint<');
+      expect(html).toMatch(
+        /<a[^>]*href="\/app\/learning\/handling-complaint"[^>]*>Handling Complaint<\/a>/,
+      );
       expect(html).toContain('aria-valuenow="67"');
       expect(html).toContain('aria-valuenow="100"');
       expect(html).toContain('aria-valuenow="50"');
@@ -761,6 +771,9 @@ describe('student routes SSR rendering and boundaries', () => {
         'synthetic-default-conversation-rubric:v1:cefr-weighted-v1:0-100:synthetic',
       );
       expect(html).toContain('19.17');
+      expect(html).toContain('rounded-[var(--radius-panel)]');
+      expect(html).toContain('sm:grid-cols-2 lg:grid-cols-3');
+      expect(html).toContain('/assets/images/meet-the-guest.webp');
 
       if (locale === 'en') {
         expect(html).toContain('Synthetic');

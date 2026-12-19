@@ -557,8 +557,15 @@ export function UserManagement() {
             ? copy.users.confirmActivateBody
             : copy.users.confirmDeactivateBody
         }
+        confirmIcon={
+          pendingToggle?.nextStatus === 'active' ? (
+            <UserCheck aria-hidden="true" />
+          ) : (
+            <UserX aria-hidden="true" />
+          )
+        }
         variant={
-          pendingToggle?.nextStatus === 'inactive' ? 'destructive' : 'default'
+          pendingToggle?.nextStatus === 'inactive' ? 'destructive' : 'success'
         }
         locale={locale}
         onConfirm={() => void handleConfirmToggle()}

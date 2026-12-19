@@ -242,6 +242,7 @@ export function LecturerShell({
           title={copy.actions.signOutConfirmTitle}
           description={copy.actions.signOutConfirmDescription}
           confirmLabel={copy.actions.signOut}
+          confirmIcon={<LogOut aria-hidden="true" />}
           variant="destructive"
           loading={signOutLoading}
           locale={locale}

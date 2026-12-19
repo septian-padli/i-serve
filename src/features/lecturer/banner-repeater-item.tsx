@@ -286,7 +286,7 @@ export function BannerRepeaterItem({
             <IconButton
               label={expanded ? copy.item.collapseLabel : copy.item.expandLabel}
               title={expanded ? copy.item.collapseLabel : copy.item.expandLabel}
-              variant={expanded ? 'subtle' : 'outline'}
+              variant={expanded ? 'secondary-outline' : 'outline'}
               size="sm"
               className="size-10 lg:size-9"
               aria-expanded={expanded}
@@ -438,7 +438,7 @@ export function BannerRepeaterItem({
           <div className="space-y-4 rounded-[var(--radius-md)] border border-border bg-card p-3 sm:p-4">
             <Tabs
               ariaLabel={copy.item.contentTabsLabel}
-              tone="lavender"
+              tone="secondary"
               header={
                 <div className="space-y-0.5">
                   <Heading as="h4" role="card">

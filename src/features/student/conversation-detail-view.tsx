@@ -410,31 +410,11 @@ export function ConversationDetailView({
                   value: 'student' as const,
                   title: copy.conversation.initiatorStudentShort,
                   detail: copy.conversation.initiatorStudent,
-                  selectedClass:
-                    'border-[var(--activity-ai-line)] bg-[var(--activity-ai)] text-[var(--activity-ai-ink)] ring-2 ring-[var(--activity-ai-line)] shadow-[var(--shadow-surface)]',
-                  unselectedClass:
-                    'border-[var(--activity-ai-line)]/60 bg-[var(--activity-ai-soft)]/75 text-[var(--activity-ai-ink)] opacity-85 hover:opacity-100 hover:bg-[var(--activity-ai-soft)]',
-                  detailClass: 'text-[var(--activity-ai-ink)]/85',
-                  dotBorderSelectedClass:
-                    'border-[color:var(--activity-ai-ink)] bg-[color:var(--activity-ai-ink)]',
-                  dotBorderUnselectedClass:
-                    'border-[var(--activity-ai-line)] bg-transparent',
-                  dotInnerClass: 'bg-[color:var(--activity-ai-soft)]',
                 },
                 {
                   value: 'ai' as const,
                   title: copy.conversation.initiatorGuestShort,
                   detail: copy.conversation.initiatorGuest,
-                  selectedClass:
-                    'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab)] text-[var(--activity-vocab-ink)] ring-2 ring-[var(--activity-vocab-line)] shadow-[var(--shadow-surface)]',
-                  unselectedClass:
-                    'border-[var(--activity-vocab-line)]/60 bg-[var(--activity-vocab-soft)]/75 text-[var(--activity-vocab-ink)] opacity-85 hover:opacity-100 hover:bg-[var(--activity-vocab-soft)]',
-                  detailClass: 'text-[var(--activity-vocab-ink)]/85',
-                  dotBorderSelectedClass:
-                    'border-[color:var(--activity-vocab-ink)] bg-[color:var(--activity-vocab-ink)]',
-                  dotBorderUnselectedClass:
-                    'border-[var(--activity-vocab-line)] bg-transparent',
-                  dotInnerClass: 'bg-[color:var(--activity-vocab-soft)]',
                 },
               ].map((option) => {
                 const isSelected = initiator === option.value;
@@ -447,8 +427,8 @@ export function ConversationDetailView({
                     className={cn(
                       'flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-left transition-[background-color,border-color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                       isSelected
-                        ? option.selectedClass
-                        : option.unselectedClass,
+                        ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] text-[var(--activity-conversation-ink)] ring-2 ring-[var(--activity-conversation-line)] shadow-[var(--shadow-surface)]'
+                        : 'border-border bg-card text-foreground hover:bg-muted/40',
                     )}
                   >
                     <span className="min-w-0">
@@ -458,7 +438,9 @@ export function ConversationDetailView({
                       <span
                         className={cn(
                           'mt-1 block text-xs leading-relaxed',
-                          option.detailClass,
+                          isSelected
+                            ? 'text-[var(--activity-conversation-ink)]/85'
+                            : 'text-muted-foreground',
                         )}
                       >
                         {option.detail}
@@ -469,17 +451,12 @@ export function ConversationDetailView({
                       className={cn(
                         'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
                         isSelected
-                          ? option.dotBorderSelectedClass
-                          : option.dotBorderUnselectedClass,
+                          ? 'border-[color:var(--activity-conversation-ink)] bg-[color:var(--activity-conversation-ink)]'
+                          : 'border-muted-foreground/50 bg-transparent',
                       )}
                     >
                       {isSelected ? (
-                        <span
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            option.dotInnerClass,
-                          )}
-                        />
+                        <span className="size-1.5 rounded-full bg-[color:var(--activity-conversation-soft)]" />
                       ) : null}
                     </span>
                   </button>

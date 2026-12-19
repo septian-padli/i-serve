@@ -34,7 +34,7 @@ const LIGHT_PALETTE: DashboardChartPalette = {
   grid: 'rgba(33, 23, 48, 0.12)', // --line
   surface: '#fffdf8', // --paper-white
   primary: '#a800b7', // --brand-fuchsia
-  secondary: '#193cb8', // --brand-cobalt
+  secondary: '#155dfc', // --brand-blue (blue-600)
   activities: {
     conversation: '#634583', // --activity-lavender-dark (plum/lavender contrast on light paper)
     activity: '#35664f', // --activity-mint-dark (mint/sage contrast on light paper)
@@ -56,7 +56,7 @@ const DARK_PALETTE: DashboardChartPalette = {
   grid: 'rgba(248, 242, 232, 0.14)', // --night-line
   surface: '#221830', // --night-raised
   primary: '#f0abfc', // --night-fuchsia
-  secondary: '#a9bcff', // dark --secondary
+  secondary: '#51a2ff', // dark --secondary (blue-400)
   activities: {
     conversation: '#a986d4', // --activity-lavender-dark-line
     activity: '#78b89b', // --activity-mint-dark-line

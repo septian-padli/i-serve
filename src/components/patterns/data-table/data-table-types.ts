@@ -85,6 +85,7 @@ export interface DataTableToolbar {
   helperText?: React.ReactNode;
   actions?: React.ReactNode;
   variant?: 'default' | 'embedded';
+  mobileCollapsible?: boolean;
   className?: string;
 }
 

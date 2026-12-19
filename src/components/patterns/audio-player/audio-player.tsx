@@ -78,6 +78,8 @@ function getServerCustomElementsSupport(): boolean {
 export function AudioPlayer({
   src,
   type = 'standard',
+  visual = 'bar',
+  waveformColor,
   className,
   label,
   showLabel,
@@ -178,9 +180,19 @@ export function AudioPlayer({
     className,
   );
 
+  const [audioElementNode, setAudioElementNode] =
+    React.useState<HTMLAudioElement | null>(null);
+  const handleAudioRef = React.useCallback(
+    (node: HTMLAudioElement | null) => {
+      setAudioElement(node);
+      setAudioElementNode(node);
+    },
+    [setAudioElement],
+  );
+
   const audioElement = (
     <audio
-      ref={setAudioElement}
+      ref={handleAudioRef}
       slot={useCustomElements ? 'media' : undefined}
       src={normalizedSrc || undefined}
       preload={resolvedPreload}
@@ -240,6 +252,9 @@ export function AudioPlayer({
           {audioElement}
           <AudioPlayerControls
             variant={type}
+            visual={visual}
+            waveformColor={waveformColor}
+            audioElement={audioElementNode}
             locale={locale}
             status={status}
             duration={duration}
@@ -262,6 +277,9 @@ export function AudioPlayer({
           {audioElement}
           <AudioPlayerControls
             variant={type}
+            visual={visual}
+            waveformColor={waveformColor}
+            audioElement={audioElementNode}
             locale={locale}
             status={status}
             duration={duration}

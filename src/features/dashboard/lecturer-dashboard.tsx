@@ -1147,7 +1147,7 @@ export function LecturerDashboard({
             <Tabs
               ariaLabel={copy.lecturer.monitoringTitle}
               defaultValue="units"
-              tone="lavender"
+              tone="secondary"
               items={monitoringTabs}
             />
           </MonitoringSection>

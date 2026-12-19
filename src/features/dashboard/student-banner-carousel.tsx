@@ -289,7 +289,7 @@ export function StudentBannerCarousel({
                         </span>
                         {resolvedAction && slide.action ? (
                           <div className="hidden shrink-0 sm:block sm:pt-1">
-                            <Button asChild size="sm">
+                            <Button asChild variant="secondary" size="sm">
                               <BannerActionLink resolvedAction={resolvedAction}>
                                 <span>{slide.action.label}</span>
                                 <ArrowRight

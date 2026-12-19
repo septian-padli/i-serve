@@ -658,10 +658,10 @@ export function ScenarioDetail({
                       />
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="destructive-outline"
                         size="icon"
                         aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                        className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                        className="shrink-0"
                         onClick={() =>
                           setObjectives((prev) =>
                             prev.filter((item) => item.key !== objective.key),
@@ -908,12 +908,13 @@ export function ScenarioDetail({
                 <Button
                   type="button"
                   variant="destructive"
-                  size="default"
+                  size="sm"
                   className="flex-1 sm:flex-initial"
                   disabled={busy}
                   onClick={() => setStatusConfirm('delete')}
                 >
-                  {copy.common.deleteDraft}
+                  <Trash2 aria-hidden="true" />
+                  <span>{copy.common.deleteDraft}</span>
                 </Button>
               ) : null}
             </div>
@@ -991,6 +992,11 @@ export function ScenarioDetail({
                   ? 'Perubahan draf yang belum diterbitkan akan dihapus.'
                   : 'Unpublished draft changes will be discarded.'
                 : copy.unitDetail.unpublishConfirmDescription
+        }
+        confirmIcon={
+          statusConfirm === 'delete' || statusConfirm === 'discard' ? (
+            <Trash2 aria-hidden="true" />
+          ) : undefined
         }
         variant={
           statusConfirm === 'delete' || statusConfirm === 'discard'

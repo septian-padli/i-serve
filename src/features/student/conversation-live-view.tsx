@@ -44,6 +44,7 @@ import {
 } from '@/features/conversation/replay-handoff';
 import { SkipLink } from '@/components/layout/skip-link';
 import {
+  ActivityBadge,
   ConversationTranscript,
   ErrorState,
   LoadingState,
@@ -141,9 +142,8 @@ const ORB_PALETTE_BY_APPEARANCE: Record<'light' | 'dark', [string, string]> = {
   light: ['#a800b7', '#c4b5fd'],
   dark: ['#a800b7', '#a9bcff'],
 };
-
 const CONVERSATION_SOFT_BUTTON_CLASS =
-  'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)] hover:bg-[var(--activity-conversation)]';
+  'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)]/40 text-[var(--activity-conversation-ink)] hover:bg-[var(--activity-conversation-soft)]';
 
 function mapPhaseToOrbState(phase: ConversationPhase): ElevenLabsOrbState {
   switch (phase) {
@@ -1214,6 +1214,22 @@ export function ConversationLiveView({
                   {publicScenario.title}
                 </Heading>
 
+                {isSynthetic ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    className="hidden shrink-0 sm:inline-flex"
+                  >
+                    {copy.learning.syntheticBadgeLabel}
+                  </Badge>
+                ) : null}
+                <ActivityBadge
+                  activityType="conversation"
+                  size="sm"
+                  className="hidden shrink-0 sm:inline-flex"
+                >
+                  {copy.common.activityNames.conversation}
+                </ActivityBadge>
                 {isReplay ? (
                   <Badge
                     variant="outline"
@@ -1223,13 +1239,11 @@ export function ConversationLiveView({
                     {copy.conversation.replay.label}
                   </Badge>
                 ) : (
-                  <Badge
-                    variant="conversation"
-                    size="sm"
+                  <StatusBadge
+                    status="simulation"
+                    locale={locale}
                     className="hidden shrink-0 sm:inline-flex"
-                  >
-                    {copy.common.simulationBadge}
-                  </Badge>
+                  />
                 )}
               </div>
 
@@ -1289,7 +1303,10 @@ export function ConversationLiveView({
                     objectives.length,
                   )}
                   onClick={() => setObjectivesOpen(true)}
-                  className="w-11 shrink-0 gap-1.5 border-[color-mix(in_srgb,var(--info)_30%,transparent)] bg-info-subtle px-0 text-info-subtle-foreground hover:bg-[color-mix(in_srgb,var(--info)_24%,transparent)] sm:w-auto sm:px-3"
+                  className={cn(
+                    'w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
+                    CONVERSATION_SOFT_BUTTON_CLASS,
+                  )}
                 >
                   <ListChecks className="size-4" aria-hidden="true" />
                   <span className="hidden tabular-nums sm:inline">
@@ -1417,7 +1434,7 @@ export function ConversationLiveView({
                     <div className="mt-3 flex justify-end">
                       <Button
                         type="button"
-                        size="default"
+                        size="lg"
                         tone="conversation"
                         onClick={() => void handleStart()}
                       >
@@ -1462,16 +1479,17 @@ export function ConversationLiveView({
                 <div
                   role="group"
                   aria-label={voiceState.label}
-                  className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full border border-border/70 bg-card/90 px-3 py-2 shadow-[var(--shadow-raised)] backdrop-blur-md sm:gap-3"
+                  className="mx-auto grid w-full max-w-md grid-cols-2 items-center gap-2.5 rounded-[var(--radius-card)] border border-border/70 bg-card/90 p-2.5 shadow-[var(--shadow-raised)] backdrop-blur-md sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:justify-center sm:gap-3 sm:rounded-full sm:px-3 sm:py-2"
                 >
                   {micActive &&
                   (phase === 'listening' || phase === 'interrupted') ? (
                     <Button
                       type="button"
-                      size="lg"
+                      size="xs"
                       variant={micMuted ? 'secondary' : 'outline'}
                       aria-pressed={micMuted}
                       onClick={handleToggleMute}
+                      className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
                     >
                       {micMuted ? (
                         <MicOff className="size-4" aria-hidden="true" />
@@ -1489,10 +1507,10 @@ export function ConversationLiveView({
                   {phase === 'guest-speaking' ? (
                     <Button
                       type="button"
-                      variant="outline"
-                      size="lg"
+                      variant="secondary-outline"
+                      size="xs"
                       onClick={handleBargeIn}
-                      className={CONVERSATION_SOFT_BUTTON_CLASS}
+                      className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
                     >
                       <PauseCircle className="size-4" aria-hidden="true" />
                       <span className="sm:hidden">
@@ -1509,29 +1527,39 @@ export function ConversationLiveView({
                   (phase === 'guest-speaking' && !isReplay) ? (
                     <Button
                       type="button"
-                      size="lg"
+                      size="xs"
                       variant={
                         phase === 'guest-speaking' || micActive
                           ? 'outline'
-                          : 'default'
-                      }
-                      tone={
-                        phase === 'guest-speaking' || micActive
-                          ? 'none'
-                          : 'conversation'
+                          : 'secondary'
                       }
                       onClick={handleSimulatedSpeechTurn}
+                      className={cn(
+                        'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
+                        !(
+                          (micActive &&
+                            (phase === 'listening' ||
+                              phase === 'interrupted')) ||
+                          phase === 'guest-speaking'
+                        ) && 'col-span-2 sm:col-span-1',
+                      )}
                     >
                       <Radio className="size-4" aria-hidden="true" />
-                      <span>{copy.conversation.simulateStudentTurn}</span>
+                      <span className="sm:hidden">
+                        {copy.conversation.live.simulateTurnCompact}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {copy.conversation.simulateStudentTurn}
+                      </span>
                     </Button>
                   ) : null}
 
                   <Button
                     type="button"
-                    size="lg"
+                    size="xs"
                     variant="destructive"
                     onClick={() => setEndCallDialogOpen(true)}
+                    className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
                   >
                     <PhoneOff className="size-4" aria-hidden="true" />
                     <span className="sm:hidden">
@@ -1547,8 +1575,17 @@ export function ConversationLiveView({
           </>
         ) : (
           <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-4">
-            <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-[var(--radius-panel)] border border-border bg-card p-5 shadow-[var(--shadow-raised)] sm:p-6">
-              <div className="flex flex-col items-center text-center">
+            <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--shadow-raised)]">
+              <div
+                className={cn(
+                  'flex flex-col items-center border-b border-border/60 px-5 py-4 text-center sm:px-6 sm:py-5',
+                  phase === 'cancelled'
+                    ? 'bg-warning-subtle/35'
+                    : phase === 'error'
+                      ? 'bg-destructive-subtle/25'
+                      : 'bg-[var(--activity-conversation-soft)]/35',
+                )}
+              >
                 {phase === 'finishing' || phase === 'assessment-pending' ? (
                   <div
                     aria-hidden="true"
@@ -1636,128 +1673,140 @@ export function ConversationLiveView({
                 ) : null}
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-2 rounded-[var(--radius-card)] border border-border/70 bg-muted/40 p-3 text-center">
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    {copy.conversation.summary.durationLabel}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
-                    {formatDuration(elapsedSeconds)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    {copy.conversation.turnsLabel}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
-                    {turns}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    {copy.conversation.interruptionsLabel}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
-                    {interruptions}
-                  </p>
-                </div>
-              </div>
-
-              {objectives.length > 0 ? (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {copy.conversation.summary.objectivesLabel}
-                  </p>
-                  {objectiveProgress.length === 0 ? (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {copy.conversation.summary.noObjectivesRecorded}
+              <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+                <div className="mt-5 grid grid-cols-3 gap-2 rounded-[var(--radius-card)] border border-border/70 bg-muted/40 p-3 text-center">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      {copy.conversation.summary.durationLabel}
                     </p>
-                  ) : null}
-                  <ol className="space-y-1.5 text-xs sm:text-sm">
-                    {objectives.map((objective, index) => {
-                      const prog = objectiveProgress.find(
-                        (item) => item.key === objective.key,
-                      );
-                      const isMet = prog?.status === 'met';
-                      return (
-                        <li
-                          key={objective.key}
-                          className="flex items-start gap-2 text-foreground"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold tabular-nums',
-                              isMet
-                                ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]'
-                                : 'border-border bg-muted/70 text-muted-foreground',
-                            )}
-                          >
-                            {isMet ? <Check className="size-2.5" /> : index + 1}
-                          </span>
-                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-                            <span className="min-w-0 flex-1">
-                              {objective.text}
-                            </span>
-                            {prog ? (
-                              <Badge
-                                variant={isMet ? 'conversation' : 'outline'}
-                                size="sm"
-                                className="w-fit shrink-0"
-                              >
-                                {
-                                  copy.conversation.objectiveProgressLabels[
-                                    prog.status
-                                  ]
-                                }
-                              </Badge>
-                            ) : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                      {formatDuration(elapsedSeconds)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      {copy.conversation.turnsLabel}
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                      {turns}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      {copy.conversation.interruptionsLabel}
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                      {interruptions}
+                    </p>
+                  </div>
                 </div>
-              ) : null}
 
-              <div className="mt-6 flex flex-col gap-2.5 border-t border-border/60 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
-                {sessionSlug && !isReplay ? (
+                {objectives.length > 0 ? (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {copy.conversation.summary.objectivesLabel}
+                    </p>
+                    {objectiveProgress.length === 0 ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {copy.conversation.summary.noObjectivesRecorded}
+                      </p>
+                    ) : null}
+                    <ol className="space-y-1.5 text-xs sm:text-sm">
+                      {objectives.map((objective, index) => {
+                        const prog = objectiveProgress.find(
+                          (item) => item.key === objective.key,
+                        );
+                        const isMet = prog?.status === 'met';
+                        return (
+                          <li
+                            key={objective.key}
+                            className="flex items-start gap-2 text-foreground"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold tabular-nums',
+                                isMet
+                                  ? 'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]'
+                                  : 'border-border bg-muted/70 text-muted-foreground',
+                              )}
+                            >
+                              {isMet ? (
+                                <Check className="size-2.5" />
+                              ) : (
+                                index + 1
+                              )}
+                            </span>
+                            <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                              <span className="min-w-0 flex-1">
+                                {objective.text}
+                              </span>
+                              {prog ? (
+                                <Badge
+                                  variant={isMet ? 'conversation' : 'outline'}
+                                  size="sm"
+                                  className="w-fit shrink-0"
+                                >
+                                  {
+                                    copy.conversation.objectiveProgressLabels[
+                                      prog.status
+                                    ]
+                                  }
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                ) : null}
+
+                <div className="mt-6 flex flex-col gap-2.5 border-t border-border/60 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
+                  {sessionSlug && !isReplay ? (
+                    <Button
+                      asChild
+                      tone="conversation"
+                      size="lg"
+                      className="w-full sm:w-auto"
+                    >
+                      <Link
+                        href={localeHref(`/app/history/${sessionSlug}`, locale)}
+                      >
+                        <span>{copy.conversation.summary.viewHistoryCta}</span>
+                      </Link>
+                    </Button>
+                  ) : null}
+
+                  {phase === 'error' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void handleStart()}
+                    >
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                      <span>{uiCopy.actions.retry}</span>
+                    </Button>
+                  ) : null}
+
                   <Button
                     asChild
-                    size="lg"
-                    tone="conversation"
+                    variant="outline"
                     className="w-full sm:w-auto"
                   >
-                    <Link
-                      href={localeHref(`/app/history/${sessionSlug}`, locale)}
-                    >
-                      <span>{copy.conversation.summary.viewHistoryCta}</span>
+                    <Link href={conversationDetailHref}>
+                      <span>
+                        {copy.conversation.summary.practiceAgainAction}
+                      </span>
                     </Link>
                   </Button>
-                ) : null}
 
-                {phase === 'error' ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void handleStart()}
-                  >
-                    <RotateCcw className="size-4" aria-hidden="true" />
-                    <span>{uiCopy.actions.retry}</span>
+                  <Button asChild variant="ghost" className="w-full sm:w-auto">
+                    <Link href={unitHref}>
+                      <span>{copy.conversation.summary.backToUnitAction}</span>
+                    </Link>
                   </Button>
-                ) : null}
-
-                <Button asChild variant="outline" className="w-full sm:w-auto">
-                  <Link href={conversationDetailHref}>
-                    <span>{copy.conversation.summary.practiceAgainAction}</span>
-                  </Link>
-                </Button>
-
-                <Button asChild variant="ghost" className="w-full sm:w-auto">
-                  <Link href={unitHref}>
-                    <span>{copy.conversation.summary.backToUnitAction}</span>
-                  </Link>
-                </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -1915,9 +1964,10 @@ export function ConversationLiveView({
           <div className="flex flex-col gap-2.5">
             <Button
               type="button"
+              tone="conversation"
               size="lg"
               onClick={() => void handleFinish()}
-              className="w-full bg-success text-success-foreground shadow-[var(--shadow-surface)] hover:bg-success/90 active:bg-success/85"
+              className="w-full"
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
               <span>{copy.conversation.live.endCallFinishAction}</span>

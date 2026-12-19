@@ -1422,6 +1422,7 @@ export function ScenarioActivityTab({
             />
             <Button
               type="button"
+              variant="secondary"
               disabled={busy || hasDirty || settingsDirty}
               className="w-full sm:w-auto"
               title={

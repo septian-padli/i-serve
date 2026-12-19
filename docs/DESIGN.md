@@ -149,7 +149,7 @@ The semantic layer maps the palette primitives, so a component written with `bg-
 | Catch the Point | Mint          | `#DCF2E6` / `#14503F` | `#35664F` / `#EDF9F2` (soft `#284F3F`, line `#78B89B`, muted `#DCF2E6`) | Icon, title and activity label; optional soft tint |
 | Language Boost  | Amber / peach | `#FFE3C2` / `#5C340F` | `#805638` / `#FFF0DC` (soft `#63412B`, line `#D7A170`, muted `#FFE3C2`) | Icon, title and activity label; optional soft tint |
 
-Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Keep primary actions fuchsia. Never infer success from mint/green or warning from peach/amber. Activity surfaces may be atmospheric on the landing and restrained elsewhere, but the family meaning stays the same.
+Use a consistent icon, title and activity label alongside colour. These colours identify activity type, not pass/fail. Inside focused learning activities, primary actions use the active activity tone; primary actions outside learning activities remain fuchsia. Status labels use semantic status badges, never activity badges. Never infer success from mint/green or warning from peach/amber. Activity surfaces may be atmospheric on the landing and restrained elsewhere, but the family meaning stays the same.
 
 ### 3.4 Semantic status and theme mapping
 
@@ -157,7 +157,7 @@ Retain dedicated `destructive`, `success`, `warning` and `info` tokens with fore
 
 ### 3.5 Colour usage and accessibility
 
-- Every surface: warm paper and editorial ink carry the layout; fuchsia is the one high-priority action colour per logical area; cobalt is secondary emphasis. Inside the landing night environment the night tokens replace the canvas, text and accent roles while keeping the same meanings.
+- Every surface: warm paper and editorial ink carry the layout; fuchsia is the default high-priority action colour per logical area; inside focused learning activities, the active activity tone marks primary actions; cobalt is secondary emphasis. Inside the landing night environment the night tokens replace the canvas, text and accent roles while keeping the same meanings.
 - Use semantic variables rather than scattered HEX values. `src/app/globals.css` owns the raw palette, the semantic layer and Tailwind integration; `landing.css` owns editorial composition, the scoped night aliases and responsive editorial work. No orb stylesheet or shader module exists.
 - Do not fork tokens per surface. Expression differences come from composition, density and motion scope, not from alternative palettes.
 - Validate rendered text contrast (4.5:1 normal, 3:1 large), non-text contrast (3:1 where applicable) and focus visibility, including hover, disabled states, gradients and the light-to-night transition.

@@ -24,6 +24,7 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import type { AudioPlayerStatus, AudioPlayerType } from './audio-player.types';
+import { LiveWaveform } from '@/components/ui/waveform';
 import { formatAudioTime } from './use-audio-player';
 
 const MEDIA_CHROME_ID_TRANSLATIONS: Partial<TranslateDictionary> = {
@@ -84,6 +85,9 @@ const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5];
 
 export interface AudioPlayerControlsProps {
   variant: AudioPlayerType;
+  visual?: 'bar' | 'waveform';
+  waveformColor?: string;
+  audioElement?: HTMLAudioElement | null;
   locale: UiLocale;
   status: AudioPlayerStatus;
   duration: number | null;
@@ -151,6 +155,9 @@ function PlayPauseButtonContent({
 
 export function AudioPlayerControls({
   variant,
+  visual = 'bar',
+  waveformColor,
+  audioElement = null,
   locale,
   status,
   duration,
@@ -208,11 +215,14 @@ export function AudioPlayerControls({
     </div>
   );
 
-  const progressElement =
+  const baseProgressElement =
     allowSeeking && !disabled && useCustomElements ? (
       <MediaTimeRange
         aria-label={copy.seek}
-        className="iserve-audio-time-range"
+        className={cn(
+          'iserve-audio-time-range',
+          visual === 'waveform' && 'iserve-audio-time-range--overlay',
+        )}
       />
     ) : (
       <div
@@ -223,10 +233,34 @@ export function AudioPlayerControls({
         aria-valuemax={duration ?? 0}
         data-disabled={!allowSeeking || disabled ? 'true' : undefined}
         title={!allowSeeking ? copy.seekDisabled : undefined}
-        className="iserve-audio-readonly-track flex-1"
+        className={cn(
+          'iserve-audio-readonly-track',
+          visual === 'waveform'
+            ? 'iserve-audio-readonly-track--sr-only'
+            : 'flex-1',
+        )}
       >
         <div className="iserve-audio-readonly-fill" />
       </div>
+    );
+
+  const progressElement =
+    visual === 'waveform' ? (
+      <div className="relative flex min-w-0 w-full flex-1 items-center">
+        <LiveWaveform
+          mode="static"
+          active={status === 'playing'}
+          audioElement={audioElement}
+          height={isCompact ? 32 : isLarge ? 76 : 72}
+          barWidth={4}
+          barGap={3.5}
+          barColor={waveformColor ?? 'var(--activity-ai-ink)'}
+          className="min-w-0 w-full flex-1"
+        />
+        {baseProgressElement}
+      </div>
+    ) : (
+      baseProgressElement
     );
 
   if (!useCustomElements) {
@@ -257,6 +291,90 @@ export function AudioPlayerControls({
         </button>
         {progressElement}
         {timeBlock}
+      </div>
+    );
+  }
+
+  if (visual === 'waveform' && !isCompact) {
+    return (
+      <div
+        className="iserve-audio-waveform-shell"
+        style={
+          waveformColor
+            ? ({
+                '--media-range-bar-color': waveformColor,
+                '--media-range-thumb-background': waveformColor,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div className="flex w-full min-w-0 items-center">{progressElement}</div>
+
+        <MediaControlBar className="iserve-audio-control-bar--waveform">
+          <div className="flex items-center justify-start">{timeBlock}</div>
+
+          <div className="flex items-center justify-center">
+            <MediaPlayButton
+              aria-label={playAriaLabel}
+              title={playAriaLabel}
+              noTooltip
+              disabled={isPlaybackBlocked || undefined}
+              className="iserve-audio-play-btn size-11"
+              style={
+                waveformColor
+                  ? {
+                      backgroundColor: waveformColor,
+                      color: 'var(--background)',
+                    }
+                  : undefined
+              }
+            >
+              <PlayPauseButtonContent status={status} iconSizeClass="size-5" />
+            </MediaPlayButton>
+          </div>
+
+          <div className="flex items-center justify-end">
+            {allowVolumeControl ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <MediaMuteButton
+                  aria-label={copy.mute}
+                  title={copy.mute}
+                  noTooltip
+                  disabled={disabled || undefined}
+                  className="iserve-audio-icon-btn iserve-audio-mute-btn size-10"
+                >
+                  <span slot="high" className="inline-flex" aria-hidden="true">
+                    <Volume2 className="size-4" />
+                  </span>
+                  <span
+                    slot="medium"
+                    className="inline-flex"
+                    aria-hidden="true"
+                  >
+                    <Volume2 className="size-4" />
+                  </span>
+                  <span slot="low" className="inline-flex" aria-hidden="true">
+                    <Volume2 className="size-4" />
+                  </span>
+                  <span slot="off" className="inline-flex" aria-hidden="true">
+                    <VolumeX className="size-4" />
+                  </span>
+                </MediaMuteButton>
+                {volumeSupported ? (
+                  <MediaVolumeRange
+                    aria-label={copy.volume}
+                    aria-disabled={disabled || undefined}
+                    tabIndex={disabled ? -1 : undefined}
+                    className={cn(
+                      'iserve-audio-volume-range hidden sm:inline-flex',
+                      disabled && 'pointer-events-none opacity-45',
+                    )}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </MediaControlBar>
       </div>
     );
   }

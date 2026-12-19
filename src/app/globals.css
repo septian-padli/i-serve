@@ -52,8 +52,8 @@
   --brand-fuchsia: #a800b7;
   --brand-fuchsia-deep: #8a0194;
   --brand-fuchsia-wash: #fbe6f3;
-  --brand-cobalt: #193cb8;
-  --brand-cobalt-wash: #e5ecfb;
+  --brand-blue: var(--color-blue-600);
+  --brand-blue-wash: var(--color-blue-50);
   --activity-lavender: #e9dcfb;
   --activity-lavender-soft: #f4ecfe;
   --activity-lavender-ink: #3b2364;
@@ -183,7 +183,7 @@
     var(--brand-fuchsia) 24%,
     transparent
   );
-  --brand-cobalt-line: color-mix(in srgb, var(--brand-cobalt) 24%, transparent);
+  --brand-blue-line: color-mix(in srgb, var(--brand-blue) 24%, transparent);
 
   color-scheme: light;
 
@@ -200,10 +200,11 @@
   --primary-hover: var(--brand-fuchsia-deep);
   --primary-subtle: var(--brand-fuchsia-wash);
 
-  --secondary: var(--brand-cobalt);
+  --secondary: var(--brand-blue);
   --secondary-foreground: #ffffff;
-  --secondary-hover: #142f8f;
-  --secondary-subtle: var(--brand-cobalt-wash);
+  --secondary-hover: var(--color-blue-700);
+  --secondary-subtle: var(--brand-blue-wash);
+  --secondary-subtle-foreground: var(--color-blue-700);
 
   /* Neutral and accent surfaces */
   --muted: var(--paper-deep);
@@ -217,16 +218,17 @@
   --ring: var(--brand-fuchsia);
 
   /* Semantic status tokens (paired foregrounds verified >= 4.5:1) */
-  --destructive: var(--color-red-600);
+  --destructive: var(--color-rose-600);
   --destructive-foreground: #ffffff;
-  --destructive-hover: var(--color-red-700);
-  --destructive-subtle: var(--color-red-50);
-  --destructive-subtle-foreground: var(--color-red-700);
+  --destructive-hover: var(--color-rose-700);
+  --destructive-subtle: var(--color-rose-50);
+  --destructive-subtle-foreground: var(--color-rose-700);
 
-  --success: var(--color-green-700);
+  --success: var(--color-emerald-700);
   --success-foreground: #ffffff;
-  --success-subtle: var(--color-green-50);
-  --success-subtle-foreground: var(--color-green-700);
+  --success-hover: var(--color-emerald-800);
+  --success-subtle: var(--color-emerald-50);
+  --success-subtle-foreground: var(--color-emerald-700);
 
   --warning: var(--color-amber-800);
   --warning-foreground: #ffffff;
@@ -271,8 +273,8 @@
   --color-brand-fuchsia: var(--brand-fuchsia);
   --color-brand-fuchsia-deep: var(--brand-fuchsia-deep);
   --color-brand-fuchsia-wash: var(--brand-fuchsia-wash);
-  --color-brand-cobalt: var(--brand-cobalt);
-  --color-brand-cobalt-wash: var(--brand-cobalt-wash);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-blue-wash: var(--brand-blue-wash);
   --color-activity-lavender: var(--activity-lavender);
   --color-activity-lavender-soft: var(--activity-lavender-soft);
   --color-activity-lavender-ink: var(--activity-lavender-ink);
@@ -313,7 +315,7 @@
   --color-activity-vocab-muted: var(--activity-vocab-muted);
   --color-activity-vocab-line: var(--activity-vocab-line);
   --color-brand-fuchsia-line: var(--brand-fuchsia-line);
-  --color-brand-cobalt-line: var(--brand-cobalt-line);
+  --color-brand-blue-line: var(--brand-blue-line);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -331,6 +333,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary-hover: var(--secondary-hover);
   --color-secondary-subtle: var(--secondary-subtle);
+  --color-secondary-subtle-foreground: var(--secondary-subtle-foreground);
 
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -349,6 +352,7 @@
 
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-hover: var(--success-hover);
   --color-success-subtle: var(--success-subtle);
   --color-success-subtle-foreground: var(--success-subtle-foreground);
 
@@ -464,10 +468,11 @@ body:has([data-appearance='dark']) {
   --primary-hover: #f5c2ff;
   --primary-subtle: rgba(240, 171, 252, 0.14);
 
-  --secondary: #a9bcff;
-  --secondary-foreground: #101a3d;
-  --secondary-hover: #c2ceff;
-  --secondary-subtle: rgba(169, 188, 255, 0.14);
+  --secondary: var(--color-blue-400);
+  --secondary-foreground: var(--color-blue-950);
+  --secondary-hover: var(--color-blue-300);
+  --secondary-subtle: color-mix(in srgb, var(--color-blue-400) 16%, transparent);
+  --secondary-subtle-foreground: var(--color-blue-200);
 
   --muted: rgba(248, 242, 232, 0.08);
   --muted-foreground: var(--night-muted);
@@ -482,16 +487,17 @@ body:has([data-appearance='dark']) {
   /* Control boundaries resolve to a measurable 3:1+ edge on the night canvas. */
   --control-border: rgba(248, 242, 232, 0.42);
 
-  --destructive: #ff9d9d;
-  --destructive-foreground: #2b0b0b;
-  --destructive-hover: #ffbcbc;
-  --destructive-subtle: rgba(255, 120, 120, 0.16);
-  --destructive-subtle-foreground: #ffc4c4;
+  --destructive: var(--color-rose-400);
+  --destructive-foreground: var(--color-rose-950);
+  --destructive-hover: var(--color-rose-300);
+  --destructive-subtle: color-mix(in srgb, var(--color-rose-400) 16%, transparent);
+  --destructive-subtle-foreground: var(--color-rose-200);
 
-  --success: #8fe6c0;
-  --success-foreground: #062016;
-  --success-subtle: rgba(143, 230, 192, 0.16);
-  --success-subtle-foreground: #b9f2da;
+  --success: var(--color-emerald-400);
+  --success-foreground: var(--color-emerald-950);
+  --success-hover: var(--color-emerald-300);
+  --success-subtle: color-mix(in srgb, var(--color-emerald-400) 16%, transparent);
+  --success-subtle-foreground: var(--color-emerald-200);
 
   --warning: #f7c873;
   --warning-foreground: #2a1a03;
@@ -858,6 +864,44 @@ dialog[data-slot='sheet'][data-side='right'][open] {
 
 dialog[data-slot='sheet'][open]::backdrop {
   animation: sheet-backdrop-in 200ms ease-out;
+}
+
+/*
+ * Sonner on phones: the library stretches the stack edge to edge, but the
+ * mobile toaster is anchored top-right, so keep it right-aligned at its normal
+ * width and slide each toast in from the right instead of from the top.
+ */
+@media (max-width: 600px) {
+  ol[data-sonner-toaster][data-x-position='right'] {
+    left: auto;
+    right: var(--mobile-offset-right);
+    width: min(
+      var(--width),
+      calc(100vw - var(--mobile-offset-left) - var(--mobile-offset-right))
+    );
+  }
+
+  ol[data-sonner-toaster][data-x-position='right'] [data-sonner-toast] {
+    left: auto;
+    right: 0;
+    width: 100%;
+  }
+
+  ol[data-sonner-toaster][data-x-position='right']
+    [data-sonner-toast][data-mounted='true'] {
+    animation: toast-slide-in-right 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes toast-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + var(--mobile-offset-right)));
+  }
+  to {
+    opacity: 1;
+    transform: var(--y);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

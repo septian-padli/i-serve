@@ -3,7 +3,11 @@ import {
   getDashboardCommonCopy,
   type DashboardCommonCopy,
 } from './dashboard-copy';
-import type { BannerImageMetadata, StudentBannerSlide } from './types';
+import type {
+  ActivityType,
+  BannerImageMetadata,
+  StudentBannerSlide,
+} from './types';
 
 export interface StudentDashboardCopy {
   common: DashboardCommonCopy;
@@ -12,12 +16,19 @@ export interface StudentDashboardCopy {
     welcomePrefix: string;
     welcomeSubtitle: string;
     browseLearningAction: string;
+    practiceSummaryTitle: string;
+    practiceSummaryDescription: string;
     overallTitle: string;
     overallDescription: string;
     activityStatsTitle: string;
     activityStatsDescription: string;
     continueTitle: string;
     continueDescription: string;
+    nextFocusLabel: string;
+    otherUnitsTitle: string;
+    studioModesTitle: string;
+    studioModesDescription: string;
+    activityShortHints: Record<ActivityType, string>;
     freeSelectionNote: string;
     openUnitAction: string;
     continueUnitAction: string;
@@ -95,6 +106,9 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     welcomeSubtitle:
       'Beyond the Menu speaking practice workspace. Pick any available unit and track each activity separately.',
     browseLearningAction: 'Learning',
+    practiceSummaryTitle: 'Practice summary',
+    practiceSummaryDescription:
+      'Combined session counts alongside independent statistics for each activity.',
     overallTitle: 'Overall session summary',
     overallDescription:
       'Counts across your practice attempts. Non-scored outcomes stay separate from numeric zero.',
@@ -104,6 +118,16 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     continueTitle: 'Continue learning',
     continueDescription:
       'Choose any available unit to practice at your own pace, in any order.',
+    nextFocusLabel: 'Up next',
+    otherUnitsTitle: 'Other available units',
+    studioModesTitle: 'Three practice paths',
+    studioModesDescription:
+      'Each mode builds a distinct speaking skill and records its results separately.',
+    activityShortHints: {
+      conversation: 'Guided hospitality dialogue practice',
+      activity: 'Five focused speaking questions',
+      vocab_focus: 'Reference pronunciation & retry',
+    },
     freeSelectionNote:
       'Units and available activities can be opened in any order without prerequisites.',
     openUnitAction: 'Open unit',
@@ -207,6 +231,9 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     welcomeSubtitle:
       'Ruang latihan berbicara Beyond the Menu. Pilih unit secara bebas dan pantau hasil tiap aktivitas secara terpisah.',
     browseLearningAction: 'Pembelajaran',
+    practiceSummaryTitle: 'Ringkasan latihan',
+    practiceSummaryDescription:
+      'Ringkasan percobaan Anda berdampingan dengan statistik terpisah tiap aktivitas.',
     overallTitle: 'Ringkasan sesi keseluruhan',
     overallDescription:
       'Jumlah seluruh percobaan latihan Anda. Status tanpa skor tetap dipisahkan dari nilai nol.',
@@ -216,6 +243,16 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     continueTitle: 'Lanjutkan belajar',
     continueDescription:
       'Pilih unit yang tersedia untuk berlatih sesuai ritme Anda, dalam urutan apa pun.',
+    nextFocusLabel: 'Fokus berikutnya',
+    otherUnitsTitle: 'Unit lainnya',
+    studioModesTitle: 'Tiga jalur latihan',
+    studioModesDescription:
+      'Setiap mode melatih keterampilan berbicara yang berbeda dan mencatat hasilnya secara terpisah.',
+    activityShortHints: {
+      conversation: 'Simulasi percakapan perhotelan',
+      activity: 'Lima pertanyaan fokus berbicara',
+      vocab_focus: 'Latihan pelafalan teks acuan',
+    },
     freeSelectionNote:
       'Unit dan aktivitas yang tersedia dapat dibuka dalam urutan apa pun tanpa prasyarat.',
     openUnitAction: 'Buka unit',

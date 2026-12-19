@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Unlink } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -386,7 +387,8 @@ export function SignInMethodsCard({
                     (isPending && pending !== 'disconnect')
                   }
                 >
-                  {copy.disconnectAction}
+                  <Unlink aria-hidden="true" />
+                  <span>{copy.disconnectAction}</span>
                 </Button>
               </form>
             ) : null}

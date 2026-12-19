@@ -287,10 +287,8 @@ describe('B04 Catch the Point student UI', () => {
         <ActivityQuestionPanel {...baseProps} slot={fiveSlots()[0]!} />,
         locale,
       );
-      expect(booleanHtml).toContain(
-        copy.activity.questionCategoryLabels.true_false,
-      );
-      expect(booleanHtml).toContain(copy.activity.answerTypeLabels.boolean);
+      expect(booleanHtml).toContain(copy.activity.slotHeading(1));
+      expect(booleanHtml).toContain('role="progressbar"');
       expect(booleanHtml).toContain(copy.activity.trueLabel);
       expect(booleanHtml).toContain(copy.activity.falseLabel);
       expect(booleanHtml).toContain(copy.activity.booleanSubmitAction);
@@ -300,7 +298,7 @@ describe('B04 Catch the Point student UI', () => {
         <ActivityQuestionPanel {...baseProps} slot={fiveSlots()[1]!} />,
         locale,
       );
-      expect(audioHtml).toContain(copy.activity.answerTypeLabels.audio);
+      expect(audioHtml).toContain('role="progressbar"');
       expect(audioHtml).toContain(copy.activity.startRecordingAction);
       expect(audioHtml).toContain(copy.activity.playAudioAction);
       expect(audioHtml).toContain(copy.activity.playedCountLabel(0));
@@ -378,7 +376,7 @@ describe('B04 Catch the Point student UI', () => {
       />,
     );
     expect(html.split('aria-pressed="true"')).toHaveLength(2);
-    expect(html).toContain(copy.activity.booleanAcceptedBody);
+    expect(html).toContain('disabled=""');
   });
 
   test('question audio enforces replay seeking restriction while recorded preview allows seeking', () => {

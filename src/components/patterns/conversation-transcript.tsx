@@ -197,7 +197,13 @@ function LiveTranscriptTurn({
       className="space-y-0.5"
     >
       <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        <span className={isStudent ? 'text-secondary' : 'text-primary'}>
+        <span
+          className={
+            isStudent
+              ? 'text-foreground'
+              : 'text-[var(--activity-conversation-ink)]'
+          }
+        >
           {speakerLabel}
         </span>
         {item.timestamp ? (

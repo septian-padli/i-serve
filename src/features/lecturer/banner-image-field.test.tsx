@@ -35,6 +35,7 @@ describe('BannerImageField', () => {
     expect(html).toContain(copy.removeDialogTitle);
     expect(html).toContain(copy.removeDialogDescription);
     expect(html).toContain('col-span-full w-full justify-center');
-    expect(html).toContain('text-destructive-subtle-foreground');
+    expect(html).toContain('text-destructive');
+    expect(html).toContain('hover:bg-destructive-subtle');
   });
 });
