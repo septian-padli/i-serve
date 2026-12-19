@@ -1,10 +1,12 @@
 name: Quality
 
 on:
-  # Pull requests are the single entry point for branch feedback. Pushes are not
-  # triggered here: release branches are gated by deploy.yml's workflow_call, and
-  # a push trigger would duplicate the pull_request run for the same commit.
+  # Pull requests to dev and main are gated here (staging promotions are skipped
+  # since code already passed quality on dev). Pushes are not triggered here:
+  # production releases (main) are gated by deploy.yml's workflow_call, and a
+  # push trigger would duplicate the pull_request run for the same commit.
   pull_request:
+    branches: ['dev', 'main']
     # Prose-only changes cannot affect the gates. Only Markdown is skipped:
     # docs/api-spec.yaml and docs/contracts/** are executable contract sources,
     # so ignoring docs/** wholesale would silently skip contract verification.

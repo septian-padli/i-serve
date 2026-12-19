@@ -22,10 +22,14 @@ permissions:
 
 jobs:
   quality:
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
     uses: ./.github/workflows/quality.yml
 
   build-and-push:
     needs: [quality]
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
