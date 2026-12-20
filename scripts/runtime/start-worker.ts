@@ -1,3 +1,4 @@
+import { createGeminiVocabFeedbackGenerator } from '../../src/infrastructure/ai/evaluator/gemini-vocab-feedback';
 import { getAiAdapters } from '../../src/infrastructure/ai/runtime';
 import {
   closeAuthDatabase,
@@ -22,12 +23,21 @@ async function main() {
   });
 
   const adapters = getAiAdapters();
+  const evalCfg = adapters.configuration.evaluator;
+  const vocabFeedbackGenerator =
+    evalCfg.mode === 'real' && evalCfg.apiKey && evalCfg.model
+      ? createGeminiVocabFeedbackGenerator({
+          apiKey: evalCfg.apiKey,
+          model: evalCfg.model,
+        })
+      : undefined;
   const worker = createConversationWorker({
     db,
     boss,
     evidenceStore: getSharedEvidenceStore(),
     speechAdapter: adapters.speech,
     evaluatorAdapter: adapters.evaluator,
+    vocabFeedbackGenerator,
     orphanSweepIntervalMs: 60_000,
     audioOrphanSweepIntervalMs: environment.AUDIO_ORPHAN_RECONCILE_INTERVAL_MS,
     audioOrphanGraceMs: environment.AUDIO_ORPHAN_RECONCILE_GRACE_MS,
