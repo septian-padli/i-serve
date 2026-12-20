@@ -7,8 +7,7 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
 import type { DashboardState } from '@/features/dashboard/types';
 import { loadLecturerDashboardData } from './lecturer-dashboard-data';
-import { useQuery } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 
 const AVAILABLE_LECTURER_ROUTES = [
@@ -76,30 +75,43 @@ function PersistedLecturerOverview({
   const from = utcStartOfDate(fromDate);
   const to = utcExclusiveEndOfDate(toDate);
   const rangeInvalid = Boolean(from && to && from >= to);
-  const dashboardQuery = useQuery({
+  const dashboardQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerDashboard(profile.slug, fromDate, toDate),
-    queryFn: () => loadLecturerDashboardData({ from, to }),
+    fetch: ({ signal }) => loadLecturerDashboardData({ from, to }, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
     enabled: !rangeInvalid && profile.role === 'lecturer',
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
   });
-  const data = rangeInvalid ? null : (dashboardQuery.data ?? null);
+  const data =
+    rangeInvalid || dashboardQuery.status !== 'ready'
+      ? null
+      : dashboardQuery.data;
   const errorMessage = rangeInvalid
     ? locale === 'id'
       ? 'Tanggal awal harus sebelum tanggal akhir.'
       : 'The start date must be before the end date.'
-    : dashboardQuery.isError
+    : dashboardQuery.status === 'error'
       ? locale === 'id'
         ? 'Gagal memuat dasbor dosen dari data tersimpan.'
         : 'Unable to load the lecturer dashboard from persisted data.'
       : null;
+  const refreshErrorMessage =
+    !rangeInvalid &&
+    dashboardQuery.status === 'ready' &&
+    dashboardQuery.refreshError
+      ? locale === 'id'
+        ? 'Gagal memperbarui dasbor. Data terakhir tetap ditampilkan.'
+        : 'Unable to refresh the dashboard. Showing the last loaded data.'
+      : null;
   const viewState: DashboardState = rangeInvalid
     ? 'error'
-    : dashboardQuery.isError
+    : dashboardQuery.status === 'error'
       ? 'error'
-      : dashboardQuery.isPending
+      : dashboardQuery.status === 'loading'
         ? 'loading'
-        : dashboardQuery.data && dashboardQuery.data.summary.totalSessions === 0
+        : dashboardQuery.data.summary.totalSessions === 0
           ? 'empty'
           : 'ready';
   const resultsParams = new URLSearchParams();
@@ -108,39 +120,56 @@ function PersistedLecturerOverview({
   if (locale) resultsParams.set('locale', locale);
   const resultsHref = `/admin/results${resultsParams.size > 0 ? `?${resultsParams.toString()}` : ''}`;
   return (
-    <LecturerDashboard
-      profile={profile}
-      locale={locale}
-      previewControls={previewControls}
-      data={data}
-      state={viewState}
-      isLoading={viewState === 'loading'}
-      error={errorMessage}
-      onRetry={() => void dashboardQuery.refetch()}
-      availableRoutes={AVAILABLE_LECTURER_ROUTES}
-      periodFilter={{
-        fromDate,
-        toDate,
-        onFromDateChange: setFromDate,
-        onToDateChange: setToDate,
-        onClear: () => {
-          setFromDate('');
-          setToDate('');
-        },
-        onSelectPreset: (preset) => {
-          if (preset === 'all') {
+    <>
+      {refreshErrorMessage ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          <span>{refreshErrorMessage}</span>
+          <button
+            type="button"
+            className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 md:min-h-0"
+            onClick={() => dashboardQuery.refetch()}
+          >
+            {locale === 'id' ? 'Coba lagi' : 'Try again'}
+          </button>
+        </div>
+      ) : null}
+      <LecturerDashboard
+        profile={profile}
+        locale={locale}
+        previewControls={previewControls}
+        data={data}
+        state={viewState}
+        isLoading={viewState === 'loading'}
+        error={errorMessage}
+        onRetry={() => dashboardQuery.refetch()}
+        availableRoutes={AVAILABLE_LECTURER_ROUTES}
+        periodFilter={{
+          fromDate,
+          toDate,
+          onFromDateChange: setFromDate,
+          onToDateChange: setToDate,
+          onClear: () => {
             setFromDate('');
             setToDate('');
-            return;
-          }
-          setFromDate(utcDateOffsetString(preset === '7d' ? -6 : -29));
-          setToDate(utcDateOffsetString(0));
-        },
-      }}
-      resultsHref={resultsHref}
-      resolveResultHref={(sessionSlug) =>
-        localeHref(`/admin/results/${sessionSlug}`, locale)
-      }
-    />
+          },
+          onSelectPreset: (preset) => {
+            if (preset === 'all') {
+              setFromDate('');
+              setToDate('');
+              return;
+            }
+            setFromDate(utcDateOffsetString(preset === '7d' ? -6 : -29));
+            setToDate(utcDateOffsetString(0));
+          },
+        }}
+        resultsHref={resultsHref}
+        resolveResultHref={(sessionSlug) =>
+          localeHref(`/admin/results/${sessionSlug}`, locale)
+        }
+      />
+    </>
   );
 }

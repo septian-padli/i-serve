@@ -1,17 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {
   PathnameContext,
   SearchParamsContext,
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
+import type { LecturerResultDetail } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import { LecturerProtectedDashboard } from '@/features/application/lecturer-protected-dashboard';
 import {
   PROTOTYPE_FIXTURES,
   toLecturerResultDetail,
 } from '@/features/prototype';
-import { ResultDetail } from './result-detail';
+import { ResultDetail, useFreshLecturerResultDetail } from './result-detail';
 import { getLecturerCopy } from './copy';
 
 const SYNTHETIC_LECTURER_PROFILE: Profile = {
@@ -56,6 +58,32 @@ function renderWithLecturerShell(
     </AppRouterContext.Provider>,
   );
 }
+
+function CacheProbe({ detail }: { detail: LecturerResultDetail }) {
+  const state = useFreshLecturerResultDetail({
+    sessionSlug: detail.result.session.status.sessionSlug,
+    initialDetail: detail,
+  });
+  return <span>{state.loadState}</span>;
+}
+
+describe('lecturer ResultDetail cache safety', () => {
+  test('the full sensitive detail DTO never enters the QueryClient cache', () => {
+    const client = new QueryClient();
+    const detail = toLecturerResultDetail(PROTOTYPE_FIXTURES.results[0]!);
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <CacheProbe detail={detail} />
+      </QueryClientProvider>,
+    );
+
+    expect(html).toContain('ready');
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+    expect(JSON.stringify(client.getQueryCache().getAll())).not.toContain(
+      detail.studentSlug,
+    );
+  });
+});
 
 describe('lecturer ResultDetail SSR rendering', () => {
   test('renders student-aligned score ring, radar chart, WIB timestamps, outline CTA, and collapsed versions', () => {

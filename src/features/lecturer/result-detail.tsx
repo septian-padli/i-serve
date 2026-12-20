@@ -14,8 +14,6 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { useQuery } from '@tanstack/react-query';
-import { keys } from '@/lib/query/keys';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { ApiProblemError, m06Client } from '@/features/results/api-client';
 import { cn } from '@/lib/ui/cn';
@@ -78,6 +76,119 @@ function assessmentStatusKind(status: AssessmentStatus | null) {
   }
 }
 
+type ResultDetailLoadState = 'loading' | 'ready' | 'not_found' | 'error';
+
+interface FreshResultDetailState {
+  readonly detail: LecturerResultDetailDto | null;
+  readonly loadState: ResultDetailLoadState;
+  readonly refreshError: Error | null;
+  readonly retry: () => void;
+}
+
+/**
+ * Sensitive result detail is fetched fresh on every mount and kept in local
+ * state only. The full DTO (scores, feedback, evidence, provenance) must never
+ * enter the shared QueryClient cache; only this component's render tree sees it.
+ * A previously rendered detail stays visible if a later refresh fails, but a
+ * cold start never renders unvalidated cached data.
+ */
+export function useFreshLecturerResultDetail({
+  sessionSlug,
+  initialDetail = null,
+}: {
+  sessionSlug: string;
+  initialDetail?: LecturerResultDetailDto | null;
+}): FreshResultDetailState {
+  const [loaded, setLoaded] = React.useState<{
+    readonly sessionSlug: string;
+    readonly detail: LecturerResultDetailDto | null;
+    readonly loadState: ResultDetailLoadState;
+    readonly refreshError: Error | null;
+  }>(() => ({
+    sessionSlug,
+    detail: initialDetail,
+    loadState: initialDetail ? 'ready' : 'loading',
+    refreshError: null,
+  }));
+  const [attempt, setAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    m06Client
+      .getLecturerResult(sessionSlug, { signal: controller.signal })
+      .then((next) => {
+        if (cancelled) return;
+        setLoaded({
+          sessionSlug,
+          detail: next,
+          loadState: 'ready',
+          refreshError: null,
+        });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (
+          error instanceof ApiProblemError &&
+          (error.status === 404 || error.status === 400)
+        ) {
+          setLoaded({
+            sessionSlug,
+            detail: null,
+            loadState: 'not_found',
+            refreshError: null,
+          });
+          return;
+        }
+        setLoaded((prev) =>
+          prev.sessionSlug === sessionSlug
+            ? {
+                ...prev,
+                refreshError:
+                  error instanceof Error
+                    ? error
+                    : new Error('Unable to load result detail'),
+                loadState: prev.loadState === 'ready' ? 'ready' : 'error',
+              }
+            : prev,
+        );
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [sessionSlug, attempt]);
+
+  const retry = React.useCallback(() => {
+    setLoaded((prev) =>
+      prev.sessionSlug === sessionSlug && prev.loadState === 'error'
+        ? { ...prev, loadState: 'loading', refreshError: null }
+        : prev.sessionSlug === sessionSlug
+          ? { ...prev, refreshError: null }
+          : prev,
+    );
+    setAttempt((value) => value + 1);
+  }, [sessionSlug]);
+
+  // A route change to another session never renders the previous session's
+  // detail: until this session has its own response, only server-rendered
+  // initialDetail (if any) is trusted.
+  if (loaded.sessionSlug !== sessionSlug) {
+    return {
+      detail: initialDetail,
+      loadState: initialDetail ? 'ready' : 'loading',
+      refreshError: null,
+      retry,
+    };
+  }
+  return {
+    detail: loaded.detail,
+    loadState: loaded.loadState,
+    refreshError: loaded.refreshError,
+    retry,
+  };
+}
+
 export function ResultDetail({
   sessionSlug,
   initialDetail = null,
@@ -85,36 +196,11 @@ export function ResultDetail({
   sessionSlug: string;
   initialDetail?: LecturerResultDetailDto | null;
 }) {
-  const { profile, locale } = useProtectedSession();
+  const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
-  // Assessment results are authorization-sensitive: never serve a warm cache
-  // entry without a fresh server check (staleTime 0, refetch on change).
-  const detailQuery = useQuery({
-    queryKey: keys.lecturerResult(profile.slug, sessionSlug),
-    queryFn: ({ signal }) =>
-      m06Client.getLecturerResult(sessionSlug, { signal }),
-    initialData: initialDetail ?? undefined,
-    staleTime: 0,
-    gcTime: 60_000,
-    retry: false,
-  });
-  // Fail closed: cached data is not rendered until this mount has a fresh
-  // server response (or the server-rendered initialDetail was provided).
-  const validated =
-    detailQuery.isFetchedAfterMount || initialDetail !== null;
-  const detail = validated ? (detailQuery.data ?? null) : null;
-  const loadState: 'loading' | 'ready' | 'not_found' | 'error' =
-    detailQuery.isError
-      ? detailQuery.error instanceof ApiProblemError &&
-        (detailQuery.error.status === 404 || detailQuery.error.status === 400)
-        ? 'not_found'
-        : 'error'
-      : !validated
-        ? 'loading'
-        : detail
-          ? 'ready'
-          : 'loading';
+  const { detail, loadState, refreshError, retry } =
+    useFreshLecturerResultDetail({ sessionSlug, initialDetail });
 
   if (loadState === 'loading') {
     return (
@@ -134,7 +220,7 @@ export function ResultDetail({
         <ErrorState
           title={copy.common.errorPrefix}
           description={copy.resultDetail.notFoundDescription}
-          onRetry={() => void detailQuery.refetch()}
+          onRetry={retry}
         />
       </div>
     );
@@ -225,6 +311,22 @@ export function ResultDetail({
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
       />
+
+      {refreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          <span>
+            {locale === 'id'
+              ? 'Gagal memperbarui detail hasil. Data terakhir tetap ditampilkan.'
+              : 'Unable to refresh result detail. Showing the last loaded data.'}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            {locale === 'id' ? 'Coba lagi' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3 lg:items-start lg:gap-6">
         <div className="min-w-0 space-y-4 lg:col-span-2 lg:space-y-6">

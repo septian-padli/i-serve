@@ -8,8 +8,7 @@ import { Plus, Settings2 } from 'lucide-react';
 import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { useQuery } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
@@ -32,7 +31,7 @@ import { getLecturerCopy } from './copy';
 import { mapWithConcurrency } from './shared';
 const UNITS_DEFAULT_SORT = { sort: 'updatedAt', direction: 'desc' as const };
 const MAX_UNIT_REQUEST_CONCURRENCY = 4;
-const EMPTY_SCENARIO_COUNTS: Record<string, number> = {};
+const EMPTY_SCENARIO_COUNTS: Record<string, number | null> = {};
 const EMPTY_SESSION_COUNTS: Record<string, number | null> = {};
 
 function unitDisplayContent(unit: UnitManagementDto) {
@@ -97,9 +96,11 @@ export function UnitManagement() {
       search,
     ],
   );
-  const unitsQuery = useQuery({
+  const unitsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerUnits(profile.slug, unitsParams),
-    queryFn: async ({ signal }) => {
+    fetch: async ({ signal }) => {
       const res = await m02Client.listUnits(unitsParams, { signal });
       const counts = await mapWithConcurrency(
         res.items,
@@ -113,29 +114,33 @@ export function UnitManagement() {
             );
             return [u.slug, Number(sc.pagination.total)] as const;
           } catch {
-            return [u.slug, 0] as const;
+            // A failed count is unknown, never an authoritative zero.
+            return [u.slug, null] as const;
           }
         },
       );
       return {
         items: res.items,
         total: Number(res.pagination.total),
-        scenarioCounts: Object.fromEntries(counts) as Record<string, number>,
+        scenarioCounts: Object.fromEntries(counts) as Record<
+          string,
+          number | null
+        >,
       };
     },
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
+    access: {},
+    ttl: 'lecturerManagement',
   });
-  const units = React.useMemo(
-    () => unitsQuery.data?.items ?? [],
-    [unitsQuery.data],
-  );
-  const totalItems = unitsQuery.data?.total ?? 0;
-  const scenarioCounts = unitsQuery.data?.scenarioCounts ?? EMPTY_SCENARIO_COUNTS;
+  const unitsData = unitsQuery.status === 'ready' ? unitsQuery.data : null;
+  const units = React.useMemo(() => unitsData?.items ?? [], [unitsData]);
+  const totalItems = unitsData?.total ?? 0;
+  const scenarioCounts = unitsData?.scenarioCounts ?? EMPTY_SCENARIO_COUNTS;
   const unitSlugsKey = units.map((u) => u.slug).join(',');
-  const sessionCountsQuery = useQuery({
+  const sessionCountsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerUnitStatisticsBatch(profile.slug, unitSlugsKey),
-    queryFn: async ({ signal }) => {
+    fetch: async ({ signal }) => {
       const entries = await mapWithConcurrency(
         units,
         MAX_UNIT_REQUEST_CONCURRENCY,
@@ -156,16 +161,26 @@ export function UnitManagement() {
       );
       return Object.fromEntries(entries) as Record<string, number | null>;
     },
+    access: {},
+    ttl: 'lecturerManagement',
     enabled: units.length > 0,
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
   });
-  const sessionCounts = sessionCountsQuery.data ?? EMPTY_SESSION_COUNTS;
-  const effectiveViewState: 'loading' | 'ready' | 'error' = unitsQuery.isError
-    ? 'error'
-    : unitsQuery.isPending
-      ? 'loading'
-      : 'ready';
+  const sessionCounts =
+    sessionCountsQuery.status === 'ready'
+      ? sessionCountsQuery.data
+      : EMPTY_SESSION_COUNTS;
+  const effectiveViewState: 'loading' | 'ready' | 'error' =
+    unitsQuery.status === 'error'
+      ? 'error'
+      : unitsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const unitsRefreshError =
+    unitsQuery.status === 'ready' ? unitsQuery.refreshError : null;
+  const sessionCountsRefreshError =
+    sessionCountsQuery.status === 'ready'
+      ? sessionCountsQuery.refreshError
+      : null;
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -242,7 +257,17 @@ export function UnitManagement() {
         id: 'scenarios',
         header: copy.learning.columns.scenarios,
         align: 'right',
-        cell: (unit) => renderMetricCount(scenarioCounts[unit.slug] ?? 0),
+        cell: (unit) => {
+          const count = scenarioCounts[unit.slug];
+          if (count === undefined || count === null) {
+            return (
+              <span className="text-muted-foreground">
+                {copy.common.unavailableLabel}
+              </span>
+            );
+          }
+          return renderMetricCount(count);
+        },
       },
       {
         id: 'sessions',
@@ -304,7 +329,7 @@ export function UnitManagement() {
 
   const renderUnitCard = (unit: UnitManagementDto) => {
     const content = unitDisplayContent(unit);
-    const scenarioCount = scenarioCounts[unit.slug] ?? 0;
+    const scenarioCount = scenarioCounts[unit.slug];
     const sessionCount = sessionCounts[unit.slug];
     return (
       <article className={cn(cardVariants(), 'p-4')}>
@@ -342,10 +367,14 @@ export function UnitManagement() {
             <dd
               className={cn(
                 'text-sm font-semibold tabular-nums',
-                scenarioCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+                scenarioCount && scenarioCount > 0
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
               )}
             >
-              {scenarioCount}
+              {scenarioCount === undefined || scenarioCount === null
+                ? copy.common.unavailableLabel
+                : scenarioCount}
             </dd>
           </div>
           <div className="space-y-0.5">
@@ -416,6 +445,29 @@ export function UnitManagement() {
         }
       >
         <div className="space-y-4">
+          {unitsRefreshError || sessionCountsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui data. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh data. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (unitsRefreshError) unitsQuery.refetch();
+                  if (sessionCountsRefreshError) sessionCountsQuery.refetch();
+                }}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             columns={columns}
             rows={units}

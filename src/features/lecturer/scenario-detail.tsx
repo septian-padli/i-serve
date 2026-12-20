@@ -18,6 +18,8 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
@@ -64,7 +66,8 @@ export function ScenarioDetail({
   scenarioSlug: string;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
   const [statistics, setStatistics] = React.useState<StatisticsView | null>(
     null,
@@ -259,6 +262,23 @@ export function ScenarioDetail({
     }
   }, [fetchScenarioBundle, syncForm]);
 
+  const invalidateScenarioCaches = React.useCallback(
+    () =>
+      invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [{ resource: 'lecturer-scenario', unitSlug, scenarioSlug }],
+      ),
+    [queryClient, profile.slug, unitSlug, scenarioSlug],
+  );
+
+  // Tab editors call this only after an authoritative server read/write (or a
+  // stale-version refresh), so dependent scoped caches are refreshed there.
+  const refreshAfterMutation = React.useCallback(async () => {
+    await refreshAll();
+    await invalidateScenarioCaches();
+  }, [refreshAll, invalidateScenarioCaches]);
+
   React.useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -384,8 +404,20 @@ export function ScenarioDetail({
         materials: materials as Material,
       });
       await refreshAll();
+      await invalidateScenarioCaches();
       toast.success(copy.common.savedFeedback);
     } catch (err) {
+      if (err instanceof ApiProblemError && err.status === 412) {
+        // Stale precondition: refresh the authoritative scenario ETag without
+        // resetting the lecturer's dirty overview draft.
+        const fresh = await m02Client
+          .getScenario(unitSlug, scenarioSlug)
+          .catch(() => null);
+        if (fresh) {
+          setScenario(fresh.data);
+          setScenarioEtag(fresh.etag ?? '');
+        }
+      }
       toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
@@ -419,6 +451,7 @@ export function ScenarioDetail({
         { enabled: nextAvailable },
       );
       await refreshAll();
+      await invalidateScenarioCaches();
       toast.success(copy.common.statusUpdatedFeedback);
     } catch (err) {
       toast.error(
@@ -440,6 +473,7 @@ export function ScenarioDetail({
     try {
       if (action === 'delete') {
         await m02Client.deleteScenario(unitSlug, scenarioSlug, scenarioEtag);
+        await invalidateScenarioCaches();
         router.push(localeHref(`/admin/learning/${unitSlug}`, locale));
         return;
       }
@@ -450,18 +484,21 @@ export function ScenarioDetail({
           scenarioEtag,
         );
         await refreshAll();
+        await invalidateScenarioCaches();
         toast.success(copy.common.deletedFeedback);
         return;
       }
       if (action === 'published') {
         await m02Client.publishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
+        await invalidateScenarioCaches();
         toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
       if (action === 'unpublish') {
         await m02Client.unpublishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
+        await invalidateScenarioCaches();
         toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
@@ -752,7 +789,7 @@ export function ScenarioDetail({
           configManagement={configsByType.conversation.config}
           configEtag={configsByType.conversation.etag}
           locale={locale}
-          onRefresh={refreshAll}
+          onRefresh={refreshAfterMutation}
           onSuccess={(msg) => toast.success(msg)}
           onError={(msg) => toast.error(msg)}
         />
@@ -791,7 +828,7 @@ export function ScenarioDetail({
               ) ?? null,
           }}
           locale={locale}
-          onRefresh={refreshAll}
+          onRefresh={refreshAfterMutation}
           onSuccess={(msg) => toast.success(msg)}
           onError={(msg) => toast.error(msg)}
           onDirtyChange={setActivityDirty}
@@ -818,7 +855,7 @@ export function ScenarioDetail({
           configEtag={configsByType.vocab_focus.etag}
           initialReferences={vocabReferences}
           locale={locale}
-          onRefresh={refreshAll}
+          onRefresh={refreshAfterMutation}
           onSuccess={(msg) => toast.success(msg)}
           onError={(msg) => toast.error(msg)}
         />

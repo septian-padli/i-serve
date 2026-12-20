@@ -7,6 +7,9 @@ import type { Invitation } from '@/contracts/dto';
 import { invitationCreateSchema } from '@/contracts/dto';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import {
   ApiProblemError,
   invitationClient,
@@ -67,7 +70,8 @@ function InvitationStatusBadge({
 }
 
 export function InvitationManagement() {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
   const emailFieldId = React.useId();
 
@@ -79,13 +83,47 @@ export function InvitationManagement() {
   const page = urlState.page;
   const pageSize = urlState.pageSize;
   const setPage = urlState.setPage;
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [loadError, setLoadError] = React.useState<string | null>(null);
-  const [invitations, setInvitations] = React.useState<Invitation[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as 'createdAt' | 'expiresAt',
+      direction: urlState.sorting.direction ?? 'desc',
+    }),
+    [page, pageSize, urlState.sorting.sort, urlState.sorting.direction],
+  );
+  const invitationsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerInvitations(profile.slug, listParams),
+    fetch: ({ signal }) => invitationClient.list(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const invitationPage =
+    invitationsQuery.status === 'ready' ? invitationsQuery.data : null;
+  const invitations = invitationPage?.items ?? [];
+  const totalItems = Number(invitationPage?.pagination.total) || 0;
+  const effectiveViewState: 'loading' | 'ready' | 'error' =
+    invitationsQuery.status === 'error'
+      ? 'error'
+      : invitationsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const loadError =
+    invitationsQuery.status === 'error' &&
+    invitationsQuery.error instanceof ApiProblemError
+      ? invitationsQuery.error.message
+      : null;
+  // Invitation records are authorized admin metadata; the prefix invalidation
+  // refreshes every page after an authoritative create/revoke.
+  const refreshInvitations = React.useCallback(
+    () =>
+      queryClient.invalidateQueries({
+        queryKey: keys.byResource(profile.slug, 'lecturer', 'invitations'),
+      }),
+    [queryClient, profile.slug],
+  );
 
   const [email, setEmail] = React.useState('');
   const [emailError, setEmailError] = React.useState<string | null>(null);
@@ -95,49 +133,6 @@ export function InvitationManagement() {
     null,
   );
   const [revokePending, setRevokePending] = React.useState(false);
-
-  const queryKey = `${page}:${pageSize}:${urlState.sorting.sort}:${urlState.sorting.direction}:${reloadNonce}`;
-  const effectiveViewState: 'loading' | 'ready' | 'error' =
-    loadedKey !== queryKey ? 'loading' : viewState;
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const result = await invitationClient.list({
-          page,
-          pageSize,
-          sort: (urlState.sorting.sort ?? 'createdAt') as
-            'createdAt' | 'expiresAt',
-          direction: urlState.sorting.direction ?? 'desc',
-        });
-        if (cancelled) return;
-        setInvitations(result.items);
-        setTotalItems(Number(result.pagination.total) || 0);
-        setLoadError(null);
-        setViewState('ready');
-        setLoadedKey(queryKey);
-      } catch (error) {
-        if (cancelled) return;
-        setLoadError(error instanceof ApiProblemError ? error.message : null);
-        setViewState('error');
-        setLoadedKey(queryKey);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    reloadNonce,
-    queryKey,
-  ]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -163,7 +158,7 @@ export function InvitationManagement() {
       setEmail('');
       toast.success(copy.invitations.createSuccess);
       setPage(1);
-      setReloadNonce((value) => value + 1);
+      await refreshInvitations();
     } catch (error) {
       toast.error(
         isDeliveryFailure(error)
@@ -187,7 +182,7 @@ export function InvitationManagement() {
       await invitationClient.revoke(target.invitationId);
       setPendingRevoke(null);
       toast.success(copy.invitations.revokeSuccess);
-      setReloadNonce((value) => value + 1);
+      await refreshInvitations();
     } catch (error) {
       setPendingRevoke(null);
       toast.error(
@@ -377,6 +372,9 @@ export function InvitationManagement() {
           getRowKey={(invitation) => invitation.invitationId}
           caption={copy.invitations.listCaption}
           state={effectiveViewState}
+          refreshing={
+            invitationsQuery.status === 'ready' && invitationsQuery.isRefreshing
+          }
           mobileLayout="cards"
           mobileRender={renderInvitationCard}
           locale={locale}
@@ -400,7 +398,7 @@ export function InvitationManagement() {
             <ErrorState
               title={copy.invitations.errorTitle}
               description={loadError ?? copy.invitations.errorDescription}
-              onRetry={() => setReloadNonce((value) => value + 1)}
+              onRetry={() => invitationsQuery.refetch()}
             />
           }
           emptyState={

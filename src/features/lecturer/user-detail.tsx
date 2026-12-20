@@ -20,8 +20,9 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import { keys } from '@/lib/query/keys';
 import {
   ActivityTypeBadge,
@@ -72,9 +73,11 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     etag: string | null;
     stats: StatisticsView | null;
   };
-  const userQuery = useQuery({
+  const userQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerUser(profile.slug, userSlug),
-    queryFn: async ({ signal }): Promise<UserDetailPayload> => {
+    fetch: async ({ signal }): Promise<UserDetailPayload> => {
       const res = await identityClient.getUser(userSlug, { signal });
       const statsRes =
         res.data.role === 'student'
@@ -84,25 +87,28 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           : null;
       return { profile: res.data, etag: res.etag, stats: statsRes };
     },
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
+    access: {},
+    ttl: 'lecturerManagement',
   });
-  const user = userQuery.data?.profile ?? null;
-  const stats = userQuery.data?.stats ?? null;
+  const userData = userQuery.status === 'ready' ? userQuery.data : null;
+  const user = userData?.profile ?? null;
+  const stats = userData?.stats ?? null;
   const effectiveViewState: 'loading' | 'ready' | 'not_found' | 'error' =
-    userQuery.isError
+    userQuery.status === 'error'
       ? userQuery.error instanceof ApiProblemError &&
         (userQuery.error.status === 404 || userQuery.error.status === 400)
         ? 'not_found'
         : 'error'
-      : userQuery.isPending
+      : userQuery.status === 'loading'
         ? 'loading'
         : 'ready';
+  const userRefreshError =
+    userQuery.status === 'ready' ? userQuery.refreshError : null;
   React.useEffect(() => {
-    if (userQuery.data) {
-      etagRef.current = userQuery.data.etag;
+    if (userData) {
+      etagRef.current = userData.etag;
     }
-  }, [userQuery.data]);
+  }, [userData]);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
@@ -134,25 +140,30 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     ],
   );
   const isStudent = user?.role === 'student';
-  const historyQuery = useQuery({
-    queryKey: keys.lecturerResults(profile.slug, historyParams),
-    queryFn: ({ signal }) =>
-      m06Client.listResults(historyParams, { signal }),
+  const historyQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUserResults(profile.slug, userSlug, historyParams),
+    fetch: ({ signal }) => m06Client.listResults(historyParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
     enabled: isStudent,
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
   });
-  const sessions = isStudent ? (historyQuery.data?.items ?? []) : [];
-  const totalItems = isStudent
-    ? Number(historyQuery.data?.pagination.total ?? 0) || 0
-    : 0;
+  const historyData =
+    isStudent && historyQuery.status === 'ready' ? historyQuery.data : null;
+  const sessions = historyData?.items ?? [];
+  const totalItems = Number(historyData?.pagination.total ?? 0) || 0;
   const historyState: 'loading' | 'ready' | 'error' = !isStudent
     ? 'ready'
-    : historyQuery.isError
+    : historyQuery.status === 'error'
       ? 'error'
-      : historyQuery.isPending
+      : historyQuery.status === 'loading'
         ? 'loading'
         : 'ready';
+  const historyRefreshError =
+    isStudent && historyQuery.status === 'ready'
+      ? historyQuery.refreshError
+      : null;
 
   const historyTotalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -430,27 +441,29 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         etag,
       );
       etagRef.current = updated.etag;
-      queryClient.setQueryData<UserDetailPayload>(
-        keys.lecturerUser(profile.slug, userSlug),
-        { profile: updated.data, etag: updated.etag, stats },
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-user', userSlug },
+          { resource: 'lecturer-users', userSlug },
+        ],
       );
-      await queryClient.invalidateQueries({
-        queryKey: keys.byResource(profile.slug, 'lecturer', 'users'),
-      });
       setConfirmOpen(false);
       toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
       setConfirmOpen(false);
       if (error instanceof ApiProblemError && error.status === 412) {
+        // Stale precondition: refresh the authoritative detail (and its ETag)
+        // through the scoped query instead of writing a stale copy to cache.
+        await queryClient.invalidateQueries({
+          queryKey: keys.lecturerUser(profile.slug, userSlug),
+        });
         const refreshed = await identityClient
           .getUser(user.slug)
           .catch(() => null);
         if (refreshed) {
           etagRef.current = refreshed.etag;
-          queryClient.setQueryData<UserDetailPayload>(
-            keys.lecturerUser(profile.slug, userSlug),
-            { profile: refreshed.data, etag: refreshed.etag, stats },
-          );
         }
       }
       toast.error(
@@ -507,6 +520,27 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           )
         }
       />
+
+      {userRefreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          <span>
+            {locale === 'id'
+              ? 'Gagal memperbarui detail pengguna. Data terakhir tetap ditampilkan.'
+              : 'Unable to refresh user detail. Showing the last loaded data.'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => userQuery.refetch()}
+          >
+            {locale === 'id' ? 'Coba lagi' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
 
       <SectionCard
         title={copy.userDetail.profileTitle}
@@ -633,6 +667,26 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               ) : undefined
             }
           >
+            {historyRefreshError ? (
+              <div
+                role="status"
+                className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+              >
+                <span>
+                  {locale === 'id'
+                    ? 'Gagal memperbarui riwayat. Data terakhir tetap ditampilkan.'
+                    : 'Unable to refresh history. Showing the last loaded data.'}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => historyQuery.refetch()}
+                >
+                  {locale === 'id' ? 'Coba lagi' : 'Try again'}
+                </Button>
+              </div>
+            ) : null}
             <DataTable
               columns={historyColumns}
               rows={sessions}

@@ -7,6 +7,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Objective, UnitManagement } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
@@ -43,7 +45,8 @@ export function getFirstInvalidField(input: {
 
 export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const [parentUnit, setParentUnit] = React.useState<UnitManagement | null>(
@@ -221,6 +224,17 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
           },
           materials: null,
         },
+      );
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          {
+            resource: 'lecturer-scenario',
+            unitSlug: parentUnit.slug,
+            scenarioSlug: created.slug,
+          },
+        ],
       );
       router.push(
         localeHref(

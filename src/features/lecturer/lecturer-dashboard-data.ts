@@ -429,7 +429,8 @@ export async function loadLecturerDashboardData(
     from?: string;
     to?: string;
   } = {},
+  init?: { signal?: AbortSignal },
 ): Promise<LecturerDashboardData> {
-  const dto = await m06Client.getLecturerDashboard(query);
+  const dto = await m06Client.getLecturerDashboard(query, init);
   return mapLecturerDashboardDto(dto);
 }

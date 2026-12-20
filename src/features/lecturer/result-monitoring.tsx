@@ -13,8 +13,7 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { useQuery } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import { identityClient } from '@/features/identity/api-client';
 import {
@@ -44,6 +43,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import { resolveScenarioOptions } from './lookup-options';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS_DEFAULT_SORT = {
   sort: 'createdAt',
@@ -62,6 +62,75 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   const date = new Date(Date.UTC(year, month - 1, day + 1));
   if (Number.isNaN(date.getTime())) return undefined;
   return date.toISOString();
+}
+
+async function loadAllUnits(signal: AbortSignal): Promise<UnitManagement[]> {
+  const all: UnitManagement[] = [];
+  let unitPage = 1;
+  for (;;) {
+    const res = await m02Client.listUnits(
+      { page: unitPage, pageSize: 100, sort: 'title', direction: 'asc' },
+      { signal },
+    );
+    all.push(...res.items);
+    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
+      break;
+    }
+    unitPage += 1;
+  }
+  return all;
+}
+
+async function loadAllStudents(signal: AbortSignal): Promise<Profile[]> {
+  const all: Profile[] = [];
+  let userPage = 1;
+  for (;;) {
+    const res = await identityClient.listUsers(
+      {
+        page: userPage,
+        pageSize: 100,
+        role: 'student',
+        sort: 'name',
+        direction: 'asc',
+      },
+      { signal },
+    );
+    all.push(...res.items);
+    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
+      break;
+    }
+    userPage += 1;
+  }
+  return all;
+}
+
+async function loadAllScenarios(
+  unitSlug: string,
+  signal: AbortSignal,
+): Promise<Array<{ value: string; label: string }>> {
+  const all: Array<{ value: string; label: string }> = [];
+  let scenarioPage = 1;
+  for (;;) {
+    const res = await m02Client.listScenarios(
+      unitSlug,
+      {
+        page: scenarioPage,
+        pageSize: 100,
+        sort: 'title',
+        direction: 'asc',
+      },
+      { signal },
+    );
+    for (const item of res.items) {
+      const title = item.published?.content.title ?? item.draft?.content.title;
+      all.push({ value: item.slug, label: title ?? item.slug });
+    }
+    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
+      break;
+    }
+    scenarioPage += 1;
+  }
+  return all;
 }
 
 export function ResultMonitoring({
@@ -103,103 +172,46 @@ export function ResultMonitoring({
   const page = urlState.page;
   const pageSize = urlState.pageSize;
   const setPage = urlState.setPage;
-  const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
-  const [scenarioOptions, setScenarioOptions] = React.useState<
-    Array<{ value: string; label: string }>
-  >([]);
-
-  const [units, setUnits] = React.useState<UnitManagement[]>([]);
   const [isExporting, setIsExporting] = React.useState(false);
   const csvNoteId = React.useId();
 
-  React.useEffect(() => {
-    let cancelled = false;
-    async function loadUnitsOnce() {
-      try {
-        const all: UnitManagement[] = [];
-        let unitPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listUnits({
-            page: unitPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          unitPage += 1;
-        }
-        if (!cancelled) setUnits(all);
-      } catch {
-        // Unit dropdown stays empty if unit listing fails; table still loads.
-      }
-    }
-    async function loadStudentsOnce() {
-      try {
-        const all: Profile[] = [];
-        let userPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await identityClient.listUsers({
-            page: userPage,
-            pageSize: 100,
-            role: 'student',
-            sort: 'name',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          userPage += 1;
-        }
-        if (!cancelled) setStudentOptions(all);
-      } catch {
-        // The Student filter remains usable with All when options fail.
-      }
-    }
-    void loadUnitsOnce();
-    void loadStudentsOnce();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (unitFilter === 'all') return;
-    let cancelled = false;
-    async function loadScenarios() {
-      try {
-        const all: Array<{ value: string; label: string }> = [];
-        let scenarioPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listScenarios(unitFilter, {
-            page: scenarioPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          for (const item of res.items) {
-            const title =
-              item.published?.content.title ?? item.draft?.content.title;
-            all.push({ value: item.slug, label: title ?? item.slug });
-          }
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          scenarioPage += 1;
-        }
-        if (!cancelled) setScenarioOptions(all);
-      } catch {
-        if (!cancelled) setScenarioOptions([]);
-      }
-    }
-    void loadScenarios();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitFilter]);
+  const unitsLookup = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerLookupUnits(profile.slug),
+    fetch: ({ signal }) => loadAllUnits(signal),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const studentsLookup = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerLookupStudents(profile.slug),
+    fetch: ({ signal }) => loadAllStudents(signal),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  // Scenario options belong to exactly one unit: the key includes the unit and
+  // the query is disabled without one, so a previous unit's options can never
+  // leak into the next selection.
+  const scenariosLookup = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerLookupScenarios(profile.slug, unitFilter),
+    fetch: ({ signal }) => loadAllScenarios(unitFilter, signal),
+    access: {},
+    ttl: 'lecturerManagement',
+    enabled: unitFilter !== 'all',
+  });
+  const units = unitsLookup.status === 'ready' ? unitsLookup.data : [];
+  const studentOptions =
+    studentsLookup.status === 'ready' ? studentsLookup.data : [];
+  const scenarioOptions = resolveScenarioOptions(
+    unitFilter,
+    scenariosLookup.status === 'ready'
+      ? { unitSlug: unitFilter, options: scenariosLookup.data }
+      : null,
+  );
 
   const resultQuery = React.useMemo(
     () => ({
@@ -244,26 +256,35 @@ export function ResultMonitoring({
       resultQuery,
     ],
   );
-  const resultsQuery = useQuery({
+  const resultsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerResults(profile.slug, listParams),
-    queryFn: ({ signal }) =>
-      m06Client.listResults(listParams, { signal }),
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
+    fetch: ({ signal }) => m06Client.listResults(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
   });
-  const statsQuery = useQuery({
+  const statsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
     queryKey: keys.lecturerPilotStatistics(profile.slug),
-    queryFn: ({ signal }) => m06Client.getPilotStatistics({ signal }),
-    meta: { ttl: 'lecturerManagement' as const },
-    staleTime: CACHE_TTL_MS.lecturerManagement,
+    fetch: ({ signal }) => m06Client.getPilotStatistics({ signal }),
+    access: {},
+    ttl: 'lecturerManagement',
   });
-  const resultPage = resultsQuery.data ?? null;
-  const pilotStats = statsQuery.data ?? null;
-  const loadState: 'loading' | 'ready' | 'error' = resultsQuery.isError
-    ? 'error'
-    : resultsQuery.isPending
-      ? 'loading'
-      : 'ready';
+  const resultPage = resultsQuery.status === 'ready' ? resultsQuery.data : null;
+  const pilotStats = statsQuery.status === 'ready' ? statsQuery.data : null;
+  const loadState: 'loading' | 'ready' | 'error' =
+    resultsQuery.status === 'error'
+      ? 'error'
+      : resultsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const resultsRefreshError =
+    resultsQuery.status === 'ready' ? resultsQuery.refreshError : null;
+  const statsRefreshError =
+    statsQuery.status === 'ready' ? statsQuery.refreshError : null;
+  const statsLoadFailed = statsQuery.status === 'error';
 
   const rows = resultPage?.items ?? [];
 
@@ -552,11 +573,33 @@ export function ResultMonitoring({
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
       >
-        <MetricGrid
-          items={summaryStats}
-          columns={4}
-          ariaLabel={copy.results.statsTitle}
-        />
+        <div className="space-y-3">
+          <MetricGrid
+            items={summaryStats}
+            columns={4}
+            ariaLabel={copy.results.statsTitle}
+          />
+          {statsLoadFailed || statsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Statistik pilot tidak tersedia saat ini.'
+                  : 'Pilot statistics are currently unavailable.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => statsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>
@@ -567,6 +610,26 @@ export function ResultMonitoring({
           >
             {copy.results.csvExportDescription}
           </p>
+          {resultsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui daftar hasil. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh results. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => resultsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             columns={columns}
             rows={rows}
@@ -627,7 +690,6 @@ export function ResultMonitoring({
                   ],
                   onChange: (value) => {
                     urlState.setFilters({ unit: value, scenario: 'all' });
-                    setScenarioOptions([]);
                   },
                 },
                 {
