@@ -49,6 +49,12 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import {
+  lookupHasMore,
+  lookupSearchKey,
+  mergeLookupOptions,
+  type LookupOption,
+} from './lookup-pagination';
 import type { QueryKey } from '@tanstack/react-query';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS_DEFAULT_SORT = {
@@ -70,10 +76,8 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   return date.toISOString();
 }
 
-
 const LOOKUP_PAGE_SIZE = 20;
 const LOOKUP_DEBOUNCE_MS = 300;
-type LookupOption = { value: string; label: string };
 function LookupSearchFilter({
   profileSlug,
   queryKeyFor,
@@ -83,22 +87,47 @@ function LookupSearchFilter({
   label,
   allLabel,
   placeholder,
+  loadMoreLabel,
+  loadingMoreLabel,
+  retryLabel,
   onChange,
 }: {
   profileSlug: string;
-  queryKeyFor: (search: string) => QueryKey;
-  loadOptions: (search: string, signal: AbortSignal) => Promise<LookupOption[]>;
+  queryKeyFor: (search: string | undefined, page: number) => QueryKey;
+  loadOptions: (
+    search: string | undefined,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<{ items: LookupOption[]; hasMore: boolean }>;
   defaultValue?: string;
   value: string;
   label: string;
   allLabel: string;
   placeholder: string;
+  loadMoreLabel: string;
+  loadingMoreLabel: string;
+  retryLabel: string;
   onChange: (value: string) => void;
 }) {
   const inputId = React.useId();
   const [queryInput, setQueryInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [lookupState, setLookupState] = React.useState<{
+    searchKey: string | undefined;
+    page: number;
+    items: LookupOption[];
+    hasMore: boolean;
+  }>({
+    searchKey: undefined,
+    page: 1,
+    items: [],
+    hasMore: false,
+  });
   const [selectedLabel, setSelectedLabel] = React.useState('');
+  const searchKey = React.useMemo(
+    () => lookupSearchKey(debouncedSearch),
+    [debouncedSearch],
+  );
   React.useEffect(() => {
     const timer = setTimeout(
       () => setDebouncedSearch(queryInput.trim()),
@@ -106,15 +135,38 @@ function LookupSearchFilter({
     );
     return () => clearTimeout(timer);
   }, [queryInput]);
+  const activeLookup =
+    lookupState.searchKey === searchKey
+      ? lookupState
+      : { searchKey, page: 1, items: [], hasMore: false };
   const optionsQuery = useAuthorizedQuery({
     profileSlug,
     role: 'lecturer',
-    queryKey: queryKeyFor(debouncedSearch || 'first-page'),
-    fetch: ({ signal }) => loadOptions(debouncedSearch, signal),
+    queryKey: queryKeyFor(searchKey, activeLookup.page),
+    fetch: ({ signal }) => loadOptions(searchKey, activeLookup.page, signal),
     access: {},
     ttl: 'lecturerManagement',
   });
-  const items = optionsQuery.status === 'ready' ? optionsQuery.data : [];
+  React.useEffect(() => {
+    if (optionsQuery.status !== 'ready') return;
+    const result = optionsQuery.data;
+    setLookupState((current) => {
+      const base =
+        current.searchKey === searchKey
+          ? current
+          : { searchKey, page: 1, items: [], hasMore: false };
+      return {
+        ...base,
+        items: mergeLookupOptions(
+          base.page === 1 ? [] : base.items,
+          result.items,
+        ),
+        hasMore: result.hasMore,
+      };
+    });
+  }, [optionsQuery.status, optionsQuery.data, searchKey, activeLookup.page]);
+  const items = activeLookup.items;
+  const hasMore = activeLookup.hasMore;
   const selectedItem = items.find((item) => item.value === value);
   const options = [
     { value: defaultValue, label: allLabel },
@@ -123,6 +175,9 @@ function LookupSearchFilter({
       : []),
     ...items,
   ];
+  const isLoadingMore =
+    optionsQuery.status === 'loading' && activeLookup.page > 1;
+  const loadError = optionsQuery.status === 'error' ? optionsQuery.error : null;
   return (
     <div className="min-w-0 space-y-3">
       <div className="min-w-0">
@@ -145,9 +200,7 @@ function LookupSearchFilter({
         value={value}
         onValueChange={(next) => {
           const chosen = options.find((option) => option.value === next);
-          setSelectedLabel(
-            next === defaultValue ? '' : chosen?.label ?? '',
-          );
+          setSelectedLabel(next === defaultValue ? '' : (chosen?.label ?? ''));
           onChange(next);
         }}
       >
@@ -170,10 +223,42 @@ function LookupSearchFilter({
           </SelectGroup>
         </SelectContent>
       </Select>
+      {hasMore ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          disabled={optionsQuery.status === 'loading'}
+          onClick={() => {
+            if (optionsQuery.status === 'loading') return;
+            setLookupState((current) => {
+              const base =
+                current.searchKey === searchKey
+                  ? current
+                  : { searchKey, page: 1, items: [], hasMore: false };
+              return { ...base, page: base.page + 1 };
+            });
+          }}
+        >
+          {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
+        </Button>
+      ) : null}
+      {loadError ? (
+        <div className="space-y-1" role="alert">
+          <p className="text-xs text-destructive">{loadError.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void optionsQuery.refetch()}
+          >
+            {retryLabel}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
-
 
 export function ResultMonitoring({
   initialFromDate = '',
@@ -216,7 +301,6 @@ export function ResultMonitoring({
   const setPage = urlState.setPage;
   const [isExporting, setIsExporting] = React.useState(false);
   const csvNoteId = React.useId();
-
 
   const resultQuery = React.useMemo(
     () => ({
@@ -713,16 +797,13 @@ export function ResultMonitoring({
                 <>
                   <LookupSearchFilter
                     profileSlug={profile.slug}
-                    queryKeyFor={(searchKey) =>
-                      keys.lecturerLookupUnits(
-                        profile.slug,
-                        searchKey || 'first-page',
-                      )
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupUnits(profile.slug, search, page)
                     }
-                    loadOptions={async (search, signal) => {
+                    loadOptions={async (search, page, signal) => {
                       const res = await m02Client.listUnits(
                         {
-                          page: 1,
+                          page,
                           pageSize: LOOKUP_PAGE_SIZE,
                           sort: 'title',
                           direction: 'asc',
@@ -730,21 +811,25 @@ export function ResultMonitoring({
                         },
                         { signal },
                       );
-                      return res.items.map((item) => ({
-                        value: item.slug,
-                        label:
-                          item.published?.content.title ??
-                          item.draft?.content.title ??
-                          item.slug,
-                      }));
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label:
+                            item.published?.content.title ??
+                            item.draft?.content.title ??
+                            item.slug,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
                     }}
                     value={unitFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
                     label={copy.results.unitFilterLabel}
                     allLabel={copy.results.allOption}
                     placeholder={
-                      locale === 'id'
-                        ? 'Cari judul unit'
-                        : 'Search unit title'
+                      locale === 'id' ? 'Cari judul unit' : 'Search unit title'
                     }
                     onChange={(value) =>
                       urlState.setFilters({ unit: value, scenario: 'all' })
@@ -752,16 +837,13 @@ export function ResultMonitoring({
                   />
                   <LookupSearchFilter
                     profileSlug={profile.slug}
-                    queryKeyFor={(searchKey) =>
-                      keys.lecturerLookupStudents(
-                        profile.slug,
-                        searchKey || 'first-page',
-                      )
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupStudents(profile.slug, search, page)
                     }
-                    loadOptions={async (search, signal) => {
+                    loadOptions={async (search, page, signal) => {
                       const res = await identityClient.listUsers(
                         {
-                          page: 1,
+                          page,
                           pageSize: LOOKUP_PAGE_SIZE,
                           role: 'student',
                           sort: 'name',
@@ -770,12 +852,18 @@ export function ResultMonitoring({
                         },
                         { signal },
                       );
-                      return res.items.map((item) => ({
-                        value: item.slug,
-                        label: item.name,
-                      }));
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label: item.name,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
                     }}
                     value={studentFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
                     label={copy.results.studentFilterLabel}
                     allLabel={copy.results.allOption}
                     placeholder={
@@ -783,26 +871,25 @@ export function ResultMonitoring({
                         ? 'Cari nama mahasiswa'
                         : 'Search student name'
                     }
-                    onChange={(value) =>
-                      urlState.setFilter('student', value)
-                    }
+                    onChange={(value) => urlState.setFilter('student', value)}
                   />
                   {unitFilter === 'all' ? null : (
                     <LookupSearchFilter
                       key={unitFilter}
                       profileSlug={profile.slug}
-                      queryKeyFor={(searchKey) =>
+                      queryKeyFor={(search, page) =>
                         keys.lecturerLookupScenarios(
                           profile.slug,
                           unitFilter,
-                          searchKey || 'first-page',
+                          search,
+                          page,
                         )
                       }
-                      loadOptions={async (search, signal) => {
+                      loadOptions={async (search, page, signal) => {
                         const res = await m02Client.listScenarios(
                           unitFilter,
                           {
-                            page: 1,
+                            page,
                             pageSize: LOOKUP_PAGE_SIZE,
                             sort: 'title',
                             direction: 'asc',
@@ -810,15 +897,21 @@ export function ResultMonitoring({
                           },
                           { signal },
                         );
-                        return res.items.map((item) => ({
-                          value: item.slug,
-                          label:
-                            item.published?.content.title ??
-                            item.draft?.content.title ??
-                            item.slug,
-                        }));
+                        return {
+                          items: res.items.map((item) => ({
+                            value: item.slug,
+                            label:
+                              item.published?.content.title ??
+                              item.draft?.content.title ??
+                              item.slug,
+                          })),
+                          hasMore: lookupHasMore(res.pagination),
+                        };
                       }}
                       value={scenarioFilter}
+                      loadMoreLabel={copy.results.loadMoreLabel}
+                      loadingMoreLabel={copy.results.loadingMoreLabel}
+                      retryLabel={copy.results.lookupRetryLabel}
                       label={copy.results.scenarioFilterLabel}
                       allLabel={copy.results.allOption}
                       placeholder={

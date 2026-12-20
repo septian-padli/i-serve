@@ -41,6 +41,12 @@ describe('scoped key factory closure', () => {
     expect(keys.lecturerLookupScenarios('lecturer-a', 'unit-1')).not.toEqual(
       keys.lecturerLookupScenarios('lecturer-a', 'unit-2'),
     );
+    expect(keys.lecturerLookupUnits('lecturer-a', undefined, 1)).not.toEqual(
+      keys.lecturerLookupUnits('lecturer-a', 'first-page', 1),
+    );
+    expect(keys.lecturerLookupUnits('lecturer-a', undefined, 1)).not.toEqual(
+      keys.lecturerLookupUnits('lecturer-a', undefined, 2),
+    );
     expect(keys.studentResultSummary('student-a', 'ses-1')).toEqual(
       keys.byResource('student-a', 'student', 'result-summary', 'ses-1'),
     );
@@ -323,7 +329,9 @@ describe('scope lifecycle and failure policy', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(calls).toBe(1);
-    expect(client.getQueryCache().find({ queryKey, exact: true })).toBeDefined();
+    expect(
+      client.getQueryCache().find({ queryKey, exact: true }),
+    ).toBeDefined();
     observer.destroy();
     client.clear();
   });
