@@ -544,6 +544,7 @@ interface Chunk {
   readonly subscribers: Set<Subscriber>;
   state: 'queued' | 'inflight' | 'done' | 'error' | 'aborted';
   result?: AccessSnapshot;
+  error?: unknown;
 }
 
 interface Batch {
@@ -568,15 +569,40 @@ export interface AccessFetchInit {
   readonly context?: AccessValidationContext;
 }
 
+function chunksCoverRequest(
+  chunks: readonly Chunk[],
+  request: NormalizedAccessRequest,
+): boolean {
+  const unitIds = new Set(chunks.flatMap((chunk) => chunk.request.units));
+  if (request.units.some((slug) => !unitIds.has(slug))) return false;
+  const scenarioIds = new Set(
+    chunks.flatMap((chunk) => chunk.request.scenarios.map(scenarioRequestKey)),
+  );
+  if (
+    request.scenarios.some(
+      (ref) => !scenarioIds.has(scenarioRequestKey(ref)),
+    )
+  ) {
+    return false;
+  }
+  const bannerIds = new Set(chunks.flatMap((chunk) => chunk.request.banners));
+  if (request.banners.some((id) => !bannerIds.has(id))) return false;
+  const resultIds = new Set(chunks.flatMap((chunk) => chunk.request.results));
+  return request.results.every((slug) => resultIds.has(slug));
+}
+
 /**
- * Coalesces fresh validations for one context key. A batch is removed from
- * the pending map the moment it is flushed and is never looked up again.
+ * Coalesces fresh validations for one context key. Pending work shares a
+ * microtask batch; an already-dispatched batch may be joined only by a later
+ * subscriber in the exact same fresh context/epoch while the batch is still
+ * active. Completed batches are removed and never reused.
  */
 export class AccessBatchCoordinator {
   private readonly limits: AccessBatchLimits;
   private readonly transport: AccessTransport;
   private readonly pending = new Map<string, PendingBatch>();
   private readonly active = new Set<Batch>();
+  private readonly activeByScope = new Map<string, Set<Batch>>();
 
   constructor(options?: {
     limits?: Partial<AccessBatchLimits>;
@@ -618,17 +644,19 @@ export class AccessBatchCoordinator {
         chunkResults: new Map(),
         onAbort: null,
       };
-      let batch = this.pending.get(scopeKey);
-      if (!batch) {
-        batch = { context, entries: [], scheduled: false };
-        this.pending.set(scopeKey, batch);
-      }
-      batch.entries.push(subscriber);
       if (signal) {
         const onAbort = () => this.abortSubscriber(subscriber);
         subscriber.onAbort = onAbort;
         signal.addEventListener('abort', onAbort, { once: true });
       }
+      if (this.joinActiveBatch(scopeKey, subscriber)) return;
+      let batch = this.pending.get(scopeKey);
+      if (!batch) {
+        batch = { context, entries: [], scheduled: false };
+        this.pending.set(scopeKey, batch);
+      }
+      subscriber.pendingKey = scopeKey;
+      batch.entries.push(subscriber);
       if (batch.entries.length >= MAX_PENDING_ACCESS_ENTRIES) {
         this.flush(scopeKey);
       } else if (!batch.scheduled) {
@@ -636,6 +664,61 @@ export class AccessBatchCoordinator {
         queueMicrotask(() => this.flush(scopeKey));
       }
     });
+  }
+
+  /** Joins an in-flight batch in the same fresh context when it already
+   * contains every typed identifier the new subscriber needs. */
+  private joinActiveBatch(
+    scopeKey: string,
+    subscriber: Subscriber,
+  ): boolean {
+    const candidates = this.activeByScope.get(scopeKey);
+    if (!candidates) return false;
+    for (const batch of candidates) {
+      const needed = new Set<number>();
+      if (isEmptyNormalizedAccessRequest(subscriber.normalized)) {
+        for (const chunk of batch.chunks) needed.add(chunk.index);
+      } else {
+        if (!chunksCoverRequest(batch.chunks, subscriber.normalized)) {
+          continue;
+        }
+        for (const chunk of batch.chunks) {
+          if (chunkContains(chunk.request, subscriber.normalized)) {
+            needed.add(chunk.index);
+          }
+        }
+      }
+      if (needed.size === 0) continue;
+      subscriber.pendingKey = null;
+      subscriber.batch = batch;
+      subscriber.neededChunks = needed;
+      batch.subscribers.add(subscriber);
+      let failure: unknown = null;
+      for (const index of needed) {
+        const chunk = batch.chunks[index];
+        if (chunk.state === 'error') {
+          failure = chunk.error ?? new Error('Access validation chunk failed');
+          break;
+        }
+        if (chunk.state === 'done' && chunk.result) {
+          subscriber.chunkResults.set(index, chunk.result);
+        } else if (chunk.state === 'queued' || chunk.state === 'inflight') {
+          chunk.subscribers.add(subscriber);
+        } else {
+          failure = abortError();
+          break;
+        }
+      }
+      if (failure !== null) {
+        this.settle(subscriber);
+        subscriber.reject(failure);
+        return true;
+      }
+      this.completeSubscriberIfReady(subscriber);
+      this.pump(batch);
+      return true;
+    }
+    return false;
   }
 
   private flush(scopeKey: string): void {
@@ -667,6 +750,9 @@ export class AccessBatchCoordinator {
       inFlight: 0,
     };
     this.active.add(batch);
+    const activeForScope = this.activeByScope.get(scopeKey) ?? new Set<Batch>();
+    activeForScope.add(batch);
+    this.activeByScope.set(scopeKey, activeForScope);
     for (const subscriber of entries) {
       subscriber.pendingKey = null;
       subscriber.batch = batch;
@@ -738,6 +824,11 @@ export class AccessBatchCoordinator {
   private recordChunk(subscriber: Subscriber, chunk: Chunk): void {
     if (subscriber.settled || !chunk.result) return;
     subscriber.chunkResults.set(chunk.index, chunk.result);
+    this.completeSubscriberIfReady(subscriber);
+  }
+
+  private completeSubscriberIfReady(subscriber: Subscriber): void {
+    if (subscriber.settled) return;
     for (const index of subscriber.neededChunks) {
       if (!subscriber.chunkResults.has(index)) return;
     }
@@ -799,6 +890,7 @@ export class AccessBatchCoordinator {
     } catch (error) {
       if (chunk.state === 'aborted' || chunk.controller.signal.aborted) return;
       chunk.state = 'error';
+      chunk.error = error;
       const dependents = [...chunk.subscribers];
       for (const subscriber of dependents) {
         if (subscriber.settled) continue;
@@ -833,6 +925,13 @@ export class AccessBatchCoordinator {
       }
     }
     this.active.delete(batch);
+    const activeForScope = this.activeByScope.get(batch.scopeKey);
+    if (activeForScope) {
+      activeForScope.delete(batch);
+      if (activeForScope.size === 0) {
+        this.activeByScope.delete(batch.scopeKey);
+      }
+    }
   }
 }
 

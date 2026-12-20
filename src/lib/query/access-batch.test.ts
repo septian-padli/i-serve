@@ -68,13 +68,13 @@ function snapshotForQuery(
 }
 
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
+  return Promise.withResolvers<T>();
+}
+
+async function flushMicrotasks() {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
 describe('access request normalization and splitting', () => {
@@ -305,6 +305,55 @@ describe('AccessBatchCoordinator', () => {
     expect(coordinator.activeBatchCount).toBe(0);
   });
 
+  test('joins an in-flight batch only within the exact same fresh context', async () => {
+    const gate = deferred<void>();
+    const calls: string[] = [];
+    const coordinator = new AccessBatchCoordinator({
+      transport: async (query) => {
+        calls.push(query);
+        await gate.promise;
+        return snapshotForQuery(query);
+      },
+    });
+    const first = coordinator.fetch(
+      { unitSlugs: ['unit-a'] },
+      { context },
+    );
+    await flushMicrotasks();
+    expect(calls).toHaveLength(1);
+    const sameUnit = coordinator.fetch(
+      { unitSlugs: ['unit-a'] },
+      { context },
+    );
+    const emptyRevisit = coordinator.fetch({}, { context });
+    await flushMicrotasks();
+    expect(calls).toHaveLength(1);
+    const differentEpoch = coordinator.fetch(
+      { unitSlugs: ['unit-a'] },
+      { context: { ...context, navigationKey: '/app/learning#1' } },
+    );
+    const disjoint = coordinator.fetch(
+      { unitSlugs: ['unit-b'] },
+      { context },
+    );
+    await flushMicrotasks();
+    expect(calls).toHaveLength(3);
+    gate.resolve();
+    const [a, b, c, d, e] = await Promise.all([
+      first,
+      sameUnit,
+      emptyRevisit,
+      differentEpoch,
+      disjoint,
+    ]);
+    expect(a.units.map((entry) => entry.slug)).toEqual(['unit-a']);
+    expect(b.units.map((entry) => entry.slug)).toEqual(['unit-a']);
+    expect(c.units).toEqual([]);
+    expect(d.units.map((entry) => entry.slug)).toEqual(['unit-a']);
+    expect(e.units.map((entry) => entry.slug)).toEqual(['unit-b']);
+    expect(coordinator.activeBatchCount).toBe(0);
+  });
+
   test('merges multiple chunks and returns every requested identifier', async () => {
     const units = Array.from({ length: 45 }, (_, i) => `unit-${String(i).padStart(2, '0')}`);
     const calls: string[] = [];
@@ -436,7 +485,7 @@ describe('AccessBatchCoordinator', () => {
     expect(transportSignal?.aborted).toBe(true);
     await expect(first).rejects.toMatchObject({ name: 'AbortError' });
     await expect(second).rejects.toMatchObject({ name: 'AbortError' });
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(coordinator.activeBatchCount).toBe(0);
   });
 
@@ -459,7 +508,7 @@ describe('AccessBatchCoordinator', () => {
       { unitSlugs: ['unit-a'] },
       { context, signal: firstController.signal },
     );
-    await Bun.sleep(0);
+    await flushMicrotasks();
     firstController.abort();
     await expect(first).rejects.toMatchObject({ name: 'AbortError' });
     const second = await coordinator.fetch(
@@ -468,7 +517,7 @@ describe('AccessBatchCoordinator', () => {
     );
     expect(second.units.map((entry) => entry.slug)).toEqual(['unit-b']);
     firstResponse.resolve(snapshotForQuery('?unitSlugs=unit-a'));
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(calls).toBe(2);
     expect(coordinator.activeBatchCount).toBe(0);
   });
@@ -532,14 +581,14 @@ describe('AccessBatchCoordinator', () => {
     });
     const units = Array.from({ length: 60 }, (_, i) => `unit-${String(i).padStart(2, '0')}`);
     const result = coordinator.fetch({ unitSlugs: units }, { context });
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(calls).toHaveLength(2);
     pending.shift()?.();
-    await Bun.sleep(0);
+    await flushMicrotasks();
     expect(calls).toHaveLength(3);
     while (pending.length > 0) {
       pending.shift()?.();
-      await Bun.sleep(0);
+      await flushMicrotasks();
     }
     const snapshot = await result;
     expect(snapshot.units).toHaveLength(60);
@@ -586,9 +635,11 @@ describe('fetchAccessSnapshot with validation context', () => {
   test('abort during transient retry rejects promptly without a second request', async () => {
     const originalFetch = globalThis.fetch;
     let calls = 0;
+    const fetchStarted = deferred<void>();
     try {
       globalThis.fetch = (async () => {
         calls += 1;
+        fetchStarted.resolve();
         return new Response(
           JSON.stringify({ status: 503, code: 'TECHNICAL_FAILURE', detail: 'busy' }),
           {
@@ -608,7 +659,7 @@ describe('fetchAccessSnapshot with validation context', () => {
           signal: controller.signal,
         },
       );
-      await Bun.sleep(10);
+      await fetchStarted.promise;
       controller.abort();
       await expect(request).rejects.toMatchObject({ name: 'AbortError' });
       expect(calls).toBe(1);
