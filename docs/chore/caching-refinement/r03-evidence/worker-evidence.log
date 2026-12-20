@@ -1,0 +1,52 @@
+bun test v1.3.14 (0d9b296a)
+{"level":30,"time":"2026-12-20T16:09:26.976Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-20T16:09:27.598Z","service":"i-serve","component":"assess-activity-worker","sessionId":"01a29437-12dc-771f-90f5-2d3cf16591fc","status":"completed","cefrLevel":"B2","msg":"Activity assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:27.602Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-12dc-771f-90f5-2d3cf16591fc","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:27.855Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":30,"time":"2026-12-20T16:09:28.912Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-19a8-7941-8a2d-99e2c004718e","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:28.921Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-19d2-7504-a755-23dbb09c84b7","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:29.971Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1bae-7234-9add-414d94fb9edb","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:29.982Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1bee-7469-9b58-3f7e3881093e","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:29.995Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1c20-7389-b3d0-a6ca1f56b5fb","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.004Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1c5d-7ae3-b9b9-83ae2c8ba4b8","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.013Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1c99-7a69-b730-415e71ac3b57","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.020Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1cda-7009-b4a5-4f159c519533","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.028Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1d1b-76e4-a7f3-09806ff52052","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.038Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1d58-7cdb-86ac-761ffa4086ee","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.045Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1d8e-7a84-9eef-63c50fe64116","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:30.052Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-1e59-75b9-911c-fe4241153d75","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:31.047Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-20T16:09:31.611Z","service":"i-serve","component":"assess-vocab-worker","sessionId":"01a29437-221b-7919-90f0-f92f138c00c7","status":"completed","finalScore":"90","msg":"Language Boost assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:31.646Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":30,"time":"2026-12-20T16:09:31.754Z","service":"i-serve","component":"assess-vocab-worker","sessionId":"01a29437-2504-718c-ab54-2f4236a20a76","status":"withheld","finalScore":null,"msg":"Language Boost assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:32.519Z","service":"i-serve","component":"realtime-gateway","port":56398,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:32.629Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-20T16:09:33.279Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-2844-7bc5-b40c-0fbaf6beeb0d","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:33.288Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-2844-7bc5-b40c-0fbaf6beeb0d","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:33.693Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29437-2844-7bc5-b40c-0fbaf6beeb0d","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T16:09:33.790Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":30,"time":"2026-12-20T16:09:33.905Z","service":"i-serve","component":"realtime-gateway","port":56400,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:34.035Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-2da3-7551-ab22-da9fd5c506a0","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:34.039Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-2da3-7551-ab22-da9fd5c506a0","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:34.163Z","service":"i-serve","component":"realtime-gateway","port":56403,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:34.304Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-2ea2-7217-8b21-4c1a98f49d69","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:34.309Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-2ea2-7217-8b21-4c1a98f49d69","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:34.365Z","service":"i-serve","component":"realtime-gateway","port":56405,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-20T16:09:34.462Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-2f7f-7678-9e70-53295bc706c1","failureCode":"INVALID_PROVIDER_JUDGMENT","msg":"Assessment failed after bounded retries"}
+{"level":30,"time":"2026-12-20T16:09:34.464Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-2f7f-7678-9e70-53295bc706c1","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:34.513Z","service":"i-serve","component":"realtime-gateway","port":56409,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-20T16:09:34.594Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-3011-73fa-96e5-58e130a176d8","reason":"EVIDENCE_EXPIRED","msg":"Assessment failed safely"}
+{"level":30,"time":"2026-12-20T16:09:34.597Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-3011-73fa-96e5-58e130a176d8","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:34.667Z","service":"i-serve","component":"realtime-gateway","port":56411,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:34.754Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-30ab-7ae4-aea5-f7ee925183de","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:34.854Z","service":"i-serve","component":"realtime-gateway","port":56413,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:34.973Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-3160-70dd-ba38-dd0187829ffa","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:34.976Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-3160-70dd-ba38-dd0187829ffa","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T16:09:35.066Z","service":"i-serve","component":"realtime-gateway","port":56415,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T16:09:35.203Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29437-3233-7d17-a488-5a9ef0447a3d","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T16:09:35.208Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29437-3233-7d17-a488-5a9ef0447a3d","outcome":"purged","msg":"Session temporary evidence purged"}
+
+ 13 pass
+ 0 fail
+ 276 expect() calls
+Ran 13 tests across 4 files. [9.46s]

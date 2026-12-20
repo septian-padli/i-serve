@@ -32,6 +32,7 @@ import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { usePracticeContent } from './use-practice-content';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
 import { m03Client } from '@/features/conversation/api-client';
 import {
   ConversationRealtimeClient,
@@ -261,8 +262,7 @@ export function ConversationLiveView({
   const clientRef = React.useRef<ConversationRealtimeClient | null>(null);
   const etagRef = React.useRef<string | null>(null);
   const sessionSlugRef = React.useRef<string | null>(null);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
   const replayRef = React.useRef<HTMLAudioElement | null>(null);
   const replayFileRef = React.useRef<File | null>(null);
   const continueCallRef = React.useRef<HTMLButtonElement>(null);
@@ -309,71 +309,57 @@ export function ConversationLiveView({
   }, []);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
-
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
       clearPollTimer();
-      const runId = pollRunRef.current;
-
-      void (async () => {
-        let delayMs = initialDelayMs;
-        while (pollRunRef.current === runId) {
-          await new Promise<void>((resolve) => {
-            pollTimerRef.current = setTimeout(resolve, delayMs);
-          });
-          if (pollRunRef.current !== runId) return;
-
-          try {
-            const { data, etag } = await m03Client.getSessionStatus(slug);
-            if (pollRunRef.current !== runId) return;
-            if (etag) etagRef.current = etag;
-            setSessionStatus(data);
-
-            if (
-              data.assessmentStatus === 'completed' ||
-              data.assessmentStatus === 'withheld' ||
-              data.assessmentStatus === 'failed' ||
-              data.interactionStatus === 'failed' ||
-              data.interactionStatus === 'cancelled'
-            ) {
-              try {
-                const fullSession = await m03Client.getSession(slug);
-                if (pollRunRef.current !== runId) return;
-                if (fullSession.etag) etagRef.current = fullSession.etag;
-                setSessionScore(fullSession.data.summary.finalScore);
-                setTurns(fullSession.data.progress.studentTurnCount);
-                setInterruptions(fullSession.data.progress.interruptionCount);
-                if (fullSession.data.progress.objectiveProgress) {
-                  setObjectiveProgress(
-                    fullSession.data.progress.objectiveProgress,
-                  );
-                }
-              } catch {
-                // Keep latest status and local counters if summary fetch fails.
-              }
-
-              setPhase(
-                data.interactionStatus === 'cancelled'
-                  ? 'cancelled'
-                  : 'completed',
-              );
-              notifyStudentSessionMutation(queryClient, profile.slug, slug);
-              return;
-            }
-
-            delayMs = data.pollAfterMs ?? 1500;
-          } catch {
-            delayMs = 2000;
+      let active = true;
+      const unsubscribe = subscribeAssessmentPolling({
+        scope: { profileSlug: profile.slug, role: 'student' },
+        sessionSlug: slug,
+        initialDelayMs,
+        fetchStatus: (signal) =>
+          m03Client.getSessionStatus(slug, { signal }),
+        onStatus: (data, etag) => {
+          if (!active) return;
+          if (etag) etagRef.current = etag;
+          setSessionStatus(data);
+        },
+        onTerminal: (data) => {
+          if (!active) return;
+          if (data.interactionStatus === 'cancelled') {
+            setPhase('cancelled');
+            notifyStudentSessionMutation(queryClient, profile.slug, slug);
+            return;
           }
-        }
-      })();
+          setPhase('completed');
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
+          void (async () => {
+            try {
+              const fullSession = await m03Client.getSession(slug);
+              if (!active) return;
+              if (fullSession.etag) etagRef.current = fullSession.etag;
+              setSessionScore(fullSession.data.summary.finalScore);
+              setTurns(fullSession.data.progress.studentTurnCount);
+              setInterruptions(fullSession.data.progress.interruptionCount);
+              if (fullSession.data.progress.objectiveProgress) {
+                setObjectiveProgress(
+                  fullSession.data.progress.objectiveProgress,
+                );
+              }
+            } catch {
+              // Keep latest status and local counters if summary fetch fails.
+            }
+          })();
+        },
+      });
+      pollStopRef.current = () => {
+        active = false;
+        unsubscribe();
+      };
     },
     [clearPollTimer, queryClient, profile.slug],
   );

@@ -64,6 +64,7 @@ import { usePracticeContent } from './use-practice-content';
 import { getStudentUiCopy } from './student-copy';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
 import { VocabItemPanel } from './vocab-item-panel';
 
 type VocabPhase =
@@ -171,15 +172,11 @@ export function VocabFocusPractice({
     key: string;
     blob: Blob;
   } | null>(null);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
 
   const releaseRecording = React.useCallback(() => {
@@ -731,43 +728,32 @@ export function VocabFocusPractice({
     void handleStartRecording();
   };
 
-  const pollAssessmentUntilTerminal = async (
+  const pollAssessmentUntilTerminal = (
     slug: string,
     initialDelayMs: number,
   ) => {
-    const runId = ++pollRunRef.current;
-    let delayMs = Math.max(500, initialDelayMs);
-
-    while (pollRunRef.current === runId) {
-      await new Promise<void>((resolve) => {
-        pollTimerRef.current = setTimeout(resolve, delayMs);
-      });
-      if (pollRunRef.current !== runId) return;
-
-      try {
-        const { data, etag } = await m05Client.getSessionStatus(slug);
-        if (pollRunRef.current !== runId) return;
+    clearPollTimer();
+    pollStopRef.current = subscribeAssessmentPolling({
+      scope: { profileSlug: profile.slug, role: 'student' },
+      sessionSlug: slug,
+      initialDelayMs: Math.max(500, initialDelayMs),
+      fetchStatus: (signal) =>
+        m05Client.getSessionStatus(slug, { signal }),
+      onStatus: (data, etag) => {
         if (etag) etagRef.current = etag;
         setSessionStatus(data);
-
-        const terminal =
-          data.assessmentStatus !== null &&
-          data.assessmentStatus !== 'pending' &&
-          data.assessmentStatus !== 'processing';
-        if (terminal) {
-          notifyStudentSessionMutation(queryClient, profile.slug, slug);
-          setPhase('completed');
-          return;
-        }
-        delayMs = Math.max(800, data.pollAfterMs ?? 1500);
-      } catch (err) {
-        if (pollRunRef.current !== runId) return;
+      },
+      onTerminal: () => {
+        notifyStudentSessionMutation(queryClient, profile.slug, slug);
+        setPhase('completed');
+      },
+      onError: (err, retryable) => {
+        if (retryable) return;
         setActionError(
           err instanceof Error ? err.message : copy.practice.stateErrorTitle,
         );
-        return;
-      }
-    }
+      },
+    });
   };
 
   const handleFinishSession = async () => {

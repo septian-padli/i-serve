@@ -68,6 +68,7 @@ import { activityHref } from './student-helpers';
 import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
 
 type ActivityPhase =
   | 'ready'
@@ -216,15 +217,11 @@ export function ActivityPractice({
     typeof setTimeout
   > | null>(null);
   const pendingAutoplayRef = React.useRef(false);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
 
   const clearRecordLimitTimer = React.useCallback(() => {
@@ -432,45 +429,24 @@ export function ActivityPractice({
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
       clearPollTimer();
-      const runId = pollRunRef.current;
-
-      void (async () => {
-        let delayMs = initialDelayMs;
-        while (pollRunRef.current === runId) {
-          await new Promise<void>((resolve) => {
-            pollTimerRef.current = setTimeout(resolve, delayMs);
-          });
-          if (pollRunRef.current !== runId) return;
-
-          try {
-            const { data, etag } = await m04Client.getSessionStatus(slug);
-            if (pollRunRef.current !== runId) return;
-            if (etag) etagRef.current = etag;
-            setSessionStatus(data);
-
-            if (
-              data.assessmentStatus === 'completed' ||
-              data.assessmentStatus === 'withheld' ||
-              data.assessmentStatus === 'failed' ||
-              data.interactionStatus === 'failed' ||
-              data.interactionStatus === 'cancelled'
-            ) {
-              writeStoredValue(storageKey, null);
-              notifyStudentSessionMutation(queryClient, profile.slug, slug);
-              setPhase(
-                data.interactionStatus === 'cancelled'
-                  ? 'cancelled'
-                  : 'completed',
-              );
-              return;
-            }
-
-            delayMs = data.pollAfterMs ?? 1500;
-          } catch {
-            delayMs = 2000;
-          }
-        }
-      })();
+      pollStopRef.current = subscribeAssessmentPolling({
+        scope: { profileSlug: profile.slug, role: 'student' },
+        sessionSlug: slug,
+        initialDelayMs,
+        fetchStatus: (signal) =>
+          m04Client.getSessionStatus(slug, { signal }),
+        onStatus: (data, etag) => {
+          if (etag) etagRef.current = etag;
+          setSessionStatus(data);
+        },
+        onTerminal: (data) => {
+          writeStoredValue(storageKey, null);
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
+          setPhase(
+            data.interactionStatus === 'cancelled' ? 'cancelled' : 'completed',
+          );
+        },
+      });
     },
     [clearPollTimer, storageKey, queryClient, profile.slug],
   );

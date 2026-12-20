@@ -11,6 +11,13 @@ import {
 } from './cache-security';
 import { createQueryClientForScope } from './query-client';
 import {
+  CACHE_SYNC_CHANNEL,
+  CACHE_SYNC_KEY,
+  getCacheSyncSourceId,
+  parseCacheInvalidation,
+} from './cache-sync';
+import { applyInvalidationTargets } from './invalidation';
+import {
   AccessValidationScopeContext,
   type AccessValidationScope,
 } from './access-validation-context';
@@ -103,7 +110,31 @@ function ScopedQueryClientProvider({
       disposeQueryClient(client);
       window.location.reload();
     };
+    const onCacheSignal = (raw: unknown) => {
+      const message = parseCacheInvalidation(raw, getCacheSyncSourceId());
+      if (!message) return;
+      if (
+        message.scope.profileSlug !== profile.slug ||
+        message.scope.role !== profile.role
+      ) {
+        return;
+      }
+      void applyInvalidationTargets(client, message.scope, message.targets);
+    };
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel(CACHE_SYNC_CHANNEL);
+        channel.onmessage = (event: MessageEvent) => onCacheSignal(event.data);
+      } catch {
+        channel = null;
+      }
+    }
     const onStorage = (event: StorageEvent) => {
+      if (event.key === CACHE_SYNC_KEY && event.newValue) {
+        onCacheSignal(event.newValue);
+        return;
+      }
       if (event.key !== SESSION_SYNC_KEY || !event.newValue) return;
       let type = 'logout';
       try {
@@ -120,11 +151,12 @@ function ScopedQueryClientProvider({
     window.addEventListener(CACHE_CLEAR_EVENT, clearWithoutReload);
     window.addEventListener('storage', onStorage);
     return () => {
+      channel?.close();
       window.removeEventListener(SESSION_INVALIDATED_EVENT, clearAndReload);
       window.removeEventListener(CACHE_CLEAR_EVENT, clearWithoutReload);
       window.removeEventListener('storage', onStorage);
     };
-  }, [client]);
+  }, [client, profile.slug, profile.role]);
 
   return (
     <QueryClientProvider client={client}>

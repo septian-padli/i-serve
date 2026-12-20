@@ -55,6 +55,8 @@ import {
   SESSION_INVALIDATED_EVENT,
   isSessionInvalidatingFailure,
 } from '@/lib/query/cache-security';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { notifyStudentSessionMutation } from './student-cache';
 import {
   clearResultSummary,
   isFinalizedResultCacheable,
@@ -140,7 +142,7 @@ export function ResultDetailView({
 
   React.useEffect(() => {
     let cancelled = false;
-    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribePoll: (() => void) | null = null;
 
     async function load() {
       // A supplied initialDetail is a render placeholder, never authority:
@@ -197,31 +199,27 @@ export function ResultDetailView({
             fetched.assessment.status === 'processing');
 
         if (isPending) {
-          const schedulePoll = (delayMs: number) => {
-            pollTimer = setTimeout(async () => {
+          const unsubscribe = subscribeAssessmentPolling({
+            scope: { profileSlug: profile.slug, role: 'student' },
+            sessionSlug,
+            initialDelayMs: fetched.session.status.pollAfterMs ?? 1200,
+            fetchStatus: (signal) =>
+              m03Client.getSessionStatus(sessionSlug, { signal }),
+            onTerminal: () => {
               if (cancelled) return;
-              try {
-                const { data: status } =
-                  await m03Client.getSessionStatus(sessionSlug);
-                if (cancelled) return;
-                if (
-                  status.assessmentStatus === 'completed' ||
-                  status.assessmentStatus === 'withheld' ||
-                  status.assessmentStatus === 'failed'
-                ) {
-                  const updated = await m03Client.getResult(sessionSlug);
+              notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
+              void m03Client
+                .getResult(sessionSlug)
+                .then((updated) => {
                   if (!cancelled) setDetail(updated);
-                  return;
-                }
-                if (status.pollAfterMs !== null) {
-                  schedulePoll(status.pollAfterMs);
-                }
-              } catch {
-                schedulePoll(2000);
-              }
-            }, delayMs);
-          };
-          schedulePoll(fetched.session.status.pollAfterMs ?? 1200);
+                })
+                .catch(() => {
+                  // Keep the last validated result if refresh fails.
+                });
+            },
+          });
+          unsubscribePoll = unsubscribe;
+          if (cancelled) unsubscribe();
         }
       } catch (err) {
         if (cancelled) return;
@@ -251,7 +249,8 @@ export function ResultDetailView({
     void load();
     return () => {
       cancelled = true;
-      if (pollTimer !== null) clearTimeout(pollTimer);
+      unsubscribePoll?.();
+      unsubscribePoll = null;
     };
   }, [
     sessionSlug,

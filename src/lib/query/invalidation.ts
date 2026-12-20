@@ -1,29 +1,19 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { keys } from './keys';
+import { broadcastCacheInvalidation } from './cache-sync';
+import {
+  INVALIDATION_RESOURCES,
+  type InvalidationResource,
+} from './invalidation-resources';
+
+export type { InvalidationResource } from './invalidation-resources';
 
 export interface QueryScope {
   readonly profileSlug: string;
   readonly role: 'student' | 'lecturer';
 }
 
-export type InvalidationResource =
-  | 'unit'
-  | 'scenario'
-  | 'catalog'
-  | 'banner'
-  | 'student-progress'
-  | 'student-history'
-  | 'result'
-  | 'lecturer-units'
-  | 'lecturer-unit'
-  | 'lecturer-scenario'
-  | 'lecturer-results'
-  | 'lecturer-users'
-  | 'lecturer-user'
-  | 'lecturer-banners'
-  | 'lecturer-statistics'
-  | 'lecturer-lookups'
-  | 'student-results';
+export { INVALIDATION_RESOURCES };
 
 export interface InvalidationTarget {
   readonly resource: InvalidationResource;
@@ -316,11 +306,27 @@ export async function invalidateTargets(
   scope: QueryScope,
   targets: ReadonlyArray<InvalidationTarget>,
 ): Promise<void> {
+  await applyInvalidationTargets(client, scope, targets);
+  broadcastCacheInvalidation(scope, targets);
+}
+
+/**
+ * Applies invalidations received from a verified cross-tab signal without
+ * rebroadcasting them, so tabs cannot form an invalidation echo loop.
+ */
+export async function applyInvalidationTargets(
+  client: QueryClient,
+  scope: QueryScope,
+  targets: ReadonlyArray<InvalidationTarget>,
+): Promise<void> {
   const errors: unknown[] = [];
   for (const target of targets) {
     for (const queryKey of keyPrefixesForTarget(scope, target)) {
       const parts = queryKey.filter((part) => part !== '*');
       try {
+        // Cancel first so a response already in flight cannot complete after
+        // the mutation and repopulate the cache with pre-mutation data.
+        await client.cancelQueries({ queryKey: parts });
         await client.invalidateQueries({ queryKey: parts });
       } catch (error) {
         errors.push(error);
