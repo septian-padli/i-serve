@@ -1,0 +1,535 @@
+{
+  "output": "docs/chore/caching-refinement/r08-evidence/aggregate.json",
+  "totals": {
+    "before": {
+      "rows": 1655,
+      "validRows": 1655,
+      "failedRows": 0,
+      "externalRequests": 0,
+      "mutationRequests": 0
+    },
+    "after": {
+      "rows": 1655,
+      "validRows": 1655,
+      "failedRows": 0,
+      "externalRequests": 0,
+      "mutationRequests": 0
+    }
+  },
+  "r04HardGates": {
+    "coldDataGet": {
+      "target": "<= 2 per normal cold catalog sample (list + projection)",
+      "beforeMean": 2,
+      "afterMean": 2,
+      "afterMax": 2,
+      "cohort50AfterMax": 2,
+      "afterFailed": 0,
+      "pass": true
+    },
+    "coldTotalSql": {
+      "target": "mean reduction >= 50% vs matched baseline catalog step",
+      "beforeMean": 31,
+      "afterMean": 31,
+      "reduction": 0,
+      "pass": false
+    },
+    "warmFreshDataGet": {
+      "target": "0 data GET on normal fresh revisit",
+      "beforeMean": 0,
+      "afterMean": 0,
+      "afterMax": 0,
+      "afterFailed": 0,
+      "pass": true
+    },
+    "authorizationGet": {
+      "target": "not increased cold or warm vs matched baseline",
+      "coldBeforeMean": 2,
+      "coldAfterMean": 2,
+      "warmBeforeMean": 1,
+      "warmAfterMean": 1,
+      "coldPass": true,
+      "warmPass": true,
+      "pass": true
+    }
+  },
+  "cold50CatalogCounts": {
+    "before": 60,
+    "after": 60
+  },
+  "r04LatencyWatch": [
+    {
+      "journey": "student_catalog_flow",
+      "condition": "cold",
+      "step": "catalog",
+      "p50Before": 162.3,
+      "p50After": 168.24,
+      "p50DeltaPct": 3.66,
+      "p95Before": 201.75,
+      "p95After": 220.61,
+      "p95DeltaPct": 9.35,
+      "investigate": false
+    },
+    {
+      "journey": "student_catalog_flow",
+      "condition": "cold",
+      "step": "unit_detail",
+      "p50Before": 112.67,
+      "p50After": 117.08,
+      "p50DeltaPct": 3.91,
+      "p95Before": 151.9,
+      "p95After": 169.84,
+      "p95DeltaPct": 11.81,
+      "investigate": false
+    },
+    {
+      "journey": "student_catalog_flow",
+      "condition": "warm",
+      "step": "catalog",
+      "p50Before": 102.93,
+      "p50After": 97.92,
+      "p50DeltaPct": -4.87,
+      "p95Before": 139.99,
+      "p95After": 140.36,
+      "p95DeltaPct": 0.26,
+      "investigate": false
+    },
+    {
+      "journey": "student_catalog_flow",
+      "condition": "warm",
+      "step": "unit_detail",
+      "p50Before": 96.15,
+      "p50After": 98,
+      "p50DeltaPct": 1.92,
+      "p95Before": 111.65,
+      "p95After": 112.13,
+      "p95DeltaPct": 0.43,
+      "investigate": false
+    },
+    {
+      "journey": "student_practice_reuse",
+      "condition": "cold",
+      "step": "unit_detail",
+      "p50Before": 138.29,
+      "p50After": 137.61,
+      "p50DeltaPct": -0.49,
+      "p95Before": 171.13,
+      "p95After": 195.76,
+      "p95DeltaPct": 14.39,
+      "investigate": false
+    },
+    {
+      "journey": "student_practice_reuse",
+      "condition": "warm",
+      "step": "unit_detail",
+      "p50Before": 96.7,
+      "p50After": 96.1,
+      "p50DeltaPct": -0.62,
+      "p95Before": 133.48,
+      "p95After": 119.87,
+      "p95DeltaPct": -10.2,
+      "investigate": false
+    }
+  ],
+  "hardGates": [
+    {
+      "journey": "student_catalog_flow",
+      "condition": "warm",
+      "baselineAccessGetMean": 5,
+      "candidateAccessGetMean": 5,
+      "accessGetReduction": 0,
+      "accessGetGate": {
+        "threshold": 0.5,
+        "pass": false
+      },
+      "baselineSqlCallsMean": 39,
+      "candidateSqlCallsMean": 39,
+      "sqlCallsReduction": 0,
+      "sqlCallsGate": {
+        "threshold": 0.3,
+        "pass": false
+      },
+      "status": "FAIL"
+    },
+    {
+      "journey": "student_practice_reuse",
+      "condition": "warm",
+      "baselineAccessGetMean": 5,
+      "candidateAccessGetMean": 5,
+      "accessGetReduction": 0,
+      "accessGetGate": {
+        "threshold": 0.5,
+        "pass": false
+      },
+      "baselineSqlCallsMean": 43,
+      "candidateSqlCallsMean": 43,
+      "sqlCallsReduction": 0,
+      "sqlCallsGate": {
+        "threshold": 0.3,
+        "pass": false
+      },
+      "status": "FAIL"
+    }
+  ],
+  "mainJourneyTotals": {
+    "student_catalog_flow|cold": {
+      "before": {
+        "n": 30,
+        "p50": 1448.45,
+        "p95": 2238.71,
+        "jsonDataMean": 7,
+        "totalBytesMean": 1456611.167,
+        "sqlCallsMean": 115.8
+      },
+      "after": {
+        "n": 30,
+        "p50": 1505.95,
+        "p95": 1793.1,
+        "jsonDataMean": 7,
+        "totalBytesMean": 1460357.333,
+        "sqlCallsMean": 115.7
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": 57.5,
+        "contentReadyP50DeltaPct": 3.97,
+        "contentReadyP95DeltaMs": -445.61,
+        "contentReadyP95DeltaPct": -19.9,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": 3746.17,
+        "sqlCallsMeanDelta": -0.1,
+        "sqlMsMeanDelta": -0.012
+      }
+    },
+    "student_catalog_flow|warm": {
+      "before": {
+        "n": 30,
+        "p50": 589.67,
+        "p95": 1347.01,
+        "jsonDataMean": 0,
+        "totalBytesMean": 11358.633,
+        "sqlCallsMean": 39
+      },
+      "after": {
+        "n": 30,
+        "p50": 477.79,
+        "p95": 1529.98,
+        "jsonDataMean": 0,
+        "totalBytesMean": 11354.2,
+        "sqlCallsMean": 39
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -111.88,
+        "contentReadyP50DeltaPct": -18.97,
+        "contentReadyP95DeltaMs": 182.97,
+        "contentReadyP95DeltaPct": 13.58,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": -4.43,
+        "sqlCallsMeanDelta": 0,
+        "sqlMsMeanDelta": -0.025
+      }
+    },
+    "student_history_flow|cold": {
+      "before": {
+        "n": 30,
+        "p50": 650.17,
+        "p95": 722.3,
+        "jsonDataMean": 3,
+        "totalBytesMean": 737600.733,
+        "sqlCallsMean": 37
+      },
+      "after": {
+        "n": 30,
+        "p50": 661.38,
+        "p95": 704.98,
+        "jsonDataMean": 3,
+        "totalBytesMean": 739590.367,
+        "sqlCallsMean": 37.1
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": 11.21,
+        "contentReadyP50DeltaPct": 1.72,
+        "contentReadyP95DeltaMs": -17.32,
+        "contentReadyP95DeltaPct": -2.4,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": 1989.63,
+        "sqlCallsMeanDelta": 0.1,
+        "sqlMsMeanDelta": 0.056
+      }
+    },
+    "student_history_flow|warm": {
+      "before": {
+        "n": 30,
+        "p50": 248.31,
+        "p95": 300.5,
+        "jsonDataMean": 1,
+        "totalBytesMean": 6662.3,
+        "sqlCallsMean": 28
+      },
+      "after": {
+        "n": 30,
+        "p50": 256.31,
+        "p95": 300.9,
+        "jsonDataMean": 1,
+        "totalBytesMean": 6539.767,
+        "sqlCallsMean": 28
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": 8,
+        "contentReadyP50DeltaPct": 3.22,
+        "contentReadyP95DeltaMs": 0.4,
+        "contentReadyP95DeltaPct": 0.13,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": -0.1,
+        "totalBytesMeanDelta": -122.53,
+        "sqlCallsMeanDelta": 0,
+        "sqlMsMeanDelta": 0.04
+      }
+    },
+    "student_practice_reuse|cold": {
+      "before": {
+        "n": 30,
+        "p50": 2384.93,
+        "p95": 2503.04,
+        "jsonDataMean": 6,
+        "totalBytesMean": 1295104.867,
+        "sqlCallsMean": 98.8
+      },
+      "after": {
+        "n": 30,
+        "p50": 2369.7,
+        "p95": 2492.54,
+        "jsonDataMean": 6,
+        "totalBytesMean": 1300917.967,
+        "sqlCallsMean": 98.9
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -15.23,
+        "contentReadyP50DeltaPct": -0.64,
+        "contentReadyP95DeltaMs": -10.5,
+        "contentReadyP95DeltaPct": -0.42,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": 5813.1,
+        "sqlCallsMeanDelta": 0.1,
+        "sqlMsMeanDelta": -0.023
+      }
+    },
+    "student_practice_reuse|warm": {
+      "before": {
+        "n": 30,
+        "p50": 476.56,
+        "p95": 1623.38,
+        "jsonDataMean": 1,
+        "totalBytesMean": 11080.7,
+        "sqlCallsMean": 43
+      },
+      "after": {
+        "n": 30,
+        "p50": 475.23,
+        "p95": 1516.24,
+        "jsonDataMean": 1,
+        "totalBytesMean": 11074.1,
+        "sqlCallsMean": 43
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -1.33,
+        "contentReadyP50DeltaPct": -0.28,
+        "contentReadyP95DeltaMs": -107.14,
+        "contentReadyP95DeltaPct": -6.6,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": -6.6,
+        "sqlCallsMeanDelta": 0,
+        "sqlMsMeanDelta": 0.056
+      }
+    },
+    "lecturer_overview_flow|cold": {
+      "before": {
+        "n": 30,
+        "p50": 863.78,
+        "p95": 940.38,
+        "jsonDataMean": 16,
+        "totalBytesMean": 741656.767,
+        "sqlCallsMean": 122
+      },
+      "after": {
+        "n": 30,
+        "p50": 830.31,
+        "p95": 885.64,
+        "jsonDataMean": 2,
+        "totalBytesMean": 731653,
+        "sqlCallsMean": 43
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -33.47,
+        "contentReadyP50DeltaPct": -3.87,
+        "contentReadyP95DeltaMs": -54.74,
+        "contentReadyP95DeltaPct": -5.82,
+        "jsonDataMeanDelta": -14,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": -10003.77,
+        "sqlCallsMeanDelta": -79,
+        "sqlMsMeanDelta": -1.599
+      }
+    },
+    "lecturer_overview_flow|warm": {
+      "before": {
+        "n": 30,
+        "p50": 456.12,
+        "p95": 502.08,
+        "jsonDataMean": 0,
+        "totalBytesMean": 6768.8,
+        "sqlCallsMean": 21
+      },
+      "after": {
+        "n": 30,
+        "p50": 422.53,
+        "p95": 478.27,
+        "jsonDataMean": 0,
+        "totalBytesMean": 6306.367,
+        "sqlCallsMean": 18
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -33.59,
+        "contentReadyP50DeltaPct": -7.36,
+        "contentReadyP95DeltaMs": -23.81,
+        "contentReadyP95DeltaPct": -4.74,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": -462.43,
+        "sqlCallsMeanDelta": -3,
+        "sqlMsMeanDelta": -0.042
+      }
+    },
+    "lecturer_results_flow|cold": {
+      "before": {
+        "n": 30,
+        "p50": 691.63,
+        "p95": 751.45,
+        "jsonDataMean": 5,
+        "totalBytesMean": 744900.433,
+        "sqlCallsMean": 40
+      },
+      "after": {
+        "n": 30,
+        "p50": 690.95,
+        "p95": 748.6,
+        "jsonDataMean": 5,
+        "totalBytesMean": 743108.333,
+        "sqlCallsMean": 39
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -0.68,
+        "contentReadyP50DeltaPct": -0.1,
+        "contentReadyP95DeltaMs": -2.85,
+        "contentReadyP95DeltaPct": -0.38,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": -3.167,
+        "totalBytesMeanDelta": -1792.1,
+        "sqlCallsMeanDelta": -1,
+        "sqlMsMeanDelta": -0.22
+      }
+    },
+    "lecturer_results_flow|warm": {
+      "before": {
+        "n": 30,
+        "p50": 228.34,
+        "p95": 278.53,
+        "jsonDataMean": 1.333,
+        "totalBytesMean": 4816.467,
+        "sqlCallsMean": 19.8
+      },
+      "after": {
+        "n": 30,
+        "p50": 230.04,
+        "p95": 289.65,
+        "jsonDataMean": 1,
+        "totalBytesMean": 8459.167,
+        "sqlCallsMean": 18
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": 1.7,
+        "contentReadyP50DeltaPct": 0.74,
+        "contentReadyP95DeltaMs": 11.12,
+        "contentReadyP95DeltaPct": 3.99,
+        "jsonDataMeanDelta": -0.333,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 3.134,
+        "totalBytesMeanDelta": 3642.7,
+        "sqlCallsMeanDelta": -1.8,
+        "sqlMsMeanDelta": -0.035
+      }
+    },
+    "lecturer_admin_reads|cold": {
+      "before": {
+        "n": 30,
+        "p50": 1045.06,
+        "p95": 1123.46,
+        "jsonDataMean": 7,
+        "totalBytesMean": 841679.567,
+        "sqlCallsMean": 84
+      },
+      "after": {
+        "n": 30,
+        "p50": 1032.3,
+        "p95": 1112.01,
+        "jsonDataMean": 7,
+        "totalBytesMean": 843386.567,
+        "sqlCallsMean": 81
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -12.76,
+        "contentReadyP50DeltaPct": -1.22,
+        "contentReadyP95DeltaMs": -11.45,
+        "contentReadyP95DeltaPct": -1.02,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": 1707,
+        "sqlCallsMeanDelta": -3,
+        "sqlMsMeanDelta": -0.031
+      }
+    },
+    "lecturer_admin_reads|warm": {
+      "before": {
+        "n": 30,
+        "p50": 596.43,
+        "p95": 668.94,
+        "jsonDataMean": 0,
+        "totalBytesMean": 11481.167,
+        "sqlCallsMean": 33
+      },
+      "after": {
+        "n": 30,
+        "p50": 579.09,
+        "p95": 660.67,
+        "jsonDataMean": 0,
+        "totalBytesMean": 11481.533,
+        "sqlCallsMean": 33
+      },
+      "delta": {
+        "contentReadyP50DeltaMs": -17.34,
+        "contentReadyP50DeltaPct": -2.91,
+        "contentReadyP95DeltaMs": -8.27,
+        "contentReadyP95DeltaPct": -1.24,
+        "jsonDataMeanDelta": 0,
+        "rscMeanDelta": 0,
+        "rscPrefetchMeanDelta": 0,
+        "totalBytesMeanDelta": 0.37,
+        "sqlCallsMeanDelta": 0,
+        "sqlMsMeanDelta": -0.007
+      }
+    }
+  }
+}
