@@ -1,21 +1,22 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
 import type { ScenarioPublic, UnitPublic } from '@/contracts/dto';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
+import { unitAccessRequest } from './unit-cache';
 
 /**
  * Shared published unit + scenario content for focused-practice views
- * (Activity, Conversation, Vocab Focus). It uses the same cache keys as Unit
- * Detail and the catalog so opening practice after viewing the unit is warm,
- * while every session start still performs its own server-authoritative
- * publication and access check through the existing session endpoints.
+ * (Activity, Conversation, Vocab Focus). It uses the same authorized cache
+ * keys as Unit Detail and the catalog so opening practice after viewing the
+ * unit is warm, while a fresh access snapshot still gates every cached entry.
+ * Each session start keeps its own server-authoritative publication and
+ * access check through the existing session endpoints.
  */
 export function usePracticeContent(input: {
   readonly unitSlug: string;
@@ -31,55 +32,71 @@ export function usePracticeContent(input: {
   const { profile } = useProtectedSession();
   const hasInitial =
     input.initialUnit !== undefined && input.initialScenario !== undefined;
-  const unitQuery = useQuery({
+  const unitQuery = useAuthorizedQuery<UnitPublic>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.publicUnit(profile.slug, input.unitSlug),
-    queryFn: ({ signal }) =>
-      m02Client.getPublicUnit(input.unitSlug, { signal }),
-    enabled: !hasInitial && profile.role === 'student',
-    staleTime: CACHE_TTL_MS.publishedContent,
-    retry: false,
+    fetch: ({ signal }) => m02Client.getPublicUnit(input.unitSlug, { signal }),
+    access: unitAccessRequest(input.unitSlug),
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
   });
-  const scenarioQuery = useQuery({
+  const scenarioQuery = useAuthorizedQuery<ScenarioPublic>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.publicScenario(
       profile.slug,
       input.unitSlug,
       input.scenarioSlug,
     ),
-    queryFn: ({ signal }) =>
+    fetch: ({ signal }) =>
       m02Client.getPublicScenario(input.unitSlug, input.scenarioSlug, {
         signal,
       }),
-    enabled: !hasInitial && profile.role === 'student',
-    staleTime: CACHE_TTL_MS.publishedContent,
-    retry: false,
+    access: {
+      unitSlugs: [input.unitSlug],
+      scenarioRefs: [
+        { unitSlug: input.unitSlug, scenarioSlug: input.scenarioSlug },
+      ],
+    },
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
   });
   const retry = () => {
-    void unitQuery.refetch();
-    void scenarioQuery.refetch();
+    unitQuery.refetch();
+    scenarioQuery.refetch();
   };
-  if (hasInitial) {
-    const ok = Boolean(input.initialUnit && input.initialScenario);
-    return {
-      publicUnit: input.initialUnit ?? null,
-      publicScenario: input.initialScenario ?? null,
-      loadState: ok ? 'ready' : 'not_found',
-      retry: () => {},
-    };
-  }
-  const error = unitQuery.error ?? scenarioQuery.error;
+  const error =
+    unitQuery.status === 'error'
+      ? unitQuery.error
+      : scenarioQuery.status === 'error'
+        ? scenarioQuery.error
+        : null;
   const notFound =
     error instanceof ApiProblemError &&
-    (error.status === 404 || error.status === 400);
+    (error.status === 404 || error.status === 400 || error.status === 403);
+  // Initial props only fill the render until the authorized queries resolve;
+  // an error/denial hides them instead of trusting them.
+  const publicUnit = error
+    ? null
+    : (unitQuery.data ?? input.initialUnit ?? null);
+  const publicScenario = error
+    ? null
+    : (scenarioQuery.data ?? input.initialScenario ?? null);
   const loadState: 'loading' | 'ready' | 'not_found' | 'error' = error
     ? notFound
       ? 'not_found'
       : 'error'
-    : unitQuery.data && scenarioQuery.data
+    : unitQuery.status === 'ready' && scenarioQuery.status === 'ready'
       ? 'ready'
-      : 'loading';
+      : hasInitial
+        ? input.initialUnit && input.initialScenario
+          ? 'ready'
+          : 'not_found'
+        : 'loading';
   return {
-    publicUnit: unitQuery.data ?? null,
-    publicScenario: scenarioQuery.data ?? null,
+    publicUnit,
+    publicScenario,
     loadState,
     retry,
   };

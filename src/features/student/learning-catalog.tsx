@@ -48,11 +48,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
-import { useQuery } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchAccessSnapshot } from '@/lib/query/access-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import {
   ProgressMeter,
@@ -61,6 +63,7 @@ import {
 } from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
+import { seedPublicUnitEnvelope } from './unit-cache';
 import {
   loadStudentLearningProjection,
   type StudentLearningProjection,
@@ -68,6 +71,11 @@ import {
 
 const PAGE_SIZE = 6;
 const MAX_CARD_OBJECTIVES = 2;
+
+interface CatalogPage {
+  units: UnitPublic[];
+  total: number;
+}
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -119,9 +127,14 @@ export function LearningCatalog({
     }, 300);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
-  const catalogQuery = useQuery({
+  const queryClient = useQueryClient();
+  const catalogQuery = useAuthorizedQuery<CatalogPage>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.studentCatalog(profile.slug, page, search.trim()),
-    queryFn: async ({ signal }) => {
+    fetch: async ({ signal }) => {
+      // Cold contract: one list GET plus one detail GET per listed unit. The
+      // details are the canonical UnitPublic payload reused by unit detail.
       const list = await m02Client.listPublicUnits(
         {
           page,
@@ -137,41 +150,78 @@ export function LearningCatalog({
       );
       return { units: details, total: Number(list.pagination.total) };
     },
+    accessFor: (data) => ({
+      unitSlugs: data.units.map((unit) => unit.slug),
+    }),
+    ttl: 'publishedContent',
     enabled: profile.role === 'student',
-    staleTime: CACHE_TTL_MS.publishedContent,
   });
+  const catalogData = catalogQuery.status === 'ready' ? catalogQuery.data : null;
+  // Seed the canonical per-unit entries from one fresh snapshot so opening a
+  // unit from the catalog reuses the already fetched detail.
+  React.useEffect(() => {
+    if (!catalogData || catalogData.units.length === 0) return;
+    const units = catalogData.units;
+    const controller = new AbortController();
+    void fetchAccessSnapshot(
+      { unitSlugs: units.map((unit) => unit.slug) },
+      { signal: controller.signal },
+    )
+      .then((snapshot) => {
+        if (controller.signal.aborted) return;
+        for (const unit of units) {
+          seedPublicUnitEnvelope(queryClient, profile.slug, unit, snapshot);
+        }
+      })
+      .catch(() => {
+        // Seeding is an optimization; the receiving view still validates.
+      });
+    return () => controller.abort();
+  }, [catalogData, profile.slug, queryClient]);
   const units = React.useMemo<UnitPublic[]>(
-    () => catalogQuery.data?.units ?? initialUnits ?? [],
-    [catalogQuery.data, initialUnits],
+    () =>
+      catalogQuery.status === 'error'
+        ? []
+        : (catalogQuery.data?.units ?? initialUnits ?? []),
+    [catalogQuery.status, catalogQuery.data, initialUnits],
   );
-  const totalItems = catalogQuery.data?.total ?? initialUnits?.length ?? 0;
+  const totalItems =
+    catalogQuery.status === 'error'
+      ? 0
+      : (catalogQuery.data?.total ?? initialUnits?.length ?? 0);
   const catalogSlugSet = React.useMemo(
     () => units.map((unit) => unit.slug),
     [units],
   );
-  const projectionQuery = useQuery({
+  const projectionQuery = useAuthorizedQuery<StudentLearningProjection>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.studentDashboardProjection(profile.slug, catalogSlugSet),
-    queryFn: ({ signal }) =>
+    fetch: ({ signal }) =>
       loadStudentLearningProjection(catalogSlugSet, { signal }),
+    access: {},
+    ttl: 'personalProjection',
     enabled: profile.role === 'student' && catalogSlugSet.length > 0,
-    staleTime: CACHE_TTL_MS.personalProjection,
-    retry: false,
   });
   const projection: {
     state: 'loading' | 'ready' | 'error';
     data: StudentLearningProjection | null;
-  } = projectionQuery.isError
-    ? { state: 'error', data: null }
-    : projectionQuery.data
-      ? { state: 'ready', data: projectionQuery.data }
-      : { state: 'loading', data: null };
-  const status: 'loading' | 'ready' | 'error' = catalogQuery.isPending
-    ? initialUnits && initialUnits.length > 0
-      ? 'ready'
-      : 'loading'
-    : catalogQuery.isError
-      ? 'error'
-      : 'ready';
+  } =
+    projectionQuery.status === 'error'
+      ? { state: 'error', data: null }
+      : projectionQuery.status === 'ready'
+        ? { state: 'ready', data: projectionQuery.data }
+        : { state: 'loading', data: null };
+  const status: 'loading' | 'ready' | 'error' =
+    catalogQuery.status === 'loading'
+      ? initialUnits && initialUnits.length > 0
+        ? 'ready'
+        : 'loading'
+      : catalogQuery.status === 'error'
+        ? 'error'
+        : 'ready';
+  const refreshError =
+    catalogQuery.status === 'ready' ? catalogQuery.refreshError : null;
   const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
   const unitProgressMap = projection.data?.progressByUnit ?? {};
 
@@ -382,6 +432,23 @@ export function LearningCatalog({
           </DropdownMenu>
         </div>
       </div>
+
+      {refreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>{copy.learning.errorDescription}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => catalogQuery.refetch()}
+          >
+            {getUiCopy(locale).actions.retry}
+          </Button>
+        </div>
+      ) : null}
 
       {status === 'loading' ? (
         <LoadingState label={copy.learning.title} />

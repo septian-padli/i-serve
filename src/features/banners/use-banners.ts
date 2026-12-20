@@ -1,47 +1,60 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useProtectedSession } from '../application/protected-dashboard';
 import type { UiLocale } from '../../lib/ui/types';
+import type { BannerPublicList } from '../../contracts/dto';
 import type { StudentBannerSlide } from '../dashboard/types';
 import { bannersClient } from './api-client';
 import { toBannerSlides } from './banner-mappers';
-import { CACHE_TTL_MS } from '../../lib/query/query-client';
 import { keys } from '../../lib/query/keys';
+import { useAuthorizedQuery } from '../../lib/query/scoped-queries';
+import type { AccessRequest } from '../../lib/query/access-client';
 
 export type BannersState = 'loading' | 'ready' | 'empty' | 'error';
 export interface UseBannersResult {
   state: BannersState;
   slides: StudentBannerSlide[];
   retry: () => void;
+  /** A warm background refresh failed; the previous slides are retained. */
+  refreshFailed: boolean;
+}
+
+/** Exact access request for the banner identities actually rendered. */
+export function bannerAccessRequest(data: BannerPublicList): AccessRequest {
+  return { bannerIds: data.items.map((item) => item.id) };
 }
 
 /**
- * Published banner metadata through the shared query cache. Published content
- * TTL applies (180s); the banner list is account-scoped at the provider
- * boundary and the public endpoint itself is role-filtered server-side.
+ * Published banner metadata through the shared authorized query cache.
+ * Published content TTL applies (180s); the key is account-scoped and a fresh
+ * access snapshot must confirm every rendered banner before cached slides are
+ * shown again.
  */
 export function useBanners(locale: UiLocale): UseBannersResult {
   const { profile } = useProtectedSession();
-  const result = useQuery({
+  const result = useAuthorizedQuery<BannerPublicList>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.studentBanners(profile.slug),
-    queryFn: ({ signal }) => bannersClient.listPublic({ signal }),
-    meta: { ttl: 'publishedContent' as const },
-    staleTime: CACHE_TTL_MS.publishedContent,
+    fetch: ({ signal }) => bannersClient.listPublic({ signal }),
+    accessFor: bannerAccessRequest,
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
   });
-  const slides = result.data
-    ? toBannerSlides(result.data.items, locale)
-    : [];
-  const retry = () => void result.refetch();
-  if (result.isPending) {
-    return { state: 'loading', slides: [], retry };
+  const slides = result.data ? toBannerSlides(result.data.items, locale) : [];
+  const retry = result.refetch;
+  const refreshFailed =
+    result.status === 'ready' ? result.refreshError !== null : false;
+  if (result.status === 'loading') {
+    return { state: 'loading', slides: [], retry, refreshFailed: false };
   }
-  if (result.isError) {
-    return { state: 'error', slides: [], retry };
+  if (result.status === 'error') {
+    return { state: 'error', slides: [], retry, refreshFailed: false };
   }
   return {
     state: slides.length === 0 ? 'empty' : 'ready',
     slides,
     retry,
+    refreshFailed,
   };
 }

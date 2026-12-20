@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { SessionSummary, UnitPublic } from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import {
   EmptyState,
   ErrorState,
@@ -36,8 +37,7 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
-import { useQuery } from '@tanstack/react-query';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import {
   ProgressMeter,
@@ -47,6 +47,7 @@ import {
 import type { ActivityType } from '@/features/dashboard/types';
 import { activityIdentityKey } from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
+import { unitAccessRequest } from './unit-cache';
 import { activityHref } from './student-helpers';
 import {
   loadStudentLearningProjection,
@@ -219,40 +220,62 @@ export function UnitDetailView({
   const materialsPanelId = React.useId();
   const [objectivesOpen, setObjectivesOpen] = React.useState(true);
   const [materialsOpen, setMaterialsOpen] = React.useState(true);
-  const unitQuery = useQuery({
+  const unitQuery = useAuthorizedQuery<UnitPublic>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.publicUnit(profile.slug, unitSlug),
-    queryFn: ({ signal }) => m02Client.getPublicUnit(unitSlug, { signal }),
+    fetch: ({ signal }) => m02Client.getPublicUnit(unitSlug, { signal }),
+    access: unitAccessRequest(unitSlug),
+    ttl: 'publishedContent',
     enabled: profile.role === 'student',
-    staleTime: CACHE_TTL_MS.publishedContent,
-    retry: false,
   });
-  const projectionQuery = useQuery({
+  const projectionQuery = useAuthorizedQuery<StudentLearningProjection>({
+    profileSlug: profile.slug,
+    role: 'student',
     queryKey: keys.studentDashboardProjection(profile.slug, [unitSlug]),
-    queryFn: ({ signal }) =>
+    fetch: ({ signal }) =>
       loadStudentLearningProjection([unitSlug], { signal }),
+    access: {},
+    ttl: 'personalProjection',
     enabled: profile.role === 'student',
-    staleTime: CACHE_TTL_MS.personalProjection,
-    retry: false,
   });
+  // Initial props are a render placeholder only: a denied/invalid fresh gate
+  // always wins over them and they are never treated as validation.
   const publicUnit: UnitPublic | null =
-    unitQuery.data ?? initialUnit ?? null;
-  const status: UnitDetailUnitStatus = unitQuery.isError
-    ? unitQuery.error instanceof ApiProblemError &&
-      (unitQuery.error.status === 404 || unitQuery.error.status === 400)
-      ? 'not_found'
-      : 'error'
-    : publicUnit
-      ? 'ready'
-      : initialUnit === null
+    unitQuery.status === 'error'
+      ? null
+      : (unitQuery.data ?? initialUnit ?? null);
+  const status: UnitDetailUnitStatus =
+    unitQuery.status === 'error'
+      ? unitQuery.error instanceof ApiProblemError &&
+        (unitQuery.error.status === 404 || unitQuery.error.status === 400)
         ? 'not_found'
-        : 'loading';
-  const projectionData = projectionQuery.data ?? initialProjection ?? null;
+        : 'error'
+      : unitQuery.status === 'ready'
+        ? publicUnit
+          ? 'ready'
+          : 'not_found'
+        : publicUnit
+          ? 'ready'
+          : initialUnit === null
+            ? 'not_found'
+            : 'loading';
+  const projectionData =
+    projectionQuery.status === 'error'
+      ? null
+      : (projectionQuery.data ?? initialProjection ?? null);
   const projectionState: 'loading' | 'ready' | 'error' =
-    projectionQuery.isError
+    projectionQuery.status === 'error'
       ? 'error'
-      : projectionData
+      : projectionQuery.status === 'ready'
         ? 'ready'
-        : 'loading';
+        : projectionData
+          ? 'ready'
+          : 'loading';
+  const unitRefreshError =
+    unitQuery.status === 'ready' ? unitQuery.refreshError : null;
+  const projectionRefreshError =
+    projectionQuery.status === 'ready' ? projectionQuery.refreshError : null;
 
   const unitAttemptSummary =
     projectionState === 'ready'
@@ -472,6 +495,29 @@ export function UnitDetailView({
         <p role="alert" className="text-xs leading-relaxed text-destructive">
           {copy.unitDetail.historyLoadError}
         </p>
+      ) : null}
+      {unitRefreshError || projectionRefreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>
+            {unitRefreshError
+              ? copy.learning.errorDescription
+              : copy.unitDetail.historyLoadError}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (unitRefreshError) unitQuery.refetch();
+              if (projectionRefreshError) projectionQuery.refetch();
+            }}
+          >
+            {getUiCopy(locale).actions.retry}
+          </Button>
+        </div>
       ) : null}
       {projectionState === 'ready' && projectionData?.truncated ? (
         <p

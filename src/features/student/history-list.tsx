@@ -33,13 +33,21 @@ import {
   type DataTableColumn,
 } from '@/components/patterns';
 import { m02Client } from '@/features/learning-content/api-client';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { CACHE_TTL_MS } from '@/lib/query/query-client';
 import { keys, type HistoryFilters } from '@/lib/query/keys';
+import { fetchAccessSnapshot } from '@/lib/query/access-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Button } from '@/components/ui/button';
 import { HistoryOutcomeChart } from './history-outcome-chart';
+import {
+  canUseInitialHistoryPage,
+  historyHasMore,
+  historySummaryFromPages,
+  mergeHistoryPages,
+} from './history-query';
 import { getStudentUiCopy } from './student-copy';
 import {
   assessmentStatusBadgeKind,
@@ -91,6 +99,54 @@ function HistoryTableSkeleton({ label }: { label: string }) {
 interface HistoryRow {
   routeSlug: string;
   summary: SessionSummary;
+}
+
+type HistoryGateState = 'pending' | 'ok' | 'error';
+
+/**
+ * Fresh account-access gate for the history view. A cached history entry is
+ * hidden until an authoritative snapshot succeeds on mount and on every
+ * filter change. Server-rendered initial rows are a placeholder only: they are
+ * discarded as soon as the gate reports an error. The gate performs no state
+ * update during the effect body, so cached data is hidden by derivation.
+ */
+function useHistoryFreshGate(
+  enabled: boolean,
+  keySignature: string,
+  hasCachedEntry: boolean,
+): { state: HistoryGateState; retry: () => void } {
+  const [attempt, setAttempt] = React.useState(0);
+  const [validation, setValidation] = React.useState<{
+    state: 'ok' | 'error';
+    key: string;
+    attempt: number;
+  }>({ state: 'ok', key: '', attempt: -1 });
+  React.useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void fetchAccessSnapshot({}, { signal: controller.signal })
+      .then(() => {
+        if (!controller.signal.aborted) {
+          setValidation({ state: 'ok', key: keySignature, attempt });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setValidation({ state: 'error', key: keySignature, attempt });
+        }
+      });
+    return () => controller.abort();
+  }, [enabled, keySignature, attempt]);
+  const matches =
+    validation.key === keySignature && validation.attempt === attempt;
+  return {
+    state: matches
+      ? validation.state
+      : hasCachedEntry
+        ? 'pending'
+        : 'ok',
+    retry: () => setAttempt((value) => value + 1),
+  };
 }
 
 function buildApiFilters(
@@ -149,21 +205,27 @@ export function HistoryList({
   const hasActiveFilters = urlState.hasActiveFilters;
 
   const { profile } = useProtectedSession();
-  const [appendedItems, setAppendedItems] = React.useState<SessionSummary[]>(
-    [],
+  const historyFilters: HistoryFilters = {
+    search: search.trim(),
+    activityFilter,
+    statusFilter,
+    unitFilter,
+  };
+  const historyKey = keys.studentHistory(profile.slug, historyFilters);
+  const historyKeySignature = JSON.stringify(historyKey);
+  const queryClient = useQueryClient();
+  const freshGate = useHistoryFreshGate(
+    profile.role === 'student',
+    historyKeySignature,
+    queryClient.getQueryData(historyKey) !== undefined,
   );
-  const [appendedCursor, setAppendedCursor] = React.useState<{
-    nextCursor: string | null;
-    hasMore: boolean;
-  }>({
-    nextCursor: initialPage?.pagination.nextCursor ?? null,
-    hasMore: initialPage?.pagination.hasMore ?? false,
-  });
-  const [loadingMore, setLoadingMore] = React.useState(false);
-  const [loadMoreError, setLoadMoreError] = React.useState<string | null>(null);
-  const unitOptionsQuery = useQuery({
-    queryKey: ['iserve', 'resource', 'lookup:student-units'],
-    queryFn: async ({ signal }) => {
+  const unitOptionsQuery = useAuthorizedQuery<
+    Array<{ value: string; label: string }>
+  >({
+    profileSlug: profile.slug,
+    role: 'student',
+    queryKey: keys.studentUnitLookup(profile.slug),
+    fetch: async ({ signal }) => {
       const all: Array<{ value: string; label: string }> = [];
       let pageNo = 1;
       let total = 0;
@@ -186,7 +248,9 @@ export function HistoryList({
       }
       return all;
     },
-    staleTime: CACHE_TTL_MS.publishedContent,
+    access: {},
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
   });
   const unitOptions = React.useMemo<Array<{ value: string; label: string }>>(
     () =>
@@ -198,83 +262,89 @@ export function HistoryList({
         : [{ value: 'all', label: copy.history.allOption }],
     [unitOptionsQuery.data, copy.history.allOption],
   );
-  const historyFilters: HistoryFilters = {
-    search,
-    activityFilter,
-    statusFilter,
-    unitFilter,
-  };
-  const historyQuery = useQuery({
+  const historyQuery = useInfiniteQuery({
     queryKey: keys.studentHistory(profile.slug, historyFilters),
-    queryFn: ({ signal }) =>
+    queryFn: ({ pageParam, signal }) =>
       m03Client.listHistory(
-        buildApiFilters(activityFilter, statusFilter, unitFilter, search),
+        {
+          ...buildApiFilters(activityFilter, statusFilter, unitFilter, search),
+          cursor: pageParam ?? undefined,
+        },
         { signal },
       ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.hasMore ? lastPage.pagination.nextCursor : null,
     enabled: profile.role === 'student',
     staleTime: CACHE_TTL_MS.studentHistory,
     retry: false,
   });
-  const historyPage = historyQuery.data ?? initialPage ?? null;
-  const nextCursor = appendedCursor.nextCursor ?? historyPage?.pagination.nextCursor ?? null;
-  const hasMore =
-    appendedCursor.nextCursor !== null
-      ? appendedCursor.hasMore
-      : (historyPage?.pagination.hasMore ?? false);
+  const pages = React.useMemo(
+    () => historyQuery.data?.pages ?? [],
+    [historyQuery.data],
+  );
+  // Server-rendered rows belong to the default filters only; an active filter
+  // must never inherit them or their cursor.
+  const initialPlaceholder = canUseInitialHistoryPage(historyFilters)
+    ? (initialPage ?? null)
+    : null;
+  const gateBlocked = freshGate.state === 'pending';
+  const gateFailed = freshGate.state === 'error';
   const items = React.useMemo<SessionSummary[]>(() => {
-    if (appendedItems.length === 0) return historyPage?.items ?? [];
-    const seen = new Set(
-      (historyPage?.items ?? []).map((item) => item.status.sessionSlug),
-    );
-    return [
-      ...(historyPage?.items ?? []),
-      ...appendedItems.filter(
-        (item) => !seen.has(item.status.sessionSlug),
-      ),
-    ];
-  }, [appendedItems, historyPage]);
-  const summary = {
-    total: historyPage?.summary?.total ?? items.length,
-    scored: historyPage?.summary?.scored ?? 0,
-    pendingOrWithheld: historyPage?.summary?.pendingOrWithheld ?? 0,
-    failedOrCancelled: historyPage?.summary?.failedOrCancelled ?? 0,
-  };
-  const loadState: 'loading' | 'ready' | 'error' = historyQuery.isError
-    ? 'error'
-    : historyPage
-      ? 'ready'
-      : 'loading';
-  const handleLoadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    setLoadMoreError(null);
-    try {
-      const page = await m03Client.listHistory({
-        ...buildApiFilters(activityFilter, statusFilter, unitFilter, search),
-        cursor: nextCursor,
-      });
-      setAppendedItems((prev) => {
-        const seen = new Set(
-          [...items, ...prev].map((item) => item.status.sessionSlug),
-        );
-        const fresh = page.items.filter(
-          (item) => !seen.has(item.status.sessionSlug),
-        );
-        return [...prev, ...fresh];
-      });
-      setAppendedCursor({
-        nextCursor: page.pagination.nextCursor,
-        hasMore: page.pagination.hasMore,
-      });
-    } catch {
-      setLoadMoreError(
-        locale === 'id'
-          ? 'Gagal memuat halaman berikutnya.'
-          : 'Unable to load the next page.',
-      );
-    } finally {
-      setLoadingMore(false);
+    if (gateBlocked || gateFailed) return [];
+    if (pages.length > 0) return mergeHistoryPages(pages);
+    return initialPlaceholder?.items ?? [];
+  }, [gateBlocked, gateFailed, pages, initialPlaceholder]);
+  const summary = React.useMemo(() => {
+    if (gateBlocked || gateFailed) {
+      return { total: 0, scored: 0, pendingOrWithheld: 0, failedOrCancelled: 0 };
     }
+    return historySummaryFromPages(
+      pages.length > 0
+        ? pages
+        : initialPlaceholder
+          ? [initialPlaceholder]
+          : [],
+      items,
+    );
+  }, [gateBlocked, gateFailed, pages, items, initialPlaceholder]);
+  const hasMore =
+    gateBlocked || gateFailed
+      ? false
+      : pages.length > 0
+        ? historyHasMore(pages)
+        : (initialPlaceholder?.pagination.hasMore ?? false);
+  const loadingMore = historyQuery.isFetchingNextPage;
+  const loadMoreError = historyQuery.isFetchNextPageError
+    ? locale === 'id'
+      ? 'Gagal memuat halaman berikutnya.'
+      : 'Unable to load the next page.'
+    : null;
+  const loadState: 'loading' | 'ready' | 'error' =
+    gateFailed || historyQuery.status === 'error'
+      ? 'error'
+      : gateBlocked
+        ? 'loading'
+        : historyQuery.status === 'success' ||
+            items.length > 0 ||
+            initialPlaceholder
+          ? 'ready'
+          : 'loading';
+  const warmRefreshFailed =
+    historyQuery.isRefetchError ||
+    (historyQuery.isError && Boolean(historyQuery.data));
+  const handleLoadMore = () => {
+    if (gateBlocked || gateFailed || loadingMore) return;
+    if (!hasMore) return;
+    if (!historyQuery.data) {
+      void historyQuery.refetch();
+      return;
+    }
+    void historyQuery.fetchNextPage();
+  };
+  const retryHistory = () => {
+    freshGate.retry();
+    void historyQuery.refetch();
   };
 
   const mergedUnitOptions = React.useMemo(() => {
@@ -588,6 +658,23 @@ export function HistoryList({
         </p>
       </section>
 
+      {warmRefreshFailed ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>{copy.learning.errorDescription}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={retryHistory}
+          >
+            {uiCopy.actions.retry}
+          </Button>
+        </div>
+      ) : null}
+
       <DataTable
         columns={columns}
         rows={rows}
@@ -688,7 +775,7 @@ export function HistoryList({
           <ErrorState
             title={copy.learning.errorTitle}
             description={copy.learning.errorDescription}
-            onRetry={() => void historyQuery.refetch()}
+            onRetry={retryHistory}
           />
         }
         emptyState={

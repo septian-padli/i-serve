@@ -48,6 +48,16 @@ import {
   formatStudentDateTime,
   interactionStatusBadgeKind,
 } from './student-helpers';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchAccessSnapshot } from '@/lib/query/access-client';
+import {
+  clearResultSummary,
+  isFinalizedResultCacheable,
+  readValidatedResultSummary,
+  resultSummaryAccessRequest,
+  writeValidatedResultSummary,
+  type SafeFinalizedResultSummary,
+} from './result-summary-cache';
 
 type VocabStatus =
   'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
@@ -68,8 +78,9 @@ export function ResultDetailView({
   sessionSlug: string;
   initialDetail?: ResultDetail | null;
 }) {
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const queryClient = useQueryClient();
 
   const [detail, setDetail] = React.useState<ResultDetail | null>(
     initialDetail ?? null,
@@ -83,17 +94,72 @@ export function ResultDetailView({
         ? 'not_found'
         : 'ready',
   );
+  const [cachedSummary, setCachedSummary] =
+    React.useState<SafeFinalizedResultSummary | null>(null);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
 
+  // Keep only an allowlisted finalized summary in the shared cache; every
+  // other terminal (or non-terminal) shape clears any earlier copy.
   React.useEffect(() => {
-    if (initialDetail !== undefined) return;
+    if (!detail) return;
+    if (!isFinalizedResultCacheable(detail)) {
+      clearResultSummary(queryClient, profile.slug, sessionSlug);
+      return;
+    }
+    let cancelled = false;
+    const request = resultSummaryAccessRequest(sessionSlug);
+    void fetchAccessSnapshot(request)
+      .then((snapshot) => {
+        if (cancelled) return;
+        writeValidatedResultSummary(
+          queryClient,
+          profile.slug,
+          sessionSlug,
+          detail,
+          snapshot,
+          Date.now(),
+        );
+      })
+      .catch(() => {
+        // Offline: keep nothing new; a revisit revalidates before display.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, queryClient, profile.slug, sessionSlug]);
+
+  React.useEffect(() => {
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
     async function load() {
-      setLoadState('loading');
+      // A supplied initialDetail is a render placeholder, never authority:
+      // the same fresh access gate runs before anything is kept on screen.
+      setLoadState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
       try {
+        const request = resultSummaryAccessRequest(sessionSlug);
+        const snapshot = await fetchAccessSnapshot(request);
+        if (cancelled) return;
+        const access = snapshot.results.find(
+          (entry) => entry.sessionSlug === sessionSlug,
+        );
+        if (access?.available !== true) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setCachedSummary(null);
+          setDetail(null);
+          setLoadState('not_found');
+          return;
+        }
+        setCachedSummary(
+          readValidatedResultSummary(
+            queryClient,
+            profile.slug,
+            sessionSlug,
+            snapshot,
+            Date.now(),
+          ),
+        );
         const fetched = await m03Client.getResult(sessionSlug);
         if (cancelled) return;
         setDetail(fetched);
@@ -138,6 +204,7 @@ export function ResultDetailView({
           err instanceof ApiProblemError &&
           (err.status === 404 || err.status === 400)
         ) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
           setDetail(null);
           setLoadState('not_found');
         } else {
@@ -151,13 +218,17 @@ export function ResultDetailView({
       cancelled = true;
       if (pollTimer !== null) clearTimeout(pollTimer);
     };
-  }, [sessionSlug, reloadNonce, initialDetail]);
+  }, [sessionSlug, reloadNonce, initialDetail, profile.slug, queryClient]);
 
   if (loadState === 'loading') {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={copy.resultDetail.titleFallback}
+          title={
+            cachedSummary?.sessionSlug === sessionSlug
+              ? cachedSummary.scenarioTitle
+              : copy.resultDetail.titleFallback
+          }
           breadcrumbs={[
             { label: copy.nav.home, href: localeHref('/app', locale) },
             {

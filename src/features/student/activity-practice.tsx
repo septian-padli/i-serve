@@ -66,6 +66,8 @@ import { usePracticeContent } from './use-practice-content';
 import { ActivityQuestionPanel } from './activity-question-panel';
 import { activityHref } from './student-helpers';
 import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
 
 type ActivityPhase =
   | 'ready'
@@ -149,8 +151,9 @@ export function ActivityPractice({
   initialScenario?: ScenarioPublic | null;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const queryClient = useQueryClient();
   const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
   const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
 
@@ -453,6 +456,7 @@ export function ActivityPractice({
               data.interactionStatus === 'cancelled'
             ) {
               writeStoredValue(storageKey, null);
+              notifyStudentSessionMutation(queryClient, profile.slug, slug);
               setPhase(
                 data.interactionStatus === 'cancelled'
                   ? 'cancelled'
@@ -468,7 +472,7 @@ export function ActivityPractice({
         }
       })();
     },
-    [clearPollTimer, storageKey],
+    [clearPollTimer, storageKey, queryClient, profile.slug],
   );
 
   if (loadState === 'loading') {
@@ -1065,6 +1069,7 @@ export function ActivityPractice({
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
       writeStoredValue(storageKey, null);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
       setPhase('assessment-pending');
       pollAssessmentUntilTerminal(sessionSlug, data.pollAfterMs ?? 1000);
     } catch (err) {
@@ -1091,6 +1096,7 @@ export function ActivityPractice({
         );
         if (etag) etagRef.current = etag;
         setSessionStatus(data);
+        notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
       } catch {
         // Best-effort cancel.
       }

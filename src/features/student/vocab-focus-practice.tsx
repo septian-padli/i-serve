@@ -62,6 +62,8 @@ import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { usePracticeContent } from './use-practice-content';
 import { getStudentUiCopy } from './student-copy';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
 import { VocabItemPanel } from './vocab-item-panel';
 
 type VocabPhase =
@@ -119,7 +121,8 @@ export function VocabFocusPractice({
   initialScenario?: ScenarioPublic | null;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
   const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
@@ -752,6 +755,7 @@ export function VocabFocusPractice({
           data.assessmentStatus !== 'pending' &&
           data.assessmentStatus !== 'processing';
         if (terminal) {
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
           setPhase('completed');
           return;
         }
@@ -778,6 +782,7 @@ export function VocabFocusPractice({
       );
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
 
       const terminal =
         data.assessmentStatus !== null &&
@@ -818,6 +823,7 @@ export function VocabFocusPractice({
       );
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
       writeStoredValue(storageKey, null);
       setPhase('cancelled');
     } catch (err) {

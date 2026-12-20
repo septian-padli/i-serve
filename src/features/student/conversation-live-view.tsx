@@ -30,6 +30,8 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { usePracticeContent } from './use-practice-content';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
 import { m03Client } from '@/features/conversation/api-client';
 import {
   ConversationRealtimeClient,
@@ -213,7 +215,8 @@ export function ConversationLiveView({
   enableReplay?: boolean;
 }) {
   const router = useRouter();
-  const { locale, appearance } = useProtectedSession();
+  const { locale, appearance, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
   const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
@@ -361,6 +364,7 @@ export function ConversationLiveView({
                   ? 'cancelled'
                   : 'completed',
               );
+              notifyStudentSessionMutation(queryClient, profile.slug, slug);
               return;
             }
 
@@ -371,7 +375,7 @@ export function ConversationLiveView({
         }
       })();
     },
-    [clearPollTimer],
+    [clearPollTimer, queryClient, profile.slug],
   );
 
   const playReplay = React.useCallback(
@@ -551,6 +555,11 @@ export function ConversationLiveView({
             setSessionStatus(status);
             setMicActive(false);
             setCaptionLines([]);
+            notifyStudentSessionMutation(
+              queryClient,
+              profile.slug,
+              status.sessionSlug,
+            );
             if (status.interactionStatus === 'cancelled') {
               setPhase('cancelled');
               return;
@@ -595,6 +604,8 @@ export function ConversationLiveView({
       copy.practice.stateErrorTitle,
       locale,
       pollAssessmentUntilTerminal,
+      queryClient,
+      profile.slug,
       scenarioSlug,
       unitSlug,
     ],
@@ -1010,6 +1021,7 @@ export function ConversationLiveView({
       );
       etagRef.current = nextEtag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, slug);
       setPhase('assessment-pending');
       pollAssessmentUntilTerminal(slug, data.pollAfterMs ?? 1000);
     } catch (err) {
@@ -1045,6 +1057,7 @@ export function ConversationLiveView({
         if (latest.etag) {
           const { data } = await m03Client.cancelSession(slug, latest.etag);
           setSessionStatus(data);
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
         }
       } catch {
         // Best-effort cancel if already closed.

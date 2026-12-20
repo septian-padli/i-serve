@@ -4,15 +4,15 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Info, Layers, Target } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useBanners } from '@/features/banners/use-banners';
-import { useQuery } from '@tanstack/react-query';
 import {
   buildStudentDashboardData,
   loadStudentDashboardData,
 } from '@/features/student/student-data';
-import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import { PageHeader } from '@/components/layout/page-header';
 import {
@@ -860,16 +860,21 @@ export function StudentDashboard({
   );
   const profileSlug =
     profile && 'slug' in profile ? profile.slug : undefined;
-  const liveDashboard = useQuery({
+  const liveDashboard = useAuthorizedQuery<StudentDashboardData>({
+    profileSlug: profileSlug ?? 'anonymous',
+    role: 'student',
     queryKey: profileSlug
       ? keys.studentDashboard(profileSlug)
       : keys.studentDashboard('anonymous'),
-    queryFn: ({ signal }) => loadStudentDashboardData({ locale, signal }),
-    enabled: data === undefined && profileSlug !== undefined,
-    staleTime: CACHE_TTL_MS.personalProjection,
-    retry: false,
+    fetch: ({ signal }) => loadStudentDashboardData({ locale, signal }),
+    access: {},
+    ttl: 'personalProjection',
+    enabled:
+      data === undefined &&
+      profileSlug !== undefined &&
+      profile?.role === 'student',
   });
-  const queryFailed = liveDashboard.isError;
+  const queryFailed = liveDashboard.status === 'error';
   const liveData = React.useMemo<StudentDashboardData | null>(() => {
     if (queryFailed) {
       return buildStudentDashboardData({
@@ -892,7 +897,7 @@ export function StudentDashboard({
       onRetry();
       return;
     }
-    void liveDashboard.refetch();
+    liveDashboard.refetch();
   }, [onRetry, liveDashboard]);
 
   const effectiveState: DashboardState = !resolvedIdentity
@@ -974,6 +979,15 @@ export function StudentDashboard({
 
   const canOpenLearning = availableSet.has('/app/learning');
   const canOpenHistory = availableSet.has('/app/history');
+  const uiCopy = getUiCopy(locale);
+  const dashboardRefreshFailed =
+    liveDashboard.status === 'ready' && liveDashboard.refreshError !== null;
+  const backgroundRefreshFailed =
+    dashboardRefreshFailed || banners.refreshFailed;
+  const retryBackgroundRefresh = () => {
+    if (dashboardRefreshFailed) retry();
+    if (banners.refreshFailed) banners.retry();
+  };
   const welcomeTitle = resolvedIdentity
     ? `${copy.student.welcomePrefix} ${resolvedIdentity.displayName}`
     : copy.student.pageTitle;
@@ -988,6 +1002,23 @@ export function StudentDashboard({
         title={welcomeTitle}
         description={copy.student.welcomeSubtitle}
       />
+
+      {effectiveState === 'ready' && backgroundRefreshFailed ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>{copy.student.errorDescription}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={retryBackgroundRefresh}
+          >
+            {uiCopy.actions.retry}
+          </Button>
+        </div>
+      ) : null}
 
       {effectiveState === 'ready' ? (
         banners.state === 'loading' ? (
