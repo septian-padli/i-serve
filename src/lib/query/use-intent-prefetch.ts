@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CACHE_TTL_MS } from './query-client';
+import { SESSION_INVALIDATED_EVENT } from './cache-security';
 import {
   INTENT_PREFETCH_DELAY_MS,
   cancelIntentPrefetch,
@@ -10,6 +11,8 @@ import {
   isIntentPrefetchAllowed,
   startIntentPrefetch,
 } from './intent-prefetch';
+
+export const INTENT_TOUCH_CANCEL_TOLERANCE_PX = 12;
 
 export interface IntentPrefetchOptions<TData> {
   readonly queryKey: readonly unknown[];
@@ -24,7 +27,10 @@ export interface IntentPrefetchHandlers {
   readonly onMouseLeave: () => void;
   readonly onFocus: () => void;
   readonly onBlur: () => void;
-  readonly onTouchStart: () => void;
+  readonly onTouchStart: (event?: React.TouchEvent<Element>) => void;
+  readonly onTouchMove: (event?: React.TouchEvent<Element>) => void;
+  readonly onTouchCancel: () => void;
+  readonly onScroll: () => void;
 }
 
 /**
@@ -41,6 +47,10 @@ export function useIntentPrefetch<TData>(
   const enabled = options.enabled ?? true;
   const keySignature = JSON.stringify(queryKey);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchOriginRef = React.useRef<{
+    x: number;
+    y: number;
+  } | null>(null);
   const queryKeyRef = React.useRef(queryKey);
   const fetcherRef = React.useRef(fetcher);
 
@@ -58,6 +68,7 @@ export function useIntentPrefetch<TData>(
 
   const cancel = React.useCallback(() => {
     clearTimer();
+    touchOriginRef.current = null;
     cancelIntentPrefetch(client, queryKeyRef.current);
   }, [clearTimer, client]);
 
@@ -74,22 +85,70 @@ export function useIntentPrefetch<TData>(
     }, delayMs);
   }, [client, delayMs, enabled, ttl]);
 
-  React.useEffect(
-    () => () => {
-      clearTimer();
-    },
-    [clearTimer],
-  );
+  // Cancel pending timers and unconsumed requests on unmount, key changes and
+  // QueryClient/session replacement. The cleanup closure captures the old
+  // client and query key before the ref update effect runs for the new render.
+  React.useEffect(() => {
+    if (!enabled) {
+      cancel();
+      return;
+    }
+    return () => {
+      cancel();
+    };
+  }, [cancel, enabled, keySignature]);
 
-  // Re-run cleanup when the key changes so a pending timer cannot target the
-  // previous resource.
-  React.useEffect(() => clearTimer, [clearTimer, keySignature]);
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleScroll = () => cancel();
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') cancel();
+    };
+    const handleOffline = () => cancel();
+    const handleSessionInvalidated = () => cancel();
+    window.addEventListener('scroll', handleScroll, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener(SESSION_INVALIDATED_EVENT, handleSessionInvalidated);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener(
+        SESSION_INVALIDATED_EVENT,
+        handleSessionInvalidated,
+      );
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [cancel]);
 
   return {
     onMouseEnter: start,
     onMouseLeave: cancel,
     onFocus: start,
     onBlur: cancel,
-    onTouchStart: start,
+    onTouchStart: (event) => {
+      const touch = event?.touches?.[0];
+      touchOriginRef.current = touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
+      start();
+    },
+    onTouchMove: (event) => {
+      const touch = event?.touches?.[0];
+      const origin = touchOriginRef.current;
+      if (touch && origin) {
+        const moved = Math.hypot(
+          touch.clientX - origin.x,
+          touch.clientY - origin.y,
+        );
+        if (moved <= INTENT_TOUCH_CANCEL_TOLERANCE_PX) return;
+      }
+      cancel();
+    },
+    onTouchCancel: cancel,
+    onScroll: cancel,
   };
 }

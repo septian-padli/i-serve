@@ -105,6 +105,16 @@ export function startIntentPrefetch<TData>(
   const existing = entries.get(signature);
   if (existing) return;
 
+  // At most one unconsumed speculative request may be live per QueryClient.
+  // Consumed entries were removed by consumeIntentPrefetch and are owned by
+  // their destination query, so they are never aborted here.
+  for (const [otherSignature, otherEntry] of entries) {
+    if (otherSignature === signature) continue;
+    if (otherEntry.cleanupTimer) clearTimeout(otherEntry.cleanupTimer);
+    entries.delete(otherSignature);
+    otherEntry.controller.abort();
+  }
+
   const controller = new AbortController();
   const startedAt = Date.now();
   const settle = (): void => {

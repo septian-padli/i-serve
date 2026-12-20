@@ -48,6 +48,44 @@ describe('intent prefetch safety', () => {
     expect(consumeIntentPrefetch<string>(client, key)).toBeNull();
   });
 
+  test('keeps at most one unconsumed speculative fetch per QueryClient', () => {
+    const client = new QueryClient();
+    const keyA = ['intent', 'active-a'];
+    const keyB = ['intent', 'active-b'];
+    let abortedA = false;
+    startIntentPrefetch(client, keyA, ({ signal }) => {
+      signal.addEventListener('abort', () => {
+        abortedA = true;
+      });
+      return new Promise<string>(() => undefined);
+    });
+    startIntentPrefetch(client, keyB, async () => 'b');
+    expect(abortedA).toBe(true);
+    expect(consumeIntentPrefetch(client, keyA)).toBeNull();
+    expect(consumeIntentPrefetch(client, keyB)).not.toBeNull();
+  });
+
+  test('does not abort a prefetch already handed to a consumer', async () => {
+    const client = new QueryClient();
+    const keyA = ['intent', 'consumed-a'];
+    const keyB = ['intent', 'consumed-b'];
+    let abortedA = false;
+    const { promise: promiseA, resolve: releaseA } =
+      Promise.withResolvers<string>();
+    startIntentPrefetch(client, keyA, ({ signal }) => {
+      signal.addEventListener('abort', () => {
+        abortedA = true;
+      });
+      return promiseA;
+    });
+    const consumedA = consumeIntentPrefetch<string>(client, keyA);
+    expect(consumedA).not.toBeNull();
+    startIntentPrefetch(client, keyB, async () => 'b');
+    expect(abortedA).toBe(false);
+    releaseA('a');
+    expect(await consumedA).toBe('a');
+  });
+
   test('cancels an unconsumed in-flight request and never reuses it', async () => {
     const client = new QueryClient();
     let aborted = false;
