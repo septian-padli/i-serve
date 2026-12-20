@@ -5,8 +5,8 @@
 - Branch: `caching-refinement`
 - Start SHA: `ae8ac25` (full: `ae8ac25` on `caching-refinement`, R02 closed; pre-R03 application baseline)
 - Worktree: `/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement` (single checkout; no second worktree)
-- Phase/step: R05 COMPLETE; R06 in progress
-- Last commit SHA: `c17b727` (R05 application commit; R05 closure commit follows)
+- Phase/step: R07 COMPLETE; R08 in progress
+- Last commit SHA: `e00a2ee` (R07 403 refetch-loop fix; R07 closure commit follows)
 - Active worker files: none
 - Run-owned processes/resources: Postgres test containers `iserve-r03-postgres` (5547), `iserve-r04-postgres` (5548), `iserve-r05-postgres` (5550); local SMTP sink (`/tmp/iserve-smtp-sink.mjs`, port 2526); remove/stop before final report
 - Evidence locations: `docs/chore/caching-refinement/rNN-evidence/`, closures `rNN-closure.md`
@@ -23,7 +23,7 @@
 - R03: COMPLETE
 - R04: COMPLETE
 - R05: COMPLETE
-- R06: IN_PROGRESS
-- R07: PENDING
-- R08: PENDING
+- R06: COMPLETE
+- R07: COMPLETE
+- R08: IN_PROGRESS
 - Final cross-roadmap verification: PENDING

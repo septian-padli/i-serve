@@ -492,7 +492,13 @@ async function probe(
         name,
         url: page.url(),
         unitDataGetsBeforeClick: beforeClick,
-        accessStatuses: accessRequests.map((request) => request.status),
+        accessRequestCount: accessRequests.length,
+        accessUrls: [...new Set(accessRequests.map((request) => request.url))],
+        accessTiming: accessRequests.slice(0, 8).map((request) => ({
+          url: request.url,
+          startedAt: request.startedAt,
+          status: request.status,
+        })),
         scenarioLinksVisible: await page
           .locator(`a[href*="/${TARGET_SCENARIO}/"]`)
           .count(),
