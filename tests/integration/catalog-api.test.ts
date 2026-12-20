@@ -715,10 +715,10 @@ describe('card query parameters', () => {
   });
 
   test('keeps empty and out-of-range pages consistent', async () => {
-    const first = await cardPage({ page: 1 });
-    const beyond = await cardPage({ page: 999 });
+    const first = await cardPage({ page: 1, pageSize: 6 });
+    const beyond = await cardPage({ page: 999, pageSize: 6 });
     expect(beyond.items).toEqual([]);
-    expect(beyond.pagination).toMatchObject({
+    expect(beyond.pagination).toEqual({
       page: 999,
       pageSize: 6,
       total: first.pagination.total,

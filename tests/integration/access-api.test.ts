@@ -24,8 +24,7 @@ if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 
 type AccessRoute = typeof import('../../src/app/api/v1/me/access/route');
-type AccessService =
-  typeof import('../../src/features/access/access-service');
+type AccessService = typeof import('../../src/features/access/access-service');
 type DatabaseClientModule =
   typeof import('../../src/infrastructure/database/client');
 
@@ -323,15 +322,16 @@ beforeAll(async () => {
   await runMigrations(testUrl);
 
   accessRoute = await import('../../src/app/api/v1/me/access/route');
-  ({ getAccessSnapshot } = await import(
-    '../../src/features/access/access-service'
-  ));
-  ({ createDatabaseClient } = await import(
-    '../../src/infrastructure/database/client'
-  ));
+  ({ getAccessSnapshot } =
+    await import('../../src/features/access/access-service'));
+  ({ createDatabaseClient } =
+    await import('../../src/infrastructure/database/client'));
 
   const suffix = Date.now().toString(36);
-  const student = await provisionUser('student', `access-s.${suffix}@example.test`);
+  const student = await provisionUser(
+    'student',
+    `access-s.${suffix}@example.test`,
+  );
   studentCookie = student.cookie;
   studentProfileId = student.profileId;
   const lecturer = await provisionUser(
@@ -373,7 +373,9 @@ beforeAll(async () => {
   const alphaDraft = await createDraftScenario(alpha.unitId, 'alpha-draft');
   ids.scenario.alphaDraft = alphaDraft.scenarioId;
   ids.scenarioVersion.alphaDraft = alphaDraft.scenarioVersionId;
-  await createActivity(alphaDraft.scenarioId, 'conversation', { enabled: true });
+  await createActivity(alphaDraft.scenarioId, 'conversation', {
+    enabled: true,
+  });
 
   const beta = await createPublishedUnit('beta-unit');
   ids.unit.beta = beta.unitId;
@@ -464,9 +466,7 @@ afterAll(async () => {
 
 describe('GET /api/v1/me/access resource validation', () => {
   test('denies unauthenticated and inactive callers without caching', async () => {
-    const unauth = await accessRoute.GET(
-      accessRequest('unitSlugs=alpha-unit'),
-    );
+    const unauth = await accessRoute.GET(accessRequest('unitSlugs=alpha-unit'));
     expect(unauth.status).toBe(401);
     expect(unauth.headers.get('cache-control')).toBe('no-store');
     expect(unauth.headers.get('content-type')).toContain(
@@ -524,10 +524,7 @@ describe('GET /api/v1/me/access resource validation', () => {
       'unknown-unit/unknown-scenario',
     ]);
     const byRef = new Map(
-      body.scenarios.map((entry) => [
-        `${entry.unitSlug}/${entry.slug}`,
-        entry,
-      ]),
+      body.scenarios.map((entry) => [`${entry.unitSlug}/${entry.slug}`, entry]),
     );
     expect(byRef.get('alpha-unit/alpha-one')).toMatchObject({
       available: true,
@@ -603,9 +600,7 @@ describe('GET /api/v1/me/access resource validation', () => {
 
   test('combined unit and scenario request matches separate requests exactly', async () => {
     const unitOnly = await snapshot('unitSlugs=alpha-unit');
-    const scenarioOnly = await snapshot(
-      'scenarioRefs=alpha-unit/alpha-one',
-    );
+    const scenarioOnly = await snapshot('scenarioRefs=alpha-unit/alpha-one');
     const combined = await snapshot(
       'unitSlugs=alpha-unit&scenarioRefs=alpha-unit/alpha-one',
     );
@@ -615,9 +610,8 @@ describe('GET /api/v1/me/access resource validation', () => {
 
   test('revision changes when activity availability changes', async () => {
     const unitBefore = (await snapshot('unitSlugs=zeta-unit')).units[0]!;
-    const scenarioBefore = (
-      await snapshot('scenarioRefs=zeta-unit/zeta-one')
-    ).scenarios[0]!;
+    const scenarioBefore = (await snapshot('scenarioRefs=zeta-unit/zeta-one'))
+      .scenarios[0]!;
     expect(unitBefore.available).toBe(true);
     expect(scenarioBefore.available).toBe(true);
 
@@ -626,9 +620,8 @@ describe('GET /api/v1/me/access resource validation', () => {
        WHERE id = ${ids.activityConfig.zetaConversation}
     `;
     const unitAfter = (await snapshot('unitSlugs=zeta-unit')).units[0]!;
-    const scenarioAfter = (
-      await snapshot('scenarioRefs=zeta-unit/zeta-one')
-    ).scenarios[0]!;
+    const scenarioAfter = (await snapshot('scenarioRefs=zeta-unit/zeta-one'))
+      .scenarios[0]!;
     expect(unitAfter.available).toBe(true);
     expect(scenarioAfter.available).toBe(true);
     expect(unitAfter.revision).not.toBe(unitBefore.revision);
@@ -639,9 +632,8 @@ describe('GET /api/v1/me/access resource validation', () => {
        WHERE id = ${ids.activityConfig.zetaActivity}
     `;
     const unitHidden = (await snapshot('unitSlugs=zeta-unit')).units[0]!;
-    const scenarioHidden = (
-      await snapshot('scenarioRefs=zeta-unit/zeta-one')
-    ).scenarios[0]!;
+    const scenarioHidden = (await snapshot('scenarioRefs=zeta-unit/zeta-one'))
+      .scenarios[0]!;
     expect(unitHidden.available).toBe(true);
     expect(unitHidden.revision).not.toBe(unitAfter.revision);
     expect(scenarioHidden).toEqual({
@@ -795,16 +787,15 @@ describe('GET /api/v1/me/access resource validation', () => {
     const withCatalog = await snapshot(
       `unitSlugs=alpha-unit&catalog=${encodeURIComponent(rawCatalog)}`,
     );
-    expect(withCatalog.catalog?.revision).toBeTruthy();
+    const catalogRevision = withCatalog.catalog?.revision;
+    expect(catalogRevision).toBeTruthy();
     expect(withCatalog.units).toEqual(withoutCatalog.units);
     const dbClient = createDatabaseClient(testUrl!, { max: 1 });
     try {
-      const { listPublishedUnitCards } = await import(
-        '../../src/features/learning-content/student-catalog'
-      );
-      const { normalizeStudentCatalogQuery } = await import(
-        '../../src/features/learning-content/catalog-query'
-      );
+      const { listPublishedUnitCards } =
+        await import('../../src/features/learning-content/student-catalog');
+      const { normalizeStudentCatalogQuery } =
+        await import('../../src/features/learning-content/catalog-query');
       const query = normalizeStudentCatalogQuery({
         page: 1,
         pageSize: 6,
@@ -824,7 +815,7 @@ describe('GET /api/v1/me/access resource validation', () => {
       );
       expect(page.ok).toBe(true);
       if (page.ok) {
-        expect(page.page.revision).toBe(withCatalog.catalog?.revision);
+        expect(page.page.revision).toBe(catalogRevision ?? '');
       }
     } finally {
       await dbClient.close();
@@ -839,9 +830,7 @@ describe('GET /api/v1/me/access resource validation', () => {
        WHERE id = ${ids.activityConfig.zetaConversation}
     `;
     try {
-      const after = await snapshot(
-        `catalog=${encodeURIComponent(rawCatalog)}`,
-      );
+      const after = await snapshot(`catalog=${encodeURIComponent(rawCatalog)}`);
       expect(after.catalog?.revision).not.toBe(before.catalog?.revision);
       expect(after.catalog?.revision).toBeTruthy();
     } finally {
@@ -851,12 +840,14 @@ describe('GET /api/v1/me/access resource validation', () => {
          WHERE id = ${ids.activityConfig.zetaConversation}
       `;
     }
-    for (const invalid of ['page=0', 'pageSize=101', 'sort=nope', 'direction=up']) {
+    for (const invalid of [
+      'page=0',
+      'pageSize=101',
+      'sort=nope',
+      'direction=up',
+    ]) {
       const response = await accessRoute.GET(
-        accessRequest(
-          `catalog=${encodeURIComponent(invalid)}`,
-          studentCookie,
-        ),
+        accessRequest(`catalog=${encodeURIComponent(invalid)}`, studentCookie),
       );
       expect(response.status).toBe(422);
       const problem = (await response.json()) as { code: string };

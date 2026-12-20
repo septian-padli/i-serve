@@ -436,6 +436,13 @@ test.describe('R02 catalog projection and security states', () => {
     expect(lecturer.status()).toBe(403);
   });
 
+  test('unauthenticated visitor never reaches the catalog', async ({
+    page,
+  }) => {
+    await page.goto('/app/learning');
+    await expect(page).toHaveURL(/\/login/);
+  });
+
   test('account switch never leaks the previous catalog cache', async ({
     page,
   }) => {
@@ -522,9 +529,24 @@ test.describe('R02 collection mutation in the browser', () => {
         page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`),
       ).toBeVisible();
       expect(afterEnable.card.length).toBeGreaterThan(0);
+
+      // Empty search result becomes filled after a metadata change.
+      await page.getByRole('searchbox').fill('r02 empty-to-filled token');
+      await expect(
+        page.getByRole('heading', { name: 'No matching learning units' }),
+      ).toBeVisible();
+      await renameR02Unit('r02-extra-02', 'r02 empty-to-filled token unit');
+      const afterFill = track(page);
+      await gotoDashboardAndBack(page);
+      await page.getByRole('searchbox').fill('r02 empty-to-filled token');
+      await expect(
+        page.locator('a[href="/app/learning/r02-extra-02"]'),
+      ).toBeVisible();
+      expect(afterFill.card.length).toBeGreaterThan(0);
     } finally {
       await enableR02UnitActivities(EXTRA_UNIT_SLUG);
       await renameR02Unit(EXTRA_UNIT_SLUG, EXTRA_UNIT_TITLE);
+      await renameR02Unit('r02-extra-02', 'R02 Extra Unit 02');
       await setR02UnitPublished(EXTRA_UNIT_SLUG, true);
     }
   });
