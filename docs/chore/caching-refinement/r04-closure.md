@@ -62,3 +62,11 @@ Remaining DB hotspots observed for R05:
 - Statistics recomputation scans source window rows across six aggregate grains per session target.
 - Unit management and result filters still produce multiple SQL calls per interaction in cold navigation; counts are bounded and do not scale per row.
 - Query plans, statement counts and concurrency evidence stay with `r04-evidence/` and feed the R05 baseline.
+
+## Verdict, trade-offs, rollback and residual
+- **Verdict:** **PASS** for R04 scope; all R04 gates in this closure pass and lecturer authorization/conflict behavior remains intact.
+- **Diff:** `f4e7c91` implements bounded lecturer reads and `include=summary`; contract/bundle artifacts and ETag follow-up are in `4a447f3`; closure is `ca020cb`.
+- **Tests:** the gate table above records unit, contract, targeted security/freshness and typecheck coverage; raw evidence is under `r04-evidence/`.
+- **Trade-off:** optional summary projection adds bounded aggregate SQL for unit management while eliminating per-row requests; cold admin p95 moved `1027.94 → 1056.75 ms` (within the 15% watch), with no authorization or freshness weakening.
+- **Rollback:** revert R04 implementation/closure (`ca020cb`, `f4e7c91`) and R04-owned contract artifacts; keep the separate lecturer ETag fix if only summaries are rolled back. No database migration or stored-data change.
+- **Residual:** local synthetic evidence only; inherited catalog SQL gate was already closed by R02 and is not re-claimed; no open correctness blocker.

@@ -21,3 +21,11 @@ Status: COMPLETE
 ## Limits
 - Local synthetic fixture clone on loopback Postgres with mock storage; no CDN, external provider, or production telemetry.
 - Browser latency reflects local production build; absolute values are not production budgets.
+
+## Verdict, trade-offs, rollback and residual
+- **Verdict:** **PASS** for R07 scope; delayed intent prefetch and active-403 no-loop regression tests/paired benchmark passed.
+- **Diff:** `246757e` adds delayed prefetch; `7dad452`/`d16c9c6` harden benchmark probes; `e00a2ee` fixes active 403 eviction loops; `6992724` records closure/evidence.
+- **Tests:** intent-prefetch (`10`), foundation (`32`), catalog/unit-view (`20`) tests and the 20-pair serial benchmark passed as listed above.
+- **Trade-off:** optimistic prefetch adds mean requests before click `1 → 2` but lowers total requests `7 → 6.5` and click-to-settled p95 `160.35 → 125.75 ms`; only meaningful intent triggers and TTL/fresh validation remain in force.
+- **Rollback:** revert prefetch commits (`246757e`, `7dad452`, `d16c9c6`, `6992724`) and keep `e00a2ee` if only prefetch is rolled back; no schema migration or dependency change.
+- **Residual:** local synthetic fixture and mock storage; no CDN/production telemetry; absolute latency is not a production budget.

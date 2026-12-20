@@ -60,5 +60,12 @@ Unchanged routes (`student_dashboard`, `student_history`, `student_statistics`, 
 | No new provider or real external call | **PASS** — benchmark server used mock provider/storage and isolated DB |
 
 ## Handoff to R06
-
 R05 closes database query consolidation. Next roadmap phase is R06 per execution docs; use current branch state after this closure commit.
+
+## Verdict, trade-offs, rollback and residual
+- **Verdict:** **PASS** — affected SQL counts, scan volume, latency, semantic parity, authorization and typecheck gates passed.
+- **Diff:** `c17b727` changes dashboard/results/recompute queries; `9c5f33a` records closure/evidence.
+- **Tests:** typecheck and 24 affected dashboard/statistics/results/search/integrity tests passed; 36 benchmark flow comparisons returned HTTP 200 with zero failures, with evidence under `r05-evidence/`.
+- **Trade-off:** merged count/page and grouped recompute queries rely on existing indexes and retain the empty-deep count fallback; no new schema or dependency.
+- **Rollback:** revert `c17b727` (and docs `9c5f33a`) to restore the original queries; no migration or persisted-data change.
+- **Residual:** synthetic scale 6/100/1000 only; no production explain-plan telemetry; empty-deep p95 moved `8.24 → 9.95 ms` as disclosed above (within watch) with fallback retained.

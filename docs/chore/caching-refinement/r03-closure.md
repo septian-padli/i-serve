@@ -119,5 +119,12 @@ was never modified.
   verification evidence.
 
 ## 8. Remaining gates
-
 R04–R08 proceed from this closure. R03 has no open correctness blocker.
+
+## 9. Verdict, trade-offs, rollback and residual
+- **Verdict:** **PASS** for R03 scope: shared polling, invalidation ordering, cross-tab signals, worker lifecycle, and performance/security gates passed.
+- **Diff:** implementation commit `8eb3ab6` and benchmark alignment `eca6802`; changed files are summarized in section 7.
+- **Tests:** worker, polling, cache-sync, invalidation and component tests passed as recorded in section 6; no failure is attributed to R03.
+- **Trade-off:** polling deduplication and cross-tab invalidation add small client coordination overhead; cross-device open pages remain bounded by the existing fresh-access validation gate (1A).
+- **Rollback:** revert `8eb3ab6` and `eca6802` in reverse order; no schema migration, dependency, or persisted-data change to undo. Keep evidence commits separate.
+- **Residual:** no instant cross-device revocation for untouched open pages; live conversation WebSocket path unchanged; unrelated pre-existing unit failures remain outside R03 scope.

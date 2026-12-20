@@ -23,5 +23,12 @@ Status: COMPLETE
 - `bunx tsc --noEmit` — clean.
 
 ## Limits
-
 - Benchmarks use deterministic local mock TTS and in-memory signing only. No paid provider, CDN, or live external storage was exercised. Duration/cost figures are not provider billing evidence.
+
+## Verdict, trade-offs, rollback and residual
+- **Verdict:** **PASS** for R06 scope; signer/synthesis reuse benchmark and focused media tests pass.
+- **Diff:** `1e924d5` delivers bounded signing reuse, expiry validation and approved same-unit reference TTS reuse.
+- **Tests:** media-reuse, storage, vocab/activity API, audio-generation-pipeline, student component and typecheck checks passed as listed under Verification run; benchmark evidence is `r06-evidence/benchmark.json`.
+- **Trade-off:** reuse saves repeated mock signer/synthesis calls (`15 → 1`) at the cost of bounded in-memory cache state and stricter near-expiry rejection; access validation still runs every request.
+- **Rollback:** revert `1e924d5` to restore single-use signing and no reference TTS reuse; stored assets remain valid and no migration is required.
+- **Residual:** mock-only provider evidence, no CDN or live external storage; signed upload URLs, tokens, tickets and student recordings remain non-reusable.
