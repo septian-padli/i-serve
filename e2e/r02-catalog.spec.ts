@@ -64,8 +64,10 @@ function isScenarioGet(request: Request): boolean {
 }
 
 function isProjectionGet(request: Request): boolean {
+  if (request.method() !== 'GET') return false;
+  const url = new URL(request.url());
   return (
-    request.method() === 'GET' && pathOf(request) === '/api/v1/me/dashboard'
+    url.pathname === '/api/v1/me/dashboard' && url.searchParams.has('unitSlugs')
   );
 }
 
@@ -182,10 +184,10 @@ test.describe('R02 catalog card projection', () => {
     // Meaningful content: title link, objective preview + count, scenario
     // count, activity badge and CTA.
     const extraCard = page.locator('div.group').filter({
-      has: page.locator('a[href="/app/learning/r02-extra-01"]'),
+      has: page.locator('a[href^="/app/learning/r02-extra-01"]'),
     });
     await expect(
-      page.locator('a[href="/app/learning/r02-extra-01"]'),
+      page.locator('a[href^="/app/learning/r02-extra-01"]'),
     ).toBeVisible();
     await expect(extraCard.getByText('3 objectives')).toBeVisible();
     await expect(extraCard.getByText('+1 more')).toBeVisible();
@@ -201,7 +203,7 @@ test.describe('R02 catalog card projection', () => {
     await gotoCatalog(page);
     const log = track(page);
 
-    await page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
+    await page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
     await expect(page).toHaveURL(
       new RegExp(`/app/learning/${EXTRA_UNIT_SLUG}(\\?|$)`),
     );
@@ -213,11 +215,14 @@ test.describe('R02 catalog card projection', () => {
       `/api/v1/learning/units/${EXTRA_UNIT_SLUG}`,
     );
 
-    await page.getByRole('link', { name: /back to learning/i }).click();
+    await page
+      .locator('nav[aria-label="Breadcrumb"] a[href^="/app/learning"]')
+      .first()
+      .click();
     await expectSixCards(page);
     const detailAfterBack = log.detail.length;
 
-    await page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
+    await page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
     await expect(
       page.getByRole('heading', { level: 1, name: EXTRA_UNIT_TITLE }),
     ).toBeVisible();
@@ -228,11 +233,14 @@ test.describe('R02 catalog card projection', () => {
     // Focused practice content is reused after leaving and reopening.
     const practiceLink = page
       .locator(
-        `a[href="/app/learning/${EXTRA_UNIT_SLUG}/r02-extra-scenario-01/conversation"]`,
+        `a[href^="/app/learning/${EXTRA_UNIT_SLUG}/r02-extra-scenario-01/conversation"]`,
       )
       .first();
     await practiceLink.click();
     await expect(page).toHaveURL(/\/conversation(\/|\?|$)/);
+    await expect(
+      page.getByRole('button', { name: /start conversation/i }),
+    ).toBeVisible();
     const scenarioLoads = log.scenario.length;
     expect(scenarioLoads).toBeGreaterThan(0);
     await page.goBack();
@@ -241,6 +249,9 @@ test.describe('R02 catalog card projection', () => {
     ).toBeVisible();
     await practiceLink.click();
     await expect(page).toHaveURL(/\/conversation(\/|\?|$)/);
+    await expect(
+      page.getByRole('button', { name: /start conversation/i }),
+    ).toBeVisible();
     expect(log.scenario.length, 'practice content reused').toBe(scenarioLoads);
   });
 
@@ -249,6 +260,7 @@ test.describe('R02 catalog card projection', () => {
   }) => {
     await signInStudent(page);
     await gotoCatalog(page);
+    await expect(page.getByText(/activity completed/i).first()).toBeVisible();
     const log = track(page);
     await navTo(page, '/app');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
@@ -308,13 +320,15 @@ test.describe('R02 catalog search and filters', () => {
     await expectSixCards(page);
 
     await page.getByRole('button', { name: 'Meet the Guest' }).first().click();
-    const filtered = cardLinks(page);
-    await expect(filtered.first()).toBeVisible();
-    const count = await filtered.count();
+    const filteredCards = page.locator('div.group').filter({
+      has: page.locator('a[href^="/app/learning/"]'),
+    });
+    await expect(filteredCards.first()).toBeVisible();
+    const count = await filteredCards.count();
     expect(count).toBeGreaterThan(0);
     for (let index = 0; index < count; index += 1) {
       await expect(
-        filtered.nth(index).getByText('Meet the Guest'),
+        filteredCards.nth(index).getByText('Meet the Guest'),
       ).toBeVisible();
     }
 
@@ -353,6 +367,7 @@ test.describe('R02 catalog projection and security states', () => {
   }) => {
     await signInStudent(page);
     await gotoCatalog(page);
+    await expect(page.getByText(/activity completed/i).first()).toBeVisible();
     await navTo(page, '/app');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
@@ -377,6 +392,7 @@ test.describe('R02 catalog projection and security states', () => {
   }) => {
     await signInStudent(page);
     await gotoCatalog(page);
+    await expect(page.getByText(/activity completed/i).first()).toBeVisible();
     await navTo(page, '/app');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
@@ -487,7 +503,7 @@ test.describe('R02 collection mutation in the browser', () => {
     // Keep the mutated unit on the current page.
     await page.getByRole('searchbox').fill(EXTRA_UNIT_TITLE);
     await expect(
-      page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`),
+      page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`),
     ).toBeVisible();
 
     // Unchanged cache: a revisit runs access validation but no card data GET.
@@ -495,7 +511,7 @@ test.describe('R02 collection mutation in the browser', () => {
     await gotoDashboardAndBack(page);
     await page.getByRole('searchbox').fill(EXTRA_UNIT_TITLE);
     await expect(
-      page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`),
+      page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`),
     ).toBeVisible();
     expect(warm.card).toEqual([]);
 
@@ -516,7 +532,7 @@ test.describe('R02 collection mutation in the browser', () => {
       await gotoDashboardAndBack(page);
       await page.getByRole('searchbox').fill('R02 Extra Unit 01 Renamed');
       await expect(
-        page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`),
+        page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`),
       ).toHaveCount(0);
       expect(afterDisable.card.length).toBeGreaterThan(0);
 
@@ -526,7 +542,7 @@ test.describe('R02 collection mutation in the browser', () => {
       await gotoDashboardAndBack(page);
       await page.getByRole('searchbox').fill('R02 Extra Unit 01 Renamed');
       await expect(
-        page.locator(`a[href="/app/learning/${EXTRA_UNIT_SLUG}"]`),
+        page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`),
       ).toBeVisible();
       expect(afterEnable.card.length).toBeGreaterThan(0);
 
@@ -540,7 +556,7 @@ test.describe('R02 collection mutation in the browser', () => {
       await gotoDashboardAndBack(page);
       await page.getByRole('searchbox').fill('r02 empty-to-filled token');
       await expect(
-        page.locator('a[href="/app/learning/r02-extra-02"]'),
+        page.locator('a[href^="/app/learning/r02-extra-02"]'),
       ).toBeVisible();
       expect(afterFill.card.length).toBeGreaterThan(0);
     } finally {
@@ -612,6 +628,7 @@ test.describe('R02 network resilience', () => {
     await page.clock.install();
     await signInStudent(page);
     await gotoCatalog(page);
+    await expect(page.getByText(/activity completed/i).first()).toBeVisible();
     const log = track(page);
 
     await page.clock.fastForward(15_000);
