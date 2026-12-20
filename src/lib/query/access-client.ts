@@ -142,22 +142,17 @@ const inflight = new Map<string, Promise<AccessSnapshot>>();
 
 const TRANSIENT_ACCESS_STATUS = new Set([408, 500, 502, 503, 504]);
 
-async function fetchAccessOnce(
-  query: string,
-  signal?: AbortSignal,
-): Promise<AccessSnapshot> {
+async function fetchAccessOnce(query: string): Promise<AccessSnapshot> {
   try {
     const { data } = await requestJson<AccessSnapshot>(
       `/api/v1/me/access${query}`,
-      { signal },
     );
     return data;
   } catch (error) {
     const transient =
-      (error instanceof ApiProblemError &&
-        TRANSIENT_ACCESS_STATUS.has(error.status)) ||
-      (error instanceof TypeError && error.name !== 'AbortError');
-    if (!transient || signal?.aborted) throw error;
+      error instanceof ApiProblemError &&
+      TRANSIENT_ACCESS_STATUS.has(error.status);
+    if (!transient) throw error;
     // At most one transient retry, honoring Retry-After when present.
     let delayMs = 500;
     if (error instanceof ApiProblemError) {
@@ -167,20 +162,9 @@ async function fetchAccessOnce(
         delayMs = Math.min(seconds * 1000, 30_000);
       }
     }
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, delayMs);
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(new DOMException('Aborted', 'AbortError'));
-      };
-      if (signal) {
-        if (signal.aborted) onAbort();
-        else signal.addEventListener('abort', onAbort, { once: true });
-      }
-    });
+    await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
     const { data } = await requestJson<AccessSnapshot>(
       `/api/v1/me/access${query}`,
-      { signal },
     );
     return data;
   }
@@ -195,16 +179,14 @@ export async function fetchAccessSnapshot(
   init?: { signal?: AbortSignal },
 ): Promise<AccessSnapshot> {
   const query = buildAccessQuery(request);
-  const existing = inflight.get(query);
-  if (existing) {
-    if (!init?.signal) return existing;
-    return await raceAbort(existing, init.signal);
+  let promise = inflight.get(query);
+  if (!promise) {
+    promise = fetchAccessOnce(query).finally(() => {
+      inflight.delete(query);
+    });
+    inflight.set(query, promise);
   }
-  const promise = fetchAccessOnce(query, init?.signal).finally(() => {
-    inflight.delete(query);
-  });
-  inflight.set(query, promise);
-  return promise;
+  return init?.signal ? await raceAbort(promise, init.signal) : promise;
 }
 
 function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {

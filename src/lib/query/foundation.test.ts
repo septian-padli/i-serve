@@ -421,4 +421,44 @@ describe('access validation transport retry policy', () => {
       globalThis.fetch = originalFetch;
     }
   });
+  test('one caller abort does not cancel a shared in-flight validation for other callers', async () => {
+    const originalFetch = globalThis.fetch;
+    const snapshot: AccessSnapshot = {
+      scope: { profileSlug: 'student-a', role: 'student' },
+      units: [{ slug: 'menu-talk', available: true, revision: 'u1' }],
+      scenarios: [],
+      banners: [],
+      results: [],
+    };
+    let release: (() => void) | null = null;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    try {
+      globalThis.fetch = (async () => {
+        calls += 1;
+        await gate;
+        return new Response(JSON.stringify(snapshot), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as unknown as typeof fetch;
+      const { fetchAccessSnapshot } = await import('./access-client');
+      const controller = new AbortController();
+      const first = fetchAccessSnapshot(
+        { unitSlugs: ['menu-talk'] },
+        { signal: controller.signal },
+      );
+      const second = fetchAccessSnapshot({ unitSlugs: ['menu-talk'] });
+      controller.abort();
+      await expect(first).rejects.toThrow();
+      release?.();
+      const result = await second;
+      expect(calls).toBe(1);
+      expect(result.units[0]?.available).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
