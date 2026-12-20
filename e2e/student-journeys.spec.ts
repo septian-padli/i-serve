@@ -301,12 +301,15 @@ test.describe('Student practice journeys', () => {
   }) => {
     await ensureStudent(page);
     await collectPracticeEffects(page);
-    const backendRequests: string[] = [];
+    const backendRequests: Array<{ method: string; path: string }> = [];
     const socketRequests: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
       if (url.pathname.startsWith('/api/')) {
-        backendRequests.push(url.pathname);
+        backendRequests.push({
+          method: request.method(),
+          path: url.pathname,
+        });
       }
       if (url.protocol === 'ws:' || url.protocol === 'wss:') {
         socketRequests.push(url.href);
@@ -327,8 +330,12 @@ test.describe('Student practice journeys', () => {
       storageWrites: 0,
     });
     expect(socketRequests).toEqual([]);
-    for (const path of backendRequests) {
-      expect(path).toMatch(/^\/api\/v1\/(sessions|assets|learning)(\/|$)/);
+    for (const { method, path } of backendRequests) {
+      const allowedData = /^\/api\/v1\/(sessions|assets|learning)(\/|$)/.test(
+        path,
+      );
+      const allowedAccess = method === 'GET' && path === '/api/v1/me/access';
+      expect(allowedData || allowedAccess).toBe(true);
     }
   });
 });

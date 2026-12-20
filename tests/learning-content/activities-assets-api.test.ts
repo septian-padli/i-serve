@@ -21,6 +21,10 @@ import { closeAuth, getAuth } from '../../src/infrastructure/auth';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
+const originalAuthUrl = process.env.BETTER_AUTH_URL;
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+process.env.BETTER_AUTH_URL = BASE_URL;
+process.env.ASSET_STORAGE_DRIVER = 'mock';
 const testUrl = process.env.TEST_DATABASE_URL;
 
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
@@ -205,6 +209,11 @@ afterAll(async () => {
   await closeAuth();
   await sql.close();
   process.env.DATABASE_URL = originalDevUrl;
+  if (originalAuthUrl === undefined) delete process.env.BETTER_AUTH_URL;
+  else process.env.BETTER_AUTH_URL = originalAuthUrl;
+  if (originalStorageDriver === undefined)
+    delete process.env.ASSET_STORAGE_DRIVER;
+  else process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
 });
 
 describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Assets API', () => {
