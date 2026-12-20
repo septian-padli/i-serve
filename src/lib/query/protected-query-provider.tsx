@@ -13,6 +13,7 @@ import { createQueryClientForScope } from './query-client';
 import {
   CACHE_SYNC_CHANNEL,
   CACHE_SYNC_KEY,
+  createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
 } from './cache-sync';
@@ -116,6 +117,7 @@ function ScopedQueryClientProvider({
       disposeQueryClient(client);
       window.location.reload();
     };
+    const isFreshSignal = createCacheSignalDeduplicator();
     const onCacheSignal = (raw: unknown) => {
       const message = parseCacheInvalidation(raw, getCacheSyncSourceId());
       if (!message) return;
@@ -125,6 +127,7 @@ function ScopedQueryClientProvider({
       ) {
         return;
       }
+      if (!isFreshSignal(message)) return;
       void applyInvalidationTargets(client, message.scope, message.targets);
     };
     let channel: BroadcastChannel | null = null;

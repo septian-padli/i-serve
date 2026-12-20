@@ -14,6 +14,8 @@ export const CACHE_SYNC_CHANNEL = 'iserve:cache-sync';
 
 const MAX_TARGETS = 50;
 const MAX_IDENTIFIER_LENGTH = 200;
+const MAX_SEEN_EVENT_IDS = 128;
+const EVENT_ID_PATTERN = /^[A-Za-z0-9._:-]{8,200}$/;
 const RESOURCE_NAMES: Record<string, true> = Object.fromEntries(
   INVALIDATION_RESOURCES.map((resource) => [resource, true as const]),
 );
@@ -21,11 +23,14 @@ const RESOURCE_NAMES: Record<string, true> = Object.fromEntries(
 export interface CacheInvalidationMessage {
   readonly version: 1;
   readonly sourceId: string;
+  /** Present on messages emitted after FIX-05; legacy v1 messages omit it. */
+  readonly eventId?: string;
   readonly scope: QueryScope;
   readonly targets: ReadonlyArray<InvalidationTarget>;
 }
 
 let cachedSourceId: string | null = null;
+let eventSequence = 0;
 
 /** Stable per-tab identifier used to ignore a tab's own cached signal. */
 export function getCacheSyncSourceId(): string {
@@ -44,6 +49,38 @@ function isBoundedString(value: unknown): value is string {
     value.length > 0 &&
     value.length <= MAX_IDENTIFIER_LENGTH
   );
+}
+
+function isValidEventId(value: unknown): value is string {
+  return typeof value === 'string' && EVENT_ID_PATTERN.test(value);
+}
+
+function createEventId(): string {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') {
+    return cryptoApi.randomUUID();
+  }
+  eventSequence += 1;
+  return `${getCacheSyncSourceId()}-${eventSequence}-${Date.now()}`;
+}
+
+/**
+ * Bounded receiver-side deduplicator. Duplicate delivery of one event (same
+ * eventId) is ignored while distinct events keep applying, even when their
+ * targets are identical. Legacy messages without an eventId always pass.
+ */
+export function createCacheSignalDeduplicator() {
+  const seen = new Set<string>();
+  return (message: CacheInvalidationMessage): boolean => {
+    if (!message.eventId) return true;
+    if (seen.has(message.eventId)) return false;
+    seen.add(message.eventId);
+    if (seen.size > MAX_SEEN_EVENT_IDS) {
+      const oldest = seen.values().next().value;
+      if (typeof oldest === 'string') seen.delete(oldest);
+    }
+    return true;
+  };
 }
 
 function sanitizeTarget(value: unknown): InvalidationTarget | null {
@@ -94,6 +131,12 @@ export function parseCacheInvalidation(
   if (record.version !== 1) return null;
   if (!isBoundedString(record.sourceId)) return null;
   if (record.sourceId === ownSourceId) return null;
+  if (
+    record.eventId !== undefined &&
+    !isValidEventId(record.eventId)
+  ) {
+    return null;
+  }
   const scopeRaw = record.scope;
   if (typeof scopeRaw !== 'object' || scopeRaw === null) return null;
   const scopeRecord = scopeRaw as Record<string, unknown>;
@@ -114,6 +157,7 @@ export function parseCacheInvalidation(
   return {
     version: 1,
     sourceId: record.sourceId,
+    ...(record.eventId !== undefined ? { eventId: record.eventId } : {}),
     scope: {
       profileSlug: scopeRecord.profileSlug,
       role: scopeRecord.role,
@@ -136,6 +180,7 @@ export function broadcastCacheInvalidation(
   const message: CacheInvalidationMessage = {
     version: 1,
     sourceId: getCacheSyncSourceId(),
+    eventId: createEventId(),
     scope,
     targets,
   };

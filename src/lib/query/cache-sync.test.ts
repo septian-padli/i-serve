@@ -4,6 +4,7 @@ import {
   CACHE_SYNC_CHANNEL,
   CACHE_SYNC_KEY,
   broadcastCacheInvalidation,
+  createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
 } from './cache-sync';
@@ -60,6 +61,56 @@ describe('cross-tab cache invalidation signal', () => {
       ),
     ).toBeNull();
     expect(parseCacheInvalidation(message({ targets: [] }), 'this-tab')).toBeNull();
+    expect(
+      parseCacheInvalidation(
+        message({ eventId: 'short' }),
+        'this-tab',
+      ),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(
+        message({ eventId: 'bad event id with spaces' }),
+        'this-tab',
+      ),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(
+        message({ eventId: 'event-0001' }),
+        'this-tab',
+      ),
+    ).toEqual({
+      version: 1,
+      sourceId: 'other-tab',
+      eventId: 'event-0001',
+      scope,
+      targets: [{ resource: 'result', sessionSlug: 'session-1' }],
+    });
+  });
+
+  test('deduplicates repeated delivery by eventId but keeps distinct events', () => {
+    const dedupe = createCacheSignalDeduplicator();
+    const first = parseCacheInvalidation(
+      message({ eventId: 'event-0001' }),
+      'this-tab',
+    );
+    const duplicate = parseCacheInvalidation(
+      message({ eventId: 'event-0001' }),
+      'this-tab',
+    );
+    const second = parseCacheInvalidation(
+      message({ eventId: 'event-0002' }),
+      'this-tab',
+    );
+    const legacy = parseCacheInvalidation(message(), 'this-tab');
+    expect(first).not.toBeNull();
+    expect(duplicate).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(legacy).not.toBeNull();
+    expect(dedupe(first!)).toBe(true);
+    expect(dedupe(duplicate!)).toBe(false);
+    expect(dedupe(second!)).toBe(true);
+    expect(dedupe(legacy!)).toBe(true);
+    expect(dedupe(legacy!)).toBe(true);
   });
 
   test('broadcasts via BroadcastChannel without payload data', () => {
@@ -82,14 +133,26 @@ describe('cross-tab cache invalidation signal', () => {
       broadcastCacheInvalidation(scope, [
         { resource: 'result', sessionSlug: 'session-1' },
       ]);
-      expect(sent).toEqual([
-        {
-          version: 1,
-          sourceId: getCacheSyncSourceId(),
-          scope,
-          targets: [{ resource: 'result', sessionSlug: 'session-1' }],
-        },
+      broadcastCacheInvalidation(scope, [
+        { resource: 'result', sessionSlug: 'session-1' },
       ]);
+      expect(sent).toHaveLength(2);
+      const [first, second] = sent as Array<Record<string, unknown>>;
+      expect(first).toEqual({
+        version: 1,
+        sourceId: getCacheSyncSourceId(),
+        eventId: expect.any(String),
+        scope,
+        targets: [{ resource: 'result', sessionSlug: 'session-1' }],
+      });
+      expect(second).toEqual({
+        version: 1,
+        sourceId: getCacheSyncSourceId(),
+        eventId: expect.any(String),
+        scope,
+        targets: [{ resource: 'result', sessionSlug: 'session-1' }],
+      });
+      expect(first?.eventId).not.toBe(second?.eventId);
       expect(CACHE_SYNC_CHANNEL).toBe('iserve:cache-sync');
     } finally {
       testGlobals.window = originalWindow;
@@ -144,6 +207,7 @@ describe('cross-tab cache invalidation signal', () => {
   });
 
   test('falls back to localStorage when BroadcastChannel is unavailable', () => {
+    const writes: string[] = [];
     const stored = new Map<string, string>();
     // Test-only globals; the browser runtime supplies these in production.
     const testGlobals = globalThis as unknown as {
@@ -157,6 +221,7 @@ describe('cross-tab cache invalidation signal', () => {
         localStorage: {
           setItem: (key: string, value: string) => {
             stored.set(key, value);
+            writes.push(value);
           },
         },
       };
@@ -164,15 +229,27 @@ describe('cross-tab cache invalidation signal', () => {
       broadcastCacheInvalidation(scope, [
         { resource: 'result', sessionSlug: 'session-1' },
       ]);
+      broadcastCacheInvalidation(scope, [
+        { resource: 'result', sessionSlug: 'session-1' },
+      ]);
       expect(stored.size).toBe(1);
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).not.toBe(writes[1]);
       const raw = stored.get(CACHE_SYNC_KEY);
       expect(raw).toBeDefined();
-      expect(parseCacheInvalidation(raw, 'this-tab')).toEqual({
+      const parsed = parseCacheInvalidation(raw, 'this-tab');
+      expect(parsed).toEqual({
         version: 1,
         sourceId: getCacheSyncSourceId(),
+        eventId: expect.any(String),
         scope,
         targets: [{ resource: 'result', sessionSlug: 'session-1' }],
       });
+      const first = parseCacheInvalidation(writes[0], 'this-tab');
+      const second = parseCacheInvalidation(writes[1], 'this-tab');
+      expect(first?.eventId).toBeDefined();
+      expect(second?.eventId).toBeDefined();
+      expect(first?.eventId).not.toBe(second?.eventId);
     } finally {
       testGlobals.window = originalWindow;
       testGlobals.BroadcastChannel = originalChannel;
