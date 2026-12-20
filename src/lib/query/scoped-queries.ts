@@ -191,7 +191,11 @@ export function useAuthorizedQuery<TData>(
     trigger: -1,
   });
   const [validationTrigger, setValidationTrigger] = React.useState(0);
+  const keyRef = React.useRef(keySig);
   const triggerRef = React.useRef(validationTrigger);
+  React.useEffect(() => {
+    keyRef.current = keySig;
+  }, [keySig]);
   React.useEffect(() => {
     triggerRef.current = validationTrigger;
   }, [validationTrigger]);
@@ -228,11 +232,13 @@ export function useAuthorizedQuery<TData>(
         accessRequest: request,
         revision: accessSnapshotRevision(snapshot, request),
       };
-      setValidation({
-        state: 'ok',
-        key: keySig,
-        trigger: triggerRef.current,
-      });
+      if (keyRef.current === keySig) {
+        setValidation({
+          state: 'ok',
+          key: keySig,
+          trigger: triggerRef.current,
+        });
+      }
       return nextEnvelope;
     },
   });
@@ -274,23 +280,27 @@ export function useAuthorizedQuery<TData>(
             void client.cancelQueries({ queryKey, exact: true });
             client.removeQueries({ queryKey, exact: true });
           }
-          setValidation({
-            state: 'error',
-            key: keySig,
-            trigger,
-            error: resourceUnavailableError(),
-          });
+          if (keyRef.current === keySig) {
+            setValidation({
+              state: 'error',
+              key: keySig,
+              trigger,
+              error: resourceUnavailableError(),
+            });
+          }
           return;
         }
         if (freshRevision !== envelope.revision) {
           // Resource version changed: drop the cached copy and let the query
           // refetch through the validated path.
           await client.resetQueries({ queryKey, exact: true });
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || keyRef.current !== keySig) return;
           setValidation({ state: 'ok', key: keySig, trigger });
           return;
         }
-        setValidation({ state: 'ok', key: keySig, trigger });
+        if (keyRef.current === keySig) {
+          setValidation({ state: 'ok', key: keySig, trigger });
+        }
       } catch (caught) {
         if (controller.signal.aborted) return;
         const error =
@@ -298,7 +308,9 @@ export function useAuthorizedQuery<TData>(
             ? caught
             : new Error('Access validation failed');
         handleSessionError(error, client);
-        setValidation({ state: 'error', key: keySig, trigger, error });
+        if (keyRef.current === keySig) {
+          setValidation({ state: 'error', key: keySig, trigger, error });
+        }
       }
     })();
     return () => controller.abort();

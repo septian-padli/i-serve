@@ -37,6 +37,7 @@ bun scripts/benchmark/r01/verify-fixtures.ts
 
 R01_CANDIDATE_REF=<full-candidate-sha> R01_REPS=20 R01_TARGETED_REPS=5 bun scripts/benchmark/r01/run-benchmark.ts
 bun scripts/benchmark/r01/aggregate.ts
+bun scripts/benchmark/r01/run-snapshot.ts after --mode targeted
 bun scripts/benchmark/r01/verify-integrity.ts
 ```
 
