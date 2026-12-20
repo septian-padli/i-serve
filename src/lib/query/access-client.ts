@@ -1,7 +1,10 @@
 'use client';
 
 import type { AccessSnapshot } from '@/contracts/dto';
-import { requestJson } from '@/features/learning-content/api-client';
+import {
+  ApiProblemError,
+  requestJson,
+} from '@/features/learning-content/api-client';
 
 export interface AccessRequest {
   readonly unitSlugs?: readonly string[];
@@ -137,6 +140,52 @@ export function allRequestedAvailable(
 
 const inflight = new Map<string, Promise<AccessSnapshot>>();
 
+const TRANSIENT_ACCESS_STATUS = new Set([408, 500, 502, 503, 504]);
+
+async function fetchAccessOnce(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AccessSnapshot> {
+  try {
+    const { data } = await requestJson<AccessSnapshot>(
+      `/api/v1/me/access${query}`,
+      { signal },
+    );
+    return data;
+  } catch (error) {
+    const transient =
+      (error instanceof ApiProblemError &&
+        TRANSIENT_ACCESS_STATUS.has(error.status)) ||
+      (error instanceof TypeError && error.name !== 'AbortError');
+    if (!transient || signal?.aborted) throw error;
+    // At most one transient retry, honoring Retry-After when present.
+    let delayMs = 500;
+    if (error instanceof ApiProblemError) {
+      const raw = error.headers?.get('retry-after');
+      const seconds = raw ? Number(raw) : NaN;
+      if (Number.isFinite(seconds) && seconds >= 0) {
+        delayMs = Math.min(seconds * 1000, 30_000);
+      }
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, delayMs);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      if (signal) {
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      }
+    });
+    const { data } = await requestJson<AccessSnapshot>(
+      `/api/v1/me/access${query}`,
+      { signal },
+    );
+    return data;
+  }
+}
+
 /**
  * Fresh authoritative access/version validation. Never cached across mounts;
  * concurrent identical requests may share one in-flight HTTP call only.
@@ -151,13 +200,9 @@ export async function fetchAccessSnapshot(
     if (!init?.signal) return existing;
     return await raceAbort(existing, init.signal);
   }
-  const promise = requestJson<AccessSnapshot>(`/api/v1/me/access${query}`, {
-    signal: init?.signal,
-  })
-    .then(({ data }) => data)
-    .finally(() => {
-      inflight.delete(query);
-    });
+  const promise = fetchAccessOnce(query, init?.signal).finally(() => {
+    inflight.delete(query);
+  });
   inflight.set(query, promise);
   return promise;
 }

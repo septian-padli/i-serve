@@ -319,3 +319,73 @@ describe('access validation client', () => {
     ).toBe(false);
   });
 });
+
+describe('access validation transport retry policy', () => {
+  test('retries one transient failure, then succeeds; never retries 403', async () => {
+    const originalFetch = globalThis.fetch;
+    const snapshot: AccessSnapshot = {
+      scope: { profileSlug: 'student-a', role: 'student' },
+      units: [{ slug: 'menu-talk', available: true, revision: 'u1' }],
+      scenarios: [],
+      banners: [],
+      results: [],
+    };
+    try {
+      let transientCalls = 0;
+      globalThis.fetch = (async () => {
+        transientCalls += 1;
+        if (transientCalls === 1) {
+          return new Response(
+            JSON.stringify({
+              type: 'about:blank',
+              title: 'Service Unavailable',
+              status: 503,
+              code: 'TECHNICAL_FAILURE',
+              detail: 'unavailable',
+              instance: '/api/v1/me/access',
+              requestId: 'req-1',
+            }),
+            {
+              status: 503,
+              headers: { 'content-type': 'application/problem+json' },
+            },
+          );
+        }
+        return new Response(JSON.stringify(snapshot), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch;
+      const { fetchAccessSnapshot } = await import('./access-client');
+      const result = await fetchAccessSnapshot({ unitSlugs: ['menu-talk'] });
+      expect(transientCalls).toBe(2);
+      expect(result.units[0]?.available).toBe(true);
+
+      let forbiddenCalls = 0;
+      globalThis.fetch = (async () => {
+        forbiddenCalls += 1;
+        return new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Forbidden',
+            status: 403,
+            code: 'ACCOUNT_INACTIVE',
+            detail: 'inactive',
+            instance: '/api/v1/me/access',
+            requestId: 'req-2',
+          }),
+          {
+            status: 403,
+            headers: { 'content-type': 'application/problem+json' },
+          },
+        );
+      }) as typeof fetch;
+      await expect(
+        fetchAccessSnapshot({ unitSlugs: ['menu-talk'] }),
+      ).rejects.toThrow();
+      expect(forbiddenCalls).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

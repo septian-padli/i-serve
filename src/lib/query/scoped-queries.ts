@@ -18,7 +18,9 @@ import {
   SESSION_INVALIDATED_EVENT,
   assertClientActive,
   isSessionInvalidatingFailure,
+  resourceTargetFromQueryKey,
 } from './cache-security';
+import { evictTargets } from './invalidation';
 import { CACHE_TTL_MS } from './query-client';
 
 interface ScopedQueryConfig {
@@ -239,12 +241,30 @@ export function useAuthorizedQuery<TData>(
           snapshot,
           envelope.accessRequest,
         );
-        if (
-          !allRequestedAvailable(snapshot, envelope.accessRequest) ||
-          freshRevision !== envelope.revision
-        ) {
-          // Resource version/availability changed or was revoked: drop the
-          // cached copy and let the query refetch through the validated path.
+        if (!allRequestedAvailable(snapshot, envelope.accessRequest)) {
+          // Revoked/unpublished/denied: evict the affected resource and its
+          // aggregate aliases instead of refetching or displaying stale data.
+          const target = resourceTargetFromQueryKey(
+            { profileSlug, role },
+            queryKey,
+          );
+          if (target) {
+            evictTargets(client, { profileSlug, role }, [target]);
+          } else {
+            void client.cancelQueries({ queryKey, exact: true });
+            client.removeQueries({ queryKey, exact: true });
+          }
+          setValidation({
+            state: 'error',
+            key: keySig,
+            trigger,
+            error: resourceUnavailableError(),
+          });
+          return;
+        }
+        if (freshRevision !== envelope.revision) {
+          // Resource version changed: drop the cached copy and let the query
+          // refetch through the validated path.
           await client.resetQueries({ queryKey, exact: true });
           if (controller.signal.aborted) return;
           setValidation({ state: 'ok', key: keySig, trigger });

@@ -52,11 +52,7 @@ export function isTransientGetError(error: unknown): boolean {
     return TRANSIENT_STATUS.has(error.status);
   }
   // Fetch network failures surface as TypeError; retry once, never AbortError.
-  return (
-    error instanceof TypeError &&
-    !(error.name === 'AbortError') &&
-    typeof window !== 'undefined'
-  );
+  return error instanceof TypeError && error.name !== 'AbortError';
 }
 
 function retryAfterMsFromHeaders(error: ApiProblemError): number | undefined {
