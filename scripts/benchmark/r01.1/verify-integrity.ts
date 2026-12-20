@@ -28,14 +28,44 @@ function sha256(buffer: Uint8Array | string): string {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
-function scriptHashes(): Record<string, string> {
-  const dir = path.join(R01_MAIN_ROOT, 'scripts', 'benchmark', 'r0');
+function scriptHashes(subdir: string): Record<string, string> {
+  const dir = path.join(R01_MAIN_ROOT, 'scripts', 'benchmark', subdir);
   const hashes: Record<string, string> = {};
   for (const entry of readdirSync(dir).sort()) {
     if (!entry.endsWith('.ts') && !entry.endsWith('.md')) continue;
-    hashes[entry] = sha256(readFileSync(path.join(dir, entry)));
+    hashes[`${subdir}/${entry}`] = sha256(readFileSync(path.join(dir, entry)));
   }
   return hashes;
+}
+type HistoricalManifest = {
+  files: Record<string, string>;
+};
+function verifyHistoricalHashes(): {
+  checked: number;
+  mismatches: string[];
+  missing: string[];
+} {
+  const manifestPath = path.join(
+    R011_EVIDENCE_DEFAULT,
+    'historical-integrity.json',
+  );
+  if (!existsSync(manifestPath)) {
+    return { checked: 0, mismatches: [], missing: [manifestPath] };
+  }
+  const manifest = JSON.parse(
+    readFileSync(manifestPath, 'utf8'),
+  ) as HistoricalManifest;
+  const mismatches: string[] = [];
+  const missing: string[] = [];
+  for (const [file, expected] of Object.entries(manifest.files)) {
+    const absolute = path.join(R01_MAIN_ROOT, file);
+    if (!existsSync(absolute)) {
+      missing.push(file);
+      continue;
+    }
+    if (sha256(readFileSync(absolute)) !== expected) mismatches.push(file);
+  }
+  return { checked: Object.keys(manifest.files).length, mismatches, missing };
 }
 
 const snapshots: Record<string, unknown> = {};
@@ -80,12 +110,21 @@ const main = {
     'scripts/benchmark/r01.1/',
   ],
 };
+const historical = verifyHistoricalHashes();
 const report = {
   generatedAt: new Date().toISOString(),
   snapshots,
   main,
-  harnessScriptHashes: scriptHashes(),
+  harnessScriptHashes: {
+    ...scriptHashes('r0'),
+    ...scriptHashes('r01'),
+    ...scriptHashes('r01.1'),
+  },
+  historical,
   verdict:
+    historical.mismatches.length === 0 &&
+    historical.missing.length === 0 &&
+    historical.checked > 0 &&
     (snapshots.before as { trackedStatus: string }).trackedStatus === '' &&
     (snapshots.after as { trackedStatus: string }).trackedStatus === '' &&
     (snapshots.before as { trackedDiffAgainstRef: string })

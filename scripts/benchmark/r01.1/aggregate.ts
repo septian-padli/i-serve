@@ -538,6 +538,40 @@ for (const journey of mainJourneys) {
   }
 }
 
+// Hard R01.1 numeric gates: evaluate each warm student journey independently
+// from unrounded raw means (access GET attempts and pg_stat_statements calls).
+function hardGate(journey: string) {
+  const totals = mainJourneyTotals[`${journey}|warm`];
+  if (!totals) return { journey, condition: 'warm', status: 'MISSING' };
+  const baselineAccess = totals.before.counts.json_access?.mean ?? 0;
+  const candidateAccess = totals.after.counts.json_access?.mean ?? 0;
+  const baselineSql = totals.before.sqlCalls.mean;
+  const candidateSql = totals.after.sqlCalls.mean;
+  const accessReduction =
+    baselineAccess > 0 ? (baselineAccess - candidateAccess) / baselineAccess : null;
+  const sqlReduction =
+    baselineSql > 0 ? (baselineSql - candidateSql) / baselineSql : null;
+  const accessPass = accessReduction !== null && accessReduction >= 0.5;
+  const sqlPass = sqlReduction !== null && sqlReduction >= 0.3;
+  return {
+    journey,
+    condition: 'warm',
+    baselineAccessGetMean: baselineAccess,
+    candidateAccessGetMean: candidateAccess,
+    accessGetReduction: accessReduction,
+    accessGetGate: { threshold: 0.5, pass: accessPass },
+    baselineSqlCallsMean: baselineSql,
+    candidateSqlCallsMean: candidateSql,
+    sqlCallsReduction: sqlReduction,
+    sqlCallsGate: { threshold: 0.3, pass: sqlPass },
+    status: accessPass && sqlPass ? 'PASS' : 'FAIL',
+  };
+}
+const hardGates = [
+  hardGate('student_catalog_flow'),
+  hardGate('student_practice_reuse'),
+];
+
 // Supplementary summaries.
 function supplementary(suite: string, fields: string[]) {
   const result: Record<string, unknown> = {};
@@ -670,6 +704,7 @@ const aggregate = {
   totals,
   mainJourneys: mainComparisons,
   mainJourneyTotals,
+  hardGates,
   slowNetwork,
   reconnect,
   polling,
@@ -713,6 +748,7 @@ console.log(
     {
       output: path.join(dir, 'aggregate.json'),
       totals,
+      hardGates,
       mainJourneyTotals: Object.fromEntries(
         Object.entries(mainJourneyTotals).map(([key, value]) => [
           key,

@@ -62,6 +62,7 @@ const TARGETED_REPETITIONS = Number(process.env.R01_TARGETED_REPS ?? 5);
 const SETTLE_IDLE_MS = 200;
 const SETTLE_MAX_MS = 1500;
 const STEP_TIMEOUT_MS = 15_000;
+const accessBatchObservations: Array<Record<string, unknown>> = [];
 
 // ---------------------------------------------------------------------------
 // Fixture state (read from seed temp file; identical slugs for cloned DBs)
@@ -375,6 +376,13 @@ class Recorder {
       beforeContentBytes: number;
       afterContentBytes: number;
       external: number;
+      accessBatches: Array<{
+        encodedQueryLength: number;
+        identifierCount: number;
+        categoryCounts: Record<string, number>;
+        failed: boolean;
+        error: boolean;
+      }>;
     };
   } {
     this.active = false;
@@ -518,6 +526,26 @@ class Recorder {
       if (!item.statuses.includes(statusText)) item.statuses.push(statusText);
       endpointCounts[key] = item;
     }
+    const accessBatches = records
+      .filter((record) => record.category === 'json_access')
+      .map((record) => {
+        const url = new URL(record.url);
+        const categoryCounts: Record<string, number> = {};
+        let identifierCount = 0;
+        for (const name of ['unitSlugs', 'scenarioRefs', 'bannerIds', 'resultSlugs']) {
+          const raw = url.searchParams.get(name);
+          const count = raw ? raw.split(',').filter(Boolean).length : 0;
+          if (count > 0) categoryCounts[name] = count;
+          identifierCount += count;
+        }
+        return {
+          encodedQueryLength: url.search.length,
+          identifierCount,
+          categoryCounts,
+          failed: record.failed,
+          error: record.error,
+        };
+      });
     return {
       records,
       summary: {
@@ -540,6 +568,7 @@ class Recorder {
         beforeContentBytes,
         afterContentBytes,
         external,
+        accessBatches,
       },
     };
   }
@@ -1532,6 +1561,18 @@ async function measureStep(
     }
   }
   const { summary } = recorder.finishWindow(contentReadyMono);
+  for (const batch of summary.accessBatches) {
+    accessBatchObservations.push({
+      suite: options.suite,
+      scenario: options.scenario,
+      journey: options.journey,
+      role: options.role,
+      condition: options.condition,
+      repetition: options.repetition,
+      step: options.step.id,
+      ...batch,
+    });
+  }
   const contentReadyMs = Number((contentReadyMono - startMono).toFixed(2));
   const settledMs = Number((settledMono - startMono).toFixed(2));
   const jsonEndpointCounts = Object.fromEntries(
@@ -2586,6 +2627,34 @@ await Bun.write(
 const validRows = allRows.filter((row) => row.status === 'ok').length;
 const failedRows = allRows.filter((row) => row.status !== 'ok');
 const externalRequests: string[] = [];
+const accessBatchSummary = {
+  snapshot: label,
+  generatedAt: new Date().toISOString(),
+  totalAccessGets: accessBatchObservations.length,
+  failedAccessGets: accessBatchObservations.filter((row) => row.failed || row.error).length,
+  byBatchSize: Object.fromEntries(
+    [...new Set(accessBatchObservations.map((row) => String(row.identifierCount)))]
+      .sort((a, b) => Number(a) - Number(b))
+      .map((size) => [
+        size,
+        accessBatchObservations.filter((row) => String(row.identifierCount) === size).length,
+      ]),
+  ),
+  byCategoryCombination: Object.fromEntries(
+    [...new Set(accessBatchObservations.map((row) => Object.keys(row.categoryCounts as Record<string, number>).sort().join('+') || 'empty'))]
+      .sort()
+      .map((combo) => [
+        combo,
+        accessBatchObservations.filter((row) => (Object.keys(row.categoryCounts as Record<string, number>).sort().join('+') || 'empty') === combo).length,
+      ]),
+  ),
+  maxEncodedQueryLength: accessBatchObservations.reduce(
+    (max, row) => Math.max(max, Number(row.encodedQueryLength ?? 0)),
+    0,
+  ),
+  rows: accessBatchObservations,
+};
+writeJson(path.join(outDir, `access-batching-${suffix}.json`), accessBatchSummary);
 writeJson(path.join(outDir, `measurement-run-${suffix}.json`), {
   snapshot: label,
   commit: label === 'before' ? R011_REF_BEFORE : R011_REF_AFTER,

@@ -91,7 +91,7 @@ function trackRequests(page: Page) {
     if (request.method() !== 'GET') return;
     const url = new URL(request.url());
     const path = url.pathname;
-    if (path === '/api/v1/me/access') access.push(path);
+    if (path === '/api/v1/me/access') access.push(`${path}${url.search}`);
     else if (path.startsWith('/api/v1/') && !path.startsWith('/api/auth/')) {
       data.push(`${path}${url.search}`);
     }
@@ -128,6 +128,144 @@ async function expectDashboardData(page: Page) {
     .getByText(/\d+ of \d+ available activities completed/)
     .first()
     .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+}
+
+function describeAccessBatch(raw: string) {
+  const url = new URL(raw.startsWith('http') ? raw : `${baseUrl}${raw}`);
+  const categoryCounts: Record<string, number> = {};
+  let identifierCount = 0;
+  for (const name of ['unitSlugs', 'scenarioRefs', 'bannerIds', 'resultSlugs']) {
+    const value = url.searchParams.get(name);
+    const count = value ? value.split(',').filter(Boolean).length : 0;
+    if (count > 0) categoryCounts[name] = count;
+    identifierCount += count;
+  }
+  return {
+    encodedQueryLength: url.search.length,
+    identifierCount,
+    categoryCounts,
+    hasUnit: Boolean(url.searchParams.get('unitSlugs')),
+    hasScenario: Boolean(url.searchParams.get('scenarioRefs')),
+  };
+}
+async function expectUnitDetail(page: Page) {
+  await page.waitForURL(/\/app\/learning\/telephone-courtesy(\?|$)/, {
+    timeout: HEADING_TIMEOUT,
+  });
+  await page
+    .getByRole('heading', { name: 'Telephone Courtesy' })
+    .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+}
+async function expectConversation(page: Page) {
+  await page.waitForURL(/\/conversation(\?|$)/, { timeout: HEADING_TIMEOUT });
+  await page
+    .getByText('Reservation Call')
+    .first()
+    .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+}
+async function scenarioWarmCatalogBatching(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
+  const started = performance.now();
+  const { context, page } = await newPage(browser, 'studentA');
+  try {
+    await page.goto(`${baseUrl}/app`);
+    await expectDashboardData(page);
+    await clickNav(page, '/app/learning');
+    await expectCatalog(page);
+    await page.waitForTimeout(400);
+    await clickNav(page, '/app');
+    await expectDashboard(page);
+    await page.waitForTimeout(600);
+    const counts = trackRequests(page);
+    await clickNav(page, '/app/learning');
+    await expectCatalog(page);
+    await page.waitForTimeout(600);
+    const batches = counts.access.map(describeAccessBatch);
+    const ok =
+      counts.data.length === 0 &&
+      batches.length === 1 &&
+      batches[0]!.categoryCounts.unitSlugs !== undefined &&
+      batches[0]!.categoryCounts.unitSlugs! > 0 &&
+      batches[0]!.categoryCounts.bannerIds === undefined;
+    return {
+      scenario: 'warm_catalog_batching',
+      repetition,
+      status: ok ? 'ok' : 'failed',
+      durationMs: performance.now() - started,
+      metrics: {
+        catalogAccessGets: batches.length,
+        catalogDataGets: counts.data.length,
+        batches,
+      },
+      error: ok ? null : 'warm catalog validation did not coalesce into one compatible batch',
+    };
+  } finally {
+    await context.close();
+  }
+}
+async function scenarioWarmPracticeBatching(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
+  const started = performance.now();
+  const { context, page } = await newPage(browser, 'studentA');
+  try {
+    await page.goto(`${baseUrl}/app`);
+    await expectDashboardData(page);
+    await clickNav(page, '/app/learning');
+    await expectCatalog(page);
+    await page
+      .locator('a[href^="/app/learning/telephone-courtesy"]:visible')
+      .first()
+      .click();
+    await expectUnitDetail(page);
+    await page
+      .locator('a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible')
+      .first()
+      .click();
+    await expectConversation(page);
+    await page.waitForTimeout(500);
+    await clickNav(page, '/app');
+    await expectDashboard(page);
+    await page.waitForTimeout(600);
+    await clickNav(page, '/app/learning');
+    await expectCatalog(page);
+    await page
+      .locator('a[href^="/app/learning/telephone-courtesy"]:visible')
+      .first()
+      .click();
+    await expectUnitDetail(page);
+    await page.waitForTimeout(500);
+    const counts = trackRequests(page);
+    await page
+      .locator('a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible')
+      .first()
+      .click();
+    await expectConversation(page);
+    await page.waitForTimeout(600);
+    const batches = counts.access.map(describeAccessBatch);
+    const ok =
+      counts.data.length === 0 &&
+      batches.length === 1 &&
+      batches[0]!.hasUnit &&
+      batches[0]!.hasScenario;
+    return {
+      scenario: 'warm_practice_batching',
+      repetition,
+      status: ok ? 'ok' : 'failed',
+      durationMs: performance.now() - started,
+      metrics: {
+        practiceAccessGets: batches.length,
+        practiceDataGets: counts.data.length,
+        batches,
+      },
+      error: ok ? null : 'warm practice validation did not coalesce unit+scenario into one batch',
+    };
+  } finally {
+    await context.close();
+  }
 }
 
 async function scenarioWarmValidation(browser: Browser, repetition: number): Promise<ScenarioRow> {
@@ -426,6 +564,8 @@ try {
       scenarioValidationFailure,
       scenarioAvailabilityChange,
       scenarioHistoryCursor,
+      scenarioWarmCatalogBatching,
+      scenarioWarmPracticeBatching,
     ]) {
       try {
         rows.push(await scenario(browser, rep));
