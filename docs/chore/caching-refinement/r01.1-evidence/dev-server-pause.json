@@ -1,0 +1,78 @@
+{
+  "paused": true,
+  "pgid": 19650,
+  "pids": [
+    19650,
+    19651,
+    19657,
+    19658,
+    19659,
+    19660,
+    19661,
+    19662,
+    19664,
+    19665,
+    19666,
+    19667,
+    19668
+  ],
+  "processes": [
+    {
+      "pid": 19650,
+      "command": "/Library/Developer/CommandLineTools/usr/bin/make dev"
+    },
+    {
+      "pid": 19651,
+      "command": "/bin/sh scripts/runtime/dev-stack.sh"
+    },
+    {
+      "pid": 19657,
+      "command": "/bin/sh scripts/runtime/dev-stack.sh"
+    },
+    {
+      "pid": 19658,
+      "command": "/bin/sh scripts/runtime/dev-stack.sh"
+    },
+    {
+      "pid": 19659,
+      "command": "/bin/sh scripts/runtime/dev-stack.sh"
+    },
+    {
+      "pid": 19660,
+      "command": "bun run dev"
+    },
+    {
+      "pid": 19661,
+      "command": "bun run start:realtime"
+    },
+    {
+      "pid": 19662,
+      "command": "bun run start:worker"
+    },
+    {
+      "pid": 19664,
+      "command": "bun scripts/runtime/start-realtime.ts"
+    },
+    {
+      "pid": 19665,
+      "command": "bun scripts/runtime/start-worker.ts"
+    },
+    {
+      "pid": 19666,
+      "command": "bun --bun next dev"
+    },
+    {
+      "pid": 19667,
+      "command": "node /Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/.bin/next dev"
+    },
+    {
+      "pid": 19668,
+      "command": "/Users/septianpadli/.bun/bin/bun /Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/next/dist/server/lib/start-server.js"
+    }
+  ],
+  "portsBefore": [
+    3002,
+    3003
+  ],
+  "reason": "SIGSTOP sent to verified owner dev process group"
+}
