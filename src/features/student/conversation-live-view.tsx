@@ -62,6 +62,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { getStudentUiCopy } from './student-copy';
+import { captureLeaveDestination } from './conversation-leave-guard';
 
 type ConversationPhase =
   | 'ready'
@@ -646,15 +647,24 @@ export function ConversationLiveView({
         setElapsedSeconds(0);
         setPhase('listening');
         if (resolvedInitiator === 'ai') {
-          void playReplayRef.current(false, resolvedReplayFile);
+          queueMicrotask(() => {
+            if (!cancelled) {
+              void playReplayRef.current(false, resolvedReplayFile);
+            }
+          });
         }
       } else {
         setPhase('ready');
       }
     } else {
-      void startLiveSessionRef.current({ isCancelled: () => cancelled });
+      // Defer until after React Strict Mode's synchronous setup/cleanup replay
+      // so it cannot create a duplicate server session.
+      queueMicrotask(() => {
+        if (!cancelled) {
+          void startLiveSessionRef.current({ isCancelled: () => cancelled });
+        }
+      });
     }
-
     return () => {
       cancelled = true;
       clearPollTimer();
@@ -752,6 +762,8 @@ export function ConversationLiveView({
 
   React.useEffect(() => {
     if (!isActive || isReplay || typeof window === 'undefined') return;
+    allowUnloadRef.current = false;
+    const conversationHref = window.location.href;
     const currentHistoryState = window.history.state as Record<
       string,
       unknown
@@ -761,7 +773,7 @@ export function ConversationLiveView({
       __conversationLeaveGuard: true,
     };
     if (!currentHistoryState?.__conversationLeaveGuard) {
-      window.history.pushState(guardState, '', window.location.href);
+      window.history.pushState(guardState, '', conversationHref);
     }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (allowUnloadRef.current) return;
@@ -780,8 +792,14 @@ export function ConversationLiveView({
     };
     const handlePopState = () => {
       if (allowUnloadRef.current) return;
-      window.history.pushState(guardState, '', window.location.href);
-      pendingLeaveHrefRef.current = null;
+      const destinationHref = captureLeaveDestination(
+        window.history,
+        window.location.href,
+        guardState,
+        conversationHref,
+      );
+      if (destinationHref === null) return;
+      pendingLeaveHrefRef.current = destinationHref;
       setLeaveDialogKind('navigate');
     };
     const handleDocumentClick = (event: MouseEvent) => {
@@ -1149,9 +1167,16 @@ export function ConversationLiveView({
     clientRef.current?.close();
     clientRef.current = null;
     setCaptionLines([]);
-    router.push(conversationDetailHref);
+    allowUnloadRef.current = true;
+    try {
+      router.replace(conversationDetailHref);
+    } catch (err) {
+      allowUnloadRef.current = false;
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    }
   };
-
   const closeLeaveDialog = () => {
     pendingLeaveHrefRef.current = null;
     setLeaveDialogKind(null);
@@ -1171,14 +1196,28 @@ export function ConversationLiveView({
       const target = new URL(pendingHref, window.location.href);
       allowUnloadRef.current = true;
       if (target.origin === window.location.origin) {
-        router.push(`${target.pathname}${target.search}${target.hash}`);
+        try {
+          router.replace(`${target.pathname}${target.search}${target.hash}`);
+        } catch (err) {
+          allowUnloadRef.current = false;
+          setActionError(
+            err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+          );
+        }
       } else {
-        window.location.assign(target.href);
+        window.location.replace(target.href);
       }
       return;
     }
     allowUnloadRef.current = true;
-    window.history.go(-2);
+    try {
+      router.replace(conversationDetailHref);
+    } catch (err) {
+      allowUnloadRef.current = false;
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    }
   };
 
   const contextSummary =
