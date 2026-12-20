@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { ApiProblemError } from '@/features/learning-content/api-client';
 import type { AccessSnapshot } from '@/contracts/dto';
 import {
@@ -295,6 +295,38 @@ describe('scope lifecycle and failure policy', () => {
     ).toBeUndefined();
   });
 
+  test('active observed query 403 is not evicted into a refetch loop', async () => {
+    const client = createQueryClientForScope(scope);
+    let calls = 0;
+    const queryKey = keys.publicUnit('student-a', 'menu-talk');
+    const observer = new QueryObserver<never, Error>(client, {
+      queryKey,
+      queryFn: async () => {
+        calls += 1;
+        throw new ApiProblemError({
+          status: 403,
+          code: 'PERMISSION_DENIED',
+          message: 'denied',
+        });
+      },
+      retry: false,
+    });
+    const settled = new Promise<void>((resolve) => {
+      const unsubscribe = observer.subscribe((result) => {
+        if (result.status === 'error') {
+          resolve();
+        }
+      });
+      void unsubscribe;
+    });
+    await settled;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(1);
+    expect(client.getQueryCache().find({ queryKey, exact: true })).toBeDefined();
+    observer.destroy();
+    client.clear();
+  });
   test('account-level 403 codes invalidate the session but PERMISSION_DENIED does not', () => {
     expect(
       isSessionInvalidatingFailure(

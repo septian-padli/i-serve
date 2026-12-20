@@ -102,6 +102,13 @@ export function createQueryClientForScope(scope?: CacheScope): QueryClient {
           return;
         }
         if (scope && (error.status === 403 || error.status === 404)) {
+          if (query.getObserversCount() > 0) {
+            // Removing an actively observed query makes the observer refetch
+            // immediately, which repeats the denied request in a loop. The
+            // authorization error already hides cached data; a later mount
+            // still performs fresh validation and evicts on denial.
+            return;
+          }
           const target = resourceTargetFromQueryKey(scope, query.queryKey);
           if (target) {
             if (
