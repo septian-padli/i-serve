@@ -2433,6 +2433,8 @@ export interface components {
             draft: components["schemas"]["UnitVersion"] | null;
             /** Format: date-time */
             updatedAt: string;
+            scenarioCount?: number | null;
+            sourceSessionCount?: number | null;
         };
         /** UnitManagementPage */
         UnitManagementPage: {
@@ -4674,6 +4676,8 @@ export interface operations {
                 direction?: "asc" | "desc";
                 status?: "draft" | "published";
                 search?: string;
+                /** @description Optional bounded row summary projection for the active page. */
+                include?: "summary";
             };
             header?: never;
             path?: never;

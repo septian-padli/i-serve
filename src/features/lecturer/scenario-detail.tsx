@@ -594,7 +594,7 @@ export function ScenarioDetail({
     nextAvailable: boolean,
   ) => {
     const entry = configsByType[activityType];
-    if (!entry.config || !entry.etag) {
+    if (!entry.config) {
       toast.error(
         locale === 'id'
           ? 'Konfigurasi aktivitas belum dibuat.'
@@ -604,11 +604,28 @@ export function ScenarioDetail({
     }
     setBusy(true);
     try {
+      const etag =
+        entry.etag ??
+        (
+          await m02Client.getActivityConfig(
+            unitSlug,
+            scenarioSlug,
+            activityType,
+          )
+        ).etag;
+      if (!etag) {
+        toast.error(
+          locale === 'id'
+            ? 'Konfigurasi aktivitas belum dibuat.'
+            : 'Activity configuration has not been created yet.',
+        );
+        return;
+      }
       await m02Client.setActivityAvailability(
         unitSlug,
         scenarioSlug,
         activityType,
-        entry.etag,
+        etag,
         { enabled: nextAvailable },
       );
       await refreshAll();
