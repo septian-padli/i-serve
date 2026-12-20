@@ -219,10 +219,26 @@ async function openCatalog(
 ): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`${baseUrl}${CATALOG_PATH}`, { waitUntil: 'domcontentloaded' });
-  await page.locator(`a[href="${UNIT_PATH}"]`).first().waitFor({
-    state: 'visible',
-    timeout: 15_000,
-  });
+  try {
+    await page.locator(`a[href^="${UNIT_PATH}"]`).first().waitFor({
+      state: 'visible',
+      timeout: 15_000,
+    });
+  } catch (error) {
+    const links = await page
+      .locator('a')
+      .evaluateAll((nodes) => nodes.slice(0, 12).map((n) => n.getAttribute('href')));
+    console.log(
+      JSON.stringify({
+        diagnostic: 'catalog-load-failed',
+        url: page.url(),
+        title: await page.title(),
+        links,
+        body: (await page.locator('body').innerText()).slice(0, 500),
+      }),
+    );
+    throw error;
+  }
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(200);
   return page;
@@ -294,7 +310,7 @@ async function scenarioRun(
   try {
     const page = await openCatalog(context, baseUrl);
     const tracker = trackPage(page, baseUrl);
-    const target = page.locator(`a[href="${UNIT_PATH}"]`).first();
+    const target = page.locator(`a[href^="${UNIT_PATH}"]`).first();
     tracker.reset();
     const intentStart = performance.now();
     if (mode === 'no_intent') {
@@ -314,7 +330,7 @@ async function scenarioRun(
       return summarizeRun(tracker, intentStart, clickStart, settled, settled);
     }
     const other = page
-      .locator(`a[href^="/app/learning/"]:not([href="${UNIT_PATH}"])`)
+      .locator(`a[href^="/app/learning/"]:not([href^="${UNIT_PATH}"])`)
       .first();
     await other.hover();
     await page.waitForTimeout(80);
@@ -359,7 +375,7 @@ async function probe(
   try {
     const page = await openCatalog(context, baseUrl);
     const tracker = trackPage(page, baseUrl);
-    const target = page.locator(`a[href="${UNIT_PATH}"]`).first();
+    const target = page.locator(`a[href^="${UNIT_PATH}"]`).first();
     tracker.reset();
     if (name === 'hidden_tab') {
       await page.evaluate(() => {
@@ -452,40 +468,48 @@ async function probe(
       const beforeClick = tracker
         .snapshot()
         .filter((r) => r.kind === 'unit_data').length;
-      await page.route('**/api/v1/me/access', async (route) => {
-        await route.fulfill({
-          status: 403,
-          contentType: 'application/problem+json',
-          body: JSON.stringify({
-            type: 'about:blank',
-            title: 'Forbidden',
+      await page.route(
+        (url) => url.pathname === '/api/v1/me/access',
+        async (route) => {
+          await route.fulfill({
             status: 403,
-            detail: 'Access revoked between intent and click',
-          }),
-        });
-      });
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              detail: 'Access revoked between intent and click',
+            }),
+          });
+        },
+      );
       await target.click();
       await page.waitForTimeout(800);
+      const accessRequests = tracker
+        .snapshot()
+        .filter((request) => request.kind === 'access');
       return {
         name,
+        url: page.url(),
         unitDataGetsBeforeClick: beforeClick,
+        accessStatuses: accessRequests.map((request) => request.status),
         scenarioLinksVisible: await page
           .locator(`a[href*="/${TARGET_SCENARIO}/"]`)
           .count(),
-        status: 'revocation denied display of prefetched data',
+        bodySnippet: (await page.locator('body').innerText()).slice(0, 300),
       };
     }
     if (name === 'warm_revisit') {
       await target.click();
       await waitUnitSettled(page);
       await page.goBack();
-      await page.locator(`a[href="${UNIT_PATH}"]`).first().waitFor({
+      await page.locator(`a[href^="${UNIT_PATH}"]`).first().waitFor({
         state: 'visible',
         timeout: 10_000,
       });
       await page.waitForLoadState('networkidle').catch(() => undefined);
       tracker.reset();
-      const revisit = page.locator(`a[href="${UNIT_PATH}"]`).first();
+      const revisit = page.locator(`a[href^="${UNIT_PATH}"]`).first();
       await revisit.click();
       await waitUnitSettled(page);
       return {
