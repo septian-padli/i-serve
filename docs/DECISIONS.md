@@ -1221,6 +1221,21 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Two warm student journeys reduce access GETs 50% and SQL calls 37.7%/41.7%; each protected navigation still performs at least one fresh validation and the 3-SQL identity guard remains. No API contract, data TTL, persistence, or R02–R08 behavior changes.
 - **References:** [r01.1-plan.md](chore/caching-refinement/r01.1-plan.md), [r01.1-closure.md](chore/caching-refinement/r01.1-closure.md), `src/lib/query/access-batch.ts`, `src/lib/query/access-validation-context.ts`, `src/features/access/access-service.ts`, `docs/chore/caching-refinement/r01.1-evidence/`.
 - **Supersedes / superseded by:** Refines ADR-098; preserves ADR-097 dependency/scoping and balanced data TTLs.
+
+### ADR-100 — R02 catalog card projection and page-scoped collection revision (`INTERNAL`)
+
+- **Date / owner:** 2026-12-20; project owner approved R02 decisions (1–13 A, 14 B, 15 A).
+- **Context:** The student catalog fetched one published-unit list plus one full detail GET per card (N+1). R01/R01.1 require fresh authorization and scoped cache reuse, so the catalog payload and pagination had to shrink without weakening validation or inventing a second authorization cache.
+- **Decision:**
+  1. Add `GET /api/v1/learning/units?view=card` returning page-scoped cards (title, summary/preview objectives with count, scenario count, available activity types, version) and a page-scoped collection revision; the default list shape and pagination semantics are unchanged. PostgreSQL computes eligibility, literal substring search, stable sort/pagination/total and bounded page-only aggregation in one statement.
+  2. Collection revision covers the exact page/search/sort/direction context, total, page membership, card metadata and published unit versions. It is computed inside the existing fresh `/api/v1/me/access` validation (`catalog` context) with no new HTTP request; mismatch clears/refetches through the validated path, and the student projection key is revision-bound.
+  3. Frontend stores cards under a separate card key/type; the per-detail `Promise.all` is removed and full unit detail is fetched only when a unit opens. No hover/background bulk detail prefetch, TTL change, auth change, business-rule change or dependency change.
+  4. Add R02 isolated benchmark/profiling harness and deterministic 6/100/1000-unit fixtures. Add no schema migration or additive index unless query plans prove one necessary; profiling showed bounded single-statement plans without temp I/O, so no index was added.
+- **Rationale / alternatives:** Removing eager detail GETs cuts cold catalog data GETs from 8 to 2 and SQL by 53.731% while keeping mandatory fresh validation. Page-scoped revision inside the existing access call preserves fail-closed freshness without an extra request; TTL-only invalidation and cross-request caching were rejected as authorization regressions. The first-click detail GET cost is documented and measured rather than hidden.
+- **Consequences:** Warm catalog data GETs remain 0; warm catalog SQL increases by one revision query; cold first-unit open pays one detail GET (+6 SQL) that baseline paid during catalog load. Existing indexes suffice at 6/100/1000 units. No R03–R08 behavior.
+- **References:** [r02-plan.md](chore/caching-refinement/r02-plan.md), [r02-closure.md](chore/caching-refinement/r02-closure.md), `docs/chore/caching-refinement/r02-evidence/`, `scripts/benchmark/r02/`.
+- **Supersedes / superseded by:** Extends ADR-097/098/099; preserves TTL, account/role scope and fresh authorization guarantees.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

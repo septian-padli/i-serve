@@ -1,0 +1,160 @@
+{
+  "snapshot": "after",
+  "commit": "CANDIDATE_SHA_RESOLVE_BEFORE_RUN",
+  "database": "postgresql://***@127.0.0.1:5546/iserve_e2e_r02_after_test",
+  "baseUrl": "http://127.0.0.1:3240",
+  "runStartedAt": "2026-12-20T14:57:53.501Z",
+  "runFinishedAt": "2026-12-20T15:04:21.120Z",
+  "browserVersion": "159.0.8154.6",
+  "repetitions": 5,
+  "extraColdRepetitions": 0,
+  "targetedRepetitions": 5,
+  "failedJourneyRepetitions": 10,
+  "totalRows": 305,
+  "validRows": 295,
+  "failedRows": 10,
+  "failures": [
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 1,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 1,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 2,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 2,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 3,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 3,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 4,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 4,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 5,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 5,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    }
+  ],
+  "externalRequests": [],
+  "fixtures": {
+    "studentBCompletedSession": "ses-0ac61d182a1f448685901157f1232f86",
+    "studentAPendingSessions": [
+      "ses-r0poll0000000000000000000001",
+      "ses-r0poll0000000000000000000002",
+      "ses-r0poll0000000000000000000003",
+      "ses-r0poll0000000000000000000004",
+      "ses-r0poll0000000000000000000005"
+    ],
+    "catalogUnits": [
+      "Benchmark Checkout Courtesy",
+      "Benchmark Spa Welcome",
+      "Catch the Point Lab",
+      "Menu Talk",
+      "Telephone Courtesy",
+      "Vocab Focus Lab"
+    ],
+    "banner": "R02 Synthetic Banner"
+  },
+  "systemSummary": {
+    "samples": 1670,
+    "durationS": 337.3,
+    "app": {
+      "pids": 1,
+      "rssBaselineKb": 352368,
+      "rssPeakKb": 373696,
+      "cpuSeconds": 32.01,
+      "cpuUtilizationPct": 9.49,
+      "cpuPctSamplePeak": 52.3
+    },
+    "postgres": {
+      "memBaselineBytes": 880160768,
+      "memPeakObservedBytes": 916500480,
+      "cgroupMemoryPeakBytes": 938983424,
+      "cpuSeconds": 19.58,
+      "cpuUtilizationPct": 5.8
+    }
+  },
+  "protocol": {
+    "settleIdleMs": 200,
+    "settleMaxMs": 1500,
+    "stepTimeoutMs": 15000,
+    "throttling": {
+      "latencyMs": 300,
+      "downloadThroughputBytesPerSec": 250000,
+      "uploadThroughputBytesPerSec": 250000
+    },
+    "byteSource": "CDP Network.loadingFinished.encodedDataLength (wire bytes)",
+    "sqlSource": "pg_stat_statements delta filtered by target database oid",
+    "cpuMemorySource": "ps RSS/CPU-time delta for app PID tree every 250ms; Postgres cgroup v2 cpu.stat/memory.current/memory.peak every 1s"
+  }
+}

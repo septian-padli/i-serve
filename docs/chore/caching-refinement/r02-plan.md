@@ -1,7 +1,7 @@
 # Caching Refinement — R02 Catalog Optimization Plan
 
 > Date: 2026-12-20 | Branch: `caching-refinement` | Baseline app `be204f5` | Last reviewed HEAD `869974c`
-> Status: IN PROGRESS (see `r02-closure.md` when complete)
+> Status: **COMPLETE** (closure: `r02-closure.md`)
 
 ## 1. Objective and frozen decisions
 
@@ -76,6 +76,7 @@ Frozen owner decisions: 1–13 A, 14 B, 15 A.
 | Worker/model/orchestration limits | Separate worktrees, frozen contract commit, main review/integration; recover serial work if delegation fails |
 
 ## 6. Checkpoint log
-
 - Environment recorded; historical manifest created (107 files).
-- Contract freeze in progress.
+- Contract freeze completed (`6d2726e`); workers A/B/C integrated (`6feeaab`, `a4ad69a`, `6586db3`, `5424a20`, `56fd8d2`).
+- R02 harness and query plans added (`2acbd18`); R02 E2E assertions stabilized (`b35f9b7`).
+- Final verification, serial benchmark, targeted probes, full unit parity, integrity and closure evidence recorded in `r02-evidence/`; worktrees/container/temp cleaned up and owner dev restored.

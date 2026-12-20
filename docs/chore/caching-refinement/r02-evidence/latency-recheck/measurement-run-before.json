@@ -1,0 +1,88 @@
+{
+  "snapshot": "before",
+  "commit": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+  "database": "postgresql://***@127.0.0.1:5546/iserve_e2e_r02_before_test",
+  "baseUrl": "http://127.0.0.1:3240",
+  "runStartedAt": "2026-12-20T14:53:53.162Z",
+  "runFinishedAt": "2026-12-20T14:57:30.538Z",
+  "browserVersion": "159.0.8154.6",
+  "repetitions": 5,
+  "extraColdRepetitions": 0,
+  "targetedRepetitions": 1,
+  "failedJourneyRepetitions": 2,
+  "totalRows": 253,
+  "validRows": 251,
+  "failedRows": 2,
+  "failures": [
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "cold",
+      "repetition": 1,
+      "step": "pending_initial",
+      "error": "waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('main').getByText('Assessment is pending or still processing. No score has been computed.', { exact: true }).visible().first() to be visible\n"
+    },
+    {
+      "suite": "polling",
+      "scenario": "student_pending_polling",
+      "journey": "student_pending_polling",
+      "condition": "warm",
+      "repetition": 1,
+      "step": "pending_to_terminal",
+      "error": "assessed result score fields are immutable"
+    }
+  ],
+  "externalRequests": [],
+  "fixtures": {
+    "studentBCompletedSession": "ses-0ac61d182a1f448685901157f1232f86",
+    "studentAPendingSessions": [
+      "ses-r0poll0000000000000000000001",
+      "ses-r0poll0000000000000000000002",
+      "ses-r0poll0000000000000000000003",
+      "ses-r0poll0000000000000000000004",
+      "ses-r0poll0000000000000000000005"
+    ],
+    "catalogUnits": [
+      "Benchmark Checkout Courtesy",
+      "Benchmark Spa Welcome",
+      "Catch the Point Lab",
+      "Menu Talk",
+      "Telephone Courtesy",
+      "Vocab Focus Lab"
+    ],
+    "banner": "R02 Synthetic Banner"
+  },
+  "systemSummary": {
+    "samples": 824,
+    "durationS": 165.8,
+    "app": {
+      "pids": 1,
+      "rssBaselineKb": 337760,
+      "rssPeakKb": 343120,
+      "cpuSeconds": 20.48,
+      "cpuUtilizationPct": 12.35,
+      "cpuPctSamplePeak": 55.1
+    },
+    "postgres": {
+      "memBaselineBytes": 876982272,
+      "memPeakObservedBytes": 906838016,
+      "cgroupMemoryPeakBytes": 938983424,
+      "cpuSeconds": 13.7,
+      "cpuUtilizationPct": 8.26
+    }
+  },
+  "protocol": {
+    "settleIdleMs": 200,
+    "settleMaxMs": 1500,
+    "stepTimeoutMs": 15000,
+    "throttling": {
+      "latencyMs": 300,
+      "downloadThroughputBytesPerSec": 250000,
+      "uploadThroughputBytesPerSec": 250000
+    },
+    "byteSource": "CDP Network.loadingFinished.encodedDataLength (wire bytes)",
+    "sqlSource": "pg_stat_statements delta filtered by target database oid",
+    "cpuMemorySource": "ps RSS/CPU-time delta for app PID tree every 250ms; Postgres cgroup v2 cpu.stat/memory.current/memory.peak every 1s"
+  }
+}
