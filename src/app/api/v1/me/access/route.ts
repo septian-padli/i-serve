@@ -1,14 +1,11 @@
-import {
-  sessionSlugSchema,
-  slugSchema,
-  uuidV7Schema,
-} from '@/contracts/dto';
+import { sessionSlugSchema, slugSchema, uuidV7Schema } from '@/contracts/dto';
 import {
   domainFailureResponse,
   jsonResponse,
   requireActiveIdentity,
 } from '@/features/learning-content/http';
 import { getAccessSnapshot } from '@/features/access/access-service';
+import { parseCatalogQueryParam } from '@/features/learning-content/catalog-query';
 import { getAuthDb } from '@/infrastructure/auth/database';
 
 export const dynamic = 'force-dynamic';
@@ -108,9 +105,7 @@ export async function GET(request: Request): Promise<Response> {
       detail: bannerGroup.detail,
     });
   }
-  if (
-    bannerGroup.values.some((id) => !uuidV7Schema.safeParse(id).success)
-  ) {
+  if (bannerGroup.values.some((id) => !uuidV7Schema.safeParse(id).success)) {
     return domainFailureResponse(request, {
       status: 422,
       code: 'VALIDATION_FAILED',
@@ -139,6 +134,14 @@ export async function GET(request: Request): Promise<Response> {
       detail: 'Malformed resultSlugs identifier',
     });
   }
+  const catalogResult = parseCatalogQueryParam(searchParams.get('catalog'));
+  if (!catalogResult.ok) {
+    return domainFailureResponse(request, {
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      detail: catalogResult.detail,
+    });
+  }
   const snapshot = await getAccessSnapshot(
     getAuthDb(),
     authResult.identity.profile,
@@ -148,6 +151,7 @@ export async function GET(request: Request): Promise<Response> {
       scenarios: scenarioRefs.values,
       bannerIds: bannerGroup.values,
       resultSlugs: resultGroup.values,
+      catalog: catalogResult.query,
     },
   );
   return jsonResponse(request, 200, snapshot);

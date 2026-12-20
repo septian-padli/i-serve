@@ -788,4 +788,86 @@ describe('GET /api/v1/me/access resource validation', () => {
       },
     ]);
   });
+  test('catalog context returns a page-scoped revision matching the card endpoint', async () => {
+    const withoutCatalog = await snapshot('unitSlugs=alpha-unit');
+    expect(withoutCatalog.catalog).toBeUndefined();
+    const rawCatalog = 'page=1&pageSize=6&sort=title&direction=asc&search=';
+    const withCatalog = await snapshot(
+      `unitSlugs=alpha-unit&catalog=${encodeURIComponent(rawCatalog)}`,
+    );
+    expect(withCatalog.catalog?.revision).toBeTruthy();
+    expect(withCatalog.units).toEqual(withoutCatalog.units);
+    const dbClient = createDatabaseClient(testUrl!, { max: 1 });
+    try {
+      const { listPublishedUnitCards } = await import(
+        '../../src/features/learning-content/student-catalog'
+      );
+      const { normalizeStudentCatalogQuery } = await import(
+        '../../src/features/learning-content/catalog-query'
+      );
+      const query = normalizeStudentCatalogQuery({
+        page: 1,
+        pageSize: 6,
+        sort: 'title',
+        direction: 'asc',
+        search: '',
+      });
+      const page = await listPublishedUnitCards(
+        dbClient.db,
+        new URLSearchParams({
+          page: String(query.page),
+          pageSize: String(query.pageSize),
+          sort: query.sort,
+          direction: query.direction,
+          view: 'card',
+        }),
+      );
+      expect(page.ok).toBe(true);
+      if (page.ok) {
+        expect(page.page.revision).toBe(withCatalog.catalog?.revision);
+      }
+    } finally {
+      await dbClient.close();
+    }
+  });
+  test('catalog revision changes with visible card metadata and validates malformed context', async () => {
+    const rawCatalog = 'page=1&pageSize=6&sort=title&direction=asc&search=';
+    const before = await snapshot(`catalog=${encodeURIComponent(rawCatalog)}`);
+    await sql`
+      UPDATE app.activity_configurations
+         SET enabled = true
+       WHERE id = ${ids.activityConfig.zetaConversation}
+    `;
+    try {
+      const after = await snapshot(
+        `catalog=${encodeURIComponent(rawCatalog)}`,
+      );
+      expect(after.catalog?.revision).not.toBe(before.catalog?.revision);
+      expect(after.catalog?.revision).toBeTruthy();
+    } finally {
+      await sql`
+        UPDATE app.activity_configurations
+           SET enabled = false
+         WHERE id = ${ids.activityConfig.zetaConversation}
+      `;
+    }
+    for (const invalid of ['page=0', 'pageSize=101', 'sort=nope', 'direction=up']) {
+      const response = await accessRoute.GET(
+        accessRequest(
+          `catalog=${encodeURIComponent(invalid)}`,
+          studentCookie,
+        ),
+      );
+      expect(response.status).toBe(422);
+      const problem = (await response.json()) as { code: string };
+      expect(problem.code).toBe('VALIDATION_FAILED');
+    }
+    const oversized = await accessRoute.GET(
+      accessRequest(
+        `catalog=${encodeURIComponent('search=' + 'a'.repeat(2050))}`,
+        studentCookie,
+      ),
+    );
+    expect(oversized.status).toBe(422);
+  });
 });

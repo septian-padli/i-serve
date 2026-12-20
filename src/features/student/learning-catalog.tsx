@@ -451,12 +451,12 @@ export function LearningCatalog({
           <Input
             id={searchInputId}
             type="search"
-            value={search}
+            value={searchInput}
             onChange={(event) => handleSearchChange(event.target.value)}
             placeholder={copy.learning.searchPlaceholder}
-            className={cn('pl-10', search.length > 0 && 'pr-10')}
+            className={cn('pl-10', searchInput.length > 0 && 'pr-10')}
           />
-          {search.length > 0 ? (
+          {searchInput.length > 0 ? (
             <button
               type="button"
               onClick={() => handleSearchChange('')}

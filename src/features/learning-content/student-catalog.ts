@@ -105,9 +105,7 @@ type CatalogQueryOutcome =
   | { ok: true; query: StudentCatalogQuery }
   | { ok: false; failure: DomainFailure };
 
-function parseCatalogQuery(
-  searchParams: URLSearchParams,
-): CatalogQueryOutcome {
+function parseCatalogQuery(searchParams: URLSearchParams): CatalogQueryOutcome {
   const paginationResult = parseOffsetPagination(searchParams);
   if (!paginationResult.ok) return paginationResult;
   const { page, pageSize } = paginationResult.pagination;
@@ -179,6 +177,13 @@ function catalogOrderBy(query: StudentCatalogQuery): SQL {
   return sql`${primary}${direction}, ${secondary} ASC, unit_id ASC`;
 }
 
+function catalogOuterOrderBy(query: StudentCatalogQuery): SQL {
+  const primary = query.sort === 'slug' ? sql`p.slug` : sql`p.title`;
+  const secondary = query.sort === 'slug' ? sql`p.title` : sql`p.slug`;
+  const direction = query.direction === 'desc' ? sql` DESC` : sql` ASC`;
+  return sql`${primary}${direction} NULLS LAST, ${secondary} ASC NULLS LAST, p.unit_id ASC NULLS LAST`;
+}
+
 /**
  * One CTE computes the eligible/search-filtered set once, its exact total and
  * the requested page. Callers join `total` to `paged`, so an empty or
@@ -230,16 +235,25 @@ type CatalogCardRow = CatalogSummaryRow & {
   objective_count: number | null;
 };
 
-async function selectPublishedUnitSummaries(
-  db: DatabaseClient['db'],
+export function buildPublishedUnitSummaryQuery(
   query: StudentCatalogQuery,
-): Promise<{ items: UnitPublicSummary[]; total: number }> {
-  const rows = await db.execute<CatalogSummaryRow>(sql`
+): SQL {
+  return sql`
     WITH ${catalogFilteredCte(query)}
     SELECT t.total, p.slug, p.title, p.summary
     FROM total t
     LEFT JOIN paged p ON TRUE
-  `);
+    ORDER BY ${catalogOuterOrderBy(query)}
+  `;
+}
+
+async function selectPublishedUnitSummaries(
+  db: DatabaseClient['db'],
+  query: StudentCatalogQuery,
+): Promise<{ items: UnitPublicSummary[]; total: number }> {
+  const rows = await db.execute<CatalogSummaryRow>(
+    buildPublishedUnitSummaryQuery(query),
+  );
 
   const items: UnitPublicSummary[] = [];
   for (const row of rows) {
@@ -276,11 +290,10 @@ function orderAvailableActivities(
  * total run in one statement; the metadata subqueries are correlated to the
  * already-limited page rows, so statement count and work do not grow per card.
  */
-export async function selectPublishedUnitCards(
-  db: DatabaseClient['db'],
+export function buildPublishedUnitCardQuery(
   query: StudentCatalogQuery,
-): Promise<{ items: UnitCard[]; total: number }> {
-  const rows = await db.execute<CatalogCardRow>(sql`
+): SQL {
+  return sql`
     WITH ${catalogFilteredCte(query)}
     SELECT
       t.total,
@@ -319,15 +332,21 @@ export async function selectPublishedUnitCards(
       jsonb_array_length(p.objectives) AS objective_count
     FROM total t
     LEFT JOIN paged p ON TRUE
-  `);
+    ORDER BY ${catalogOuterOrderBy(query)}
+  `;
+}
+
+export async function selectPublishedUnitCards(
+  db: DatabaseClient['db'],
+  query: StudentCatalogQuery,
+): Promise<{ items: UnitCard[]; total: number }> {
+  const rows = await db.execute<CatalogCardRow>(
+    buildPublishedUnitCardQuery(query),
+  );
 
   const items: UnitCard[] = [];
   for (const row of rows) {
-    if (
-      row.slug === null ||
-      row.title === null ||
-      row.version_no === null
-    ) {
+    if (row.slug === null || row.title === null || row.version_no === null) {
       continue;
     }
     items.push({
@@ -354,10 +373,7 @@ export async function listPublishedUnits(
 > {
   const parsed = parseCatalogQuery(searchParams);
   if (!parsed.ok) return parsed;
-  const { items, total } = await selectPublishedUnitSummaries(
-    db,
-    parsed.query,
-  );
+  const { items, total } = await selectPublishedUnitSummaries(db, parsed.query);
   return {
     ok: true,
     page: {

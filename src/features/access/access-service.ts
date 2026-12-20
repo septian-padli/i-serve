@@ -7,6 +7,9 @@ import type {
   AccessUnit,
 } from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
+import type { StudentCatalogQuery } from '@/features/learning-content/catalog-query';
+import { computeCatalogCollectionRevision } from '@/features/learning-content/catalog-revision';
+import { selectPublishedUnitCards } from '@/features/learning-content/student-catalog';
 import {
   and,
   eq,
@@ -62,6 +65,7 @@ export interface AccessRequestParams {
   }[];
   readonly bannerIds: readonly string[];
   readonly resultSlugs: readonly string[];
+  readonly catalog?: StudentCatalogQuery | null;
 }
 
 interface ScenarioRef {
@@ -294,15 +298,32 @@ export async function getAccessSnapshot(
   profileId: string,
   params: AccessRequestParams,
 ): Promise<AccessSnapshot> {
-  const content = await getContentAccess(db, params.unitSlugs, params.scenarios);
-  const bannersAccess = await getBannerAccess(db, params.bannerIds);
-  const results = await getResultAccess(db, profile, profileId, params.resultSlugs);
+  const catalogQuery = params.catalog ?? null;
+  const [content, catalogPage, bannersAccess, results] = await Promise.all([
+    getContentAccess(db, params.unitSlugs, params.scenarios),
+    catalogQuery
+      ? selectPublishedUnitCards(db, catalogQuery)
+      : Promise.resolve(null),
+    getBannerAccess(db, params.bannerIds),
+    getResultAccess(db, profile, profileId, params.resultSlugs),
+  ]);
+  const catalog =
+    catalogQuery && catalogPage
+      ? {
+          revision: computeCatalogCollectionRevision(
+            catalogQuery,
+            catalogPage.items,
+            catalogPage.total,
+          ),
+        }
+      : null;
   return {
     scope: { profileSlug: profile.slug, role: profile.role },
     units: content.units,
     scenarios: content.scenarios,
     banners: bannersAccess,
     results,
+    ...(catalog ? { catalog } : {}),
   };
 }
 
@@ -316,9 +337,7 @@ async function getBannerAccess(
     .from(banners)
     .where(and(inArray(banners.id, [...ids]), eq(banners.isActive, true)));
   const active = new Set(rows.map((row) => row.id));
-  return [...ids]
-    .sort()
-    .map((id) => ({ id, available: active.has(id) }));
+  return [...ids].sort().map((id) => ({ id, available: active.has(id) }));
 }
 
 function isFinalizedSummary(
