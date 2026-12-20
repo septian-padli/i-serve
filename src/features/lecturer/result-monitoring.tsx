@@ -8,8 +8,6 @@ import type {
   AssessmentStatus,
   InteractionStatus,
   LecturerResultSummary,
-  Profile,
-  UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
@@ -41,9 +39,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import { resolveScenarioOptions } from './lookup-options';
+import type { QueryKey } from '@tanstack/react-query';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS_DEFAULT_SORT = {
   sort: 'createdAt',
@@ -64,74 +70,110 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   return date.toISOString();
 }
 
-async function loadAllUnits(signal: AbortSignal): Promise<UnitManagement[]> {
-  const all: UnitManagement[] = [];
-  let unitPage = 1;
-  for (;;) {
-    const res = await m02Client.listUnits(
-      { page: unitPage, pageSize: 100, sort: 'title', direction: 'asc' },
-      { signal },
+
+const LOOKUP_PAGE_SIZE = 20;
+const LOOKUP_DEBOUNCE_MS = 300;
+type LookupOption = { value: string; label: string };
+function LookupSearchFilter({
+  profileSlug,
+  queryKeyFor,
+  loadOptions,
+  defaultValue = 'all',
+  value,
+  label,
+  allLabel,
+  placeholder,
+  onChange,
+}: {
+  profileSlug: string;
+  queryKeyFor: (search: string) => QueryKey;
+  loadOptions: (search: string, signal: AbortSignal) => Promise<LookupOption[]>;
+  defaultValue?: string;
+  value: string;
+  label: string;
+  allLabel: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const inputId = React.useId();
+  const [queryInput, setQueryInput] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [selectedLabel, setSelectedLabel] = React.useState('');
+  React.useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedSearch(queryInput.trim()),
+      LOOKUP_DEBOUNCE_MS,
     );
-    all.push(...res.items);
-    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
-      break;
-    }
-    unitPage += 1;
-  }
-  return all;
+    return () => clearTimeout(timer);
+  }, [queryInput]);
+  const optionsQuery = useAuthorizedQuery({
+    profileSlug,
+    role: 'lecturer',
+    queryKey: queryKeyFor(debouncedSearch || 'first-page'),
+    fetch: ({ signal }) => loadOptions(debouncedSearch, signal),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const items = optionsQuery.status === 'ready' ? optionsQuery.data : [];
+  const selectedItem = items.find((item) => item.value === value);
+  const options = [
+    { value: defaultValue, label: allLabel },
+    ...(value !== defaultValue && !selectedItem
+      ? [{ value, label: selectedLabel || value }]
+      : []),
+    ...items,
+  ];
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="min-w-0">
+        <Label
+          htmlFor={inputId}
+          className="mb-1.5 block text-sm leading-5 font-medium"
+        >
+          {label}
+        </Label>
+        <Input
+          id={inputId}
+          type="search"
+          value={queryInput}
+          placeholder={placeholder}
+          onChange={(event) => setQueryInput(event.target.value)}
+          className="sm:min-h-9 sm:py-1"
+        />
+      </div>
+      <Select
+        value={value}
+        onValueChange={(next) => {
+          const chosen = options.find((option) => option.value === next);
+          setSelectedLabel(
+            next === defaultValue ? '' : chosen?.label ?? '',
+          );
+          onChange(next);
+        }}
+      >
+        <SelectTrigger size="sm" className="sm:py-1" aria-label={label}>
+          <SelectValue>
+            {options.find((option) => option.value === value)?.label ?? value}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem
+                key={option.value}
+                value={option.value}
+                className="min-h-11 sm:min-h-11"
+              >
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
-async function loadAllStudents(signal: AbortSignal): Promise<Profile[]> {
-  const all: Profile[] = [];
-  let userPage = 1;
-  for (;;) {
-    const res = await identityClient.listUsers(
-      {
-        page: userPage,
-        pageSize: 100,
-        role: 'student',
-        sort: 'name',
-        direction: 'asc',
-      },
-      { signal },
-    );
-    all.push(...res.items);
-    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
-      break;
-    }
-    userPage += 1;
-  }
-  return all;
-}
-
-async function loadAllScenarios(
-  unitSlug: string,
-  signal: AbortSignal,
-): Promise<Array<{ value: string; label: string }>> {
-  const all: Array<{ value: string; label: string }> = [];
-  let scenarioPage = 1;
-  for (;;) {
-    const res = await m02Client.listScenarios(
-      unitSlug,
-      {
-        page: scenarioPage,
-        pageSize: 100,
-        sort: 'title',
-        direction: 'asc',
-      },
-      { signal },
-    );
-    for (const item of res.items) {
-      const title = item.published?.content.title ?? item.draft?.content.title;
-      all.push({ value: item.slug, label: title ?? item.slug });
-    }
-    if (all.length >= Number(res.pagination.total) || res.items.length === 0) {
-      break;
-    }
-    scenarioPage += 1;
-  }
-  return all;
-}
 
 export function ResultMonitoring({
   initialFromDate = '',
@@ -175,43 +217,6 @@ export function ResultMonitoring({
   const [isExporting, setIsExporting] = React.useState(false);
   const csvNoteId = React.useId();
 
-  const unitsLookup = useAuthorizedQuery({
-    profileSlug: profile.slug,
-    role: 'lecturer',
-    queryKey: keys.lecturerLookupUnits(profile.slug),
-    fetch: ({ signal }) => loadAllUnits(signal),
-    access: {},
-    ttl: 'lecturerManagement',
-  });
-  const studentsLookup = useAuthorizedQuery({
-    profileSlug: profile.slug,
-    role: 'lecturer',
-    queryKey: keys.lecturerLookupStudents(profile.slug),
-    fetch: ({ signal }) => loadAllStudents(signal),
-    access: {},
-    ttl: 'lecturerManagement',
-  });
-  // Scenario options belong to exactly one unit: the key includes the unit and
-  // the query is disabled without one, so a previous unit's options can never
-  // leak into the next selection.
-  const scenariosLookup = useAuthorizedQuery({
-    profileSlug: profile.slug,
-    role: 'lecturer',
-    queryKey: keys.lecturerLookupScenarios(profile.slug, unitFilter),
-    fetch: ({ signal }) => loadAllScenarios(unitFilter, signal),
-    access: {},
-    ttl: 'lecturerManagement',
-    enabled: unitFilter !== 'all',
-  });
-  const units = unitsLookup.status === 'ready' ? unitsLookup.data : [];
-  const studentOptions =
-    studentsLookup.status === 'ready' ? studentsLookup.data : [];
-  const scenarioOptions = resolveScenarioOptions(
-    unitFilter,
-    scenariosLookup.status === 'ready'
-      ? { unitSlug: unitFilter, options: scenariosLookup.data }
-      : null,
-  );
 
   const resultQuery = React.useMemo(
     () => ({
@@ -662,47 +667,6 @@ export function ResultMonitoring({
               },
               filters: [
                 {
-                  id: 'results-student',
-                  label: copy.results.studentFilterLabel,
-                  value: studentFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...studentOptions.map((student) => ({
-                      value: student.slug,
-                      label: student.name,
-                    })),
-                  ],
-                  onChange: (value) => urlState.setFilter('student', value),
-                },
-                {
-                  id: 'results-unit',
-                  label: copy.results.unitFilterLabel,
-                  value: unitFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...units.map((u) => ({
-                      value: u.slug,
-                      label:
-                        u.published?.content.title ??
-                        u.draft?.content.title ??
-                        u.slug,
-                    })),
-                  ],
-                  onChange: (value) => {
-                    urlState.setFilters({ unit: value, scenario: 'all' });
-                  },
-                },
-                {
-                  id: 'results-scenario',
-                  label: copy.results.scenarioFilterLabel,
-                  value: scenarioFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...(unitFilter === 'all' ? [] : scenarioOptions),
-                  ],
-                  onChange: (value) => urlState.setFilter('scenario', value),
-                },
-                {
                   id: 'results-activity',
                   label: copy.results.activityFilterLabel,
                   value: activityFilter,
@@ -747,6 +711,126 @@ export function ResultMonitoring({
               onReset: resetFilters,
               extraFilters: (
                 <>
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(searchKey) =>
+                      keys.lecturerLookupUnits(
+                        profile.slug,
+                        searchKey || 'first-page',
+                      )
+                    }
+                    loadOptions={async (search, signal) => {
+                      const res = await m02Client.listUnits(
+                        {
+                          page: 1,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          sort: 'title',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return res.items.map((item) => ({
+                        value: item.slug,
+                        label:
+                          item.published?.content.title ??
+                          item.draft?.content.title ??
+                          item.slug,
+                      }));
+                    }}
+                    value={unitFilter}
+                    label={copy.results.unitFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id'
+                        ? 'Cari judul unit'
+                        : 'Search unit title'
+                    }
+                    onChange={(value) =>
+                      urlState.setFilters({ unit: value, scenario: 'all' })
+                    }
+                  />
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(searchKey) =>
+                      keys.lecturerLookupStudents(
+                        profile.slug,
+                        searchKey || 'first-page',
+                      )
+                    }
+                    loadOptions={async (search, signal) => {
+                      const res = await identityClient.listUsers(
+                        {
+                          page: 1,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          role: 'student',
+                          sort: 'name',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return res.items.map((item) => ({
+                        value: item.slug,
+                        label: item.name,
+                      }));
+                    }}
+                    value={studentFilter}
+                    label={copy.results.studentFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id'
+                        ? 'Cari nama mahasiswa'
+                        : 'Search student name'
+                    }
+                    onChange={(value) =>
+                      urlState.setFilter('student', value)
+                    }
+                  />
+                  {unitFilter === 'all' ? null : (
+                    <LookupSearchFilter
+                      key={unitFilter}
+                      profileSlug={profile.slug}
+                      queryKeyFor={(searchKey) =>
+                        keys.lecturerLookupScenarios(
+                          profile.slug,
+                          unitFilter,
+                          searchKey || 'first-page',
+                        )
+                      }
+                      loadOptions={async (search, signal) => {
+                        const res = await m02Client.listScenarios(
+                          unitFilter,
+                          {
+                            page: 1,
+                            pageSize: LOOKUP_PAGE_SIZE,
+                            sort: 'title',
+                            direction: 'asc',
+                            search: search || undefined,
+                          },
+                          { signal },
+                        );
+                        return res.items.map((item) => ({
+                          value: item.slug,
+                          label:
+                            item.published?.content.title ??
+                            item.draft?.content.title ??
+                            item.slug,
+                        }));
+                      }}
+                      value={scenarioFilter}
+                      label={copy.results.scenarioFilterLabel}
+                      allLabel={copy.results.allOption}
+                      placeholder={
+                        locale === 'id'
+                          ? 'Cari judul skenario'
+                          : 'Search scenario title'
+                      }
+                      onChange={(value) =>
+                        urlState.setFilter('scenario', value)
+                      }
+                    />
+                  )}
                   <div className="min-w-0">
                     <Label
                       htmlFor="results-date-from"

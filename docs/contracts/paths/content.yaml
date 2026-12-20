@@ -16,6 +16,8 @@ paths:
       - learning_units
       - learning_unit_versions
       - learning_asset_links
+      - scenarios
+      - unit_statistics
       x-open-dependencies: []
       x-idempotency: not-required
       x-concurrency: server-controlled
@@ -105,6 +107,14 @@ paths:
         schema:
           type: string
           minLength: 1
+      - name: include
+        in: query
+        required: false
+        description: Optional bounded row summary projection for the active page.
+        schema:
+          type: string
+          enum:
+          - summary
       x-error-codes:
         '400':
         - VALIDATION_FAILED

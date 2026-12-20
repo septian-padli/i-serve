@@ -12,7 +12,6 @@ import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
-import { m06Client } from '@/features/results/api-client';
 import {
   DataTable,
   EmptyState,
@@ -28,11 +27,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { mapWithConcurrency } from './shared';
 const UNITS_DEFAULT_SORT = { sort: 'updatedAt', direction: 'desc' as const };
-const MAX_UNIT_REQUEST_CONCURRENCY = 4;
-const EMPTY_SCENARIO_COUNTS: Record<string, number | null> = {};
-const EMPTY_SESSION_COUNTS: Record<string, number | null> = {};
 
 function unitDisplayContent(unit: UnitManagementDto) {
   return (
@@ -101,31 +96,13 @@ export function UnitManagement() {
     role: 'lecturer',
     queryKey: keys.lecturerUnits(profile.slug, unitsParams),
     fetch: async ({ signal }) => {
-      const res = await m02Client.listUnits(unitsParams, { signal });
-      const counts = await mapWithConcurrency(
-        res.items,
-        MAX_UNIT_REQUEST_CONCURRENCY,
-        async (u) => {
-          try {
-            const sc = await m02Client.listScenarios(
-              u.slug,
-              { page: 1, pageSize: 1 },
-              { signal },
-            );
-            return [u.slug, Number(sc.pagination.total)] as const;
-          } catch {
-            // A failed count is unknown, never an authoritative zero.
-            return [u.slug, null] as const;
-          }
-        },
+      const res = await m02Client.listUnits(
+        { ...unitsParams, include: 'summary' },
+        { signal },
       );
       return {
         items: res.items,
         total: Number(res.pagination.total),
-        scenarioCounts: Object.fromEntries(counts) as Record<
-          string,
-          number | null
-        >,
       };
     },
     access: {},
@@ -134,41 +111,6 @@ export function UnitManagement() {
   const unitsData = unitsQuery.status === 'ready' ? unitsQuery.data : null;
   const units = React.useMemo(() => unitsData?.items ?? [], [unitsData]);
   const totalItems = unitsData?.total ?? 0;
-  const scenarioCounts = unitsData?.scenarioCounts ?? EMPTY_SCENARIO_COUNTS;
-  const unitSlugsKey = units.map((u) => u.slug).join(',');
-  const sessionCountsQuery = useAuthorizedQuery({
-    profileSlug: profile.slug,
-    role: 'lecturer',
-    queryKey: keys.lecturerUnitStatisticsBatch(profile.slug, unitSlugsKey),
-    fetch: async ({ signal }) => {
-      const entries = await mapWithConcurrency(
-        units,
-        MAX_UNIT_REQUEST_CONCURRENCY,
-        async (unit) => {
-          try {
-            const view = await m06Client.getUnitStatistics(unit.slug, {
-              signal,
-            });
-            const aggregate = view.status === 'ready' ? view.aggregate : null;
-            return [
-              unit.slug,
-              aggregate ? Number(aggregate.sourceSessionCount) : null,
-            ] as const;
-          } catch {
-            return [unit.slug, null] as const;
-          }
-        },
-      );
-      return Object.fromEntries(entries) as Record<string, number | null>;
-    },
-    access: {},
-    ttl: 'lecturerManagement',
-    enabled: units.length > 0,
-  });
-  const sessionCounts =
-    sessionCountsQuery.status === 'ready'
-      ? sessionCountsQuery.data
-      : EMPTY_SESSION_COUNTS;
   const effectiveViewState: 'loading' | 'ready' | 'error' =
     unitsQuery.status === 'error'
       ? 'error'
@@ -177,10 +119,6 @@ export function UnitManagement() {
         : 'ready';
   const unitsRefreshError =
     unitsQuery.status === 'ready' ? unitsQuery.refreshError : null;
-  const sessionCountsRefreshError =
-    sessionCountsQuery.status === 'ready'
-      ? sessionCountsQuery.refreshError
-      : null;
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -258,7 +196,7 @@ export function UnitManagement() {
         header: copy.learning.columns.scenarios,
         align: 'right',
         cell: (unit) => {
-          const count = scenarioCounts[unit.slug];
+          const count = unit.scenarioCount;
           if (count === undefined || count === null) {
             return (
               <span className="text-muted-foreground">
@@ -274,9 +212,8 @@ export function UnitManagement() {
         header: copy.learning.columns.sessions,
         align: 'right',
         cell: (unit) => {
-          const count = sessionCounts[unit.slug];
-          if (count === undefined) return <span>-</span>;
-          if (count === null) {
+          const count = unit.sourceSessionCount;
+          if (count === undefined || count === null) {
             return (
               <span className="text-muted-foreground">
                 {copy.common.unavailableLabel}
@@ -319,8 +256,6 @@ export function UnitManagement() {
       copy.learning,
       locale,
       renderUnitStatus,
-      scenarioCounts,
-      sessionCounts,
       copy.common.unavailableLabel,
     ],
   );
@@ -329,8 +264,8 @@ export function UnitManagement() {
 
   const renderUnitCard = (unit: UnitManagementDto) => {
     const content = unitDisplayContent(unit);
-    const scenarioCount = scenarioCounts[unit.slug];
-    const sessionCount = sessionCounts[unit.slug];
+    const scenarioCount = unit.scenarioCount;
+    const sessionCount = unit.sourceSessionCount;
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
@@ -445,7 +380,7 @@ export function UnitManagement() {
         }
       >
         <div className="space-y-4">
-          {unitsRefreshError || sessionCountsRefreshError ? (
+          {unitsRefreshError ? (
             <div
               role="status"
               className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
@@ -460,8 +395,7 @@ export function UnitManagement() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (unitsRefreshError) unitsQuery.refetch();
-                  if (sessionCountsRefreshError) sessionCountsQuery.refetch();
+                  unitsQuery.refetch();
                 }}
               >
                 {locale === 'id' ? 'Coba lagi' : 'Try again'}

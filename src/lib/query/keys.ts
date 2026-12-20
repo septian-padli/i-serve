@@ -163,18 +163,39 @@ export const keys = {
       scenarioSlug,
     );
   },
-  lecturerLookupUnits(profileSlug: string): QueryKey {
-    return keys.byResource(profileSlug, 'lecturer', 'lookup-units');
+  lecturerLookupUnits(profileSlug: string, searchKey?: string): QueryKey {
+    return searchKey
+      ? keys.byResource(
+          profileSlug,
+          'lecturer',
+          'lookup-units',
+          'search',
+          searchKey,
+        )
+      : keys.byResource(profileSlug, 'lecturer', 'lookup-units');
   },
-  lecturerLookupStudents(profileSlug: string): QueryKey {
-    return keys.byResource(profileSlug, 'lecturer', 'lookup-students');
+  lecturerLookupStudents(profileSlug: string, searchKey?: string): QueryKey {
+    return searchKey
+      ? keys.byResource(
+          profileSlug,
+          'lecturer',
+          'lookup-students',
+          'search',
+          searchKey,
+        )
+      : keys.byResource(profileSlug, 'lecturer', 'lookup-students');
   },
-  lecturerLookupScenarios(profileSlug: string, unitSlug: string): QueryKey {
+  lecturerLookupScenarios(
+    profileSlug: string,
+    unitSlug: string,
+    searchKey?: string,
+  ): QueryKey {
     return keys.byResource(
       profileSlug,
       'lecturer',
       'lookup-scenarios',
       unitSlug,
+      ...(searchKey ? ['search', searchKey] : []),
     );
   },
   lecturerResults(profileSlug: string, query: ManagementQuery): QueryKey {

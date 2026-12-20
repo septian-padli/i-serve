@@ -27,6 +27,74 @@ export interface ReadinessReportView {
 export function isValidContentSlug(value: string): boolean {
   return value !== 'create' && slugSchema.safeParse(value).success;
 }
+export function useUnsavedNavigationGuard(
+  dirty: boolean,
+  navigate: (href: string) => void,
+) {
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+  const navigateRef = React.useRef(navigate);
+  React.useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
+  React.useEffect(() => {
+    if (!dirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const handleClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      const anchor =
+        target instanceof Element ? target.closest('a[href]') : null;
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (
+        anchor.target === '_blank' ||
+        anchor.hasAttribute('download') ||
+        anchor.dataset.bypassUnsavedGuard === 'true'
+      ) {
+        return;
+      }
+      let next: URL;
+      try {
+        next = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (next.origin !== window.location.origin) return;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const destination = `${next.pathname}${next.search}${next.hash}`;
+      if (destination === current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingHref(destination);
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleClick, true);
+    };
+  }, [dirty]);
+  return {
+    pendingHref,
+    setPendingHref,
+    confirmLeave: () => {
+      const href = pendingHref;
+      setPendingHref(null);
+      if (href) navigateRef.current(href);
+    },
+  };
+}
 
 export const AUDIO_CYCLE: readonly AudioPreviewStatus[] = [
   'not_generated',

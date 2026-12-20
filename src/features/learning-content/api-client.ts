@@ -181,6 +181,7 @@ export const m02Client = {
       direction?: 'asc' | 'desc';
       status?: 'draft' | 'published';
       search?: string;
+      include?: 'summary';
     },
     init?: { signal?: AbortSignal },
   ): Promise<UnitManagementPage> {

@@ -17,6 +17,7 @@ import {
   and,
   desc,
   eq,
+  inArray,
   isNotNull,
   isNull,
   sql,
@@ -320,14 +321,31 @@ export async function listManagedScenarios(
     .from(scenarios)
     .where(eq(scenarios.unitId, unit.id));
 
+  const allVersions =
+    rows.length > 0
+      ? await db
+          .select()
+          .from(scenarioVersions)
+          .where(
+            inArray(
+              scenarioVersions.scenarioId,
+              rows.map((row) => row.id),
+            ),
+          )
+          .orderBy(desc(scenarioVersions.versionNo))
+      : [];
+  const versionsByScenario = new Map<
+    string,
+    Array<typeof scenarioVersions.$inferSelect>
+  >();
+  for (const version of allVersions) {
+    const list = versionsByScenario.get(version.scenarioId) ?? [];
+    list.push(version);
+    versionsByScenario.set(version.scenarioId, list);
+  }
   const items: ScenarioManagement[] = [];
   for (const s of rows) {
-    const versions = await db
-      .select()
-      .from(scenarioVersions)
-      .where(eq(scenarioVersions.scenarioId, s.id))
-      .orderBy(desc(scenarioVersions.versionNo));
-
+    const versions = versionsByScenario.get(s.id) ?? [];
     const published =
       versions.find((v) => v.id === s.publishedVersionId) ?? null;
     const draft = versions.find((v) => v.sealedAt === null) ?? null;
