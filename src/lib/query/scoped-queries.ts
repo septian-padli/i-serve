@@ -167,6 +167,12 @@ export interface AuthorizedQueryOptions<TData> {
   readonly validationDeps?: readonly unknown[];
   /** Called after a fetch+authorization succeeds (e.g. seed canonical aliases). */
   readonly onValidated?: (data: TData, snapshot: AccessSnapshot) => void;
+  /**
+   * Optional atomic consistency check between fetched data and the validated
+   * snapshot (e.g. card page revision must equal the fresh collection
+   * revision). One controlled refetch is attempted before failing closed.
+   */
+  readonly consistency?: (data: TData, snapshot: AccessSnapshot) => boolean;
 }
 
 /**
@@ -195,6 +201,7 @@ export function useAuthorizedQuery<TData>(
     enabled = true,
     validationDeps = [],
     onValidated,
+    consistency,
   } = options;
   const keySig = JSON.stringify(queryKey);
   const validationDepSignal = validationDependencySignal(validationDeps);
@@ -229,13 +236,25 @@ export function useAuthorizedQuery<TData>(
     meta: ttl ? { ttl } : undefined,
     queryFn: async ({ signal }) => {
       assertClientActive(client);
-      const value = await fetcher({ signal });
+      let value = await fetcher({ signal });
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      const request = accessFor?.(value) ?? staticAccess;
-      const snapshot = await fetchAccessSnapshot(request, {
+      let request = accessFor?.(value) ?? staticAccess;
+      let snapshot = await fetchAccessSnapshot(request, {
         signal,
         context: accessContext,
       });
+      if (consistency && !consistency(value, snapshot)) {
+        value = await fetcher({ signal });
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        request = accessFor?.(value) ?? staticAccess;
+        snapshot = await fetchAccessSnapshot(request, {
+          signal,
+          context: accessContext,
+        });
+        if (!consistency(value, snapshot)) {
+          throw new Error('Fetched data did not match the fresh validation');
+        }
+      }
       if (
         snapshot.scope.profileSlug !== profileSlug ||
         snapshot.scope.role !== role
@@ -275,8 +294,7 @@ export function useAuthorizedQuery<TData>(
     if (!enabled) return;
     const trigger = validationTrigger;
     const effectQueryKey = queryKeyRef.current;
-    const envelope =
-      client.getQueryData<QueryEnvelope<TData>>(effectQueryKey);
+    const envelope = client.getQueryData<QueryEnvelope<TData>>(effectQueryKey);
     if (!envelope) return;
     const controller = new AbortController();
     void (async () => {
@@ -296,6 +314,30 @@ export function useAuthorizedQuery<TData>(
           snapshot,
           envelope.accessRequest,
         );
+        if (
+          envelope.accessRequest.catalog &&
+          freshRevision !== envelope.revision
+        ) {
+          // Collection revision changed (membership, metadata, order, total
+          // or eligibility): drop the cached page and refetch through the
+          // validated path. No stale cards are displayed while refetching.
+          await client.resetQueries({
+            queryKey: effectQueryKey,
+            exact: true,
+          });
+          if (
+            controller.signal.aborted ||
+            keyRef.current !== validationScopeKey
+          ) {
+            return;
+          }
+          setValidation({
+            state: 'ok',
+            key: validationScopeKey,
+            trigger,
+          });
+          return;
+        }
         if (!allRequestedAvailable(snapshot, envelope.accessRequest)) {
           // Revoked/unpublished/denied: evict the affected resource and its
           // aggregate aliases instead of refetching or displaying stale data.
@@ -306,7 +348,10 @@ export function useAuthorizedQuery<TData>(
           if (target) {
             evictTargets(client, { profileSlug, role }, [target]);
           } else {
-            void client.cancelQueries({ queryKey: effectQueryKey, exact: true });
+            void client.cancelQueries({
+              queryKey: effectQueryKey,
+              exact: true,
+            });
             client.removeQueries({ queryKey: effectQueryKey, exact: true });
           }
           if (keyRef.current === validationScopeKey) {

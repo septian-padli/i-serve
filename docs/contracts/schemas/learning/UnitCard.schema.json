@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:UnitCard",
+  "title": "UnitCard",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "$ref": "urn:iserve:contract:1:ContentSlug"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objectives": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "$ref": "urn:iserve:contract:1:Objective"
+      }
+    },
+    "objectiveCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scenarioCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "availableActivities": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "$ref": "urn:iserve:contract:1:ActivityType"
+      }
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "slug",
+    "title",
+    "summary",
+    "objectives",
+    "objectiveCount",
+    "scenarioCount",
+    "availableActivities",
+    "version"
+  ]
+}

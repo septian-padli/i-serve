@@ -13,6 +13,7 @@ import {
   type AccessRequest,
   type AccessScenarioRef,
 } from './access-batch';
+import { catalogQueryContextKey } from '@/features/learning-content/catalog-query';
 
 export { buildAccessQuery, isEmptyAccessRequest };
 export type { AccessFetchInit, AccessRequest, AccessScenarioRef };
@@ -66,6 +67,14 @@ export function accessSnapshotRevision(
         entry?.revision ?? null,
       ];
     }),
+    ...(request.catalog
+      ? {
+          catalog: [
+            catalogQueryContextKey(request.catalog),
+            snapshot.catalog?.revision ?? null,
+          ],
+        }
+      : {}),
   });
 }
 
@@ -86,7 +95,9 @@ export function allRequestedAvailable(
   );
   if (
     (request.scenarioRefs ?? []).some(
-      (ref) => scenarios.get(`${ref.unitSlug}/${ref.scenarioSlug}`)?.available !== true,
+      (ref) =>
+        scenarios.get(`${ref.unitSlug}/${ref.scenarioSlug}`)?.available !==
+        true,
     )
   ) {
     return false;
@@ -107,6 +118,7 @@ export function allRequestedAvailable(
   ) {
     return false;
   }
+  if (request.catalog && !snapshot.catalog?.revision) return false;
   return true;
 }
 
@@ -169,7 +181,8 @@ export async function fetchAccessSnapshot(
 }
 
 function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  if (signal.aborted)
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
     signal.addEventListener('abort', onAbort, { once: true });

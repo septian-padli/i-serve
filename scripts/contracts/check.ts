@@ -148,7 +148,7 @@ async function main(): Promise<void> {
   const problemCodes = problemCodeValues(schemas);
 
   // Canonical registry integrity.
-  assert.equal(schemas.size, 166, 'canonical schema count changed');
+  assert.equal(schemas.size, 168, 'canonical schema count changed');
   const registryFiles = [...schemas.values()]
     .map((entry) => entry.relativePath)
     .sort();
@@ -420,9 +420,9 @@ async function main(): Promise<void> {
   const validator = createReferenceValidator(schemas);
   const fixtures = loadFixtures();
   const fixtureSummary = verifyFixtures(fixtures, validator);
-  assert.equal(fixtureSummary.total, 75, 'fixture count changed');
-  assert.equal(fixtureSummary.valid, 37, 'valid fixture count changed');
-  assert.equal(fixtureSummary.invalid, 38, 'invalid fixture count changed');
+  assert.equal(fixtureSummary.total, 77, 'fixture count changed');
+  assert.equal(fixtureSummary.valid, 38, 'valid fixture count changed');
+  assert.equal(fixtureSummary.invalid, 39, 'invalid fixture count changed');
 
   // Requirement traceability must be complete and bidirectional.
   const trace = asObject(

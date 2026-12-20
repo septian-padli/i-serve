@@ -23,6 +23,7 @@ import type {
   ScenarioManagementPage,
   ScenarioPatch,
   ScenarioPublic,
+  UnitCardPage,
   UnitCreate,
   UnitManagement,
   UnitManagementPage,
@@ -129,6 +130,22 @@ export const m02Client = {
   ): Promise<PublicUnitPage> {
     const { data } = await requestJson<PublicUnitPage>(
       `/api/v1/learning/units${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
+    );
+    return data;
+  },
+  async listPublicUnitCards(
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'title' | 'slug';
+      direction?: 'asc' | 'desc';
+      search?: string;
+    },
+    init?: { signal?: AbortSignal },
+  ): Promise<UnitCardPage> {
+    const { data } = await requestJson<UnitCardPage>(
+      `/api/v1/learning/units${buildQuery({ ...params, view: 'card' })}`,
       { signal: init?.signal },
     );
     return data;

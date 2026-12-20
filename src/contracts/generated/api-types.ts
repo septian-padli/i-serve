@@ -365,7 +365,7 @@ export interface paths {
         };
         /**
          * List available published units
-         * @description Only published units with valid available scenarios; never include draft versions or private configuration.
+         * @description Only published units with valid available scenarios; never include draft versions or private configuration. With `view=card`, returns lightweight card summaries plus a page-scoped collection revision for the requested page/search/sort context; the default response shape is unchanged.
          */
         get: operations["listLearningUnits"];
         put?: never;
@@ -2374,6 +2374,23 @@ export interface components {
             title: string;
             summary: string | null;
         };
+        /** UnitCard */
+        UnitCard: {
+            slug: components["schemas"]["ContentSlug"];
+            title: string;
+            summary: string | null;
+            objectives: components["schemas"]["Objective"][];
+            objectiveCount: number;
+            scenarioCount: number;
+            availableActivities: components["schemas"]["ActivityType"][];
+            version: number;
+        };
+        /** UnitCardPage */
+        UnitCardPage: {
+            items: components["schemas"]["UnitCard"][];
+            pagination: components["schemas"]["OffsetMeta"];
+            revision: string;
+        };
         /** ScenarioPublicSummary */
         ScenarioPublicSummary: {
             slug: string;
@@ -3660,6 +3677,9 @@ export interface components {
                 finalized: boolean;
                 revision: string | null;
             }[];
+            catalog?: {
+                revision: string;
+            };
         };
     };
     responses: {
@@ -3788,6 +3808,8 @@ export interface operations {
                 bannerIds?: string;
                 /** @description Comma-separated up to 20 session slugs. */
                 resultSlugs?: string;
+                /** @description URL-encoded catalog list context (page, pageSize, sort, direction, search). When present, the snapshot returns a page-scoped catalog revision bound to that context. */
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -4524,6 +4546,8 @@ export interface operations {
                 sort?: "title" | "slug";
                 direction?: "asc" | "desc";
                 search?: string;
+                /** @description When `card`, items use the lightweight UnitCard summary and the response carries a page-scoped revision for the exact page/search/sort/direction context. Omitted preserves the PublicUnitPage shape. */
+                view?: "card";
             };
             header?: never;
             path?: never;
@@ -4539,7 +4563,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUnitPage"];
+                    "application/json": components["schemas"]["PublicUnitPage"] | components["schemas"]["UnitCardPage"];
                 };
             };
             /** @description Malformed request / invalid cursor */

@@ -8,6 +8,13 @@ import {
   type AccessValidationContext,
 } from './access-batch-context';
 import { isSessionInvalidatingFailure } from './cache-security';
+import {
+  catalogContextsEqual,
+  catalogQueryContextKey,
+  normalizeStudentCatalogQuery,
+  serializeStudentCatalogQuery,
+  type StudentCatalogQuery,
+} from '@/features/learning-content/catalog-query';
 
 /**
  * Fresh authorization batching primitives.
@@ -28,6 +35,7 @@ export interface AccessRequest {
   readonly scenarioRefs?: readonly AccessScenarioRef[];
   readonly bannerIds?: readonly string[];
   readonly resultSlugs?: readonly string[];
+  readonly catalog?: StudentCatalogQuery;
 }
 
 export interface NormalizedAccessRequest {
@@ -35,6 +43,7 @@ export interface NormalizedAccessRequest {
   readonly scenarios: readonly AccessScenarioRef[];
   readonly banners: readonly string[];
   readonly results: readonly string[];
+  readonly catalogs: readonly StudentCatalogQuery[];
 }
 
 export interface AccessBatchLimits {
@@ -57,6 +66,7 @@ export const EMPTY_ACCESS_REQUEST: NormalizedAccessRequest = {
   scenarios: [],
   banners: [],
   results: [],
+  catalogs: [],
 };
 
 function uniqueSorted(values: readonly string[] | undefined): string[] {
@@ -83,6 +93,9 @@ export function normalizeAccessRequest(
     ),
     banners: uniqueSorted(request.bannerIds),
     results: uniqueSorted(request.resultSlugs),
+    catalogs: request.catalog
+      ? [normalizeStudentCatalogQuery(request.catalog)]
+      : [],
   };
 }
 
@@ -94,6 +107,7 @@ export function normalizedToAccessRequest(
     scenarioRefs: request.scenarios,
     bannerIds: request.banners,
     resultSlugs: request.results,
+    catalog: request.catalogs[0],
   };
 }
 
@@ -104,7 +118,8 @@ export function isEmptyNormalizedAccessRequest(
     request.units.length === 0 &&
     request.scenarios.length === 0 &&
     request.banners.length === 0 &&
-    request.results.length === 0
+    request.results.length === 0 &&
+    request.catalogs.length === 0
   );
 }
 
@@ -120,7 +135,8 @@ export function buildAccessQueryFromNormalized(
   request: NormalizedAccessRequest,
 ): string {
   const params = new URLSearchParams();
-  if (request.units.length > 0) params.set('unitSlugs', request.units.join(','));
+  if (request.units.length > 0)
+    params.set('unitSlugs', request.units.join(','));
   if (request.scenarios.length > 0) {
     params.set(
       'scenarioRefs',
@@ -135,6 +151,9 @@ export function buildAccessQueryFromNormalized(
   if (request.results.length > 0) {
     params.set('resultSlugs', request.results.join(','));
   }
+  if (request.catalogs.length > 0) {
+    params.set('catalog', serializeStudentCatalogQuery(request.catalogs[0]!));
+  }
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
@@ -147,32 +166,51 @@ function scenarioEntryKey(entry: { unitSlug: string; slug: string }): string {
   return `${entry.unitSlug}/${entry.slug}`;
 }
 
+function unionCatalogs(
+  left: readonly StudentCatalogQuery[],
+  right: readonly StudentCatalogQuery[],
+): StudentCatalogQuery[] {
+  const byKey = new Map<string, StudentCatalogQuery>();
+  for (const query of [...left, ...right]) {
+    byKey.set(catalogQueryContextKey(query), query);
+  }
+  return [...byKey.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, query]) => query);
+}
+
 function unionNormalized(
   left: NormalizedAccessRequest,
   right: NormalizedAccessRequest,
 ): NormalizedAccessRequest {
-  return normalizeAccessRequest({
+  const merged = normalizeAccessRequest({
     unitSlugs: [...left.units, ...right.units],
     scenarioRefs: [...left.scenarios, ...right.scenarios],
     bannerIds: [...left.banners, ...right.banners],
     resultSlugs: [...left.results, ...right.results],
   });
+  // Preserve every distinct catalog context so the splitter can place each
+  // context in its own chunk; normalizeAccessRequest represents one context.
+  return {
+    ...merged,
+    catalogs: unionCatalogs(left.catalogs, right.catalogs),
+  };
 }
 
 type TypedIdentifier =
   | { readonly kind: 'unit'; readonly value: string }
   | { readonly kind: 'scenario'; readonly value: AccessScenarioRef }
   | { readonly kind: 'banner'; readonly value: string }
-  | { readonly kind: 'result'; readonly value: string };
+  | { readonly kind: 'result'; readonly value: string }
+  | { readonly kind: 'catalog'; readonly value: StudentCatalogQuery };
 
-function typedIdentifiers(
-  request: NormalizedAccessRequest,
-): TypedIdentifier[] {
+function typedIdentifiers(request: NormalizedAccessRequest): TypedIdentifier[] {
   return [
     ...request.units.map((value) => ({ kind: 'unit' as const, value })),
     ...request.scenarios.map((value) => ({ kind: 'scenario' as const, value })),
     ...request.banners.map((value) => ({ kind: 'banner' as const, value })),
     ...request.results.map((value) => ({ kind: 'result' as const, value })),
+    ...request.catalogs.map((value) => ({ kind: 'catalog' as const, value })),
   ];
 }
 
@@ -189,6 +227,11 @@ function addIdentifier(
       return { ...request, banners: [...request.banners, item.value] };
     case 'result':
       return { ...request, results: [...request.results, item.value] };
+    case 'catalog':
+      return {
+        ...request,
+        catalogs: unionCatalogs(request.catalogs, [item.value]),
+      };
   }
 }
 
@@ -204,7 +247,8 @@ function fitsChunk(
     request.units.length > limits.maxIdentifiersPerCategory ||
     request.scenarios.length > limits.maxIdentifiersPerCategory ||
     request.banners.length > limits.maxIdentifiersPerCategory ||
-    request.results.length > limits.maxIdentifiersPerCategory
+    request.results.length > limits.maxIdentifiersPerCategory ||
+    request.catalogs.length > 1
   ) {
     return false;
   }
@@ -217,9 +261,7 @@ function fitsChunk(
     encodedLength(request.results.join(',')),
   ];
   if (
-    categoryLengths.some(
-      (length) => length > limits.maxEncodedCategoryChars,
-    )
+    categoryLengths.some((length) => length > limits.maxEncodedCategoryChars)
   ) {
     return false;
   }
@@ -239,11 +281,10 @@ export interface AccessChunk {
  * identifier that alone exceeds a limit is sent in its own chunk so the server
  * can reject it explicitly instead of the client silently skipping validation.
  */
-export function splitAccessRequest(
-  request: AccessRequest,
+export function splitNormalizedAccessRequest(
+  normalized: NormalizedAccessRequest,
   limits: AccessBatchLimits = ACCESS_BATCH_LIMITS,
 ): AccessChunk[] {
-  const normalized = normalizeAccessRequest(request);
   const chunks: NormalizedAccessRequest[] = [];
   let current: NormalizedAccessRequest = EMPTY_ACCESS_REQUEST;
   for (const item of typedIdentifiers(normalized)) {
@@ -265,10 +306,26 @@ export function splitAccessRequest(
   }));
 }
 
+export function splitAccessRequest(
+  request: AccessRequest,
+  limits: AccessBatchLimits = ACCESS_BATCH_LIMITS,
+): AccessChunk[] {
+  return splitNormalizedAccessRequest(normalizeAccessRequest(request), limits);
+}
+
 function chunkContains(
   chunk: NormalizedAccessRequest,
   request: NormalizedAccessRequest,
 ): boolean {
+  if (
+    request.catalogs.some((catalog) =>
+      chunk.catalogs.some((candidate) =>
+        catalogContextsEqual(candidate, catalog),
+      ),
+    )
+  ) {
+    return true;
+  }
   const units = new Set(chunk.units);
   if (request.units.some((slug) => units.has(slug))) return true;
   const scenarios = new Set(chunk.scenarios.map(scenarioRequestKey));
@@ -289,7 +346,9 @@ export class AccessSnapshotValidationError extends Error {
 }
 
 function invalid(message: string): AccessSnapshotValidationError {
-  return new AccessSnapshotValidationError(`Invalid access snapshot: ${message}`);
+  return new AccessSnapshotValidationError(
+    `Invalid access snapshot: ${message}`,
+  );
 }
 
 function assertSnapshotEntries(snapshot: AccessSnapshot): void {
@@ -357,9 +416,19 @@ function assertChunkResponse(
   snapshot: AccessSnapshot,
   request: NormalizedAccessRequest,
 ): void {
+  if (request.catalogs.length > 1) {
+    throw invalid('chunk carries more than one catalog context');
+  }
+  if (request.catalogs.length === 1 && !snapshot.catalog) {
+    throw invalid('missing catalog revision');
+  }
+  if (request.catalogs.length === 0 && snapshot.catalog) {
+    throw invalid('unrequested catalog revision');
+  }
   const requestedUnits = new Set(request.units);
   for (const entry of snapshot.units) {
-    if (!requestedUnits.has(entry.slug)) throw invalid(`unrequested unit ${entry.slug}`);
+    if (!requestedUnits.has(entry.slug))
+      throw invalid(`unrequested unit ${entry.slug}`);
   }
   for (const slug of requestedUnits) {
     if (!snapshot.units.some((entry) => entry.slug === slug)) {
@@ -410,28 +479,32 @@ export function filterAccessSnapshot(
   const scenarios = new Set(request.scenarios.map(scenarioRequestKey));
   const banners = new Set(request.banners);
   const results = new Set(request.results);
-  return {
+  const filtered: AccessSnapshot = {
     scope: snapshot.scope,
     units: snapshot.units.filter((entry) => units.has(entry.slug)),
     scenarios: snapshot.scenarios.filter((entry) =>
       scenarios.has(scenarioEntryKey(entry)),
     ),
     banners: snapshot.banners.filter((entry) => banners.has(entry.id)),
-    results: snapshot.results.filter((entry) =>
-      results.has(entry.sessionSlug),
-    ),
+    results: snapshot.results.filter((entry) => results.has(entry.sessionSlug)),
   };
+  if (request.catalogs.length > 0 && snapshot.catalog) {
+    return { ...filtered, catalog: snapshot.catalog };
+  }
+  return filtered;
 }
 
 function mergeAccessSnapshots(snapshots: AccessSnapshot[]): AccessSnapshot {
   const first = snapshots[0];
   if (!first) throw invalid('no chunk response to merge');
+  const catalog = snapshots.find((snapshot) => snapshot.catalog)?.catalog;
   return {
     scope: first.scope,
     units: snapshots.flatMap((snapshot) => snapshot.units),
     scenarios: snapshots.flatMap((snapshot) => snapshot.scenarios),
     banners: snapshots.flatMap((snapshot) => snapshot.banners),
     results: snapshots.flatMap((snapshot) => snapshot.results),
+    ...(catalog ? { catalog } : {}),
   };
 }
 
@@ -451,11 +524,9 @@ function abortError(): DOMException {
 }
 
 function isAbortError(error: unknown): boolean {
-  return (
-    error instanceof DOMException
-      ? error.name === 'AbortError'
-      : error instanceof Error && error.name === 'AbortError'
-  );
+  return error instanceof DOMException
+    ? error.name === 'AbortError'
+    : error instanceof Error && error.name === 'AbortError';
 }
 
 const TRANSIENT_ACCESS_STATUS = new Set([408, 500, 502, 503, 504]);
@@ -469,7 +540,10 @@ function retryDelayMs(error: ApiProblemError): number {
   return 500;
 }
 
-function abortableDelay(ms: number, signal: AbortSignal | undefined): Promise<void> {
+function abortableDelay(
+  ms: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
   if (!signal) return new Promise((resolve) => setTimeout(resolve, ms));
   if (signal.aborted) return Promise.reject(abortError());
   return new Promise<void>((resolve, reject) => {
@@ -573,15 +647,25 @@ function chunksCoverRequest(
   chunks: readonly Chunk[],
   request: NormalizedAccessRequest,
 ): boolean {
+  if (
+    request.catalogs.some(
+      (catalog) =>
+        !chunks.some((chunk) =>
+          chunk.request.catalogs.some((candidate) =>
+            catalogContextsEqual(candidate, catalog),
+          ),
+        ),
+    )
+  ) {
+    return false;
+  }
   const unitIds = new Set(chunks.flatMap((chunk) => chunk.request.units));
   if (request.units.some((slug) => !unitIds.has(slug))) return false;
   const scenarioIds = new Set(
     chunks.flatMap((chunk) => chunk.request.scenarios.map(scenarioRequestKey)),
   );
   if (
-    request.scenarios.some(
-      (ref) => !scenarioIds.has(scenarioRequestKey(ref)),
-    )
+    request.scenarios.some((ref) => !scenarioIds.has(scenarioRequestKey(ref)))
   ) {
     return false;
   }
@@ -620,7 +704,10 @@ export class AccessBatchCoordinator {
     return this.active.size;
   }
 
-  fetch(request: AccessRequest, init: AccessFetchInit): Promise<AccessSnapshot> {
+  fetch(
+    request: AccessRequest,
+    init: AccessFetchInit,
+  ): Promise<AccessSnapshot> {
     const context = init.context;
     if (!context) {
       return Promise.reject(
@@ -668,10 +755,7 @@ export class AccessBatchCoordinator {
 
   /** Joins an in-flight batch in the same fresh context when it already
    * contains every typed identifier the new subscriber needs. */
-  private joinActiveBatch(
-    scopeKey: string,
-    subscriber: Subscriber,
-  ): boolean {
+  private joinActiveBatch(scopeKey: string, subscriber: Subscriber): boolean {
     const candidates = this.activeByScope.get(scopeKey);
     if (!candidates) return false;
     for (const batch of candidates) {
@@ -731,8 +815,8 @@ export class AccessBatchCoordinator {
       (request, entry) => unionNormalized(request, entry.normalized),
       EMPTY_ACCESS_REQUEST,
     );
-    const chunks: Chunk[] = splitAccessRequest(
-      normalizedToAccessRequest(union),
+    const chunks: Chunk[] = splitNormalizedAccessRequest(
+      union,
       this.limits,
     ).map((chunk, index) => ({
       index,
@@ -779,7 +863,8 @@ export class AccessBatchCoordinator {
       if (batch) {
         const index = batch.entries.indexOf(subscriber);
         if (index >= 0) batch.entries.splice(index, 1);
-        if (batch.entries.length === 0) this.pending.delete(subscriber.pendingKey);
+        if (batch.entries.length === 0)
+          this.pending.delete(subscriber.pendingKey);
       }
       subscriber.pendingKey = null;
       this.settle(subscriber);
@@ -875,7 +960,10 @@ export class AccessBatchCoordinator {
 
   private async runChunk(batch: Batch, chunk: Chunk): Promise<void> {
     try {
-      const payload = await this.transport(chunk.query, chunk.controller.signal);
+      const payload = await this.transport(
+        chunk.query,
+        chunk.controller.signal,
+      );
       if (chunk.state !== 'inflight') return;
       const snapshot = validateChunkSnapshot(
         payload,

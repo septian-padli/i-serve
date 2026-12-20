@@ -49,6 +49,8 @@
     "urn:iserve:contract:1:ScenarioPatch": "schemas/learning/ScenarioPatch.schema.json",
     "urn:iserve:contract:1:UnitPublic": "schemas/learning/UnitPublic.schema.json",
     "urn:iserve:contract:1:UnitPublicSummary": "schemas/learning/UnitPublicSummary.schema.json",
+    "urn:iserve:contract:1:UnitCard": "schemas/learning/UnitCard.schema.json",
+    "urn:iserve:contract:1:UnitCardPage": "schemas/learning/UnitCardPage.schema.json",
     "urn:iserve:contract:1:ScenarioPublicSummary": "schemas/learning/ScenarioPublicSummary.schema.json",
     "urn:iserve:contract:1:ScenarioPublic": "schemas/learning/ScenarioPublic.schema.json",
     "urn:iserve:contract:1:PublicUnitPage": "schemas/learning/PublicUnitPage.schema.json",

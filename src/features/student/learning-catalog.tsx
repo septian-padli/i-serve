@@ -62,7 +62,10 @@ import {
 } from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
-import { seedPublicUnitEnvelope, type AuthorizedQueryEnvelope } from './unit-cache';
+import {
+  seedPublicUnitEnvelope,
+  type AuthorizedQueryEnvelope,
+} from './unit-cache';
 import {
   loadStudentLearningProjection,
   type StudentLearningProjection,
@@ -130,7 +133,13 @@ export function LearningCatalog({
   const catalogQuery = useAuthorizedQuery<CatalogPage>({
     profileSlug: profile.slug,
     role: 'student',
-    queryKey: keys.studentCatalog(profile.slug, page, search.trim()),
+    queryKey: keys.studentCatalogCards(profile.slug, {
+      page,
+      pageSize: PAGE_SIZE,
+      search: search.trim(),
+      sort: 'title',
+      direction: 'asc',
+    }),
     fetch: async ({ signal }) => {
       // Cold contract: one list GET plus one detail GET per listed unit. The
       // details are the canonical UnitPublic payload reused by unit detail.
@@ -183,7 +192,13 @@ export function LearningCatalog({
   // Warm revisit: the cached catalog envelope yields the slug set for the
   // projection's fresh validation without displaying any cached catalog data.
   // The projection's own access check still runs before it renders anything.
-  const catalogKey = keys.studentCatalog(profile.slug, page, search.trim());
+  const catalogKey = keys.studentCatalogCards(profile.slug, {
+    page,
+    pageSize: PAGE_SIZE,
+    search: search.trim(),
+    sort: 'title',
+    direction: 'asc',
+  });
   const cachedCatalogEnvelope =
     queryClient.getQueryData<AuthorizedQueryEnvelope<CatalogPage>>(catalogKey);
   const catalogValidationUnits =

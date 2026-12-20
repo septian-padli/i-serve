@@ -54,6 +54,13 @@ paths:
           type: string
           maxLength: 512
         description: Comma-separated up to 20 session slugs.
+      - name: catalog
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2048
+        description: URL-encoded catalog list context (page, pageSize, sort, direction, search). When present, the snapshot returns a page-scoped catalog revision bound to that context.
       responses:
         '200':
           description: Successful response

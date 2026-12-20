@@ -51,7 +51,13 @@ describe('scoped key factory closure', () => {
       keys.studentDashboard('student-a'),
       keys.studentDashboardProjection('student-a', ['b', 'a']),
       keys.studentBanners('student-a'),
-      keys.studentCatalog('student-a', 1, 'x'),
+      keys.studentCatalogCards('student-a', {
+        page: 1,
+        pageSize: 6,
+        search: 'x',
+        sort: 'title',
+        direction: 'asc',
+      }),
       keys.publicUnit('student-a', 'u'),
       keys.publicScenario('student-a', 'u', 's'),
       keys.studentHistory('student-a', {
@@ -126,7 +132,16 @@ describe('targeted invalidation mapping', () => {
     client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), {
       stale: 1,
     });
-    client.setQueryData(keys.studentCatalog('student-a', 1, ''), { stale: 2 });
+    client.setQueryData(
+      keys.studentCatalogCards('student-a', {
+        page: 1,
+        pageSize: 6,
+        search: '',
+        sort: 'title',
+        direction: 'asc',
+      }),
+      { stale: 2 },
+    );
     client.setQueryData(keys.studentBanners('student-a'), { keep: 3 });
     client.setQueryData(keys.publicUnit('student-b', 'menu-talk'), { keep: 4 });
     evictTargets(client, scope, [{ resource: 'unit', unitSlug: 'menu-talk' }]);
@@ -134,7 +149,15 @@ describe('targeted invalidation mapping', () => {
       client.getQueryData(keys.publicUnit('student-a', 'menu-talk')),
     ).toBeUndefined();
     expect(
-      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+      client.getQueryData(
+        keys.studentCatalogCards('student-a', {
+          page: 1,
+          pageSize: 6,
+          search: '',
+          sort: 'title',
+          direction: 'asc',
+        }),
+      ),
     ).toBeUndefined();
     expect(
       client.getQueryData<{ keep: number }>(keys.studentBanners('student-a')),
@@ -170,14 +193,31 @@ describe('targeted invalidation mapping', () => {
   test('resource-level denial evicts aliases without clearing unrelated caches', () => {
     const client = new QueryClient();
     client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), {});
-    client.setQueryData(keys.studentCatalog('student-a', 1, ''), {});
+    client.setQueryData(
+      keys.studentCatalogCards('student-a', {
+        page: 1,
+        pageSize: 6,
+        search: '',
+        sort: 'title',
+        direction: 'asc',
+      }),
+      {},
+    );
     client.setQueryData(keys.studentBanners('student-a'), { keep: true });
     evictForbiddenResource(client, scope, 'unit', 'menu-talk');
     expect(
       client.getQueryData(keys.publicUnit('student-a', 'menu-talk')),
     ).toBeUndefined();
     expect(
-      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+      client.getQueryData(
+        keys.studentCatalogCards('student-a', {
+          page: 1,
+          pageSize: 6,
+          search: '',
+          sort: 'title',
+          direction: 'asc',
+        }),
+      ),
     ).toBeUndefined();
     expect(
       client.getQueryData<{ keep: boolean }>(keys.studentBanners('student-a')),
@@ -216,7 +256,16 @@ describe('scope lifecycle and failure policy', () => {
   test('resource-level 403 evicts affected aliases and keeps valid scope data', async () => {
     const client = createQueryClientForScope(scope);
     client.setQueryData(keys.studentBanners('student-a'), { keep: true });
-    client.setQueryData(keys.studentCatalog('student-a', 1, ''), { stale: 1 });
+    client.setQueryData(
+      keys.studentCatalogCards('student-a', {
+        page: 1,
+        pageSize: 6,
+        search: '',
+        sort: 'title',
+        direction: 'asc',
+      }),
+      { stale: 1 },
+    );
     await expect(
       client.fetchQuery({
         queryKey: keys.publicUnit('student-a', 'menu-talk'),
@@ -234,7 +283,15 @@ describe('scope lifecycle and failure policy', () => {
       client.getQueryData<{ keep: boolean }>(keys.studentBanners('student-a')),
     ).toEqual({ keep: true });
     expect(
-      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+      client.getQueryData(
+        keys.studentCatalogCards('student-a', {
+          page: 1,
+          pageSize: 6,
+          search: '',
+          sort: 'title',
+          direction: 'asc',
+        }),
+      ),
     ).toBeUndefined();
   });
 

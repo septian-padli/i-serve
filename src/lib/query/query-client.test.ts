@@ -6,8 +6,20 @@ import { CACHE_TTL_MS, isTransientGetError } from './query-client';
 
 describe('cache query keys', () => {
   test('scopes every resource by account and role', () => {
-    const studentA = keys.studentCatalog('student-a', 1, '');
-    const studentB = keys.studentCatalog('student-b', 1, '');
+    const studentA = keys.studentCatalogCards('student-a', {
+      page: 1,
+      pageSize: 6,
+      search: '',
+      sort: 'title',
+      direction: 'asc',
+    });
+    const studentB = keys.studentCatalogCards('student-b', {
+      page: 1,
+      pageSize: 6,
+      search: '',
+      sort: 'title',
+      direction: 'asc',
+    });
     const lecturerA = keys.byResource('student-a', 'lecturer', 'units', {
       page: 1,
     });
@@ -15,16 +27,41 @@ describe('cache query keys', () => {
     expect(studentA).not.toEqual(
       keys.byResource('student-a', 'lecturer', 'catalog', {
         page: 1,
+        pageSize: 6,
         search: '',
+        sort: 'title',
+        direction: 'asc',
       }),
     );
     expect(lecturerA).toContain('lecturer');
   });
 
   test('changes key when pagination or filters change', () => {
-    const base = keys.studentCatalog('student-a', 1, 'greeting');
-    expect(keys.studentCatalog('student-a', 2, 'greeting')).not.toEqual(base);
-    expect(keys.studentCatalog('student-a', 1, 'other')).not.toEqual(base);
+    const base = keys.studentCatalogCards('student-a', {
+      page: 1,
+      pageSize: 6,
+      search: 'greeting',
+      sort: 'title',
+      direction: 'asc',
+    });
+    expect(
+      keys.studentCatalogCards('student-a', {
+        page: 2,
+        pageSize: 6,
+        search: 'greeting',
+        sort: 'title',
+        direction: 'asc',
+      }),
+    ).not.toEqual(base);
+    expect(
+      keys.studentCatalogCards('student-a', {
+        page: 1,
+        pageSize: 6,
+        search: 'other',
+        sort: 'title',
+        direction: 'asc',
+      }),
+    ).not.toEqual(base);
     expect(
       keys.studentHistory('student-a', {
         search: 'a',

@@ -1,0 +1,34 @@
+{
+  "schemaId": "urn:iserve:contract:1:UnitCardPage",
+  "expectedValid": true,
+  "note": "Synthetic structural fixture for lightweight catalog cards and collection revision.",
+  "data": {
+    "items": [
+      {
+        "slug": "menu-talk",
+        "title": "Menu Talk",
+        "summary": "Explaining daily specials and dietary alternatives clearly.",
+        "objectives": [
+          {
+            "key": "describe-specials",
+            "text": "Describe daily specials accurately."
+          }
+        ],
+        "objectiveCount": 3,
+        "scenarioCount": 2,
+        "availableActivities": [
+          "conversation",
+          "activity",
+          "vocab_focus"
+        ],
+        "version": 2
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 6,
+      "total": "1"
+    },
+    "revision": "catalog-page-revision-token"
+  }
+}

@@ -41,12 +41,18 @@ export const keys = {
   studentDashboardProjection(
     profileSlug: string,
     unitSlugs: readonly string[],
+    collectionRevision?: string,
   ): QueryKey {
     return keys.byResource(
       profileSlug,
       'student',
       'dashboard-projection',
-      [...unitSlugs].sort().join(','),
+      collectionRevision
+        ? {
+            slugs: [...unitSlugs].sort().join(','),
+            revision: collectionRevision,
+          }
+        : [...unitSlugs].sort().join(','),
     );
   },
   studentBanners(profileSlug: string): QueryKey {
@@ -55,14 +61,23 @@ export const keys = {
   studentUnitLookup(profileSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'student', 'unit-lookup');
   },
-  studentCatalog(
+  studentCatalogCards(
     profileSlug: string,
-    page: number,
-    search: string,
+    query: {
+      page: number;
+      pageSize: number;
+      search: string;
+      sort: 'title' | 'slug';
+      direction: 'asc' | 'desc';
+    },
   ): QueryKey {
     return keys.byResource(profileSlug, 'student', 'catalog', {
-      page,
-      search,
+      version: 'cards-v1',
+      page: query.page,
+      pageSize: query.pageSize,
+      search: query.search.trim().toLowerCase(),
+      sort: query.sort,
+      direction: query.direction,
     });
   },
   publicUnit(profileSlug: string, unitSlug: string): QueryKey {
@@ -81,10 +96,7 @@ export const keys = {
       scenarioSlug,
     );
   },
-  studentHistory(
-    profileSlug: string,
-    filters: HistoryFilters,
-  ): QueryKey {
+  studentHistory(profileSlug: string, filters: HistoryFilters): QueryKey {
     return keys.byResource(profileSlug, 'student', 'history', filters);
   },
   studentResultSummary(profileSlug: string, sessionSlug: string): QueryKey {
@@ -97,11 +109,7 @@ export const keys = {
   },
 
   // ---- Lecturer resources ------------------------------------------------
-  lecturerDashboard(
-    profileSlug: string,
-    from: string,
-    to: string,
-  ): QueryKey {
+  lecturerDashboard(profileSlug: string, from: string, to: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'dashboard', {
       from,
       to,
@@ -115,10 +123,7 @@ export const keys = {
       unitSlug,
     );
   },
-  lecturerUnitStatisticsBatch(
-    profileSlug: string,
-    slugsKey: string,
-  ): QueryKey {
+  lecturerUnitStatisticsBatch(profileSlug: string, slugsKey: string): QueryKey {
     return keys.byResource(
       profileSlug,
       'lecturer',
@@ -126,16 +131,10 @@ export const keys = {
       slugsKey,
     );
   },
-  lecturerUnits(
-    profileSlug: string,
-    query: ManagementQuery,
-  ): QueryKey {
+  lecturerUnits(profileSlug: string, query: ManagementQuery): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'units', query);
   },
-  lecturerUnit(
-    profileSlug: string,
-    unitSlug: string,
-  ): QueryKey {
+  lecturerUnit(profileSlug: string, unitSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'unit', unitSlug);
   },
   lecturerUnitScenarios(
@@ -170,10 +169,7 @@ export const keys = {
   lecturerLookupStudents(profileSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'lookup-students');
   },
-  lecturerLookupScenarios(
-    profileSlug: string,
-    unitSlug: string,
-  ): QueryKey {
+  lecturerLookupScenarios(profileSlug: string, unitSlug: string): QueryKey {
     return keys.byResource(
       profileSlug,
       'lecturer',
@@ -181,10 +177,7 @@ export const keys = {
       unitSlug,
     );
   },
-  lecturerResults(
-    profileSlug: string,
-    query: ManagementQuery,
-  ): QueryKey {
+  lecturerResults(profileSlug: string, query: ManagementQuery): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'results', query);
   },
   lecturerUserResults(
@@ -201,12 +194,7 @@ export const keys = {
     );
   },
   lecturerResult(profileSlug: string, sessionSlug: string): QueryKey {
-    return keys.byResource(
-      profileSlug,
-      'lecturer',
-      'result',
-      sessionSlug,
-    );
+    return keys.byResource(profileSlug, 'lecturer', 'result', sessionSlug);
   },
   lecturerResultSummary(profileSlug: string, sessionSlug: string): QueryKey {
     return keys.byResource(
@@ -219,10 +207,7 @@ export const keys = {
   lecturerPilotStatistics(profileSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'pilot-statistics');
   },
-  lecturerUsers(
-    profileSlug: string,
-    query: ManagementQuery,
-  ): QueryKey {
+  lecturerUsers(profileSlug: string, query: ManagementQuery): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'users', query);
   },
   lecturerUser(profileSlug: string, userSlug: string): QueryKey {
@@ -231,10 +216,7 @@ export const keys = {
   lecturerBanners(profileSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'banners');
   },
-  lecturerInvitations(
-    profileSlug: string,
-    query: ManagementQuery,
-  ): QueryKey {
+  lecturerInvitations(profileSlug: string, query: ManagementQuery): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'invitations', query);
   },
 };
@@ -264,9 +246,7 @@ export interface ManagementQuery {
   readonly studentSlug?: string;
 }
 
-function normalize(
-  rest: ReadonlyArray<unknown>,
-): ReadonlyArray<unknown> {
+function normalize(rest: ReadonlyArray<unknown>): ReadonlyArray<unknown> {
   return rest.map((part) =>
     part !== null && typeof part === 'object' && !Array.isArray(part)
       ? compactObject(part as Record<string, unknown>)

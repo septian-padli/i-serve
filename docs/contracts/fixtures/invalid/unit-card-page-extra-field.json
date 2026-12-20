@@ -1,0 +1,44 @@
+{
+  "schemaId": "urn:iserve:contract:1:UnitCardPage",
+  "expectedValid": false,
+  "note": "Invalid: card summaries must not leak full materials or more than two preview objectives.",
+  "data": {
+    "items": [
+      {
+        "slug": "menu-talk",
+        "title": "Menu Talk",
+        "summary": null,
+        "objectives": [
+          {
+            "key": "one",
+            "text": "First objective."
+          },
+          {
+            "key": "two",
+            "text": "Second objective."
+          },
+          {
+            "key": "three",
+            "text": "Third objective."
+          }
+        ],
+        "objectiveCount": 3,
+        "scenarioCount": 1,
+        "availableActivities": [
+          "conversation"
+        ],
+        "version": 1,
+        "materials": {
+          "type": "doc",
+          "content": []
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 6,
+      "total": "1"
+    },
+    "revision": "catalog-page-revision-token"
+  }
+}
