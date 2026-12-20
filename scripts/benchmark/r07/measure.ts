@@ -9,7 +9,6 @@ import {
   type Cookie,
   type Page,
 } from '@playwright/test';
-import { R04_STUDENT_A } from '../r04/lib';
 import {
   R07_EVIDENCE_DEFAULT,
   R07_TEMP_ROOT,
@@ -22,6 +21,11 @@ import {
   worktreeFor,
   type R07Label,
 } from './lib';
+
+const STUDENT = {
+  email: 'e2e-dashboard-student-a@example.test',
+  password: 'QaDashboard!Passw0rd-2026',
+} as const;
 
 interface NetRequest {
   readonly startedAt: number;
@@ -134,8 +138,8 @@ async function signIn(baseUrl: string): Promise<SimpleCookie[]> {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: baseUrl },
     body: JSON.stringify({
-      email: R04_STUDENT_A.email,
-      password: R04_STUDENT_A.password,
+      email: STUDENT.email,
+      password: STUDENT.password,
     }),
   });
   if (!response.ok) {
