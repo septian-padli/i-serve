@@ -55,7 +55,7 @@ interface PendingCycle {
   overlaps: number;
   firstCallbackMs: number;
   secondCallbackMs: number;
-  terminalCalls: number;
+  duplicateTerminalCalls: number;
   postTerminalRequests: number;
   terminalToFirstListenerMs: number;
   terminalToSecondListenerMs: number;
@@ -88,7 +88,7 @@ async function runPendingCycle(cycle: number): Promise<PendingCycle> {
         data: status({
           sessionSlug: slug,
           assessmentStatus: 'completed',
-          feedbackStatus: 'ready',
+          feedbackStatus: 'completed',
         }),
         etag: '"terminal"',
       };
@@ -165,7 +165,7 @@ async function runRetryCycle(cycle: number): Promise<RetryCycle> {
       if (requests === 1) {
         firstRequestAt = performance.now();
         throw new ApiProblemError(
-          { status: 503, code: 'TEMPORARILY_UNAVAILABLE' },
+          { status: 503, code: 'TECHNICAL_FAILURE' },
           new Headers({ 'retry-after': '0.02' }),
         );
       }
@@ -174,7 +174,7 @@ async function runRetryCycle(cycle: number): Promise<RetryCycle> {
         data: status({
           sessionSlug: slug,
           assessmentStatus: 'completed',
-          feedbackStatus: 'ready',
+          feedbackStatus: 'completed',
         }),
         etag: '"terminal"',
       };
