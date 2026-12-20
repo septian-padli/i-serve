@@ -1,91 +1,56 @@
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
-import type { AccessSnapshot, UnitPublic } from '@/contracts/dto';
-import { accessSnapshotRevision } from '@/lib/query/access-client';
+import type { AccessSnapshot } from '@/contracts/dto';
+import { allRequestedAvailable } from '@/lib/query/access-client';
 import { keys } from '@/lib/query/keys';
-import {
-  seedPublicUnitEnvelope,
-  unitAccessRequest,
-  type AuthorizedQueryEnvelope,
-} from './unit-cache';
+import { unitAccessRequest } from './unit-cache';
 
 const PROFILE = 'student-unit-cache-test';
 
-function unit(slug: string, title = 'Unit A'): UnitPublic {
-  return {
-    slug,
-    title,
-    summary: null,
-    objectives: [],
-    materials: { type: 'doc', content: [] },
-    version: 1,
-    scenarios: [
-      {
-        slug: 'scenario-a',
-        title: 'Scenario A',
-        summary: null,
-        activities: [{ activityType: 'conversation', available: true }],
-      },
-    ],
-  };
-}
+const CATALOG_QUERY = {
+  page: 1,
+  pageSize: 6,
+  search: '',
+  sort: 'title',
+  direction: 'asc',
+} as const;
 
-function snapshot(slug: string, available = true): AccessSnapshot {
+function snapshot(overrides: Partial<AccessSnapshot> = {}): AccessSnapshot {
   return {
     scope: { profileSlug: PROFILE, role: 'student' },
-    units: [{ slug, available, revision: available ? 'u1' : null }],
+    units: [{ slug: 'menu-talk', available: true, revision: 'u1' }],
     scenarios: [],
     banners: [],
     results: [],
+    ...overrides,
   };
 }
 
-describe('canonical public unit seeding', () => {
-  test('writes the exact authorized envelope shape and request', () => {
-    const client = new QueryClient();
-    const value = unit('menu-talk');
-    const access = snapshot('menu-talk');
-    expect(seedPublicUnitEnvelope(client, PROFILE, value, access)).toBe(true);
-    const envelope = client.getQueryData<AuthorizedQueryEnvelope<UnitPublic>>(
-      keys.publicUnit(PROFILE, 'menu-talk'),
-    );
-    expect(envelope?.value).toEqual(value);
-    expect(envelope?.accessRequest).toEqual(unitAccessRequest('menu-talk'));
-    expect(envelope?.revision).toBe(
-      accessSnapshotRevision(access, unitAccessRequest('menu-talk')),
-    );
+describe('canonical public unit detail cache', () => {
+  test('detail access requests only the unit and carries no catalog context', () => {
+    expect(unitAccessRequest('menu-talk')).toEqual({
+      unitSlugs: ['menu-talk'],
+    });
+    expect('catalog' in unitAccessRequest('menu-talk')).toBe(false);
+    expect(
+      allRequestedAvailable(snapshot(), unitAccessRequest('menu-talk')),
+    ).toBe(true);
   });
 
-  test('never overwrites a newer entry and skips unavailable units', () => {
-    const client = new QueryClient();
-    const key = keys.publicUnit(PROFILE, 'menu-talk');
-    client.setQueryData(key, {
-      value: unit('menu-talk', 'Newer'),
-      accessRequest: unitAccessRequest('menu-talk'),
-      revision: 'newer',
+  test('a catalog revision alone never authorizes a unit detail request', () => {
+    const catalogOnly = snapshot({
+      units: [],
+      catalog: { revision: 'catalog-r1' },
     });
     expect(
-      seedPublicUnitEnvelope(
-        client,
-        PROFILE,
-        unit('menu-talk'),
-        snapshot('menu-talk'),
-      ),
+      allRequestedAvailable(catalogOnly, unitAccessRequest('menu-talk')),
     ).toBe(false);
-    expect(
-      client.getQueryData<AuthorizedQueryEnvelope<UnitPublic>>(key)?.revision,
-    ).toBe('newer');
+  });
 
-    expect(
-      seedPublicUnitEnvelope(
-        client,
-        PROFILE,
-        unit('denied-unit'),
-        snapshot('denied-unit', false),
-      ),
-    ).toBe(false);
-    expect(
-      client.getQueryData(keys.publicUnit(PROFILE, 'denied-unit')),
-    ).toBeUndefined();
+  test('detail and catalog card entries never alias in the cache', () => {
+    const detailKey = keys.publicUnit(PROFILE, 'menu-talk');
+    const cardKey = keys.studentCatalogCards(PROFILE, CATALOG_QUERY);
+    expect(detailKey).not.toEqual(cardKey);
+    expect(cardKey.slice(0, detailKey.length)).not.toEqual(detailKey);
+    expect(detailKey.slice(0, cardKey.length)).not.toEqual(cardKey);
   });
 });

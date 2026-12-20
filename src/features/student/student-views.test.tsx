@@ -19,7 +19,12 @@ import {
   toUnitPublic,
 } from '@/features/prototype';
 import { buildStudentDashboardData } from './student-data';
-import type { ScenarioPublic } from '@/contracts/dto';
+import type {
+  ActivityType,
+  ScenarioPublic,
+  UnitCard,
+  UnitPublic,
+} from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
@@ -87,6 +92,30 @@ function renderWithStudentShell(
       </PathnameContext.Provider>
     </AppRouterContext.Provider>,
   );
+}
+
+/**
+ * Catalog consumes lightweight UnitCard summaries, not UnitPublic detail.
+ * Prototype fixtures still describe full units, so tests derive the card
+ * projection the server would return for the same content.
+ */
+function toUnitCard(unit: UnitPublic): UnitCard {
+  const activities = new Set<ActivityType>();
+  for (const scenario of unit.scenarios) {
+    for (const activity of scenario.activities) {
+      if (activity.available) activities.add(activity.activityType);
+    }
+  }
+  return {
+    slug: unit.slug,
+    title: unit.title,
+    summary: unit.summary,
+    objectives: unit.objectives.slice(0, 2),
+    objectiveCount: unit.objectives.length,
+    scenarioCount: unit.scenarios.length,
+    availableActivities: [...activities],
+    version: unit.version,
+  };
 }
 
 describe('student helpers and slug boundaries', () => {
@@ -249,7 +278,7 @@ describe('student routes SSR rendering and boundaries', () => {
       };
 
       const catalog = renderWithStudentShell(
-        <LearningCatalog initialUnits={publishedUnits} />,
+        <LearningCatalog initialCards={publishedUnits.map(toUnitCard)} />,
         locale,
       );
       expect(catalog).toContain('Telephone Courtesy');
@@ -889,32 +918,24 @@ describe('student routes SSR rendering and boundaries', () => {
       PROTOTYPE_FIXTURES.units.filter((u) => u.status === 'published')[0],
       PROTOTYPE_FIXTURES.scenarios,
     );
-    const syntheticUnits = [
+    const syntheticCards: UnitCard[] = [
       {
-        ...baseUnit,
+        ...toUnitCard(baseUnit),
         slug: 'handling-complaint',
         title: '[SYNTHETIC] Handling Complaint',
         objectives: [
           { key: 'obj-1', text: 'Listen attentively to the guest.' },
           { key: 'obj-2', text: 'Acknowledge concerns with empathy.' },
-          { key: 'obj-3', text: 'Offer a realistic resolution.' },
         ],
-        scenarios: [
-          {
-            slug: 'complaint-call',
-            title: 'Complaint Call',
-            summary: null,
-            activities: [
-              { activityType: 'conversation' as const, available: true },
-            ],
-          },
-        ],
+        objectiveCount: 3,
+        scenarioCount: 1,
+        availableActivities: ['conversation'],
       },
     ];
 
     for (const locale of ['en', 'id'] as const) {
       const html = renderWithStudentShell(
-        <LearningCatalog initialUnits={syntheticUnits} />,
+        <LearningCatalog initialCards={syntheticCards} />,
         locale,
       );
       const copy = getStudentUiCopy(locale);
@@ -928,6 +949,10 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(html).toContain('Acknowledge concerns with empathy.');
       expect(html).not.toContain('Offer a realistic resolution.');
       expect(html).toContain(copy.learning.moreObjectivesCount(1));
+      expect(html).toContain(copy.learning.objectivesCount(3));
+      expect(html).toContain(copy.learning.unitScenariosCount(1));
+      expect(html).toContain(copy.common.openUnit);
+      expect(html).not.toContain(copy.learning.unitVersionPrefix);
       expect(html).toContain(copy.learning.searchPlaceholder);
       expect(html).toContain('aria-haspopup="menu"');
       expect(html).toContain(
