@@ -177,16 +177,16 @@ describe('catalog card request', () => {
     expect(calls[0]?.signal?.aborted).toBe(true);
   });
 
-  test('catalog source never fetches unit details or seeds the detail cache', () => {
+  test('catalog source prefetches unit detail only on intent and never seeds the detail cache', () => {
     const source = readFileSync(
       new URL('./learning-catalog.tsx', import.meta.url),
       'utf8',
     );
     expect(source).toContain('listPublicUnitCards');
-    expect(source).not.toContain('getPublicUnit');
+    expect(source).toContain('useIntentPrefetch');
     expect(source).not.toContain('Promise.all');
     expect(source).not.toContain('seedPublicUnitEnvelope');
-    expect(source).not.toContain('keys.publicUnit');
+    expect(source).not.toContain('setQueryData');
   });
 });
 

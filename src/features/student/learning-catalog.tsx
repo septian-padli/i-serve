@@ -38,6 +38,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { ChipButton } from '@/components/ui/chip';
+import { useIntentPrefetch } from '@/lib/query/use-intent-prefetch';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -233,6 +234,40 @@ export function catalogSearchInputChange(next: string): {
     settled: next === '' ? '' : null,
     page: 1,
   };
+}
+
+function CatalogUnitTitleLink({
+  href,
+  profileSlug,
+  unitSlug,
+  className,
+  children,
+}: {
+  readonly href: string;
+  readonly profileSlug: string;
+  readonly unitSlug: string;
+  readonly className?: string;
+  readonly children: React.ReactNode;
+}) {
+  const queryKey = React.useMemo(
+    () => keys.publicUnit(profileSlug, unitSlug),
+    [profileSlug, unitSlug],
+  );
+  const fetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) =>
+      m02Client.getPublicUnit(unitSlug, { signal }),
+    [unitSlug],
+  );
+  const intent = useIntentPrefetch({
+    queryKey,
+    fetcher,
+    ttl: 'publishedContent',
+  });
+  return (
+    <Link href={href} className={className} {...intent}>
+      {children}
+    </Link>
+  );
 }
 
 export function LearningCatalog({
@@ -702,12 +737,14 @@ export function LearningCatalog({
                           </div>
                         </div>
                         <CardTitle className="text-lg leading-snug tracking-tight">
-                          <Link
+                          <CatalogUnitTitleLink
                             href={unitHref}
+                            profileSlug={profile.slug}
+                            unitSlug={card.slug}
                             className="transition-colors duration-150 after:absolute after:inset-0 group-hover:text-primary focus-visible:outline-none"
                           >
                             {cleanTitle}
-                          </Link>
+                          </CatalogUnitTitleLink>
                         </CardTitle>
                         {card.summary ? (
                           <CardDescription className="line-clamp-2">

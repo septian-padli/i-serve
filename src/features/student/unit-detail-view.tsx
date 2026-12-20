@@ -37,8 +37,11 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
+import { consumeIntentPrefetch } from '@/lib/query/intent-prefetch';
+import { useIntentPrefetch } from '@/lib/query/use-intent-prefetch';
 import {
   ProgressMeter,
   deriveUnitProgressStatus,
@@ -202,8 +205,41 @@ export function resolveUnitDetailLatestAttemptDisplay(
       };
   }
 }
-type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
+type ScenarioPracticeLinkProps = Omit<
+  React.ComponentPropsWithoutRef<typeof Link>,
+  'href'
+> & {
+  readonly href: string;
+  readonly unitSlug: string;
+  readonly scenarioSlug: string;
+};
+const ScenarioPracticeLink = React.forwardRef<
+  HTMLAnchorElement,
+  ScenarioPracticeLinkProps
+>(function ScenarioPracticeLink(
+  { href, unitSlug, scenarioSlug, ...linkProps },
+  ref,
+) {
+  const { profile } = useProtectedSession();
+  const queryKey = React.useMemo(
+    () => keys.publicScenario(profile.slug, unitSlug, scenarioSlug),
+    [profile.slug, unitSlug, scenarioSlug],
+  );
+  const fetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) =>
+      m02Client.getPublicScenario(unitSlug, scenarioSlug, { signal }),
+    [unitSlug, scenarioSlug],
+  );
+  const intent = useIntentPrefetch({
+    queryKey,
+    fetcher,
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
+  });
+  return <Link ref={ref} href={href} {...linkProps} {...intent} />;
+});
 
+type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
 export function UnitDetailView({
   unitSlug,
   initialUnit,
@@ -213,8 +249,26 @@ export function UnitDetailView({
   initialUnit?: UnitPublic | null;
   initialProjection?: StudentLearningProjection;
 }) {
+  const queryClient = useQueryClient();
   const { profile, locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const unitQueryKey = React.useMemo(
+    () => keys.publicUnit(profile.slug, unitSlug),
+    [profile.slug, unitSlug],
+  );
+  const unitFetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) => {
+      const prefetched = consumeIntentPrefetch<UnitPublic>(
+        queryClient,
+        unitQueryKey,
+        signal,
+      );
+      return (
+        prefetched ?? m02Client.getPublicUnit(unitSlug, { signal })
+      );
+    },
+    [queryClient, unitQueryKey, unitSlug],
+  );
   const scenariosHeadingId = React.useId();
   const objectivesPanelId = React.useId();
   const materialsPanelId = React.useId();
@@ -223,8 +277,8 @@ export function UnitDetailView({
   const unitQuery = useAuthorizedQuery<UnitPublic>({
     profileSlug: profile.slug,
     role: 'student',
-    queryKey: keys.publicUnit(profile.slug, unitSlug),
-    fetch: ({ signal }) => m02Client.getPublicUnit(unitSlug, { signal }),
+    queryKey: unitQueryKey,
+    fetch: unitFetcher,
     access: unitAccessRequest(unitSlug),
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
@@ -843,7 +897,11 @@ export function UnitDetailView({
                                   tone={ACTIVITY_CARD_TONE[activityType]}
                                   className="mt-auto w-full justify-between"
                                 >
-                                  <Link href={href}>
+                                  <ScenarioPracticeLink
+                                    href={href}
+                                    unitSlug={publicUnit.slug}
+                                    scenarioSlug={scenario.slug}
+                                  >
                                     <span>
                                       {
                                         copy.unitDetail.startActivity[
@@ -855,7 +913,7 @@ export function UnitDetailView({
                                       className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
                                       aria-hidden="true"
                                     />
-                                  </Link>
+                                  </ScenarioPracticeLink>
                                 </Button>
                               </Card>
                             );
