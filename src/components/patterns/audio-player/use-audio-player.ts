@@ -228,7 +228,7 @@ export function useAudioPlayer({
     };
   }, [coordinator, playerId, playbackScope]);
 
-  // Pause immediately when disabled becomes true, and release audio on unmount.
+  // Pause immediately when disabled becomes true.
   React.useEffect(() => {
     if (disabled) {
       const element = audioElementRef.current;
@@ -238,17 +238,24 @@ export function useAudioPlayer({
     }
   }, [disabled]);
 
+  // Release audio on unmount. Defer past React Strict Mode's simulated
+  // unmount/remount so replay setup keeps the same media element alive.
+  const mountedRef = React.useRef(false);
   React.useEffect(() => {
+    mountedRef.current = true;
+    const element = audioElementRef.current;
     return () => {
-      const element = audioElementRef.current;
-      if (!element) return;
-      if (!element.paused) element.pause();
-      element.removeAttribute('src');
-      try {
-        element.load();
-      } catch {
-        // Detached or unsupported media elements need no reload.
-      }
+      mountedRef.current = false;
+      queueMicrotask(() => {
+        if (mountedRef.current || !element) return;
+        if (!element.paused) element.pause();
+        element.removeAttribute('src');
+        try {
+          element.load();
+        } catch {
+          // Detached or unsupported media elements need no reload.
+        }
+      });
     };
   }, []);
 
@@ -446,7 +453,6 @@ export function useAudioPlayer({
       element.removeEventListener('seeking', handleSeeking);
       element.removeEventListener('ratechange', handleRateChange);
       element.removeEventListener('error', handleError);
-      if (!element.paused) element.pause();
     };
   }, [
     coordinator,

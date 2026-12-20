@@ -254,6 +254,9 @@ export function ConversationLiveView({
   const [objectivesOpen, setObjectivesOpen] = React.useState(false);
   const [endCallDialogOpen, setEndCallDialogOpen] = React.useState(false);
   const [exitDialogOpen, setExitDialogOpen] = React.useState(false);
+  const [leaveDialogKind, setLeaveDialogKind] = React.useState<
+    'reload' | 'navigate' | null
+  >(null);
 
   const [mode, setMode] = React.useState<'mock' | 'replay'>('mock');
   const [replayFile, setReplayFile] = React.useState<File | null>(null);
@@ -267,6 +270,9 @@ export function ConversationLiveView({
   const replayFileRef = React.useRef<File | null>(null);
   const continueCallRef = React.useRef<HTMLButtonElement>(null);
   const stayInCallRef = React.useRef<HTMLButtonElement>(null);
+  const leaveDialogCancelRef = React.useRef<HTMLButtonElement>(null);
+  const allowUnloadRef = React.useRef(false);
+  const pendingLeaveHrefRef = React.useRef<string | null>(null);
   const elapsedSecondsRef = React.useRef(0);
   const mockProgressSecRef = React.useRef(0);
   const mockGuestIndexRef = React.useRef(0);
@@ -290,6 +296,11 @@ export function ConversationLiveView({
       stayInCallRef.current?.focus();
     }
   }, [exitDialogOpen]);
+  React.useEffect(() => {
+    if (leaveDialogKind) {
+      leaveDialogCancelRef.current?.focus();
+    }
+  }, [leaveDialogKind]);
   const launchConfigRef = React.useRef<
     ConversationLaunchConfig | null | undefined
   >(undefined);
@@ -740,15 +751,79 @@ export function ConversationLiveView({
     phase === 'interrupted';
 
   React.useEffect(() => {
-    if (!isActive || typeof window === 'undefined') return;
+    if (!isActive || isReplay || typeof window === 'undefined') return;
+    const currentHistoryState = window.history.state as Record<
+      string,
+      unknown
+    > | null;
+    const guardState = {
+      ...(currentHistoryState ?? {}),
+      __conversationLeaveGuard: true,
+    };
+    if (!currentHistoryState?.__conversationLeaveGuard) {
+      window.history.pushState(guardState, '', window.location.href);
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (allowUnloadRef.current) return;
       event.preventDefault();
+      event.returnValue = '';
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const isReloadShortcut =
+        event.key === 'F5' ||
+        ((event.metaKey || event.ctrlKey) && key === 'r');
+      if (!isReloadShortcut) return;
+      event.preventDefault();
+      pendingLeaveHrefRef.current = null;
+      setLeaveDialogKind('reload');
+    };
+    const handlePopState = () => {
+      if (allowUnloadRef.current) return;
+      window.history.pushState(guardState, '', window.location.href);
+      pendingLeaveHrefRef.current = null;
+      setLeaveDialogKind('navigate');
+    };
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest('a[href]')
+          : null;
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== '_self') return;
+      if (anchor.hasAttribute('download')) return;
+      const target = new URL(anchor.href, window.location.href);
+      if (
+        (target.protocol !== 'http:' && target.protocol !== 'https:') ||
+        target.href === window.location.href
+      ) {
+        return;
+      }
+      event.preventDefault();
+      pendingLeaveHrefRef.current = target.href;
+      setLeaveDialogKind('navigate');
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handlePopState);
+    document.addEventListener('click', handleDocumentClick, true);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handlePopState);
+      document.removeEventListener('click', handleDocumentClick, true);
     };
-  }, [isActive]);
+  }, [isActive, isReplay]);
 
   if (loadState === 'loading') {
     return (
@@ -1075,6 +1150,35 @@ export function ConversationLiveView({
     clientRef.current = null;
     setCaptionLines([]);
     router.push(conversationDetailHref);
+  };
+
+  const closeLeaveDialog = () => {
+    pendingLeaveHrefRef.current = null;
+    setLeaveDialogKind(null);
+  };
+
+  const handleConfirmLeave = () => {
+    const kind = leaveDialogKind;
+    const pendingHref = pendingLeaveHrefRef.current;
+    pendingLeaveHrefRef.current = null;
+    setLeaveDialogKind(null);
+    if (kind === 'reload') {
+      allowUnloadRef.current = true;
+      window.location.reload();
+      return;
+    }
+    if (pendingHref) {
+      const target = new URL(pendingHref, window.location.href);
+      allowUnloadRef.current = true;
+      if (target.origin === window.location.origin) {
+        router.push(`${target.pathname}${target.search}${target.hash}`);
+      } else {
+        window.location.assign(target.href);
+      }
+      return;
+    }
+    allowUnloadRef.current = true;
+    window.history.go(-2);
   };
 
   const contextSummary =
@@ -1981,6 +2085,54 @@ export function ConversationLiveView({
             <span>{copy.practice.cancelConfirmAction}</span>
           </Button>
         </div>
+      </Dialog>
+      <Dialog
+        open={leaveDialogKind !== null}
+        onOpenChange={(open) => {
+          if (!open) closeLeaveDialog();
+        }}
+        title={
+          leaveDialogKind === 'reload'
+            ? copy.conversation.live.reloadDialogTitle
+            : copy.conversation.live.leaveDialogTitle
+        }
+        description={
+          leaveDialogKind === 'reload'
+            ? copy.conversation.live.reloadDialogDescription
+            : copy.conversation.live.leaveDialogDescription
+        }
+        closeLabel={uiCopy.actions.close}
+        maxWidthClassName="max-w-md"
+        footer={
+          <Button
+            ref={leaveDialogCancelRef}
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={closeLeaveDialog}
+          >
+            {uiCopy.patterns.confirmDialog.cancel}
+          </Button>
+        }
+      >
+        <Button
+          type="button"
+          variant="destructive"
+          size="lg"
+          onClick={handleConfirmLeave}
+          className="w-full"
+        >
+          {leaveDialogKind === 'reload' ? (
+            <RotateCcw className="size-4" aria-hidden="true" />
+          ) : (
+            <LogOut className="size-4" aria-hidden="true" />
+          )}
+          <span>
+            {leaveDialogKind === 'reload'
+              ? copy.conversation.live.reloadDialogConfirm
+              : copy.conversation.live.leaveDialogConfirm}
+          </span>
+        </Button>
       </Dialog>
     </div>
   );

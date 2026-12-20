@@ -266,6 +266,12 @@ export interface StudentUiCopy {
       endCallCancelAction: string;
       endCallContinueAction: string;
       exitDialogDescription: string;
+      reloadDialogTitle: string;
+      reloadDialogDescription: string;
+      reloadDialogConfirm: string;
+      leaveDialogTitle: string;
+      leaveDialogDescription: string;
+      leaveDialogConfirm: string;
     };
     summary: {
       title: string;
@@ -950,6 +956,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         endCallContinueAction: 'Continue talking',
         exitDialogDescription:
           'Leaving now ends this active session without scoring.',
+        reloadDialogTitle: 'Reload this page?',
+        reloadDialogDescription:
+          'Reloading will end this active conversation session without scoring.',
+        reloadDialogConfirm: 'Reload page',
+        leaveDialogTitle: 'Leave this page?',
+        leaveDialogDescription:
+          'Leaving will end this active conversation session without scoring.',
+        leaveDialogConfirm: 'Leave page',
       },
       summary: {
         title: 'Session summary',
@@ -1722,6 +1736,14 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         endCallContinueAction: 'Lanjut berbicara',
         exitDialogDescription:
           'Keluar sekarang akan menghentikan sesi aktif tanpa penilaian.',
+        reloadDialogTitle: 'Muat ulang halaman?',
+        reloadDialogDescription:
+          'Memuat ulang akan mengakhiri sesi percakapan aktif ini tanpa penilaian.',
+        reloadDialogConfirm: 'Muat ulang halaman',
+        leaveDialogTitle: 'Tinggalkan halaman?',
+        leaveDialogDescription:
+          'Meninggalkan halaman akan mengakhiri sesi percakapan aktif ini tanpa penilaian.',
+        leaveDialogConfirm: 'Tinggalkan halaman',
       },
       summary: {
         title: 'Ringkasan sesi',

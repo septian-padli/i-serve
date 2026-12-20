@@ -92,13 +92,19 @@ function ScopedQueryClientProvider({
       role: profile.role,
     }),
   );
+  const mountedRef = React.useRef(false);
 
-  React.useEffect(
-    () => () => {
-      disposeQueryClient(client);
-    },
-    [client],
-  );
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // React Strict Mode replay runs setup again in the same task. Defer
+      // disposal so the replayed mount keeps the same live client.
+      queueMicrotask(() => {
+        if (!mountedRef.current) disposeQueryClient(client);
+      });
+    };
+  }, [client]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;

@@ -95,6 +95,11 @@ export function ActivityQuestionPanel({
   const controlsBusy = isBusy || isStartingRecording;
 
   const replayReached = replayLimit !== null && slot.playedCount >= replayLimit;
+  const playbackIdentity = `${slot.position}:${slot.playedCount}:${audioUrl ?? ''}`;
+  const [endedPlaybackIdentity, setEndedPlaybackIdentity] = React.useState<
+    string | null
+  >(null);
+  const audioEnded = endedPlaybackIdentity === playbackIdentity;
   const durationLimitSec =
     maxAnswerDurationMs !== null ? maxAnswerDurationMs / 1000 : null;
   const elapsedSec = recordingElapsedMs / 1000;
@@ -169,6 +174,7 @@ export function ActivityQuestionPanel({
             playbackGrantKey={slot.playedCount}
             playbackScope="student-practice"
             className="mt-4 border-0 bg-transparent p-0 shadow-none"
+            onEnded={() => setEndedPlaybackIdentity(playbackIdentity)}
             onError={onPlaybackError}
           />
         ) : (
@@ -221,8 +227,24 @@ export function ActivityQuestionPanel({
           </div>
         )}
 
+        {audioUrl && audioEnded && !replayReached ? (
+          <div className="mt-3 flex justify-end">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={controlsBusy || isRecording}
+              onClick={onPlayAudio}
+              className="sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span>{activity.replayAudioAction}</span>
+            </Button>
+          </div>
+        ) : null}
+
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-          {replayReached && !audioUrl
+          {replayReached && (audioEnded || !audioUrl)
             ? audioCopy.replayDisabled
             : activity.audioPromptDescription}
         </p>
