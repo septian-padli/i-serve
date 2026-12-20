@@ -4,10 +4,7 @@ import {
   createDatabaseClient,
   type AppDatabase,
 } from '../../../src/infrastructure/database/client';
-import {
-  buildPublishedUnitCardQuery,
-  buildPublishedUnitSummaryQuery,
-} from '../../../src/features/learning-content/student-catalog';
+import { buildPublishedUnitCardQuery } from '../../../src/features/learning-content/student-catalog';
 import {
   normalizeStudentCatalogQuery,
   type StudentCatalogQuery,
@@ -128,7 +125,8 @@ function summarizePlan(raw: unknown): PlanSummary {
   const nodes: PlanSummary['nodeSummary'] = [];
   function walk(node: Record<string, unknown> | undefined) {
     if (!node) return;
-    const nodeType = typeof node['Node Type'] === 'string' ? node['Node Type'] : '';
+    const nodeType =
+      typeof node['Node Type'] === 'string' ? node['Node Type'] : '';
     if (
       [
         'Seq Scan',
@@ -154,7 +152,10 @@ function summarizePlan(raw: unknown): PlanSummary {
           typeof node['Index Name'] === 'string' ? node['Index Name'] : null,
         actualRows:
           typeof node['Actual Rows'] === 'number' ? node['Actual Rows'] : null,
-        loops: typeof node['Actual Loops'] === 'number' ? node['Actual Loops'] : null,
+        loops:
+          typeof node['Actual Loops'] === 'number'
+            ? node['Actual Loops']
+            : null,
         sharedHitBlocks:
           typeof node['Shared Hit Blocks'] === 'number'
             ? node['Shared Hit Blocks']
@@ -268,9 +269,7 @@ for (const dataset of DATASETS) {
   try {
     let metadata: unknown = null;
     try {
-      metadata = readJson(
-        `${R02_EVIDENCE_DEFAULT}/${dataset.metadata}`,
-      );
+      metadata = readJson(`${R02_EVIDENCE_DEFAULT}/${dataset.metadata}`);
     } catch {
       metadata = null;
     }
@@ -289,11 +288,10 @@ for (const dataset of DATASETS) {
         candidate: summaryCandidate,
         delta: {
           executionMs:
-            (summaryCandidate.executionMs ?? 0) -
-            (baseline.executionMs ?? 0),
+            (summaryCandidate.executionMs ?? 0) - (baseline.executionMs ?? 0),
           sharedBlocks:
-            ((summaryCandidate.sharedHitBlocks ?? 0) +
-              (summaryCandidate.sharedReadBlocks ?? 0)) -
+            (summaryCandidate.sharedHitBlocks ?? 0) +
+            (summaryCandidate.sharedReadBlocks ?? 0) -
             ((baseline.sharedHitBlocks ?? 0) +
               (baseline.sharedReadBlocks ?? 0)),
           statements: 1 - baseline.statements,
