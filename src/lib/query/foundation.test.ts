@@ -430,7 +430,7 @@ describe('access validation transport retry policy', () => {
       banners: [],
       results: [],
     };
-    let release: (() => void) | null = null;
+    let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -453,7 +453,7 @@ describe('access validation transport retry policy', () => {
       const second = fetchAccessSnapshot({ unitSlugs: ['menu-talk'] });
       controller.abort();
       await expect(first).rejects.toThrow();
-      release?.();
+      release();
       const result = await second;
       expect(calls).toBe(1);
       expect(result.units[0]?.available).toBe(true);
