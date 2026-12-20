@@ -500,3 +500,16 @@ export {
   type BannerPublicList,
   type BannerWrite,
 } from './banners';
+export {
+  ACCESS_SNAPSHOT_SOURCE_ID,
+  accessBannerSchema,
+  accessResultSchema,
+  accessScenarioSchema,
+  accessSnapshotSchema,
+  accessUnitSchema,
+  type AccessBanner,
+  type AccessResult,
+  type AccessScenario,
+  type AccessSnapshot,
+  type AccessUnit,
+} from './access';

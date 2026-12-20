@@ -19,7 +19,11 @@ import {
 } from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { Toaster } from '@/components/ui/sonner';
-import { ProtectedQueryProvider } from '@/lib/query/protected-query-provider';
+import {
+  CACHE_CLEAR_EVENT,
+  ProtectedQueryProvider,
+  SESSION_SYNC_KEY,
+} from '@/lib/query/protected-query-provider';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -196,12 +200,13 @@ function ProtectedDashboardSession({
       if (!response.ok) throw new Error('Sign-out failed');
       try {
         window.localStorage.setItem(
-          'iserve:session-sync',
+          SESSION_SYNC_KEY,
           JSON.stringify({ type: 'logout', at: Date.now() }),
         );
       } catch {
         // Storage may be unavailable; server validation still applies.
       }
+      window.dispatchEvent(new CustomEvent(CACHE_CLEAR_EVENT));
       window.location.assign(localeHref('/login', locale));
     } catch {
       toast.error(

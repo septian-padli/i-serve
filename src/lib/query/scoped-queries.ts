@@ -1,17 +1,26 @@
 'use client';
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import * as React from 'react';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { ApiProblemError } from '@/features/learning-content/api-client';
+import {
+  accessSnapshotRevision,
+  allRequestedAvailable,
+  fetchAccessSnapshot,
+  type AccessRequest,
+} from './access-client';
+import {
+  QueryClientDisposedError,
+  SESSION_INVALIDATED_EVENT,
+  assertClientActive,
+  isSessionInvalidatingFailure,
+} from './cache-security';
 import { CACHE_TTL_MS } from './query-client';
-import { isSessionInvalidatingFailure } from './cache-security';
 
-/**
- * Read-view adapters over TanStack Query. They keep the repository's existing
- * loader functions (canonical DTOs) and expose the same state vocabulary the
- * views already use, so migration changes the fetch wiring, not the UI.
- *
- * All data keys are account/role-scoped through `keys` and derived from the
- * active ProtectedDashboardSession profile.
- */
 interface ScopedQueryConfig {
   readonly profileSlug: string;
   readonly role: 'student' | 'lecturer';
@@ -19,7 +28,14 @@ interface ScopedQueryConfig {
 
 export type ScopedQueryState<TData> =
   | { status: 'loading'; data: null; error: null; refetch: () => void }
-  | { status: 'ready'; data: TData; error: null; refetch: () => void }
+  | {
+      status: 'ready';
+      data: TData;
+      error: null;
+      refetch: () => void;
+      isRefreshing: boolean;
+      refreshError: Error | null;
+    }
   | {
       status: 'error';
       data: null;
@@ -27,6 +43,55 @@ export type ScopedQueryState<TData> =
       refetch: () => void;
       invalidated: boolean;
     };
+
+interface QueryEnvelope<TData> {
+  readonly value: TData;
+  readonly accessRequest: AccessRequest;
+  readonly revision: string;
+}
+
+type ValidationState =
+  | { readonly state: 'idle'; readonly key: string; readonly trigger: number }
+  | { readonly state: 'pending'; readonly key: string; readonly trigger: number }
+  | { readonly state: 'ok'; readonly key: string; readonly trigger: number }
+  | {
+      readonly state: 'error';
+      readonly key: string;
+      readonly trigger: number;
+      readonly error: Error;
+    };
+
+function scopeMismatchError(): ApiProblemError {
+  return new ApiProblemError({
+    status: 401,
+    code: 'UNAUTHENTICATED',
+    message: 'Session account or role scope changed',
+  });
+}
+
+function resourceUnavailableError(): ApiProblemError {
+  return new ApiProblemError({
+    status: 404,
+    code: 'RESOURCE_NOT_FOUND',
+    message: 'Resource is not available for this account',
+  });
+}
+
+function handleSessionError(error: unknown, client: ReturnType<typeof useQueryClient>): boolean {
+  if (!isSessionInvalidatingFailure(error)) return false;
+  void client.cancelQueries();
+  client.clear();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+  }
+  return true;
+}
+
+function isAuthorizationFailure(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 401 || status === 403 || status === 404 || status === 400;
+}
 
 export function mapScopedQuery<TData>(
   result: UseQueryResult<TData, Error>,
@@ -39,7 +104,7 @@ export function mapScopedQuery<TData>(
       refetch: () => void result.refetch(),
     };
   }
-  if (result.isError) {
+  if (result.isError && (result.data === undefined || isAuthorizationFailure(result.error))) {
     return {
       status: 'error',
       data: null,
@@ -50,25 +115,269 @@ export function mapScopedQuery<TData>(
   }
   return {
     status: 'ready',
-    data: result.data,
+    data: result.data as TData,
     error: null,
     refetch: () => void result.refetch(),
+    isRefreshing: result.isFetching,
+    refreshError: result.error ?? null,
   };
 }
 
-/** Read-view hook facade used by migrated views. */
+export interface AuthorizedQueryOptions<TData> {
+  readonly profileSlug: string;
+  readonly role: 'student' | 'lecturer';
+  readonly queryKey: readonly unknown[];
+  readonly fetch: (context: { signal: AbortSignal }) => Promise<TData>;
+  /**
+   * Resources that must be freshly validated before cached data is displayed.
+   * Static requirements are used when data is already cached; for composite
+   * queries `accessFor` derives the exact resources from fetched data.
+   */
+  readonly access?: AccessRequest;
+  readonly accessFor?: (data: TData) => AccessRequest;
+  readonly ttl?: keyof typeof CACHE_TTL_MS;
+  readonly enabled?: boolean;
+  /** Re-run fresh validation when these values change (e.g. filters). */
+  readonly validationDeps?: readonly unknown[];
+}
+
+/**
+ * Authorized read-view hook.
+ *
+ * - Query cache holds only the canonical safe DTO plus its opaque access
+ *   revision; sensitive data must never be passed here.
+ * - A cached entry is never displayed until a fresh authoritative access
+ *   validation succeeds on mount/resume/reconnect and matches the recorded
+ *   revision and availability. Pending, denied, offline and validation errors
+ *   hide restricted data and return a recoverable error state.
+ * - New fetches validate within the query function before committing cache.
+ */
+export function useAuthorizedQuery<TData>(
+  options: AuthorizedQueryOptions<TData>,
+): ScopedQueryState<TData> {
+  const client = useQueryClient();
+  const {
+    profileSlug,
+    role,
+    queryKey,
+    fetch: fetcher,
+    access,
+    accessFor,
+    ttl,
+    enabled = true,
+    validationDeps = [],
+  } = options;
+  const keySig = JSON.stringify(queryKey);
+  const staticAccess = access ?? {};
+  const [validation, setValidation] = React.useState<ValidationState>({
+    state: 'idle',
+    key: '',
+    trigger: -1,
+  });
+  const [validationTrigger, setValidationTrigger] = React.useState(0);
+  const triggerRef = React.useRef(validationTrigger);
+  React.useEffect(() => {
+    triggerRef.current = validationTrigger;
+  }, [validationTrigger]);
+
+  const query = useQuery<QueryEnvelope<TData>, Error>({
+    queryKey,
+    enabled,
+    meta: ttl ? { ttl } : undefined,
+    queryFn: async ({ signal }) => {
+      assertClientActive(client);
+      const value = await fetcher({ signal });
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      const request =
+        accessFor?.(value) ?? staticAccess;
+      const snapshot = await fetchAccessSnapshot(request, { signal });
+      if (
+        snapshot.scope.profileSlug !== profileSlug ||
+        snapshot.scope.role !== role
+      ) {
+        throw scopeMismatchError();
+      }
+      if (!allRequestedAvailable(snapshot, request)) {
+        throw resourceUnavailableError();
+      }
+      assertClientActive(client);
+      const nextEnvelope = {
+        value,
+        accessRequest: request,
+        revision: accessSnapshotRevision(snapshot, request),
+      };
+      setValidation({
+        state: 'ok',
+        key: keySig,
+        trigger: triggerRef.current,
+      });
+      return nextEnvelope;
+    },
+  });
+
+  // Fresh validation on mount, key change, resume/visibility/pageshow and
+  // reconnect. It only validates; it never calls the data GET itself.
+  React.useEffect(() => {
+    if (!enabled) return;
+    const trigger = validationTrigger;
+    const envelope = client.getQueryData<QueryEnvelope<TData>>(queryKey);
+    if (!envelope) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const snapshot = await fetchAccessSnapshot(envelope.accessRequest, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (
+          snapshot.scope.profileSlug !== profileSlug ||
+          snapshot.scope.role !== role
+        ) {
+          throw scopeMismatchError();
+        }
+        const freshRevision = accessSnapshotRevision(
+          snapshot,
+          envelope.accessRequest,
+        );
+        if (
+          !allRequestedAvailable(snapshot, envelope.accessRequest) ||
+          freshRevision !== envelope.revision
+        ) {
+          // Resource version/availability changed or was revoked: drop the
+          // cached copy and let the query refetch through the validated path.
+          await client.resetQueries({ queryKey, exact: true });
+          if (controller.signal.aborted) return;
+          setValidation({ state: 'ok', key: keySig, trigger });
+          return;
+        }
+        setValidation({ state: 'ok', key: keySig, trigger });
+      } catch (caught) {
+        if (controller.signal.aborted) return;
+        const error =
+          caught instanceof Error
+            ? caught
+            : new Error('Access validation failed');
+        handleSessionError(error, client);
+        setValidation({ state: 'error', key: keySig, trigger, error });
+      }
+    })();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keySig, enabled, profileSlug, role, validationTrigger, ...validationDeps]);
+
+  React.useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return;
+    const onResume = () => setValidationTrigger((value) => value + 1);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') onResume();
+    };
+    window.addEventListener('online', onResume);
+    window.addEventListener('pageshow', onResume);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', onResume);
+      window.removeEventListener('pageshow', onResume);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [enabled]);
+
+  const envelope = query.data;
+  const hasCachedEnvelope = Boolean(
+    envelope ?? client.getQueryData<QueryEnvelope<TData>>(queryKey),
+  );
+  const validationMatches =
+    validation.key === keySig && validation.trigger === validationTrigger;
+  const currentValidation: ValidationState = validationMatches
+    ? validation
+    : hasCachedEnvelope
+      ? { state: 'pending', key: keySig, trigger: validationTrigger }
+      : { state: 'idle', key: keySig, trigger: validationTrigger };
+  const validRevision =
+    currentValidation.state === 'idle' || currentValidation.state === 'ok';
+
+  const refetch = () => {
+    setValidationTrigger((value) => value + 1);
+    if (query.isError) void query.refetch();
+  };
+
+  if (!enabled) {
+    return {
+      status: 'loading',
+      data: null,
+      error: null,
+      refetch,
+    };
+  }
+
+  if (currentValidation.state === 'error') {
+    return {
+      status: 'error',
+      data: null,
+      error: currentValidation.error,
+      refetch,
+      invalidated: isSessionInvalidatingFailure(currentValidation.error),
+    };
+  }
+
+  if (currentValidation.state === 'pending') {
+    return { status: 'loading', data: null, error: null, refetch };
+  }
+
+  if (query.isError) {
+    const error = query.error;
+    const canRetain =
+      currentValidation.state === 'ok' &&
+      envelope !== undefined &&
+      !isAuthorizationFailure(error);
+    if (canRetain) {
+      return {
+        status: 'ready',
+        data: envelope.value,
+        error: null,
+        refetch,
+        isRefreshing: query.isFetching,
+        refreshError: error,
+      };
+    }
+    return {
+      status: 'error',
+      data: null,
+      error,
+      refetch,
+      invalidated: isSessionInvalidatingFailure(error),
+    };
+  }
+
+  if (query.isPending || !envelope || !validRevision) {
+    return { status: 'loading', data: null, error: null, refetch };
+  }
+
+  return {
+    status: 'ready',
+    data: envelope.value,
+    error: null,
+    refetch,
+    isRefreshing: query.isFetching,
+    refreshError: query.error ?? null,
+  };
+}
+
+/** Backward-compatible facade; enforces fresh scope validation for safe data. */
 export function useScopedQuery<TData>(
   config: ScopedQueryConfig,
-  resource: string,
+  _resource: string,
   queryKey: readonly unknown[],
   fetcher: (context: { signal: AbortSignal }) => Promise<TData>,
   ttl?: keyof typeof CACHE_TTL_MS,
 ): ScopedQueryState<TData> {
-  const result = useQuery<TData, Error>({
+  return useAuthorizedQuery({
+    profileSlug: config.profileSlug,
+    role: config.role,
     queryKey,
-    queryFn: ({ signal }) => fetcher({ signal }),
-    meta: ttl ? { ttl } : undefined,
+    fetch: fetcher,
+    access: {},
+    ttl,
   });
-  return mapScopedQuery(result);
 }
 
+export { QueryClientDisposedError };

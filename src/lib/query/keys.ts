@@ -4,13 +4,14 @@ import type { QueryKey } from '@tanstack/react-query';
  * Centralized TanStack Query key factory. Every cached server resource gets
  * exactly one key shape here. Keys are hierarchical so partial invalidation
  * stays precise:
- * - `keys.scope(profile)` prefixes account+role so cached data can never be
- *   reused across accounts or roles.
- * - `keys.all` / `keys.byResource(...)` support scoped invalidation after
- *   mutations and on logout/401/403 cleanup.
+ * - every key starts with account+role scope so cached data can never be
+ *   reused across accounts or roles;
+ * - `keys.scope(...)` is the prefix for clearing a scope on logout/switch;
+ * - `keys.byResource(...)` is the prefix for targeted resource eviction;
+ * - canonical resource queries are composed by views instead of duplicating
+ *   full payloads across unrelated key shapes.
  * Locale is intentionally NOT part of keys: API responses are locale-free
- * canonical DTOs; translation happens at render time. Re-add it only when an
- * endpoint starts returning localized payloads.
+ * canonical DTOs; translation happens at render time.
  */
 export const keys = {
   all: ['iserve'] as const,
@@ -48,8 +49,11 @@ export const keys = {
       [...unitSlugs].sort().join(','),
     );
   },
-  studentBanners(): QueryKey {
-    return ['iserve', 'resource', 'banners:public'] as QueryKey;
+  studentBanners(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'student', 'banners');
+  },
+  studentUnitLookup(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'student', 'unit-lookup');
   },
   studentCatalog(
     profileSlug: string,
@@ -83,11 +87,11 @@ export const keys = {
   ): QueryKey {
     return keys.byResource(profileSlug, 'student', 'history', filters);
   },
-  studentResult(profileSlug: string, sessionSlug: string): QueryKey {
+  studentResultSummary(profileSlug: string, sessionSlug: string): QueryKey {
     return keys.byResource(
       profileSlug,
       'student',
-      'result',
+      'result-summary',
       sessionSlug,
     );
   },
@@ -160,16 +164,43 @@ export const keys = {
       scenarioSlug,
     );
   },
+  lecturerLookupUnits(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'lecturer', 'lookup-units');
+  },
+  lecturerLookupStudents(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'lecturer', 'lookup-students');
+  },
+  lecturerLookupScenarios(
+    profileSlug: string,
+    unitSlug: string,
+  ): QueryKey {
+    return keys.byResource(
+      profileSlug,
+      'lecturer',
+      'lookup-scenarios',
+      unitSlug,
+    );
+  },
   lecturerResults(
     profileSlug: string,
     query: ManagementQuery,
   ): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'results', query);
   },
-  lecturerResult(
+  lecturerUserResults(
     profileSlug: string,
-    sessionSlug: string,
+    userSlug: string,
+    query: ManagementQuery,
   ): QueryKey {
+    return keys.byResource(
+      profileSlug,
+      'lecturer',
+      'user-results',
+      userSlug,
+      query,
+    );
+  },
+  lecturerResult(profileSlug: string, sessionSlug: string): QueryKey {
     return keys.byResource(
       profileSlug,
       'lecturer',
@@ -177,8 +208,16 @@ export const keys = {
       sessionSlug,
     );
   },
-  lecturerPilotStatistics(): QueryKey {
-    return ['iserve', 'resource', 'statistics:pilot'] as QueryKey;
+  lecturerResultSummary(profileSlug: string, sessionSlug: string): QueryKey {
+    return keys.byResource(
+      profileSlug,
+      'lecturer',
+      'result-summary',
+      sessionSlug,
+    );
+  },
+  lecturerPilotStatistics(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'lecturer', 'pilot-statistics');
   },
   lecturerUsers(
     profileSlug: string,
@@ -189,8 +228,8 @@ export const keys = {
   lecturerUser(profileSlug: string, userSlug: string): QueryKey {
     return keys.byResource(profileSlug, 'lecturer', 'user', userSlug);
   },
-  lecturerBanners(): QueryKey {
-    return ['iserve', 'resource', 'banners:admin'] as QueryKey;
+  lecturerBanners(profileSlug: string): QueryKey {
+    return keys.byResource(profileSlug, 'lecturer', 'banners');
   },
   lecturerInvitations(
     profileSlug: string,
@@ -217,6 +256,12 @@ export interface ManagementQuery {
   readonly role?: string;
   readonly from?: string;
   readonly to?: string;
+  readonly unitSlug?: string;
+  readonly scenarioSlug?: string;
+  readonly activityType?: string;
+  readonly interactionStatus?: string;
+  readonly assessmentStatus?: string;
+  readonly studentSlug?: string;
 }
 
 function normalize(

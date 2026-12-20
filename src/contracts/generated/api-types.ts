@@ -28,6 +28,26 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Validate fresh account scope and requested resource access revisions
+         * @description Minimal read-only fresh validation for cached restricted views. Validates active session, account status and role through the existing guard, then returns availability and opaque revision tokens only for identifiers explicitly requested by the caller. Returns no titles, content, counts or existence signal beyond the requested identifiers; unknown and unauthorized identifiers share the same denial shape.
+         */
+        get: operations["getAccessSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -3612,6 +3632,35 @@ export interface components {
                 id: components["schemas"]["BannerLocalizedText"];
             };
         };
+        /** AccessSnapshot */
+        AccessSnapshot: {
+            scope: {
+                profileSlug: components["schemas"]["UserSlug"];
+                /** @enum {string} */
+                role: "student" | "lecturer";
+            };
+            units: {
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            scenarios: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            banners: {
+                id: components["schemas"]["UuidV7"];
+                available: boolean;
+            }[];
+            results: {
+                sessionSlug: components["schemas"]["SessionSlug"];
+                available: boolean;
+                finalized: boolean;
+                revision: string | null;
+            }[];
+        };
     };
     responses: {
         /** @description RFC 9457 problem response (application-specific extensions). */
@@ -3725,6 +3774,51 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccessSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated up to 20 unit slugs to validate. */
+                unitSlugs?: string;
+                /** @description Comma-separated up to 20 unitSlug/scenarioSlug references. */
+                scenarioRefs?: string;
+                /** @description Comma-separated up to 20 banner UUIDv7 identifiers. */
+                bannerIds?: string;
+                /** @description Comma-separated up to 20 session slugs. */
+                resultSlugs?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSnapshot"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Invalid or excessive access validation identifiers */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };

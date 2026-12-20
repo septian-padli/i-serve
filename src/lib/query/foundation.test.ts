@@ -1,0 +1,321 @@
+import { describe, expect, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
+import { ApiProblemError } from '@/features/learning-content/api-client';
+import type { AccessSnapshot } from '@/contracts/dto';
+import {
+  accessSnapshotRevision,
+  allRequestedAvailable,
+  buildAccessQuery,
+} from './access-client';
+import {
+  QueryClientDisposedError,
+  assertClientActive,
+  disposeQueryClient,
+  evictForbiddenResource,
+  isSessionInvalidatingFailure,
+} from './cache-security';
+import {
+  evictTargets,
+  invalidateTargets,
+  keyPrefixesForTarget,
+} from './invalidation';
+import { keys } from './keys';
+import { CACHE_TTL_MS, createQueryClientForScope } from './query-client';
+
+const scope = { profileSlug: 'student-a', role: 'student' as const };
+
+describe('scoped key factory closure', () => {
+  test('banners, pilot statistics and lookups are account+role scoped', () => {
+    expect(keys.studentBanners('student-a')).toEqual(
+      keys.byResource('student-a', 'student', 'banners'),
+    );
+    expect(keys.studentBanners('student-a')).not.toEqual(
+      keys.studentBanners('student-b'),
+    );
+    expect(keys.lecturerPilotStatistics('lecturer-a')).toEqual(
+      keys.byResource('lecturer-a', 'lecturer', 'pilot-statistics'),
+    );
+    expect(keys.lecturerPilotStatistics('lecturer-a')).not.toEqual(
+      keys.lecturerPilotStatistics('lecturer-b'),
+    );
+    expect(keys.lecturerLookupScenarios('lecturer-a', 'unit-1')).not.toEqual(
+      keys.lecturerLookupScenarios('lecturer-a', 'unit-2'),
+    );
+    expect(keys.studentResultSummary('student-a', 'ses-1')).toEqual(
+      keys.byResource('student-a', 'student', 'result-summary', 'ses-1'),
+    );
+  });
+
+  test('every scoped resource starts with the account+role prefix', () => {
+    const sampleKeys = [
+      keys.studentDashboard('student-a'),
+      keys.studentDashboardProjection('student-a', ['b', 'a']),
+      keys.studentBanners('student-a'),
+      keys.studentCatalog('student-a', 1, 'x'),
+      keys.publicUnit('student-a', 'u'),
+      keys.publicScenario('student-a', 'u', 's'),
+      keys.studentHistory('student-a', {
+        search: '',
+        activityFilter: 'all',
+        statusFilter: 'all',
+        unitFilter: 'all',
+      }),
+      keys.studentResultSummary('student-a', 'ses-1'),
+      keys.lecturerDashboard('lecturer-a', '2026-01-01', '2026-01-02'),
+      keys.lecturerBanners('lecturer-a'),
+      keys.lecturerUsers('lecturer-a', {
+        page: 1,
+        pageSize: 20,
+        sort: 'name',
+        direction: 'asc',
+      }),
+    ];
+    for (const key of sampleKeys) {
+      const role = key.includes('lecturer') ? 'lecturer' : 'student';
+      const slug = key.includes('lecturer-a') ? 'lecturer-a' : 'student-a';
+      const prefix = keys.scope(slug, role);
+      expect(key.slice(0, prefix.length)).toEqual([...prefix]);
+    }
+  });
+
+  test('normalizes filter object key order and drops empty values', () => {
+    const a = keys.studentHistory('student-a', {
+      search: '',
+      activityFilter: 'all',
+      statusFilter: 'all',
+      unitFilter: 'all',
+    });
+    const b = keys.byResource('student-a', 'student', 'history', {
+      unitFilter: 'all',
+      statusFilter: 'all',
+      activityFilter: 'all',
+    });
+    expect(a).toEqual(b);
+  });
+});
+
+describe('targeted invalidation mapping', () => {
+  test('unit target evicts the affected unit, its scenarios and aggregate aliases', () => {
+    const prefixes = keyPrefixesForTarget(scope, {
+      resource: 'unit',
+      unitSlug: 'menu-talk',
+    });
+    expect(prefixes.map((k) => JSON.stringify(k))).toContain(
+      JSON.stringify(keys.publicUnit('student-a', 'menu-talk')),
+    );
+    const serialized = prefixes.map((k) => JSON.stringify(k));
+    expect(serialized).toContain(
+      JSON.stringify(keys.byResource('student-a', 'student', 'catalog')),
+    );
+    expect(serialized).toContain(
+      JSON.stringify(
+        keys.byResource('student-a', 'student', 'dashboard-projection'),
+      ),
+    );
+    expect(serialized).toContain(
+      JSON.stringify(keys.byResource('student-a', 'student', 'unit-lookup')),
+    );
+    expect(serialized).not.toContain(
+      JSON.stringify(keys.studentBanners('student-a')),
+    );
+  });
+
+  test('eviction removes aliases but leaves unrelated scope untouched', () => {
+    const client = new QueryClient();
+    const otherScope = { profileSlug: 'student-b', role: 'student' as const };
+    client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), { stale: 1 });
+    client.setQueryData(
+      keys.studentCatalog('student-a', 1, ''),
+      { stale: 2 },
+    );
+    client.setQueryData(keys.studentBanners('student-a'), { keep: 3 });
+    client.setQueryData(keys.publicUnit('student-b', 'menu-talk'), { keep: 4 });
+    evictTargets(client, scope, [{ resource: 'unit', unitSlug: 'menu-talk' }]);
+    expect(client.getQueryData(keys.publicUnit('student-a', 'menu-talk'))).toBeUndefined();
+    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
+    expect(
+      client.getQueryData<{ keep: number }>(
+        keys.studentBanners('student-a'),
+      ),
+    ).toEqual({ keep: 3 });
+    expect(
+      client.getQueryData<{ keep: number }>(
+        keys.publicUnit('student-b', 'menu-talk'),
+      ),
+    ).toEqual({ keep: 4 });
+    void otherScope;
+  });
+
+  test('invalidation marks dependents stale after mutation but not on failure', async () => {
+    const client = new QueryClient();
+    const unitKey = keys.lecturerUnit('lecturer-a', 'menu-talk');
+    const unitsKey = keys.lecturerUnits('lecturer-a', {
+      page: 1,
+      pageSize: 20,
+      sort: 'updatedAt',
+      direction: 'desc',
+    });
+    client.setQueryData(unitKey, { unit: 1 });
+    client.setQueryData(unitsKey, { items: [] });
+    await invalidateTargets(
+      client,
+      { profileSlug: 'lecturer-a', role: 'lecturer' },
+      [{ resource: 'lecturer-unit', unitSlug: 'menu-talk' }],
+    );
+    expect(client.getQueryState(unitKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(unitsKey)?.isInvalidated).toBe(true);
+  });
+
+  test('resource-level denial evicts aliases without clearing unrelated caches', () => {
+    const client = new QueryClient();
+    client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), {});
+    client.setQueryData(keys.studentCatalog('student-a', 1, ''), {});
+    client.setQueryData(keys.studentBanners('student-a'), { keep: true });
+    evictForbiddenResource(client, scope, 'unit', 'menu-talk');
+    expect(client.getQueryData(keys.publicUnit('student-a', 'menu-talk'))).toBeUndefined();
+    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
+    expect(
+      client.getQueryData<{ keep: boolean }>(
+        keys.studentBanners('student-a'),
+      ),
+    ).toEqual({ keep: true });
+  });
+});
+
+describe('scope lifecycle and failure policy', () => {
+  test('disposing a client cancels cached data and blocks execution', async () => {
+    const client = createQueryClientForScope(scope);
+    client.setQueryData(keys.studentDashboard('student-a'), { ok: 1 });
+    disposeQueryClient(client);
+    expect(client.getQueryData(keys.studentDashboard('student-a'))).toBeUndefined();
+    expect(() => assertClientActive(client)).toThrow(QueryClientDisposedError);
+  });
+
+  test('401 clears the whole scope cache', async () => {
+    const client = createQueryClientForScope(scope);
+    client.setQueryData(keys.studentBanners('student-a'), { items: [] });
+    await expect(
+      client.fetchQuery({
+        queryKey: keys.byResource('student-a', 'student', 'probe'),
+        queryFn: () => {
+          throw new ApiProblemError({ status: 401, message: 'expired' });
+        },
+        retry: false,
+      }),
+    ).rejects.toThrow();
+    expect(client.getQueryData(keys.studentBanners('student-a'))).toBeUndefined();
+  });
+
+  test('resource-level 403 evicts affected aliases and keeps valid scope data', async () => {
+    const client = createQueryClientForScope(scope);
+    client.setQueryData(keys.studentBanners('student-a'), { keep: true });
+    client.setQueryData(keys.studentCatalog('student-a', 1, ''), { stale: 1 });
+    await expect(
+      client.fetchQuery({
+        queryKey: keys.publicUnit('student-a', 'menu-talk'),
+        queryFn: () => {
+          throw new ApiProblemError({
+            status: 403,
+            code: 'PERMISSION_DENIED',
+            message: 'denied',
+          });
+        },
+        retry: false,
+      }),
+    ).rejects.toThrow();
+    expect(
+      client.getQueryData<{ keep: boolean }>(
+        keys.studentBanners('student-a'),
+      ),
+    ).toEqual({ keep: true });
+    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
+  });
+
+  test('account-level 403 codes invalidate the session but PERMISSION_DENIED does not', () => {
+    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'ACCOUNT_INACTIVE' }))).toBe(true);
+    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'EMAIL_NOT_VERIFIED' }))).toBe(true);
+    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'PERMISSION_DENIED' }))).toBe(false);
+  });
+
+  test('approved balanced TTL and GC values', () => {
+    expect(CACHE_TTL_MS.default).toBe(45_000);
+    expect(CACHE_TTL_MS.publishedContent).toBe(180_000);
+    expect(CACHE_TTL_MS.personalProjection).toBe(20_000);
+    expect(CACHE_TTL_MS.lecturerManagement).toBe(20_000);
+    expect(CACHE_TTL_MS.studentHistory).toBe(45_000);
+    expect(CACHE_TTL_MS.finalizedResult).toBe(45_000);
+    expect(CACHE_TTL_MS.gcTime).toBe(300_000);
+  });
+});
+
+describe('access validation client', () => {
+  const snapshot: AccessSnapshot = {
+    scope: { profileSlug: 'student-a', role: 'student' },
+    units: [{ slug: 'menu-talk', available: true, revision: 'u1' }],
+    scenarios: [
+      { unitSlug: 'menu-talk', slug: 'ordering', available: true, revision: 's1' },
+    ],
+    banners: [{ id: '01900000-0000-7000-8000-000000000001', available: true }],
+    results: [
+      {
+        sessionSlug: 'ses-aaaaaaaaaaaaaaaaaaaaaa',
+        available: true,
+        finalized: true,
+        revision: 'r1',
+      },
+    ],
+  };
+
+  test('builds canonical deduplicated sorted request query', () => {
+    const q = buildAccessQuery({
+      unitSlugs: ['b', 'a', 'a'],
+      scenarioRefs: [
+        { unitSlug: 'b', scenarioSlug: 's' },
+        { unitSlug: 'a', scenarioSlug: 's' },
+      ],
+      bannerIds: ['01900000-0000-7000-8000-000000000002', '01900000-0000-7000-8000-000000000001'],
+      resultSlugs: ['ses-b', 'ses-a', 'ses-a'],
+    });
+    const params = new URLSearchParams(q.slice(1));
+    expect(params.get('unitSlugs')).toBe('a,b');
+    expect(params.get('scenarioRefs')).toBe('a/s,b/s');
+    expect(params.get('bannerIds')).toBe(
+      '01900000-0000-7000-8000-000000000001,01900000-0000-7000-8000-000000000002',
+    );
+    expect(params.get('resultSlugs')).toBe('ses-a,ses-b');
+  });
+
+  test('revision token changes when availability or revision changes', () => {
+    const request = {
+      unitSlugs: ['menu-talk'],
+      scenarioRefs: [{ unitSlug: 'menu-talk', scenarioSlug: 'ordering' }],
+      bannerIds: ['01900000-0000-7000-8000-000000000001'],
+      resultSlugs: ['ses-aaaaaaaaaaaaaaaaaaaaaa'],
+    };
+    const base = accessSnapshotRevision(snapshot, request);
+    expect(
+      accessSnapshotRevision(snapshot, {
+        ...request,
+        unitSlugs: ['menu-talk', 'other'],
+      }),
+    ).not.toBe(base);
+    const modified: AccessSnapshot = {
+      ...snapshot,
+      units: [{ slug: 'menu-talk', available: true, revision: 'u2' }],
+    };
+    expect(accessSnapshotRevision(modified, request)).not.toBe(base);
+    expect(allRequestedAvailable(snapshot, request)).toBe(true);
+    expect(
+      allRequestedAvailable(snapshot, {
+        ...request,
+        unitSlugs: ['missing'],
+      }),
+    ).toBe(false);
+    expect(
+      allRequestedAvailable(snapshot, {
+        ...request,
+        resultSlugs: ['ses-bbbbbbbbbbbbbbbbbbbbbb'],
+      }),
+    ).toBe(false);
+  });
+});

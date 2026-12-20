@@ -252,7 +252,7 @@ export function ResultMonitoring({
     staleTime: CACHE_TTL_MS.lecturerManagement,
   });
   const statsQuery = useQuery({
-    queryKey: keys.lecturerPilotStatistics(),
+    queryKey: keys.lecturerPilotStatistics(profile.slug),
     queryFn: ({ signal }) => m06Client.getPilotStatistics({ signal }),
     meta: { ttl: 'lecturerManagement' as const },
     staleTime: CACHE_TTL_MS.lecturerManagement,

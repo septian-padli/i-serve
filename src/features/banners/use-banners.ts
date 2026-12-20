@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useProtectedSession } from '../application/protected-dashboard';
 import type { UiLocale } from '../../lib/ui/types';
 import type { StudentBannerSlide } from '../dashboard/types';
 import { bannersClient } from './api-client';
@@ -21,8 +22,9 @@ export interface UseBannersResult {
  * boundary and the public endpoint itself is role-filtered server-side.
  */
 export function useBanners(locale: UiLocale): UseBannersResult {
+  const { profile } = useProtectedSession();
   const result = useQuery({
-    queryKey: keys.studentBanners(),
+    queryKey: keys.studentBanners(profile.slug),
     queryFn: ({ signal }) => bannersClient.listPublic({ signal }),
     meta: { ttl: 'publishedContent' as const },
     staleTime: CACHE_TTL_MS.publishedContent,

@@ -59,10 +59,10 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function BannerManagement() {
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
   const queryClient = useQueryClient();
   const bannersQuery = useQuery({
-    queryKey: keys.lecturerBanners(),
+    queryKey: keys.lecturerBanners(profile.slug),
     queryFn: ({ signal }) => bannersClient.listAdmin({ signal }),
     meta: { ttl: 'lecturerManagement' as const },
     staleTime: CACHE_TTL_MS.lecturerManagement,
@@ -120,8 +120,8 @@ export function BannerManagement() {
           setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
         }
         skipHydrationRef.current = true;
-        queryClient.setQueryData(keys.lecturerBanners(), { items });
-        void queryClient.invalidateQueries({ queryKey: keys.studentBanners() });
+        queryClient.setQueryData(keys.lecturerBanners(profile.slug), { items });
+        void queryClient.invalidateQueries({ queryKey: keys.lecturerBanners(profile.slug) });
         setLoadState('ready');
       } catch (error) {
         if (options.showLoading) {
@@ -131,7 +131,7 @@ export function BannerManagement() {
         }
       }
     },
-    [queryClient],
+    [queryClient, profile.slug],
   );
   const dirtyIds = React.useMemo(
     () =>
