@@ -62,7 +62,7 @@ import {
 } from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
-import { seedPublicUnitEnvelope } from './unit-cache';
+import { seedPublicUnitEnvelope, type AuthorizedQueryEnvelope } from './unit-cache';
 import {
   loadStudentLearningProjection,
   type StudentLearningProjection,
@@ -180,19 +180,33 @@ export function LearningCatalog({
     catalogQuery.status === 'error'
       ? 0
       : (catalogQuery.data?.total ?? initialDisplayUnits?.length ?? 0);
-  const catalogSlugSet = React.useMemo(
-    () => units.map((unit) => unit.slug),
-    [units],
-  );
+  // Warm revisit: the cached catalog envelope yields the slug set for the
+  // projection's fresh validation without displaying any cached catalog data.
+  // The projection's own access check still runs before it renders anything.
+  const catalogKey = keys.studentCatalog(profile.slug, page, search.trim());
+  const cachedCatalogEnvelope =
+    queryClient.getQueryData<AuthorizedQueryEnvelope<CatalogPage>>(catalogKey);
+  const catalogValidationUnits =
+    catalogQuery.data?.units ??
+    cachedCatalogEnvelope?.value?.units ??
+    initialDisplayUnits ??
+    [];
+  const validationSlugSet =
+    catalogQuery.status === 'error'
+      ? []
+      : catalogValidationUnits.map((unit) => unit.slug);
   const projectionQuery = useAuthorizedQuery<StudentLearningProjection>({
     profileSlug: profile.slug,
     role: 'student',
-    queryKey: keys.studentDashboardProjection(profile.slug, catalogSlugSet),
+    queryKey: keys.studentDashboardProjection(profile.slug, validationSlugSet),
     fetch: ({ signal }) =>
-      loadStudentLearningProjection(catalogSlugSet, { signal }),
+      loadStudentLearningProjection(validationSlugSet, { signal }),
     access: {},
     ttl: 'personalProjection',
-    enabled: profile.role === 'student' && catalogSlugSet.length > 0,
+    enabled:
+      profile.role === 'student' &&
+      catalogQuery.status !== 'error' &&
+      validationSlugSet.length > 0,
   });
   const projection: {
     state: 'loading' | 'ready' | 'error';

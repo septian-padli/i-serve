@@ -5,48 +5,20 @@ import {
   ApiProblemError,
   requestJson,
 } from '@/features/learning-content/api-client';
+import {
+  accessBatchCoordinator,
+  buildAccessQuery,
+  isEmptyAccessRequest,
+  type AccessFetchInit,
+  type AccessRequest,
+  type AccessScenarioRef,
+} from './access-batch';
 
-export interface AccessRequest {
-  readonly unitSlugs?: readonly string[];
-  readonly scenarioRefs?: readonly {
-    readonly unitSlug: string;
-    readonly scenarioSlug: string;
-  }[];
-  readonly bannerIds?: readonly string[];
-  readonly resultSlugs?: readonly string[];
-}
+export { buildAccessQuery, isEmptyAccessRequest };
+export type { AccessFetchInit, AccessRequest, AccessScenarioRef };
 
 function uniqueSorted(values: readonly string[] | undefined): string[] {
   return [...new Set((values ?? []).filter(Boolean))].sort();
-}
-
-export function buildAccessQuery(request: AccessRequest): string {
-  const params = new URLSearchParams();
-  const units = uniqueSorted(request.unitSlugs);
-  if (units.length > 0) params.set('unitSlugs', units.join(','));
-  const scenarios = [
-    ...new Set(
-      (request.scenarioRefs ?? [])
-        .filter((ref) => ref.unitSlug && ref.scenarioSlug)
-        .map((ref) => `${ref.unitSlug}/${ref.scenarioSlug}`),
-    ),
-  ].sort();
-  if (scenarios.length > 0) params.set('scenarioRefs', scenarios.join(','));
-  const banners = uniqueSorted(request.bannerIds);
-  if (banners.length > 0) params.set('bannerIds', banners.join(','));
-  const results = uniqueSorted(request.resultSlugs);
-  if (results.length > 0) params.set('resultSlugs', results.join(','));
-  const qs = params.toString();
-  return qs ? `?${qs}` : '';
-}
-
-export function isEmptyAccessRequest(request: AccessRequest): boolean {
-  return (
-    (request.unitSlugs?.length ?? 0) === 0 &&
-    (request.scenarioRefs?.length ?? 0) === 0 &&
-    (request.bannerIds?.length ?? 0) === 0 &&
-    (request.resultSlugs?.length ?? 0) === 0
-  );
 }
 
 /**
@@ -171,13 +143,20 @@ async function fetchAccessOnce(query: string): Promise<AccessSnapshot> {
 }
 
 /**
- * Fresh authoritative access/version validation. Never cached across mounts;
- * concurrent identical requests may share one in-flight HTTP call only.
+ * Fresh authoritative access/version validation. Never cached across mounts.
+ *
+ * With an `AccessValidationContext`, requests are coalesced by context in a
+ * microtask batch, split at server limits and demultiplexed per subscriber.
+ * Without one, concurrent identical queries may share one in-flight HTTP call
+ * only; the caller still receives its own abort-aware view of that call.
  */
 export async function fetchAccessSnapshot(
   request: AccessRequest,
-  init?: { signal?: AbortSignal },
+  init?: AccessFetchInit,
 ): Promise<AccessSnapshot> {
+  if (init?.context) {
+    return accessBatchCoordinator.fetch(request, init);
+  }
   const query = buildAccessQuery(request);
   let promise = inflight.get(query);
   if (!promise) {

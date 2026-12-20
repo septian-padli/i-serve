@@ -38,6 +38,7 @@ import { CACHE_TTL_MS } from '@/lib/query/query-client';
 import { keys, type HistoryFilters } from '@/lib/query/keys';
 import { fetchAccessSnapshot } from '@/lib/query/access-client';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { useAccessValidationContext } from '@/lib/query/access-validation-context';
 import {
   SESSION_INVALIDATED_EVENT,
   isSessionInvalidatingFailure,
@@ -122,6 +123,7 @@ function useHistoryFreshGate(
 ): { state: HistoryGateState; retry: () => void } {
   const queryClient = useQueryClient();
   const [attempt, setAttempt] = React.useState(0);
+  const accessContext = useAccessValidationContext(attempt);
   const [validation, setValidation] = React.useState<{
     state: 'ok' | 'error';
     key: string;
@@ -130,7 +132,10 @@ function useHistoryFreshGate(
   React.useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    void fetchAccessSnapshot({}, { signal: controller.signal })
+    void fetchAccessSnapshot(
+      {},
+      { signal: controller.signal, context: accessContext },
+    )
       .then((snapshot) => {
         if (controller.signal.aborted) return;
         if (
@@ -163,6 +168,7 @@ function useHistoryFreshGate(
     enabled,
     keySignature,
     attempt,
+    accessContext,
     scope.profileSlug,
     scope.role,
     queryClient,

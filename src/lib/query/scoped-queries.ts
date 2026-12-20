@@ -23,6 +23,19 @@ import {
 } from './cache-security';
 import { evictTargets } from './invalidation';
 import { CACHE_TTL_MS } from './query-client';
+import { useAccessValidationContext } from './access-validation-context';
+
+/**
+ * Canonical, stable dependency signal for `validationDeps`. Spreading the
+ * caller array into the effect dependency list changes identity every render
+ * and cannot be checked by the hooks linter; serializing preserves the exact
+ * revalidation semantics while staying a single primitive dependency.
+ */
+export function validationDependencySignal(
+  validationDeps: readonly unknown[] | undefined,
+): string {
+  return JSON.stringify(validationDeps ?? []);
+}
 
 interface ScopedQueryConfig {
   readonly profileSlug: string;
@@ -184,6 +197,11 @@ export function useAuthorizedQuery<TData>(
     onValidated,
   } = options;
   const keySig = JSON.stringify(queryKey);
+  const validationDepSignal = validationDependencySignal(validationDeps);
+  // Validation state is keyed by both the query identity and the caller's
+  // canonical validation dependencies, so a filter change can never match an
+  // earlier successful validation.
+  const validationScopeKey = `${keySig}\u0000${validationDepSignal}`;
   const staticAccess = access ?? {};
   const [validation, setValidation] = React.useState<ValidationState>({
     state: 'idle',
@@ -191,11 +209,16 @@ export function useAuthorizedQuery<TData>(
     trigger: -1,
   });
   const [validationTrigger, setValidationTrigger] = React.useState(0);
-  const keyRef = React.useRef(keySig);
+  const accessContext = useAccessValidationContext(validationTrigger);
+  const queryKeyRef = React.useRef(queryKey);
+  const keyRef = React.useRef(validationScopeKey);
   const triggerRef = React.useRef(validationTrigger);
   React.useEffect(() => {
-    keyRef.current = keySig;
-  }, [keySig]);
+    queryKeyRef.current = queryKey;
+  }, [queryKey]);
+  React.useEffect(() => {
+    keyRef.current = validationScopeKey;
+  }, [validationScopeKey]);
   React.useEffect(() => {
     triggerRef.current = validationTrigger;
   }, [validationTrigger]);
@@ -209,7 +232,10 @@ export function useAuthorizedQuery<TData>(
       const value = await fetcher({ signal });
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       const request = accessFor?.(value) ?? staticAccess;
-      const snapshot = await fetchAccessSnapshot(request, { signal });
+      const snapshot = await fetchAccessSnapshot(request, {
+        signal,
+        context: accessContext,
+      });
       if (
         snapshot.scope.profileSlug !== profileSlug ||
         snapshot.scope.role !== role
@@ -232,10 +258,10 @@ export function useAuthorizedQuery<TData>(
         accessRequest: request,
         revision: accessSnapshotRevision(snapshot, request),
       };
-      if (keyRef.current === keySig) {
+      if (keyRef.current === validationScopeKey) {
         setValidation({
           state: 'ok',
-          key: keySig,
+          key: validationScopeKey,
           trigger: triggerRef.current,
         });
       }
@@ -248,13 +274,16 @@ export function useAuthorizedQuery<TData>(
   React.useEffect(() => {
     if (!enabled) return;
     const trigger = validationTrigger;
-    const envelope = client.getQueryData<QueryEnvelope<TData>>(queryKey);
+    const effectQueryKey = queryKeyRef.current;
+    const envelope =
+      client.getQueryData<QueryEnvelope<TData>>(effectQueryKey);
     if (!envelope) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const snapshot = await fetchAccessSnapshot(envelope.accessRequest, {
           signal: controller.signal,
+          context: accessContext,
         });
         if (controller.signal.aborted) return;
         if (
@@ -272,18 +301,18 @@ export function useAuthorizedQuery<TData>(
           // aggregate aliases instead of refetching or displaying stale data.
           const target = resourceTargetFromQueryKey(
             { profileSlug, role },
-            queryKey,
+            effectQueryKey,
           );
           if (target) {
             evictTargets(client, { profileSlug, role }, [target]);
           } else {
-            void client.cancelQueries({ queryKey, exact: true });
-            client.removeQueries({ queryKey, exact: true });
+            void client.cancelQueries({ queryKey: effectQueryKey, exact: true });
+            client.removeQueries({ queryKey: effectQueryKey, exact: true });
           }
-          if (keyRef.current === keySig) {
+          if (keyRef.current === validationScopeKey) {
             setValidation({
               state: 'error',
-              key: keySig,
+              key: validationScopeKey,
               trigger,
               error: resourceUnavailableError(),
             });
@@ -293,13 +322,26 @@ export function useAuthorizedQuery<TData>(
         if (freshRevision !== envelope.revision) {
           // Resource version changed: drop the cached copy and let the query
           // refetch through the validated path.
-          await client.resetQueries({ queryKey, exact: true });
-          if (controller.signal.aborted || keyRef.current !== keySig) return;
-          setValidation({ state: 'ok', key: keySig, trigger });
+          await client.resetQueries({ queryKey: effectQueryKey, exact: true });
+          if (
+            controller.signal.aborted ||
+            keyRef.current !== validationScopeKey
+          ) {
+            return;
+          }
+          setValidation({
+            state: 'ok',
+            key: validationScopeKey,
+            trigger,
+          });
           return;
         }
-        if (keyRef.current === keySig) {
-          setValidation({ state: 'ok', key: keySig, trigger });
+        if (keyRef.current === validationScopeKey) {
+          setValidation({
+            state: 'ok',
+            key: validationScopeKey,
+            trigger,
+          });
         }
       } catch (caught) {
         if (controller.signal.aborted) return;
@@ -308,20 +350,25 @@ export function useAuthorizedQuery<TData>(
             ? caught
             : new Error('Access validation failed');
         handleSessionError(error, client);
-        if (keyRef.current === keySig) {
-          setValidation({ state: 'error', key: keySig, trigger, error });
+        if (keyRef.current === validationScopeKey) {
+          setValidation({
+            state: 'error',
+            key: validationScopeKey,
+            trigger,
+            error,
+          });
         }
       }
     })();
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    keySig,
+    validationScopeKey,
     enabled,
     profileSlug,
     role,
     validationTrigger,
-    ...validationDeps,
+    accessContext,
+    client,
   ]);
 
   React.useEffect(() => {
@@ -345,12 +392,17 @@ export function useAuthorizedQuery<TData>(
     envelope ?? client.getQueryData<QueryEnvelope<TData>>(queryKey),
   );
   const validationMatches =
-    validation.key === keySig && validation.trigger === validationTrigger;
+    validation.key === validationScopeKey &&
+    validation.trigger === validationTrigger;
   const currentValidation: ValidationState = validationMatches
     ? validation
     : hasCachedEnvelope
-      ? { state: 'pending', key: keySig, trigger: validationTrigger }
-      : { state: 'idle', key: keySig, trigger: validationTrigger };
+      ? {
+          state: 'pending',
+          key: validationScopeKey,
+          trigger: validationTrigger,
+        }
+      : { state: 'idle', key: validationScopeKey, trigger: validationTrigger };
   const validRevision =
     currentValidation.state === 'idle' || currentValidation.state === 'ok';
 

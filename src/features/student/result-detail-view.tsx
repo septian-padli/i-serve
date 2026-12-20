@@ -50,6 +50,7 @@ import {
 } from './student-helpers';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAccessSnapshot } from '@/lib/query/access-client';
+import { useAccessValidationContext } from '@/lib/query/access-validation-context';
 import {
   SESSION_INVALIDATED_EVENT,
   isSessionInvalidatingFailure,
@@ -105,6 +106,7 @@ export function ResultDetailView({
     React.useState<SafeFinalizedResultSummary | null>(null);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const accessContext = useAccessValidationContext(reloadNonce);
 
   // Keep only an allowlisted finalized summary in the shared cache; every
   // other terminal (or non-terminal) shape clears any earlier copy.
@@ -116,7 +118,7 @@ export function ResultDetailView({
     }
     let cancelled = false;
     const request = resultSummaryAccessRequest(sessionSlug);
-    void fetchAccessSnapshot(request)
+    void fetchAccessSnapshot(request, { context: accessContext })
       .then((snapshot) => {
         if (cancelled) return;
         writeValidatedResultSummary(
@@ -134,7 +136,7 @@ export function ResultDetailView({
     return () => {
       cancelled = true;
     };
-  }, [detail, queryClient, profile.slug, sessionSlug]);
+  }, [detail, queryClient, profile.slug, sessionSlug, accessContext]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -146,7 +148,9 @@ export function ResultDetailView({
       setLoadState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
       try {
         const request = resultSummaryAccessRequest(sessionSlug);
-        const snapshot = await fetchAccessSnapshot(request);
+        const snapshot = await fetchAccessSnapshot(request, {
+          context: accessContext,
+        });
         if (cancelled) return;
         if (
           snapshot.scope.profileSlug !== profile.slug ||
@@ -249,7 +253,14 @@ export function ResultDetailView({
       cancelled = true;
       if (pollTimer !== null) clearTimeout(pollTimer);
     };
-  }, [sessionSlug, reloadNonce, initialDetail, profile.slug, queryClient]);
+  }, [
+    sessionSlug,
+    reloadNonce,
+    initialDetail,
+    profile.slug,
+    queryClient,
+    accessContext,
+  ]);
 
   if (loadState === 'loading') {
     return (

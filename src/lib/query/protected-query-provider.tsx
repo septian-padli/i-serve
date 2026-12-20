@@ -2,6 +2,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import * as React from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import type { Profile } from '@/contracts/dto/profile';
 import {
@@ -9,9 +10,67 @@ import {
   disposeQueryClient,
 } from './cache-security';
 import { createQueryClientForScope } from './query-client';
+import {
+  AccessValidationScopeContext,
+  type AccessValidationScope,
+} from './access-validation-context';
 
 export const SESSION_SYNC_KEY = 'iserve:session-sync';
 export const CACHE_CLEAR_EVENT = 'iserve:cache-clear';
+
+let sessionGenerationSequence = 0;
+
+interface NavigationVisit {
+  readonly identity: string;
+  readonly epoch: number;
+}
+
+/**
+ * Publishes the account/role/session/navigation identity used to partition
+ * fresh access validations. The visit epoch advances on every path or search
+ * change, including navigating away and back to the same URL, so a previous
+ * visit's queued or in-flight batch can never be joined.
+ */
+function AccessValidationScopeProvider({
+  profileSlug,
+  role,
+  children,
+}: {
+  profileSlug: string;
+  role: 'student' | 'lecturer';
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname() ?? '';
+  const searchParams = useSearchParams();
+  const search = searchParams?.toString() ?? '';
+  const navigationIdentity = `${pathname}?${search}`;
+  const [visit, setVisit] = React.useState<NavigationVisit>(() => ({
+    identity: navigationIdentity,
+    epoch: 0,
+  }));
+  // Supported "adjust state when props change" render-phase update: the
+  // provider restarts its render before children commit with the new epoch.
+  if (visit.identity !== navigationIdentity) {
+    setVisit({ identity: navigationIdentity, epoch: visit.epoch + 1 });
+  }
+  const [sessionGeneration] = React.useState(
+    () => `session-${(sessionGenerationSequence += 1)}`,
+  );
+  const value = React.useMemo<AccessValidationScope>(
+    () => ({
+      profileSlug,
+      role,
+      sessionGeneration,
+      navigationKey: `${navigationIdentity}#${visit.epoch}`,
+    }),
+    [profileSlug, role, sessionGeneration, navigationIdentity, visit.epoch],
+  );
+  return (
+    <AccessValidationScopeContext.Provider value={value}>
+      {children}
+    </AccessValidationScopeContext.Provider>
+  );
+}
 
 function ScopedQueryClientProvider({
   profile,
@@ -67,7 +126,16 @@ function ScopedQueryClientProvider({
     };
   }, [client]);
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <AccessValidationScopeProvider
+        profileSlug={profile.slug}
+        role={profile.role}
+      >
+        {children}
+      </AccessValidationScopeProvider>
+    </QueryClientProvider>
+  );
 }
 
 /**
