@@ -69,6 +69,7 @@ import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
 import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { isSignedReadUrlUsable } from '@/lib/media/signed-read-url';
 
 type ActivityPhase =
   | 'ready'
@@ -747,6 +748,16 @@ export function ActivityPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      if (
+        !isSignedReadUrlUsable({
+          url: data.url,
+          expiresAt: data.expiresAt,
+        })
+      ) {
+        setAudioUrl(null);
+        setPlaybackError(copy.activity.playbackErrorBody);
+        return;
+      }
       pendingAutoplayRef.current = true;
       setAudioUrl(data.url);
       try {

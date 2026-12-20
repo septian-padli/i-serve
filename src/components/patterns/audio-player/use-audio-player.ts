@@ -241,8 +241,13 @@ export function useAudioPlayer({
   React.useEffect(() => {
     return () => {
       const element = audioElementRef.current;
-      if (element && !element.paused) {
-        element.pause();
+      if (!element) return;
+      if (!element.paused) element.pause();
+      element.removeAttribute('src');
+      try {
+        element.load();
+      } catch {
+        // Detached or unsupported media elements need no reload.
       }
     };
   }, []);
@@ -441,6 +446,7 @@ export function useAudioPlayer({
       element.removeEventListener('seeking', handleSeeking);
       element.removeEventListener('ratechange', handleRateChange);
       element.removeEventListener('error', handleError);
+      if (!element.paused) element.pause();
     };
   }, [
     coordinator,

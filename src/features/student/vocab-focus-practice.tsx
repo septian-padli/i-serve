@@ -65,6 +65,7 @@ import { getStudentUiCopy } from './student-copy';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
 import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { isSignedReadUrlUsable } from '@/lib/media/signed-read-url';
 import { VocabItemPanel } from './vocab-item-panel';
 
 type VocabPhase =
@@ -166,6 +167,7 @@ export function VocabFocusPractice({
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const playbackInFlightRef = React.useRef(false);
   const previewUrlRef = React.useRef<string | null>(null);
   const pendingAnswerRef = React.useRef<{
     position: number;
@@ -560,6 +562,8 @@ export function VocabFocusPractice({
 
   const handlePlayReferenceAudio = async () => {
     if (!sessionSlug || !etagRef.current || !currentItem) return;
+    if (playbackInFlightRef.current) return;
+    playbackInFlightRef.current = true;
     setActionError(null);
     setIsBusy(true);
     try {
@@ -569,6 +573,16 @@ export function VocabFocusPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      if (
+        !isSignedReadUrlUsable({
+          url: data.url,
+          expiresAt: data.expiresAt,
+        })
+      ) {
+        setAudioUrl(null);
+        setActionError(copy.activity.playbackErrorBody);
+        return;
+      }
       setAudioUrl(data.url);
       await refreshSession(sessionSlug);
       if (audioRef.current) {
@@ -589,10 +603,10 @@ export function VocabFocusPractice({
         );
       }
     } finally {
+      playbackInFlightRef.current = false;
       setIsBusy(false);
     }
   };
-
   const submitRecordedAnswer = async () => {
     const pending = pendingAnswerRef.current;
     if (

@@ -30,6 +30,7 @@ export async function GET(
       studentId: authResult.identity.profileId,
       expires: url.searchParams.get('expires'),
       sig: url.searchParams.get('sig'),
+      policyScope: url.searchParams.get('scope'),
     },
   );
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);

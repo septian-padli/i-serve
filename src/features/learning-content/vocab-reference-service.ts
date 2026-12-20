@@ -6,6 +6,7 @@ import {
   type VocabReferencePage,
 } from '../../contracts/dto';
 import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
+import { isReusableAudioForItem } from './audio-reuse-validation';
 import {
   and,
   eq,
@@ -43,6 +44,7 @@ async function validateVocabAudioAsset(
   db: Pick<DatabaseClient['db'], 'select'>,
   audioAssetId: string | null,
   referenceText: string,
+  unitSlug: string,
 ): Promise<{ ok: true } | { ok: false; failure: DomainFailure }> {
   if (!audioAssetId) return { ok: true };
   const [asset] = await db
@@ -51,6 +53,7 @@ async function validateVocabAudioAsset(
       kind: learningAssets.kind,
       state: learningAssets.state,
       sourceDigest: learningAssets.sourceDigest,
+      generationMetadata: learningAssets.generationMetadata,
     })
     .from(learningAssets)
     .where(eq(learningAssets.id, audioAssetId))
@@ -66,7 +69,12 @@ async function validateVocabAudioAsset(
       },
     };
   }
-  if (asset.kind !== 'vocab_example_audio') {
+  const sharedOk = isReusableAudioForItem({
+    metadata: asset.generationMetadata,
+    unitSlug,
+    text: referenceText,
+  });
+  if (!sharedOk && asset.kind !== 'vocab_example_audio') {
     return {
       ok: false,
       failure: {
@@ -90,7 +98,7 @@ async function validateVocabAudioAsset(
     text: referenceText,
     kind: 'vocab_example_audio',
   });
-  if (asset.sourceDigest !== expected) {
+  if (asset.sourceDigest !== expected && !sharedOk) {
     return {
       ok: false,
       failure: {
@@ -230,6 +238,7 @@ export async function createVocabReference(
       tx,
       parsed.data.audioAssetId,
       parsed.data.referenceText,
+      unitSlug,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -352,6 +361,7 @@ export async function updateVocabReference(
       tx,
       nextAudioAssetId,
       parsed.data.referenceText,
+      unitSlug,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -538,6 +548,11 @@ export async function generateVocabReferenceAudio(
         text: reference.referenceText,
       },
       lecturerProfileId: input.lecturerProfileId,
+      reuseScope: {
+        unitSlug: input.unitSlug,
+        // Regenerating an existing item must replace it, never reuse it.
+        eligible: reference.audioAssetId === null,
+      },
       associate: async (assocTx, assetId) => {
         const updated = await assocTx
           .update(vocabReferences)

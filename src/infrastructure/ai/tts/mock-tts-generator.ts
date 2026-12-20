@@ -64,6 +64,21 @@ function buildDeterministicWav(seedText: string): Uint8Array {
  * synthetic provenance. Selected when `AI_TTS_MODE=mock` (the default).
  */
 export class MockTtsGenerator implements TtsGeneratorPort {
+  identity(input: TtsSynthesisInput) {
+    return {
+      provider: 'mock-tts',
+      model: 'mock-tts-v1',
+      voiceKey: input.voiceKey ?? DEFAULT_TTS_VOICE_KEY,
+      locale: 'en-US',
+      format: 'audio/wav',
+      revision: 'mock-tts-deterministic-v1',
+      settings: {
+        canonicalSource: ['text', 'kind', 'voiceKey'],
+        output: 'pcm-wav',
+      },
+    };
+  }
+
   async synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult> {
     const voiceKey = input.voiceKey ?? DEFAULT_TTS_VOICE_KEY;
     const canonicalSource = JSON.stringify({
