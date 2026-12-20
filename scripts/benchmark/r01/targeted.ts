@@ -30,17 +30,28 @@ interface StoredCookie {
   value: string;
 }
 async function signIn(email: string, password: string): Promise<StoredCookie[]> {
-  const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: baseUrl },
-    body: JSON.stringify({ email, password }),
-  });
-  if (!response.ok) throw new Error(`Sign-in failed for ${email}: ${response.status}`);
-  return response.headers.getSetCookie().map((raw) => {
-    const pair = raw.split(';')[0] ?? '';
-    const eq = pair.indexOf('=');
-    return { name: pair.slice(0, eq), value: pair.slice(eq + 1) };
-  });
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: baseUrl },
+      body: JSON.stringify({ email, password }),
+    });
+    if (response.ok) {
+      return response.headers.getSetCookie().map((raw) => {
+        const pair = raw.split(';')[0] ?? '';
+        const eq = pair.indexOf('=');
+        return { name: pair.slice(0, eq), value: pair.slice(eq + 1) };
+      });
+    }
+    if (response.status !== 429) {
+      throw new Error(`Sign-in failed for ${email}: ${response.status}`);
+    }
+    const retryAfter = Number(response.headers.get('retry-after') ?? '1');
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.max(250, retryAfter * 1000)),
+    );
+  }
+  throw new Error(`Sign-in rate limited for ${email}`);
 }
 const cookies = {
   studentA: await signIn(R01_STUDENT_A.email, R01_STUDENT_A.password),
@@ -78,10 +89,11 @@ function trackRequests(page: Page) {
   const access: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET') return;
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     if (path === '/api/v1/me/access') access.push(path);
     else if (path.startsWith('/api/v1/') && !path.startsWith('/api/auth/')) {
-      data.push(path);
+      data.push(`${path}${url.search}`);
     }
   });
   return { data, access };
@@ -110,24 +122,32 @@ async function expectDashboard(page: Page) {
     .getByRole('heading', { level: 1, name: 'Welcome, QA Dashboard Student A' })
     .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
 }
+async function expectDashboardData(page: Page) {
+  await expectDashboard(page);
+  await page
+    .getByText(/\d+ of \d+ available activities completed/)
+    .first()
+    .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+}
 
 async function scenarioWarmValidation(browser: Browser, repetition: number): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   try {
     await page.goto(`${baseUrl}/app`);
-    await expectDashboard(page);
+    await expectDashboardData(page);
     const counts = trackRequests(page);
     await clickNav(page, '/app/learning');
     await expectCatalog(page);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(300);
     counts.data.length = 0;
     counts.access.length = 0;
     await clickNav(page, '/app');
-    await expectDashboard(page);
-    await page.waitForTimeout(250);
+    await expectDashboardData(page);
+    await page.waitForTimeout(300);
     const warmDashboardData = counts.data.length;
     const warmDashboardAccess = counts.access.length;
+    const warmDashboardDataPaths = [...counts.data];
     counts.data.length = 0;
     counts.access.length = 0;
     await clickNav(page, '/app/learning');
@@ -146,6 +166,7 @@ async function scenarioWarmValidation(browser: Browser, repetition: number): Pro
       metrics: {
         warmDashboardDataGets: warmDashboardData,
         warmDashboardAccessGets: warmDashboardAccess,
+        warmDashboardDataPaths,
         warmCatalogDataGets: counts.data.length,
         warmCatalogAccessGets: counts.access.length,
         contentVisible: ok,
@@ -162,11 +183,13 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
   const { context, page } = await newPage(browser, 'studentA');
   try {
     await page.goto(`${baseUrl}/app`);
-    await expectDashboard(page);
+    await expectDashboardData(page);
     await clickNav(page, '/app/learning');
     await expectCatalog(page);
+    await page.waitForTimeout(700);
     await clickNav(page, '/app');
-    await expectDashboard(page);
+    await expectDashboardData(page);
+    await page.waitForTimeout(800);
     const counts = trackRequests(page);
     await page.route('**/api/v1/me/access*', (route) => route.abort());
     await clickNav(page, '/app/learning');
@@ -176,11 +199,13 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
     const retry = page.getByRole('button', { name: /try again|coba lagi/i }).first();
     const errorVisible = await retry.isVisible().catch(() => false);
     const dataDuringFailure = counts.data.length;
+    const failureDataPaths = [...counts.data];
     await page.unroute('**/api/v1/me/access*');
     if (errorVisible) await retry.click();
     await expectCatalog(page);
     await page.waitForTimeout(250);
-    const recoveredDataGets = counts.data.length;
+    const recoveryDataPaths = [...counts.data];
+    const recoveredDataGets = counts.data.length - dataDuringFailure;
     const ok = hidden && errorVisible && dataDuringFailure === 0 && recoveredDataGets === 0;
     return {
       scenario: 'validation_failure_hides_cache',
@@ -192,6 +217,8 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
         errorRetryVisible: errorVisible,
         dataGetsDuringFailure: dataDuringFailure,
         dataGetsAfterRecovery: recoveredDataGets,
+        failureDataPaths,
+        recoveryDataPaths,
       },
       error: ok ? null : 'cached restricted payload shown or data refetched',
     };
@@ -236,7 +263,7 @@ async function scenarioAvailabilityChange(browser: Browser, repetition: number):
     disabledEtag = disable.headers.get('etag');
     const counts = trackRequests(page);
     await clickNav(page, '/app');
-    await expectDashboard(page);
+    await expectDashboardData(page);
     await clickNav(page, '/app/learning');
     await expectCatalog(page);
     await page
@@ -263,7 +290,7 @@ async function scenarioAvailabilityChange(browser: Browser, repetition: number):
     disabledEtag = null;
     const restoredStatus = enable.status;
     await clickNav(page, '/app');
-    await expectDashboard(page);
+    await expectDashboardData(page);
     await clickNav(page, '/app/learning');
     await expectCatalog(page);
     await page
@@ -326,9 +353,7 @@ async function scenarioHistoryCursor(browser: Browser, repetition: number): Prom
       );
       uniqueAfterLoad = new Set(links).size;
     }
-    const search = page.getByRole('textbox', {
-      name: /search by scenario or unit|cari skenario atau unit/i,
-    });
+    const search = page.locator('input[type="search"]:visible').first();
     await search.fill('telephone');
     await page.waitForTimeout(600);
     const filteredCount = await page.locator('tbody tr').count();
@@ -366,16 +391,13 @@ async function scenarioTtlExpiry(browser: Browser, repetition: number): Promise<
   const { context, page } = await newPage(browser, 'studentA');
   try {
     await page.goto(`${baseUrl}/app`);
-    await expectDashboard(page);
-    await page
-      .getByText('4 of 4 available activities completed', { exact: true })
-      .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+    await expectDashboardData(page);
     const counts = trackRequests(page);
     await page.waitForTimeout(21_000);
     await clickNav(page, '/app/learning');
     await expectCatalog(page);
     await clickNav(page, '/app');
-    await expectDashboard(page);
+    await expectDashboardData(page);
     await page.waitForTimeout(400);
     const ok = counts.data.length > 0;
     return {

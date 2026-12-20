@@ -1,5 +1,5 @@
 # Caching Refinement — R01 Closure Plan
-> Date: 2026-12-20 | Branch: `caching-refinement` | Status: IN PROGRESS
+> Date: 2026-12-20 | Branch: `caching-refinement` | Status: COMPLETE (see [r01-closure.md](r01-closure.md))
 > R0 remains **COMPLETE** and immutable. R02–R08 remain out of scope.
 
 ## 1. Preflight and immutable baselines

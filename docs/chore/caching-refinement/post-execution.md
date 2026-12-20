@@ -157,3 +157,16 @@ HEAD baseline. None are claimed as passing.
 - R03: distributed/cross-device invalidation, worker-completion cache update design.
 - Assessment polling/lifecycle refactor (candidate for enabling cached student result views).
 - Remaining roadmap items R04–R08 unchanged.
+
+
+## 8. R01 Closure Update (2026-12-20)
+
+The earlier R01 verification notes in §6 are superseded by the R01 closure run. See
+[r01-closure.md](r01-closure.md) and `r01-evidence/` for the frozen candidate
+(`74dd355`), clean baseline (`7941076`), historical comparison (`e7d3696`), benchmark
+results, targeted scenarios, E2E/unit parity, contract/build/lint gates, R0 integrity
+and remaining limitations. Summary: R01 is COMPLETE; full unit failure parity is
+identical to clean `7941076` (56 fail, 3 errors, same test IDs); R01 E2E
+security/caching suites 19/19 pass; benchmark 1,025 valid rows/snapshot (0 failed);
+targeted scenarios 21/21 pass; fresh `/api/v1/me/access` validation is mandatory and
+its request/SQL/latency tradeoff is documented rather than hidden.
