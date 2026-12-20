@@ -22,10 +22,11 @@ of scope.
 - Basic mutation invalidation in the same change; logout/account/401/403 fail-closed cleanup via a
   small shared cache-security module.
 ## Execution phases
-1. R0 preflight + baseline: isolated compose stack (already worktree-owned: ports 5533/5534,
-   Garage 3910), production build, E2E-style production server on the e2e test database,
-   scripted cold/warm navigation measurement of JSON GET counts and durations for the student
-   and lecturer journeys, and cache data classification.
+1. R0 preflight + baseline — **COMPLETE** (see [r0-closure.md](r0-closure.md)): dedicated R0
+   Postgres on 5543 with `pg_stat_statements`, fresh isolated E2E databases cloned for
+   fixture parity, production builds for `e7d3696` and `7941076`, serial cold/warm
+   measurement for six primary student/lecturer journeys, slow-network/reconnect/polling
+   scenarios, and cache data classification/evidence method.
 2. R01 foundation: dependency, `QueryClientProvider` wiring, key factory, request cancellation,
    retry/refetch defaults, cache-security helpers (logout/401/403/switch clearing).
 3. Read-view migration, student then lecturer, one module per query: dashboard, banner,

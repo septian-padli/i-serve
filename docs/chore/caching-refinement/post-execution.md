@@ -5,9 +5,12 @@
 
 ## 1. Outcome
 
-- **R0:** static baseline + data classification captured; runtime before/after measurement is
-  **BLOCKED / UNVERIFIED** (see [baseline-evidence.md](baseline-evidence.md) §3 for the exact
-  Playwright setup failure). No runtime performance claim is made.
+- **R0:** **COMPLETE** — static baseline, corrected catalog fan-out, data classification and
+  reproducible before/after runtime benchmark evidence captured for `e7d3696` and `7941076`
+  (1,025 valid rows per snapshot, 0 failed rows; 20 paired cold/warm reps per primary
+  journey and 5 targeted reps for slow-network, reconnect and mocked polling). See
+  [r0-closure.md](r0-closure.md), [baseline-evidence.md](baseline-evidence.md) and
+  `r0-evidence/`. R0 is not an R01 acceptance gate; R01 remains untouched.
 - **R01:** shared frontend server-state caching foundation implemented and integrated across the
   eligible student and lecturer read views; basic mutation invalidation and fail-closed
   logout/401/403/account-switch cleanup implemented; verification completed within the
@@ -120,16 +123,17 @@
 | Affected feature tests | `bun test src/lib/query src/features/student src/features/lecturer src/features/dashboard src/features/banners src/features/application` | 97 pass, 2 pre-existing fails (`student routes SSR...S01-S09`, `BannerRepeaterItem padding`) — both reproduce on unmodified HEAD |
 | Prototype tests | `bun test src/features/prototype` | PASS — 43 pass |
 | Full unit suite | `bun test` | 1315 pass, 2 skip, 82 fail, 26 errors across unrelated UI suites; not baselined on clean HEAD in this environment, so regression attribution is **UNVERIFIED** beyond the scoped suites above |
-| Targeted E2E | `bun --bun playwright test e2e/auth-guards.spec.ts` | BLOCKED — Playwright global setup error: `Synthetic Lecturer profile was not found after bootstrap` (see baseline-evidence.md §3) |
-| R0 before/after runtime measurement | Playwright methodology | BLOCKED / UNVERIFIED |
+| Targeted E2E | `bun --bun playwright test e2e/auth-guards.spec.ts` | BLOCKED in the prior R0 environment (retained DB bootstrap credential mismatch); the R0 harness unblocked fresh isolated DB bootstrap and measured the production apps, but the repository E2E suite was not rerun in this task. |
+| R0 before/after runtime measurement | `scripts/benchmark/r0/run-benchmark.ts` + `aggregate.ts` | PASS — R0 COMPLETE; see [r0-closure.md](r0-closure.md) and `r0-evidence/` (1,025 valid rows/snapshot, 0 failed rows, 0 external/mutation/provider requests) |
 
 Not run: full E2E suite, database integration suite, realtime/worker tests, full-suite clean
 HEAD baseline. None are claimed as passing.
 
 ## 7. Remaining risks and limitations
 
-- No measured before/after runtime evidence; only the static catalog request-shape baseline
-  (1 list + one GET per unit = 7 JSON GETs for six units; roadmap audit ≈8).
+- R0 runtime evidence is complete (see [r0-closure.md](r0-closure.md)); remaining R0
+  limitations are captured there (descriptive n=20/n=5, provider/queue boundary, fresh
+  exempt paths, AFTER cancelled background statistics requests, aggregate CPU/RAM window).
 - Assessment result detail (student) and lecturer unit/scenario editors remain uncached;
   documented exemptions with security/correctness rationale.
 - Cross-device logout/role changes and asynchronous worker-completion invalidation rely on

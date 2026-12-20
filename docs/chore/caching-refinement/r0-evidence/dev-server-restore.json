@@ -1,0 +1,24 @@
+{
+  "resumed": true,
+  "alive": [
+    19650,
+    19651,
+    19657,
+    19658,
+    19659,
+    19660,
+    19661,
+    19662,
+    19664,
+    19665,
+    19666,
+    19667,
+    19668
+  ],
+  "portsAfter": [
+    3002,
+    3003
+  ],
+  "health": 200,
+  "reason": "SIGCONT sent and owner dev processes verified"
+}
