@@ -14,12 +14,19 @@ import { getAuthDb } from '@/infrastructure/auth/database';
 export const dynamic = 'force-dynamic';
 
 const MAX_ITEMS_PER_GROUP = 20;
+const MAX_PARAMETER_LENGTH = 512;
 
 function parseGroup(
   raw: string | null,
   label: string,
 ): { ok: true; values: string[] } | { ok: false; detail: string } {
   if (!raw) return { ok: true, values: [] };
+  if (raw.length > MAX_PARAMETER_LENGTH) {
+    return {
+      ok: false,
+      detail: `${label} exceeds ${MAX_PARAMETER_LENGTH} characters`,
+    };
+  }
   const values = raw
     .split(',')
     .map((value) => value.trim())

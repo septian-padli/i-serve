@@ -12,6 +12,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  or,
   type DatabaseClient,
 } from '@/infrastructure/database/client';
 import {
@@ -63,31 +64,63 @@ export interface AccessRequestParams {
   readonly resultSlugs: readonly string[];
 }
 
-export async function getAccessSnapshot(
-  db: DatabaseClient['db'],
-  profile: Profile,
-  profileId: string,
-  params: AccessRequestParams,
-): Promise<AccessSnapshot> {
-  const units = await getUnitAccess(db, params.unitSlugs);
-  const scenariosAccess = await getScenarioAccess(db, params.scenarios);
-  const bannersAccess = await getBannerAccess(db, params.bannerIds);
-  const results = await getResultAccess(db, profile, profileId, params.resultSlugs);
-  return {
-    scope: { profileSlug: profile.slug, role: profile.role },
-    units,
-    scenarios: scenariosAccess,
-    banners: bannersAccess,
-    results,
-  };
+interface ScenarioRef {
+  readonly unitSlug: string;
+  readonly scenarioSlug: string;
 }
 
-async function getUnitAccess(
+interface ActivityConfigRow {
+  activityType: string;
+  enabled: boolean;
+  publishedVersionId: string | null;
+}
+
+interface LoadedScenario {
+  scenarioId: string;
+  unitId: string;
+  slug: string;
+  versionNo: number;
+  configs: ActivityConfigRow[];
+}
+
+interface ContentAccess {
+  units: AccessUnit[];
+  scenarios: AccessScenario[];
+}
+
+function uniqueScenarioRefs(refs: readonly ScenarioRef[]): ScenarioRef[] {
+  return [
+    ...new Map(
+      refs.map((ref) => [`${ref.unitSlug}/${ref.scenarioSlug}`, ref]),
+    ).values(),
+  ].sort((a, b) =>
+    `${a.unitSlug}/${a.scenarioSlug}`.localeCompare(
+      `${b.unitSlug}/${b.scenarioSlug}`,
+    ),
+  );
+}
+
+/**
+ * Loads every published unit/scenario/configuration row needed by the unit and
+ * scenario groups once per request, instead of repeating the shared lookups in
+ * each group. Returns availability and opaque revisions identical to the
+ * former per-group queries.
+ */
+async function getContentAccess(
   db: DatabaseClient['db'],
-  slugs: readonly string[],
-): Promise<AccessUnit[]> {
-  if (slugs.length === 0) return [];
-  const rows = await db
+  unitSlugs: readonly string[],
+  refs: readonly ScenarioRef[],
+): Promise<ContentAccess> {
+  if (unitSlugs.length === 0 && refs.length === 0) {
+    return { units: [], scenarios: [] };
+  }
+  const uniqueRefs = uniqueScenarioRefs(refs);
+  const scenarioSlugs = [...new Set(uniqueRefs.map((ref) => ref.scenarioSlug))];
+  const allUnitSlugs = [
+    ...new Set([...unitSlugs, ...uniqueRefs.map((ref) => ref.unitSlug)]),
+  ];
+
+  const unitRows = await db
     .select({
       unitId: learningUnits.id,
       slug: learningUnits.slug,
@@ -100,66 +133,105 @@ async function getUnitAccess(
     )
     .where(
       and(
-        inArray(learningUnits.slug, [...slugs]),
+        inArray(learningUnits.slug, allUnitSlugs),
         isNotNull(learningUnits.publishedVersionId),
       ),
     );
-  const bySlug = new Map(rows.map((row) => [row.slug, row]));
-  const unitIds = rows.map((row) => row.unitId);
+  const unitsBySlug = new Map(unitRows.map((row) => [row.slug, row]));
+  const unitsById = new Map(unitRows.map((row) => [row.unitId, row]));
+  const requestedUnitIds = [
+    ...new Set(
+      unitSlugs.flatMap((slug) => {
+        const row = unitsBySlug.get(slug);
+        return row ? [row.unitId] : [];
+      }),
+    ),
+  ];
+
+  // A unit request needs every scenario of its units; a scenario request needs
+  // only the named scenario slugs. Scope the shared query to that union so a
+  // scenario-only request never reads a whole unit's scenarios.
+  const scenarioScope =
+    scenarioSlugs.length === 0
+      ? undefined
+      : requestedUnitIds.length > 0
+        ? or(
+            inArray(scenarios.unitId, requestedUnitIds),
+            inArray(scenarios.slug, [...scenarioSlugs]),
+          )
+        : inArray(scenarios.slug, [...scenarioSlugs]);
   const scenarioRows =
-    unitIds.length > 0
-      ? await db
+    unitRows.length === 0
+      ? []
+      : await db
           .select({
             scenarioId: scenarios.id,
             unitId: scenarios.unitId,
             slug: scenarios.slug,
             versionNo: scenarioVersions.versionNo,
+            activityType: activityConfigurations.activityType,
+            enabled: activityConfigurations.enabled,
+            publishedVersionId: activityConfigurations.publishedVersionId,
           })
           .from(scenarios)
           .innerJoin(
             scenarioVersions,
             eq(scenarioVersions.id, scenarios.publishedVersionId),
           )
+          .leftJoin(
+            activityConfigurations,
+            eq(activityConfigurations.scenarioId, scenarios.id),
+          )
           .where(
             and(
-              inArray(scenarios.unitId, unitIds),
+              inArray(
+                scenarios.unitId,
+                unitRows.map((row) => row.unitId),
+              ),
               isNotNull(scenarios.publishedVersionId),
+              scenarioScope,
             ),
-          )
-      : [];
-  const scenarioIds = scenarioRows.map((row) => row.scenarioId);
-  const configs =
-    scenarioIds.length > 0
-      ? await db
-          .select({
-            scenarioId: activityConfigurations.scenarioId,
-            activityType: activityConfigurations.activityType,
-            enabled: activityConfigurations.enabled,
-            publishedVersionId: activityConfigurations.publishedVersionId,
-          })
-          .from(activityConfigurations)
-          .where(inArray(activityConfigurations.scenarioId, scenarioIds))
-      : [];
-  const configsByScenario = new Map<string, typeof configs>();
-  for (const cfg of configs) {
-    const list = configsByScenario.get(cfg.scenarioId) ?? [];
-    list.push(cfg);
-    configsByScenario.set(cfg.scenarioId, list);
-  }
-  const scenariosByUnit = new Map<string, typeof scenarioRows>();
+          );
+
+  const loadedScenarios = new Map<string, LoadedScenario>();
   for (const row of scenarioRows) {
-    const list = scenariosByUnit.get(row.unitId) ?? [];
-    list.push(row);
-    scenariosByUnit.set(row.unitId, list);
+    let scenario = loadedScenarios.get(row.scenarioId);
+    if (!scenario) {
+      scenario = {
+        scenarioId: row.scenarioId,
+        unitId: row.unitId,
+        slug: row.slug,
+        versionNo: row.versionNo,
+        configs: [],
+      };
+      loadedScenarios.set(row.scenarioId, scenario);
+    }
+    if (row.activityType !== null) {
+      scenario.configs.push({
+        activityType: row.activityType,
+        enabled: row.enabled === true,
+        publishedVersionId: row.publishedVersionId,
+      });
+    }
   }
-  return [...slugs].sort().map((slug) => {
-    const row = bySlug.get(slug);
+  const scenariosByUnitId = new Map<string, LoadedScenario[]>();
+  const scenariosByRef = new Map<string, LoadedScenario>();
+  for (const scenario of loadedScenarios.values()) {
+    const list = scenariosByUnitId.get(scenario.unitId) ?? [];
+    list.push(scenario);
+    scenariosByUnitId.set(scenario.unitId, list);
+    const unit = unitsById.get(scenario.unitId);
+    if (unit) {
+      scenariosByRef.set(`${unit.slug}/${scenario.slug}`, scenario);
+    }
+  }
+
+  const units = [...unitSlugs].sort().map((slug) => {
+    const row = unitsBySlug.get(slug);
     if (!row) return { slug, available: false, revision: null };
-    const visibleScenarios = (scenariosByUnit.get(row.unitId) ?? [])
+    const visibleScenarios = (scenariosByUnitId.get(row.unitId) ?? [])
       .map((scenario) => {
-        const activities = availabilityList(
-          configsByScenario.get(scenario.scenarioId) ?? [],
-        );
+        const activities = availabilityList(scenario.configs);
         return {
           slug: scenario.slug,
           version: scenario.versionNo,
@@ -177,78 +249,11 @@ async function getUnitAccess(
     ]);
     return { slug, available: true, revision };
   });
-}
 
-async function getScenarioAccess(
-  db: DatabaseClient['db'],
-  refs: readonly {
-    readonly unitSlug: string;
-    readonly scenarioSlug: string;
-  }[],
-): Promise<AccessScenario[]> {
-  if (refs.length === 0) return [];
-  const uniqueRefs = [
-    ...new Map(
-      refs.map((ref) => [`${ref.unitSlug}/${ref.scenarioSlug}`, ref]),
-    ).values(),
-  ].sort((a, b) =>
-    `${a.unitSlug}/${a.scenarioSlug}`.localeCompare(
-      `${b.unitSlug}/${b.scenarioSlug}`,
-    ),
-  );
-  const unitSlugs = [...new Set(uniqueRefs.map((r) => r.unitSlug))];
-  const scenarioSlugs = [...new Set(uniqueRefs.map((r) => r.scenarioSlug))];
-  const rows = await db
-    .select({
-      scenarioId: scenarios.id,
-      scenarioSlug: scenarios.slug,
-      unitSlug: learningUnits.slug,
-      unitVersionNo: learningUnitVersions.versionNo,
-      scenarioVersionNo: scenarioVersions.versionNo,
-    })
-    .from(scenarios)
-    .innerJoin(learningUnits, eq(scenarios.unitId, learningUnits.id))
-    .innerJoin(
-      learningUnitVersions,
-      eq(learningUnitVersions.id, learningUnits.publishedVersionId),
-    )
-    .innerJoin(
-      scenarioVersions,
-      eq(scenarioVersions.id, scenarios.publishedVersionId),
-    )
-    .where(
-      and(
-        inArray(learningUnits.slug, unitSlugs),
-        inArray(scenarios.slug, scenarioSlugs),
-        isNotNull(learningUnits.publishedVersionId),
-        isNotNull(scenarios.publishedVersionId),
-      ),
-    );
-  const byRef = new Map(
-    rows.map((row) => [`${row.unitSlug}/${row.scenarioSlug}`, row]),
-  );
-  const scenarioIds = rows.map((row) => row.scenarioId);
-  const configs =
-    scenarioIds.length > 0
-      ? await db
-          .select({
-            scenarioId: activityConfigurations.scenarioId,
-            activityType: activityConfigurations.activityType,
-            enabled: activityConfigurations.enabled,
-            publishedVersionId: activityConfigurations.publishedVersionId,
-          })
-          .from(activityConfigurations)
-          .where(inArray(activityConfigurations.scenarioId, scenarioIds))
-      : [];
-  const configsByScenario = new Map<string, typeof configs>();
-  for (const cfg of configs) {
-    const list = configsByScenario.get(cfg.scenarioId) ?? [];
-    list.push(cfg);
-    configsByScenario.set(cfg.scenarioId, list);
-  }
-  return uniqueRefs.map((ref) => {
-    const row = byRef.get(`${ref.unitSlug}/${ref.scenarioSlug}`);
-    if (!row) {
+  const scenariosAccess = uniqueRefs.map((ref) => {
+    const row = scenariosByRef.get(`${ref.unitSlug}/${ref.scenarioSlug}`);
+    const unit = row ? unitsById.get(row.unitId) : undefined;
+    if (!row || !unit) {
       return {
         unitSlug: ref.unitSlug,
         slug: ref.scenarioSlug,
@@ -256,9 +261,7 @@ async function getScenarioAccess(
         revision: null,
       };
     }
-    const activities = availabilityList(
-      configsByScenario.get(row.scenarioId) ?? [],
-    );
+    const activities = availabilityList(row.configs);
     if (!activities.some(([, available]) => available)) {
       return {
         unitSlug: ref.unitSlug,
@@ -275,12 +278,32 @@ async function getScenarioAccess(
         'scenario',
         ref.unitSlug,
         ref.scenarioSlug,
-        row.unitVersionNo,
-        row.scenarioVersionNo,
+        unit.versionNo,
+        row.versionNo,
         activities,
       ]),
     };
   });
+
+  return { units, scenarios: scenariosAccess };
+}
+
+export async function getAccessSnapshot(
+  db: DatabaseClient['db'],
+  profile: Profile,
+  profileId: string,
+  params: AccessRequestParams,
+): Promise<AccessSnapshot> {
+  const content = await getContentAccess(db, params.unitSlugs, params.scenarios);
+  const bannersAccess = await getBannerAccess(db, params.bannerIds);
+  const results = await getResultAccess(db, profile, profileId, params.resultSlugs);
+  return {
+    scope: { profileSlug: profile.slug, role: profile.role },
+    units: content.units,
+    scenarios: content.scenarios,
+    banners: bannersAccess,
+    results,
+  };
 }
 
 async function getBannerAccess(
