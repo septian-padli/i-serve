@@ -1,0 +1,57 @@
+Owner dev not paused: owner make dev process not found; left untouched
+Measuring before snapshot (eca68028eb16defec3754468136c5379d04df73c9b09c67516afc8f6d5ea1df8)
+{"server":"http://127.0.0.1:3260","pid":35691,"buildId":"8T2l-j4Kj1C8XBPrTfg_J","label":"before","mode":"measure"}
+Authenticated R04 synthetic student/lecturer identities
+[before] student_catalog_flow 5/20
+[before] student_catalog_flow 10/20
+[before] student_catalog_flow 15/20
+[before] student_catalog_flow 20/20
+[before] student_history_flow 5/20
+[before] student_history_flow 10/20
+[before] student_history_flow 15/20
+[before] student_history_flow 20/20
+[before] student_practice_reuse 5/20
+[before] student_practice_reuse 10/20
+[before] student_practice_reuse 15/20
+[before] student_practice_reuse 20/20
+[before] lecturer_overview_flow 5/20
+[before] lecturer_overview_flow 10/20
+[before] lecturer_overview_flow 15/20
+[before] lecturer_overview_flow 20/20
+[before] lecturer_results_flow 5/20
+[before] lecturer_results_flow 10/20
+[before] lecturer_results_flow 15/20
+[before] lecturer_results_flow 20/20
+[before] lecturer_admin_reads 5/20
+[before] lecturer_admin_reads 10/20
+[before] lecturer_admin_reads 15/20
+[before] lecturer_admin_reads 20/20
+{"snapshot":"before","rows":1025,"validRows":1025,"failedRows":0,"failures":[],"outputDir":"/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/r04-evidence"}
+Measuring after snapshot (f4e7c914537e99bfbfc3c5985b0355cc3fd7217c6ae3d4301a0d2004340945f8)
+{"server":"http://127.0.0.1:3260","pid":47168,"buildId":"GRbmzgXgwqgG_3T2zs-q1","label":"after","mode":"measure"}
+Authenticated R04 synthetic student/lecturer identities
+[after] student_catalog_flow 5/20
+[after] student_catalog_flow 10/20
+[after] student_catalog_flow 15/20
+[after] student_catalog_flow 20/20
+[after] student_history_flow 5/20
+[after] student_history_flow 10/20
+[after] student_history_flow 15/20
+[after] student_history_flow 20/20
+[after] student_practice_reuse 5/20
+[after] student_practice_reuse 10/20
+[after] student_practice_reuse 15/20
+[after] student_practice_reuse 20/20
+[after] lecturer_overview_flow 5/20
+[after] lecturer_overview_flow 10/20
+[after] lecturer_overview_flow 15/20
+[after] lecturer_overview_flow 20/20
+[after] lecturer_results_flow 5/20
+[after] lecturer_results_flow 10/20
+[after] lecturer_results_flow 15/20
+[after] lecturer_results_flow 20/20
+[after] lecturer_admin_reads 5/20
+[after] lecturer_admin_reads 10/20
+[after] lecturer_admin_reads 15/20
+[after] lecturer_admin_reads 20/20
+{"snapshot":"after","rows":1025,"validRows":1025,"failedRows":0,"failures":[],"outputDir":"/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/r04-evidence"}
