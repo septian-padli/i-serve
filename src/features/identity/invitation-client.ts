@@ -36,7 +36,10 @@ export function createInvitationIdempotencyKey(): string {
  * continuation cookie automatically; this module never stores a token.
  */
 export const invitationClient = {
-  async list(query: ListInvitationsQuery = {}): Promise<InvitationPage> {
+  async list(
+    query: ListInvitationsQuery = {},
+    init?: { signal?: AbortSignal },
+  ): Promise<InvitationPage> {
     const { data } = await requestJson<InvitationPage>(
       `/api/v1/invitations${buildQuery({
         page: query.page,
@@ -44,6 +47,7 @@ export const invitationClient = {
         sort: query.sort,
         direction: query.direction,
       })}`,
+      { signal: init?.signal },
     );
     return data;
   },

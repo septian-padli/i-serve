@@ -8,6 +8,9 @@ import { Plus, Settings2 } from 'lucide-react';
 import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
@@ -29,6 +32,8 @@ import { getLecturerCopy } from './copy';
 import { mapWithConcurrency } from './shared';
 const UNITS_DEFAULT_SORT = { sort: 'updatedAt', direction: 'desc' as const };
 const MAX_UNIT_REQUEST_CONCURRENCY = 4;
+const EMPTY_SCENARIO_COUNTS: Record<string, number> = {};
+const EMPTY_SESSION_COUNTS: Record<string, number | null> = {};
 
 function unitDisplayContent(unit: UnitManagementDto) {
   return (
@@ -59,7 +64,7 @@ function renderMetricCount(count: number) {
 }
 
 export function UnitManagement() {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
   const urlState = useDataTableUrlState({
@@ -73,92 +78,72 @@ export function UnitManagement() {
     (urlState.filters.status as 'all' | 'draft' | 'published') ?? 'all';
   const page = urlState.page;
   const pageSize = urlState.pageSize;
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [units, setUnits] = React.useState<UnitManagementDto[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
-  const [scenarioCounts, setScenarioCounts] = React.useState<
-    Record<string, number>
-  >({});
-  const [sessionCounts, setSessionCounts] = React.useState<
-    Record<string, number | null>
-  >({});
-
-  const queryKey = `${page}:${pageSize}:${urlState.sorting.sort}:${urlState.sorting.direction}:${statusFilter}:${search}:${reloadNonce}`;
-  const effectiveViewState: 'loading' | 'ready' | 'error' =
-    loadedKey !== queryKey ? 'loading' : viewState;
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await m02Client.listUnits({
-          page,
-          pageSize,
-          sort: (urlState.sorting.sort ?? 'updatedAt') as
-            'title' | 'slug' | 'updatedAt',
-          direction: urlState.sorting.direction ?? 'desc',
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          search: search || undefined,
-        });
-        const counts = await mapWithConcurrency(
-          res.items,
-          MAX_UNIT_REQUEST_CONCURRENCY,
-          async (u) => {
-            try {
-              const sc = await m02Client.listScenarios(u.slug, {
-                page: 1,
-                pageSize: 1,
-              });
-              return [u.slug, Number(sc.pagination.total)] as const;
-            } catch {
-              return [u.slug, 0] as const;
-            }
-          },
-        );
-        if (cancelled) return;
-        setUnits(res.items);
-        setTotalItems(Number(res.pagination.total));
-        setScenarioCounts(Object.fromEntries(counts));
-        setViewState('ready');
-        setLoadedKey(queryKey);
-      } catch {
-        if (cancelled) return;
-        setViewState('error');
-        setLoadedKey(queryKey);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    statusFilter,
-    search,
-    reloadNonce,
-    queryKey,
-  ]);
-
-  React.useEffect(() => {
-    if (units.length === 0) {
-      return;
-    }
-    let cancelled = false;
-    async function loadStatistics() {
+  const unitsParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'updatedAt') as
+        'title' | 'slug' | 'updatedAt',
+      direction: urlState.sorting.direction ?? 'desc',
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: search || undefined,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      statusFilter,
+      search,
+    ],
+  );
+  const unitsQuery = useQuery({
+    queryKey: keys.lecturerUnits(profile.slug, unitsParams),
+    queryFn: async ({ signal }) => {
+      const res = await m02Client.listUnits(unitsParams, { signal });
+      const counts = await mapWithConcurrency(
+        res.items,
+        MAX_UNIT_REQUEST_CONCURRENCY,
+        async (u) => {
+          try {
+            const sc = await m02Client.listScenarios(
+              u.slug,
+              { page: 1, pageSize: 1 },
+              { signal },
+            );
+            return [u.slug, Number(sc.pagination.total)] as const;
+          } catch {
+            return [u.slug, 0] as const;
+          }
+        },
+      );
+      return {
+        items: res.items,
+        total: Number(res.pagination.total),
+        scenarioCounts: Object.fromEntries(counts) as Record<string, number>,
+      };
+    },
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const units = React.useMemo(
+    () => unitsQuery.data?.items ?? [],
+    [unitsQuery.data],
+  );
+  const totalItems = unitsQuery.data?.total ?? 0;
+  const scenarioCounts = unitsQuery.data?.scenarioCounts ?? EMPTY_SCENARIO_COUNTS;
+  const unitSlugsKey = units.map((u) => u.slug).join(',');
+  const sessionCountsQuery = useQuery({
+    queryKey: keys.lecturerUnitStatisticsBatch(profile.slug, unitSlugsKey),
+    queryFn: async ({ signal }) => {
       const entries = await mapWithConcurrency(
         units,
         MAX_UNIT_REQUEST_CONCURRENCY,
         async (unit) => {
           try {
-            const view = await m06Client.getUnitStatistics(unit.slug);
+            const view = await m06Client.getUnitStatistics(unit.slug, {
+              signal,
+            });
             const aggregate = view.status === 'ready' ? view.aggregate : null;
             return [
               unit.slug,
@@ -169,14 +154,18 @@ export function UnitManagement() {
           }
         },
       );
-      if (cancelled) return;
-      setSessionCounts(Object.fromEntries(entries));
-    }
-    void loadStatistics();
-    return () => {
-      cancelled = true;
-    };
-  }, [units]);
+      return Object.fromEntries(entries) as Record<string, number | null>;
+    },
+    enabled: units.length > 0,
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const sessionCounts = sessionCountsQuery.data ?? EMPTY_SESSION_COUNTS;
+  const effectiveViewState: 'loading' | 'ready' | 'error' = unitsQuery.isError
+    ? 'error'
+    : unitsQuery.isPending
+      ? 'loading'
+      : 'ready';
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -485,7 +474,7 @@ export function UnitManagement() {
               <ErrorState
                 title={copy.learning.errorTitle}
                 description={copy.learning.errorDescription}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={() => void unitsQuery.refetch()}
                 retryLabel={locale === 'id' ? 'Coba lagi' : 'Try again'}
               />
             }

@@ -33,6 +33,9 @@ import {
   type DataTableColumn,
 } from '@/components/patterns';
 import { m02Client } from '@/features/learning-content/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys, type HistoryFilters } from '@/lib/query/keys';
 import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Button } from '@/components/ui/button';
@@ -145,109 +148,102 @@ export function HistoryList({
   const unitFilter = urlState.filters.unit ?? 'all';
   const hasActiveFilters = urlState.hasActiveFilters;
 
-  const [items, setItems] = React.useState<SessionSummary[]>(
-    initialPage?.items ?? [],
+  const { profile } = useProtectedSession();
+  const [appendedItems, setAppendedItems] = React.useState<SessionSummary[]>(
+    [],
   );
-  const [nextCursor, setNextCursor] = React.useState<string | null>(
-    initialPage?.pagination.nextCursor ?? null,
-  );
-  const [hasMore, setHasMore] = React.useState<boolean>(
-    initialPage?.pagination.hasMore ?? false,
-  );
-  const [summary, setSummary] = React.useState({
-    total: initialPage?.summary?.total ?? initialPage?.items.length ?? 0,
-    scored: initialPage?.summary?.scored ?? 0,
-    pendingOrWithheld: initialPage?.summary?.pendingOrWithheld ?? 0,
-    failedOrCancelled: initialPage?.summary?.failedOrCancelled ?? 0,
+  const [appendedCursor, setAppendedCursor] = React.useState<{
+    nextCursor: string | null;
+    hasMore: boolean;
+  }>({
+    nextCursor: initialPage?.pagination.nextCursor ?? null,
+    hasMore: initialPage?.pagination.hasMore ?? false,
   });
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'error'
-  >(initialPage !== undefined ? 'ready' : 'loading');
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [loadMoreError, setLoadMoreError] = React.useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-  const [unitOptions, setUnitOptions] = React.useState<
-    Array<{ value: string; label: string }>
-  >([{ value: 'all', label: copy.history.allOption }]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    async function loadUnits() {
-      try {
-        const all: Array<{ value: string; label: string }> = [];
-        let pageNo = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listPublicUnits({
+  const unitOptionsQuery = useQuery({
+    queryKey: ['iserve', 'resource', 'lookup:student-units'],
+    queryFn: async ({ signal }) => {
+      const all: Array<{ value: string; label: string }> = [];
+      let pageNo = 1;
+      let total = 0;
+      for (;;) {
+        const res = await m02Client.listPublicUnits(
+          {
             page: pageNo,
             pageSize: 100,
             sort: 'title',
             direction: 'asc',
-          });
-          for (const item of res.items) {
-            all.push({ value: item.slug, label: item.title });
-          }
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          pageNo += 1;
-        }
-        if (!cancelled) {
-          setUnitOptions([
-            { value: 'all', label: copy.history.allOption },
-            ...all,
-          ]);
-        }
-      } catch {
-        // Keep the loaded-page fallback options below.
-      }
-    }
-    void loadUnits();
-    return () => {
-      cancelled = true;
-    };
-  }, [copy.history.allOption]);
-
-  const queryKey = `${search}:${activityFilter}:${statusFilter}:${unitFilter}:${reloadNonce}`;
-
-  React.useEffect(() => {
-    if (initialPage !== undefined && queryKey === ':all:all:all:0') {
-      return;
-    }
-
-    let cancelled = false;
-    async function loadFirstPage() {
-      setLoadState('loading');
-      setLoadMoreError(null);
-      try {
-        const page = await m03Client.listHistory(
-          buildApiFilters(activityFilter, statusFilter, unitFilter, search),
+          },
+          { signal },
         );
-        if (cancelled) return;
-        setItems(page.items);
-        setNextCursor(page.pagination.nextCursor);
-        setHasMore(page.pagination.hasMore);
-        if (page.summary) setSummary(page.summary);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) return;
-        setLoadState('error');
+        for (const item of res.items) {
+          all.push({ value: item.slug, label: item.title });
+        }
+        total = Number(res.pagination.total);
+        if (all.length >= total || res.items.length === 0) break;
+        pageNo += 1;
       }
-    }
-
-    void loadFirstPage();
-    return () => {
-      cancelled = true;
-    };
-  }, [
+      return all;
+    },
+    staleTime: CACHE_TTL_MS.publishedContent,
+  });
+  const unitOptions = React.useMemo<Array<{ value: string; label: string }>>(
+    () =>
+      unitOptionsQuery.data
+        ? [
+            { value: 'all', label: copy.history.allOption },
+            ...unitOptionsQuery.data,
+          ]
+        : [{ value: 'all', label: copy.history.allOption }],
+    [unitOptionsQuery.data, copy.history.allOption],
+  );
+  const historyFilters: HistoryFilters = {
+    search,
     activityFilter,
     statusFilter,
     unitFilter,
-    search,
-    reloadNonce,
-    initialPage,
-    queryKey,
-  ]);
-
+  };
+  const historyQuery = useQuery({
+    queryKey: keys.studentHistory(profile.slug, historyFilters),
+    queryFn: ({ signal }) =>
+      m03Client.listHistory(
+        buildApiFilters(activityFilter, statusFilter, unitFilter, search),
+        { signal },
+      ),
+    enabled: profile.role === 'student',
+    staleTime: CACHE_TTL_MS.studentHistory,
+    retry: false,
+  });
+  const historyPage = historyQuery.data ?? initialPage ?? null;
+  const nextCursor = appendedCursor.nextCursor ?? historyPage?.pagination.nextCursor ?? null;
+  const hasMore =
+    appendedCursor.nextCursor !== null
+      ? appendedCursor.hasMore
+      : (historyPage?.pagination.hasMore ?? false);
+  const items = React.useMemo<SessionSummary[]>(() => {
+    if (appendedItems.length === 0) return historyPage?.items ?? [];
+    const seen = new Set(
+      (historyPage?.items ?? []).map((item) => item.status.sessionSlug),
+    );
+    return [
+      ...(historyPage?.items ?? []),
+      ...appendedItems.filter(
+        (item) => !seen.has(item.status.sessionSlug),
+      ),
+    ];
+  }, [appendedItems, historyPage]);
+  const summary = {
+    total: historyPage?.summary?.total ?? items.length,
+    scored: historyPage?.summary?.scored ?? 0,
+    pendingOrWithheld: historyPage?.summary?.pendingOrWithheld ?? 0,
+    failedOrCancelled: historyPage?.summary?.failedOrCancelled ?? 0,
+  };
+  const loadState: 'loading' | 'ready' | 'error' = historyQuery.isError
+    ? 'error'
+    : historyPage
+      ? 'ready'
+      : 'loading';
   const handleLoadMore = async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
@@ -257,16 +253,19 @@ export function HistoryList({
         ...buildApiFilters(activityFilter, statusFilter, unitFilter, search),
         cursor: nextCursor,
       });
-      setItems((prev) => {
-        const seen = new Set(prev.map((item) => item.status.sessionSlug));
+      setAppendedItems((prev) => {
+        const seen = new Set(
+          [...items, ...prev].map((item) => item.status.sessionSlug),
+        );
         const fresh = page.items.filter(
           (item) => !seen.has(item.status.sessionSlug),
         );
         return [...prev, ...fresh];
       });
-      setNextCursor(page.pagination.nextCursor);
-      setHasMore(page.pagination.hasMore);
-      if (page.summary) setSummary(page.summary);
+      setAppendedCursor({
+        nextCursor: page.pagination.nextCursor,
+        hasMore: page.pagination.hasMore,
+      });
     } catch {
       setLoadMoreError(
         locale === 'id'
@@ -689,7 +688,7 @@ export function HistoryList({
           <ErrorState
             title={copy.learning.errorTitle}
             description={copy.learning.errorDescription}
-            onRetry={() => setReloadNonce((n) => n + 1)}
+            onRetry={() => void historyQuery.refetch()}
           />
         }
         emptyState={

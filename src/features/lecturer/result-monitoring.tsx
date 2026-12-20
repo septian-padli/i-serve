@@ -8,13 +8,14 @@ import type {
   AssessmentStatus,
   InteractionStatus,
   LecturerResultSummary,
-  PilotStatistics,
-  ResultPage,
   Profile,
   UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
@@ -70,7 +71,7 @@ export function ResultMonitoring({
   initialFromDate?: string;
   initialToDate?: string;
 } = {}) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
   const urlState = useDataTableUrlState({
@@ -107,16 +108,8 @@ export function ResultMonitoring({
     Array<{ value: string; label: string }>
   >([]);
 
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'error'
-  >('loading');
-  const [resultPage, setResultPage] = React.useState<ResultPage | null>(null);
-  const [pilotStats, setPilotStats] = React.useState<PilotStatistics | null>(
-    null,
-  );
   const [units, setUnits] = React.useState<UnitManagement[]>([]);
   const [isExporting, setIsExporting] = React.useState(false);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
 
   React.useEffect(() => {
@@ -234,43 +227,43 @@ export function ResultMonitoring({
     ],
   );
 
-  React.useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadState('loading');
-      try {
-        const [pageData, statsData] = await Promise.all([
-          m06Client.listResults({
-            page,
-            pageSize,
-            sort: (urlState.sorting.sort ?? 'createdAt') as
-              'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
-            direction: urlState.sorting.direction ?? 'desc',
-            ...resultQuery,
-          }),
-          m06Client.getPilotStatistics().catch(() => null),
-        ]);
-        if (cancelled) return;
-        setResultPage(pageData);
-        setPilotStats(statsData);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) return;
-        setLoadState('error');
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    reloadNonce,
-    resultQuery,
-  ]);
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+      direction: urlState.sorting.direction ?? 'desc',
+      ...resultQuery,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      resultQuery,
+    ],
+  );
+  const resultsQuery = useQuery({
+    queryKey: keys.lecturerResults(profile.slug, listParams),
+    queryFn: ({ signal }) =>
+      m06Client.listResults(listParams, { signal }),
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const statsQuery = useQuery({
+    queryKey: keys.lecturerPilotStatistics(),
+    queryFn: ({ signal }) => m06Client.getPilotStatistics({ signal }),
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const resultPage = resultsQuery.data ?? null;
+  const pilotStats = statsQuery.data ?? null;
+  const loadState: 'loading' | 'ready' | 'error' = resultsQuery.isError
+    ? 'error'
+    : resultsQuery.isPending
+      ? 'loading'
+      : 'ready';
 
   const rows = resultPage?.items ?? [];
 
@@ -735,7 +728,10 @@ export function ResultMonitoring({
               <ErrorState
                 title={copy.common.errorPrefix}
                 description={copy.results.emptyDescription}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={() => {
+                  void resultsQuery.refetch();
+                  void statsQuery.refetch();
+                }}
               />
             }
             emptyState={

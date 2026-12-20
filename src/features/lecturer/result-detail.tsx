@@ -14,6 +14,8 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { keys } from '@/lib/query/keys';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { ApiProblemError, m06Client } from '@/features/results/api-client';
 import { cn } from '@/lib/ui/cn';
@@ -83,49 +85,36 @@ export function ResultDetail({
   sessionSlug: string;
   initialDetail?: LecturerResultDetailDto | null;
 }) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
-
-  const [detail, setDetail] = React.useState<LecturerResultDetailDto | null>(
-    initialDetail,
-  );
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(initialDetail ? 'ready' : 'loading');
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
-
-  React.useEffect(() => {
-    if (initialDetail && reloadNonce === 0) {
-      return;
-    }
-
-    let cancelled = false;
-    async function load() {
-      setLoadState('loading');
-      try {
-        const res = await m06Client.getLecturerResult(sessionSlug);
-        if (cancelled) return;
-        setDetail(res);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setDetail(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionSlug, reloadNonce, initialDetail]);
+  // Assessment results are authorization-sensitive: never serve a warm cache
+  // entry without a fresh server check (staleTime 0, refetch on change).
+  const detailQuery = useQuery({
+    queryKey: keys.lecturerResult(profile.slug, sessionSlug),
+    queryFn: ({ signal }) =>
+      m06Client.getLecturerResult(sessionSlug, { signal }),
+    initialData: initialDetail ?? undefined,
+    staleTime: 0,
+    gcTime: 60_000,
+    retry: false,
+  });
+  // Fail closed: cached data is not rendered until this mount has a fresh
+  // server response (or the server-rendered initialDetail was provided).
+  const validated =
+    detailQuery.isFetchedAfterMount || initialDetail !== null;
+  const detail = validated ? (detailQuery.data ?? null) : null;
+  const loadState: 'loading' | 'ready' | 'not_found' | 'error' =
+    detailQuery.isError
+      ? detailQuery.error instanceof ApiProblemError &&
+        (detailQuery.error.status === 404 || detailQuery.error.status === 400)
+        ? 'not_found'
+        : 'error'
+      : !validated
+        ? 'loading'
+        : detail
+          ? 'ready'
+          : 'loading';
 
   if (loadState === 'loading') {
     return (
@@ -145,7 +134,7 @@ export function ResultDetail({
         <ErrorState
           title={copy.common.errorPrefix}
           description={copy.resultDetail.notFoundDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void detailQuery.refetch()}
         />
       </div>
     );

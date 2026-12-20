@@ -29,10 +29,7 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
-import {
-  ApiProblemError,
-  m02Client,
-} from '@/features/learning-content/api-client';
+import { usePracticeContent } from './use-practice-content';
 import { m03Client } from '@/features/conversation/api-client';
 import {
   ConversationRealtimeClient,
@@ -220,21 +217,12 @@ export function ConversationLiveView({
   const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [publicScenario, setPublicScenario] =
-    React.useState<ScenarioPublic | null>(initialScenario ?? null);
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
-    initialUnit !== undefined && initialScenario !== undefined
-      ? initialUnit && initialScenario
-        ? 'ready'
-        : 'not_found'
-      : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
+    unitSlug,
+    scenarioSlug,
+    initialUnit,
+    initialScenario,
+  });
 
   const [phase, setPhase] = React.useState<ConversationPhase>('ready');
   const [initiator, setInitiator] = React.useState<'student' | 'ai'>('student');
@@ -325,43 +313,6 @@ export function ConversationLiveView({
     }
   }, []);
 
-  React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) {
-      return;
-    }
-
-    let cancelled = false;
-    async function loadContent() {
-      setLoadState('loading');
-      try {
-        const [unitData, scenarioData] = await Promise.all([
-          m02Client.getPublicUnit(unitSlug),
-          m02Client.getPublicScenario(unitSlug, scenarioSlug),
-        ]);
-        if (cancelled) return;
-        setPublicUnit(unitData);
-        setPublicScenario(scenarioData);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setPublicUnit(null);
-          setPublicScenario(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-
-    void loadContent();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, scenarioSlug, reloadNonce, initialUnit, initialScenario]);
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
@@ -832,7 +783,7 @@ export function ConversationLiveView({
             <ErrorState
               title={copy.learning.errorTitle}
               description={copy.learning.errorDescription}
-              onRetry={() => setReloadNonce((n) => n + 1)}
+              onRetry={retry}
             />
             <div className="flex justify-center">
               <Button asChild variant="ghost" size="sm">

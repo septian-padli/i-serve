@@ -40,7 +40,6 @@ import {
 } from '@/features/conversation/mic-check';
 import {
   ApiProblemError,
-  m02Client,
   makeIdempotencyKey,
 } from '@/features/learning-content/api-client';
 import {
@@ -63,6 +62,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { toast } from 'sonner';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { PracticeUnavailableState } from './practice-unavailable-state';
+import { usePracticeContent } from './use-practice-content';
 import { ActivityQuestionPanel } from './activity-question-panel';
 import { activityHref } from './student-helpers';
 import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
@@ -154,21 +154,12 @@ export function ActivityPractice({
   const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
   const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [publicScenario, setPublicScenario] =
-    React.useState<ScenarioPublic | null>(initialScenario ?? null);
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
-    initialUnit !== undefined && initialScenario !== undefined
-      ? initialUnit && initialScenario
-        ? 'ready'
-        : 'not_found'
-      : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
+    unitSlug,
+    scenarioSlug,
+    initialUnit,
+    initialScenario,
+  });
 
   const [phase, setPhase] = React.useState<ActivityPhase>('ready');
   const [sessionData, setSessionData] = React.useState<ActivitySession | null>(
@@ -269,42 +260,6 @@ export function ActivityPractice({
     }, 100);
     return () => clearInterval(id);
   }, [isRecording]);
-
-  React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) return;
-
-    let cancelled = false;
-    async function loadContent() {
-      setLoadState('loading');
-      try {
-        const [unitData, scenarioData] = await Promise.all([
-          m02Client.getPublicUnit(unitSlug),
-          m02Client.getPublicScenario(unitSlug, scenarioSlug),
-        ]);
-        if (cancelled) return;
-        setPublicUnit(unitData);
-        setPublicScenario(scenarioData);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setPublicUnit(null);
-          setPublicScenario(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-
-    void loadContent();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, scenarioSlug, reloadNonce, initialUnit, initialScenario]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -542,7 +497,7 @@ export function ActivityPractice({
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={retry}
         />
       </PracticeFrame>
     );

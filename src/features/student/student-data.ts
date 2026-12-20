@@ -290,8 +290,9 @@ export function mapStudentDashboardDto(
 
 export async function loadStudentDashboardData(options?: {
   locale: 'en' | 'id';
+  signal?: AbortSignal;
 }): Promise<StudentDashboardData> {
-  const dto = await m06Client.getStudentDashboard();
+  const dto = await m06Client.getStudentDashboard({}, { signal: options?.signal });
   return mapStudentDashboardDto(dto, options?.locale ?? 'en');
 }
 
@@ -412,9 +413,13 @@ export function mapStudentLearningProjection(
  */
 export async function loadStudentLearningProjection(
   unitSlugs: readonly string[],
+  init?: { signal?: AbortSignal },
 ): Promise<StudentLearningProjection> {
   const unique = [...new Set(unitSlugs)];
   if (unique.length === 0) return emptyLearningProjection();
-  const dto = await m06Client.getStudentDashboard({ unitSlugs: unique });
+  const dto = await m06Client.getStudentDashboard(
+    { unitSlugs: unique },
+    { signal: init?.signal },
+  );
   return mapStudentLearningProjection(dto);
 }

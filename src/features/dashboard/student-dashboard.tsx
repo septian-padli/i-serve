@@ -7,10 +7,13 @@ import { cn } from '@/lib/ui/cn';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useBanners } from '@/features/banners/use-banners';
+import { useQuery } from '@tanstack/react-query';
 import {
   buildStudentDashboardData,
   loadStudentDashboardData,
 } from '@/features/student/student-data';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   EmptyState,
@@ -849,58 +852,48 @@ export function StudentDashboard({
 }: StudentDashboardProps) {
   const copy = getStudentDashboardCopy(locale);
   const banners = useBanners(locale);
-  const [liveData, setLiveData] = React.useState<StudentDashboardData | null>(
-    null,
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
   const availableSet = React.useMemo(
     () => new Set(availableRoutes),
     [availableRoutes],
   );
-
-  React.useEffect(() => {
-    if (data !== undefined) return;
-    let cancelled = false;
-    async function load() {
-      setLiveData(null);
-      try {
-        const loaded = await loadStudentDashboardData({ locale });
-        if (cancelled) return;
-        setLiveData(loaded);
-      } catch {
-        if (cancelled) return;
-        setLiveData(
-          buildStudentDashboardData({
-            locale,
-            units: null,
-            sessions: null,
-            activityStatistics: [],
-            states: {
-              learning: 'error',
-              history: 'error',
-              statistics: 'error',
-            },
-          }),
-        );
-      }
+  const profileSlug =
+    profile && 'slug' in profile ? profile.slug : undefined;
+  const liveDashboard = useQuery({
+    queryKey: profileSlug
+      ? keys.studentDashboard(profileSlug)
+      : keys.studentDashboard('anonymous'),
+    queryFn: ({ signal }) => loadStudentDashboardData({ locale, signal }),
+    enabled: data === undefined && profileSlug !== undefined,
+    staleTime: CACHE_TTL_MS.personalProjection,
+    retry: false,
+  });
+  const queryFailed = liveDashboard.isError;
+  const liveData = React.useMemo<StudentDashboardData | null>(() => {
+    if (queryFailed) {
+      return buildStudentDashboardData({
+        locale,
+        units: null,
+        sessions: null,
+        activityStatistics: [],
+        states: {
+          learning: 'error',
+          history: 'error',
+          statistics: 'error',
+        },
+      });
     }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [data, locale, reloadNonce]);
-
+    return liveDashboard.data ?? null;
+  }, [queryFailed, liveDashboard.data, locale]);
   const resolvedData = data !== undefined ? data : liveData;
   const retry = React.useCallback(() => {
     if (onRetry) {
       onRetry();
       return;
     }
-    setReloadNonce((value) => value + 1);
-  }, [onRetry]);
+    void liveDashboard.refetch();
+  }, [onRetry, liveDashboard]);
 
   const effectiveState: DashboardState = !resolvedIdentity
     ? 'error'

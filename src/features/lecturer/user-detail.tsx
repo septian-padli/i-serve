@@ -20,6 +20,9 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
@@ -52,22 +55,11 @@ import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const etagRef = React.useRef<string | null>(null);
-  const [viewState, setViewState] = React.useState<
-    'ready' | 'not_found' | 'error'
-  >('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [user, setUser] = React.useState<Profile | null>(null);
-  const [stats, setStats] = React.useState<StatisticsView | null>(null);
-  const [sessions, setSessions] = React.useState<LecturerResultSummary[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
-  const [historyState, setHistoryState] = React.useState<
-    'loading' | 'ready' | 'error'
-  >('loading');
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const urlState = useDataTableUrlState({
     namespace: 'user-detail',
     allowedSorts: ['createdAt'],
@@ -75,10 +67,42 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
   });
   const page = urlState.page;
   const pageSize = urlState.pageSize;
-
-  const detailKey = `${userSlug}:${reloadNonce}`;
+  type UserDetailPayload = {
+    profile: Profile;
+    etag: string | null;
+    stats: StatisticsView | null;
+  };
+  const userQuery = useQuery({
+    queryKey: keys.lecturerUser(profile.slug, userSlug),
+    queryFn: async ({ signal }): Promise<UserDetailPayload> => {
+      const res = await identityClient.getUser(userSlug, { signal });
+      const statsRes =
+        res.data.role === 'student'
+          ? await identityClient
+              .getUserStatistics(userSlug, { signal })
+              .catch(() => null)
+          : null;
+      return { profile: res.data, etag: res.etag, stats: statsRes };
+    },
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const user = userQuery.data?.profile ?? null;
+  const stats = userQuery.data?.stats ?? null;
   const effectiveViewState: 'loading' | 'ready' | 'not_found' | 'error' =
-    loadedKey !== detailKey ? 'loading' : viewState;
+    userQuery.isError
+      ? userQuery.error instanceof ApiProblemError &&
+        (userQuery.error.status === 404 || userQuery.error.status === 400)
+        ? 'not_found'
+        : 'error'
+      : userQuery.isPending
+        ? 'loading'
+        : 'ready';
+  React.useEffect(() => {
+    if (userQuery.data) {
+      etagRef.current = userQuery.data.etag;
+    }
+  }, [userQuery.data]);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
@@ -90,88 +114,45 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     return () => window.clearTimeout(timer);
   }, [copiedSlug]);
 
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await identityClient.getUser(userSlug);
-        if (cancelled) return;
-        etagRef.current = res.etag;
-        setUser(res.data);
-
-        if (res.data.role === 'student') {
-          const statsRes = await identityClient
-            .getUserStatistics(userSlug)
-            .catch(() => null);
-          if (cancelled) return;
-          setStats(statsRes);
-        } else {
-          setStats(null);
-          setSessions([]);
-          setTotalItems(0);
-          setHistoryState('ready');
-        }
-        setViewState('ready');
-        setLoadedKey(detailKey);
-      } catch (error) {
-        if (cancelled) return;
-        if (
-          error instanceof ApiProblemError &&
-          (error.status === 404 || error.status === 400)
-        ) {
-          setViewState('not_found');
-        } else {
-          setViewState('error');
-        }
-        setLoadedKey(detailKey);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [userSlug, reloadNonce, detailKey]);
-
-  React.useEffect(() => {
-    if (!user || user.role !== 'student') return;
-    let cancelled = false;
-    async function loadHistory() {
-      setHistoryState('loading');
-      try {
-        const results = await m06Client.listResults({
-          studentSlug: userSlug,
-          page,
-          pageSize,
-          sort: (urlState.sorting.sort ?? 'createdAt') as
-            'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
-          direction: urlState.sorting.direction ?? 'desc',
-          search: urlState.search || undefined,
-        });
-        if (cancelled) return;
-        setSessions(results.items);
-        setTotalItems(Number(results.pagination.total) || 0);
-        setHistoryState('ready');
-      } catch {
-        if (cancelled) return;
-        setHistoryState('error');
-      }
-    }
-    void loadHistory();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    user,
-    userSlug,
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    urlState.search,
-    reloadNonce,
-  ]);
+  const historyParams = React.useMemo(
+    () => ({
+      studentSlug: userSlug,
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+      direction: urlState.sorting.direction ?? 'desc',
+      search: urlState.search || undefined,
+    }),
+    [
+      userSlug,
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      urlState.search,
+    ],
+  );
+  const isStudent = user?.role === 'student';
+  const historyQuery = useQuery({
+    queryKey: keys.lecturerResults(profile.slug, historyParams),
+    queryFn: ({ signal }) =>
+      m06Client.listResults(historyParams, { signal }),
+    enabled: isStudent,
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const sessions = isStudent ? (historyQuery.data?.items ?? []) : [];
+  const totalItems = isStudent
+    ? Number(historyQuery.data?.pagination.total ?? 0) || 0
+    : 0;
+  const historyState: 'loading' | 'ready' | 'error' = !isStudent
+    ? 'ready'
+    : historyQuery.isError
+      ? 'error'
+      : historyQuery.isPending
+        ? 'loading'
+        : 'ready';
 
   const historyTotalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -212,13 +193,12 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         <ErrorState
           title={copy.userDetail.errorTitle}
           description={copy.userDetail.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void userQuery.refetch()}
         />
       </div>
     );
   }
 
-  const isStudent = user.role === 'student';
   const nextStatus = user.status === 'active' ? 'inactive' : 'active';
   const aggregate = stats?.status === 'ready' ? stats.aggregate : null;
   const totalSessions = Number(aggregate?.sourceSessionCount ?? 0);
@@ -450,7 +430,13 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         etag,
       );
       etagRef.current = updated.etag;
-      setUser(updated.data);
+      queryClient.setQueryData<UserDetailPayload>(
+        keys.lecturerUser(profile.slug, userSlug),
+        { profile: updated.data, etag: updated.etag, stats },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: keys.byResource(profile.slug, 'lecturer', 'users'),
+      });
       setConfirmOpen(false);
       toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
@@ -461,7 +447,10 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           .catch(() => null);
         if (refreshed) {
           etagRef.current = refreshed.etag;
-          setUser(refreshed.data);
+          queryClient.setQueryData<UserDetailPayload>(
+            keys.lecturerUser(profile.slug, userSlug),
+            { profile: refreshed.data, etag: refreshed.etag, stats },
+          );
         }
       }
       toast.error(
@@ -685,7 +674,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
                 <ErrorState
                   title={copy.userDetail.errorTitle}
                   description={copy.userDetail.errorDescription}
-                  onRetry={() => setReloadNonce((n) => n + 1)}
+                  onRetry={() => void historyQuery.refetch()}
                 />
               }
               emptyState={

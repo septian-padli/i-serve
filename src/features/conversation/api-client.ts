@@ -41,15 +41,22 @@ export const m03Client = {
     });
   },
 
-  getSession(sessionSlug: string): Promise<EtagResult<ConversationSession>> {
+  getSession(
+    sessionSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<EtagResult<ConversationSession>> {
     return requestJson<ConversationSession>(
       `/api/v1/sessions/${encodeURIComponent(sessionSlug)}`,
+      { signal: init?.signal },
     );
   },
-
-  getSessionStatus(sessionSlug: string): Promise<EtagResult<SessionStatus>> {
+  getSessionStatus(
+    sessionSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<EtagResult<SessionStatus>> {
     return requestJson<SessionStatus>(
       `/api/v1/sessions/${encodeURIComponent(sessionSlug)}/status`,
+      { signal: init?.signal },
     );
   },
 
@@ -101,16 +108,23 @@ export const m03Client = {
     );
   },
 
-  async listHistory(params?: HistoryQueryParams): Promise<HistoryPage> {
+  async listHistory(
+    params?: HistoryQueryParams,
+    init?: { signal?: AbortSignal },
+  ): Promise<HistoryPage> {
     const { data } = await requestJson<HistoryPage>(
       `/api/v1/sessions${buildQuery((params ?? {}) as Record<string, string | number | undefined>)}`,
+      { signal: init?.signal },
     );
     return data;
   },
-
-  async getResult(sessionSlug: string): Promise<ResultDetail> {
+  async getResult(
+    sessionSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<ResultDetail> {
     const { data } = await requestJson<ResultDetail>(
       `/api/v1/sessions/${encodeURIComponent(sessionSlug)}/result`,
+      { signal: init?.signal },
     );
     return data;
   },

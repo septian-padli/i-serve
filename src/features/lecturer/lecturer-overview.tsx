@@ -5,11 +5,11 @@ import dynamic from 'next/dynamic';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
-import type {
-  DashboardState,
-  LecturerDashboardData,
-} from '@/features/dashboard/types';
+import type { DashboardState } from '@/features/dashboard/types';
 import { loadLecturerDashboardData } from './lecturer-dashboard-data';
+import { useQuery } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 
 const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
@@ -71,52 +71,37 @@ function PersistedLecturerOverview({
   previewControls?: React.ReactNode;
 }) {
   const { profile, locale } = useProtectedSession();
-  const [data, setData] = React.useState<LecturerDashboardData | null>(null);
-  const [viewState, setViewState] = React.useState<DashboardState>('loading');
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const [fromDate, setFromDate] = React.useState('');
   const [toDate, setToDate] = React.useState('');
-  const requestSequence = React.useRef(0);
-  React.useEffect(() => {
-    const sequence = ++requestSequence.current;
-    let cancelled = false;
-    async function load() {
-      setViewState('loading');
-      setErrorMessage(null);
-      const from = utcStartOfDate(fromDate);
-      const to = utcExclusiveEndOfDate(toDate);
-      if (from && to && from >= to) {
-        setData(null);
-        setViewState('error');
-        setErrorMessage(
-          locale === 'id'
-            ? 'Tanggal awal harus sebelum tanggal akhir.'
-            : 'The start date must be before the end date.',
-        );
-        return;
-      }
-      try {
-        const loaded = await loadLecturerDashboardData({ from, to });
-        if (cancelled || sequence !== requestSequence.current) return;
-        setData(loaded);
-        setViewState(loaded.summary.totalSessions === 0 ? 'empty' : 'ready');
-      } catch {
-        if (cancelled || sequence !== requestSequence.current) return;
-        setData(null);
-        setViewState('error');
-        setErrorMessage(
-          locale === 'id'
-            ? 'Gagal memuat dasbor dosen dari data tersimpan.'
-            : 'Unable to load the lecturer dashboard from persisted data.',
-        );
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [fromDate, toDate, locale, reloadNonce]);
+  const from = utcStartOfDate(fromDate);
+  const to = utcExclusiveEndOfDate(toDate);
+  const rangeInvalid = Boolean(from && to && from >= to);
+  const dashboardQuery = useQuery({
+    queryKey: keys.lecturerDashboard(profile.slug, fromDate, toDate),
+    queryFn: () => loadLecturerDashboardData({ from, to }),
+    enabled: !rangeInvalid && profile.role === 'lecturer',
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
+  const data = rangeInvalid ? null : (dashboardQuery.data ?? null);
+  const errorMessage = rangeInvalid
+    ? locale === 'id'
+      ? 'Tanggal awal harus sebelum tanggal akhir.'
+      : 'The start date must be before the end date.'
+    : dashboardQuery.isError
+      ? locale === 'id'
+        ? 'Gagal memuat dasbor dosen dari data tersimpan.'
+        : 'Unable to load the lecturer dashboard from persisted data.'
+      : null;
+  const viewState: DashboardState = rangeInvalid
+    ? 'error'
+    : dashboardQuery.isError
+      ? 'error'
+      : dashboardQuery.isPending
+        ? 'loading'
+        : dashboardQuery.data && dashboardQuery.data.summary.totalSessions === 0
+          ? 'empty'
+          : 'ready';
   const resultsParams = new URLSearchParams();
   if (fromDate) resultsParams.set('fromDate', fromDate);
   if (toDate) resultsParams.set('toDate', toDate);
@@ -131,7 +116,7 @@ function PersistedLecturerOverview({
       state={viewState}
       isLoading={viewState === 'loading'}
       error={errorMessage}
-      onRetry={() => setReloadNonce((value) => value + 1)}
+      onRetry={() => void dashboardQuery.refetch()}
       availableRoutes={AVAILABLE_LECTURER_ROUTES}
       periodFilter={{
         fromDate,

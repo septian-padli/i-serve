@@ -9,6 +9,9 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import { bannersClient } from '@/features/banners/api-client';
 import {
   toBannerDraft,
@@ -57,6 +60,13 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function BannerManagement() {
   const { locale } = useProtectedSession();
+  const queryClient = useQueryClient();
+  const bannersQuery = useQuery({
+    queryKey: keys.lecturerBanners(),
+    queryFn: ({ signal }) => bannersClient.listAdmin({ signal }),
+    meta: { ttl: 'lecturerManagement' as const },
+    staleTime: CACHE_TTL_MS.lecturerManagement,
+  });
   const copy = getBannerManagementCopy(locale);
   const lecturerCopy = getLecturerCopy(locale);
   const uiCopy = getUiCopy(locale);
@@ -78,7 +88,7 @@ export function BannerManagement() {
   const [previewLocaleOverride, setPreviewLocaleOverride] =
     React.useState<UiLocale | null>(null);
   const previewLocale = previewLocaleOverride ?? locale;
-
+  const skipHydrationRef = React.useRef(false);
   const refreshFromServer = React.useCallback(
     async (options: {
       showLoading: boolean;
@@ -109,6 +119,9 @@ export function BannerManagement() {
         if (options.resetExpansion) {
           setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
         }
+        skipHydrationRef.current = true;
+        queryClient.setQueryData(keys.lecturerBanners(), { items });
+        void queryClient.invalidateQueries({ queryKey: keys.studentBanners() });
         setLoadState('ready');
       } catch (error) {
         if (options.showLoading) {
@@ -118,20 +131,8 @@ export function BannerManagement() {
         }
       }
     },
-    [],
+    [queryClient],
   );
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refreshFromServer({
-        showLoading: true,
-        resetExpansion: true,
-        errorFallback: '',
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [refreshFromServer]);
-
   const dirtyIds = React.useMemo(
     () =>
       drafts
@@ -150,6 +151,57 @@ export function BannerManagement() {
   }, [drafts, savedOrder]);
 
   const hasUnsavedChanges = dirtyIds.length > 0 || orderChanged;
+  const hydratedUpdatedAtRef = React.useRef(0);
+  const effectiveLoadState: 'loading' | 'ready' | 'error' =
+    bannersQuery.isError ? 'error' : loadState;
+  React.useEffect(() => {
+    if (bannersQuery.isError) {
+      return;
+    }
+    const items = bannersQuery.data?.items;
+    if (!items) {
+      return;
+    }
+    if (
+      hasUnsavedChanges ||
+      skipHydrationRef.current ||
+      hydratedUpdatedAtRef.current === bannersQuery.dataUpdatedAt
+    ) {
+      skipHydrationRef.current = false;
+      return;
+    }
+    hydratedUpdatedAtRef.current = bannersQuery.dataUpdatedAt;
+    let cancelled = false;
+    async function hydrate() {
+      const nextDrafts = toBannerDrafts(items!);
+      const etagEntries = await Promise.all(
+        items!.map(
+          async (banner) =>
+            [banner.id, await computeBannerAdminEtag(banner)] as const,
+        ),
+      );
+      if (cancelled) return;
+      setDrafts(nextDrafts);
+      setEtags(Object.fromEntries(etagEntries));
+      setBaselines(
+        Object.fromEntries(
+          nextDrafts.map((draft) => [draft.id, draftSignature(draft)]),
+        ),
+      );
+      setSavedOrder(nextDrafts.map((draft) => draft.id));
+      setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
+      setLoadState('ready');
+    }
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    bannersQuery.data,
+    bannersQuery.dataUpdatedAt,
+    bannersQuery.isError,
+    hasUnsavedChanges,
+  ]);
 
   React.useEffect(() => {
     if (!hasUnsavedChanges) {
@@ -502,7 +554,7 @@ export function BannerManagement() {
     { label: copy.navLabel },
   ];
 
-  if (loadState === 'loading') {
+  if (effectiveLoadState === 'loading') {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -516,7 +568,7 @@ export function BannerManagement() {
     );
   }
 
-  if (loadState === 'error') {
+  if (effectiveLoadState === 'error') {
     return (
       <div className="space-y-6">
         <PageHeader

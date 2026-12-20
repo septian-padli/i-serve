@@ -19,6 +19,7 @@ import {
 } from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { Toaster } from '@/components/ui/sonner';
+import { ProtectedQueryProvider } from '@/lib/query/protected-query-provider';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -193,6 +194,14 @@ function ProtectedDashboardSession({
         body: '{}',
       });
       if (!response.ok) throw new Error('Sign-out failed');
+      try {
+        window.localStorage.setItem(
+          'iserve:session-sync',
+          JSON.stringify({ type: 'logout', at: Date.now() }),
+        );
+      } catch {
+        // Storage may be unavailable; server validation still applies.
+      }
       window.location.assign(localeHref('/login', locale));
     } catch {
       toast.error(
@@ -263,6 +272,7 @@ function ProtectedDashboardSession({
   return (
     <ProtectedDashboardViewContext.Provider value={Dashboard}>
       <ProtectedSessionContext.Provider value={session}>
+        <ProtectedQueryProvider>
         <div data-appearance={appearance} className="contents">
           {focused ? (
             <>
@@ -284,6 +294,7 @@ function ProtectedDashboardSession({
           )}
           <Toaster />
         </div>
+        </ProtectedQueryProvider>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>
   );

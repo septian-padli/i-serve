@@ -51,6 +51,9 @@ import { cn } from '@/lib/ui/cn';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { CACHE_TTL_MS } from '@/lib/query/query-client';
+import { keys } from '@/lib/query/keys';
 import {
   ProgressMeter,
   deriveUnitProgressStatus,
@@ -98,80 +101,77 @@ export function LearningCatalog({
 }: {
   initialUnits?: UnitPublic[];
 }) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const searchInputId = React.useId();
-
-  const [search, setSearch] = React.useState('');
   const [selectedActivities, setSelectedActivities] = React.useState<
     ActivityType[]
   >([]);
   const [page, setPage] = React.useState(1);
-
-  const [units, setUnits] = React.useState<UnitPublic[]>(initialUnits ?? []);
-  const [totalItems, setTotalItems] = React.useState<number>(
-    initialUnits?.length ?? 0,
-  );
-  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>(
-    initialUnits ? 'ready' : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-  const [projection, setProjection] = React.useState<{
-    state: 'loading' | 'ready' | 'error';
-    data: StudentLearningProjection | null;
-  }>({ state: 'loading', data: null });
-
+  // Search keeps local immediate input state; queries observe the debounced
+  // value so fast typing cancels obsolete fetches instead of racing them.
+  const [searchInput, setSearchInput] = React.useState('');
+  const [search, setSearch] = React.useState('');
   React.useEffect(() => {
-    const slugs = units.map((unit) => unit.slug);
-    if (slugs.length === 0) return;
-    let cancelled = false;
-    async function loadProjection() {
-      try {
-        const data = await loadStudentLearningProjection(slugs);
-        if (cancelled) return;
-        setProjection({ state: 'ready', data });
-      } catch {
-        if (cancelled) return;
-        setProjection({ state: 'error', data: null });
-      }
-    }
-    void loadProjection();
-    return () => {
-      cancelled = true;
-    };
-  }, [units]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const list = await m02Client.listPublicUnits({
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+  const catalogQuery = useQuery({
+    queryKey: keys.studentCatalog(profile.slug, page, search.trim()),
+    queryFn: async ({ signal }) => {
+      const list = await m02Client.listPublicUnits(
+        {
           page,
           pageSize: PAGE_SIZE,
           sort: 'title',
           direction: 'asc',
           search: search.trim() || undefined,
-        });
-        const details = await Promise.all(
-          list.items.map((item) => m02Client.getPublicUnit(item.slug)),
-        );
-        if (cancelled) return;
-        setUnits(details);
-        setTotalItems(Number(list.pagination.total));
-        setStatus('ready');
-      } catch {
-        if (cancelled) return;
-        setStatus('error');
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [page, search, reloadNonce]);
-
+        },
+        { signal },
+      );
+      const details = await Promise.all(
+        list.items.map((item) => m02Client.getPublicUnit(item.slug, { signal })),
+      );
+      return { units: details, total: Number(list.pagination.total) };
+    },
+    enabled: profile.role === 'student',
+    staleTime: CACHE_TTL_MS.publishedContent,
+  });
+  const units = React.useMemo<UnitPublic[]>(
+    () => catalogQuery.data?.units ?? initialUnits ?? [],
+    [catalogQuery.data, initialUnits],
+  );
+  const totalItems = catalogQuery.data?.total ?? initialUnits?.length ?? 0;
+  const catalogSlugSet = React.useMemo(
+    () => units.map((unit) => unit.slug),
+    [units],
+  );
+  const projectionQuery = useQuery({
+    queryKey: keys.studentDashboardProjection(profile.slug, catalogSlugSet),
+    queryFn: ({ signal }) =>
+      loadStudentLearningProjection(catalogSlugSet, { signal }),
+    enabled: profile.role === 'student' && catalogSlugSet.length > 0,
+    staleTime: CACHE_TTL_MS.personalProjection,
+    retry: false,
+  });
+  const projection: {
+    state: 'loading' | 'ready' | 'error';
+    data: StudentLearningProjection | null;
+  } = projectionQuery.isError
+    ? { state: 'error', data: null }
+    : projectionQuery.data
+      ? { state: 'ready', data: projectionQuery.data }
+      : { state: 'loading', data: null };
+  const status: 'loading' | 'ready' | 'error' = catalogQuery.isPending
+    ? initialUnits && initialUnits.length > 0
+      ? 'ready'
+      : 'loading'
+    : catalogQuery.isError
+      ? 'error'
+      : 'ready';
   const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
   const unitProgressMap = projection.data?.progressByUnit ?? {};
 
@@ -195,7 +195,10 @@ export function LearningCatalog({
     : filteredUnits.length;
 
   const handleSearchChange = (next: string) => {
-    setSearch(next);
+    setSearchInput(next);
+    if (next === '') {
+      setSearch('');
+    }
     setPage(1);
   };
 
@@ -217,6 +220,7 @@ export function LearningCatalog({
 
   const handleResetFilters = () => {
     setSearch('');
+    setSearchInput('');
     setSelectedActivities([]);
     setPage(1);
   };
@@ -385,7 +389,7 @@ export function LearningCatalog({
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void catalogQuery.refetch()}
         />
       ) : totalItems === 0 && !search.trim() && isAllActivities ? (
         <EmptyState
