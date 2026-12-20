@@ -239,12 +239,15 @@ export function UnitDetailView({
     ttl: 'personalProjection',
     enabled: profile.role === 'student',
   });
-  // Initial props are a render placeholder only: a denied/invalid fresh gate
-  // always wins over them and they are never treated as validation.
+  // SSR fixture props may fill server markup, but client revisits must pass
+  // fresh authorization before any restricted unit payload is displayed.
+  const allowInitial = typeof window === 'undefined';
+  const initialUnitDisplay = allowInitial ? initialUnit : undefined;
+  const initialProjectionDisplay = allowInitial ? initialProjection : undefined;
   const publicUnit: UnitPublic | null =
     unitQuery.status === 'error'
       ? null
-      : (unitQuery.data ?? initialUnit ?? null);
+      : (unitQuery.data ?? initialUnitDisplay ?? null);
   const status: UnitDetailUnitStatus =
     unitQuery.status === 'error'
       ? unitQuery.error instanceof ApiProblemError &&
@@ -257,13 +260,13 @@ export function UnitDetailView({
           : 'not_found'
         : publicUnit
           ? 'ready'
-          : initialUnit === null
+          : initialUnit === null && allowInitial
             ? 'not_found'
             : 'loading';
   const projectionData =
     projectionQuery.status === 'error'
       ? null
-      : (projectionQuery.data ?? initialProjection ?? null);
+      : (projectionQuery.data ?? initialProjectionDisplay ?? null);
   const projectionState: 'loading' | 'ready' | 'error' =
     projectionQuery.status === 'error'
       ? 'error'

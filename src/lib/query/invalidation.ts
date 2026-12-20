@@ -169,6 +169,14 @@ export function keyPrefixesForTarget(
       add(keys.byResource(p, 'lecturer', 'lookup-units'));
       add(keys.byResource(p, 'lecturer', 'unit-statistics'));
       add(keys.byResource(p, 'lecturer', 'unit-statistics-batch'));
+      // Available-content aliases in the current scope.
+      if (target.unitSlug) {
+        add(keys.byResource(p, 'student', 'unit', target.unitSlug));
+      } else {
+        add(keys.byResource(p, 'student', 'unit'));
+      }
+      add(keys.byResource(p, 'student', 'unit-lookup'));
+      add(keys.byResource(p, 'student', 'catalog'));
       break;
     }
     case 'lecturer-scenario': {
@@ -182,10 +190,21 @@ export function keyPrefixesForTarget(
             target.scenarioSlug,
           ),
         );
+        add(
+          keys.byResource(
+            p,
+            'student',
+            'scenario',
+            target.unitSlug,
+            target.scenarioSlug,
+          ),
+        );
       } else if (target.unitSlug) {
         add(keys.byResource(p, 'lecturer', 'scenario', target.unitSlug));
+        add(keys.byResource(p, 'student', 'scenario', target.unitSlug));
       } else {
         add(keys.byResource(p, 'lecturer', 'scenario'));
+        add(keys.byResource(p, 'student', 'scenario'));
       }
       add(keys.byResource(p, 'lecturer', 'unit-scenarios'));
       add(keys.byResource(p, 'lecturer', 'lookup-scenarios'));
@@ -193,6 +212,10 @@ export function keyPrefixesForTarget(
       add(keys.byResource(p, 'lecturer', 'unit'));
       add(keys.byResource(p, 'lecturer', 'unit-statistics'));
       add(keys.byResource(p, 'lecturer', 'unit-statistics-batch'));
+      add(keys.byResource(p, 'student', 'catalog'));
+      if (target.unitSlug) {
+        add(keys.byResource(p, 'student', 'unit', target.unitSlug));
+      }
       break;
     }
     case 'lecturer-results': {

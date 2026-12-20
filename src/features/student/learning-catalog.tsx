@@ -53,7 +53,6 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { fetchAccessSnapshot } from '@/lib/query/access-client';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import {
@@ -146,7 +145,9 @@ export function LearningCatalog({
         { signal },
       );
       const details = await Promise.all(
-        list.items.map((item) => m02Client.getPublicUnit(item.slug, { signal })),
+        list.items.map((item) =>
+          m02Client.getPublicUnit(item.slug, { signal }),
+        ),
       );
       return { units: details, total: Number(list.pagination.total) };
     },
@@ -155,40 +156,30 @@ export function LearningCatalog({
     }),
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
+    onValidated: (data, snapshot) => {
+      for (const unit of data.units) {
+        seedPublicUnitEnvelope(queryClient, profile.slug, unit, snapshot);
+      }
+    },
   });
-  const catalogData = catalogQuery.status === 'ready' ? catalogQuery.data : null;
-  // Seed the canonical per-unit entries from one fresh snapshot so opening a
-  // unit from the catalog reuses the already fetched detail.
-  React.useEffect(() => {
-    if (!catalogData || catalogData.units.length === 0) return;
-    const units = catalogData.units;
-    const controller = new AbortController();
-    void fetchAccessSnapshot(
-      { unitSlugs: units.map((unit) => unit.slug) },
-      { signal: controller.signal },
-    )
-      .then((snapshot) => {
-        if (controller.signal.aborted) return;
-        for (const unit of units) {
-          seedPublicUnitEnvelope(queryClient, profile.slug, unit, snapshot);
-        }
-      })
-      .catch(() => {
-        // Seeding is an optimization; the receiving view still validates.
-      });
-    return () => controller.abort();
-  }, [catalogData, profile.slug, queryClient]);
+  // Server-rendered fixtures may fill SSR markup, but client revisits never
+  // trust initial props: cached data is shown only after fresh validation.
+  const allowInitial = typeof window === 'undefined';
+  const initialDisplayUnits =
+    allowInitial && initialUnits && initialUnits.length > 0
+      ? initialUnits
+      : undefined;
   const units = React.useMemo<UnitPublic[]>(
     () =>
       catalogQuery.status === 'error'
         ? []
-        : (catalogQuery.data?.units ?? initialUnits ?? []),
-    [catalogQuery.status, catalogQuery.data, initialUnits],
+        : (catalogQuery.data?.units ?? initialDisplayUnits ?? []),
+    [catalogQuery.status, catalogQuery.data, initialDisplayUnits],
   );
   const totalItems =
     catalogQuery.status === 'error'
       ? 0
-      : (catalogQuery.data?.total ?? initialUnits?.length ?? 0);
+      : (catalogQuery.data?.total ?? initialDisplayUnits?.length ?? 0);
   const catalogSlugSet = React.useMemo(
     () => units.map((unit) => unit.slug),
     [units],
@@ -214,7 +205,7 @@ export function LearningCatalog({
         : { state: 'loading', data: null };
   const status: 'loading' | 'ready' | 'error' =
     catalogQuery.status === 'loading'
-      ? initialUnits && initialUnits.length > 0
+      ? initialDisplayUnits
         ? 'ready'
         : 'loading'
       : catalogQuery.status === 'error'

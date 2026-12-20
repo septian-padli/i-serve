@@ -32,6 +32,7 @@ export function usePracticeContent(input: {
   const { profile } = useProtectedSession();
   const hasInitial =
     input.initialUnit !== undefined && input.initialScenario !== undefined;
+  const allowInitial = typeof window === 'undefined';
   const unitQuery = useAuthorizedQuery<UnitPublic>({
     profileSlug: profile.slug,
     role: 'student',
@@ -75,21 +76,25 @@ export function usePracticeContent(input: {
   const notFound =
     error instanceof ApiProblemError &&
     (error.status === 404 || error.status === 400 || error.status === 403);
-  // Initial props only fill the render until the authorized queries resolve;
-  // an error/denial hides them instead of trusting them.
+  // SSR fixture props may fill server markup, but client revisits require a
+  // fresh validated query response before restricted content is displayed.
+  const initialUnitDisplay = allowInitial ? input.initialUnit : undefined;
+  const initialScenarioDisplay = allowInitial
+    ? input.initialScenario
+    : undefined;
   const publicUnit = error
     ? null
-    : (unitQuery.data ?? input.initialUnit ?? null);
+    : (unitQuery.data ?? initialUnitDisplay ?? null);
   const publicScenario = error
     ? null
-    : (scenarioQuery.data ?? input.initialScenario ?? null);
+    : (scenarioQuery.data ?? initialScenarioDisplay ?? null);
   const loadState: 'loading' | 'ready' | 'not_found' | 'error' = error
     ? notFound
       ? 'not_found'
       : 'error'
     : unitQuery.status === 'ready' && scenarioQuery.status === 'ready'
       ? 'ready'
-      : hasInitial
+      : allowInitial && hasInitial
         ? input.initialUnit && input.initialScenario
           ? 'ready'
           : 'not_found'

@@ -16,6 +16,10 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { ApiProblemError, m06Client } from '@/features/results/api-client';
+import {
+  SESSION_INVALIDATED_EVENT,
+  isSessionInvalidatingFailure,
+} from '@/lib/query/cache-security';
 import { cn } from '@/lib/ui/cn';
 import {
   ActivityBadge,
@@ -99,6 +103,7 @@ export function useFreshLecturerResultDetail({
   sessionSlug: string;
   initialDetail?: LecturerResultDetailDto | null;
 }): FreshResultDetailState {
+  const allowInitial = typeof window === 'undefined';
   const [loaded, setLoaded] = React.useState<{
     readonly sessionSlug: string;
     readonly detail: LecturerResultDetailDto | null;
@@ -106,8 +111,8 @@ export function useFreshLecturerResultDetail({
     readonly refreshError: Error | null;
   }>(() => ({
     sessionSlug,
-    detail: initialDetail,
-    loadState: initialDetail ? 'ready' : 'loading',
+    detail: allowInitial ? initialDetail : null,
+    loadState: allowInitial && initialDetail ? 'ready' : 'loading',
     refreshError: null,
   }));
   const [attempt, setAttempt] = React.useState(0);
@@ -128,6 +133,21 @@ export function useFreshLecturerResultDetail({
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        if (isSessionInvalidatingFailure(error)) {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+          setLoaded({
+            sessionSlug,
+            detail: null,
+            loadState: 'error',
+            refreshError:
+              error instanceof Error
+                ? error
+                : new Error('Unable to load result detail'),
+          });
+          return;
+        }
         if (
           error instanceof ApiProblemError &&
           (error.status === 404 || error.status === 400)
@@ -140,18 +160,17 @@ export function useFreshLecturerResultDetail({
           });
           return;
         }
-        setLoaded((prev) =>
-          prev.sessionSlug === sessionSlug
-            ? {
-                ...prev,
-                refreshError:
-                  error instanceof Error
-                    ? error
-                    : new Error('Unable to load result detail'),
-                loadState: prev.loadState === 'ready' ? 'ready' : 'error',
-              }
-            : prev,
-        );
+        // Restricted sensitive detail is fail-closed on validation failure,
+        // offline or network error: never keep an older payload visible.
+        setLoaded({
+          sessionSlug,
+          detail: null,
+          loadState: 'error',
+          refreshError:
+            error instanceof Error
+              ? error
+              : new Error('Unable to load result detail'),
+        });
       });
     return () => {
       cancelled = true;
@@ -175,8 +194,8 @@ export function useFreshLecturerResultDetail({
   // initialDetail (if any) is trusted.
   if (loaded.sessionSlug !== sessionSlug) {
     return {
-      detail: initialDetail,
-      loadState: initialDetail ? 'ready' : 'loading',
+      detail: allowInitial ? initialDetail : null,
+      loadState: allowInitial && initialDetail ? 'ready' : 'loading',
       refreshError: null,
       retry,
     };

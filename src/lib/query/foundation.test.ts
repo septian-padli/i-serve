@@ -123,20 +123,21 @@ describe('targeted invalidation mapping', () => {
   test('eviction removes aliases but leaves unrelated scope untouched', () => {
     const client = new QueryClient();
     const otherScope = { profileSlug: 'student-b', role: 'student' as const };
-    client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), { stale: 1 });
-    client.setQueryData(
-      keys.studentCatalog('student-a', 1, ''),
-      { stale: 2 },
-    );
+    client.setQueryData(keys.publicUnit('student-a', 'menu-talk'), {
+      stale: 1,
+    });
+    client.setQueryData(keys.studentCatalog('student-a', 1, ''), { stale: 2 });
     client.setQueryData(keys.studentBanners('student-a'), { keep: 3 });
     client.setQueryData(keys.publicUnit('student-b', 'menu-talk'), { keep: 4 });
     evictTargets(client, scope, [{ resource: 'unit', unitSlug: 'menu-talk' }]);
-    expect(client.getQueryData(keys.publicUnit('student-a', 'menu-talk'))).toBeUndefined();
-    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
     expect(
-      client.getQueryData<{ keep: number }>(
-        keys.studentBanners('student-a'),
-      ),
+      client.getQueryData(keys.publicUnit('student-a', 'menu-talk')),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData<{ keep: number }>(keys.studentBanners('student-a')),
     ).toEqual({ keep: 3 });
     expect(
       client.getQueryData<{ keep: number }>(
@@ -172,12 +173,14 @@ describe('targeted invalidation mapping', () => {
     client.setQueryData(keys.studentCatalog('student-a', 1, ''), {});
     client.setQueryData(keys.studentBanners('student-a'), { keep: true });
     evictForbiddenResource(client, scope, 'unit', 'menu-talk');
-    expect(client.getQueryData(keys.publicUnit('student-a', 'menu-talk'))).toBeUndefined();
-    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
     expect(
-      client.getQueryData<{ keep: boolean }>(
-        keys.studentBanners('student-a'),
-      ),
+      client.getQueryData(keys.publicUnit('student-a', 'menu-talk')),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData<{ keep: boolean }>(keys.studentBanners('student-a')),
     ).toEqual({ keep: true });
   });
 });
@@ -187,7 +190,9 @@ describe('scope lifecycle and failure policy', () => {
     const client = createQueryClientForScope(scope);
     client.setQueryData(keys.studentDashboard('student-a'), { ok: 1 });
     disposeQueryClient(client);
-    expect(client.getQueryData(keys.studentDashboard('student-a'))).toBeUndefined();
+    expect(
+      client.getQueryData(keys.studentDashboard('student-a')),
+    ).toBeUndefined();
     expect(() => assertClientActive(client)).toThrow(QueryClientDisposedError);
   });
 
@@ -203,7 +208,9 @@ describe('scope lifecycle and failure policy', () => {
         retry: false,
       }),
     ).rejects.toThrow();
-    expect(client.getQueryData(keys.studentBanners('student-a'))).toBeUndefined();
+    expect(
+      client.getQueryData(keys.studentBanners('student-a')),
+    ).toBeUndefined();
   });
 
   test('resource-level 403 evicts affected aliases and keeps valid scope data', async () => {
@@ -224,17 +231,29 @@ describe('scope lifecycle and failure policy', () => {
       }),
     ).rejects.toThrow();
     expect(
-      client.getQueryData<{ keep: boolean }>(
-        keys.studentBanners('student-a'),
-      ),
+      client.getQueryData<{ keep: boolean }>(keys.studentBanners('student-a')),
     ).toEqual({ keep: true });
-    expect(client.getQueryData(keys.studentCatalog('student-a', 1, ''))).toBeUndefined();
+    expect(
+      client.getQueryData(keys.studentCatalog('student-a', 1, '')),
+    ).toBeUndefined();
   });
 
   test('account-level 403 codes invalidate the session but PERMISSION_DENIED does not', () => {
-    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'ACCOUNT_INACTIVE' }))).toBe(true);
-    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'EMAIL_NOT_VERIFIED' }))).toBe(true);
-    expect(isSessionInvalidatingFailure(new ApiProblemError({ status: 403, code: 'PERMISSION_DENIED' }))).toBe(false);
+    expect(
+      isSessionInvalidatingFailure(
+        new ApiProblemError({ status: 403, code: 'ACCOUNT_INACTIVE' }),
+      ),
+    ).toBe(true);
+    expect(
+      isSessionInvalidatingFailure(
+        new ApiProblemError({ status: 403, code: 'EMAIL_NOT_VERIFIED' }),
+      ),
+    ).toBe(true);
+    expect(
+      isSessionInvalidatingFailure(
+        new ApiProblemError({ status: 403, code: 'PERMISSION_DENIED' }),
+      ),
+    ).toBe(false);
   });
 
   test('approved balanced TTL and GC values', () => {
@@ -245,6 +264,12 @@ describe('scope lifecycle and failure policy', () => {
     expect(CACHE_TTL_MS.studentHistory).toBe(45_000);
     expect(CACHE_TTL_MS.finalizedResult).toBe(45_000);
     expect(CACHE_TTL_MS.gcTime).toBe(300_000);
+    const client = createQueryClientForScope(scope);
+    expect(client.getDefaultOptions().queries?.gcTime).toBe(300_000);
+    expect(client.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(
+      false,
+    );
+    expect(client.getDefaultOptions().mutations?.retry).toBe(false);
   });
 });
 
@@ -253,7 +278,12 @@ describe('access validation client', () => {
     scope: { profileSlug: 'student-a', role: 'student' },
     units: [{ slug: 'menu-talk', available: true, revision: 'u1' }],
     scenarios: [
-      { unitSlug: 'menu-talk', slug: 'ordering', available: true, revision: 's1' },
+      {
+        unitSlug: 'menu-talk',
+        slug: 'ordering',
+        available: true,
+        revision: 's1',
+      },
     ],
     banners: [{ id: '01900000-0000-7000-8000-000000000001', available: true }],
     results: [
@@ -273,7 +303,10 @@ describe('access validation client', () => {
         { unitSlug: 'b', scenarioSlug: 's' },
         { unitSlug: 'a', scenarioSlug: 's' },
       ],
-      bannerIds: ['01900000-0000-7000-8000-000000000002', '01900000-0000-7000-8000-000000000001'],
+      bannerIds: [
+        '01900000-0000-7000-8000-000000000002',
+        '01900000-0000-7000-8000-000000000001',
+      ],
       resultSlugs: ['ses-b', 'ses-a', 'ses-a'],
     });
     const params = new URLSearchParams(q.slice(1));
@@ -355,7 +388,7 @@ describe('access validation transport retry policy', () => {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
-      }) as typeof fetch;
+      }) as unknown as typeof fetch;
       const { fetchAccessSnapshot } = await import('./access-client');
       const result = await fetchAccessSnapshot({ unitSlugs: ['menu-talk'] });
       expect(transientCalls).toBe(2);
@@ -379,7 +412,7 @@ describe('access validation transport retry policy', () => {
             headers: { 'content-type': 'application/problem+json' },
           },
         );
-      }) as typeof fetch;
+      }) as unknown as typeof fetch;
       await expect(
         fetchAccessSnapshot({ unitSlugs: ['menu-talk'] }),
       ).rejects.toThrow();

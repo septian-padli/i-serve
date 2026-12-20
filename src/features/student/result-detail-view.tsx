@@ -51,6 +51,10 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAccessSnapshot } from '@/lib/query/access-client';
 import {
+  SESSION_INVALIDATED_EVENT,
+  isSessionInvalidatingFailure,
+} from '@/lib/query/cache-security';
+import {
   clearResultSummary,
   isFinalizedResultCacheable,
   readValidatedResultSummary,
@@ -82,17 +86,20 @@ export function ResultDetailView({
   const copy = getStudentUiCopy(locale);
   const queryClient = useQueryClient();
 
+  const allowInitial = typeof window === 'undefined';
   const [detail, setDetail] = React.useState<ResultDetail | null>(
-    initialDetail ?? null,
+    allowInitial ? (initialDetail ?? null) : null,
   );
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
   >(
-    initialDetail === undefined
+    !allowInitial
       ? 'loading'
-      : initialDetail === null
-        ? 'not_found'
-        : 'ready',
+      : initialDetail === undefined
+        ? 'loading'
+        : initialDetail === null
+          ? 'not_found'
+          : 'ready',
   );
   const [cachedSummary, setCachedSummary] =
     React.useState<SafeFinalizedResultSummary | null>(null);
@@ -141,6 +148,20 @@ export function ResultDetailView({
         const request = resultSummaryAccessRequest(sessionSlug);
         const snapshot = await fetchAccessSnapshot(request);
         if (cancelled) return;
+        if (
+          snapshot.scope.profileSlug !== profile.slug ||
+          snapshot.scope.role !== 'student'
+        ) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setDetail(null);
+          setLoadState('error');
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+          return;
+        }
         const access = snapshot.results.find(
           (entry) => entry.sessionSlug === sessionSlug,
         );
@@ -200,7 +221,16 @@ export function ResultDetailView({
         }
       } catch (err) {
         if (cancelled) return;
-        if (
+        if (isSessionInvalidatingFailure(err)) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setDetail(null);
+          setLoadState('error');
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+        } else if (
           err instanceof ApiProblemError &&
           (err.status === 404 || err.status === 400)
         ) {
@@ -208,6 +238,7 @@ export function ResultDetailView({
           setDetail(null);
           setLoadState('not_found');
         } else {
+          setDetail(null);
           setLoadState('error');
         }
       }

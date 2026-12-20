@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import type { AccessSnapshot } from '@/contracts/dto';
 import { ApiProblemError } from '@/features/learning-content/api-client';
 import {
   accessSnapshotRevision,
@@ -54,7 +55,11 @@ interface QueryEnvelope<TData> {
 
 type ValidationState =
   | { readonly state: 'idle'; readonly key: string; readonly trigger: number }
-  | { readonly state: 'pending'; readonly key: string; readonly trigger: number }
+  | {
+      readonly state: 'pending';
+      readonly key: string;
+      readonly trigger: number;
+    }
   | { readonly state: 'ok'; readonly key: string; readonly trigger: number }
   | {
       readonly state: 'error';
@@ -79,7 +84,10 @@ function resourceUnavailableError(): ApiProblemError {
   });
 }
 
-function handleSessionError(error: unknown, client: ReturnType<typeof useQueryClient>): boolean {
+function handleSessionError(
+  error: unknown,
+  client: ReturnType<typeof useQueryClient>,
+): boolean {
   if (!isSessionInvalidatingFailure(error)) return false;
   void client.cancelQueries();
   client.clear();
@@ -106,7 +114,10 @@ export function mapScopedQuery<TData>(
       refetch: () => void result.refetch(),
     };
   }
-  if (result.isError && (result.data === undefined || isAuthorizationFailure(result.error))) {
+  if (
+    result.isError &&
+    (result.data === undefined || isAuthorizationFailure(result.error))
+  ) {
     return {
       status: 'error',
       data: null,
@@ -141,6 +152,8 @@ export interface AuthorizedQueryOptions<TData> {
   readonly enabled?: boolean;
   /** Re-run fresh validation when these values change (e.g. filters). */
   readonly validationDeps?: readonly unknown[];
+  /** Called after a fetch+authorization succeeds (e.g. seed canonical aliases). */
+  readonly onValidated?: (data: TData, snapshot: AccessSnapshot) => void;
 }
 
 /**
@@ -168,6 +181,7 @@ export function useAuthorizedQuery<TData>(
     ttl,
     enabled = true,
     validationDeps = [],
+    onValidated,
   } = options;
   const keySig = JSON.stringify(queryKey);
   const staticAccess = access ?? {};
@@ -190,8 +204,7 @@ export function useAuthorizedQuery<TData>(
       assertClientActive(client);
       const value = await fetcher({ signal });
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      const request =
-        accessFor?.(value) ?? staticAccess;
+      const request = accessFor?.(value) ?? staticAccess;
       const snapshot = await fetchAccessSnapshot(request, { signal });
       if (
         snapshot.scope.profileSlug !== profileSlug ||
@@ -203,6 +216,13 @@ export function useAuthorizedQuery<TData>(
         throw resourceUnavailableError();
       }
       assertClientActive(client);
+      if (onValidated) {
+        try {
+          onValidated(value, snapshot);
+        } catch {
+          // Seeding aliases is an optimization and must not fail the query.
+        }
+      }
       const nextEnvelope = {
         value,
         accessRequest: request,
@@ -283,7 +303,14 @@ export function useAuthorizedQuery<TData>(
     })();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keySig, enabled, profileSlug, role, validationTrigger, ...validationDeps]);
+  }, [
+    keySig,
+    enabled,
+    profileSlug,
+    role,
+    validationTrigger,
+    ...validationDeps,
+  ]);
 
   React.useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;

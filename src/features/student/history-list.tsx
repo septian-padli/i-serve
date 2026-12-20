@@ -38,6 +38,10 @@ import { CACHE_TTL_MS } from '@/lib/query/query-client';
 import { keys, type HistoryFilters } from '@/lib/query/keys';
 import { fetchAccessSnapshot } from '@/lib/query/access-client';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import {
+  SESSION_INVALIDATED_EVENT,
+  isSessionInvalidatingFailure,
+} from '@/lib/query/cache-security';
 import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Button } from '@/components/ui/button';
@@ -114,7 +118,9 @@ function useHistoryFreshGate(
   enabled: boolean,
   keySignature: string,
   hasCachedEntry: boolean,
+  scope: { profileSlug: string; role: 'student' | 'lecturer' },
 ): { state: HistoryGateState; retry: () => void } {
+  const queryClient = useQueryClient();
   const [attempt, setAttempt] = React.useState(0);
   const [validation, setValidation] = React.useState<{
     state: 'ok' | 'error';
@@ -125,26 +131,46 @@ function useHistoryFreshGate(
     if (!enabled) return;
     const controller = new AbortController();
     void fetchAccessSnapshot({}, { signal: controller.signal })
-      .then(() => {
-        if (!controller.signal.aborted) {
-          setValidation({ state: 'ok', key: keySignature, attempt });
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
+      .then((snapshot) => {
+        if (controller.signal.aborted) return;
+        if (
+          snapshot.scope.profileSlug !== scope.profileSlug ||
+          snapshot.scope.role !== scope.role
+        ) {
           setValidation({ state: 'error', key: keySignature, attempt });
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+          return;
         }
+        setValidation({ state: 'ok', key: keySignature, attempt });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isSessionInvalidatingFailure(error)) {
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+        }
+        setValidation({ state: 'error', key: keySignature, attempt });
       });
     return () => controller.abort();
-  }, [enabled, keySignature, attempt]);
+  }, [
+    enabled,
+    keySignature,
+    attempt,
+    scope.profileSlug,
+    scope.role,
+    queryClient,
+  ]);
   const matches =
     validation.key === keySignature && validation.attempt === attempt;
   return {
-    state: matches
-      ? validation.state
-      : hasCachedEntry
-        ? 'pending'
-        : 'ok',
+    state: matches ? validation.state : hasCachedEntry ? 'pending' : 'ok',
     retry: () => setAttempt((value) => value + 1),
   };
 }
@@ -214,10 +240,16 @@ export function HistoryList({
   const historyKey = keys.studentHistory(profile.slug, historyFilters);
   const historyKeySignature = JSON.stringify(historyKey);
   const queryClient = useQueryClient();
+  const canUseInitial = canUseInitialHistoryPage(historyFilters);
+  const hasClientEntry =
+    typeof window !== 'undefined' &&
+    (queryClient.getQueryData(historyKey) !== undefined ||
+      (canUseInitial && initialPage !== undefined && initialPage !== null));
   const freshGate = useHistoryFreshGate(
     profile.role === 'student',
     historyKeySignature,
-    queryClient.getQueryData(historyKey) !== undefined,
+    hasClientEntry,
+    { profileSlug: profile.slug, role: profile.role },
   );
   const unitOptionsQuery = useAuthorizedQuery<
     Array<{ value: string; label: string }>
@@ -285,9 +317,7 @@ export function HistoryList({
   );
   // Server-rendered rows belong to the default filters only; an active filter
   // must never inherit them or their cursor.
-  const initialPlaceholder = canUseInitialHistoryPage(historyFilters)
-    ? (initialPage ?? null)
-    : null;
+  const initialPlaceholder = canUseInitial ? (initialPage ?? null) : null;
   const gateBlocked = freshGate.state === 'pending';
   const gateFailed = freshGate.state === 'error';
   const items = React.useMemo<SessionSummary[]>(() => {
@@ -297,14 +327,15 @@ export function HistoryList({
   }, [gateBlocked, gateFailed, pages, initialPlaceholder]);
   const summary = React.useMemo(() => {
     if (gateBlocked || gateFailed) {
-      return { total: 0, scored: 0, pendingOrWithheld: 0, failedOrCancelled: 0 };
+      return {
+        total: 0,
+        scored: 0,
+        pendingOrWithheld: 0,
+        failedOrCancelled: 0,
+      };
     }
     return historySummaryFromPages(
-      pages.length > 0
-        ? pages
-        : initialPlaceholder
-          ? [initialPlaceholder]
-          : [],
+      pages.length > 0 ? pages : initialPlaceholder ? [initialPlaceholder] : [],
       items,
     );
   }, [gateBlocked, gateFailed, pages, items, initialPlaceholder]);
@@ -783,7 +814,12 @@ export function HistoryList({
             title={copy.history.emptyTitle}
             description={copy.history.emptyNoSessionsDescription}
             action={
-              <Button asChild variant="secondary" size="sm" className="min-h-11 sm:min-h-11">
+              <Button
+                asChild
+                variant="secondary"
+                size="sm"
+                className="min-h-11 sm:min-h-11"
+              >
                 <Link href={localeHref('/app/learning', locale)}>
                   {copy.history.browseUnitsAction}
                 </Link>
