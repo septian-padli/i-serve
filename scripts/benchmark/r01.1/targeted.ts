@@ -98,6 +98,12 @@ function trackRequests(page: Page) {
   });
   return { data, access };
 }
+async function clickVisibleExact(page: Page, href: string) {
+  const selector = `a[href="${href}"], a[href="${href}?locale=en"], a[href="${href}?locale=id"]`;
+  const link = page.locator(selector).filter({ visible: true }).first();
+  await link.waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+  await link.click();
+}
 async function clickNav(page: Page, href: string) {
   await page
     .locator(`nav a[href="${href}"]:visible, nav a[href^="${href}?"]:visible`)
@@ -227,7 +233,8 @@ async function scenarioWarmPracticeBatching(
       .click();
     await expectConversation(page);
     await page.waitForTimeout(500);
-    await clickNav(page, '/app');
+    await clickVisibleExact(page, '/app');
+    await page.waitForURL(/\/app(\?|$)/, { timeout: HEADING_TIMEOUT });
     await expectDashboard(page);
     await page.waitForTimeout(600);
     await clickNav(page, '/app/learning');
