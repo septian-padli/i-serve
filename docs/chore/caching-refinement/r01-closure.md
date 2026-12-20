@@ -281,3 +281,23 @@ text/DB accumulation fixes.
 
 Recommendation: **proceed to R02** only after owner review of the mandatory-validation request/SQL
 tradeoff recorded here; do not relax fresh authorization or persist cache data to browser storage.
+
+## 10. Actual orchestration, local commits and final working tree
+
+- **Models/agents used:** main OMP session `9router/fr/deepseek/deepseek-v4.1-flash`;
+  two vertical-slice workers (`opencode-go/subq-savant-1.4-free`) in separate worktrees/branches
+  `r01/student-closure` and `r01/lecturer-closure` (maximum two concurrent, disjoint ownership),
+  followed by main integration, verification and benchmark runs. No R02–R08 work was delegated.
+- **Local commits (branch `caching-refinement`, no push/PR/deploy):**
+  `dc90968` foundation hardening and access validation, `c8c1d91` eviction and R01 harness,
+  `a4e8658` student slice, `111b2e4` lecturer slice, `e7c0db3` integration fixes,
+  `ccdfa21` validation-race hardening + E2E/targeted harness, `1d7ddad` shared-access abort
+  isolation, `74dd355` test typing (frozen benchmark candidate), `47e5433` closure report and
+  evidence, plus the final report metadata commit.
+- **Final working tree:** application source, contracts, harness and evidence are committed.
+  Only the user-owned prompt-file edits remain uncommitted: deleted
+  `docs/chore/caching-refinement/ISE-PROMPT-MASTER-R0-CLOSURE.md` and untracked
+  `docs/chore/caching-refinement/ISE-PROMPT-MASTER-R01-CLOSURE.md`; they were preserved as found.
+  R01 worktrees, temporary harness files and the isolated `iserve-r01-postgres` container were
+  removed; owner `make dev` remains on ports 3002/3003 with health 200 on 3002; development DB
+  and R0 evidence were not modified.
