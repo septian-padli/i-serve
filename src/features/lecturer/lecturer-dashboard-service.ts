@@ -155,17 +155,20 @@ export async function getLecturerDashboard(
       activity_type: string;
       interaction_status: string;
       assessment_status: string | null;
+      has_score: boolean;
       count: number | string;
     }>(sql`
       SELECT ps.activity_type,
              ps.interaction_status,
              ar.status AS assessment_status,
+             (ar.status = 'completed' AND ar.final_score IS NOT NULL) AS has_score,
              count(*)::int AS count
         FROM app.practice_sessions ps
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE 1 = 1
         ${periodSql}
-      GROUP BY ps.activity_type, ps.interaction_status, ar.status
+      GROUP BY ps.activity_type, ps.interaction_status, ar.status,
+               (ar.status = 'completed' AND ar.final_score IS NOT NULL)
     `);
 
     const breakdownByType = new Map<
@@ -184,7 +187,10 @@ export async function getLecturerDashboard(
       const type = row.activity_type as ActivityType;
       if (!breakdownByType.has(type)) continue;
       const breakdown = breakdownByType.get(type);
-      if (breakdown) breakdown.total += Number(row.count);
+      if (breakdown) {
+        breakdown.total += Number(row.count);
+        if (row.has_score === true) breakdown.scored += Number(row.count);
+      }
       rowsByType.get(type)?.push({
         interaction_status: String(row.interaction_status),
         assessment_status:
@@ -193,26 +199,6 @@ export async function getLecturerDashboard(
             : String(row.assessment_status),
         count: Number(row.count),
       });
-    }
-
-    const scoredByTypeRows = await tx.execute<{
-      activity_type: string;
-      scored: number | string;
-    }>(sql`
-      SELECT ps.activity_type,
-             count(*) FILTER (
-               WHERE ar.status = 'completed' AND ar.final_score IS NOT NULL
-             )::int AS scored
-        FROM app.practice_sessions ps
-        LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
-        WHERE 1 = 1
-        ${periodSql}
-      GROUP BY ps.activity_type
-    `);
-    for (const row of scoredByTypeRows) {
-      const type = row.activity_type as ActivityType;
-      const breakdown = breakdownByType.get(type);
-      if (breakdown) breakdown.scored = Number(row.scored);
     }
 
     const scoreSeriesRows = await tx.execute<{
@@ -519,15 +505,6 @@ export async function getLecturerDashboard(
       activities: activityStatsEntries,
     };
 
-    const [trendTotalRow] = await tx.execute<{
-      total_days: number | string;
-    }>(sql`
-      SELECT count(DISTINCT (ps.created_at AT TIME ZONE 'UTC')::date)::int AS total_days
-        FROM app.practice_sessions ps
-        WHERE 1 = 1
-        ${periodSql}
-    `);
-
     const dailyTrendRows = await tx.execute<{
       day: string;
       total_sessions: number | string;
@@ -535,6 +512,7 @@ export async function getLecturerDashboard(
       activity_sessions: number | string;
       vocab_focus_sessions: number | string;
       completed_interactions: number | string;
+      total_days: number | string;
     }>(sql`
       SELECT to_char((ps.created_at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day,
              count(*)::int AS total_sessions,
@@ -545,7 +523,8 @@ export async function getLecturerDashboard(
                WHERE ps.interaction_status = 'finished'
                  AND ps.end_reason IS NOT NULL
                  AND ps.end_reason NOT IN ('cancelled', 'technical_failure', 'inactivity')
-             )::int AS completed_interactions
+             )::int AS completed_interactions,
+             count(*) OVER ()::int AS total_days
         FROM app.practice_sessions ps
         WHERE 1 = 1
         ${periodSql}
@@ -630,7 +609,7 @@ export async function getLecturerDashboard(
       })),
     );
 
-    const totalTrendDays = Number(trendTotalRow?.total_days ?? 0);
+    const totalTrendDays = Number(dailyTrendRows[0]?.total_days ?? 0);
 
     return {
       calculatedAt,
