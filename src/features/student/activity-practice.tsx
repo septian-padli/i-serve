@@ -66,6 +66,10 @@ import { usePracticeContent } from './use-practice-content';
 import { ActivityQuestionPanel } from './activity-question-panel';
 import { activityHref } from './student-helpers';
 import { getStudentUiCopy, type StudentUiCopy } from './student-copy';
+import {
+  isStoredRecordingOwnedBy,
+  recordingScopeKey,
+} from './activity-recording';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
 import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
@@ -95,14 +99,23 @@ type StoredSlotRecording = {
   url: string | null;
   durationMs: number | null;
   signature: string;
+  /** Owner of the recording: profile + attempt/session + question. */
+  scope: string;
+  position: number;
 };
-
-function sessionStorageKey(unitSlug: string, scenarioSlug: string): string {
-  return `${STORAGE_KEY_PREFIX}:${unitSlug}:${scenarioSlug}`;
+function sessionStorageKey(
+  profileSlug: string,
+  unitSlug: string,
+  scenarioSlug: string,
+): string {
+  return `${STORAGE_KEY_PREFIX}:${profileSlug}:${unitSlug}:${scenarioSlug}`;
 }
-
-function creationStorageKey(unitSlug: string, scenarioSlug: string): string {
-  return `${STORAGE_KEY_PREFIX}:creating:${unitSlug}:${scenarioSlug}`;
+function creationStorageKey(
+  profileSlug: string,
+  unitSlug: string,
+  scenarioSlug: string,
+): string {
+  return `${STORAGE_KEY_PREFIX}:creating:${profileSlug}:${unitSlug}:${scenarioSlug}`;
 }
 
 function readStoredValue(key: string): string | null {
@@ -162,8 +175,12 @@ export function ActivityPractice({
   const { locale, profile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const queryClient = useQueryClient();
-  const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
-  const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
+  const storageKey = sessionStorageKey(profile.slug, unitSlug, scenarioSlug);
+  const pendingCreationKey = creationStorageKey(
+    profile.slug,
+    unitSlug,
+    scenarioSlug,
+  );
 
   const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
     unitSlug,
@@ -183,6 +200,7 @@ export function ActivityPractice({
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [isRecording, setIsRecording] = React.useState(false);
   const [isStartingRecording, setIsStartingRecording] = React.useState(false);
+  const [isStoppingRecording, setIsStoppingRecording] = React.useState(false);
   const [isBusy, setIsBusy] = React.useState(false);
   const [recoveryState, setRecoveryState] = React.useState<
     'checking' | 'done' | 'error'
@@ -212,6 +230,9 @@ export function ActivityPractice({
   const slotRecordingsRef = React.useRef(
     new Map<number, StoredSlotRecording>(),
   );
+  const sessionSlugRef = React.useRef<string | null>(null);
+  const recordingScopeRef = React.useRef<string | null>(null);
+  const sessionEpochRef = React.useRef(0);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const inFlightRef = React.useRef(false);
   const mountedRef = React.useRef(true);
@@ -242,7 +263,18 @@ export function ActivityPractice({
   }, []);
 
   const applySlotRecording = React.useCallback((position: number) => {
-    const stored = slotRecordingsRef.current.get(position) ?? null;
+    const currentScope = recordingScopeRef.current;
+    const candidate = slotRecordingsRef.current.get(position) ?? null;
+    const stored =
+      candidate && isStoredRecordingOwnedBy(candidate, currentScope, position)
+        ? candidate
+        : null;
+    if (candidate && stored === null) {
+      if (candidate.url !== null) {
+        globalThis.URL?.revokeObjectURL(candidate.url);
+      }
+      slotRecordingsRef.current.delete(position);
+    }
     const url = stored?.url ?? null;
     previewUrlRef.current = url;
     recordedBlobRef.current = stored?.blob ?? null;
@@ -253,6 +285,7 @@ export function ActivityPractice({
   }, []);
 
   const releaseAllPreviews = React.useCallback((syncState = true) => {
+    sessionEpochRef.current += 1;
     for (const stored of slotRecordingsRef.current.values()) {
       if (stored.url !== null) globalThis.URL?.revokeObjectURL(stored.url);
     }
@@ -272,8 +305,31 @@ export function ActivityPractice({
     setIsRecording(false);
     setRecordingStream(null);
     setRecordingElapsedMs(0);
-    setRecordingElapsedMs(0);
   }, [clearRecordLimitTimer]);
+
+  const syncSessionIdentity = React.useCallback(
+    (slug: string | null) => {
+      const nextScope = slug ? recordingScopeKey(profile.slug, slug) : null;
+      sessionSlugRef.current = slug;
+      if (recordingScopeRef.current === nextScope) return;
+      recordingScopeRef.current = nextScope;
+      sessionEpochRef.current += 1;
+      pendingAnswerRef.current = null;
+      pendingAutoplayRef.current = false;
+      recorderTransitionRef.current = false;
+      stopRecorder();
+      setIsStartingRecording(false);
+      setIsStoppingRecording(false);
+      releaseAllPreviews();
+      setAudioUrl(null);
+      setPlaybackError(null);
+    },
+    [profile.slug, releaseAllPreviews, stopRecorder],
+  );
+  const currentSessionSlug = sessionData?.summary.status.sessionSlug ?? null;
+  React.useEffect(() => {
+    syncSessionIdentity(currentSessionSlug);
+  }, [currentSessionSlug, syncSessionIdentity]);
 
   React.useEffect(() => {
     if (!isRecording) return;
@@ -302,6 +358,7 @@ export function ActivityPractice({
         return false;
       }
       etagRef.current = etag;
+      syncSessionIdentity(data.summary.status.sessionSlug);
       setSessionData(data);
       setSessionStatus(data.summary.status);
       const position = data.progress.currentPosition ?? 1;
@@ -540,7 +597,7 @@ export function ActivityPractice({
   const isSlotAccepted = activeSlotObj?.accepted ?? false;
   const allowResubmit =
     (sessionData?.limits.maxAnswerSubmissions ?? null) !== 1;
-  const sessionSlug = sessionData?.summary.status.sessionSlug ?? null;
+  const sessionSlug = currentSessionSlug;
   const constraints = limitLabelLines(sessionData?.limits ?? null, copy);
   const conversationHref = localeHref(
     activityHref(publicUnit.slug, publicScenario.slug, 'conversation'),
@@ -595,6 +652,12 @@ export function ActivityPractice({
 
   const refreshSession = async (slug: string): Promise<ActivitySession> => {
     const { data, etag } = await m04Client.getActivitySession(slug);
+    if (
+      !mountedRef.current ||
+      (sessionSlugRef.current !== null && sessionSlugRef.current !== slug)
+    ) {
+      return data;
+    }
     if (etag) etagRef.current = etag;
     setSessionData(data);
     setSessionStatus(data.summary.status);
@@ -652,6 +715,13 @@ export function ActivityPractice({
     position: number,
     submission: AnswerSubmission,
   ) => {
+    if (
+      !mountedRef.current ||
+      sessionSlugRef.current !== slug ||
+      activeSlotRef.current !== position
+    ) {
+      return;
+    }
     pendingAnswerRef.current = null;
     const isBooleanAnswer =
       slots.find((slot) => slot.position === position)?.answerType ===
@@ -676,11 +746,19 @@ export function ActivityPractice({
     );
     try {
       const fresh = await refreshSession(slug);
+      if (sessionSlugRef.current !== slug) return;
       updatedQuestions = fresh.progress.questions;
     } catch {
+      if (sessionSlugRef.current !== slug) return;
       applyLocalSubmission(position, submission);
     }
-    if (!mountedRef.current || activeSlotRef.current !== position) return;
+    if (
+      !mountedRef.current ||
+      sessionSlugRef.current !== slug ||
+      activeSlotRef.current !== position
+    ) {
+      return;
+    }
     const nextUnanswered =
       updatedQuestions.find(
         (slot) => slot.position > position && !slot.accepted,
@@ -720,7 +798,9 @@ export function ActivityPractice({
         { unitSlug, scenarioSlug },
         creationKey,
       );
+      if (!mountedRef.current) return;
       etagRef.current = etag;
+      syncSessionIdentity(data.summary.status.sessionSlug);
       setSessionData(data);
       setSessionStatus(data.summary.status);
       const position = data.progress.currentPosition ?? 1;
@@ -759,27 +839,45 @@ export function ActivityPractice({
       return;
     }
     const position = activeSlotRef.current;
+    const requestScope = recordingScopeRef.current;
+    const isCurrentGrant = () =>
+      mountedRef.current &&
+      recordingScopeRef.current === requestScope &&
+      sessionSlugRef.current === sessionSlug &&
+      activeSlotRef.current === position;
     inFlightRef.current = true;
     setActionError(null);
     setPlaybackError(null);
     setIsBusy(true);
     try {
-      const { data, etag } = await m04Client
-        .playQuestionAudio(sessionSlug, position, etagRef.current)
-        .catch(async (err: unknown) => {
-          if (!(err instanceof ApiProblemError) || err.status !== 412) throw err;
-          try {
-            await refreshSession(sessionSlug);
-          } catch {
-            throw err;
-          }
-          if (!etagRef.current) throw err;
-          return m04Client.playQuestionAudio(
-            sessionSlug,
-            position,
-            etagRef.current,
+      const requestGrant = () =>
+        m04Client.playQuestionAudio(sessionSlug, position, etagRef.current!);
+      let response: Awaited<ReturnType<typeof requestGrant>>;
+      try {
+        response = await requestGrant();
+      } catch (err) {
+        if (!(err instanceof ApiProblemError) || err.status !== 412) throw err;
+        try {
+          const refreshed = await refreshSession(sessionSlug);
+          if (!isCurrentGrant()) return;
+          const slot = refreshed.progress.questions.find(
+            (entry) => entry.position === position,
           );
-        });
+          if (!etagRef.current || !slot || slot.accepted) {
+            setActionError(copy.activity.staleSessionBody);
+            return;
+          }
+        } catch {
+          if (isCurrentGrant()) {
+            setActionError(copy.activity.staleSessionBody);
+          }
+          return;
+        }
+        if (!isCurrentGrant()) return;
+        response = await requestGrant();
+      }
+      if (!isCurrentGrant()) return;
+      const { data, etag } = response;
       if (etag) etagRef.current = etag;
       if (
         !isSignedReadUrlUsable({
@@ -799,13 +897,14 @@ export function ActivityPractice({
         // The signed URL is already valid for playback.
       }
     } catch (err) {
+      if (!isCurrentGrant()) return;
       if (err instanceof ApiProblemError && err.status === 412) {
         try {
           await refreshSession(sessionSlug);
         } catch {
           // The localized stale-session message remains actionable offline.
         }
-        setActionError(copy.activity.staleSessionBody);
+        if (isCurrentGrant()) setActionError(copy.activity.staleSessionBody);
       } else {
         setActionError(
           err instanceof Error ? err.message : copy.practice.stateErrorTitle,
@@ -813,7 +912,7 @@ export function ActivityPractice({
       }
     } finally {
       inFlightRef.current = false;
-      setIsBusy(false);
+      if (mountedRef.current) setIsBusy(false);
     }
   };
 
@@ -841,10 +940,21 @@ export function ActivityPractice({
     const slug = sessionSlug;
     const etag = etagRef.current;
     if (!slug || !etag) return;
+    if (
+      !mountedRef.current ||
+      sessionSlugRef.current !== slug
+    ) {
+      return;
+    }
     if (inFlightRef.current) {
       setInlineError(copy.activity.duplicateSubmitBody);
       return;
     }
+    const requestScope = recordingScopeRef.current;
+    const isCurrent = () =>
+      mountedRef.current &&
+      sessionSlugRef.current === slug &&
+      recordingScopeRef.current === requestScope;
     let pending = pendingAnswerRef.current;
     if (
       !pending ||
@@ -867,6 +977,7 @@ export function ActivityPractice({
       let result: { data: AnswerSubmission; etag: string | null };
       try {
         result = await options.submit(slug, etag, operationKey);
+        if (!isCurrent()) return;
       } catch (err) {
         const status = err instanceof ApiProblemError ? err.status : null;
         if (status === null || status >= 500 || status === 412) {
@@ -876,11 +987,13 @@ export function ActivityPractice({
               options.position,
               operationKey,
             );
+            if (!isCurrent()) return;
             await completeAcceptedAnswer(slug, options.position, found);
             return;
           } catch {
             // Not committed under this key, or network still unavailable.
           }
+          if (!isCurrent()) return;
           if (status === 412) {
             pendingAnswerRef.current = null;
             try {
@@ -888,7 +1001,7 @@ export function ActivityPractice({
             } catch {
               // The caller sees the stale-session guidance below.
             }
-            setInlineError(copy.activity.staleSessionBody);
+            if (isCurrent()) setInlineError(copy.activity.staleSessionBody);
             return;
           }
           setInlineError(copy.activity.uploadErrorBody);
@@ -897,6 +1010,7 @@ export function ActivityPractice({
           );
           return;
         }
+        if (!isCurrent()) return;
         if (err instanceof ApiProblemError) {
           if (err.code === 'MEDIA_NOT_SUPPORTED') {
             pendingAnswerRef.current = null;
@@ -930,16 +1044,18 @@ export function ActivityPractice({
         }
         throw err;
       }
+      if (!isCurrent()) return;
       if (result.etag) etagRef.current = result.etag;
       await completeAcceptedAnswer(slug, options.position, result.data);
     } catch (err) {
+      if (!isCurrent()) return;
       setInlineError(copy.activity.uploadErrorBody);
       setActionError(
         err instanceof Error ? err.message : copy.activity.uploadErrorBody,
       );
     } finally {
       inFlightRef.current = false;
-      setIsBusy(false);
+      if (mountedRef.current) setIsBusy(false);
     }
   };
 
@@ -967,6 +1083,9 @@ export function ActivityPractice({
   const stopActiveRecording = async () => {
     const recorder = recorderRef.current;
     if (!recorder || recorderTransitionRef.current) return;
+    const scopeAtStop = recordingScopeRef.current;
+    const epochAtStop = sessionEpochRef.current;
+    const slotPosition = recordedPositionRef.current;
     clearRecordLimitTimer();
     setActionError(null);
     setInlineError(null);
@@ -974,10 +1093,19 @@ export function ActivityPractice({
     setRecordingStream(null);
     setRecordingElapsedMs(0);
     recorderTransitionRef.current = true;
+    setIsStoppingRecording(true);
     try {
       const blob = await recorder.stop();
+      const isStillCurrent =
+        mountedRef.current &&
+        scopeAtStop !== null &&
+        recordingScopeRef.current === scopeAtStop &&
+        sessionEpochRef.current === epochAtStop &&
+        slotPosition !== null &&
+        activeSlotRef.current === slotPosition;
       if (!mountedRef.current) return;
       if (blob.size === 0) {
+        if (!isStillCurrent) return;
         const code = recorder.lastError;
         setInlineError(
           code === 'unsupported_recording_format' ||
@@ -989,9 +1117,7 @@ export function ActivityPractice({
         );
         return;
       }
-      const slotPosition = recordedPositionRef.current;
-      if (slotPosition === null || slotPosition !== activeSlotRef.current) {
-        recordedPositionRef.current = null;
+      if (!isStillCurrent || slotPosition === null || scopeAtStop === null) {
         return;
       }
       const durationMs = recorder.lastDurationMs;
@@ -1004,6 +1130,8 @@ export function ActivityPractice({
         url,
         durationMs,
         signature,
+        scope: scopeAtStop,
+        position: slotPosition,
       });
       recordedPositionRef.current = slotPosition;
       recordedDurationRef.current = durationMs;
@@ -1012,9 +1140,17 @@ export function ActivityPractice({
       previewUrlRef.current = url;
       setPreviewUrl(url);
     } finally {
-      if (recorderRef.current === recorder) recorderRef.current = null;
-      recorderTransitionRef.current = false;
-      if (mountedRef.current) setIsStartingRecording(false);
+      if (
+        recorderRef.current === recorder ||
+        recorderRef.current === null
+      ) {
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        recorderTransitionRef.current = false;
+        if (mountedRef.current) {
+          setIsStartingRecording(false);
+          setIsStoppingRecording(false);
+        }
+      }
     }
   };
 
@@ -1030,20 +1166,24 @@ export function ActivityPractice({
     setActionError(null);
     setInlineError(null);
     recorderTransitionRef.current = true;
-    const positionAtStart = activeSlot;
+    const positionAtStart = activeSlotRef.current;
+    const scopeAtStart = recordingScopeRef.current;
+    const epochAtStart = sessionEpochRef.current;
     setIsStartingRecording(true);
     const recorder = new BrowserAudioRecorder();
     recorderRef.current = recorder;
     try {
       const res = await recorder.start();
-      if (
-        !mountedRef.current ||
-        activeSlotRef.current !== positionAtStart ||
-        !res.ok
-      ) {
+      const isStillCurrent =
+        mountedRef.current &&
+        scopeAtStart !== null &&
+        recordingScopeRef.current === scopeAtStart &&
+        sessionEpochRef.current === epochAtStart &&
+        activeSlotRef.current === positionAtStart;
+      if (!isStillCurrent || !res.ok) {
         recorder.cleanup();
         if (recorderRef.current === recorder) recorderRef.current = null;
-        if (mountedRef.current && !res.ok) {
+        if (isStillCurrent && !res.ok) {
           setInlineError(`${copy.activity.micErrorBody} (${res.reason})`);
         }
         return;
@@ -1059,8 +1199,14 @@ export function ActivityPractice({
         }, limitMs);
       }
     } finally {
-      recorderTransitionRef.current = false;
-      if (mountedRef.current) setIsStartingRecording(false);
+      if (
+        recorderRef.current === recorder ||
+        recorderRef.current === null
+      ) {
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        recorderTransitionRef.current = false;
+        if (mountedRef.current) setIsStartingRecording(false);
+      }
     }
   };
 
@@ -1075,42 +1221,70 @@ export function ActivityPractice({
   };
 
   const handleSubmitAudio = () => {
+    if (
+      inFlightRef.current ||
+      recorderTransitionRef.current ||
+      isRecording ||
+      isStartingRecording ||
+      (isSlotAccepted && !allowResubmit)
+    ) {
+      return;
+    }
+    const position = activeSlotRef.current;
+    const scope = recordingScopeRef.current;
+    const stored = slotRecordingsRef.current.get(position);
     const blob = recordedBlobRef.current;
-    if (!blob || blob.size === 0) {
+    if (
+      !stored ||
+      !blob ||
+      blob.size === 0 ||
+      !isStoredRecordingOwnedBy(stored, scope, position) ||
+      activeSlotRef.current !== position ||
+      recordedPositionRef.current !== position ||
+      stored.blob !== blob ||
+      recordedSignatureRef.current !== stored.signature
+    ) {
       setInlineError(copy.activity.emptyRecordingBody);
       return;
     }
-    const durationMs = recordedDurationRef.current;
-    const position = activeSlot;
-    const signature =
-      recordedSignatureRef.current ?? `audio:${recordingSeqRef.current}`;
+    const { durationMs, signature } = stored;
     void submitAnswerForActiveSlot({
       position,
       signature,
       keyPrefix: 'ans',
       submit: (slug, etag, key) =>
-        m04Client.submitAnswer(slug, position, etag, blob, key, durationMs),
+        m04Client.submitAnswer(slug, position, etag, stored.blob, key, durationMs),
     });
   };
 
   const handleFinishAll = async () => {
     if (!sessionSlug || !etagRef.current || acceptedCount !== 5) return;
+    if (inFlightRef.current || recorderTransitionRef.current) return;
+    const finishSlug = sessionSlug;
+    const finishScope = recordingScopeRef.current;
+    const isCurrentFinish = () =>
+      mountedRef.current &&
+      sessionSlugRef.current === finishSlug &&
+      recordingScopeRef.current === finishScope;
     setActionError(null);
     setPhase('finishing');
     try {
       const { data, etag } = await m04Client.finishSession(
-        sessionSlug,
+        finishSlug,
         etagRef.current,
       );
+      if (!isCurrentFinish()) return;
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
       writeStoredValue(storageKey, null);
-      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
+      notifyStudentSessionMutation(queryClient, profile.slug, finishSlug);
+      pendingAnswerRef.current = null;
       stopRecorder();
       releaseAllPreviews();
       setPhase('assessment-pending');
-      pollAssessmentUntilTerminal(sessionSlug, data.pollAfterMs ?? 1000);
+      pollAssessmentUntilTerminal(finishSlug, data.pollAfterMs ?? 1000);
     } catch (err) {
+      if (!isCurrentFinish()) return;
       setPhase('active');
       setActionError(
         err instanceof Error ? err.message : copy.practice.stateErrorTitle,
@@ -1119,26 +1293,37 @@ export function ActivityPractice({
   };
 
   const handleCancelConfirm = async () => {
+    const cancelSlug = sessionSlug;
+    const cancelScope = recordingScopeRef.current;
     clearPollTimer();
     setCancelDialogOpen(false);
     setActionError(null);
     setInlineError(null);
     pendingAnswerRef.current = null;
+    recorderTransitionRef.current = false;
+    setIsStoppingRecording(false);
     stopRecorder();
     releaseAllPreviews();
-    if (sessionSlug && etagRef.current) {
+    if (cancelSlug && etagRef.current) {
       try {
         const { data, etag } = await m04Client.cancelSession(
-          sessionSlug,
+          cancelSlug,
           etagRef.current,
         );
-        if (etag) etagRef.current = etag;
-        setSessionStatus(data);
-        notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
+        if (
+          mountedRef.current &&
+          sessionSlugRef.current === cancelSlug &&
+          recordingScopeRef.current === cancelScope
+        ) {
+          if (etag) etagRef.current = etag;
+          setSessionStatus(data);
+          notifyStudentSessionMutation(queryClient, profile.slug, cancelSlug);
+        }
       } catch {
         // Best-effort cancel.
       }
     }
+    if (!mountedRef.current) return;
     writeStoredValue(storageKey, null);
     writeStoredValue(pendingCreationKey, null);
     setPhase('cancelled');
@@ -1146,6 +1331,9 @@ export function ActivityPractice({
 
   const handleExit = () => {
     clearPollTimer();
+    pendingAnswerRef.current = null;
+    recorderTransitionRef.current = false;
+    setIsStoppingRecording(false);
     stopRecorder();
     releaseAllPreviews();
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
@@ -1164,7 +1352,14 @@ export function ActivityPractice({
   };
 
   const changeSlot = (position: number) => {
-    if (inFlightRef.current || recorderTransitionRef.current) return;
+    if (
+      inFlightRef.current ||
+      recorderTransitionRef.current ||
+      isRecording ||
+      isStartingRecording
+    ) {
+      return;
+    }
     if (!isSlotReachable(position)) return;
     pendingAutoplayRef.current = false;
     setAudioUrl(null);
@@ -1364,7 +1559,7 @@ export function ActivityPractice({
                 activeSlot={activeSlot}
                 copy={copy}
                 locale={locale}
-                isBusy={isBusy}
+                isBusy={isBusy || isStoppingRecording}
                 isRecording={isRecording}
                 isStartingRecording={isStartingRecording}
                 allowResubmit={allowResubmit}
@@ -1453,7 +1648,12 @@ export function ActivityPractice({
                 type="button"
                 size="xs"
                 tone="ai-activity"
-                disabled={isBusy || isRecording || isStartingRecording}
+                disabled={
+                  isBusy ||
+                  isRecording ||
+                  isStartingRecording ||
+                  isStoppingRecording
+                }
                 onClick={() => void handleFinishAll()}
                 className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
               >
