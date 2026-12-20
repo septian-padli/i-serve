@@ -196,7 +196,12 @@ export function ActivityPractice({
   const [sessionStatus, setSessionStatus] =
     React.useState<SessionStatus | null>(null);
   const [activeSlot, setActiveSlot] = React.useState<number>(1);
-  const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
+  const [audioGrant, setAudioGrant] = React.useState<{
+    id: number;
+    url: string;
+  } | null>(null);
+  const audioGrantSeqRef = React.useRef(0);
+  const audioUrl = audioGrant?.url ?? null;
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [isRecording, setIsRecording] = React.useState(false);
   const [isStartingRecording, setIsStartingRecording] = React.useState(false);
@@ -210,6 +215,9 @@ export function ActivityPractice({
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [inlineError, setInlineError] = React.useState<string | null>(null);
   const [playbackError, setPlaybackError] = React.useState<string | null>(null);
+  const [playbackErrorMode, setPlaybackErrorMode] = React.useState<
+    'autoplay' | 'media' | null
+  >(null);
   const [selectedBoolean, setSelectedBoolean] = React.useState<boolean | null>(
     null,
   );
@@ -321,7 +329,7 @@ export function ActivityPractice({
       setIsStartingRecording(false);
       setIsStoppingRecording(false);
       releaseAllPreviews();
-      setAudioUrl(null);
+      setAudioGrant(null);
       setPlaybackError(null);
     },
     [profile.slug, releaseAllPreviews, stopRecorder],
@@ -468,19 +476,20 @@ export function ActivityPractice({
     )?.playedCount ?? 0;
 
   React.useEffect(() => {
-    if (!audioUrl) return;
+    if (!audioGrant) return;
     const element = audioRef.current;
     if (!element) return;
-    if (element.getAttribute('src') !== audioUrl) {
-      element.src = audioUrl;
+    if (element.getAttribute('src') !== audioGrant.url) {
+      element.src = audioGrant.url;
     }
     if (pendingAutoplayRef.current) {
       pendingAutoplayRef.current = false;
-      void element
-        .play()
-        .catch(() => setPlaybackError(copy.activity.playbackErrorBody));
+      void element.play().catch(() => {
+        setPlaybackErrorMode('autoplay');
+        setPlaybackError(copy.activity.playbackErrorBody);
+      });
     }
-  }, [audioUrl, activePlayedCount, copy.activity.playbackErrorBody]);
+  }, [audioGrant, activePlayedCount, copy.activity.playbackErrorBody]);
 
   React.useEffect(() => {
     if (!actionError) return;
@@ -513,8 +522,7 @@ export function ActivityPractice({
         scope: { profileSlug: profile.slug, role: 'student' },
         sessionSlug: slug,
         initialDelayMs,
-        fetchStatus: (signal) =>
-          m04Client.getSessionStatus(slug, { signal }),
+        fetchStatus: (signal) => m04Client.getSessionStatus(slug, { signal }),
         onStatus: (data, etag) => {
           if (etag) etagRef.current = etag;
           setSessionStatus(data);
@@ -765,7 +773,7 @@ export function ActivityPractice({
       ) ?? updatedQuestions.find((slot) => !slot.accepted);
     if (nextUnanswered) {
       pendingAutoplayRef.current = false;
-      setAudioUrl(null);
+      setAudioGrant(null);
       setPlaybackError(null);
       setActionError(null);
       setInlineError(null);
@@ -787,7 +795,7 @@ export function ActivityPractice({
     setActionError(null);
     setInlineError(null);
     setPrerequisiteRequired(false);
-    setAudioUrl(null);
+    setAudioGrant(null);
     setPlaybackError(null);
     setIsBusy(true);
     const creationKey =
@@ -834,10 +842,7 @@ export function ActivityPractice({
 
   const handlePlayAudio = async () => {
     if (!sessionSlug || !etagRef.current) return;
-    if (inFlightRef.current) {
-      setActionError(copy.activity.duplicateSubmitBody);
-      return;
-    }
+    if (inFlightRef.current) return;
     const position = activeSlotRef.current;
     const requestScope = recordingScopeRef.current;
     const isCurrentGrant = () =>
@@ -863,7 +868,15 @@ export function ActivityPractice({
           const slot = refreshed.progress.questions.find(
             (entry) => entry.position === position,
           );
-          if (!etagRef.current || !slot || slot.accepted) {
+          if (
+            !etagRef.current ||
+            !slot ||
+            slot.accepted ||
+            refreshed.summary.status.sessionSlug !== sessionSlug ||
+            !RESUMABLE_INTERACTION_STATUSES.has(
+              refreshed.summary.status.interactionStatus,
+            )
+          ) {
             setActionError(copy.activity.staleSessionBody);
             return;
           }
@@ -885,12 +898,13 @@ export function ActivityPractice({
           expiresAt: data.expiresAt,
         })
       ) {
-        setAudioUrl(null);
+        setAudioGrant(null);
         setPlaybackError(copy.activity.playbackErrorBody);
         return;
       }
       pendingAutoplayRef.current = true;
-      setAudioUrl(data.url);
+      audioGrantSeqRef.current += 1;
+      setAudioGrant({ id: audioGrantSeqRef.current, url: data.url });
       try {
         await refreshSession(sessionSlug);
       } catch {
@@ -917,13 +931,26 @@ export function ActivityPractice({
   };
 
   const handlePlaybackError = () => {
+    setPlaybackErrorMode('media');
     setPlaybackError(copy.activity.playbackErrorBody);
   };
-
   const handleRetryPlayback = () => {
+    const mode = playbackErrorMode;
     setPlaybackError(null);
-    // A fresh authorized request keeps replay counting authoritative; no
-    // client-side retry can bypass the pinned replay policy.
+    setPlaybackErrorMode(null);
+    if (mode === 'autoplay') {
+      // Retry the already-granted audio inside this user gesture; never spend
+      // another playback grant just because autoplay was blocked.
+      const element = audioRef.current;
+      if (!element) return;
+      void element.play().catch(() => {
+        setPlaybackErrorMode('autoplay');
+        setPlaybackError(copy.activity.playbackErrorBody);
+      });
+      return;
+    }
+    // Media failures need a fresh authorized grant so replay counting stays
+    // authoritative on the server.
     void handlePlayAudio();
   };
 
@@ -940,10 +967,7 @@ export function ActivityPractice({
     const slug = sessionSlug;
     const etag = etagRef.current;
     if (!slug || !etag) return;
-    if (
-      !mountedRef.current ||
-      sessionSlugRef.current !== slug
-    ) {
+    if (!mountedRef.current || sessionSlugRef.current !== slug) {
       return;
     }
     if (inFlightRef.current) {
@@ -1140,10 +1164,7 @@ export function ActivityPractice({
       previewUrlRef.current = url;
       setPreviewUrl(url);
     } finally {
-      if (
-        recorderRef.current === recorder ||
-        recorderRef.current === null
-      ) {
+      if (recorderRef.current === recorder || recorderRef.current === null) {
         if (recorderRef.current === recorder) recorderRef.current = null;
         recorderTransitionRef.current = false;
         if (mountedRef.current) {
@@ -1199,11 +1220,7 @@ export function ActivityPractice({
         }, limitMs);
       }
     } finally {
-      if (
-        recorderRef.current === recorder ||
-        recorderRef.current === null
-      ) {
-        if (recorderRef.current === recorder) recorderRef.current = null;
+      if (recorderRef.current === recorder || recorderRef.current === null) {
         recorderTransitionRef.current = false;
         if (mountedRef.current) setIsStartingRecording(false);
       }
@@ -1253,7 +1270,14 @@ export function ActivityPractice({
       signature,
       keyPrefix: 'ans',
       submit: (slug, etag, key) =>
-        m04Client.submitAnswer(slug, position, etag, stored.blob, key, durationMs),
+        m04Client.submitAnswer(
+          slug,
+          position,
+          etag,
+          stored.blob,
+          key,
+          durationMs,
+        ),
     });
   };
 
@@ -1362,7 +1386,7 @@ export function ActivityPractice({
     }
     if (!isSlotReachable(position)) return;
     pendingAutoplayRef.current = false;
-    setAudioUrl(null);
+    setAudioGrant(null);
     setPlaybackError(null);
     setActionError(null);
     setInlineError(null);
@@ -1564,6 +1588,11 @@ export function ActivityPractice({
                 isStartingRecording={isStartingRecording}
                 allowResubmit={allowResubmit}
                 audioUrl={audioUrl}
+                audioGrantKey={
+                  audioGrant
+                    ? `${sessionSlug ?? ''}:${activeSlot}:${audioGrant.id}`
+                    : null
+                }
                 previewUrl={previewUrl}
                 replayLimit={sessionData.limits.replayLimit ?? null}
                 maxAnswerDurationMs={
@@ -1954,11 +1983,7 @@ export function ActivityPractice({
 
               <div className="flex flex-col gap-2 pt-1">
                 {sessionSlug ? (
-                  <Button
-                    asChild
-                    tone="ai-activity"
-                    className="w-full"
-                  >
+                  <Button asChild tone="ai-activity" className="w-full">
                     <Link
                       href={localeHref(`/app/history/${sessionSlug}`, locale)}
                     >

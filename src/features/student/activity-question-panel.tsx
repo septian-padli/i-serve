@@ -39,6 +39,7 @@ export interface ActivityQuestionPanelProps {
   isStartingRecording: boolean;
   allowResubmit: boolean;
   audioUrl: string | null;
+  audioGrantKey?: string | null;
   previewUrl: string | null;
   replayLimit?: number | null;
   maxAnswerDurationMs?: number | null;
@@ -69,16 +70,19 @@ export function ActivityQuestionPanel({
   isStartingRecording,
   allowResubmit,
   audioUrl,
+  audioGrantKey = null,
   previewUrl,
   replayLimit = null,
   maxAnswerDurationMs = null,
   recordingElapsedMs = 0,
   recordingStream = null,
   selectedBoolean,
+  playbackError,
   onSelectBoolean,
   onSubmitBoolean,
   onPlayAudio,
   onPlaybackError,
+  onRetryPlayback,
   onStartRecording,
   onStopRecording,
   onRecordAgain,
@@ -95,7 +99,7 @@ export function ActivityQuestionPanel({
   const controlsBusy = isBusy || isStartingRecording;
 
   const replayReached = replayLimit !== null && slot.playedCount >= replayLimit;
-  const playbackIdentity = `${slot.position}:${slot.playedCount}:${audioUrl ?? ''}`;
+  const playbackIdentity = `${slot.position}:${slot.playedCount}:${audioGrantKey ?? ''}:${audioUrl ?? ''}`;
   const [endedPlaybackIdentity, setEndedPlaybackIdentity] = React.useState<
     string | null
   >(null);
@@ -171,7 +175,7 @@ export function ActivityQuestionPanel({
             allowPlaybackRate={false}
             allowVolumeControl
             allowReplayAfterEnded={false}
-            playbackGrantKey={slot.playedCount}
+            playbackGrantKey={audioGrantKey ?? slot.playedCount}
             playbackScope="student-practice"
             className="mt-4 border-0 bg-transparent p-0 shadow-none"
             onEnded={() => setEndedPlaybackIdentity(playbackIdentity)}
@@ -243,6 +247,23 @@ export function ActivityQuestionPanel({
           </div>
         ) : null}
 
+        {playbackError ? (
+          <div
+            role="alert"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-soft)] border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+          >
+            <span>{playbackError}</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={controlsBusy}
+              onClick={onRetryPlayback}
+            >
+              {activity.playbackRetryAction}
+            </Button>
+          </div>
+        ) : null}
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {replayReached && (audioEnded || !audioUrl)
             ? audioCopy.replayDisabled
