@@ -7,6 +7,58 @@ export interface LookupPageResult {
   readonly items: readonly LookupOption[];
   readonly hasMore: boolean;
 }
+export interface LookupPaginationState {
+  readonly scopeKey: string;
+  readonly searchKey: string | undefined;
+  readonly page: number;
+  readonly items: LookupOption[];
+  readonly hasMore: boolean;
+  readonly appliedResult: LookupPageResult | null;
+}
+export function createLookupPaginationState(
+  scopeKey: string,
+  searchKey: string | undefined,
+): LookupPaginationState {
+  return {
+    scopeKey,
+    searchKey,
+    page: 1,
+    items: [],
+    hasMore: false,
+    appliedResult: null,
+  };
+}
+export function lookupStateForScope(
+  state: LookupPaginationState,
+  scopeKey: string,
+  searchKey: string | undefined,
+): LookupPaginationState {
+  return state.scopeKey === scopeKey && state.searchKey === searchKey
+    ? state
+    : createLookupPaginationState(scopeKey, searchKey);
+}
+export function applyLookupPage(
+  state: LookupPaginationState,
+  scopeKey: string,
+  searchKey: string | undefined,
+  result: LookupPageResult,
+): LookupPaginationState {
+  const base = lookupStateForScope(state, scopeKey, searchKey);
+  return {
+    ...base,
+    items: mergeLookupOptions(base.page === 1 ? [] : base.items, result.items),
+    hasMore: result.hasMore,
+    appliedResult: result,
+  };
+}
+export function nextLookupPage(
+  state: LookupPaginationState,
+  scopeKey: string,
+  searchKey: string | undefined,
+): LookupPaginationState {
+  const base = lookupStateForScope(state, scopeKey, searchKey);
+  return { ...base, page: base.page + 1 };
+}
 
 /** Empty searches use the base key; literal terms such as "first-page" stay distinct. */
 export function lookupSearchKey(search: string): string | undefined {

@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  applyLookupPage,
+  createLookupPaginationState,
   lookupHasMore,
   lookupSearchKey,
+  lookupStateForScope,
   mergeLookupOptions,
+  nextLookupPage,
 } from './lookup-pagination';
 
 describe('lecturer lookup pagination', () => {
@@ -66,5 +70,34 @@ describe('lecturer lookup pagination', () => {
     expect(lookupHasMore({ page: 2, pageSize: 20, total: '45' })).toBe(true);
     expect(lookupHasMore({ page: 3, pageSize: 20, total: '45' })).toBe(false);
     expect(lookupHasMore({ page: 1, pageSize: 20, total: '0' })).toBe(false);
+  });
+  test('resets accumulated options when search or parent scope changes', () => {
+    const initial = createLookupPaginationState('unit-a', undefined);
+    const first = applyLookupPage(initial, 'unit-a', undefined, {
+      items: [{ value: 'unit-a-1', label: 'A One' }],
+      hasMore: true,
+    });
+    const second = nextLookupPage(first, 'unit-a', undefined);
+    expect(second.page).toBe(2);
+    const appended = applyLookupPage(second, 'unit-a', undefined, {
+      items: [{ value: 'unit-a-2', label: 'A Two' }],
+      hasMore: false,
+    });
+    expect(appended.items.map((option) => option.value)).toEqual([
+      'unit-a-1',
+      'unit-a-2',
+    ]);
+    const changedSearch = lookupStateForScope(appended, 'unit-a', 'needle');
+    expect(changedSearch.page).toBe(1);
+    expect(changedSearch.items).toEqual([]);
+    expect(changedSearch.appliedResult).toBeNull();
+    const changedParent = lookupStateForScope(appended, 'unit-b', undefined);
+    expect(changedParent.page).toBe(1);
+    expect(changedParent.items).toEqual([]);
+    const reset = applyLookupPage(changedParent, 'unit-b', undefined, {
+      items: [{ value: 'unit-b-1', label: 'B One' }],
+      hasMore: false,
+    });
+    expect(reset.items.map((option) => option.value)).toEqual(['unit-b-1']);
   });
 });

@@ -50,10 +50,14 @@ import {
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import {
+  applyLookupPage,
+  createLookupPaginationState,
   lookupHasMore,
   lookupSearchKey,
-  mergeLookupOptions,
+  lookupStateForScope,
+  nextLookupPage,
   type LookupOption,
+  type LookupPaginationState,
 } from './lookup-pagination';
 import type { QueryKey } from '@tanstack/react-query';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,6 +84,7 @@ const LOOKUP_PAGE_SIZE = 20;
 const LOOKUP_DEBOUNCE_MS = 300;
 function LookupSearchFilter({
   profileSlug,
+  scopeKey = '',
   queryKeyFor,
   loadOptions,
   defaultValue = 'all',
@@ -93,6 +98,7 @@ function LookupSearchFilter({
   onChange,
 }: {
   profileSlug: string;
+  scopeKey?: string;
   queryKeyFor: (search: string | undefined, page: number) => QueryKey;
   loadOptions: (
     search: string | undefined,
@@ -112,17 +118,9 @@ function LookupSearchFilter({
   const inputId = React.useId();
   const [queryInput, setQueryInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
-  const [lookupState, setLookupState] = React.useState<{
-    searchKey: string | undefined;
-    page: number;
-    items: LookupOption[];
-    hasMore: boolean;
-  }>({
-    searchKey: undefined,
-    page: 1,
-    items: [],
-    hasMore: false,
-  });
+  const [lookupState, setLookupState] = React.useState<LookupPaginationState>(
+    () => createLookupPaginationState(scopeKey, undefined),
+  );
   const [selectedLabel, setSelectedLabel] = React.useState('');
   const searchKey = React.useMemo(
     () => lookupSearchKey(debouncedSearch),
@@ -135,10 +133,7 @@ function LookupSearchFilter({
     );
     return () => clearTimeout(timer);
   }, [queryInput]);
-  const activeLookup =
-    lookupState.searchKey === searchKey
-      ? lookupState
-      : { searchKey, page: 1, items: [], hasMore: false };
+  const activeLookup = lookupStateForScope(lookupState, scopeKey, searchKey);
   const optionsQuery = useAuthorizedQuery({
     profileSlug,
     role: 'lecturer',
@@ -147,24 +142,13 @@ function LookupSearchFilter({
     access: {},
     ttl: 'lecturerManagement',
   });
-  React.useEffect(() => {
-    if (optionsQuery.status !== 'ready') return;
-    const result = optionsQuery.data;
-    setLookupState((current) => {
-      const base =
-        current.searchKey === searchKey
-          ? current
-          : { searchKey, page: 1, items: [], hasMore: false };
-      return {
-        ...base,
-        items: mergeLookupOptions(
-          base.page === 1 ? [] : base.items,
-          result.items,
-        ),
-        hasMore: result.hasMore,
-      };
-    });
-  }, [optionsQuery.status, optionsQuery.data, searchKey, activeLookup.page]);
+  const readyResult =
+    optionsQuery.status === 'ready' ? optionsQuery.data : null;
+  if (readyResult !== null && lookupState.appliedResult !== readyResult) {
+    setLookupState((current) =>
+      applyLookupPage(current, scopeKey, searchKey, readyResult),
+    );
+  }
   const items = activeLookup.items;
   const hasMore = activeLookup.hasMore;
   const selectedItem = items.find((item) => item.value === value);
@@ -231,13 +215,9 @@ function LookupSearchFilter({
           disabled={optionsQuery.status === 'loading'}
           onClick={() => {
             if (optionsQuery.status === 'loading') return;
-            setLookupState((current) => {
-              const base =
-                current.searchKey === searchKey
-                  ? current
-                  : { searchKey, page: 1, items: [], hasMore: false };
-              return { ...base, page: base.page + 1 };
-            });
+            setLookupState((current) =>
+              nextLookupPage(current, scopeKey, searchKey),
+            );
           }}
         >
           {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
