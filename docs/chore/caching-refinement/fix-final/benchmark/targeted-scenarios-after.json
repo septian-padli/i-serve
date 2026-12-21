@@ -1,0 +1,558 @@
+{
+  "label": "after",
+  "generatedAt": "2026-12-21T00:18:05.401Z",
+  "repetitions": 5,
+  "baseUrl": "http://127.0.0.1:3260",
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "rows": [
+    {
+      "scenario": "warm_authorization_freshness",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 1851.053667,
+      "metrics": {
+        "warmDashboardDataGets": 0,
+        "warmDashboardAccessGets": 1,
+        "warmDashboardDataPaths": [],
+        "warmCatalogDataGets": 0,
+        "warmCatalogAccessGets": 1,
+        "contentVisible": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "validation_failure_hides_cache",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 2778.5165,
+      "metrics": {
+        "hiddenWhilePendingOrFailed": true,
+        "errorRetryVisible": true,
+        "dataGetsDuringFailure": 0,
+        "dataGetsAfterRecovery": 0,
+        "failureDataPaths": [],
+        "recoveryDataPaths": []
+      },
+      "error": null
+    },
+    {
+      "scenario": "availability_revocation_and_restore",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 2018.2891670000008,
+      "metrics": {
+        "hiddenAfterDisable": true,
+        "accessValidationsAfterDisable": 7,
+        "dataGetsAfterDisable": 6,
+        "restoredVisible": true,
+        "restoreStatus": 200
+      },
+      "error": null
+    },
+    {
+      "scenario": "history_cursor_filter_reset",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 2295.687166999999,
+      "metrics": {
+        "initialRows": 10,
+        "loadMoreVisible": true,
+        "rowsAfterLoadMore": 11,
+        "uniqueLinksAfterLoadMore": 11,
+        "rowsAfterFilter": 0,
+        "uniqueLinksAfterFilter": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_catalog_batching",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 2150.6448330000003,
+      "metrics": {
+        "catalogAccessGets": 1,
+        "catalogDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 208,
+            "identifierCount": 7,
+            "categoryCounts": {
+              "unitSlugs": 6,
+              "catalog": 1
+            },
+            "hasUnit": true,
+            "hasScenario": false,
+            "hasCatalog": true
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_practice_batching",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 4685.6537499999995,
+      "metrics": {
+        "practiceAccessGets": 1,
+        "practiceDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 80,
+            "identifierCount": 2,
+            "categoryCounts": {
+              "unitSlugs": 1,
+              "scenarioRefs": 1
+            },
+            "hasUnit": true,
+            "hasScenario": true,
+            "hasCatalog": false
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_authorization_freshness",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 1435.1640420000003,
+      "metrics": {
+        "warmDashboardDataGets": 0,
+        "warmDashboardAccessGets": 1,
+        "warmDashboardDataPaths": [],
+        "warmCatalogDataGets": 0,
+        "warmCatalogAccessGets": 1,
+        "contentVisible": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "validation_failure_hides_cache",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 2734.1427079999994,
+      "metrics": {
+        "hiddenWhilePendingOrFailed": true,
+        "errorRetryVisible": true,
+        "dataGetsDuringFailure": 0,
+        "dataGetsAfterRecovery": 0,
+        "failureDataPaths": [],
+        "recoveryDataPaths": []
+      },
+      "error": null
+    },
+    {
+      "scenario": "availability_revocation_and_restore",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 1969.7697910000024,
+      "metrics": {
+        "hiddenAfterDisable": true,
+        "accessValidationsAfterDisable": 7,
+        "dataGetsAfterDisable": 5,
+        "restoredVisible": true,
+        "restoreStatus": 200
+      },
+      "error": null
+    },
+    {
+      "scenario": "history_cursor_filter_reset",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 2230.2534589999996,
+      "metrics": {
+        "initialRows": 10,
+        "loadMoreVisible": true,
+        "rowsAfterLoadMore": 11,
+        "uniqueLinksAfterLoadMore": 11,
+        "rowsAfterFilter": 0,
+        "uniqueLinksAfterFilter": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_catalog_batching",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 2102.7993750000023,
+      "metrics": {
+        "catalogAccessGets": 1,
+        "catalogDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 208,
+            "identifierCount": 7,
+            "categoryCounts": {
+              "unitSlugs": 6,
+              "catalog": 1
+            },
+            "hasUnit": true,
+            "hasScenario": false,
+            "hasCatalog": true
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_practice_batching",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 4976.709666999999,
+      "metrics": {
+        "practiceAccessGets": 1,
+        "practiceDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 80,
+            "identifierCount": 2,
+            "categoryCounts": {
+              "unitSlugs": 1,
+              "scenarioRefs": 1
+            },
+            "hasUnit": true,
+            "hasScenario": true,
+            "hasCatalog": false
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_authorization_freshness",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 1446.3740000000034,
+      "metrics": {
+        "warmDashboardDataGets": 0,
+        "warmDashboardAccessGets": 1,
+        "warmDashboardDataPaths": [],
+        "warmCatalogDataGets": 0,
+        "warmCatalogAccessGets": 1,
+        "contentVisible": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "validation_failure_hides_cache",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 2701.625374999996,
+      "metrics": {
+        "hiddenWhilePendingOrFailed": true,
+        "errorRetryVisible": true,
+        "dataGetsDuringFailure": 0,
+        "dataGetsAfterRecovery": 0,
+        "failureDataPaths": [],
+        "recoveryDataPaths": []
+      },
+      "error": null
+    },
+    {
+      "scenario": "availability_revocation_and_restore",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 1969.7616249999992,
+      "metrics": {
+        "hiddenAfterDisable": true,
+        "accessValidationsAfterDisable": 7,
+        "dataGetsAfterDisable": 5,
+        "restoredVisible": true,
+        "restoreStatus": 200
+      },
+      "error": null
+    },
+    {
+      "scenario": "history_cursor_filter_reset",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 2268.2746659999975,
+      "metrics": {
+        "initialRows": 10,
+        "loadMoreVisible": true,
+        "rowsAfterLoadMore": 11,
+        "uniqueLinksAfterLoadMore": 11,
+        "rowsAfterFilter": 0,
+        "uniqueLinksAfterFilter": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_catalog_batching",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 2126.3872090000004,
+      "metrics": {
+        "catalogAccessGets": 1,
+        "catalogDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 208,
+            "identifierCount": 7,
+            "categoryCounts": {
+              "unitSlugs": 6,
+              "catalog": 1
+            },
+            "hasUnit": true,
+            "hasScenario": false,
+            "hasCatalog": true
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_practice_batching",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 4671.801500000001,
+      "metrics": {
+        "practiceAccessGets": 1,
+        "practiceDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 80,
+            "identifierCount": 2,
+            "categoryCounts": {
+              "unitSlugs": 1,
+              "scenarioRefs": 1
+            },
+            "hasUnit": true,
+            "hasScenario": true,
+            "hasCatalog": false
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_authorization_freshness",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 1468.3152499999997,
+      "metrics": {
+        "warmDashboardDataGets": 0,
+        "warmDashboardAccessGets": 1,
+        "warmDashboardDataPaths": [],
+        "warmCatalogDataGets": 0,
+        "warmCatalogAccessGets": 1,
+        "contentVisible": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "validation_failure_hides_cache",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 2726.7397920000003,
+      "metrics": {
+        "hiddenWhilePendingOrFailed": true,
+        "errorRetryVisible": true,
+        "dataGetsDuringFailure": 0,
+        "dataGetsAfterRecovery": 0,
+        "failureDataPaths": [],
+        "recoveryDataPaths": []
+      },
+      "error": null
+    },
+    {
+      "scenario": "availability_revocation_and_restore",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 1939.2260000000024,
+      "metrics": {
+        "hiddenAfterDisable": true,
+        "accessValidationsAfterDisable": 7,
+        "dataGetsAfterDisable": 5,
+        "restoredVisible": true,
+        "restoreStatus": 200
+      },
+      "error": null
+    },
+    {
+      "scenario": "history_cursor_filter_reset",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 1751.257875000003,
+      "metrics": {
+        "initialRows": 10,
+        "loadMoreVisible": true,
+        "rowsAfterLoadMore": 11,
+        "uniqueLinksAfterLoadMore": 11,
+        "rowsAfterFilter": 0,
+        "uniqueLinksAfterFilter": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_catalog_batching",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 2189.4801669999943,
+      "metrics": {
+        "catalogAccessGets": 1,
+        "catalogDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 208,
+            "identifierCount": 7,
+            "categoryCounts": {
+              "unitSlugs": 6,
+              "catalog": 1
+            },
+            "hasUnit": true,
+            "hasScenario": false,
+            "hasCatalog": true
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_practice_batching",
+      "repetition": 4,
+      "status": "ok",
+      "durationMs": 4626.954208000003,
+      "metrics": {
+        "practiceAccessGets": 1,
+        "practiceDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 80,
+            "identifierCount": 2,
+            "categoryCounts": {
+              "unitSlugs": 1,
+              "scenarioRefs": 1
+            },
+            "hasUnit": true,
+            "hasScenario": true,
+            "hasCatalog": false
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_authorization_freshness",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 1528.7511670000022,
+      "metrics": {
+        "warmDashboardDataGets": 0,
+        "warmDashboardAccessGets": 1,
+        "warmDashboardDataPaths": [],
+        "warmCatalogDataGets": 0,
+        "warmCatalogAccessGets": 1,
+        "contentVisible": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "validation_failure_hides_cache",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 2734.3504160000084,
+      "metrics": {
+        "hiddenWhilePendingOrFailed": true,
+        "errorRetryVisible": true,
+        "dataGetsDuringFailure": 0,
+        "dataGetsAfterRecovery": 0,
+        "failureDataPaths": [],
+        "recoveryDataPaths": []
+      },
+      "error": null
+    },
+    {
+      "scenario": "availability_revocation_and_restore",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 1948.1174169999867,
+      "metrics": {
+        "hiddenAfterDisable": true,
+        "accessValidationsAfterDisable": 7,
+        "dataGetsAfterDisable": 5,
+        "restoredVisible": true,
+        "restoreStatus": 200
+      },
+      "error": null
+    },
+    {
+      "scenario": "history_cursor_filter_reset",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 2224.2036249999946,
+      "metrics": {
+        "initialRows": 10,
+        "loadMoreVisible": true,
+        "rowsAfterLoadMore": 11,
+        "uniqueLinksAfterLoadMore": 11,
+        "rowsAfterFilter": 0,
+        "uniqueLinksAfterFilter": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_catalog_batching",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 2111.1551670000044,
+      "metrics": {
+        "catalogAccessGets": 1,
+        "catalogDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 208,
+            "identifierCount": 7,
+            "categoryCounts": {
+              "unitSlugs": 6,
+              "catalog": 1
+            },
+            "hasUnit": true,
+            "hasScenario": false,
+            "hasCatalog": true
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "warm_practice_batching",
+      "repetition": 5,
+      "status": "ok",
+      "durationMs": 4980.307417000004,
+      "metrics": {
+        "practiceAccessGets": 1,
+        "practiceDataGets": 0,
+        "batches": [
+          {
+            "encodedQueryLength": 80,
+            "identifierCount": 2,
+            "categoryCounts": {
+              "unitSlugs": 1,
+              "scenarioRefs": 1
+            },
+            "hasUnit": true,
+            "hasScenario": true,
+            "hasCatalog": false
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "scenario": "ttl_expiry_revalidation",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 21873.76279200001,
+      "metrics": {
+        "waitMs": 21000,
+        "dataGetsAfterExpiry": 3,
+        "accessGetsAfterExpiry": 3
+      },
+      "error": null
+    }
+  ]
+}
