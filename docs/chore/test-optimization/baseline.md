@@ -74,3 +74,19 @@ R07.0 executed no tests, builds, servers, DB connections/SQL or Docker state cha
 | Docker | 4 CPU / 3.825 GiB allocated; live i-serve dev containers ~608 MiB across 5 containers; 15.19 GiB reclaimable build cache | measured read-only |
 | Existing listeners | dev PG/Garage 5434/3900/3903; other worktree dev/test PG/Garage 5533/5534/3910/3913; no i-serve Next/realtime app listening | measured read-only |
 | Scenario estimates (unverified) | F1 one standby ~1.93 GiB peak; F2 two ~3.86 GiB; F3 three ~5.79 GiB burst-only; F5 shared infra ~5.45 GiB; Next/Chromium/PG-under-load RSS not measured | estimate / unknown |
+
+### R07.1 dedicated t1 measurements (observations, not matched benchmark)
+Measured with Bun 1.3.14, Docker Desktop allocation unchanged at 4 CPU / 3.825 GiB, PostgreSQL 18.3 and Garage 2.6.0, host-global state root `~/.local/state/i-serve-test-env`; no developer DB query or mutation. Raw values are in [`runs/R07.1/05-resource-measurements.csv`](runs/R07.1/05-resource-measurements.csv).
+| Observation | Value | Basis |
+|---|---|---|
+| Cold t1 PostgreSQL up | 7.112 s first generation; 7.222 s final post-review regression | measured command wall |
+| Warm idempotent up | 1.446 s; same container/volume, no restart | measured command wall |
+| Lazy Garage start | 8.856 s; dedicated loopback ports 5601/5602 | measured command wall |
+| Targeted banner runner | 11 pass / 0 fail / 58 expect; 3.102 s wall | measured wrapper invocation |
+| Targeted DB cleanup | banner/guard/fk-index probes all left only template/postgres DBs; lease released | measured runtime/DB list |
+| Shutdown/reuse/reset | down 2.138 s; repeat down 0.377 s; reuse restart 7.454 s; reset 1.220 s | measured command wall |
+| Idle container memory | PostgreSQL 49.18 MiB + Garage 7.23 MiB when both ready (M3); PostgreSQL ~47.0 MiB + Garage 6.49 MiB just before down | `docker stats --no-stream`; do not double count 3.825 GiB Docker VM allocation |
+| Peak observed test memory | PostgreSQL cgroup peak 154.75 MiB after banner group; 126.23 MiB after fk-index migrations on a later generation | measured cgroup `memory.peak`; Garage peak unavailable (no shell) |
+| Host baseline → final | free 49% → 45%; swap used 3939 → 3109.94 MiB (swap total changed 5120 → 4096 MiB); `/` avail 37 → 35 GiB | measured read-only snapshots |
+| Final t1 state | absent/stopped; no t1 containers, volumes, networks, listeners or leases; developer containers unchanged healthy (~608 MiB) | final audit |
+Estimates/unknown: disk delta while t1 was running was not captured; Docker image/cache changed externally during the session (48→51 images, new unrelated image observed), not attributed to t1; Next.js/Chromium/realtime/Garage peak RSS are not measured by R07.1 and must not be extrapolated from PostgreSQL-only data.
