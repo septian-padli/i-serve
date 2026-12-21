@@ -88,6 +88,8 @@ export const FAST_TEST_FILES = [
   'tests/infrastructure/ai/tts/gemini-tts-generator.test.ts',
   'tests/infrastructure/ai/tts/tts-quota-gate.test.ts',
   'tests/infrastructure/fast-suite.test.ts',
+  'tests/infrastructure/preflight-root.test.ts',
+  'tests/infrastructure/test-smtp-preload.test.ts',
   'tests/integration/observability/logging.test.ts',
   'tests/learning-content/catalog-contract.test.ts',
   'tests/realtime/binary-frame.test.ts',

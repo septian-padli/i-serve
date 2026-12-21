@@ -2,6 +2,10 @@ import { SQL } from 'bun';
 import '../../tests/setup/offline-ai';
 import { startTestSmtpServer } from '../../tests/setup/test-smtp-server';
 import {
+  SMTP_OWNERSHIP_ENV_KEY,
+  createSmtpOwnershipMarker,
+} from '../../tests/setup/test-smtp-ownership';
+import {
   assertIsolatedTestDatabase,
   parseDatabaseTarget,
 } from '../database/guard';
@@ -49,6 +53,7 @@ function childEnvironment(
   for (const [key, value] of Object.entries(env)) {
     if (value !== undefined) next[key] = value;
   }
+  delete next[SMTP_OWNERSHIP_ENV_KEY];
   next[mode === 'e2e' ? 'E2E_DATABASE_URL' : 'TEST_DATABASE_URL'] = url;
   if (mode !== 'e2e') {
     // Unit and integration route tests build Requests against localhost:3000;
@@ -61,6 +66,11 @@ function childEnvironment(
     // documented default prefix when cookies are asserted directly.
     delete next.BETTER_AUTH_COOKIE_PREFIX;
     if (smtp) {
+      next[SMTP_OWNERSHIP_ENV_KEY] = createSmtpOwnershipMarker({
+        host: smtp.host,
+        port: smtp.port,
+        ownerPid: process.pid,
+      });
       next.SMTP_HOST = smtp.host;
       next.SMTP_PORT = String(smtp.port);
       next.SMTP_SECURE = 'false';
@@ -170,7 +180,7 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
       ephemeralUrl,
       smtp ? { host: smtp.host, port: smtp.port } : undefined,
     );
-    const preflight = await runPreflight(mode, env);
+    const preflight = await runPreflight(mode, env, { root: options.cwd });
     console.log(`preflight ${preflight.mode}: OK (ephemeral ${databaseName})`);
 
     child = Bun.spawn({

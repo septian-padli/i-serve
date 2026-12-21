@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 import { resolve } from 'node:path';
 import { SQL } from 'bun';
@@ -23,10 +23,8 @@ export class PreflightError extends Error {
   }
 }
 
-const ROOT = resolve(import.meta.dir, '../..');
-const BUNFIG_PATH = resolve(ROOT, 'bunfig.toml');
-const SMTP_PRELOAD_PATH = resolve(ROOT, 'tests/setup/test-smtp.ts');
-const SMTP_PRELOAD_ENTRY = './tests/setup/test-smtp.ts';
+const DEFAULT_ROOT = resolve(import.meta.dir, '../..');
+export const SMTP_PRELOAD_ENTRY = './tests/setup/test-smtp.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -72,21 +70,48 @@ function requireOwner(
   }
 }
 
-function checkPreload(issues: string[]): void {
-  if (!existsSync(SMTP_PRELOAD_PATH)) {
-    issues.push(`test SMTP preload is missing: ${SMTP_PRELOAD_PATH}`);
-    return;
+/**
+ * Resolves the root preflight validates. The default is this repository;
+ * an explicit root is resolved against the process cwd so a snapshot tree can
+ * be validated without changing global process state.
+ */
+export function resolvePreflightRoot(root?: string): string {
+  return root === undefined ? DEFAULT_ROOT : resolve(process.cwd(), root);
+}
+
+/**
+ * File-based preflight checks for a repository root: the test SMTP preload
+ * must exist and bunfig.toml must wire it into [test].preload. Returns issues
+ * instead of throwing so callers can aggregate them.
+ */
+export function checkPreflightFiles(root?: string): string[] {
+  const effectiveRoot = resolvePreflightRoot(root);
+  const issues: string[] = [];
+  if (!existsSync(effectiveRoot)) {
+    issues.push(`preflight root is missing: ${effectiveRoot}`);
+    return issues;
   }
-  if (!existsSync(BUNFIG_PATH)) {
+  if (!statSync(effectiveRoot).isDirectory()) {
+    issues.push(`preflight root is not a directory: ${effectiveRoot}`);
+    return issues;
+  }
+  const bunfigPath = resolve(effectiveRoot, 'bunfig.toml');
+  const smtpPreloadPath = resolve(effectiveRoot, 'tests/setup/test-smtp.ts');
+  if (!existsSync(smtpPreloadPath)) {
+    issues.push(`test SMTP preload is missing: ${smtpPreloadPath}`);
+    return issues;
+  }
+  if (!existsSync(bunfigPath)) {
     issues.push('bunfig.toml is missing; test SMTP preload is not wired');
-    return;
+    return issues;
   }
-  const bunfig = readFileSync(BUNFIG_PATH, 'utf8');
+  const bunfig = readFileSync(bunfigPath, 'utf8');
   if (!bunfig.includes(SMTP_PRELOAD_ENTRY)) {
     issues.push(
       `bunfig.toml must list ${SMTP_PRELOAD_ENTRY} in [test].preload`,
     );
   }
+  return issues;
 }
 
 async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
@@ -165,7 +190,11 @@ function portOpen(port: number): Promise<boolean> {
   });
 }
 
-async function checkE2eRuntime(env: Env, issues: string[]): Promise<void> {
+async function checkE2eRuntime(
+  env: Env,
+  issues: string[],
+  root: string,
+): Promise<void> {
   const baseUrl = valueOf(env, 'E2E_BASE_URL');
   if (baseUrl) {
     requireHttpUrl(env, 'E2E_BASE_URL', issues);
@@ -173,7 +202,7 @@ async function checkE2eRuntime(env: Env, issues: string[]): Promise<void> {
   }
 
   if (!valueOf(env, 'E2E_WEB_SERVER_COMMAND')) {
-    const buildId = resolve(ROOT, '.next/BUILD_ID');
+    const buildId = resolve(root, '.next/BUILD_ID');
     if (!existsSync(buildId)) {
       issues.push(
         'production build is missing (.next/BUILD_ID); run `bun run build` before E2E',
@@ -218,6 +247,12 @@ function checkPlaywrightBrowser(issues: string[]): void {
   }
 }
 
+export interface PreflightOptions {
+  probeDatabase?: boolean;
+  /** Repository or snapshot root; defaults to this repository. */
+  root?: string;
+}
+
 /**
  * Fail fast when the test environment cannot run the requested suite. Probes
  * only the isolated database and cheap local runtime facts; no test runs here.
@@ -225,12 +260,13 @@ function checkPlaywrightBrowser(issues: string[]): void {
 export async function runPreflight(
   mode: SuiteMode,
   env: Env = process.env,
-  options: { probeDatabase?: boolean } = {},
+  options: PreflightOptions = {},
 ): Promise<PreflightResult> {
   const issues: string[] = [];
   const shouldProbe = options.probeDatabase ?? true;
+  const root = resolvePreflightRoot(options.root);
 
-  checkPreload(issues);
+  issues.push(...checkPreflightFiles(root));
   requireValue(env, 'DATABASE_URL', issues);
   requireValue(env, 'BETTER_AUTH_SECRET', issues);
   requireValue(env, 'BETTER_AUTH_URL', issues);
@@ -267,7 +303,7 @@ export async function runPreflight(
     requireValue(env, 'BOOTSTRAP_LECTURER_EMAIL', issues);
     requireValue(env, 'BOOTSTRAP_LECTURER_PASSWORD', issues);
     checkPlaywrightBrowser(issues);
-    await checkE2eRuntime(env, issues);
+    await checkE2eRuntime(env, issues, root);
   }
 
   if (issues.length === 0 && testUrl && shouldProbe) {
