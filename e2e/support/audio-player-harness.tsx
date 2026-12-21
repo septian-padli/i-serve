@@ -125,6 +125,16 @@ function AudioPlayerHarnessApp() {
     >
       <AudioPlayerProvider>
         <main className="mx-auto max-w-4xl space-y-6">
+          <section data-testid="variant-large" className="space-y-2">
+            <h2 className="text-sm font-semibold">Large</h2>
+            <AudioPlayer
+              src="/__qa_audio/clip-2.wav"
+              type="large"
+              locale={locale}
+              label="Dedicated Listening Dialogue"
+              playbackScope="table-scope"
+            />
+          </section>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -207,17 +217,6 @@ function AudioPlayerHarnessApp() {
               allowReplayAfterEnded={false}
               playbackGrantKey={grantKey}
               playbackScope="restricted-scope"
-            />
-          </section>
-
-          <section data-testid="variant-large" className="space-y-2">
-            <h2 className="text-sm font-semibold">Large</h2>
-            <AudioPlayer
-              src="/__qa_audio/clip-2.wav"
-              type="large"
-              locale={locale}
-              label="Dedicated Listening Dialogue"
-              playbackScope="table-scope"
             />
           </section>
 

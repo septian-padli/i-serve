@@ -52,9 +52,11 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(
-      page.getByText('Your spoken response was recorded for this question.', {
-        exact: true,
-      }),
+      page
+        .getByText('Your spoken response was recorded for this question.', {
+          exact: true,
+        })
+        .first(),
     ).toBeVisible();
   }
 
@@ -71,8 +73,7 @@ test.describe('Student practice journeys', () => {
     const questionAudio: string[] = [];
     for (let position = 1; position <= 5; position += 1) {
       await page
-        .locator('main nav')
-        .first()
+        .getByRole('navigation', { name: /^\d+ \/ 5 answered$/ })
         .getByRole('button')
         .nth(position - 1)
         .click();
@@ -89,16 +90,13 @@ test.describe('Student practice journeys', () => {
 
     await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
     await expect(
-      page
-        .getByText('Post-session assessment pending', { exact: true })
-        .first(),
+      page.getByText('Post-session evaluation', { exact: true }).first(),
     ).toBeVisible();
     await expect(
       page
-        .getByText(
-          'Assessment runs after the session ends. The score will appear in your history once evaluation is complete.',
-          { exact: true },
-        )
+        .getByText('View the final result once evaluation finishes.', {
+          exact: true,
+        })
         .first(),
     ).toBeVisible();
     await page.getByRole('link', { name: 'View session in history' }).click();
