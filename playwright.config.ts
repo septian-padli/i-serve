@@ -77,6 +77,13 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
+    // Browser matrix policy: this Chromium project is the always-available
+    // baseline. e2e/audio-player.spec.ts also launches Firefox and WebKit
+    // directly; those targets skip with an explicit reason unless their
+    // binaries are installed (`bunx playwright install firefox webkit`).
+    // CI installs Chromium only. For release verification, install the extra
+    // browsers and set E2E_REQUIRE_CROSS_BROWSER=1 so a missing engine fails
+    // instead of skipping.
     {
       name: 'chromium',
       use: {

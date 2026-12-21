@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   devices,
@@ -16,11 +16,7 @@ import {
   requireEnv,
 } from './support/accounts';
 import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
-
-const SCREENSHOT_DIR = resolve(
-  process.env.PLAYWRIGHT_SCREENSHOT_DIR ??
-    join(process.cwd(), 'test-results/audio-player-screenshots'),
-);
+import { captureScreenshot } from './support/screenshots';
 
 const HARNESS_URL = '/__qa_audio_harness';
 
@@ -213,10 +209,6 @@ async function releasePageAudio(page: Page) {
 }
 
 test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
-  test.beforeAll(() => {
-    mkdirSync(SCREENSHOT_DIR, { recursive: true });
-  });
-
   test('variants, DataTable safety, playback coordination, restrictions, themes, localization, and responsive viewports', async ({
     page,
   }) => {
@@ -418,22 +410,19 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     }
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.screenshot({
-      path: join(SCREENSHOT_DIR, 'audio-player-variants-dark.png'),
+    await captureScreenshot(page, 'audio-player-variants-dark.png', {
       fullPage: true,
     });
 
     await page.getByTestId('toggle-theme').click();
     await page.setViewportSize({ width: 390, height: 844 });
     await assertNoHorizontalOverflow(page, 'chromium-390px-light');
-    await page.screenshot({
-      path: join(SCREENSHOT_DIR, 'audio-player-variants-light-mobile.png'),
+    await captureScreenshot(page, 'audio-player-variants-light-mobile.png', {
       fullPage: true,
     });
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.screenshot({
-      path: join(SCREENSHOT_DIR, 'audio-player-variants-light.png'),
+    await captureScreenshot(page, 'audio-player-variants-light.png', {
       fullPage: true,
     });
 
@@ -464,8 +453,21 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     ]);
     if (timer) clearTimeout(timer);
   });
+  /**
+   * Cross-browser media matrix.
+   *
+   * - `android-chrome` runs on the configured Chromium project and is always
+   *   available.
+   * - `firefox-desktop` and the WebKit targets need extra browser binaries.
+   *   They skip with an explicit reason when absent (the CI default, which
+   *   installs Chromium only).
+   * - Set `E2E_REQUIRE_CROSS_BROWSER=1` for release verification: a missing
+   *   binary then fails the test instead of skipping.
+   */
+  const REQUIRE_CROSS_BROWSER = process.env.E2E_REQUIRE_CROSS_BROWSER === '1';
   const engineTargets: Array<{
     name: string;
+    engine: 'chromium' | 'firefox' | 'webkit';
     executablePath?: () => string;
     launch?: () => Promise<Browser>;
     sharedWebkit?: boolean;
@@ -474,6 +476,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
   }> = [
     {
       name: 'firefox-desktop',
+      engine: 'firefox',
       executablePath: () => firefox.executablePath(),
       launch: () => firefox.launch({ args: [] }),
       contextOptions: { viewport: { width: 1280, height: 800 } },
@@ -481,11 +484,13 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     },
     {
       name: 'android-chrome',
+      engine: 'chromium',
       contextOptions: { ...devices['Pixel 7'] },
       expectVolumeSlider: true,
     },
     {
       name: 'webkit-desktop',
+      engine: 'webkit',
       executablePath: () => webkit.executablePath(),
       sharedWebkit: true,
       contextOptions: { viewport: { width: 1280, height: 800 } },
@@ -493,6 +498,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     },
     {
       name: 'iphone-safari-webkit',
+      engine: 'webkit',
       executablePath: () => webkit.executablePath(),
       sharedWebkit: true,
       contextOptions: { ...devices['iPhone 14'] },
@@ -500,6 +506,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     },
     {
       name: 'ipad-safari-webkit',
+      engine: 'webkit',
       executablePath: () => webkit.executablePath(),
       sharedWebkit: true,
       contextOptions: { ...devices['iPad (gen 7)'] },
@@ -514,10 +521,18 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     }) => {
       test.setTimeout(60_000);
       if (target.executablePath) {
-        test.skip(
-          !existsSync(target.executablePath()),
-          `${target.name} browser binary is not installed in this environment`,
-        );
+        const installed = existsSync(target.executablePath());
+        const reason =
+          `${target.name} (${target.engine}) browser binary is not installed; ` +
+          'install it with `bunx playwright install firefox webkit`';
+        if (REQUIRE_CROSS_BROWSER) {
+          expect(installed, reason).toBe(true);
+        } else {
+          test.skip(
+            !installed,
+            `${reason} (optional target; set E2E_REQUIRE_CROSS_BROWSER=1 to require it)`,
+          );
+        }
       }
       const standaloneHarnessUrl = `${baseURL ?? 'http://127.0.0.1:3100'}${HARNESS_URL}`;
       const ownBrowser = target.sharedWebkit
@@ -594,10 +609,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
 
         expect(hydrationErrors).toEqual([]);
         await releasePageAudio(page);
-        await page.screenshot({
-          path: join(SCREENSHOT_DIR, `audio-player-${target.name}.png`),
-          fullPage: false,
-        });
+        await captureScreenshot(page, `audio-player-${target.name}.png`);
       } finally {
         // Release WebKit/CoreAudio media decoders before teardown; closing the
         // context releases routes without an unbounded WebKit unroute wait.
@@ -654,10 +666,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     await expect(page.locator('audio[controls]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'lecturer-question-bank');
     await compactPlayers.first().scrollIntoViewIfNeeded();
-    await page.screenshot({
-      path: join(SCREENSHOT_DIR, 'feature-lecturer-question-bank.png'),
-      fullPage: false,
-    });
+    await captureScreenshot(page, 'feature-lecturer-question-bank.png');
 
     // Inspect Lecturer Vocabulary Bank compact players on seeded menu-talk scenario.
     await page.goto('/admin/learning/menu-talk/scenarios/menu-explanation');
@@ -673,10 +682,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
       if ((await vocabPlayers.count()) > 0) {
         await expect(vocabPlayers.first()).toBeVisible();
         await assertNoHorizontalOverflow(page, 'lecturer-vocab-bank');
-        await page.screenshot({
-          path: join(SCREENSHOT_DIR, 'feature-lecturer-vocab-bank.png'),
-          fullPage: false,
-        });
+        await captureScreenshot(page, 'feature-lecturer-vocab-bank.png');
       }
     }
 
@@ -697,9 +703,6 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     ).toBeVisible();
     await expect(page.locator('audio[controls]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'student-catch-the-point');
-    await page.screenshot({
-      path: join(SCREENSHOT_DIR, 'feature-student-catch-the-point.png'),
-      fullPage: false,
-    });
+    await captureScreenshot(page, 'feature-student-catch-the-point.png');
   });
 });

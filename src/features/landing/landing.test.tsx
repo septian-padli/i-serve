@@ -321,6 +321,9 @@ describe('landing server-rendered information architecture', () => {
 
     // The journey illustration is the supplied WebP, decorative and sized.
     expect(markup).toContain('src="/assets/images/book-mic-illustration.webp"');
+    expect(
+      markup.match(/src="\/assets\/images\/book-mic-illustration\.webp"/g),
+    ).toHaveLength(1);
     const journeyArtIndex = markup.indexOf(
       'src="/assets/images/book-mic-illustration.webp"',
     );
