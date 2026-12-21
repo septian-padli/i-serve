@@ -111,6 +111,7 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Unit and feature checks            | `bun run test:unit`                                          |
 | QA integration checks              | `bun run test:integration`                                   |
 | Browser E2E                        | `bun run test:e2e`                                           |
+| Freeze evidence gate               | `bun run test:evidence -- run --baseline <ref> --candidate <ref> --out <dir>` |
 
 ### Isolated Worktree Development
 
@@ -136,6 +137,17 @@ Run the whole stack in one terminal with `make dev` (web, realtime and worker on
 The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `SEED_DATASET_ANCHOR` supplies deterministic isolated test input; a conflicting override fails. Catch the Point retains mixed-modality withholding rather than inventing scored Boolean evidence. See [F01–F07 remediation status](docs/chore/full-local-database-seeder/remediation.md) for supported outcomes and actual verification evidence.
 
 Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. `bun run test:unit`, `bun run test:integration`, and `bun run test:e2e` run preflight first, create an ephemeral isolated QA/E2E database, and drop it when the suite exits. Unit runs load a loopback SMTP stub so sign-up fixtures need no real relay; assertions that exercise the unavailable-mail path still remove SMTP values deliberately. Browser E2E uses `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default with tracing off unless `E2E_TRACE=1`. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
+
+### Freeze Evidence Gate
+
+Run the evidence gate only when a candidate commit is frozen for closure or release evidence. It archives the baseline and candidate commits into isolated snapshots, runs the full unit suite serially on ephemeral QA databases, compares failure multisets, and writes a manifest bound to the baseline and candidate SHAs, tree SHAs, changed source file hashes, artifacts, and verdict.
+
+```bash
+bun run test:evidence -- run --baseline d5abe91 --candidate 5fe008a --out .tmp/evidence-gate/run-d5abe91-5fe008a
+bun run test:evidence -- check --dir .tmp/evidence-gate/run-d5abe91-5fe008a --candidate 5fe008a --baseline d5abe91
+```
+
+`check` rejects evidence when the candidate or baseline SHA differs, a tree or source hash changed, a log or artifact changed or is unlisted, the comparison or verdict is invalid, the benchmark exited nonzero, or `--head` is passed while the candidate is not `HEAD`. Optional benchmark execution uses `--benchmark "<command>"` with `EVIDENCE_BASELINE_SHA`, `EVIDENCE_CANDIDATE_SHA`, `EVIDENCE_BASELINE_REF`, `EVIDENCE_CANDIDATE_REF`, and `EVIDENCE_DIR`; `--benchmark-artifacts <dir>` copies and hashes generated artifacts. Fast edits still use targeted `test:unit`/`test:integration`/`test:e2e` checks; only the frozen candidate needs this expensive gate.
 
 ## 5.1 Shared Table Architecture
 

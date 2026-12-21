@@ -77,20 +77,25 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function main(): Promise<number> {
-  const mode = process.argv[2];
-  if (mode !== 'unit' && mode !== 'integration' && mode !== 'e2e') {
-    console.error(
-      'Usage: bun scripts/test/run-suite.ts <unit|integration|e2e> [test args...]',
-    );
-    return 2;
-  }
-  const rawArgs = process.argv.slice(3);
-  const separator = rawArgs.indexOf('--');
-  const requestedArgs = separator >= 0 ? rawArgs.slice(separator + 1) : rawArgs;
+export interface RunSuiteOptions {
+  mode: SuiteMode;
+  args?: string[];
+  cwd?: string;
+  env?: Env;
+  stdout?: 'inherit' | number;
+  stderr?: 'inherit' | number;
+  stdin?: 'inherit' | 'ignore';
+}
+/**
+ * Runs one test suite against an ephemeral isolated database and returns the
+ * child exit code. Reused by the evidence gate to test archived snapshots.
+ */
+export async function runSuite(options: RunSuiteOptions): Promise<number> {
+  const { mode } = options;
+  const envSource = options.env ?? process.env;
   const testArgs =
-    requestedArgs.length > 0
-      ? requestedArgs
+    options.args && options.args.length > 0
+      ? options.args
       : mode === 'unit'
         ? ['tests', 'src']
         : mode === 'integration'
@@ -98,9 +103,9 @@ async function main(): Promise<number> {
           : [];
   const templateKey = mode === 'e2e' ? 'E2E_DATABASE_URL' : 'TEST_DATABASE_URL';
   const templateUrl =
-    valueOf(process.env, templateKey) ??
-    (mode === 'e2e' ? valueOf(process.env, 'TEST_DATABASE_URL') : undefined);
-  const devUrl = valueOf(process.env, 'DATABASE_URL');
+    valueOf(envSource, templateKey) ??
+    (mode === 'e2e' ? valueOf(envSource, 'TEST_DATABASE_URL') : undefined);
+  const devUrl = valueOf(envSource, 'DATABASE_URL');
   if (!templateUrl) {
     console.error(
       `run-suite ${mode}: FAILED\n- ${templateKey} (or TEST_DATABASE_URL for e2e) is required`,
@@ -131,8 +136,8 @@ async function main(): Promise<number> {
     interrupted = true;
     if (child) child.kill(signal);
   };
-  process.once('SIGINT', () => onSignal('SIGINT'));
-  process.once('SIGTERM', () => onSignal('SIGTERM'));
+  process.on('SIGINT', () => onSignal('SIGINT'));
+  process.on('SIGTERM', () => onSignal('SIGTERM'));
 
   try {
     let role: { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
@@ -160,7 +165,7 @@ async function main(): Promise<number> {
     const ephemeralUrl = replaceDatabase(templateUrl, databaseName);
     smtp = mode === 'e2e' ? undefined : await startTestSmtpServer();
     const env = childEnvironment(
-      process.env,
+      envSource,
       mode,
       ephemeralUrl,
       smtp ? { host: smtp.host, port: smtp.port } : undefined,
@@ -170,10 +175,11 @@ async function main(): Promise<number> {
 
     child = Bun.spawn({
       cmd: commandFor(mode, testArgs),
+      cwd: options.cwd,
       env,
-      stdout: 'inherit',
-      stderr: 'inherit',
-      stdin: 'inherit',
+      stdout: options.stdout ?? 'inherit',
+      stderr: options.stderr ?? 'inherit',
+      stdin: options.stdin ?? 'inherit',
     });
     const code = await child.exited;
     exitCode = interrupted ? 130 : code;
@@ -200,8 +206,24 @@ async function main(): Promise<number> {
     }
     await admin.close().catch(() => {});
     if (smtp) await smtp.close().catch(() => {});
+    process.removeAllListeners('SIGINT');
+    process.removeAllListeners('SIGTERM');
   }
   return exitCode;
+}
+
+async function main(): Promise<number> {
+  const mode = process.argv[2];
+  if (mode !== 'unit' && mode !== 'integration' && mode !== 'e2e') {
+    console.error(
+      'Usage: bun scripts/test/run-suite.ts <unit|integration|e2e> [test args...]',
+    );
+    return 2;
+  }
+  const rawArgs = process.argv.slice(3);
+  const separator = rawArgs.indexOf('--');
+  const requestedArgs = separator >= 0 ? rawArgs.slice(separator + 1) : rawArgs;
+  return runSuite({ mode, args: requestedArgs });
 }
 
 if (import.meta.main) {
