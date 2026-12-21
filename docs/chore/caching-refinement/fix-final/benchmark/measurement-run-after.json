@@ -1,10 +1,10 @@
 {
   "snapshot": "after",
-  "commit": "9c29a7aa24640989f91efc4c2fb17bb8577f435ac173e6312d378d3d6b5cfb80",
+  "commit": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
   "database": "postgresql://***@127.0.0.1:5548/iserve_e2e_fixfinal_after_test",
   "baseUrl": "http://127.0.0.1:3260",
-  "runStartedAt": "2026-12-21T00:00:25.860Z",
-  "runFinishedAt": "2026-12-21T00:16:01.630Z",
+  "runStartedAt": "2026-12-21T03:02:31.598Z",
+  "runFinishedAt": "2026-12-21T03:18:19.145Z",
   "browserVersion": "159.0.8154.6",
   "repetitions": 30,
   "extraColdRepetitions": 30,
@@ -16,7 +16,7 @@
   "failures": [],
   "externalRequests": [],
   "fixtures": {
-    "studentBCompletedSession": "ses-90d9eb854fbe4fa19a37e31bd67d7998",
+    "studentBCompletedSession": "ses-e0db31492b774a83be18791e753a91d0",
     "studentAPendingSessions": [
       "ses-r0poll0000000000000000000001",
       "ses-r0poll0000000000000000000002",
@@ -35,22 +35,22 @@
     "banner": "R04 Synthetic Banner"
   },
   "systemSummary": {
-    "samples": 4397,
-    "durationS": 885.51,
+    "samples": 4461,
+    "durationS": 898.12,
     "app": {
       "pids": 1,
-      "rssBaselineKb": 398688,
-      "rssPeakKb": 430416,
-      "cpuSeconds": 117.38,
-      "cpuUtilizationPct": 13.26,
-      "cpuPctSamplePeak": 46.6
+      "rssBaselineKb": 400064,
+      "rssPeakKb": 447072,
+      "cpuSeconds": 112.88,
+      "cpuUtilizationPct": 12.57,
+      "cpuPctSamplePeak": 47.8
     },
     "postgres": {
-      "memBaselineBytes": 282484736,
-      "memPeakObservedBytes": 341585920,
-      "cgroupMemoryPeakBytes": 345837568,
-      "cpuSeconds": 30.63,
-      "cpuUtilizationPct": 3.46
+      "memBaselineBytes": 623218688,
+      "memPeakObservedBytes": 671989760,
+      "cgroupMemoryPeakBytes": 678031360,
+      "cpuSeconds": 55.23,
+      "cpuUtilizationPct": 6.15
     }
   },
   "protocol": {

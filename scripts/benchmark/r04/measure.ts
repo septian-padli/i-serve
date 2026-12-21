@@ -2644,15 +2644,17 @@ try {
     }
   }
   // Mocked pending -> terminal polling scenario.
-  const pollingRepetitions = Math.min(
-    TARGETED_REPETITIONS,
-    POLLING_SLUGS.length,
-  );
-  for (let rep = 1; rep <= pollingRepetitions; rep += 1) {
-    const rows = await runPolling(browser, rep);
-    allRows.push(...rows);
-    for (const row of rows) {
-      if (row.status !== 'ok' && row.step !== 'offline_revisit') failures += 1;
+  if (!ONLY_JOURNEY) {
+    const pollingRepetitions = Math.min(
+      TARGETED_REPETITIONS,
+      POLLING_SLUGS.length,
+    );
+    for (let rep = 1; rep <= pollingRepetitions; rep += 1) {
+      const rows = await runPolling(browser, rep);
+      allRows.push(...rows);
+      for (const row of rows) {
+        if (row.status !== 'ok' && row.step !== 'offline_revisit') failures += 1;
+      }
     }
   }
 } finally {
