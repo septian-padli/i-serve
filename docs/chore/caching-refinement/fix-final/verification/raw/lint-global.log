@@ -1,0 +1,14 @@
+$ eslint .
+
+<repo>/scripts/benchmark/r05/recompute-bench.ts
+  148:3  error  Do not assign to the variable `module`. See: https://nextjs.org/docs/messages/no-assign-module-variable  @next/next/no-assign-module-variable
+
+<repo>/scripts/benchmark/r06/media-reuse-bench.ts
+  126:5  warning  'now' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+<repo>/src/features/student/activity-practice.tsx
+  454:6  warning  React Hook React.useEffect has missing dependencies: 'copy.activity.resumeNoticeBody', 'copy.activity.resumeNoticeTitle', and 'syncSessionIdentity'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 3 problems (1 error, 2 warnings)
+
+error: script "lint" exited with code 1

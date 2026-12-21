@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-21",
+  "baseline": {
+    "ref": "d5abe91",
+    "pass": 1626,
+    "skip": 4,
+    "fail": 9,
+    "ran": 1639,
+    "files": 161,
+    "duration": "108.46s",
+    "failures": [
+      {
+        "name": "(unnamed)",
+        "file": "results-statistics-api.test.ts",
+        "raw": "(unnamed) [596.10ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "dashboard-aggregates-api.test.ts",
+        "raw": "(unnamed) [596.46ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "export-security.test.ts",
+        "raw": "(unnamed) [564.01ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "vocab-api.test.ts",
+        "raw": "(unnamed) [476.53ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "assess-vocab.test.ts",
+        "raw": "(unnamed) [586.42ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "sessions-api.test.ts",
+        "raw": "(unnamed) [614.78ms]"
+      },
+      {
+        "name": "student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID",
+        "file": "student-views.test.tsx",
+        "raw": "student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID [17.27ms]"
+      },
+      {
+        "name": "BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded",
+        "file": "banner-repeater-item.test.tsx",
+        "raw": "BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded [5.40ms]"
+      },
+      {
+        "name": "Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present",
+        "file": "select.test.tsx",
+        "raw": "Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present [0.65ms]"
+      }
+    ]
+  },
+  "candidate": {
+    "ref": "5fe008a",
+    "pass": 1638,
+    "skip": 4,
+    "fail": 9,
+    "ran": 1651,
+    "files": 164,
+    "duration": "114.61s",
+    "failures": [
+      {
+        "name": "(unnamed)",
+        "file": "results-statistics-api.test.ts",
+        "raw": "(unnamed) [556.07ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "dashboard-aggregates-api.test.ts",
+        "raw": "(unnamed) [561.60ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "export-security.test.ts",
+        "raw": "(unnamed) [589.68ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "vocab-api.test.ts",
+        "raw": "(unnamed) [491.79ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "assess-vocab.test.ts",
+        "raw": "(unnamed) [552.91ms]"
+      },
+      {
+        "name": "(unnamed)",
+        "file": "sessions-api.test.ts",
+        "raw": "(unnamed) [651.42ms]"
+      },
+      {
+        "name": "student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID",
+        "file": "student-views.test.tsx",
+        "raw": "student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID [19.91ms]"
+      },
+      {
+        "name": "BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded",
+        "file": "banner-repeater-item.test.tsx",
+        "raw": "BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded [4.76ms]"
+      },
+      {
+        "name": "Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present",
+        "file": "select.test.tsx",
+        "raw": "Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present [0.66ms]"
+      }
+    ]
+  },
+  "failureIdParity": {
+    "baselineCount": 9,
+    "candidateCount": 9,
+    "identicalMultiset": true,
+    "newFailureIds": [],
+    "removedFailureIds": []
+  },
+  "environment": "Isolated QA PostgreSQL databases (one app DB + one test DB per snapshot), BETTER_AUTH_URL=http://localhost:3000, serial runs."
+}
