@@ -9,7 +9,15 @@ import {
   assertIsolatedTestDatabase,
   parseDatabaseTarget,
 } from '../database/guard';
+import { TestEnvError } from '../test-env/types';
 import { runPreflight, type SuiteMode } from './preflight';
+import {
+  prepareRunnerIntegration,
+  runnerPlaceholderDatabaseUrl,
+  scrubAmbientServiceEnvironment,
+  selectedTestEnv,
+  type RunnerIntegration,
+} from './test-env-runner';
 
 type Env = Record<string, string | undefined>;
 
@@ -83,8 +91,45 @@ function childEnvironment(
   return next;
 }
 
+/**
+ * Child environment for opt-in mode: ambient DB, storage, SMTP and AI provider
+ * configuration is removed, mock storage/AI is pinned, and the placeholder dev
+ * URL is the only DATABASE_URL visible. `childEnvironment` then adds the
+ * ephemeral test URL, auth URL and SMTP ownership marker.
+ */
+function childIntegrationEnvironment(env: Env): Record<string, string> {
+  const next = scrubAmbientServiceEnvironment(env);
+  next.DATABASE_URL = runnerPlaceholderDatabaseUrl();
+  delete next.E2E_DATABASE_URL;
+  return next;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Releases the dedicated-environment lease once. A failed release is cleanup
+ * failure: it is reported and turns a successful run into a failed one.
+ */
+async function releaseRunnerLease(
+  integration: RunnerIntegration | null,
+  mode: SuiteMode,
+  exitCode: number,
+): Promise<number> {
+  if (!integration) return exitCode;
+  try {
+    const released = await integration.context.release();
+    if (released === false) {
+      throw new Error('lease was not held or could not be released');
+    }
+    return exitCode;
+  } catch (error) {
+    console.error(
+      `run-suite ${mode}: failed to release test environment lease: ${errorMessage(error)}`,
+    );
+    return exitCode === 0 ? 1 : exitCode;
+  }
 }
 
 export interface RunSuiteOptions {
@@ -103,6 +148,25 @@ export interface RunSuiteOptions {
 export async function runSuite(options: RunSuiteOptions): Promise<number> {
   const { mode } = options;
   const envSource = options.env ?? process.env;
+  // Opt-in dedicated environment: acquire the lease before any database
+  // contact. Without ISE_TEST_ENV this stays null and the standalone path is
+  // byte-for-byte unchanged.
+  const selection = selectedTestEnv(envSource);
+  let integration: RunnerIntegration | null = null;
+  if (selection !== undefined) {
+    try {
+      integration = await prepareRunnerIntegration(envSource, mode);
+    } catch (error) {
+      console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
+      return error instanceof TestEnvError ? error.exitCode : 1;
+    }
+    if (!integration) {
+      console.error(
+        `run-suite ${mode}: FAILED\n- ISE_TEST_ENV=${selection} could not be resolved`,
+      );
+      return 1;
+    }
+  }
   const testArgs =
     options.args && options.args.length > 0
       ? options.args
@@ -112,30 +176,47 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
           ? ['tests/integration']
           : [];
   const templateKey = mode === 'e2e' ? 'E2E_DATABASE_URL' : 'TEST_DATABASE_URL';
-  const templateUrl =
-    valueOf(envSource, templateKey) ??
-    (mode === 'e2e' ? valueOf(envSource, 'TEST_DATABASE_URL') : undefined);
-  const devUrl = valueOf(envSource, 'DATABASE_URL');
+  const templateUrl = integration
+    ? integration.context.templateUrl
+    : (valueOf(envSource, templateKey) ??
+      (mode === 'e2e' ? valueOf(envSource, 'TEST_DATABASE_URL') : undefined));
+  // In opt-in mode the development URL is a loopback placeholder: the ambient
+  // DATABASE_URL must never be used for comparison or connection.
+  const devUrl = integration
+    ? runnerPlaceholderDatabaseUrl()
+    : valueOf(envSource, 'DATABASE_URL');
   if (!templateUrl) {
     console.error(
       `run-suite ${mode}: FAILED\n- ${templateKey} (or TEST_DATABASE_URL for e2e) is required`,
     );
-    return 1;
+    return releaseRunnerLease(integration, mode, 1);
   }
   if (!devUrl) {
     console.error('run-suite: FAILED\n- DATABASE_URL is required');
-    return 1;
+    return releaseRunnerLease(integration, mode, 1);
   }
   try {
     assertIsolatedTestDatabase(templateUrl, devUrl);
   } catch (error) {
     console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
-    return 1;
+    return releaseRunnerLease(integration, mode, 1);
   }
 
-  const maintenanceUrl = replaceDatabase(templateUrl, 'postgres');
+  let maintenanceUrl: string;
+  try {
+    maintenanceUrl = replaceDatabase(templateUrl, 'postgres');
+  } catch (error) {
+    console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
+    return releaseRunnerLease(integration, mode, 1);
+  }
   const databaseName = createDatabaseName(mode);
-  const admin = new SQL(maintenanceUrl, { max: 1 });
+  let admin: SQL;
+  try {
+    admin = new SQL(maintenanceUrl, { max: 1 });
+  } catch (error) {
+    console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
+    return releaseRunnerLease(integration, mode, 1);
+  }
   let created = false;
   let exitCode = 1;
   let child: ReturnType<typeof Bun.spawn> | null = null;
@@ -146,8 +227,10 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
     interrupted = true;
     if (child) child.kill(signal);
   };
-  process.on('SIGINT', () => onSignal('SIGINT'));
-  process.on('SIGTERM', () => onSignal('SIGTERM'));
+  const onSigint = () => onSignal('SIGINT');
+  const onSigterm = () => onSignal('SIGTERM');
+  process.on('SIGINT', onSigint);
+  process.on('SIGTERM', onSigterm);
 
   try {
     let role: { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
@@ -169,19 +252,21 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
         'test database role needs CREATEDB (or superuser) to create ephemeral run databases',
       );
     }
+    if (interrupted) throw new Error('interrupted during test setup');
 
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
     created = true;
     const ephemeralUrl = replaceDatabase(templateUrl, databaseName);
     smtp = mode === 'e2e' ? undefined : await startTestSmtpServer();
     const env = childEnvironment(
-      envSource,
+      integration ? childIntegrationEnvironment(envSource) : envSource,
       mode,
       ephemeralUrl,
       smtp ? { host: smtp.host, port: smtp.port } : undefined,
     );
     const preflight = await runPreflight(mode, env, { root: options.cwd });
     console.log(`preflight ${preflight.mode}: OK (ephemeral ${databaseName})`);
+    if (interrupted) throw new Error('interrupted during test setup');
 
     child = Bun.spawn({
       cmd: commandFor(mode, testArgs),
@@ -194,9 +279,11 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
     const code = await child.exited;
     exitCode = interrupted ? 130 : code;
   } catch (error) {
-    console.error(`run-suite ${mode}: FAILED`);
-    console.error(errorMessage(error));
-    exitCode = 1;
+    if (!interrupted) {
+      console.error(`run-suite ${mode}: FAILED`);
+      console.error(errorMessage(error));
+    }
+    exitCode = interrupted ? 130 : 1;
   } finally {
     if (created) {
       try {
@@ -216,8 +303,9 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
     }
     await admin.close().catch(() => {});
     if (smtp) await smtp.close().catch(() => {});
-    process.removeAllListeners('SIGINT');
-    process.removeAllListeners('SIGTERM');
+    process.off('SIGINT', onSigint);
+    process.off('SIGTERM', onSigterm);
+    exitCode = await releaseRunnerLease(integration, mode, exitCode);
   }
   return exitCode;
 }
