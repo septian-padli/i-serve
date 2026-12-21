@@ -26,6 +26,8 @@ Verify the six software modules, the three independent assessment pipelines and 
 
 The foundation uses Bun's native test runner for its focused checks; this is a scoped implementation choice, not approval of a permanent unit/integration framework. `tests/database` verifies the physical schema against disposable PostgreSQL; `tests/contracts` checks canonical artifacts and implemented DTOs; `tests/auth` exercises Better Auth persistence and role/status/session boundaries; `tests/integration` covers health/readiness, logging redaction, pg-boss/Bun SQL and ws compatibility. Run these groups separately: database/auth groups reset isolated schemas, and integration requires its own isolated database.
 
+`bun run test:fast` is an additive lightweight command backed by the explicit file-level allowlist in `scripts/test/fast-suite.ts` and [R02 inventory](chore/test-optimization/runs/R02/02-fast-test-inventory.csv). It uses `bunfig.fast.toml` with `tests/setup/fast-env.ts`: offline AI modes remain enforced, while ambient database, SMTP, storage, OAuth and other service credentials are removed. It does not require PostgreSQL, Docker, Garage, application or realtime servers, Playwright, production build, SMTP stub startup, real credentials or external network. `bun run test:fast -- <eligible-test-path ...>` validates repo-relative allowlisted inputs before Bun starts. Unknown or unclassified test files are excluded with an actionable warning and remain covered by the full commands. `test:unit` keeps its existing broad non-E2E scope; the fast command never replaces it.
+
 - `bun test tests/auth` runs every auth file in one process, so Better Auth's per-path `/sign-up` and `/sign-in` throttle (3 per 10 seconds) would fail unrelated fixture creation. The HTTP throttle for those two paths is relaxed only when `NODE_ENV=test`; production and development keep the library defaults, and the limiter mechanism plus forwarded-header behaviour remain covered by the dedicated `/ok` and shared-bucket tests.
 
 `e2e` uses Playwright against the real production Bun application and a separate `iserve_e2e_test` database, without authentication mocks. The UI prototype browser suite covers every sitemap route type in both locales, real role/account-status boundaries, navigation, locale-preserving links, focused practice composition and the Student/Lecturer prototype journeys over synthetic data. AI provider calls, audio transport and academic assessment remain outside this suite. Existing specification prose, canonical artifacts and generated files are outside implementation Prettier scope; their structural and drift gates remain independent.
@@ -180,7 +182,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 ## 7. Test Data and Environments
 
 - Local and CI: synthetic Students/Lecturers, draft/published units, question banks, reference pools, provider response fixtures and isolated PostgreSQL/pg-boss. Reset data reproducibly; avoid shared state and live AI by default.
-- Email: Bun test preloads a process-local loopback SMTP stub (`tests/setup/test-smtp.ts`) through `bunfig.toml`, so registration fixtures have a transport without external delivery. Tests that verify the unavailable path remove SMTP values or replace the `Mailer` deliberately; they do not depend on a real relay. Playwright starts the app with a complete but unreachable relay (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`), so registration keeps working from the server's side while no message can leave the host; synthetic `@example.test` addresses are the only recipients.
+- Email: Bun test preloads a process-local loopback SMTP stub (`tests/setup/test-smtp.ts`) through `bunfig.toml` for full/direct Bun suites, so registration fixtures have a transport without external delivery. Tests that verify the unavailable path remove SMTP values or replace the `Mailer` deliberately; they do not depend on a real relay. `test:fast` uses `bunfig.fast.toml` and `tests/setup/fast-env.ts` instead, keeps offline AI modes, strips ambient service credentials and does not start the SMTP stub; eligible fast tests must not require mail transport. Playwright starts the app with a complete but unreachable relay (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`), so registration keeps working from the server's side while no message can leave the host; synthetic `@example.test` addresses are the only recipients.
 - Object storage: unit, API and integration tests keep `ASSET_STORAGE_DRIVER=mock`, so they never depend on a running Garage or real S3 credentials. Garage behaviour is proven separately by `tests/garage` against disposable containers.
 - Staging: isolated environment on the single VPS, separate DB/queue scope, auth secrets, OAuth settings, R2 access and provider usage. Use representative synthetic content; real participant samples only with documented authorization.
 - Production: no destructive tests, broad load or routine mock-data seeding. Run only explicitly authorized non-destructive smoke checks with designated accounts; respect research privacy and operational limits.
@@ -201,17 +203,34 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 - Bundle-boundary checks cover shared primitives: no heavy motion/WebGL module may reach authenticated route chunks; the compact landing mounts none (ADR-059). Run the production build and inspect client chunks when primitives or shells change.
 
 ## 9. Verification and Delivery Gates
-
 Each gate has a distinct owner and scope. Evidence from an earlier gate does not substitute for a later one.
-
 ### 9.1 Focused local verification
-
 - Verify changed behavior and directly affected dependencies with the smallest sufficient available checks.
 - Documentation-only changes require content, link and reference consistency checks, not application tests.
-- Run `bun run test:preflight -- <unit|integration|e2e>` to validate test environment prerequisites, then use `bun run test:unit`, `bun run test:integration`, or `bun run test:e2e`. The runner creates and drops an ephemeral isolated database for each invocation and fails fast on guard, auth-origin, port, build, or browser mistakes. Run feature unit tests locally with `bun test src`; the Quality workflow does not currently execute `src/**/*.test.*`.
-- For frozen-candidate evidence, run `bun run test:evidence -- run --baseline <ref> --candidate <ref> --out <dir>`. It archives both commits into isolated snapshots, runs the full unit suite serially on ephemeral QA databases, compares failure multisets, records changed source file hashes, and writes a manifest bound to baseline/candidate SHA and tree SHA values. Verify with `bun run test:evidence -- check --dir <dir> --candidate <ref> [--baseline <ref>] [--head]`; SHA, tree, source, artifact, log, comparison, verdict, or benchmark mismatches fail. `--benchmark "<command>"` is optional and receives SHA environment variables; `--benchmark-artifacts <dir>` copies and hashes artifacts. This is freeze/release evidence, not a per-edit fast gate.
+- Use `bun run test:fast` for explicitly allowlisted lightweight coverage, or `bun run test:fast -- <eligible-test-path ...>` for a targeted subset. It runs without infrastructure, SMTP stub, server, browser or credentials; do not substitute it for persistence, auth or browser behavior.
+- Use `bun run test:unit`, `bun run test:integration` or `bun run test:e2e` when the change requires their broader or infrastructure-backed scope. Each wrapper runs preflight internally, creates and drops its isolated ephemeral database, and fails fast on guard, origin, port, build or browser mistakes. Run `bun run test:preflight -- <unit|integration|e2e>` only as a standalone diagnostic, not before an equivalent wrapper.
+- For frozen-candidate, closure, baseline-comparison or release evidence, run `bun run test:evidence -- run --baseline <ref> --candidate <ref> --out <dir>`. It archives both commits into isolated snapshots, runs the full unit suite serially on ephemeral QA databases, compares failure multisets, records changed source file hashes, and writes a manifest bound to baseline/candidate SHA and tree SHA values. Verify with `bun run test:evidence -- check --dir <dir> --candidate <ref> [--baseline <ref>] [--head]`; SHA, tree, source, artifact, log, comparison, verdict, or benchmark mismatches fail. `--benchmark "<command>"` is optional and receives SHA environment variables; `--benchmark-artifacts <dir>` copies and hashes artifacts. This is freeze/release evidence, not a per-edit fast gate.
 - Run broader regression or repository-wide audits only when task risk requires earlier execution.
 - Missing tooling or an unavailable check is a reported limitation, never a passing result. Do not weaken or skip checks to obtain green output.
+
+#### Agent testing decision matrix
+
+| Change or risk | Minimum local verification | Escalate when |
+| --- | --- | --- |
+| A. Documentation-only | Content, link and static consistency checks; no application tests | A code, config or contract file also changes |
+| B. Small isolated code | Smallest relevant targeted test or `test:fast -- <eligible-file>` | Behavior crosses modules or shared helpers |
+| C. Lightweight frontend or utility | Targeted eligible `test:fast`; full `test:fast` only for broader lightweight regression | Shared components, hooks or state boundaries are touched |
+| D. API or database/persistence | Focused `test:integration`, `db:test`, `auth:test` or equivalent database-backed tests; never `test:fast` alone | Schema, contract, migration or cross-boundary behavior changes |
+| E. Authentication, authorization or security-sensitive | Relevant auth/integration/security coverage expanded by impact | Session, role, account-status, email or trust-boundary behavior changes |
+| F. Browser-specific | Relevant Playwright `test:e2e` journey | Shared browser behavior, audio, layout or multi-browser paths change |
+| G. Shared foundational or contract | Dependency-impact checks across unit, integration, contract, build and browser gates as applicable | Uncertainty or broad consumer impact remains |
+| H. Release, freeze or final acceptance | Required full regression, freeze evidence and repository CI/staging gates per owner policy | Always applies to the approved milestone |
+
+- Do not run every available test command by default. Group related edits before validation; do not automatically run `test:fast` after sufficient targeted tests.
+- Do not rerun an identical command on unchanged inputs without a valid reason. Avoid overlapping test selections when equivalent coverage has already been verified.
+- Do not run explicit `test:preflight` before a wrapper that already performs equivalent preflight. Do not perform full regression after every small edit.
+- Escalate testing scope when behavior, dependencies or uncertainty justify it. Retain full regression coverage for release, freeze and final acceptance milestones. Never claim fast-suite success equals full regression success.
+- `test:evidence` is reserved for approved freeze, baseline comparison or regression-evidence milestones. Do not remove or weaken mandatory quality gates or evidence safeguards.
 
 ### 9.2 CI gate (pull request)
 

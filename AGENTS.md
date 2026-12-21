@@ -69,9 +69,18 @@ Use the project-local agent tools in every session:
 ## Verification
 
 - Verify proportionally to risk: changed behavior and directly affected dependencies first.
-- Documentation-only changes require consistency and link checks, not application tests.
+- Documentation-only changes require content, link and static consistency checks, not application tests.
+- Small isolated code changes use the smallest relevant targeted tests. Lightweight frontend or utility tests may use `bun run test:fast -- <eligible-test-path>`; run the complete `bun run test:fast` only when broader lightweight regression coverage is warranted.
+- API, database or persistence changes use focused `test:integration`, `db:test`, `auth:test` or equivalent database-backed coverage. Never substitute `test:fast` for persistence-dependent behavior.
+- Authentication, authorization and other security-sensitive changes expand focused integration/security coverage according to impact. Browser-specific changes run the relevant Playwright `test:e2e` journeys. Shared foundational or contract changes expand scope according to dependency impact and uncertainty.
+- `bun run test:fast` is an additive infrastructure-free allowlist (no PostgreSQL, Docker, Garage, SMTP stub, server, Playwright, production build, real credentials or external network). `test:unit` retains its broader non-E2E scope. Fast-suite success is not full regression success.
+- `test:preflight` is a standalone diagnostic; do not run it before `test:unit`, `test:integration` or `test:e2e`, because those wrappers already run preflight.
+- `test:evidence` is for approved freeze, baseline-comparison or regression-evidence milestones only, not routine agent loops.
+- Group related edits before validation; do not run every available test command by default, automatically follow sufficient targeted tests with `test:fast`, rerun identical commands on unchanged inputs without reason, or repeat overlapping selections. Do not run full regression after every small edit. Escalate scope when behavior, dependencies or risk justify it, and retain full regression gates for release/freeze milestones.
 - Leave broader regression, full suites and repository-wide audits to the applicable CI, staging or release gate unless task risk requires earlier execution.
 - Use available repository tooling. Report checks actually run and relevant checks not run; never claim unverified success.
+
+See [Test Strategy](docs/TEST_STRATEGY.md) §9.1 for the full testing-decision matrix.
 
 ## Git and Collaboration
 
