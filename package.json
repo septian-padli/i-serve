@@ -39,6 +39,7 @@
     "auth:bootstrap": "bun scripts/auth/bootstrap-lecturer.ts",
     "auth:reconcile": "bun scripts/auth/reconcile-profiles.ts",
     "test:preflight": "bun scripts/test/preflight.ts",
+    "test:fast": "bun scripts/test/run-fast.ts",
     "test:unit": "bun scripts/test/run-suite.ts unit",
     "test:integration": "bun scripts/test/run-suite.ts integration",
     "test:e2e": "bun scripts/test/run-suite.ts e2e",
