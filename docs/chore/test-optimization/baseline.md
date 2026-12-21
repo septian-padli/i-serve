@@ -1,0 +1,36 @@
+# Evidence baseline
+
+A01–A02 was a static audit of commit `95008decdc728bbfaa4e25817c09372298aac13f6e89992a885dbd3807f017f2`. Its report describes a clean worktree. Check the actual HEAD separately.
+
+Existing evidence is in `docs/chore/test-optimization/audit-a01-a02/` or `ISE-TEST-AUDIT-A01-A02.zip`. The new planning package does not replace those files.
+
+| Source | Use |
+|---|---|
+| 01-executive-summary.md | Scope, methods and delegation limitations |
+| 02-test-inventory.csv | Declaration IDs, dependencies and proposed classifications |
+| 03-audit-findings.csv | F-001 through F-017 with source references |
+| 04-command-workflow-audit.md | Command graph and preflight overlap |
+| 05-parallelization-analysis.md | Isolation hypotheses |
+| 06-recommendation-backlog.md | BL-01 through BL-23, subject to review |
+
+## Static observations
+
+- 190 files, 1,276 declarations, 1,437 statically resolved cases plus one unresolved dynamic declaration. Do not compare counts from different scopes directly.
+- KEEP 1,254, RECLASSIFY 8, REWRITE 5, DOWNGRADE 4, INVESTIGATE 3, OPTIMIZE 2. No confirmed REMOVE or MERGE.
+- Candidate group sizes are 610 pure, 444 separate DB, 140 separate app, 47 shared with process constraints, 30 isolated fixture and 5 storage. These are hypotheses, not certified parallel safety.
+- 52 files show schema reset or migration setup. Count runtime calls separately. The helper replays migrations twice.
+- 103 benchmark files across 11 directories. Distinguish active tooling from preserved historical evidence.
+- No tests ran during the audit. Three delegation attempts failed. The main agent performed its own second pass. The reviewed auth helper caps its specific retry wait at 15 seconds despite a 16-second summary claim.
+
+## Measurement log for later authorized runs
+
+No current runtime baseline has been established. Prior FIX audit logs reported 108.46s and 114.61s for different historical snapshots. Do not use those times as a matched speedup comparison.
+
+| Run / revision | Workload and command | Environment / workers | Cold or warm | Repetitions | Wall time / setup | Pass, fail, skip | Peak memory / swap | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| R02 initial reference — `95008de` + R02 changes | Targeted `bun run test:fast -- tests/conversation/scoring.test.ts tests/realtime/binary-frame.test.ts` | Bun 1.3.14; `--config=bunfig.fast.toml --no-env-file --parallel=1 --no-orphans`; 2 files; no services/workers | Warm local filesystem; serial | 1 final successful targeted run | 0.14s wall (Bun internal 78ms); no provisioning | 9 pass, 0 fail, 0 skip | Not measured | [`runs/R02/04-validation.md`](runs/R02/04-validation.md) |
+| R02 initial reference — `95008de` + R02 changes | Full `bun run test:fast` | Bun 1.3.14; `--config=bunfig.fast.toml --no-env-file --parallel=1 --no-orphans`; 81 files; serial; no DB/Docker/Garage/server/SMTP/browser/provider services | Warm local filesystem; serial | 1 final full validation run after correction (earlier attempt invalidated by an R02 test assertion bug) | 5.47s wall (Bun internal 5.37s); no provisioning | 924 pass, 14 fail (incl. 12 module errors), 12 errors, 0 skip; exit 1 | Not measured | [`runs/R02/04-validation.md`](runs/R02/04-validation.md) |
+
+R02 measurements establish an initial reference only. The full attempt is not green because the current worktree's installed `node_modules` lacks declared packages (notably `@tanstack/react-query`) and two existing component tests fail assertions; neither is an R02 code change. Do not compare these numbers to historical full-suite timings (108.46s/114.61s) as a matched speedup; workloads and environment differ.
+
+Record Bun/browser versions, fixture revision, build mode and resource conditions. Preserve raw values. Compare like workloads and report selection savings separately from faster execution. Mark unmeasured values unknown.
