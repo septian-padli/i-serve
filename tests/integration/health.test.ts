@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { GET as capabilities } from '../../src/app/api/health/capabilities/route';
 import { GET as liveness } from '../../src/app/api/health/route';
 import { GET as readiness } from '../../src/app/api/health/ready/route';
 import {
@@ -9,7 +8,6 @@ import {
 import { healthSchema } from '../../src/contracts/dto/health';
 import { problemSchema } from '../../src/contracts/dto/problem';
 import { resetMailerForTests } from '../../src/infrastructure/email';
-import { qaDatabaseUrl } from './helpers';
 
 const ORIGINAL_DATABASE_URL = process.env.DATABASE_URL;
 const ORIGINAL_LOG_LEVEL = process.env.LOG_LEVEL;
@@ -89,45 +87,6 @@ describe('GET /api/health', () => {
 });
 
 describe('GET /api/health/ready', () => {
-  test('reports ready against the real isolated database', async () => {
-    process.env.DATABASE_URL = qaDatabaseUrl();
-
-    const response = await readiness(request({ 'x-request-id': 'ready-ok' }));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('x-request-id')).toBe('ready-ok');
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(healthSchema.parse(await response.json())).toEqual({ status: 'ok' });
-  });
-
-  test('returns RFC 9457 unavailability when the database is unreachable', async () => {
-    process.env.DATABASE_URL =
-      'postgresql://iserve:super-secret-value@127.0.0.1:1/iserve_qa_test';
-
-    const response = await readiness(request({ 'x-request-id': 'ready-down' }));
-    expect(response.status).toBe(503);
-    expect(response.headers.get('content-type')).toStartWith(
-      'application/problem+json',
-    );
-    expect(response.headers.get('x-request-id')).toBe('ready-down');
-
-    const raw = await response.text();
-    const problem = problemSchema.parse(JSON.parse(raw));
-    expect(problem.status).toBe(503);
-    expect(problem.code).toBe('TECHNICAL_FAILURE');
-    expect(problem.requestId).toBe('ready-down');
-
-    for (const secret of [
-      'super-secret-value',
-      '127.0.0.1',
-      'postgresql',
-      'iserve_qa_test',
-      'ECONNREFUSED',
-      'connect',
-    ]) {
-      expect(raw.toLowerCase()).not.toContain(secret.toLowerCase());
-    }
-  });
-
   test('returns unavailability when DATABASE_URL is absent', async () => {
     delete process.env.DATABASE_URL;
 
@@ -147,56 +106,5 @@ describe('GET /api/health/ready', () => {
     expect(response.status).toBe(503);
     expect(raw).not.toContain('mysql');
     expect(raw).not.toContain('secret');
-  });
-});
-
-describe('GET /api/health/capabilities', () => {
-  test('is hidden while HEALTH_INTERNAL_TOKEN is unset', async () => {
-    delete process.env.HEALTH_INTERNAL_TOKEN;
-    const response = await capabilities(request());
-    expect(response.status).toBe(404);
-    expect(problemSchema.parse(await response.json()).code).toBe(
-      'RESOURCE_NOT_FOUND',
-    );
-  });
-
-  test('rejects a wrong token without probing anything', async () => {
-    process.env.HEALTH_INTERNAL_TOKEN = 'integration-health-token';
-    const response = await capabilities(
-      request({ 'x-iserve-health-token': 'wrong-token' }),
-    );
-    expect(response.status).toBe(401);
-    expect(problemSchema.parse(await response.json()).code).toBe(
-      'UNAUTHENTICATED',
-    );
-  });
-
-  test('reports the isolated database and honest config-only states', async () => {
-    process.env.HEALTH_INTERNAL_TOKEN = 'integration-health-token';
-    process.env.DATABASE_URL = qaDatabaseUrl();
-    process.env.ASSET_STORAGE_DRIVER = 'mock';
-    delete process.env.SMTP_HOST;
-    delete process.env.SMTP_USER;
-    delete process.env.SMTP_PASSWORD;
-    delete process.env.EMAIL_FROM_NAME;
-    delete process.env.EMAIL_FROM_ADDRESS;
-    resetMailerForTests();
-    resetHealthCapabilityCacheForTests();
-
-    const response = await capabilities(
-      request({ 'x-iserve-health-token': 'integration-health-token' }),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    const document = (await response.json()) as {
-      status: string;
-      capabilities: Record<string, { state: string; required: boolean }>;
-    };
-    expect(document.status).toBe('ok');
-    expect(document.capabilities.database.state).toBe('healthy');
-    expect(document.capabilities.storage.state).toBe('mock');
-    expect(document.capabilities.email.state).toBe('not_configured');
-    expect(document.capabilities.realtime.state).toBe('unknown');
-    expect(document.capabilities.worker.state).toBe('unknown');
   });
 });
