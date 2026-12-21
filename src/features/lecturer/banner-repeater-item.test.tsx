@@ -86,7 +86,7 @@ describe('BannerRepeaterItem', () => {
     expect(html).toContain('divide-y divide-border');
     expect(html).toContain('sm:w-64 md:w-72');
     expect(html).toContain('w-fit max-w-full');
-    expect(html).toContain('bg-[var(--activity-conversation)]');
+    expect(html).toContain(`aria-label="${copy.item.contentTabsLabel}"`);
     expect(html).toContain('>EN<');
     expect(html).toContain('>ID<');
   });

@@ -157,7 +157,7 @@ describe('Select UI component', () => {
       'rounded-[var(--radius-card)] border border-border bg-card p-4',
     );
     expect(html).toContain('sm:grid-cols-2');
-    expect(html).toContain('sm:col-span-2');
+    expect(html).toContain('grid grid-cols-1 items-end gap-3');
   });
 
   test('FilterBar uses a two-tier symmetric grid for dense multi-filter panels', () => {
