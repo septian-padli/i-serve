@@ -63,3 +63,14 @@ R06.1 re-measured its own baseline immediately before implementation on starting
 | R06.1 after final — `fa0f94e9` | same explicit grouped command; plus randomized isolation seed 20261222 | Bun 1.3.14; PostgreSQL 18.3 loopback 5433; `--parallel=1`; ephemeral QA DB; loopback SMTP | Warm host; fresh ephemeral DB | 2 matched + 1 randomized | 2,844.106 / 2,511.292 ms (median 2,677.6990); 2,619.467 ms randomized; lifecycle runtime counters: 2 resets, 2 migrations, 0 routine replays, 2 profiles | 11 pass, 0 fail, 0 skip each (58 expects) | Not measured | [`runs/R06.1/04-validation.md`](runs/R06.1/04-validation.md), [`05-isolation-review.md`](runs/R06.1/05-isolation-review.md) |
 
 Observed median saving: 5,230.4345 ms; reduction 66.14%; speedup 2.9533x. Temporary instrumentation counters in `tests/database/helpers.ts` and `scripts/database/migrate.ts` were restored byte-for-byte (SHA-256 pre/post match); no instrumentation remains. Cleanup overhead is included in after wall but was not separately timed.
+
+### R07.0 read-only host/resource snapshot (no test benchmark)
+R07.0 executed no tests, builds, servers, DB connections/SQL or Docker state changes. The following sanitized values are measured host/runtime observations for architecture planning only, not matched performance evidence; see [`runs/R07.0/03-resource-inventory.md`](runs/R07.0/03-resource-inventory.md).
+| Observation | Value | Basis |
+|---|---|---|
+| Host | MacBookPro18,3, Apple M1 Pro, Darwin 25.6.0 arm64, 8 logical CPU, 16 GiB RAM | measured read-only |
+| Memory pressure / swap | 46% free percentage; swap 5,120 MiB total, 4,195 MiB used, 925 MiB free | measured read-only |
+| Disk | root 461 GiB total, 424 GiB used, 37 GiB free (93% used) | measured read-only |
+| Docker | 4 CPU / 3.825 GiB allocated; live i-serve dev containers ~608 MiB across 5 containers; 15.19 GiB reclaimable build cache | measured read-only |
+| Existing listeners | dev PG/Garage 5434/3900/3903; other worktree dev/test PG/Garage 5533/5534/3910/3913; no i-serve Next/realtime app listening | measured read-only |
+| Scenario estimates (unverified) | F1 one standby ~1.93 GiB peak; F2 two ~3.86 GiB; F3 three ~5.79 GiB burst-only; F5 shared infra ~5.45 GiB; Next/Chromium/PG-under-load RSS not measured | estimate / unknown |
