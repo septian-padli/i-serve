@@ -217,7 +217,7 @@ const ScenarioPracticeLink = React.forwardRef<
   HTMLAnchorElement,
   ScenarioPracticeLinkProps
 >(function ScenarioPracticeLink(
-  { href, unitSlug, scenarioSlug, ...linkProps },
+  { href, unitSlug, scenarioSlug, onClick, ...linkProps },
   ref,
 ) {
   const { profile } = useProtectedSession();
@@ -236,7 +236,18 @@ const ScenarioPracticeLink = React.forwardRef<
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
   });
-  return <Link ref={ref} href={href} {...linkProps} {...intent} />;
+  return (
+    <Link
+      ref={ref}
+      href={href}
+      {...linkProps}
+      {...intent}
+      onClick={(event) => {
+        intent.onClick();
+        onClick?.(event);
+      }}
+    />
+  );
 });
 
 type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
@@ -263,9 +274,7 @@ export function UnitDetailView({
         unitQueryKey,
         signal,
       );
-      return (
-        prefetched ?? m02Client.getPublicUnit(unitSlug, { signal })
-      );
+      return prefetched ?? m02Client.getPublicUnit(unitSlug, { signal });
     },
     [queryClient, unitQueryKey, unitSlug],
   );

@@ -6,6 +6,7 @@ import { CACHE_TTL_MS } from './query-client';
 import { SESSION_INVALIDATED_EVENT } from './cache-security';
 import {
   INTENT_PREFETCH_DELAY_MS,
+  INTENT_PREFETCH_MAX_AGE_MS,
   cancelIntentPrefetch,
   isCachedQueryFresh,
   isIntentPrefetchAllowed,
@@ -31,6 +32,7 @@ export interface IntentPrefetchHandlers {
   readonly onTouchMove: (event?: React.TouchEvent<Element>) => void;
   readonly onTouchCancel: () => void;
   readonly onScroll: () => void;
+  readonly onClick: () => void;
 }
 
 /**
@@ -42,8 +44,12 @@ export function useIntentPrefetch<TData>(
   options: IntentPrefetchOptions<TData>,
 ): IntentPrefetchHandlers {
   const client = useQueryClient();
-  const { queryKey, fetcher, ttl, delayMs = INTENT_PREFETCH_DELAY_MS } =
-    options;
+  const {
+    queryKey,
+    fetcher,
+    ttl,
+    delayMs = INTENT_PREFETCH_DELAY_MS,
+  } = options;
   const enabled = options.enabled ?? true;
   const keySignature = JSON.stringify(queryKey);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -51,6 +57,10 @@ export function useIntentPrefetch<TData>(
     x: number;
     y: number;
   } | null>(null);
+  const handoffRef = React.useRef(false);
+  const handoffTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const queryKeyRef = React.useRef(queryKey);
   const fetcherRef = React.useRef(fetcher);
 
@@ -69,8 +79,23 @@ export function useIntentPrefetch<TData>(
   const cancel = React.useCallback(() => {
     clearTimer();
     touchOriginRef.current = null;
+    handoffRef.current = false;
+    if (handoffTimerRef.current) {
+      clearTimeout(handoffTimerRef.current);
+      handoffTimerRef.current = null;
+    }
     cancelIntentPrefetch(client, queryKeyRef.current);
   }, [clearTimer, client]);
+
+  const handoff = React.useCallback(() => {
+    handoffRef.current = true;
+    if (handoffTimerRef.current) clearTimeout(handoffTimerRef.current);
+    handoffTimerRef.current = setTimeout(() => {
+      handoffTimerRef.current = null;
+      handoffRef.current = false;
+      cancelIntentPrefetch(client, queryKeyRef.current);
+    }, INTENT_PREFETCH_MAX_AGE_MS);
+  }, [client]);
 
   const start = React.useCallback(() => {
     if (!enabled) return;
@@ -86,7 +111,10 @@ export function useIntentPrefetch<TData>(
   }, [client, delayMs, enabled, ttl]);
 
   // Cancel pending timers and unconsumed requests on unmount, key changes and
-  // QueryClient/session replacement. The cleanup closure captures the old
+  // QueryClient/session replacement. A clicked link hands its prefetch to the
+  // destination, so the unmount cleanup must not abort that request before the
+  // destination query consumes it. The handoff timer still cancels entries
+  // that no destination ever claims. The cleanup closure captures the old
   // client and query key before the ref update effect runs for the new render.
   React.useEffect(() => {
     if (!enabled) {
@@ -94,9 +122,14 @@ export function useIntentPrefetch<TData>(
       return;
     }
     return () => {
+      if (handoffRef.current) {
+        clearTimer();
+        touchOriginRef.current = null;
+        return;
+      }
       cancel();
     };
-  }, [cancel, enabled, keySignature]);
+  }, [cancel, clearTimer, enabled, keySignature]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -111,7 +144,10 @@ export function useIntentPrefetch<TData>(
       passive: true,
     });
     window.addEventListener('offline', handleOffline);
-    window.addEventListener(SESSION_INVALIDATED_EVENT, handleSessionInvalidated);
+    window.addEventListener(
+      SESSION_INVALIDATED_EVENT,
+      handleSessionInvalidated,
+    );
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('scroll', handleScroll, true);
@@ -150,5 +186,6 @@ export function useIntentPrefetch<TData>(
     },
     onTouchCancel: cancel,
     onScroll: cancel,
+    onClick: handoff,
   };
 }
