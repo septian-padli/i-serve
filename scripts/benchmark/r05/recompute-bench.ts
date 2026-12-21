@@ -12,9 +12,7 @@ import {
 const label = (process.argv[2] as R05Label | undefined) ?? 'before';
 const rootArg = process.argv[3];
 const dbName = `${R05_DATABASE_NAMES[label].replace(/_test$/, '')}_scale1000_test`;
-const targetRoot = rootArg
-  ? path.resolve(rootArg)
-  : worktreeFor(label);
+const targetRoot = rootArg ? path.resolve(rootArg) : worktreeFor(label);
 const REPS = 20;
 
 interface StatsSnapshot {
@@ -137,7 +135,8 @@ try {
     activity_type: string;
   }>;
   const targetRow = targetRows[0];
-  if (!targetRow) throw new Error('No seeded scale1000 completed session found');
+  if (!targetRow)
+    throw new Error('No seeded scale1000 completed session found');
   const target = targetRow.session_id;
   process.env.DATABASE_URL = r05DatabaseUrl(dbName);
   // Runtime-selected: benchmark loads before/after snapshot worktrees in turn.
@@ -145,7 +144,7 @@ try {
     targetRoot,
     'src/features/statistics/statistics-service.ts',
   );
-  const module = (await import(modulePath)) as {
+  const statisticsService = (await import(modulePath)) as {
     recomputeStatisticsForSession: (
       db: unknown,
       sessionId: string,
@@ -158,7 +157,10 @@ try {
   const db = getAuthDb();
 
   // Warm one call so process-level caches and connections settle.
-  const warm = await module.recomputeStatisticsForSession(db, target);
+  const warm = await statisticsService.recomputeStatisticsForSession(
+    db,
+    target,
+  );
   if (!warm) throw new Error('recomputeStatisticsForSession returned false');
   const semanticBefore = await semanticChecksum(lookupSql);
 
@@ -167,7 +169,10 @@ try {
   const before = await snapshot();
   const started = performance.now();
   for (let i = 0; i < REPS; i += 1) {
-    const ok = await module.recomputeStatisticsForSession(db, target);
+    const ok = await statisticsService.recomputeStatisticsForSession(
+      db,
+      target,
+    );
     if (!ok) throw new Error(`recompute call ${i} returned false`);
   }
   const elapsedMs = performance.now() - started;
