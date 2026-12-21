@@ -39,7 +39,7 @@ bc688181b79639cd4d1161211f5185fbdee672d04befb2a04c49be8279dd1ae0  docs/chore/cac
 69b00b073c56914c38167d9dcecedae8eb2005f5be6f0322507a528c07c80d03  docs/chore/caching-refinement/fix-final/implementation-plan.md
 ecb82c5b8f44e20e00fe27d6ccdcf7fc925597fd973780f0e8abb4707c11dd06  docs/chore/caching-refinement/fix-final/media-benchmark.json
 5e3c9aa61f2078c15336c879926eee260549ab06c17199eb3be9deb08734da8e  docs/chore/caching-refinement/fix-final/post-execution.md
-355db5894559de5e75b56b377e46616223c71ac612aad83446d88b382f4faa6c  docs/chore/caching-refinement/fix-final/verification/closure-audit.md
+dc0b572f406a403703fbc4aa2cb2ed9333ca2fceb2062cf05e3a2248dd4db37c  docs/chore/caching-refinement/fix-final/verification/closure-audit.md
 359cf2723dd3ca79abd10b674830af9644f14dafff1e8c64ecef6f24963bbcb9  docs/chore/caching-refinement/fix-final/verification/full-unit-comparison.json
 37a21885024fcb1a0033e6537fc75c16e693ed3943d1343d48aabe54d9395381  docs/chore/caching-refinement/fix-final/verification/raw/activities-assets-api.log
 3d988ce23d9c59ec428fbef4183bae1d52c67ee81fc3f5c5a24710edf61ba37b  docs/chore/caching-refinement/fix-final/verification/raw/build.log
