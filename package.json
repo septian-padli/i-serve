@@ -44,6 +44,7 @@
     "test:integration": "bun scripts/test/run-suite.ts integration",
     "test:e2e": "bun scripts/test/run-suite.ts e2e",
     "test:evidence": "bun scripts/test/evidence.ts",
+    "test:artifacts": "bun scripts/test/verify-artifacts.ts",
     "contracts:bundle": "bun scripts/contracts/bundle.ts",
     "contracts:bundle:write": "bun scripts/contracts/bundle.ts --write",
     "contracts:check": "bun scripts/contracts/check.ts",

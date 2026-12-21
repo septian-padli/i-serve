@@ -94,6 +94,7 @@ export const FAST_TEST_FILES = [
   'tests/learning-content/catalog-contract.test.ts',
   'tests/realtime/binary-frame.test.ts',
   'tests/realtime/objective-evaluator.test.ts',
+  'tests/verification/artifact-boundary.test.ts',
   'tests/verification/docker-image-packaging.test.ts',
 ] as const;
 
