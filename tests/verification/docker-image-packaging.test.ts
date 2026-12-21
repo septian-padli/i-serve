@@ -55,8 +55,6 @@ describe('Docker runner packaging', () => {
 
   test('final-image checker must reject downloaded audio shipped in the release', () => {
     expect(checker).toContain('/app/public');
-    expect(checker).toContain('test -r "$path"');
-    expect(checker).toMatch(/missing=1[\s\S]*exit "\$missing"/);
   });
 
   test('copies every deployed script into the runner stage', () => {

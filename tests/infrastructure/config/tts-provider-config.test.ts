@@ -32,6 +32,41 @@ const REAL_TTS_ENV = {
   GEMINI_TTS_MODEL: 'gemini-tts-custom',
 };
 
+const SENTINEL_GEMINI_KEY = 'sentinel-secret-key-must-not-be-echoed';
+
+/**
+ * `requireGemini` runs before the production guard and never reads
+ * `nodeEnvironment`, so development and test reach the same branch. Both are
+ * exercised explicitly to keep that equivalence under test.
+ */
+const TTS_FAIL_CLOSED_CASES: Array<{
+  scenario: string;
+  overrides: Record<string, string>;
+  expectedMessage: RegExp;
+  suppliedSecret: string | null;
+}> = [
+  {
+    scenario: 'without credentials',
+    overrides: {
+      AI_PROVIDER_MODE: 'mock',
+      AI_TTS_MODE: 'real',
+      GEMINI_TTS_MODEL: 'gemini-tts-custom',
+    },
+    expectedMessage: /GEMINI_API_KEY is required for real tts mode/,
+    suppliedSecret: null,
+  },
+  {
+    scenario: 'without a pinned model',
+    overrides: {
+      AI_PROVIDER_MODE: 'mock',
+      AI_TTS_MODE: 'real',
+      GEMINI_API_KEY: SENTINEL_GEMINI_KEY,
+    },
+    expectedMessage: /GEMINI_TTS_MODEL is required for real tts mode/,
+    suppliedSecret: SENTINEL_GEMINI_KEY,
+  },
+];
+
 describe('TTS configuration through the shared AI provider schema', () => {
   test('defaults to the mock provider with bounded tuning defaults', () => {
     const config = resolveAiProviderConfig(environment({}), 'test');
@@ -45,6 +80,27 @@ describe('TTS configuration through the shared AI provider schema', () => {
       maxQueueWaitMs: DEFAULT_GEMINI_TTS_MAX_QUEUE_WAIT_MS,
     });
   });
+  for (const nodeEnvironment of ['development', 'test'] as const) {
+    for (const {
+      scenario,
+      overrides,
+      expectedMessage,
+      suppliedSecret,
+    } of TTS_FAIL_CLOSED_CASES) {
+      test(`real TTS ${scenario} fails closed in ${nodeEnvironment}`, () => {
+        let message = '';
+        try {
+          resolveAiProviderConfig(environment(overrides), nodeEnvironment);
+        } catch (error) {
+          message = error instanceof Error ? error.message : String(error);
+        }
+        expect(message).toMatch(expectedMessage);
+        if (suppliedSecret !== null) {
+          expect(message).not.toContain(suppliedSecret);
+        }
+      });
+    }
+  }
   test('explicit AI_TTS_MODE=real resolves the Gemini adapter in development', () => {
     const adapters = resolveAiAdapters(
       environment(REAL_TTS_ENV),
@@ -86,28 +142,6 @@ describe('TTS configuration through the shared AI provider schema', () => {
     );
     expect(config.tts.mode).toBe('mock');
     expect(config.tts.apiKey).toBeNull();
-  });
-  test('real development TTS without credentials fails closed', () => {
-    expect(() =>
-      resolveAiProviderConfig(
-        environment({
-          AI_TTS_MODE: 'real',
-          GEMINI_TTS_MODEL: 'gemini-tts-custom',
-        }),
-        'development',
-      ),
-    ).toThrow(/GEMINI_API_KEY is required for real tts mode/);
-  });
-  test('real development TTS without a pinned model fails closed', () => {
-    expect(() =>
-      resolveAiProviderConfig(
-        environment({
-          AI_TTS_MODE: 'real',
-          GEMINI_API_KEY: 'unit-test-config-key',
-        }),
-        'development',
-      ),
-    ).toThrow(/GEMINI_TTS_MODEL is required for real tts mode/);
   });
   test('scoped mock process settings keep the development runtime offline', async () => {
     const adapters = resolveAiAdapters(
@@ -211,34 +245,6 @@ describe('TTS configuration through the shared AI provider schema', () => {
     );
     expect(config.tts.mode).toBe('real');
     expect(config.tts.model).toBe('tts-model');
-  });
-  test('real TTS without a key fails closed and never echoes the key value', () => {
-    let message = '';
-    try {
-      resolveAiProviderConfig(
-        environment({
-          AI_PROVIDER_MODE: 'mock',
-          AI_TTS_MODE: 'real',
-          GEMINI_TTS_MODEL: 'gemini-tts-custom',
-        }),
-        'test',
-      );
-    } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
-    }
-    expect(message).toContain('GEMINI_API_KEY is required for real tts mode');
-  });
-  test('real TTS without a pinned model fails closed', () => {
-    expect(() =>
-      resolveAiProviderConfig(
-        environment({
-          AI_PROVIDER_MODE: 'mock',
-          AI_TTS_MODE: 'real',
-          GEMINI_API_KEY: 'unit-test-config-key',
-        }),
-        'test',
-      ),
-    ).toThrow(/GEMINI_TTS_MODEL is required for real tts mode/);
   });
   test('explicit TTS mock ignores Gemini fields', () => {
     const config = resolveAiProviderConfig(

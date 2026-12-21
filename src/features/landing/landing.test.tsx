@@ -336,17 +336,24 @@ describe('landing server-rendered information architecture', () => {
     expect(journeyArt).not.toContain('role="img"');
 
     // The finale orb is one decorative, server-rendered scene with a fixed
-    // speaking visual and no voice-state controls or live semantics.
-    expect(start).toContain('data-orb-section="closing"');
-    expect(start).toContain('data-orb-voice-state="speaking"');
-    expect(start).toContain('data-orb-interactive="true"');
-    expect(start).toContain('landing-fallback');
-    expect(start).not.toContain('aria-label="');
-    expect(start).not.toContain('aria-live');
-    expect(start).not.toContain('role="img"');
-    expect(start).not.toContain('aria-pressed');
+    // speaking visual and no voice-state controls or live semantics. Check it
+    // per locale inside #start; the document-wide test below owns the global
+    // canvas and aria-pressed negatives.
+    const finaleStart = {
+      en: start,
+      id: sectionMarkup(renderLanding('id'), 'start'),
+    };
+    for (const locale of ['en', 'id'] as const) {
+      const localeStart = finaleStart[locale];
+      expect(localeStart).toContain('data-orb-section="closing"');
+      expect(localeStart).toContain('data-orb-voice-state="speaking"');
+      expect(localeStart).toContain('data-orb-interactive="true"');
+      expect(localeStart).toContain('landing-fallback');
+      expect(localeStart).not.toContain('aria-label="');
+      expect(localeStart).not.toContain('aria-live');
+      expect(localeStart).not.toContain('role="img"');
+    }
     expect(markup).not.toContain('<title>');
-    expect(markup).not.toContain('<canvas');
 
     // Authenticated visitors only see their dashboard inside the finale.
     const dashboard = sectionMarkup(
@@ -429,8 +436,6 @@ describe('landing server-rendered information architecture', () => {
         markup.match(/data-orb-section="closing"/g)?.length ?? 0,
         `${locale} keeps exactly one finale orb`,
       ).toBe(1);
-      expect(markup).toContain('data-orb-voice-state="speaking"');
-      expect(markup).toContain('landing-fallback');
       expect(markup).not.toContain('<canvas');
       expect(markup).not.toContain('aria-pressed');
     }
