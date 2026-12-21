@@ -107,6 +107,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Auth regression                    | `bun run auth:test`                                          |
 | First-Lecturer provisioning        | `bun run auth:bootstrap`                                     |
 | Reconcile missing Student profiles | `bun run auth:reconcile`                                     |
+| Test environment preflight         | `bun run test:preflight -- <unit|integration|e2e>`           |
+| Unit and feature checks            | `bun run test:unit`                                          |
 | QA integration checks              | `bun run test:integration`                                   |
 | Browser E2E                        | `bun run test:e2e`                                           |
 
@@ -133,7 +135,7 @@ Run the whole stack in one terminal with `make dev` (web, realtime and worker on
 
 The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `SEED_DATASET_ANCHOR` supplies deterministic isolated test input; a conflicting override fails. Catch the Point retains mixed-modality withholding rather than inventing scored Boolean evidence. See [F01–F07 remediation status](docs/chore/full-local-database-seeder/remediation.md) for supported outcomes and actual verification evidence.
 
-Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
+Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. `bun run test:unit`, `bun run test:integration`, and `bun run test:e2e` run preflight first, create an ephemeral isolated QA/E2E database, and drop it when the suite exits. Unit runs load a loopback SMTP stub so sign-up fixtures need no real relay; assertions that exercise the unavailable-mail path still remove SMTP values deliberately. Browser E2E uses `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default with tracing off unless `E2E_TRACE=1`. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
 
 ## 5.1 Shared Table Architecture
 

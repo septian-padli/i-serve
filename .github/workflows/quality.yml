@@ -112,6 +112,9 @@ jobs:
           DATABASE_URL="$QA_DATABASE_URL" bun scripts/database/migrate.ts
           DATABASE_URL="$E2E_DATABASE_URL" bun scripts/database/migrate.ts
 
+      - name: Test environment preflight
+        run: bun run test:preflight -- unit
+
       - name: Format check
         run: bun run format:check
 
@@ -213,6 +216,9 @@ jobs:
 
       - name: Install Playwright browser
         run: bunx playwright install --with-deps chromium
+
+      - name: E2E environment preflight
+        run: bun run test:preflight -- e2e
 
       - name: Browser end-to-end tests
         run: bun --bun playwright test

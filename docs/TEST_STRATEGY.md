@@ -180,7 +180,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 ## 7. Test Data and Environments
 
 - Local and CI: synthetic Students/Lecturers, draft/published units, question banks, reference pools, provider response fixtures and isolated PostgreSQL/pg-boss. Reset data reproducibly; avoid shared state and live AI by default.
-- Email: the suite installs a fake `Mailer` or runs without SMTP values, so every registration test exercises either the configured or the unavailable path deliberately. Playwright starts the app with a complete but unreachable relay (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`), so registration keeps working from the server's side while no message can leave the host; synthetic `@example.test` addresses are the only recipients.
+- Email: Bun test preloads a process-local loopback SMTP stub (`tests/setup/test-smtp.ts`) through `bunfig.toml`, so registration fixtures have a transport without external delivery. Tests that verify the unavailable path remove SMTP values or replace the `Mailer` deliberately; they do not depend on a real relay. Playwright starts the app with a complete but unreachable relay (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`), so registration keeps working from the server's side while no message can leave the host; synthetic `@example.test` addresses are the only recipients.
 - Object storage: unit, API and integration tests keep `ASSET_STORAGE_DRIVER=mock`, so they never depend on a running Garage or real S3 credentials. Garage behaviour is proven separately by `tests/garage` against disposable containers.
 - Staging: isolated environment on the single VPS, separate DB/queue scope, auth secrets, OAuth settings, R2 access and provider usage. Use representative synthetic content; real participant samples only with documented authorization.
 - Production: no destructive tests, broad load or routine mock-data seeding. Run only explicitly authorized non-destructive smoke checks with designated accounts; respect research privacy and operational limits.
@@ -191,7 +191,7 @@ Test actual server enforcement, not merely hidden buttons. Do not use a producti
 ## 8. Browser E2E and Manual Regression
 
 - Playwright covers Student registration/sign-in, published learning selection, each activity journey, results/history, Lecturer management/publication, monitoring/filtering and authorized CSV. Include representative denied access and failure states.
-- Use stable accessible locators and observable behavior; prefer isolated browser contexts and condition-based waits over arbitrary sleeps. Exercise real application boundaries against mock providers for reproducibility.
+- Use stable accessible locators and observable behavior; prefer isolated browser contexts and condition-based waits over arbitrary sleeps. Exercise real application boundaries against mock providers for reproducibility. Playwright tracing stays off by default to avoid harness overhead and WebKit trace-fixture timeouts; enable it with `E2E_TRACE=1` only for debugging.
 - Test real microphone permission, recording/playback, interruption, noise/echo, audio routing, mobile interruptions and reconnect manually on agreed physical devices. Browser simulation does not establish hardware compatibility.
 - Verify mobile/desktop layout, keyboard/focus, labels, contrast, reduced motion, async announcements and bilingual text expansion against DESIGN.md's WCAG 2.2 AA target. Exact browser/device matrix and measurable acceptance targets are OPEN.
 - Maintain a concise regression checklist for affected modules and shared auth, publication, session/assessment, results and privacy flows. Expand scope when shared contracts or release changes justify it; no mandatory full manual sweep for every routine edit.
@@ -208,14 +208,14 @@ Each gate has a distinct owner and scope. Evidence from an earlier gate does not
 
 - Verify changed behavior and directly affected dependencies with the smallest sufficient available checks.
 - Documentation-only changes require content, link and reference consistency checks, not application tests.
-- Run feature unit tests locally with `bun test src`; the Quality workflow does not currently execute `src/**/*.test.*`.
+- Run `bun run test:preflight -- <unit|integration|e2e>` to validate test environment prerequisites, then use `bun run test:unit`, `bun run test:integration`, or `bun run test:e2e`. The runner creates and drops an ephemeral isolated database for each invocation and fails fast on guard, auth-origin, port, build, or browser mistakes. Run feature unit tests locally with `bun test src`; the Quality workflow does not currently execute `src/**/*.test.*`.
 - Run broader regression or repository-wide audits only when task risk requires earlier execution.
 - Missing tooling or an unavailable check is a reported limitation, never a passing result. Do not weaken or skip checks to obtain green output.
 
 ### 9.2 CI gate (pull request)
 
 - GitHub Actions is selected. `.github/workflows/quality.yml` is authoritative for triggers, permissions, services, environment, steps and artifacts; its third-party actions are pinned to verified commit SHAs.
-- The workflow runs formatting, lint, typecheck, contract verification, database/auth/contract/integration checks, a production build and Playwright `e2e`. It does not run feature unit tests under `src/**/*.test.*`.
+- The workflow runs formatting, lint, typecheck, contract verification, database/auth/contract/integration checks, a production build and Playwright `e2e`, with unit and E2E environment preflight steps before their gates. It does not run feature unit tests under `src/**/*.test.*`.
 - Merge protections and approval configuration remain `OPEN`. Remote green on the exact pull-request head and base is required and must be observed; defining the workflow is not a passing result.
 
 The pull-request Quality workflow builds and checks a disposable final Docker runner image, in addition to repository packaging tests. The Deploy workflow rechecks the immutable image digest it just pushed before rollout. Run `bash scripts/verification/verify-docker-image.sh <image-ref>` locally after an image build; a missing maintenance script must produce a path-specific nonzero failure. The checker never runs a maintenance command. TTS failure integration tests use fake HTTP providers, isolated storage and test PostgreSQL; distinguish durable failure evidence from forbidden partial assets, and assert same-key retry and replay.

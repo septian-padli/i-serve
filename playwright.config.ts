@@ -70,7 +70,9 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL: BASE_URL,
-    trace: 'retain-on-failure',
+    // Keep tracing off by default to avoid harness overhead and WebKit trace
+    // fixture timeouts; opt in with E2E_TRACE=1 when debugging.
+    trace: process.env.E2E_TRACE === '1' ? 'on' : 'off',
     screenshot: 'only-on-failure',
     video: 'off',
   },
