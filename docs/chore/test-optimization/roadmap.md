@@ -1,6 +1,6 @@
 # i-serve • Test optimization
 
-**Working branch** `test-optimize` · **Planning snapshot** 21 December 2026 · **Next review** R02
+**Working branch** `test-optimize` · **Planning snapshot** 21 December 2026 · **Next review** R03
 
 Reduce the time agents spend waiting for trustworthy test results. Track elapsed time, missed regressions, unexpected skips, setup cost and resource contention. Test count alone is not a success metric.
 
@@ -14,8 +14,8 @@ Only the current run receives a detailed brief. Later rows are proposals. A row 
 |---|---|---|---|
 | A01–A02 | What exists? | Static inventory and workflow audit completed | 17 findings, 23 backlog items; owner accepted A01–A02 with observations as planning input |
 | R01 | Which checks can change safely? | [Independent static review](runs/R01/01-report.md) of KEEP decisions, overlaps and historical tools | Accepted with observations as the R02 planning basis; acceptance does not approve all R01 candidates; independent-review limitations remain recorded |
-| R02 | Fast testing command and agent execution policy | Implement approved CAND-001 (`test:fast` additive allowlist/runner and lightweight preload) and CAND-018 (freeze-only evidence clarification), plus testing docs and policy; R02.1 corrective closure synchronizes locked dependencies and corrects three stale component assertions | [R02 report](runs/R02/01-report.md), [fast inventory](runs/R02/02-fast-test-inventory.csv), [command policy](runs/R02/03-command-policy.md), [validation](runs/R02/04-validation.md); [R02.1 report](runs/R02.1/01-report.md), [R02.1 validation](runs/R02.1/02-validation.md). Status: R02 and R02.1 Ready for review (full `test:fast` 81 files / 1,007 pass / 0 fail / 0 skip / 0 errors; typecheck 0 errors); owner decision pending |
-| R03 | Contract verification and runner correctness | Proposed: evaluate deferred contract verification and runner-correctness candidates (for example CAND-002, CAND-003 and CAND-022) | Pending owner decision after R02 review; no R03 execution authorized |
+| R02 | Fast testing command and agent execution policy | Implement approved CAND-001 (`test:fast` additive allowlist/runner and lightweight preload) and CAND-018 (freeze-only evidence clarification), plus testing docs and policy; R02.1 corrective closure synchronizes locked dependencies and corrects three stale component assertions | [R02 report](runs/R02/01-report.md), [fast inventory](runs/R02/02-fast-test-inventory.csv), [command policy](runs/R02/03-command-policy.md), [validation](runs/R02/04-validation.md); [R02.1 report](runs/R02.1/01-report.md), [R02.1 validation](runs/R02.1/02-validation.md). Status: R02 and R02.1 owner-accepted with minor observations |
+| R03 | Contract verification and runner correctness | Implemented CAND-002 (remove duplicate fixture step), CAND-003 (document verification ownership), CAND-021 (validate runner SMTP stub reuse) and CAND-022 (snapshot-aware preflight root) | [R03 report](runs/R03/01-report.md), [contract ownership](runs/R03/02-contract-ownership.md), [runner correctness](runs/R03/03-runner-correctness.md), [validation](runs/R03/04-validation.md). Status: Ready for review; owner decision pending |
 | R04 | Test consolidation and testing layer corrections | Proposed: evaluate reviewed test consolidation and layer corrections with equivalence evidence | Pending owner decision; no test deletion or consolidation authorized |
 | R05 | E2E optimization | Proposed: evaluate screenshots, bundle-boundary placement, browser-only evidence and E2E flow costs | Pending owner decision after R02 review |
 | R06 | Database setup optimization | Proposed: measure reset/migration replay cost and evaluate narrowly scoped setup reductions | Pending owner decision after R02 review |
@@ -23,7 +23,7 @@ Only the current run receives a detailed brief. Later rows are proposals. A row 
 | R08 | Parallel testing optimization | Proposed: evaluate measured concurrency and worker limits without assuming a fixed worker count | Pending owner decision; R02 keeps `--parallel=1` |
 | R09 | Final benchmark and validation | Proposed: compare matched workflows, validate full regression and finalize operating policy | Pending owner decision and future benchmark authorization |
 
-These future rows are proposals only. The owner may reorder, combine, split, defer or drop them after review; no row authorizes execution. R02 is the only run implemented in this cycle.
+These future rows are proposals only. The owner may reorder, combine, split, defer or drop them after review; no row authorizes execution. R03 is the latest implemented run; R04–R09 are not authorized.
 
 ## Review cycle
 

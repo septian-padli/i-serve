@@ -4,24 +4,25 @@
 |---|---|
 | Last update | 2026-12-21, Asia/Jakarta |
 | Project | septian-padli/i-serve · test-optimize |
-| Last evidence | R02.1 corrective run complete: locked dependencies synchronized (`bun install --frozen-lockfile`), three stale assertions corrected, full `test:fast` green (81 files, 1,007 pass, 0 fail, 0 skip, 0 errors, 6.30s) and typecheck clean (0 errors) |
-| Current stage | R02 and R02.1 **READY FOR REVIEW** (owner acceptance pending); R03 not started |
-| Implementation | R02 additive `test:fast` allowlist/runner/lightweight preload plus policy docs; R02.1 corrected three stale test assertions in `banner-repeater-item.test.tsx`, `select.test.tsx` and `student-views.test.tsx`; no application source, manifest, lockfile, DB/E2E/CI/infrastructure or full-suite coverage change |
-| Known issue | None blocking R02.1 closure. Broader suites and infrastructure-dependent gates were intentionally not run; class-string couplings remain and timings are single-run observations |
-| Next action | Owner review of R02 and R02.1 reports/ZIP and acceptance decision; then decide R03 |
-| Open decision | R02/R02.1 acceptance and next scope; whether to proceed to R03 contract verification and runner correctness |
+| Last evidence | R03 validation complete: `test:fast` 83 files / 1,032 pass / 0 fail / 0 skip / 0 errors (5.60s Bun internal, 5.84s wall); `contracts:verify` PASS (168 schemas, 97 paths, 118 operations, 77 fixtures 38+39, 387 DTO parity cases, types drift and Redocly lint); typecheck 0 errors; targeted lint/format/diff-check PASS |
+| Current stage | R02 and R02.1 owner-accepted with minor observations; R03 **READY FOR REVIEW**; R04–R09 remain proposed only |
+| Implementation | R03 removed duplicate fixture step from `contracts:verify`; documented contract ownership; added validated runner-owned SMTP stub reuse across Bun workers; made preflight validate effective execution root; added two fast-eligible regression test files; no product, dependency, lockfile, CI, historical evidence or broad-suite coverage change |
+| Known issue | R03 did not run database-backed wrapper smoke or broad suites; Redocly reports 10 pre-existing warnings; CI contract-test overlap and broader consolidation remain deferred |
+| Next action | Owner review of R03 reports/ZIP; owner decides R04 or other scope |
+| Open decision | R03 acceptance; R04–R09 sequencing remains owner-controlled |
 
 ## Resume
 
-Check the worktree, branch, HEAD and local changes. Compare to [audit snapshot](baseline.md). Keep owner changes intact. Read only relevant evidence. Record drift against the audited SHA before relying on line references.
+Check the worktree, branch, HEAD and local changes. Compare to [baseline.md](baseline.md). Keep owner changes intact. Read only relevant evidence. Record drift against the audited SHA before relying on line references.
 
 ## Run register
 
 | Run | Status | Evidence | Review outcome | Next step |
 |---|---|---|---|---|
 | A01–A02 | Accepted with observations | `audit-a01-a02/` or original ZIP | Static inventory accepted as planning input; no runtime validation | R01 |
-| R01 | Accepted with observations | [`runs/R01/01-report.md`](runs/R01/01-report.md) and R01 CSVs/notes | Accepted as R02 planning basis; does not approve all candidates; independent-review depth/limitations remain recorded | R02 |
-| R02 | Ready for review (with R02.1 corrective closure) | [`runs/R02/01-report.md`](runs/R02/01-report.md), [`02-fast-test-inventory.csv`](runs/R02/02-fast-test-inventory.csv), [`03-command-policy.md`](runs/R02/03-command-policy.md), [`04-validation.md`](runs/R02/04-validation.md), [`05-review-handoff.md`](runs/R02/05-review-handoff.md) | Initial R02 validation limitation resolved by corrective R02.1; not owner-accepted | Owner review; R03 remains proposed |
-| R02.1 | Ready for review | [`runs/R02.1/01-report.md`](runs/R02.1/01-report.md), [`02-validation.md`](runs/R02.1/02-validation.md), [`03-review-handoff.md`](runs/R02.1/03-review-handoff.md) | Corrective run under R02: dependency synchronization, stale assertion fixes, full `test:fast` and typecheck green; not owner-accepted | Owner review and acceptance; then decide R03 |
+| R01 | Accepted with observations | [`runs/R01/01-report.md`](runs/R01/01-report.md) and R01 CSVs/notes | Accepted as R02 planning basis; independent-review depth limits recorded | R02 |
+| R02 | Accepted with minor observations | [`runs/R02/01-report.md`](runs/R02/01-report.md), [`02-fast-test-inventory.csv`](runs/R02/02-fast-test-inventory.csv), [`03-command-policy.md`](runs/R02/03-command-policy.md), [`04-validation.md`](runs/R02/04-validation.md), [`05-review-handoff.md`](runs/R02/05-review-handoff.md) | Owner accepted with minor observations per R03 authorization | Closed |
+| R02.1 | Accepted with minor observations | [`runs/R02.1/01-report.md`](runs/R02.1/01-report.md), [`02-validation.md`](runs/R02.1/02-validation.md), [`03-review-handoff.md`](runs/R02.1/03-review-handoff.md) | Owner accepted with minor observations per R03 authorization | Closed |
+| R03 | Ready for review | [`runs/R03/01-report.md`](runs/R03/01-report.md), [`02-contract-ownership.md`](runs/R03/02-contract-ownership.md), [`03-runner-correctness.md`](runs/R03/03-runner-correctness.md), [`04-validation.md`](runs/R03/04-validation.md) | Implemented and validated within R03 budget; owner acceptance pending | Owner review; R04–R09 proposals only |
 
 Use Proposed → Active → Ready for review → Accepted, Needs correction, Deferred or Blocked. Record the latest checkpoint, unresolved risks and recovery steps here. Store detailed records separately. Never mark a run accepted on the agent's own verdict.
