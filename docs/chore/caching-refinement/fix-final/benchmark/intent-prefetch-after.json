@@ -1,0 +1,2398 @@
+{
+  "label": "after",
+  "baseUrl": "http://127.0.0.1:3260",
+  "repetitions": 10,
+  "generatedAt": "2026-12-21T02:52:38.756Z",
+  "definitions": {
+    "hit": "prefetch GET completed with 200 and destination navigation issued zero additional GETs for the same resource",
+    "waste": "prefetch GET completed but was not consumed by destination navigation",
+    "aborted": "prefetch GET was aborted in flight after intent cancellation",
+    "bytes": "response body plus headers reported by Playwright request.sizes() for target unit GETs",
+    "intentToFetchMs": "mouse enter/first intent to prefetch response finished",
+    "intentToContentMs": "first intent to destination heading visible"
+  },
+  "summary": {
+    "baseline_click_no_intent": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 1,
+      "bytesMean": 817,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 93.84,
+      "intentToFetchMsP95": 106.25,
+      "intentToContentMsP50": 305.47,
+      "intentToContentMsP95": 321.17
+    },
+    "intent_click_hit": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 1,
+      "hits": 10,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 817,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 424.74,
+      "intentToFetchMsP95": 434.85,
+      "intentToContentMsP50": 614.79,
+      "intentToContentMsP95": 649.38
+    },
+    "intent_quick_leave_cancel": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 10,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 0,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 0,
+      "bytesMean": 0,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": 808.17,
+      "intentToContentMsP95": 825.76
+    },
+    "intent_leave_aborts_inflight": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 0,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 1,
+      "abortedTotal": 10,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    },
+    "intent_cross_link_cancel": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 1,
+      "hits": 10,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 10,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 764,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 723.39,
+      "intentToFetchMsP95": 741.76,
+      "intentToContentMsP50": 898.52,
+      "intentToContentMsP95": 922.66
+    },
+    "intent_scroll_cancel": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 10,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 0,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 0,
+      "bytesMean": 0,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    },
+    "intent_completed_unused": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 817,
+      "wasteRequestsMean": 1,
+      "wasteRequestsTotal": 10,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 419.13,
+      "intentToFetchMsP95": 429.07,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    },
+    "intent_keyboard_enter": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 1,
+      "hits": 10,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 817,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 176.95,
+      "intentToFetchMsP95": 189.61,
+      "intentToContentMsP50": 253.14,
+      "intentToContentMsP95": 275.24
+    },
+    "intent_keyboard_short_blur": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 10,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 0,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 0,
+      "bytesMean": 0,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    },
+    "intent_touch_quick_tap": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 10,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 1,
+      "bytesMean": 817,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": 100.97,
+      "intentToFetchMsP95": 119.92,
+      "intentToContentMsP50": 275.47,
+      "intentToContentMsP95": 318.4
+    },
+    "intent_touch_move_cancel": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 10,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 0,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 0,
+      "access403CountMean": 0,
+      "requestsMean": 0,
+      "prefetchRequestsMean": 0,
+      "postClickRequestsMean": 0,
+      "bytesMean": 0,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    },
+    "intent_revoke_before_click": {
+      "samples": 10,
+      "failed": 0,
+      "hitRate": 0,
+      "hits": 0,
+      "avoidedBeforeStart": 0,
+      "cancelledFirstLink": 0,
+      "singleNavigationRequest": 0,
+      "revocationLoopBounded": 10,
+      "unitHeadingVisible": 0,
+      "accessRequestsAfterClickMean": 2,
+      "access403CountMean": 2,
+      "requestsMean": 1,
+      "prefetchRequestsMean": 1,
+      "postClickRequestsMean": 0,
+      "bytesMean": 817,
+      "wasteRequestsMean": 0,
+      "wasteRequestsTotal": 0,
+      "abortedMean": 0,
+      "abortedTotal": 0,
+      "intentToFetchMsP50": null,
+      "intentToFetchMsP95": null,
+      "intentToContentMsP50": null,
+      "intentToContentMsP95": null
+    }
+  },
+  "rows": [
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 105.82,
+        "intentToContentMs": 316.44,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 86.28,
+        "intentToContentMs": 297.6,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 92.99,
+        "intentToContentMs": 303.44,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 93.84,
+        "intentToContentMs": 305.47,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 96.53,
+        "intentToContentMs": 306.74,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 82.95,
+        "intentToContentMs": 299,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 104.99,
+        "intentToContentMs": 312.74,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 94.17,
+        "intentToContentMs": 310.6,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 89.67,
+        "intentToContentMs": 302.86,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "baseline_click_no_intent",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 106.25,
+        "intentToContentMs": 321.17,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 416.05,
+        "intentToContentMs": 607.01,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 431.19,
+        "intentToContentMs": 617.49,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 434.85,
+        "intentToContentMs": 629.84,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 431.58,
+        "intentToContentMs": 616.85,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 425.77,
+        "intentToContentMs": 636.81,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 424.74,
+        "intentToContentMs": 605.44,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 425.33,
+        "intentToContentMs": 614.79,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 418.27,
+        "intentToContentMs": 649.38,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 417.14,
+        "intentToContentMs": 607.64,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_click_hit",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 420.4,
+        "intentToContentMs": 594.01,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 808.17,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 801.49,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 806.61,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 809.5,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 808.89,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 810.1,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 825.76,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 806.99,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 798.61,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_quick_leave_cancel",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": 810.5,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_leave_aborts_inflight",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 0,
+        "aborted": 1,
+        "hit": false,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 723.39,
+        "intentToContentMs": 903.41,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 704.96,
+        "intentToContentMs": 875.01,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 731.16,
+        "intentToContentMs": 904.45,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 725.7,
+        "intentToContentMs": 896.99,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 719.93,
+        "intentToContentMs": 893.51,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 735.53,
+        "intentToContentMs": 908.8,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 726.75,
+        "intentToContentMs": 903.69,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 718.15,
+        "intentToContentMs": 898.52,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 719.17,
+        "intentToContentMs": 898.2,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_cross_link_cancel",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 741.76,
+        "intentToContentMs": 922.66,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 764,
+        "aborted": 0,
+        "cancelledFirstLink": true,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_scroll_cancel",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 429.07,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 414.27,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 424.76,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 419.13,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 419.92,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 416.61,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 417.77,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 419.77,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 409.3,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_completed_unused",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 424.63,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 1
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 176.49,
+        "intentToContentMs": 253.14,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 181.35,
+        "intentToContentMs": 266.38,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 168.12,
+        "intentToContentMs": 244.57,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 185.89,
+        "intentToContentMs": 260.82,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 176.95,
+        "intentToContentMs": 238.54,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 181.7,
+        "intentToContentMs": 261.07,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 181.62,
+        "intentToContentMs": 240.69,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 189.61,
+        "intentToContentMs": 275.24,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 176.61,
+        "intentToContentMs": 254.78,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_enter",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 176.36,
+        "intentToContentMs": 236.64,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": true,
+        "waste": 0
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_keyboard_short_blur",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 106.09,
+        "intentToContentMs": 275.47,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 91.99,
+        "intentToContentMs": 311.4,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 105.05,
+        "intentToContentMs": 282.77,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 103.35,
+        "intentToContentMs": 273.29,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 89.9,
+        "intentToContentMs": 268.36,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 107.37,
+        "intentToContentMs": 275.91,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 98.22,
+        "intentToContentMs": 267.46,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 96.6,
+        "intentToContentMs": 268.93,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 100.97,
+        "intentToContentMs": 318.4,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_quick_tap",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": 119.92,
+        "intentToContentMs": 294.11,
+        "requests": 1,
+        "prefetchRequests": 0,
+        "postClickRequests": 1,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "singleNavigationRequest": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_touch_move_cancel",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 0,
+        "prefetchRequests": 0,
+        "bytes": 0,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "avoidedBeforeStart": true
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 1,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 2,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 3,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 4,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 5,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 6,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 7,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 8,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 9,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    },
+    {
+      "scenario": "intent_revoke_before_click",
+      "repetition": 10,
+      "status": "ok",
+      "metrics": {
+        "intentToFetchMs": null,
+        "intentToContentMs": null,
+        "requests": 1,
+        "prefetchRequests": 1,
+        "postClickRequests": 0,
+        "bytes": 817,
+        "aborted": 0,
+        "hit": false,
+        "waste": 0,
+        "accessRequestsAfterClick": 2,
+        "access403Count": 2,
+        "revocationLoopBounded": true,
+        "unitHeadingVisible": false
+      },
+      "error": null
+    }
+  ]
+}

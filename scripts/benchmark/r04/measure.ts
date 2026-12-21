@@ -56,7 +56,9 @@ const databaseName = R04_DATABASE_NAMES[label];
 const databaseUrl = labelDatabaseUrl(label);
 const outDir = args.outDir;
 ensureDir(outDir);
-
+const TARGETED_ONLY = process.env.R04_ONLY_TARGETED === '1';
+const ONLY_RECONNECT = process.env.R04_ONLY_RECONNECT === '1';
+const ONLY_JOURNEY = process.env.R04_ONLY_JOURNEY ?? '';
 const REPETITIONS = Number(process.env.R04_REPS ?? 20);
 const TARGETED_REPETITIONS = Number(process.env.R04_TARGETED_REPS ?? 5);
 const EXTRA_COLD_REPETITIONS = Number(process.env.R04_EXTRA_COLD ?? 30);
@@ -2527,6 +2529,12 @@ const browser = await chromium.launch({
     '--disable-renderer-backgrounding',
   ],
 });
+const selectedJourneys = ONLY_JOURNEY
+  ? journeys.filter((journey) => journey.id === ONLY_JOURNEY)
+  : journeys;
+if (ONLY_JOURNEY && selectedJourneys.length === 0) {
+  throw new Error(`Unknown journey for R04_ONLY_JOURNEY: ${ONLY_JOURNEY}`);
+}
 const browserVersion = browser.version();
 const sampler = new SystemSampler(args.serverPid);
 const allRows: ObservationResult[] = [];
@@ -2535,94 +2543,112 @@ let failures = 0;
 let systemSummary: Record<string, unknown> = {};
 try {
   // Unmeasured warm-up: one cold+warm pass per main journey.
-  for (const journey of journeys) {
-    const warm = await runJourneyRepetition(browser, journey, -1);
-    if (!warm.valid) {
-      console.warn(
-        `warm-up journey failed: ${journey.id}: ${JSON.stringify(
-          warm.rows
-            .filter((row) => row.status !== 'ok')
-            .map((row) => ({
-              step: row.step,
-              condition: row.condition,
-              error: row.error,
-            })),
-        )}`,
-      );
+  if (!TARGETED_ONLY) {
+    for (const journey of selectedJourneys) {
+      const warm = await runJourneyRepetition(browser, journey, -1);
+      if (!warm.valid) {
+        console.warn(
+          `warm-up journey failed: ${journey.id}: ${JSON.stringify(
+            warm.rows
+              .filter((row) => row.status !== 'ok')
+              .map((row) => ({
+                step: row.step,
+                condition: row.condition,
+                error: row.error,
+              })),
+          )}`,
+        );
+      }
     }
   }
-  for (const scenario of ['student_catalog', 'lecturer_overview'] as const) {
-    await runSlowNetwork(browser, scenario, -1).catch((error) => {
-      console.warn(`warm-up slow failed: ${scenario}: ${String(error)}`);
-    });
+  if (!ONLY_RECONNECT && !ONLY_JOURNEY) {
+    for (const scenario of ['student_catalog', 'lecturer_overview'] as const) {
+      await runSlowNetwork(browser, scenario, -1).catch((error) => {
+        console.warn(`warm-up slow failed: ${scenario}: ${String(error)}`);
+      });
+    }
   }
-  for (const scenario of ['student_catalog', 'lecturer_learning'] as const) {
-    await runReconnect(browser, scenario, -1).catch((error) => {
-      console.warn(`warm-up reconnect failed: ${scenario}: ${String(error)}`);
-    });
+  if (!ONLY_JOURNEY) {
+    for (const scenario of ['student_catalog', 'lecturer_learning'] as const) {
+      await runReconnect(browser, scenario, -1).catch((error) => {
+        console.warn(`warm-up reconnect failed: ${scenario}: ${String(error)}`);
+      });
+    }
   }
   sampler.start();
 
   // Main measured journeys.
-  for (const journey of journeys) {
-    for (let rep = 1; rep <= REPETITIONS; rep += 1) {
-      const iteration = await runJourneyRepetition(browser, journey, rep);
-      allRows.push(...iteration.rows);
-      if (!iteration.valid) {
-        failures += 1;
-        console.warn(`journey failed: ${journey.id} rep ${rep}`);
-      }
-      if (rep % 5 === 0) {
-        console.log(`[${label}] ${journey.id} ${rep}/${REPETITIONS}`);
+  if (!TARGETED_ONLY) {
+    for (const journey of selectedJourneys) {
+      for (let rep = 1; rep <= REPETITIONS; rep += 1) {
+        const iteration = await runJourneyRepetition(browser, journey, rep);
+        allRows.push(...iteration.rows);
+        if (!iteration.valid) {
+          failures += 1;
+          console.warn(`journey failed: ${journey.id} rep ${rep}`);
+        }
+        if (rep % 5 === 0) {
+          console.log(`[${label}] ${journey.id} ${rep}/${REPETITIONS}`);
+        }
       }
     }
   }
   // Extra cold-only catalog cohort (separate from the 20 paired cohort).
-  const catalogJourney = journeys.find(
-    (journey) => journey.id === 'student_catalog_flow',
-  );
-  if (!catalogJourney) {
-    throw new Error('student_catalog_flow journey is missing');
-  }
-  for (let rep = 1; rep <= EXTRA_COLD_REPETITIONS; rep += 1) {
-    const iteration = await runJourneyRepetition(
-      browser,
-      catalogJourney,
-      REPETITIONS + rep,
-      'extra_cold',
-      true,
+  if (!TARGETED_ONLY && !ONLY_JOURNEY) {
+    const catalogJourney = journeys.find(
+      (journey) => journey.id === 'student_catalog_flow',
     );
-    allRows.push(...iteration.rows);
-    if (!iteration.valid) {
-      failures += 1;
-      console.warn(`extra cold journey failed rep ${rep}`);
+    if (!catalogJourney) {
+      throw new Error('student_catalog_flow journey is missing');
     }
-    if (rep % 10 === 0) {
-      console.log(
-        `[${label}] extra_cold student_catalog_flow ${rep}/${EXTRA_COLD_REPETITIONS}`,
+    for (let rep = 1; rep <= EXTRA_COLD_REPETITIONS; rep += 1) {
+      const iteration = await runJourneyRepetition(
+        browser,
+        catalogJourney,
+        REPETITIONS + rep,
+        'extra_cold',
+        true,
       );
+      allRows.push(...iteration.rows);
+      if (!iteration.valid) {
+        failures += 1;
+        console.warn(`extra cold journey failed rep ${rep}`);
+      }
+      if (rep % 10 === 0) {
+        console.log(
+          `[${label}] extra_cold student_catalog_flow ${rep}/${EXTRA_COLD_REPETITIONS}`,
+        );
+      }
     }
   }
   // Targeted slow-network scenarios.
-  for (const scenario of ['student_catalog', 'lecturer_overview'] as const) {
-    for (let rep = 1; rep <= TARGETED_REPETITIONS; rep += 1) {
-      const rows = await runSlowNetwork(browser, scenario, rep);
-      allRows.push(...rows);
-      for (const row of rows) if (row.status !== 'ok') failures += 1;
+  if (!ONLY_RECONNECT && !ONLY_JOURNEY) {
+    for (const scenario of ['student_catalog', 'lecturer_overview'] as const) {
+      for (let rep = 1; rep <= TARGETED_REPETITIONS; rep += 1) {
+        const rows = await runSlowNetwork(browser, scenario, rep);
+        allRows.push(...rows);
+        for (const row of rows) if (row.status !== 'ok') failures += 1;
+      }
     }
   }
   // Disconnect/reconnect scenarios.
-  for (const scenario of ['student_catalog', 'lecturer_learning'] as const) {
-    for (let rep = 1; rep <= TARGETED_REPETITIONS; rep += 1) {
-      const rows = await runReconnect(browser, scenario, rep);
-      allRows.push(...rows);
-      for (const row of rows) {
-        if (row.status !== 'ok') failures += 1;
+  if (!ONLY_JOURNEY) {
+    for (const scenario of ['student_catalog', 'lecturer_learning'] as const) {
+      for (let rep = 1; rep <= TARGETED_REPETITIONS; rep += 1) {
+        const rows = await runReconnect(browser, scenario, rep);
+        allRows.push(...rows);
+        for (const row of rows) {
+          if (row.status !== 'ok') failures += 1;
+        }
       }
     }
   }
   // Mocked pending -> terminal polling scenario.
-  for (let rep = 1; rep <= TARGETED_REPETITIONS; rep += 1) {
+  const pollingRepetitions = Math.min(
+    TARGETED_REPETITIONS,
+    POLLING_SLUGS.length,
+  );
+  for (let rep = 1; rep <= pollingRepetitions; rep += 1) {
     const rows = await runPolling(browser, rep);
     allRows.push(...rows);
     for (const row of rows) {

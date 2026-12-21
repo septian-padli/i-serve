@@ -1,7 +1,6 @@
 # FIX-01..12 Implementation Plan
-
 Baseline: `d5abe91` (isolated snapshot before edits).
-Candidate: commits from `a4b3bbe` through `1b9a133` on `caching-refinement`.
+Candidate: commits from `a4b3bbe` through `5fe008a` on `caching-refinement`.
 
 | Wave | Work | Owner files |
 |---|---|---|
