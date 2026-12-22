@@ -1,9 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resolveConfig } from '../../test-env/config';
-import { getLeaseState } from '../../test-env/locking';
-import { readMetadata } from '../../test-env/metadata';
 import { clearFastTestEnvironment } from '../fast-env';
 import { REPO_ROOT } from '../fast-suite';
 import {
@@ -13,12 +10,18 @@ import {
   type RunnerInterruptSignal,
   type RunnerShutdownController,
 } from '../runner-shutdown';
+import {
   SCHEDULER_MAX_WEIGHT,
   acquire,
   schedulerRunsDirectory,
   type Grant,
 } from './admission';
 import {
+  inspectRequestedSlots,
+  startMissingSlots,
+  startSlotEnvironment,
+  type SlotStarter,
+} from './startup';
 import type { Job, Options, Slot } from './types';
 
 export const SCHEDULER_RESERVATION_ENV = 'ISE_TEST_SCHEDULER_RESERVATION';
@@ -63,6 +66,7 @@ export interface OrchestrateDeps {
   readySlots?: (
     env: Record<string, string | undefined>,
   ) => Slot[] | Promise<Slot[]>;
+  startSlot?: SlotStarter;
   runDirectory?: (runId: string) => string;
   runId?: string;
   signalSource?: SignalSource;
@@ -185,29 +189,6 @@ function defaultRunDirectory(runId: string): string {
   return join(schedulerRunsDirectory(), runId);
 }
 
-function defaultReadySlots(env: Record<string, string | undefined>): Slot[] {
-  const ready: Slot[] = [];
-  for (const slot of ['t1', 't2'] as const) {
-    try {
-      const config = resolveConfig(REPO_ROOT, { ...env, ISE_TEST_ENV: slot });
-      const metadata = readMetadata(config);
-      if (metadata === null) continue;
-      if (metadata.slot !== slot || metadata.status !== 'ready') continue;
-      if (
-        metadata.worktreeHash !== config.worktreeHash ||
-        metadata.worktreePath !== config.rootDir
-      ) {
-        continue;
-      }
-      if (getLeaseState(config).status !== 'none') continue;
-      ready.push(slot);
-    } catch {
-      // Malformed or unreadable slot state is never a ready candidate.
-    }
-  }
-  return ready;
-}
-
 function defaultSpawn(spec: WorkerSpawn): SpawnedWorker {
   const stdoutFd = openSync(spec.stdoutPath, 'w', 0o600);
   let stderrFd: number | null = null;
@@ -291,6 +272,12 @@ function validateOptions(options: Options): string | null {
     options.slot !== 't2'
   ) {
     return `unsupported slot "${String(options.slot)}"; expected t1 or t2`;
+  }
+  if (
+    options.autoStart !== undefined &&
+    typeof options.autoStart !== 'boolean'
+  ) {
+    return '--auto-start must be a boolean';
   }
   return null;
 }
@@ -789,7 +776,8 @@ export async function orchestrateJobs(
   const now = deps.now ?? Date.now;
   const acquireFn = deps.acquire ?? acquire;
   const spawnFn = deps.spawn ?? defaultSpawn;
-  const readySlotsFn = deps.readySlots ?? defaultReadySlots;
+  const readySlotsFn = deps.readySlots;
+  const startSlotFn = deps.startSlot ?? startSlotEnvironment;
   const signalSource = deps.signalSource ?? processSignalSource;
   const log = deps.log ?? ((line: string) => console.log(line));
   const errorLog = deps.error ?? ((line: string) => console.error(line));
@@ -831,32 +819,98 @@ export async function orchestrateJobs(
   try {
     let readySlots: Slot[] = [];
     if (jobs.some((job) => job.needsSlot)) {
-      let rawSlots: Slot[];
-      try {
-        rawSlots = await readySlotsFn(env);
-      } catch (error) {
+      const requestedSlots: Slot[] =
+        effectiveSlot !== undefined ? [effectiveSlot] : ['t1', 't2'];
+      let missingSlots: Slot[] = [];
+      let refusedSlots: Array<{ slot: Slot; reason: string }> = [];
+      if (readySlotsFn !== undefined) {
+        let rawSlots: Slot[];
+        try {
+          rawSlots = await readySlotsFn(env);
+        } catch (error) {
+          if (state.signal !== null) return signalExitCode(state.signal);
+          errorLog(
+            `test:auto: failed to inspect ready slots: ${errorMessage(error)}`,
+          );
+          return 1;
+        }
         if (state.signal !== null) return signalExitCode(state.signal);
-        errorLog(
-          `test:auto: failed to inspect ready slots: ${errorMessage(error)}`,
+        const normalized = normalizeReadySlots(rawSlots);
+        if (normalized.error !== undefined) {
+          errorLog(`test:auto: ${normalized.error}`);
+          return 1;
+        }
+        readySlots = normalized.slots.filter((slot) =>
+          requestedSlots.includes(slot),
         );
-        return 1;
+        if (options.autoStart === true) {
+          missingSlots = requestedSlots.filter(
+            (slot) => !readySlots.includes(slot),
+          );
+        }
+      } else {
+        const inspected = inspectRequestedSlots(requestedSlots, env);
+        readySlots = inspected.ready;
+        refusedSlots = inspected.refused;
+        missingSlots = options.autoStart === true ? inspected.missing : [];
       }
-      if (state.signal !== null) return signalExitCode(state.signal);
-      const normalized = normalizeReadySlots(rawSlots);
-      if (normalized.error !== undefined) {
-        errorLog(`test:auto: ${normalized.error}`);
-        return 1;
+      for (const refusal of refusedSlots) {
+        errorLog(`test:auto: slot ${refusal.slot} refused: ${refusal.reason}`);
       }
-      readySlots =
-        effectiveSlot !== undefined
-          ? normalized.slots.filter((slot) => slot === effectiveSlot)
-          : normalized.slots;
+      let startupFailures: Array<{ slot: Slot; reason: string }> = [];
+      if (
+        options.autoStart &&
+        !refusedSlots.length &&
+        missingSlots.length > 0
+      ) {
+        const startup = await startMissingSlots(missingSlots, env, {
+          start: startSlotFn,
+          shouldStop: () => state.signal !== null,
+        });
+        if (state.signal !== null) return signalExitCode(state.signal);
+        startupFailures = startup.failures;
+        for (const failure of startupFailures) {
+          errorLog(
+            `test:auto: failed to start test environment slot ${failure.slot}: ${failure.reason}`,
+          );
+        }
+        for (const slot of startup.started) {
+          if (!readySlots.includes(slot)) readySlots.push(slot);
+        }
+        readySlots = (['t1', 't2'] as const).filter((slot) =>
+          readySlots.includes(slot),
+        );
+      }
       if (readySlots.length === 0) {
-        errorLog(
-          effectiveSlot !== undefined
-            ? `test:auto: test environment slot ${effectiveSlot} is not ready; start it explicitly with "bun run test:env:up" (the scheduler never provisions environments).`
-            : 'test:auto: no ready test environment slot (t1 or t2); slot-requiring work cannot start. Start a slot explicitly with "bun run test:env:up".',
-        );
+        const details = [
+          ...refusedSlots.map(
+            (refusal) => `slot ${refusal.slot} refused: ${refusal.reason}`,
+          ),
+          ...startupFailures.map(
+            (failure) =>
+              `slot ${failure.slot} startup failed: ${failure.reason}`,
+          ),
+        ];
+        const suffix = details.length > 0 ? ` (${details.join('; ')})` : '';
+        if (effectiveSlot !== undefined) {
+          if (options.autoStart === true) {
+            errorLog(
+              `test:auto: test environment slot ${effectiveSlot} is not ready${suffix}; bounded --auto-start did not produce a ready slot.`,
+            );
+          } else {
+            errorLog(
+              `test:auto: test environment slot ${effectiveSlot} is not ready${suffix}; run "bun run test:env:up ${effectiveSlot}" or use --auto-start.`,
+            );
+          }
+        } else if (options.autoStart === true) {
+          errorLog(
+            `test:auto: no ready test environment slot (t1 or t2)${suffix}; slot-requiring work cannot start after bounded --auto-start.`,
+          );
+        } else {
+          errorLog(
+            `test:auto: no ready test environment slot (t1 or t2)${suffix}; slot-requiring work cannot start. Start a slot explicitly with "bun run test:env:up".`,
+          );
+        }
         return 1;
       }
     }

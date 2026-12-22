@@ -1,7 +1,30 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { resolveConfig } from '../../scripts/test-env/config';
+import { inspectSlot } from '../../scripts/test/scheduler/startup';
+import { acquireLease, releaseLease } from '../../scripts/test-env/locking';
+import {
+  createMetadata,
+  generateGeneration,
+  leasePath,
+  metadataPath,
+  writeMetadata,
+} from '../../scripts/test-env/metadata';
+import {
+  TEST_ENV_SCHEMA_VERSION,
+  type LeaseHandle,
+  type TestEnvConfig,
+  type TestEnvMetadata,
+} from '../../scripts/test-env/types';
 import type { Grant } from '../../scripts/test/scheduler/admission';
 import {
   SCHEDULER_RESERVATION_ENV,
@@ -17,6 +40,7 @@ import type { Job, Options, Slot } from '../../scripts/test/scheduler/types';
 import type { RunnerInterruptSignal } from '../../scripts/test/runner-shutdown';
 
 const roots: string[] = [];
+const REPO_ROOT = resolve(import.meta.dir, '../..');
 
 afterEach(() => {
   while (roots.length > 0) {
@@ -129,6 +153,31 @@ function createFakeWorker(options: {
 
 function basicOptions(overrides: Partial<Options> = {}): Options {
   return { maxWorkers: 2, waitTimeout: 1_000, ...overrides };
+}
+
+function slotConfig(stateRoot: string, slot: Slot): TestEnvConfig {
+  return resolveConfig(REPO_ROOT, {
+    ISE_TEST_ENV: slot,
+    ISE_TEST_ENV_STATE_ROOT: stateRoot,
+  });
+}
+
+function writeReadySlot(
+  stateRoot: string,
+  slot: Slot,
+  mutateMetadata?: (metadata: TestEnvMetadata) => void,
+): { config: TestEnvConfig; metadata: TestEnvMetadata } {
+  const config = slotConfig(stateRoot, slot);
+  const start = config.portRange.start;
+  const metadata = createMetadata(config, generateGeneration(), {
+    postgres: start + 1,
+    garageS3: start + 2,
+    garageAdmin: start + 3,
+  });
+  metadata.status = 'ready';
+  mutateMetadata?.(metadata);
+  writeMetadata(config, metadata);
+  return { config, metadata };
 }
 
 describe('scheduler orchestration', () => {
@@ -1142,5 +1191,445 @@ describe('scheduler orchestration', () => {
     const summary = readSummary(runDir);
     expect(summary.results[0].status).toBe('interrupted');
     expect(summary.counts.interrupted).toBe(1);
+  });
+
+  test('passes a busy ready slot to admission instead of discarding it', async () => {
+    const root = tempRoot();
+    const stateRoot = join(root, 'state');
+    const runDir = join(root, 'run');
+    const config = writeReadySlot(stateRoot, 't1').config;
+    const lease: LeaseHandle = acquireLease(
+      config,
+      'scheduler-orchestrate-busy',
+    );
+    const seenSlots: Slot[][] = [];
+    const spawnSpecs: WorkerSpawn[] = [];
+    try {
+      const code = await orchestrateJobs(
+        [
+          testJob({
+            id: 'waits-for-busy-t1',
+            backend: 'unit',
+            files: ['tests/busy.test.ts'],
+          }),
+        ],
+        basicOptions(),
+        {
+          env: {
+            PATH: '/usr/bin',
+            ISE_TEST_ENV_STATE_ROOT: stateRoot,
+          },
+          runId: 'busy-ready',
+          runDirectory: () => runDir,
+          signalSource: createSignalSource().source,
+          acquire: async (_job, slots) => {
+            seenSlots.push([...slots]);
+            return {
+              token: 'token-busy',
+              slot: slots[0] as Slot,
+              running: async () => {},
+              release: async () => {},
+            };
+          },
+          spawn: (spec) => {
+            spawnSpecs.push(copySpawn(spec));
+            const worker = createFakeWorker({ pid: 7_500 });
+            worker.exit(0);
+            return worker;
+          },
+          startSlot: async () => {
+            throw new Error('startup is opt-in and must not run');
+          },
+          log: () => {},
+          error: () => {},
+        },
+      );
+
+      expect(code).toBe(0);
+      expect(seenSlots).toEqual([['t1']]);
+      expect(spawnSpecs).toHaveLength(1);
+      expect(spawnSpecs[0]?.env.ISE_TEST_ENV).toBe('t1');
+    } finally {
+      releaseLease(lease);
+    }
+  });
+
+  test('never inspects or starts slots for fast-only work', async () => {
+    const root = tempRoot();
+    const stateRoot = join(root, 'state');
+    const runDir = join(root, 'run');
+    const startCalls: Slot[] = [];
+    const code = await orchestrateJobs(
+      [
+        testJob({
+          id: 'fast-auto-start',
+          backend: 'fast',
+          files: ['src/fast-auto-start.test.ts'],
+        }),
+      ],
+      basicOptions({ autoStart: true }),
+      {
+        env: {
+          PATH: '/usr/bin',
+          ISE_TEST_ENV_STATE_ROOT: stateRoot,
+        },
+        runId: 'fast-auto-start',
+        runDirectory: () => runDir,
+        signalSource: createSignalSource().source,
+        acquire: async () => ({
+          token: 'token-fast-auto-start',
+          running: async () => {},
+          release: async () => {},
+        }),
+        spawn: () => {
+          const worker = createFakeWorker({ pid: 7_510 });
+          worker.exit(0);
+          return worker;
+        },
+        startSlot: async (slot) => {
+          startCalls.push(slot);
+        },
+        log: () => {},
+        error: () => {},
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(startCalls).toEqual([]);
+    expect(existsSync(stateRoot)).toBe(false);
+  });
+
+  test('does not start missing slots without opt-in autoStart', async () => {
+    const root = tempRoot();
+    const stateRoot = join(root, 'state');
+    const runDir = join(root, 'run');
+    const errors: string[] = [];
+    const startCalls: Slot[] = [];
+    let acquireCount = 0;
+    let spawnCount = 0;
+    const code = await orchestrateJobs(
+      [
+        testJob({
+          id: 'missing-opt-in',
+          backend: 'unit',
+          files: ['tests/missing-opt-in.test.ts'],
+        }),
+      ],
+      basicOptions(),
+      {
+        env: {
+          PATH: '/usr/bin',
+          ISE_TEST_ENV_STATE_ROOT: stateRoot,
+        },
+        runId: 'missing-opt-in',
+        runDirectory: () => runDir,
+        signalSource: createSignalSource().source,
+        acquire: async () => {
+          acquireCount += 1;
+          throw new Error('must not acquire');
+        },
+        spawn: () => {
+          spawnCount += 1;
+          throw new Error('must not spawn');
+        },
+        startSlot: async (slot) => {
+          startCalls.push(slot);
+        },
+        log: () => {},
+        error: (line) => errors.push(line),
+      },
+    );
+
+    expect(code).toBe(1);
+    expect(startCalls).toEqual([]);
+    expect(acquireCount).toBe(0);
+    expect(spawnCount).toBe(0);
+    expect(existsSync(runDir)).toBe(false);
+    expect(errors.join('\n')).toContain('no ready test environment slot');
+  });
+
+  test('autoStart starts each missing slot once and honors the explicit slot', async () => {
+    for (const scenario of [
+      { name: 'both', options: basicOptions({ autoStart: true }), env: {} },
+      {
+        name: 'option-slot',
+        options: basicOptions({ autoStart: true, slot: 't2' }),
+        env: {},
+      },
+      {
+        name: 'ambient-slot',
+        options: basicOptions({ autoStart: true }),
+        env: { ISE_TEST_ENV: 't2' },
+      },
+    ] as const) {
+      const root = tempRoot();
+      const stateRoot = join(root, 'state');
+      const runDir = join(root, 'run');
+      const startCalls: Slot[] = [];
+      const acquireSlots: Slot[][] = [];
+      const spawnSpecs: WorkerSpawn[] = [];
+      const errors: string[] = [];
+      const code = await orchestrateJobs(
+        [
+          testJob({
+            id: `auto-start-${scenario.name}`,
+            backend: 'unit',
+            files: [`tests/auto-start-${scenario.name}.test.ts`],
+          }),
+        ],
+        scenario.options,
+        {
+          env: {
+            PATH: '/usr/bin',
+            ISE_TEST_ENV_STATE_ROOT: stateRoot,
+            ...scenario.env,
+          },
+          runId: `auto-start-${scenario.name}`,
+          runDirectory: () => runDir,
+          signalSource: createSignalSource().source,
+          acquire: async (_job, slots) => {
+            acquireSlots.push([...slots]);
+            return {
+              token: `token-${scenario.name}`,
+              slot: slots[0] as Slot,
+              running: async () => {},
+              release: async () => {},
+            };
+          },
+          spawn: (spec) => {
+            spawnSpecs.push(copySpawn(spec));
+            const worker = createFakeWorker({ pid: 7_520 });
+            worker.exit(0);
+            return worker;
+          },
+          startSlot: async (slot) => {
+            startCalls.push(slot);
+          },
+          log: () => {},
+          error: (line) => errors.push(line),
+        },
+      );
+
+      const expectedSlots: Slot[] =
+        scenario.name === 'both' ? ['t1', 't2'] : ['t2'];
+      expect(code).toBe(0);
+      expect(errors).toEqual([]);
+      expect(startCalls).toEqual(expectedSlots);
+      expect(acquireSlots).toEqual([expectedSlots]);
+      expect(spawnSpecs[0]?.env.ISE_TEST_ENV).toBe(expectedSlots[0] as Slot);
+    }
+  });
+
+  test('records startup failures once, never retries and avoids starting unrequested slots', async () => {
+    const partialRoot = tempRoot();
+    const partialState = join(partialRoot, 'state');
+    const partialCalls: Slot[] = [];
+    const partialErrors: string[] = [];
+    const partialAcquireSlots: Slot[][] = [];
+    const partialCode = await orchestrateJobs(
+      [
+        testJob({
+          id: 'partial-start',
+          backend: 'unit',
+          files: ['tests/partial-start.test.ts'],
+        }),
+      ],
+      basicOptions({ autoStart: true }),
+      {
+        env: {
+          PATH: '/usr/bin',
+          ISE_TEST_ENV_STATE_ROOT: partialState,
+        },
+        runId: 'partial-start',
+        runDirectory: () => join(partialRoot, 'run'),
+        signalSource: createSignalSource().source,
+        acquire: async (_job, slots) => {
+          partialAcquireSlots.push([...slots]);
+          return {
+            token: 'token-partial',
+            slot: slots[0] as Slot,
+            running: async () => {},
+            release: async () => {},
+          };
+        },
+        spawn: () => {
+          const worker = createFakeWorker({ pid: 7_530 });
+          worker.exit(0);
+          return worker;
+        },
+        startSlot: async (slot) => {
+          partialCalls.push(slot);
+          if (slot === 't1') throw new Error('simulated startup failure');
+        },
+        log: () => {},
+        error: (line) => partialErrors.push(line),
+      },
+    );
+    expect(partialCode).toBe(0);
+    expect(partialCalls).toEqual(['t1', 't2']);
+    expect(partialAcquireSlots).toEqual([['t2']]);
+    expect(partialErrors.join('\n')).toContain(
+      'failed to start test environment slot t1',
+    );
+
+    const explicitRoot = tempRoot();
+    const explicitState = join(explicitRoot, 'state');
+    const explicitCalls: Slot[] = [];
+    const explicitErrors: string[] = [];
+    let explicitAcquireCount = 0;
+    const explicitCode = await orchestrateJobs(
+      [
+        testJob({
+          id: 'explicit-failure',
+          backend: 'unit',
+          files: ['tests/explicit-failure.test.ts'],
+        }),
+      ],
+      basicOptions({ autoStart: true, slot: 't2' }),
+      {
+        env: {
+          PATH: '/usr/bin',
+          ISE_TEST_ENV_STATE_ROOT: explicitState,
+        },
+        runId: 'explicit-failure',
+        runDirectory: () => join(explicitRoot, 'run'),
+        signalSource: createSignalSource().source,
+        acquire: async () => {
+          explicitAcquireCount += 1;
+          throw new Error('must not acquire');
+        },
+        spawn: () => {
+          throw new Error('must not spawn');
+        },
+        startSlot: async (slot) => {
+          explicitCalls.push(slot);
+          throw new Error('simulated startup failure');
+        },
+        log: () => {},
+        error: (line) => explicitErrors.push(line),
+      },
+    );
+    expect(explicitCode).toBe(1);
+    expect(explicitCalls).toEqual(['t2']);
+    expect(explicitAcquireCount).toBe(0);
+    expect(explicitErrors.join('\n')).toContain(
+      'test environment slot t2 is not ready',
+    );
+  });
+
+  test('an owned stopped slot is eligible for opt-in startup only', () => {
+    const root = tempRoot();
+    writeReadySlot(root, 't1', (metadata) => {
+      metadata.status = 'stopped';
+    });
+    expect(inspectSlot('t1', { ISE_TEST_ENV_STATE_ROOT: root }).state).toBe(
+      'missing',
+    );
+  });
+
+  test('refuses foreign, stale, degraded and malformed slot state without starting', async () => {
+    const scenarios: Array<{
+      name: string;
+      prepare: (stateRoot: string) => void;
+    }> = [
+      {
+        name: 'foreign-worktree',
+        prepare: (stateRoot) => {
+          writeReadySlot(stateRoot, 't1', (metadata) => {
+            metadata.worktreePath = '/foreign/worktree';
+          });
+        },
+      },
+      {
+        name: 'degraded-metadata',
+        prepare: (stateRoot) => {
+          writeReadySlot(stateRoot, 't1', (metadata) => {
+            metadata.status = 'degraded';
+          });
+        },
+      },
+      {
+        name: 'stale-lease',
+        prepare: (stateRoot) => {
+          const { config } = writeReadySlot(stateRoot, 't1');
+          mkdirSync(join(stateRoot, 'leases'), {
+            recursive: true,
+            mode: 0o700,
+          });
+          writeFileSync(
+            leasePath(config),
+            `${JSON.stringify({
+              schemaVersion: TEST_ENV_SCHEMA_VERSION,
+              slot: 't1',
+              token: 'stale-token',
+              purpose: 'stale-test',
+              acquiredAt: new Date().toISOString(),
+              pid: 2_147_483_647,
+              startTime: '',
+            })}\n`,
+            { mode: 0o600 },
+          );
+        },
+      },
+      {
+        name: 'malformed-metadata',
+        prepare: (stateRoot) => {
+          const { config } = writeReadySlot(stateRoot, 't1');
+          writeFileSync(metadataPath(config), '{broken');
+        },
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const root = tempRoot();
+      const stateRoot = join(root, 'state');
+      const runDir = join(root, 'run');
+      const errors: string[] = [];
+      const startCalls: Slot[] = [];
+      let acquireCount = 0;
+      let spawnCount = 0;
+      scenario.prepare(stateRoot);
+      const code = await orchestrateJobs(
+        [
+          testJob({
+            id: `refused-${scenario.name}`,
+            backend: 'unit',
+            files: [`tests/refused-${scenario.name}.test.ts`],
+          }),
+        ],
+        basicOptions({ autoStart: true }),
+        {
+          env: {
+            PATH: '/usr/bin',
+            ISE_TEST_ENV_STATE_ROOT: stateRoot,
+          },
+          runId: `refused-${scenario.name}`,
+          runDirectory: () => runDir,
+          signalSource: createSignalSource().source,
+          acquire: async () => {
+            acquireCount += 1;
+            throw new Error('must not acquire');
+          },
+          spawn: () => {
+            spawnCount += 1;
+            throw new Error('must not spawn');
+          },
+          startSlot: async (slot) => {
+            startCalls.push(slot);
+          },
+          log: () => {},
+          error: (line) => errors.push(line),
+        },
+      );
+
+      expect(code).toBe(1);
+      expect(startCalls).toEqual([]);
+      expect(acquireCount).toBe(0);
+      expect(spawnCount).toBe(0);
+      expect(existsSync(runDir)).toBe(false);
+      const output = errors.join('\n');
+      expect(output).toContain('slot t1 refused');
+      expect(output).toContain('no ready test environment slot');
+    }
   });
 });

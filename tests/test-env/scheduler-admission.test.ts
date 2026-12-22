@@ -17,15 +17,23 @@ import {
   fixedAdmissionRoot,
   parseSchedulerMarkerProcesses,
   resolveAdmissionRoot,
+  SCHEDULER_ADAPTIVE_MAX_WORKERS,
   SCHEDULER_MARKER_ENV,
   SCHEDULER_MAX_WEIGHT,
   SCHEDULER_MAX_WORKERS,
+  SCHEDULER_NORMAL_MAX_WORKERS,
   SCHEDULER_OPERATIVE_MAX_WEIGHT,
   SCHEDULER_OPERATIVE_MAX_WORKERS,
+  SCHEDULER_PRESSURE_MAX_WORKERS,
   setAdmissionHooksForTests,
   type AdmissionHooks,
   type RunnerActivity,
 } from '../../scripts/test/scheduler/admission';
+import {
+  classifyHostPressure,
+  SCHEDULER_PRESSURE_LOAD_PER_CPU,
+  type HostPressure,
+} from '../../scripts/test/scheduler/pressure';
 import type { Job, Options } from '../../scripts/test/scheduler/types';
 import type { ProcessIdentity } from '../../scripts/test-env/types';
 
@@ -39,6 +47,7 @@ interface TestHarness {
   scanPids: number[];
   scanError: Error | null;
   runnerState: RunnerActivity;
+  pressure: HostPressure;
   env: Record<string, string | undefined>;
   install: (overrides?: Partial<AdmissionHooks>) => void;
 }
@@ -55,6 +64,7 @@ function createHarness(): TestHarness {
     scanPids: [],
     scanError: null,
     runnerState: 'inactive',
+    pressure: { level: 'healthy', reason: 'test healthy' },
     env: {},
     install: () => {},
   };
@@ -81,6 +91,7 @@ function createHarness(): TestHarness {
       },
       runnerActive: () => harness.runnerState,
       isFenceHeld: () => false,
+      samplePressure: () => harness.pressure,
       ...overrides,
     });
   };
@@ -336,7 +347,12 @@ describe('scheduler admission validation and limits', () => {
     ).toMatch(/Nested/);
     harness.env[SCHEDULER_MARKER_ENV] = undefined;
     harness.env.ISE_RUNNER_INVOCATION_MARKER = 'runner-token';
-    const grant = await acquire(fast, [], options(), signal());
+    const grant = await acquire(
+      fast,
+      [],
+      options({ autoStart: false }),
+      signal(),
+    );
     await grant.release();
     expect(leaseTokens(harness.root)).toEqual([]);
   });
@@ -344,26 +360,29 @@ describe('scheduler admission validation and limits', () => {
   test('enforces hard constants, operative worker cap and weight cap', async () => {
     expect(SCHEDULER_MAX_WORKERS).toBe(24);
     expect(SCHEDULER_MAX_WEIGHT).toBe(24);
+    expect(SCHEDULER_NORMAL_MAX_WORKERS).toBe(2);
+    expect(SCHEDULER_ADAPTIVE_MAX_WORKERS).toBe(4);
+    expect(SCHEDULER_PRESSURE_MAX_WORKERS).toBe(1);
     expect(SCHEDULER_OPERATIVE_MAX_WORKERS).toBe(2);
-    expect(SCHEDULER_OPERATIVE_MAX_WEIGHT).toBe(8);
+    expect(SCHEDULER_OPERATIVE_MAX_WEIGHT).toBe(10);
     const harness = createHarness();
     const first = await acquire(
       fastJob('first'),
       [],
-      options({ maxWorkers: 24 }),
+      options({ maxWorkers: 2 }),
       signal(),
     );
     const second = await acquire(
       fastJob('second'),
       [],
-      options({ maxWorkers: 24 }),
+      options({ maxWorkers: 2 }),
       signal(),
     );
     const workerBusy = await captureRejection(
       acquire(
         fastJob('third'),
         [],
-        options({ maxWorkers: 24, waitTimeout: 100 }),
+        options({ maxWorkers: 2, waitTimeout: 100 }),
         signal(),
       ),
     );
@@ -388,7 +407,7 @@ describe('scheduler admission validation and limits', () => {
     expect(loweredBusy.message).toMatch(/Scheduler busy/);
     await single.release();
     const heavy = await acquire(
-      fastJob('heavy', { weight: 8 }),
+      fastJob('heavy', { weight: 10 }),
       [],
       options(),
       signal(),
@@ -398,6 +417,200 @@ describe('scheduler admission validation and limits', () => {
     );
     expect(weightBusy.message).toMatch(/Scheduler busy|capacity/);
     await heavy.release();
+  });
+
+  test('lifts the adaptive ceiling to four workers only for explicit max-workers 4+', async () => {
+    const harness = createHarness();
+    const a = await acquire(
+      fastJob('adaptive-a'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    const b = await acquire(
+      fastJob('adaptive-b'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    const c = await acquire(
+      fastJob('adaptive-c'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    const d = await acquire(
+      fastJob('adaptive-d'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    expect(leaseTokens(harness.root)).toHaveLength(4);
+    const fifth = await captureRejection(
+      acquire(
+        fastJob('adaptive-e'),
+        [],
+        options({ maxWorkers: 4, waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(fifth.message).toMatch(/Scheduler busy|capacity/);
+    await a.release();
+    await b.release();
+    await c.release();
+    await d.release();
+  });
+
+  test('lowers admission to one worker under measured pressure and unknown probes', async () => {
+    const harness = createHarness();
+    harness.pressure = { level: 'pressured', reason: 'injected high load' };
+    const pressuredFirst = await acquire(
+      fastJob('pressured-1'),
+      [],
+      options({ maxWorkers: 24 }),
+      signal(),
+    );
+    const pressuredBusy = await captureRejection(
+      acquire(
+        fastJob('pressured-2'),
+        [],
+        options({ maxWorkers: 24, waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(pressuredBusy.message).toMatch(/Scheduler busy|capacity/);
+    await pressuredFirst.release();
+
+    harness.pressure = { level: 'healthy', reason: 'injected healthy' };
+    const healthyA = await acquire(
+      fastJob('healthy-a'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    const healthyB = await acquire(
+      fastJob('healthy-b'),
+      [],
+      options({ maxWorkers: 4 }),
+      signal(),
+    );
+    harness.pressure = { level: 'pressured', reason: 'injected load spike' };
+    const lowered = await captureRejection(
+      acquire(
+        fastJob('lowered-cap'),
+        [],
+        options({ maxWorkers: 24, waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(lowered.message).toMatch(/Scheduler busy/);
+    await healthyA.release();
+    await healthyB.release();
+
+    harness.pressure = { level: 'unknown', reason: 'probe unavailable' };
+    const conservative = await acquire(
+      fastJob('unknown-a'),
+      [],
+      options({ maxWorkers: 24 }),
+      signal(),
+    );
+    const unknownBusy = await captureRejection(
+      acquire(
+        fastJob('unknown-b'),
+        [],
+        options({ maxWorkers: 24, waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(unknownBusy.message).toMatch(/Scheduler busy/);
+    await conservative.release();
+    harness.pressure = { level: 'healthy', reason: 'test healthy' };
+  });
+
+  test('counts reservations across sessions toward hard 24/24 saturation', async () => {
+    const harness = createHarness();
+    const otherOwner: ProcessIdentity = {
+      pid: 9000,
+      startTime: 'other-session',
+    };
+    harness.alive.set(otherOwner.pid, otherOwner.startTime);
+    for (let index = 0; index < SCHEDULER_MAX_WORKERS; index += 1) {
+      writeReservationFixture(harness.root, {
+        token: `other-session-${index}`,
+        owner: otherOwner,
+        jobId: `foreign-${index}`,
+        backend: 'fast',
+        weight: 1,
+        workers: 1,
+        scopes: [],
+        slot: null,
+      });
+    }
+    expect(leaseTokens(harness.root)).toHaveLength(24);
+    const saturated = await captureRejection(
+      acquire(
+        fastJob('saturated'),
+        [],
+        options({ maxWorkers: 24, waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(saturated.message).toMatch(/Scheduler busy|capacity/);
+    expect(leaseTokens(harness.root)).toHaveLength(24);
+  });
+
+  test('samples host pressure outside the admission lock', async () => {
+    const harness = createHarness();
+    let samples = 0;
+    harness.install({
+      samplePressure: () => {
+        const probe = acquireFileLock(join(harness.root, 'admission.lock'), {
+          timeoutMs: 0,
+          pollMs: 1,
+        });
+        probe.release();
+        samples += 1;
+        return { level: 'pressured', reason: 'injected outside lock' };
+      },
+    });
+    const grant = await acquire(
+      fastJob('outside-lock'),
+      [],
+      options({ maxWorkers: 24 }),
+      signal(),
+    );
+    expect(samples).toBeGreaterThan(0);
+    await grant.release();
+  });
+
+  test('scans recovery and release markers outside the admission lock', async () => {
+    const harness = createHarness();
+    writeReservationFixture(harness.root, {
+      token: 'recovery-scan-dead',
+      weight: 10,
+      scopes: [],
+      slot: null,
+    });
+    let scans = 0;
+    harness.install({
+      scanMarker: () => {
+        const probe = acquireFileLock(join(harness.root, 'admission.lock'), {
+          timeoutMs: 0,
+          pollMs: 1,
+        });
+        probe.release();
+        scans += 1;
+        return [];
+      },
+    });
+    const grant = await acquire(
+      fastJob('after-recovery-scan'),
+      [],
+      options(),
+      signal(),
+    );
+    expect(scans).toBeGreaterThan(0);
+    await grant.release();
   });
 });
 
@@ -443,6 +656,42 @@ describe('scheduler admission scopes and slots', () => {
     expect(noSlot.message).toMatch(/No ready/);
     await first.release();
     await second.release();
+  });
+
+  test('fits a weight-10 realtime E2E alone and keeps E2E exclusive', async () => {
+    const harness = createHarness();
+    const realtime = await acquire(
+      suiteJob('realtime-e2e', {
+        backend: 'e2e',
+        weight: 10,
+        realtime: true,
+      }),
+      ['t1', 't2'],
+      options(),
+      signal(),
+    );
+    const fields = readLease(harness.root, realtime.token);
+    expect(fields.weight).toBe(10);
+    expect(fields.scopes as string[]).toContain('lane:e2e');
+    const fastBusy = await captureRejection(
+      acquire(
+        fastJob('fast-overlap'),
+        [],
+        options({ waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(fastBusy.message).toMatch(/Scheduler busy|capacity/);
+    const e2eBusy = await captureRejection(
+      acquire(
+        suiteJob('e2e-overlap', { backend: 'e2e', weight: 8 }),
+        ['t1', 't2'],
+        options({ waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(e2eBusy.message).toMatch(/Scheduler busy|lane:e2e/);
+    await realtime.release();
   });
 
   test('enforces the global E2E lane, Docker lane and lifecycle exclusivity', async () => {
@@ -689,7 +938,7 @@ describe('scheduler admission durable state and release proof', () => {
     const scannerHarness = createHarness();
     writeReservationFixture(scannerHarness.root, {
       token: 'scanner-dead',
-      weight: 8,
+      weight: 10,
     });
     scannerHarness.scanError = new Error('scan unavailable');
     expect(
@@ -753,7 +1002,7 @@ describe('scheduler admission durable state and release proof', () => {
       token: 'child-dead',
       state: 'running',
       child: { pid: 6000, startTime: 'child-start' },
-      weight: 8,
+      weight: 10,
     });
     childHarness.alive.set(6000, 'child-start');
     expect(
@@ -997,7 +1246,7 @@ describe('scheduler admission waiting and fairness', () => {
     harness.install({ sleep: manual.sleep });
     const live = await acquire(fastJob('live'), [], options(), signal());
     const heavy = acquire(
-      fastJob('heavy', { weight: 8 }),
+      fastJob('heavy', { weight: 10 }),
       [],
       options({ waitTimeout: 10_000 }),
       signal(),
@@ -1015,13 +1264,54 @@ describe('scheduler admission waiting and fairness', () => {
     const wakeHeavy = manual.sleepers.shift();
     if (wakeHeavy !== undefined) wakeHeavy();
     const heavyGrant = await heavy;
-    expect(readLease(harness.root, heavyGrant.token).weight).toBe(8);
+    expect(readLease(harness.root, heavyGrant.token).weight).toBe(10);
     await heavyGrant.release();
     const wakeYounger = manual.sleepers.shift();
     if (wakeYounger !== undefined) wakeYounger();
     const youngerGrant = await younger;
     expect(leaseTokens(harness.root)).toContain(`${youngerGrant.token}.json`);
     await youngerGrant.release();
+  });
+});
+
+describe('scheduler host pressure sampling', () => {
+  test('avoids macOS free-memory false alarms and fails safe when probes are unavailable', () => {
+    expect(
+      classifyHostPressure({
+        platform: 'darwin',
+        loadPerCpu: 0.1,
+        availableMemoryRatio: null,
+        systemFreePercent: 24,
+      }).level,
+    ).toBe('pressured');
+    expect(
+      classifyHostPressure({
+        platform: 'darwin',
+        loadPerCpu: 0.1,
+        availableMemoryRatio: 0.01,
+      }).level,
+    ).toBe('healthy');
+    expect(
+      classifyHostPressure({
+        platform: 'linux',
+        loadPerCpu: 0.1,
+        availableMemoryRatio: 0.01,
+      }).level,
+    ).toBe('pressured');
+    expect(
+      classifyHostPressure({
+        platform: 'linux',
+        loadPerCpu: SCHEDULER_PRESSURE_LOAD_PER_CPU,
+        availableMemoryRatio: 0.5,
+      }).level,
+    ).toBe('pressured');
+    expect(
+      classifyHostPressure({
+        platform: 'linux',
+        loadPerCpu: null,
+        availableMemoryRatio: null,
+      }).level,
+    ).toBe('unknown');
   });
 });
 

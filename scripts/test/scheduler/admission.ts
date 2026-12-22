@@ -34,12 +34,22 @@ import {
 import { readRunRecord } from '../../test-env/run-record';
 import type { ProcessIdentity } from '../../test-env/types';
 import type { Job, Options, Slot } from './types';
-
+import { sampleHostPressure, type HostPressure } from './pressure';
 export const SCHEDULER_SCHEMA_VERSION = 1 as const;
 export const SCHEDULER_MAX_WORKERS = 24;
 export const SCHEDULER_MAX_WEIGHT = 24;
-export const SCHEDULER_OPERATIVE_MAX_WORKERS = 2;
-export const SCHEDULER_OPERATIVE_MAX_WEIGHT = 8;
+/**
+ * Provisional admission tuning:
+ * - normal target is two workers;
+ * - explicit `maxWorkers` 4+ on a healthy host lifts the ceiling to four;
+ * - measured pressure or an unavailable probe drops admission to one worker;
+ * - ten weight units fit one realtime E2E job (weight 10) alone.
+ */
+export const SCHEDULER_NORMAL_MAX_WORKERS = 2;
+export const SCHEDULER_ADAPTIVE_MAX_WORKERS = 4;
+export const SCHEDULER_PRESSURE_MAX_WORKERS = 1;
+export const SCHEDULER_OPERATIVE_MAX_WORKERS = SCHEDULER_NORMAL_MAX_WORKERS;
+export const SCHEDULER_OPERATIVE_MAX_WEIGHT = 10;
 export const SCHEDULER_MARKER_ENV = 'ISE_TEST_SCHEDULER_RESERVATION';
 export const SCHEDULER_MAX_WAIT_TIMEOUT_MS = 3_600_000;
 
@@ -121,6 +131,7 @@ export interface AdmissionHooks {
   scanMarker?: (marker: string) => readonly number[];
   runnerActive?: (slot: Slot) => RunnerActivity;
   isFenceHeld?: (fencePath: string) => boolean;
+  samplePressure?: () => HostPressure;
 }
 
 interface ReservationRecord {
@@ -195,6 +206,7 @@ interface Seam {
   scanMarker: (marker: string) => readonly number[];
   runnerActive: (slot: Slot) => RunnerActivity;
   isFenceHeld: (fencePath: string) => boolean;
+  samplePressure: () => HostPressure;
 }
 
 let testHooks: AdmissionHooks | null = null;
@@ -432,7 +444,7 @@ function validateJob(job: Job): void {
 function validateOptions(options: Options): void {
   const value = asRecord(options, 'scheduler options', 'expected an object');
   const unknown = Object.keys(value).filter(
-    (key) => key !== 'maxWorkers' && key !== 'waitTimeout' && key !== 'slot',
+    (key) => !['maxWorkers', 'waitTimeout', 'slot', 'autoStart'].includes(key),
   );
   if (unknown.length > 0) {
     fail('scheduler options', `unexpected keys: ${unknown.join(', ')}`);
@@ -453,6 +465,12 @@ function validateOptions(options: Options): void {
   );
   if (options.slot !== undefined && !isSlot(options.slot)) {
     fail('scheduler options', 'slot must be "t1" or "t2"');
+  }
+  if (
+    options.autoStart !== undefined &&
+    typeof options.autoStart !== 'boolean'
+  ) {
+    fail('scheduler options', 'autoStart must be a boolean');
   }
 }
 
@@ -1013,6 +1031,7 @@ function resolveSeam(): Seam {
     scanMarker: hooks.scanMarker ?? scanSchedulerMarkerProcesses,
     runnerActive: hooks.runnerActive ?? platformRunnerActive,
     isFenceHeld: hooks.isFenceHeld ?? productionFenceHeld,
+    samplePressure: hooks.samplePressure ?? sampleHostPressure,
   };
 }
 
@@ -1061,16 +1080,54 @@ function safeRunnerActivity(slot: Slot, seam: Seam): RunnerActivity {
   }
 }
 
+function effectiveWorkerCap(
+  maxWorkers: number,
+  pressure: HostPressure,
+): number {
+  const requested = Math.min(maxWorkers, SCHEDULER_MAX_WORKERS);
+  if (pressure.level !== 'healthy') {
+    return Math.min(requested, SCHEDULER_PRESSURE_MAX_WORKERS);
+  }
+  const ceiling =
+    maxWorkers >= SCHEDULER_ADAPTIVE_MAX_WORKERS
+      ? SCHEDULER_ADAPTIVE_MAX_WORKERS
+      : SCHEDULER_NORMAL_MAX_WORKERS;
+  return Math.min(requested, ceiling);
+}
+
+function pressureNote(pressure: HostPressure): string {
+  return pressure.level === 'healthy'
+    ? ''
+    : ` (host ${pressure.level}: ${pressure.reason})`;
+}
+
+/** Pressure probes run outside the admission lock and fall back fail-safe. */
+function samplePressure(seam: Seam): HostPressure {
+  try {
+    const sample = seam.samplePressure();
+    if (
+      sample.level !== 'healthy' &&
+      sample.level !== 'pressured' &&
+      sample.level !== 'unknown'
+    ) {
+      return { level: 'unknown', reason: 'invalid host pressure sample' };
+    }
+    return sample;
+  } catch (error) {
+    return {
+      level: 'unknown',
+      reason: `host pressure sample failed: ${errorMessage(error)}`,
+    };
+  }
+}
+
 function evaluateRequest(
   descriptor: RequestDescriptor,
   occupancy: Occupancy,
   seam: Seam,
+  pressure: HostPressure,
 ): Evaluation {
-  const workerCap = Math.min(
-    descriptor.maxWorkers,
-    SCHEDULER_OPERATIVE_MAX_WORKERS,
-    SCHEDULER_MAX_WORKERS,
-  );
+  const workerCap = effectiveWorkerCap(descriptor.maxWorkers, pressure);
   const weightCap = Math.min(
     SCHEDULER_OPERATIVE_MAX_WEIGHT,
     SCHEDULER_MAX_WEIGHT,
@@ -1081,7 +1138,7 @@ function evaluateRequest(
       grantable: false,
       slot: null,
       scopes: [],
-      reason: `job requires ${job.workers} workers but effective cap is ${workerCap}`,
+      reason: `job requires ${job.workers} workers but effective cap is ${workerCap}${pressureNote(pressure)}`,
       capacityBlocked: false,
     };
   }
@@ -1090,7 +1147,7 @@ function evaluateRequest(
       grantable: false,
       slot: null,
       scopes: [],
-      reason: `job requires weight ${job.weight} but effective weight cap is ${weightCap}`,
+      reason: `job requires weight ${job.weight} but effective weight cap is ${weightCap}${pressureNote(pressure)}`,
       capacityBlocked: false,
     };
   }
@@ -1153,7 +1210,7 @@ function evaluateRequest(
     if (nextWorkers > workerCap || nextWeight > weightCap) {
       capacityBlocked = true;
       if (firstReason === '') {
-        firstReason = `capacity would be ${nextWorkers}/${workerCap} workers and ${nextWeight}/${weightCap} weight`;
+        firstReason = `capacity would be ${nextWorkers}/${workerCap} workers and ${nextWeight}/${weightCap} weight${pressureNote(pressure)}`;
       }
       continue;
     }
@@ -1215,7 +1272,40 @@ function fairOrder(entries: readonly QueueEntry[]): QueueEntry[] {
   return result;
 }
 
-function recoverReservations(seam: Seam): ReservationRecord[] {
+type MarkerProbe = readonly number[] | null;
+
+function probeCandidateMarkers(seam: Seam): Map<string, MarkerProbe> {
+  const probes = new Map<string, MarkerProbe>();
+  let records: ReservationRecord[];
+  try {
+    records = listReservations(seam.root);
+  } catch {
+    // Malformed state still fails closed under the admission lock.
+    return probes;
+  }
+  for (const record of records) {
+    try {
+      if (seam.isProcessAlive(record.owner)) continue;
+      if (record.child !== null && seam.isProcessAlive(record.child)) continue;
+    } catch {
+      continue;
+    }
+    try {
+      probes.set(
+        record.token,
+        normalizeMarkerPids(seam.scanMarker(record.marker)),
+      );
+    } catch {
+      probes.set(record.token, null);
+    }
+  }
+  return probes;
+}
+
+function recoverReservations(
+  seam: Seam,
+  markerProbes: ReadonlyMap<string, MarkerProbe>,
+): ReservationRecord[] {
   const live: ReservationRecord[] = [];
   for (const record of listReservations(seam.root)) {
     let fenceHeld = false;
@@ -1250,15 +1340,13 @@ function recoverReservations(seam: Seam): ReservationRecord[] {
         continue;
       }
     }
-    let markerPids: number[];
-    try {
-      markerPids = normalizeMarkerPids(seam.scanMarker(record.marker));
-    } catch {
+    const markerProbe = markerProbes.get(record.token);
+    if (markerProbe === undefined || markerProbe === null) {
       // No proof the unknown child is gone: retain and keep counting it.
       live.push(record);
       continue;
     }
-    if (markerPids.length > 0) {
+    if (markerProbe.length > 0) {
       live.push(record);
       continue;
     }
@@ -1338,8 +1426,10 @@ type AcquireAttemptResult =
 function attemptAcquire(
   seam: Seam,
   input: AcquireAttemptInput,
+  pressure: HostPressure,
+  markerProbes: ReadonlyMap<string, MarkerProbe>,
 ): AcquireAttemptResult {
-  const live = recoverReservations(seam);
+  const live = recoverReservations(seam, markerProbes);
   const occupancy = buildOccupancy(live);
   const loaded = readQueue(seam.root);
   const reaped = reapQueue(loaded.state, seam);
@@ -1391,6 +1481,7 @@ function attemptAcquire(
       descriptorFromEntry(earlier),
       occupancy,
       seam,
+      pressure,
     );
     if (earlierEval.grantable) {
       yieldReason = `waiting for earlier request ${earlier.token}`;
@@ -1404,7 +1495,7 @@ function attemptAcquire(
       break;
     }
   }
-  const selfEval = evaluateRequest(input.descriptor, occupancy, seam);
+  const selfEval = evaluateRequest(input.descriptor, occupancy, seam, pressure);
   if (yieldReason === null && selfEval.grantable) {
     const finalEntries = entries.filter((entry) => entry.token !== input.token);
     const needQueueWrite =
@@ -1536,6 +1627,14 @@ function makeGrant(
     },
     async release(): Promise<void> {
       if (released) return;
+      // Run the expensive process scan before taking the admission lock.
+      let markerProbe: MarkerProbe = null;
+      let scanFailure: string | null = null;
+      try {
+        markerProbe = normalizeMarkerPids(seam.scanMarker(token));
+      } catch (error) {
+        scanFailure = errorMessage(error);
+      }
       let didRelease = false;
       withAdmissionLock(seam.root, () => {
         const current = readReservationFile(seam.root, token);
@@ -1563,14 +1662,12 @@ function makeGrant(
             survivors.push(`child pid ${current.child.pid} is alive`);
           }
         }
-        let markerPids: number[];
-        try {
-          markerPids = normalizeMarkerPids(seam.scanMarker(current.marker));
-        } catch (error) {
+        if (scanFailure !== null) {
           throw new Error(
-            `Cannot verify scheduler marker ${current.marker} is gone (${errorMessage(error)}); retaining reservation ${token}`,
+            `Cannot verify scheduler marker ${current.marker} is gone (${scanFailure}); retaining reservation ${token}`,
           );
         }
+        const markerPids = markerProbe ?? [];
         if (markerPids.length > 0) {
           survivors.push(
             `marker process(es) ${markerPids.join(', ')} still alive`,
@@ -1654,18 +1751,15 @@ export async function acquire(
     candidateSlots = [];
   }
 
-  const workerCap = Math.min(
-    options.maxWorkers,
-    SCHEDULER_OPERATIVE_MAX_WORKERS,
-    SCHEDULER_MAX_WORKERS,
-  );
+  let pressure = samplePressure(seam);
+  const workerCap = effectiveWorkerCap(options.maxWorkers, pressure);
   const weightCap = Math.min(
     SCHEDULER_OPERATIVE_MAX_WEIGHT,
     SCHEDULER_MAX_WEIGHT,
   );
   if (job.workers > workerCap) {
     throw new Error(
-      `Scheduler job ${job.id} requires ${job.workers} workers but the effective cap is ${workerCap}`,
+      `Scheduler job ${job.id} requires ${job.workers} workers but the effective cap is ${workerCap}${pressureNote(pressure)}`,
     );
   }
   if (job.weight > weightCap) {
@@ -1709,9 +1803,10 @@ export async function acquire(
     for (;;) {
       if (signal.aborted) throw abortError();
       if (seam.now() >= deadline) throw busyError();
+      const markerProbes = probeCandidateMarkers(seam);
       const outcome = withAdmissionLock(
         seam.root,
-        () => attemptAcquire(seam, attemptInput),
+        () => attemptAcquire(seam, attemptInput, pressure, markerProbes),
         Math.max(0, deadline - seam.now()),
       );
       if (outcome.kind === 'granted') {
@@ -1723,6 +1818,7 @@ export async function acquire(
       const now = seam.now();
       if (now >= deadline) throw busyError();
       await seam.sleep(deadline - now, signal);
+      pressure = samplePressure(seam);
     }
   } catch (error) {
     const normalized =
