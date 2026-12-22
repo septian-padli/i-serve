@@ -18,8 +18,11 @@ import { runMigrations } from '../database/migrate';
 import { seedE2eLearningFixtures } from '../../e2e/support/seed-learning';
 import { getProcessStartTime } from '../test-env/locking';
 import {
+  RUNNER_INVOCATION_MARKER_ENV,
   clearRunRecord,
   runRecordPath,
+  runnerInvocationMarker,
+  waitForInvocationDescendantsGone,
   writeRunRecord,
   type RunRecord,
 } from '../test-env/run-record';
@@ -28,13 +31,16 @@ import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
 import { artifactGuardPath, assertFreshBuild } from './build-freshness';
 import {
   E2E_FIXTURE_PROFILE_ENV,
+  assertManagedE2eWorkerArguments,
   resolveManagedFixtureProfile,
 } from './e2e-fixtures';
 import {
   createManagedE2eCredentials,
-  findManagedE2ePorts,
   managedE2eOutputDir,
+  managedE2eReservationId,
+  reserveManagedE2ePorts,
   waitForManagedPortsClosed,
+  type ManagedE2ePortReservation,
 } from './e2e-managed';
 import { runPreflight, type SuiteMode } from './preflight';
 import { runCleanupSequence } from './runner-cleanup';
@@ -232,6 +238,8 @@ async function releaseRunnerLease(
   }
 }
 
+const RUNNER_DESCENDANT_CLEANUP_TIMEOUT_MS = 5_000;
+
 export interface RunSuiteOptions {
   mode: SuiteMode;
   args?: string[];
@@ -240,6 +248,8 @@ export interface RunSuiteOptions {
   stdout?: 'inherit' | number;
   stderr?: 'inherit' | number;
   stdin?: 'inherit' | 'ignore';
+  /** Test seam; defaults to the real opt-in runner integration resolver. */
+  prepareIntegration?: typeof prepareRunnerIntegration;
 }
 
 export { cleanupFailureExitCode, RUNNER_SHUTDOWN_GRACE_MS, signalExitCode };
@@ -279,6 +289,14 @@ async function runIntegratedSuite(
   } = input;
   const config = integration.config;
   const leaseToken = integration.context.leaseToken;
+  const runToken = randomBytes(16).toString('hex');
+  const invocationMarker = runnerInvocationMarker({
+    slot: config.slot,
+    leaseToken,
+    runToken,
+  });
+  const portReservationId =
+    mode === 'e2e' ? managedE2eReservationId(runToken) : undefined;
   const createdAt = new Date().toISOString();
   const fixtureProfile =
     mode === 'e2e'
@@ -292,24 +310,28 @@ async function runIntegratedSuite(
     schemaVersion: TEST_ENV_SCHEMA_VERSION,
     slot: config.slot,
     leaseToken,
-    runToken: randomBytes(16).toString('hex'),
+    runToken,
+    invocationMarker,
     mode,
     phase: 'setup',
     databaseName,
     child: null,
-    ...(mode === 'e2e'
-      ? {
-          managedPorts: null,
-          environmentGeneration: integration.context.generation,
-        }
-      : {}),
+    environmentGeneration: integration.context.generation,
+    ...(mode === 'e2e' ? { managedPorts: null, portReservationId } : {}),
     createdAt,
     updatedAt: createdAt,
   };
   let recordWritten = false;
   const persistRecord = (
     patch: Partial<
-      Pick<RunRecord, 'phase' | 'child' | 'databaseName' | 'managedPorts'>
+      Pick<
+        RunRecord,
+        | 'phase'
+        | 'child'
+        | 'databaseName'
+        | 'managedPorts'
+        | 'portReservationId'
+      >
     >,
   ): void => {
     runRecord = {
@@ -328,6 +350,7 @@ async function runIntegratedSuite(
   let cleanupFailed = false;
   let artifactLock: FileLockHandle | null = null;
   let managedPorts: { app: number; realtime: number } | null = null;
+  let managedPortReservation: ManagedE2ePortReservation | null = null;
 
   const onSigint = (): void => childShutdown.signal('SIGINT');
   const onSigterm = (): void => childShutdown.signal('SIGTERM');
@@ -372,6 +395,25 @@ async function runIntegratedSuite(
       }
     }
 
+    if (childGone && activeChild !== null) {
+      // Closed listener ports are not proof that descendants exited. Verify
+      // process ownership through the invocation marker before any database
+      // drop, record clear or lease release.
+      const descendants = await waitForInvocationDescendantsGone(
+        invocationMarker,
+        { timeoutMs: RUNNER_DESCENDANT_CLEANUP_TIMEOUT_MS },
+      );
+      if (!descendants.gone) {
+        childGone = false;
+        cleanupFailed = true;
+        const detail = descendants.error
+          ? `could not probe owned descendant processes (${descendants.error})`
+          : `owned descendant process(es) ${descendants.pids.join(', ')} are still alive`;
+        console.error(
+          `run-suite ${mode}: ${detail} after the test child exited; keeping lease and run record ${runRecordPath(config)}`,
+        );
+      }
+    }
     if (mode === 'e2e' && managedPorts !== null && childGone) {
       const closed = await waitForManagedPortsClosed([
         managedPorts.app,
@@ -410,6 +452,17 @@ async function runIntegratedSuite(
       },
       closeSmtp: smtpServer ? () => smtpServer.close() : undefined,
       closeAdmin: () => admin.close(),
+      releasePortReservation:
+        managedPortReservation !== null
+          ? () => {
+              const reservation = managedPortReservation;
+              if (reservation === null) return true;
+              const released = reservation.release();
+              if (!released) return false;
+              managedPortReservation = null;
+              return true;
+            }
+          : undefined,
       clearRunRecord: () => clearRunRecord(config, leaseToken),
       releaseLease: async () => {
         const released = await integration.context.release();
@@ -422,6 +475,9 @@ async function runIntegratedSuite(
 
   let exitCode = 1;
   try {
+    if (mode === 'e2e') {
+      assertManagedE2eWorkerArguments(testArgs);
+    }
     writeRunRecord(config, runRecord);
     recordWritten = true;
 
@@ -477,13 +533,24 @@ async function runIntegratedSuite(
     );
     let managedCredentials: { email: string; password: string } | null = null;
     if (mode === 'e2e') {
+      if (portReservationId === undefined) {
+        throw new Error('managed E2E port reservation id is unavailable');
+      }
       const root = options.cwd ?? process.cwd();
       const databasePort = Number(
         parseDatabaseTarget(templateUrl, 'E2E template URL').port,
       );
-      managedPorts = await findManagedE2ePorts(config, [databasePort]);
+      managedPortReservation = await reserveManagedE2ePorts(
+        config,
+        [databasePort],
+        { id: portReservationId },
+      );
+      managedPorts = managedPortReservation.ports;
       if (recordWritten) {
-        persistRecord({ managedPorts });
+        persistRecord({
+          managedPorts,
+          portReservationId: managedPortReservation.id,
+        });
       }
       managedCredentials = createManagedE2eCredentials(runRecord.runToken);
       const outputDir = managedE2eOutputDir(root, runRecord.runToken);
@@ -537,7 +604,14 @@ async function runIntegratedSuite(
     persistRecord({
       phase: 'spawning',
       child: null,
-      ...(mode === 'e2e' && managedPorts !== null ? { managedPorts } : {}),
+      ...(mode === 'e2e' && managedPorts !== null
+        ? {
+            managedPorts,
+            ...(managedPortReservation !== null
+              ? { portReservationId: managedPortReservation.id }
+              : {}),
+          }
+        : {}),
     });
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
@@ -545,6 +619,7 @@ async function runIntegratedSuite(
     if (mode === 'e2e') {
       env.ISE_E2E_RUN_STARTED_AT = String(Date.now());
     }
+    env[RUNNER_INVOCATION_MARKER_ENV] = invocationMarker;
     const spawnedAt = Date.now();
     const spawned = Bun.spawn({
       cmd: commandFor(mode, testArgs),
@@ -556,11 +631,20 @@ async function runIntegratedSuite(
     });
     child = spawned;
     childShutdown.attach(spawned);
-    const startTime = getProcessStartTime(spawned.pid) ?? '';
-    persistRecord({
-      phase: 'child',
-      child: { pid: spawned.pid, startTime },
-    });
+    const startTime = getProcessStartTime(spawned.pid);
+    if (startTime !== null && startTime.trim() !== '') {
+      persistRecord({
+        phase: 'child',
+        child: { pid: spawned.pid, startTime },
+      });
+    } else {
+      // Do not persist an unverifiable child identity. Recovery refuses an
+      // ambiguous spawning record, while normal cleanup still verifies the
+      // attached child handle and invocation marker before dropping state.
+      console.error(
+        `run-suite ${mode}: could not record start-time identity for test child pid ${spawned.pid}; keeping spawning phase until exit`,
+      );
+    }
     if (childShutdown.interruptedSignal !== null) {
       childShutdown.signal(childShutdown.interruptedSignal);
     }
@@ -593,6 +677,11 @@ async function runIntegratedSuite(
       process.off('SIGTERM', onSigterm);
       artifactLock?.release();
       artifactLock = null;
+      if (managedPortReservation !== null) {
+        console.error(
+          `run-suite ${mode}: retained managed E2E port reservation ${managedPortReservation.path} (id ${managedPortReservation.id}) with lease and run record ${runRecordPath(config)} for recovery`,
+        );
+      }
     }
     const signal = childShutdown.interruptedSignal;
     if (signal !== null) {
@@ -616,7 +705,9 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
   let integration: RunnerIntegration | null = null;
   if (selection !== undefined) {
     try {
-      integration = await prepareRunnerIntegration(envSource, mode);
+      integration = await (
+        options.prepareIntegration ?? prepareRunnerIntegration
+      )(envSource, mode, options.cwd);
     } catch (error) {
       console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
       return error instanceof TestEnvError ? error.exitCode : 1;

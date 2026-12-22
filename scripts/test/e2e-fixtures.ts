@@ -259,6 +259,52 @@ export function fixtureProfileFromSelection(
   return capabilities.length === 0 ? 'base' : capabilities.join(',');
 }
 
+/**
+ * Managed E2E serves one application server, one realtime process and one
+ * mutable database, so Playwright may not fan out across workers. Fails closed
+ * on any explicit worker count other than 1.
+ */
+export function assertManagedE2eWorkerArguments(args: readonly string[]): void {
+  let flagsEnded = false;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    if (!flagsEnded && arg === '--') {
+      flagsEnded = true;
+      continue;
+    }
+    if (flagsEnded || !arg.startsWith('-') || arg === '-') continue;
+    const equalsIndex = arg.indexOf('=');
+    const name = equalsIndex === -1 ? arg : arg.slice(0, equalsIndex);
+    const inlineValue =
+      equalsIndex === -1 ? undefined : arg.slice(equalsIndex + 1);
+    let value: string | undefined;
+    if (name === '--workers' || name === '-j') {
+      value = inlineValue;
+      if (value === undefined) {
+        const next = args[index + 1];
+        if (next !== undefined && next !== '' && !next.startsWith('-')) {
+          value = next;
+          index += 1;
+        }
+      }
+    } else if (/^-j\d+$/.test(arg)) {
+      value = arg.slice(2);
+    } else {
+      continue;
+    }
+    if (value === undefined) {
+      throw new Error(
+        'Managed E2E requires --workers=1 when a worker flag is provided',
+      );
+    }
+    if (!/^\d+$/.test(value) || Number(value) !== 1) {
+      throw new Error(
+        `Managed E2E refuses Playwright worker count "${value}"; runs require --workers=1 (single server and database lane)`,
+      );
+    }
+  }
+}
+
 export function resolveManagedFixtureProfile(
   args: readonly string[],
   env: Record<string, string | undefined>,

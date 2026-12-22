@@ -8,6 +8,12 @@ export interface CleanupSequenceEffects {
   dropDatabase(): Promise<void>;
   closeSmtp?: () => Promise<void>;
   closeAdmin(): Promise<void>;
+  /**
+   * Releases the run's managed E2E ephemeral port reservation after process
+   * and database cleanup are verified, before clearing the run record/lease.
+   * Returning false or throwing keeps the record and lease for recovery.
+   */
+  releasePortReservation?: () => boolean | Promise<boolean>;
   clearRunRecord(): boolean;
   releaseLease(): Promise<boolean>;
   report(message: string): void;
@@ -15,6 +21,7 @@ export interface CleanupSequenceEffects {
 
 export interface CleanupSequenceOutcome {
   databaseDropped: boolean;
+  portReservationReleased: boolean;
   recordCleared: boolean;
   leaseReleased: boolean;
   cleanupFailed: boolean;
@@ -38,6 +45,7 @@ export async function runCleanupSequence(
   const steps: string[] = [];
   let cleanupFailed = false;
   let databaseDropped = !effects.databaseCreated;
+  let portReservationReleased = effects.releasePortReservation === undefined;
 
   if (effects.databaseCreated) {
     steps.push('drop-database');
@@ -83,8 +91,38 @@ export async function runCleanupSequence(
     );
   }
 
+  if (effects.releasePortReservation !== undefined) {
+    steps.push('release-port-reservation');
+    if (!effects.childGone || !databaseDropped) {
+      portReservationReleased = false;
+      cleanupFailed = true;
+      effects.report(
+        `${effects.label}: skipped release of the managed port reservation because cleanup is not verified safe; keeping the reservation with run record ${effects.runRecordPath}`,
+      );
+    } else {
+      try {
+        const released = await effects.releasePortReservation();
+        if (!released) {
+          throw new Error('port reservation release was not confirmed');
+        }
+        portReservationReleased = true;
+      } catch (error) {
+        portReservationReleased = false;
+        cleanupFailed = true;
+        effects.report(
+          `${effects.label}: failed to release the managed port reservation: ${messageOf(error)}; keeping run record ${effects.runRecordPath} and lease for recovery`,
+        );
+      }
+    }
+  }
+
   let recordCleared = !effects.recordWritten;
-  if (effects.recordWritten && effects.childGone && databaseDropped) {
+  if (
+    effects.recordWritten &&
+    effects.childGone &&
+    databaseDropped &&
+    portReservationReleased
+  ) {
     steps.push('clear-run-record');
     try {
       const cleared = effects.clearRunRecord();
@@ -105,7 +143,12 @@ export async function runCleanupSequence(
   }
 
   let leaseReleased = false;
-  if (effects.childGone && databaseDropped && recordCleared) {
+  if (
+    effects.childGone &&
+    databaseDropped &&
+    recordCleared &&
+    portReservationReleased
+  ) {
     steps.push('release-lease');
     try {
       const released = await effects.releaseLease();
@@ -129,6 +172,7 @@ export async function runCleanupSequence(
 
   return {
     databaseDropped,
+    portReservationReleased,
     recordCleared,
     leaseReleased,
     cleanupFailed,

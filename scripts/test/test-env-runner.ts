@@ -138,21 +138,80 @@ export function scrubAmbientServiceEnvironment(
   return next;
 }
 
+function assertRunnerEndpointSlot(
+  config: TestEnvConfig,
+  templateUrl: string,
+): void {
+  let url: URL;
+  try {
+    url = new URL(templateUrl);
+  } catch {
+    throw new TestEnvError(
+      'runner context returned an invalid template database URL',
+      1,
+    );
+  }
+  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
+    throw new TestEnvError(
+      'runner context template database URL must use postgres or postgresql',
+      1,
+    );
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
+    throw new TestEnvError(
+      `runner context database endpoint host "${host}" is not loopback; refusing non-slot endpoint`,
+      1,
+    );
+  }
+  const port = url.port === '' ? 5432 : Number(url.port);
+  if (
+    !Number.isInteger(port) ||
+    port < config.portRange.start ||
+    port > config.portRange.end
+  ) {
+    throw new TestEnvError(
+      `runner context database endpoint port ${port} is outside selected slot ${config.slot} range ${config.portRange.start}-${config.portRange.end}; refusing cross-slot database endpoint`,
+      1,
+    );
+  }
+}
+
+export interface PrepareRunnerIntegrationOptions {
+  resolveConfig?: typeof resolveConfig;
+  acquireRunnerContext?: (config: TestEnvConfig) => Promise<RunnerContext>;
+}
+
 /**
  * Resolves the opt-in runner integration. Returns null when `ISE_TEST_ENV` is
- * unset, rejects E2E, and fails closed when the slot, configuration or lease
- * cannot be resolved. Never falls back to the development environment.
+ * unset and fails closed when the slot, configuration, metadata or lease
+ * cannot be resolved. The resolved config must match the explicitly selected
+ * slot: there is no fallback to t1, the standalone runner or development.
+ * Never falls back to the development environment.
  */
 export async function prepareRunnerIntegration(
   env: Env,
   mode: string,
   root?: string,
+  options: PrepareRunnerIntegrationOptions = {},
 ): Promise<RunnerIntegration | null> {
   if (selectedTestEnv(env) === undefined) return null;
-  resolveSelectedSlot(env);
+  const selected = resolveSelectedSlot(env);
+  if (selected === undefined) {
+    throw new TestEnvError('ISE_TEST_ENV could not be resolved', 2);
+  }
   try {
-    const config = resolveConfig(root, env);
-    const context = await acquireRunnerContext(config);
+    const config = (options.resolveConfig ?? resolveConfig)(root, env);
+    if (config.slot !== selected) {
+      throw new TestEnvError(
+        `resolved test environment slot "${config.slot}" does not match explicitly selected slot "${selected}"; refusing fallback`,
+        2,
+      );
+    }
+    const context = await (
+      options.acquireRunnerContext ?? acquireRunnerContext
+    )(config);
+    assertRunnerEndpointSlot(config, context.templateUrl);
     return { config, context };
   } catch (error) {
     if (error instanceof TestEnvError) {
