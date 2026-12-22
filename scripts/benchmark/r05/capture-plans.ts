@@ -118,7 +118,9 @@ function sanitizePlan(plan: unknown): unknown {
   if (Array.isArray(plan)) return plan.map(sanitizePlan);
   if (plan && typeof plan === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(plan as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(
+      plan as Record<string, unknown>,
+    )) {
       if (key === 'Query Text') continue;
       out[key] = sanitizePlan(value);
     }
@@ -131,7 +133,11 @@ function summarize(raw: unknown): Record<string, unknown> {
   const outer = Array.isArray(raw) ? raw[0] : raw;
   const payload =
     outer && typeof outer === 'object' && 'Plan' in outer
-      ? (outer as { Plan: Record<string, unknown>; 'Planning Time'?: number; 'Execution Time'?: number })
+      ? (outer as {
+          Plan: Record<string, unknown>;
+          'Planning Time'?: number;
+          'Execution Time'?: number;
+        })
       : null;
   if (!payload) return { raw };
   const top = payload.Plan as Record<string, unknown>;
@@ -190,7 +196,11 @@ function recomputeGroupedExplain(target: {
   if (!match) return null;
   const body = match[0].slice(0, -3);
   const uuid = /^[0-9a-f-]{36}$/i;
-  if (!uuid.test(target.studentId) || !uuid.test(target.unitId) || !uuid.test(target.scenarioId)) {
+  if (
+    !uuid.test(target.studentId) ||
+    !uuid.test(target.unitId) ||
+    !uuid.test(target.scenarioId)
+  ) {
     throw new Error('Unexpected target identifier format');
   }
   const activityTypes = ['conversation', 'activity', 'vocab_focus'];
@@ -207,7 +217,9 @@ function recomputeGroupedExplain(target: {
 try {
   const plans: Record<string, unknown> = {};
   for (const q of queries) {
-    const rows = (await sql.unsafe(q.query)) as Array<{ 'QUERY PLAN': unknown }>;
+    const rows = (await sql.unsafe(q.query)) as Array<{
+      'QUERY PLAN': unknown;
+    }>;
     plans[q.id] = summarize(rows[0]?.['QUERY PLAN']);
   }
   const targetRows = (await sql`
@@ -243,7 +255,9 @@ try {
       scenarioId: target.scenario_id,
     });
     if (explain) {
-      const rows = (await sql.unsafe(explain)) as Array<{ 'QUERY PLAN': unknown }>;
+      const rows = (await sql.unsafe(explain)) as Array<{
+        'QUERY PLAN': unknown;
+      }>;
       plans.recompute_grouped_after = summarize(rows[0]?.['QUERY PLAN']);
     }
   } else if (label === 'after') {

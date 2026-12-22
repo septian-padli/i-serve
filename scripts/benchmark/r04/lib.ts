@@ -21,7 +21,8 @@ export type R04Label = (typeof R04_LABELS)[number];
 
 export const R04_MAIN_ROOT = path.resolve(import.meta.dir, '../../..');
 export const R04_WORKTREE_ROOT =
-  process.env.R08_WORKTREE_ROOT ?? path.join(R04_MAIN_ROOT, '.tmp', 'r04-worktrees');
+  process.env.R08_WORKTREE_ROOT ??
+  path.join(R04_MAIN_ROOT, '.tmp', 'r04-worktrees');
 export const R04_TEMP_ROOT =
   process.env.R08_TEMP_ROOT ?? path.join(R04_MAIN_ROOT, '.tmp', 'r04-temp');
 export const R04_EVIDENCE_DEFAULT =

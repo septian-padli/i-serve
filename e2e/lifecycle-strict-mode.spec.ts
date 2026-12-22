@@ -41,9 +41,7 @@ let cachedHarness: { html: string; js: string } | null = null;
 async function buildHarness(): Promise<{ html: string; js: string }> {
   if (cachedHarness) return cachedHarness;
   const built = await Bun.build({
-    entrypoints: [
-      resolve(process.cwd(), 'e2e/support/lifecycle-harness.tsx'),
-    ],
+    entrypoints: [resolve(process.cwd(), 'e2e/support/lifecycle-harness.tsx')],
     minify: false,
     target: 'browser',
     format: 'esm',
@@ -59,10 +57,8 @@ async function buildHarness(): Promise<{ html: string; js: string }> {
             path: 'next/navigation',
             namespace: 'qa-mock',
           }));
-          build.onLoad(
-            { filter: /.*/, namespace: 'qa-mock' },
-            () => ({
-              contents: `
+          build.onLoad({ filter: /.*/, namespace: 'qa-mock' }, () => ({
+            contents: `
                 export function usePathname() {
                   return '/app/learning/unit/scenario/activity';
                 }
@@ -73,9 +69,8 @@ async function buildHarness(): Promise<{ html: string; js: string }> {
                   return { push() {}, replace() {}, refresh() {}, back() {}, prefetch() {} };
                 }
               `,
-              loader: 'js',
-            }),
-          );
+            loader: 'js',
+          }));
         },
       },
     ],
@@ -85,7 +80,9 @@ async function buildHarness(): Promise<{ html: string; js: string }> {
       `Failed to bundle lifecycle harness: ${built.logs.map((log) => log.message).join('; ')}`,
     );
   }
-  const js = await built.outputs.find((output) => output.path.endsWith('.js'))?.text();
+  const js = await built.outputs
+    .find((output) => output.path.endsWith('.js'))
+    ?.text();
   if (!js) throw new Error('Lifecycle harness bundle missing');
   const html = `<!doctype html>
 <html lang="en">
@@ -142,9 +139,7 @@ test('React Strict Mode replay keeps audio and cache; real teardown clears both'
     'marker-usr-aaaaaaaaaaaaaaaaaaaaaa',
   );
   await expect
-    .poll(() =>
-      page.evaluate(() => window.__qa_lifecycle?.renderCount ?? 0),
-    )
+    .poll(() => page.evaluate(() => window.__qa_lifecycle?.renderCount ?? 0))
     .toBeGreaterThanOrEqual(1);
   // Allow Strict Mode cleanup microtasks to settle before sampling replay.
   await page.waitForTimeout(50);
@@ -157,9 +152,7 @@ test('React Strict Mode replay keeps audio and cache; real teardown clears both'
   }));
   expect(afterReplay.strict).toBe(true);
   expect(afterReplay.provider?.disposed).toBe(false);
-  expect(afterReplay.provider?.data).toBe(
-    'marker-usr-aaaaaaaaaaaaaaaaaaaaaa',
-  );
+  expect(afterReplay.provider?.data).toBe('marker-usr-aaaaaaaaaaaaaaaaaaaaaa');
   expect(afterReplay.provider?.queryCount).toBeGreaterThan(0);
   expect(afterReplay.audio).toBe('/__qa_lifecycle_clip.wav');
 
@@ -174,9 +167,7 @@ test('React Strict Mode replay keeps audio and cache; real teardown clears both'
     .poll(() => page.evaluate(() => window.__qa_lifecycle?.read()))
     .toEqual({ disposed: false, data: undefined, queryCount: 0 });
   expect(
-    await page.evaluate(() =>
-      window.__qa_audio?.getAttribute('src'),
-    ),
+    await page.evaluate(() => window.__qa_audio?.getAttribute('src')),
   ).toBe('/__qa_lifecycle_clip.wav');
 
   await page.getByTestId('switch-account').click();
@@ -193,9 +184,7 @@ test('React Strict Mode replay keeps audio and cache; real teardown clears both'
       ?.getAttribute('src'),
   }));
   expect(afterSwitch.provider?.disposed).toBe(false);
-  expect(afterSwitch.provider?.data).toBe(
-    'marker-usr-bbbbbbbbbbbbbbbbbbbbbb',
-  );
+  expect(afterSwitch.provider?.data).toBe('marker-usr-bbbbbbbbbbbbbbbbbbbbbb');
   expect(afterSwitch.audio).toBe('/__qa_lifecycle_clip.wav');
 
   await page.getByTestId('unmount-audio').click();

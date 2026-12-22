@@ -611,9 +611,7 @@ function journeyTotalsFromRows(
         sqlMs: sumField((row) => row.metrics.sqlMs),
         initialSqlCalls: sumField((row) => row.metrics.initialSqlCalls),
         initialSqlMs: sumField((row) => row.metrics.initialSqlMs),
-        backgroundSqlCalls: sumField((row) =>
-          row.metrics.backgroundSqlCalls,
-        ),
+        backgroundSqlCalls: sumField((row) => row.metrics.backgroundSqlCalls),
         backgroundSqlMs: sumField((row) => row.metrics.backgroundSqlMs),
       },
       snapshot,
@@ -772,8 +770,7 @@ const r05LatencyWatch = mainComparisons
     (row) =>
       (row.journey === 'student_catalog_flow' &&
         (row.step === 'catalog' || row.step === 'unit_detail')) ||
-      (row.journey === 'student_practice_reuse' &&
-        row.step === 'unit_detail'),
+      (row.journey === 'student_practice_reuse' && row.step === 'unit_detail'),
   )
   .map((row) => ({
     journey: row.journey,
@@ -800,7 +797,9 @@ function hardGate(journey: string) {
   const baselineSql = totals.before.sqlCalls.mean;
   const candidateSql = totals.after.sqlCalls.mean;
   const accessReduction =
-    baselineAccess > 0 ? (baselineAccess - candidateAccess) / baselineAccess : null;
+    baselineAccess > 0
+      ? (baselineAccess - candidateAccess) / baselineAccess
+      : null;
   const sqlReduction =
     baselineSql > 0 ? (baselineSql - candidateSql) / baselineSql : null;
   const accessPass = accessReduction !== null && accessReduction >= 0.5;
@@ -941,9 +940,7 @@ const aggregate = {
   method: {
     sampleCounts: {
       mainRepetitions: Number(runMeta.before.repetitions ?? 0),
-      extraColdRepetitions: Number(
-        runMeta.before.extraColdRepetitions ?? 0,
-      ),
+      extraColdRepetitions: Number(runMeta.before.extraColdRepetitions ?? 0),
       targetedRepetitions: Number(runMeta.before.targetedRepetitions ?? 0),
     },
     percentileMethod:

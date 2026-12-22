@@ -64,10 +64,7 @@ function retryAfterMsFromHeaders(error: ApiProblemError): number | undefined {
   }
   const dateMs = Date.parse(raw);
   if (Number.isFinite(dateMs)) {
-    return Math.min(
-      Math.max(dateMs - Date.now(), 0),
-      MAX_RETRY_AFTER_DELAY_MS,
-    );
+    return Math.min(Math.max(dateMs - Date.now(), 0), MAX_RETRY_AFTER_DELAY_MS);
   }
   return undefined;
 }
@@ -123,11 +120,7 @@ export function createQueryClientForScope(scope?: CacheScope): QueryClient {
               void client.cancelQueries({ queryKey: query.queryKey });
               const mapping: Record<string, [string, ...unknown[]]> = {
                 unit: ['unit', target.unitSlug],
-                scenario: [
-                  'scenario',
-                  target.unitSlug,
-                  target.scenarioSlug,
-                ],
+                scenario: ['scenario', target.unitSlug, target.scenarioSlug],
                 result: ['result', target.sessionSlug],
                 banner: ['banners'],
                 'lecturer-user': ['user', target.userSlug],

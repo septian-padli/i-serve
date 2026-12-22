@@ -12,13 +12,16 @@ export const R02_REF_BEFORE =
 export const R02_HISTORICAL_REF =
   'e7d369672228b01effb0ab9bf6c100268a305f1c37c2424412b5cd30d254088b';
 export const R02_REF_AFTER =
-  process.env.R02_CANDIDATE_REF ??
-  'CANDIDATE_SHA_RESOLVE_BEFORE_RUN';
+  process.env.R02_CANDIDATE_REF ?? 'CANDIDATE_SHA_RESOLVE_BEFORE_RUN';
 export const R02_LABELS = ['before', 'after'] as const;
 export type R02Label = (typeof R02_LABELS)[number];
 
 export const R02_MAIN_ROOT = path.resolve(import.meta.dir, '../../..');
-export const R02_WORKTREE_ROOT = path.join(R02_MAIN_ROOT, '.tmp', 'r02-worktrees');
+export const R02_WORKTREE_ROOT = path.join(
+  R02_MAIN_ROOT,
+  '.tmp',
+  'r02-worktrees',
+);
 export const R02_TEMP_ROOT = path.join(R02_MAIN_ROOT, '.tmp', 'r02-temp');
 export const R02_EVIDENCE_DEFAULT = path.join(
   R02_MAIN_ROOT,

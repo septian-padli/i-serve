@@ -40,7 +40,9 @@ function parseCsv(text: string): Row[] {
   const header = parseCsvLine(lines[0] ?? '');
   return lines.slice(1).map((line) => {
     const cells = parseCsvLine(line);
-    return Object.fromEntries(header.map((name, index) => [name, cells[index] ?? '']));
+    return Object.fromEntries(
+      header.map((name, index) => [name, cells[index] ?? '']),
+    );
   });
 }
 
@@ -74,9 +76,9 @@ function summarizeSnapshot(rows: Row[], systemRows: Row[]) {
       number(row.repetition) <= PAIRED_REPS,
   );
   const publishedRows = mainRows.filter((row) =>
-    Object.keys(parseJson<Record<string, { count?: number }>>(row.endpointCountsJson, {})).some(
-      isPublishedMetadataEndpoint,
-    ),
+    Object.keys(
+      parseJson<Record<string, { count?: number }>>(row.endpointCountsJson, {}),
+    ).some(isPublishedMetadataEndpoint),
   );
 
   let requests = 0;
@@ -84,15 +86,17 @@ function summarizeSnapshot(rows: Row[], systemRows: Row[]) {
   let uniqueJourneyRequests = 0;
   let withinStepDuplicateRequests = 0;
   let sqlCallsOnPublishedRows = 0;
-  const journeyEndpointCounts = new Map<string, Map<string, { count: number; bytes: number }>>();
+  const journeyEndpointCounts = new Map<
+    string,
+    Map<string, { count: number; bytes: number }>
+  >();
   const endpointTotals = new Map<string, { requests: number; bytes: number }>();
 
   for (const row of publishedRows) {
     sqlCallsOnPublishedRows += number(row.sqlCalls);
-    const endpoints = parseJson<Record<string, { count?: number; bytes?: number }>>(
-      row.endpointCountsJson,
-      {},
-    );
+    const endpoints = parseJson<
+      Record<string, { count?: number; bytes?: number }>
+    >(row.endpointCountsJson, {});
     const journeyKey = `${row.role}:${row.journey}:${row.condition}`;
     const byEndpoint = journeyEndpointCounts.get(journeyKey) ?? new Map();
     for (const [endpoint, entry] of Object.entries(endpoints)) {
@@ -101,7 +105,10 @@ function summarizeSnapshot(rows: Row[], systemRows: Row[]) {
       const endpointBytes = number(String(entry.bytes));
       requests += count;
       bytes += endpointBytes;
-      const endpointTotal = endpointTotals.get(endpoint) ?? { requests: 0, bytes: 0 };
+      const endpointTotal = endpointTotals.get(endpoint) ?? {
+        requests: 0,
+        bytes: 0,
+      };
       endpointTotal.requests += count;
       endpointTotal.bytes += endpointBytes;
       endpointTotals.set(endpoint, endpointTotal);
@@ -122,17 +129,25 @@ function summarizeSnapshot(rows: Row[], systemRows: Row[]) {
       if (totals.count > 1) {
         const duplicate = totals.count - 1;
         ceilingCachedRequests += duplicate;
-        ceilingSavedBytes += Math.round((totals.bytes * duplicate) / totals.count);
+        ceilingSavedBytes += Math.round(
+          (totals.bytes * duplicate) / totals.count,
+        );
       }
       void endpoint;
     }
   }
   const cachedShare =
-    requests > 0 ? Math.round((ceilingCachedRequests / requests) * 10000) / 10000 : 0;
+    requests > 0
+      ? Math.round((ceilingCachedRequests / requests) * 10000) / 10000
+      : 0;
 
-  const rssKb = systemRows.map((row) => number(row.appRssKb)).filter((value) => value > 0);
+  const rssKb = systemRows
+    .map((row) => number(row.appRssKb))
+    .filter((value) => value > 0);
   const meanRssKb =
-    rssKb.length > 0 ? Math.round(rssKb.reduce((sum, value) => sum + value, 0) / rssKb.length) : 0;
+    rssKb.length > 0
+      ? Math.round(rssKb.reduce((sum, value) => sum + value, 0) / rssKb.length)
+      : 0;
   const peakRssKb = rssKb.length > 0 ? Math.max(...rssKb) : 0;
 
   return {
@@ -152,7 +167,9 @@ function summarizeSnapshot(rows: Row[], systemRows: Row[]) {
       savedRequests: ceilingCachedRequests,
       savedBytes: ceilingSavedBytes,
       savedRequestShare: cachedShare,
-      savedSqlCallCeilingEstimate: Math.round(sqlCallsOnPublishedRows * cachedShare),
+      savedSqlCallCeilingEstimate: Math.round(
+        sqlCallsOnPublishedRows * cachedShare,
+      ),
     },
     appRss: {
       samples: rssKb.length,
@@ -169,8 +186,12 @@ async function main() {
   const afterRows = parseCsv(
     await readFile(join(EVIDENCE, 'raw-observations-after.csv'), 'utf8'),
   );
-  const beforeSystem = parseCsv(await readFile(join(EVIDENCE, 'raw-system-before.csv'), 'utf8'));
-  const afterSystem = parseCsv(await readFile(join(EVIDENCE, 'raw-system-after.csv'), 'utf8'));
+  const beforeSystem = parseCsv(
+    await readFile(join(EVIDENCE, 'raw-system-before.csv'), 'utf8'),
+  );
+  const afterSystem = parseCsv(
+    await readFile(join(EVIDENCE, 'raw-system-after.csv'), 'utf8'),
+  );
   const result = {
     generatedAt: new Date().toISOString(),
     pairedRepetitions: PAIRED_REPS,
@@ -178,7 +199,9 @@ async function main() {
     before: summarizeSnapshot(beforeRows, beforeSystem),
     after: summarizeSnapshot(afterRows, afterSystem),
   };
-  await mkdir(dirname(join(EVIDENCE, 'cache-decision.json')), { recursive: true });
+  await mkdir(dirname(join(EVIDENCE, 'cache-decision.json')), {
+    recursive: true,
+  });
   await writeFile(
     join(EVIDENCE, 'cache-decision.json'),
     `${JSON.stringify(result, null, 2)}\n`,

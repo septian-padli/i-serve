@@ -23,9 +23,7 @@ async function openUnitDetail(page: Page, unitSlug: string): Promise<void> {
     .locator(`a[href^="/app/learning/${unitSlug}"]:visible`)
     .first()
     .click();
-  await expect(page).toHaveURL(
-    new RegExp(`/app/learning/${unitSlug}(\\?|$)`),
-  );
+  await expect(page).toHaveURL(new RegExp(`/app/learning/${unitSlug}(\\?|$)`));
 }
 async function signInStudentA(page: Page): Promise<void> {
   const fixtures = readDashboardFixtures();
@@ -164,9 +162,9 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
     }));
     expect(persisted.session).toEqual([]);
     expect(persisted.localValues).not.toContain('QA Dashboard Student A');
-    expect(
-      persisted.local.every((key) => key === 'iserve:session-sync'),
-    ).toBe(true);
+    expect(persisted.local.every((key) => key === 'iserve:session-sync')).toBe(
+      true,
+    );
   });
 
   test('lecturer availability change invalidates the warm student unit revision', async ({

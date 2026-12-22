@@ -42,23 +42,24 @@ export function isIntentPrefetchAllowed(
     visibilityState:
       typeof document === 'undefined' ? undefined : document.visibilityState,
     online: typeof navigator === 'undefined' ? undefined : navigator.onLine,
-    saveData: (
+    saveData:
       typeof navigator === 'undefined'
         ? undefined
-        : (navigator as Navigator & {
-            connection?: { saveData?: boolean; effectiveType?: string };
-          }).connection?.saveData
-    ),
-    effectiveType: (
+        : (
+            navigator as Navigator & {
+              connection?: { saveData?: boolean; effectiveType?: string };
+            }
+          ).connection?.saveData,
+    effectiveType:
       typeof navigator === 'undefined'
         ? undefined
-        : (navigator as Navigator & {
-            connection?: { saveData?: boolean; effectiveType?: string };
-          }).connection?.effectiveType
-    ),
+        : (
+            navigator as Navigator & {
+              connection?: { saveData?: boolean; effectiveType?: string };
+            }
+          ).connection?.effectiveType,
     prefersReducedData:
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function'
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-data: reduce)').matches
         : undefined,
   },

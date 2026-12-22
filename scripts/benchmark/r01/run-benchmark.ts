@@ -421,7 +421,10 @@ try {
           health: null,
           reason: 'owner dev was not paused',
         };
-  writeJson(path.join(R01_EVIDENCE_DEFAULT, 'dev-server-restore.json'), restore);
+  writeJson(
+    path.join(R01_EVIDENCE_DEFAULT, 'dev-server-restore.json'),
+    restore,
+  );
   writeJson(path.join(R01_EVIDENCE_DEFAULT, 'measurement-execution.json'), {
     labels,
     execution,

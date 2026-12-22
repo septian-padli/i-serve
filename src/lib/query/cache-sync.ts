@@ -1,9 +1,6 @@
 'use client';
 
-import type {
-  InvalidationTarget,
-  QueryScope,
-} from './invalidation';
+import type { InvalidationTarget, QueryScope } from './invalidation';
 import {
   INVALIDATION_RESOURCES,
   type InvalidationResource,
@@ -131,10 +128,7 @@ export function parseCacheInvalidation(
   if (record.version !== 1) return null;
   if (!isBoundedString(record.sourceId)) return null;
   if (record.sourceId === ownSourceId) return null;
-  if (
-    record.eventId !== undefined &&
-    !isValidEventId(record.eventId)
-  ) {
+  if (record.eventId !== undefined && !isValidEventId(record.eventId)) {
     return null;
   }
   const scopeRaw = record.scope;

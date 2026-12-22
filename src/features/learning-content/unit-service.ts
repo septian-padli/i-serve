@@ -333,9 +333,9 @@ export async function listManagedUnits(
     );
     for (const item of pageItems) {
       const unitId = idBySlug.get(item.slug);
-      item.scenarioCount = unitId ? scenarioCountByUnit.get(unitId) ?? 0 : 0;
+      item.scenarioCount = unitId ? (scenarioCountByUnit.get(unitId) ?? 0) : 0;
       item.sourceSessionCount = unitId
-        ? sessionsByUnit.get(unitId) ?? null
+        ? (sessionsByUnit.get(unitId) ?? null)
         : null;
     }
   }

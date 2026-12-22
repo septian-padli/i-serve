@@ -82,9 +82,9 @@ export const m06Client = {
     return data;
   },
 
-  async getPilotStatistics(
-    init?: { signal?: AbortSignal },
-  ): Promise<PilotStatistics> {
+  async getPilotStatistics(init?: {
+    signal?: AbortSignal;
+  }): Promise<PilotStatistics> {
     const { data } = await requestJson<PilotStatistics>('/api/v1/statistics', {
       signal: init?.signal,
     });
@@ -122,12 +122,15 @@ export const m06Client = {
     );
     return data;
   },
-  async getMyStatistics(
-    init?: { signal?: AbortSignal },
-  ): Promise<StatisticsView> {
-    const { data } = await requestJson<StatisticsView>('/api/v1/me/statistics', {
-      signal: init?.signal,
-    });
+  async getMyStatistics(init?: {
+    signal?: AbortSignal;
+  }): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      '/api/v1/me/statistics',
+      {
+        signal: init?.signal,
+      },
+    );
     return data;
   },
   async getMyActivityStatistics(

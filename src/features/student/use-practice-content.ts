@@ -37,8 +37,7 @@ export function usePracticeContent(input: {
     input.initialUnit !== undefined && input.initialScenario !== undefined;
   const allowInitial = typeof window === 'undefined';
   const scenarioQueryKey = React.useMemo(
-    () =>
-      keys.publicScenario(profile.slug, input.unitSlug, input.scenarioSlug),
+    () => keys.publicScenario(profile.slug, input.unitSlug, input.scenarioSlug),
     [profile.slug, input.unitSlug, input.scenarioSlug],
   );
   const scenarioFetcher = React.useCallback(

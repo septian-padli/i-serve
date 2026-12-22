@@ -261,10 +261,7 @@ async function computeQuestionAudioSummary(
         activityConfigurationVersions.configurationId,
       ),
     )
-    .innerJoin(
-      scenarios,
-      eq(scenarios.id, activityConfigurations.scenarioId),
-    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
     .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,

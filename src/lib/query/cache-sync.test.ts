@@ -38,7 +38,9 @@ describe('cross-tab cache invalidation signal', () => {
     });
 
     expect(parseCacheInvalidation(message(), 'other-tab')).toBeNull();
-    expect(parseCacheInvalidation(message({ version: 2 }), 'this-tab')).toBeNull();
+    expect(
+      parseCacheInvalidation(message({ version: 2 }), 'this-tab'),
+    ).toBeNull();
     expect(parseCacheInvalidation('not-json', 'this-tab')).toBeNull();
     expect(
       parseCacheInvalidation(
@@ -60,12 +62,11 @@ describe('cross-tab cache invalidation signal', () => {
         'this-tab',
       ),
     ).toBeNull();
-    expect(parseCacheInvalidation(message({ targets: [] }), 'this-tab')).toBeNull();
     expect(
-      parseCacheInvalidation(
-        message({ eventId: 'short' }),
-        'this-tab',
-      ),
+      parseCacheInvalidation(message({ targets: [] }), 'this-tab'),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(message({ eventId: 'short' }), 'this-tab'),
     ).toBeNull();
     expect(
       parseCacheInvalidation(
@@ -74,10 +75,7 @@ describe('cross-tab cache invalidation signal', () => {
       ),
     ).toBeNull();
     expect(
-      parseCacheInvalidation(
-        message({ eventId: 'event-0001' }),
-        'this-tab',
-      ),
+      parseCacheInvalidation(message({ eventId: 'event-0001' }), 'this-tab'),
     ).toEqual({
       version: 1,
       sourceId: 'other-tab',

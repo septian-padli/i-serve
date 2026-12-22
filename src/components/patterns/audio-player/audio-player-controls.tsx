@@ -308,7 +308,9 @@ export function AudioPlayerControls({
             : undefined
         }
       >
-        <div className="flex w-full min-w-0 items-center">{progressElement}</div>
+        <div className="flex w-full min-w-0 items-center">
+          {progressElement}
+        </div>
 
         <MediaControlBar className="iserve-audio-control-bar--waveform">
           <div className="flex items-center justify-start">{timeBlock}</div>

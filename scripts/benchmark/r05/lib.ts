@@ -18,7 +18,11 @@ export const R05_LABELS = ['before', 'after'] as const;
 export type R05Label = (typeof R05_LABELS)[number];
 
 export const R05_MAIN_ROOT = path.resolve(import.meta.dir, '../../..');
-export const R05_WORKTREE_ROOT = path.join(R05_MAIN_ROOT, '.tmp', 'r05-worktrees');
+export const R05_WORKTREE_ROOT = path.join(
+  R05_MAIN_ROOT,
+  '.tmp',
+  'r05-worktrees',
+);
 export const R05_TEMP_ROOT = path.join(R05_MAIN_ROOT, '.tmp', 'r05-temp');
 export const R05_EVIDENCE_DEFAULT = path.join(
   R05_MAIN_ROOT,

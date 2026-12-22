@@ -292,7 +292,10 @@ export async function loadStudentDashboardData(options?: {
   locale: 'en' | 'id';
   signal?: AbortSignal;
 }): Promise<StudentDashboardData> {
-  const dto = await m06Client.getStudentDashboard({}, { signal: options?.signal });
+  const dto = await m06Client.getStudentDashboard(
+    {},
+    { signal: options?.signal },
+  );
   return mapStudentDashboardDto(dto, options?.locale ?? 'en');
 }
 

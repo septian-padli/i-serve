@@ -134,10 +134,7 @@ async function measureCase(
     bytes += counts.reduce((sum, item) => sum + item.bytes, 0);
     errors += counts.filter((item) => item.status !== 200).length;
     const stats = await mapWithConcurrency(items, CONCURRENCY, (item) =>
-      fetchJson(
-        `${baseUrl}/api/v1/statistics/units/${item.slug}`,
-        cookies,
-      ),
+      fetchJson(`${baseUrl}/api/v1/statistics/units/${item.slug}`, cookies),
     );
     requests += stats.length;
     bytes += stats.reduce((sum, item) => sum + item.bytes, 0);

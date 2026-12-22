@@ -50,9 +50,7 @@ async function prepareDatabase(label: R07Label): Promise<void> {
       `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${R07_TEMPLATE_DB}' AND pid <> pg_backend_pid()`,
     );
     await sql.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await sql.unsafe(
-      `CREATE DATABASE "${name}" TEMPLATE "${R07_TEMPLATE_DB}"`,
-    );
+    await sql.unsafe(`CREATE DATABASE "${name}" TEMPLATE "${R07_TEMPLATE_DB}"`);
   } finally {
     await sql.close({ timeout: 1 });
   }
@@ -218,7 +216,9 @@ async function openCatalog(
   baseUrl: string,
 ): Promise<Page> {
   const page = await context.newPage();
-  await page.goto(`${baseUrl}${CATALOG_PATH}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${baseUrl}${CATALOG_PATH}`, {
+    waitUntil: 'domcontentloaded',
+  });
   try {
     await page.locator(`a[href^="${UNIT_PATH}"]`).first().waitFor({
       state: 'visible',
@@ -227,7 +227,9 @@ async function openCatalog(
   } catch (error) {
     const links = await page
       .locator('a')
-      .evaluateAll((nodes) => nodes.slice(0, 12).map((n) => n.getAttribute('href')));
+      .evaluateAll((nodes) =>
+        nodes.slice(0, 12).map((n) => n.getAttribute('href')),
+      );
     console.log(
       JSON.stringify({
         diagnostic: 'catalog-load-failed',
@@ -288,7 +290,8 @@ function summarizeRun(
   return {
     intentToSettledMs: settled - intentStart,
     clickToSettledMs: settled - clickStart,
-    requestsBeforeClick: requests.filter((r) => r.startedAt < clickStart).length,
+    requestsBeforeClick: requests.filter((r) => r.startedAt < clickStart)
+      .length,
     requests: requests.length,
     unitDataGets: requests.filter((r) => r.kind === 'unit_data').length,
     accessGets: requests.filter((r) => r.kind === 'access').length,
@@ -393,11 +396,7 @@ async function probe(
           .filter((r) => r.kind === 'unit_data').length,
       };
     }
-    if (
-      name === 'slow_network' ||
-      name === 'save_data' ||
-      name === 'offline'
-    ) {
+    if (name === 'slow_network' || name === 'save_data' || name === 'offline') {
       if (name === 'offline') await context.setOffline(true);
       await target.hover();
       await page.waitForTimeout(240);
@@ -425,12 +424,10 @@ async function probe(
       await page.waitForTimeout(180);
       return {
         name,
-        unitDataGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'unit_data').length,
-        accessGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'access').length,
+        unitDataGets: tracker.snapshot().filter((r) => r.kind === 'unit_data')
+          .length,
+        accessGets: tracker.snapshot().filter((r) => r.kind === 'access')
+          .length,
       };
     }
     if (name === 'keyboard') {
@@ -447,9 +444,8 @@ async function probe(
         unitDataGetsTotal: tracker
           .snapshot()
           .filter((r) => r.kind === 'unit_data').length,
-        accessGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'access').length,
+        accessGets: tracker.snapshot().filter((r) => r.kind === 'access')
+          .length,
       };
     }
     if (name === 'touch') {
@@ -457,9 +453,8 @@ async function probe(
       await page.waitForTimeout(220);
       return {
         name,
-        unitDataGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'unit_data').length,
+        unitDataGets: tracker.snapshot().filter((r) => r.kind === 'unit_data')
+          .length,
       };
     }
     if (name === 'revoke_between_intent_and_click') {
@@ -520,12 +515,10 @@ async function probe(
       await waitUnitSettled(page);
       return {
         name,
-        unitDataGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'unit_data').length,
-        accessGets: tracker
-          .snapshot()
-          .filter((r) => r.kind === 'access').length,
+        unitDataGets: tracker.snapshot().filter((r) => r.kind === 'unit_data')
+          .length,
+        accessGets: tracker.snapshot().filter((r) => r.kind === 'access')
+          .length,
       };
     }
     throw new Error(`Unknown probe ${name}`);
@@ -579,9 +572,7 @@ function summarizeRecords(records: RunRecord[]) {
     meanRequestsBeforeClick: Number(
       mean(records.map((r) => r.requestsBeforeClick)).toFixed(2),
     ),
-    meanTotalRequests: Number(
-      mean(records.map((r) => r.requests)).toFixed(2),
-    ),
+    meanTotalRequests: Number(mean(records.map((r) => r.requests)).toFixed(2)),
     meanUnitDataGets: Number(
       mean(records.map((r) => r.unitDataGets)).toFixed(2),
     ),
@@ -591,9 +582,7 @@ function summarizeRecords(records: RunRecord[]) {
   };
 }
 
-async function measureLabel(
-  label: R07Label,
-): Promise<Record<string, unknown>> {
+async function measureLabel(label: R07Label): Promise<Record<string, unknown>> {
   await prepareDatabase(label);
   const server = await startServer(label);
   const browser = await chromium.launch({ headless: true });
@@ -609,12 +598,7 @@ async function measureLabel(
         await scenarioRun(browser, server.baseUrl, cookies, 'no_intent'),
       );
       workloads.intent_correct!.push(
-        await scenarioRun(
-          browser,
-          server.baseUrl,
-          cookies,
-          'intent_correct',
-        ),
+        await scenarioRun(browser, server.baseUrl, cookies, 'intent_correct'),
       );
       workloads.mixed_wrong_short!.push(
         await scenarioRun(
@@ -658,8 +642,7 @@ async function measureLabel(
   }
 }
 
-const evidence =
-  process.env.R07_EVIDENCE_OUT ?? R07_EVIDENCE_DEFAULT;
+const evidence = process.env.R07_EVIDENCE_OUT ?? R07_EVIDENCE_DEFAULT;
 ensureDir(evidence);
 const before = await measureLabel('before');
 const after = await measureLabel('after');

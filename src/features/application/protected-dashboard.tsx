@@ -278,27 +278,27 @@ function ProtectedDashboardSession({
     <ProtectedDashboardViewContext.Provider value={Dashboard}>
       <ProtectedSessionContext.Provider value={session}>
         <ProtectedQueryProvider>
-        <div data-appearance={appearance} className="contents">
-          {focused ? (
-            <>
-              <DocumentLanguage locale={locale} />
-              {children}
-            </>
-          ) : (
-            <Shell
-              locale={locale}
-              identity={identity}
-              availableRoutes={availableRoutes}
-              localeHrefBuilder={localeHrefBuilder}
-              onSignOut={signOut}
-              signOutLoading={pending}
-            >
-              <DocumentLanguage locale={locale} />
-              {children}
-            </Shell>
-          )}
-          <Toaster />
-        </div>
+          <div data-appearance={appearance} className="contents">
+            {focused ? (
+              <>
+                <DocumentLanguage locale={locale} />
+                {children}
+              </>
+            ) : (
+              <Shell
+                locale={locale}
+                identity={identity}
+                availableRoutes={availableRoutes}
+                localeHrefBuilder={localeHrefBuilder}
+                onSignOut={signOut}
+                signOutLoading={pending}
+              >
+                <DocumentLanguage locale={locale} />
+                {children}
+              </Shell>
+            )}
+            <Toaster />
+          </div>
         </ProtectedQueryProvider>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>

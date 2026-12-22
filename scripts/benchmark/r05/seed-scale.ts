@@ -52,10 +52,13 @@ function scaleSpec(index: number, size: number) {
     objectives:
       pattern === 1
         ? []
-        : Array.from({ length: pattern === 2 || pattern === 9 ? 3 : 1 }, (_, i) => ({
-            key: `objective-${i + 1}`,
-            text: `Synthetic objective ${i + 1} for ${slug}.`,
-          })),
+        : Array.from(
+            { length: pattern === 2 || pattern === 9 ? 3 : 1 },
+            (_, i) => ({
+              key: `objective-${i + 1}`,
+              text: `Synthetic objective ${i + 1} for ${slug}.`,
+            }),
+          ),
     published: pattern !== 5,
     scenarios: [] as Array<{
       published: boolean;
@@ -253,7 +256,10 @@ for (const size of SIZES) {
                 {
                   type: 'paragraph',
                   content: [
-                    { type: 'text', text: `Synthetic scale material ${spec.slug}` },
+                    {
+                      type: 'text',
+                      text: `Synthetic scale material ${spec.slug}`,
+                    },
                   ],
                 },
               ],

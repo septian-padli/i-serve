@@ -1,4 +1,5 @@
 # R02 Benchmark Harness
+
 Test-only parameterized adapter of the R01.1 harness for reproducible R02
 catalog performance evidence. It compares clean baseline
 `be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23` (R01.1)
@@ -6,6 +7,7 @@ with the frozen R02 candidate (`R02_CANDIDATE_REF`). Historical R0, R01 and
 R01.1 scripts/evidence are never modified or overwritten.
 
 ## Isolation
+
 - Dedicated Postgres container `iserve-r02-postgres` on `127.0.0.1:5546`
   with `pg_stat_statements` (`bun scripts/benchmark/r02/ensure-postgres.ts`).
 - Dedicated test databases `iserve_e2e_r02_before_test` and
@@ -18,6 +20,7 @@ R01.1 scripts/evidence are never modified or overwritten.
 - Evidence output: `docs/chore/caching-refinement/r02-evidence/`.
 
 ## Reproduction
+
 ```bash
 bun scripts/benchmark/r02/ensure-postgres.ts
 git worktree add --detach .tmp/r02-worktrees/before be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23

@@ -22,7 +22,9 @@ const inspect = docker([
   R02_POSTGRES_CONTAINER,
 ]);
 if (inspect.status === 0 && inspect.stdout.trim() === 'true') {
-  console.log(`PostgreSQL container already running: ${R02_POSTGRES_CONTAINER}`);
+  console.log(
+    `PostgreSQL container already running: ${R02_POSTGRES_CONTAINER}`,
+  );
   process.exit(0);
 }
 if (inspect.status === 0) {

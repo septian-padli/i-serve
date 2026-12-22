@@ -171,7 +171,9 @@ if (mount) {
     previousClient: null,
     read: () => {
       const client = window.__qa_lifecycle?.client;
-      return client ? snapshot(client) : { disposed: false, data: undefined, queryCount: 0 };
+      return client
+        ? snapshot(client)
+        : { disposed: false, data: undefined, queryCount: 0 };
     },
     readPrevious: () => {
       const client = window.__qa_lifecycle?.previousClient;

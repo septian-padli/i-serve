@@ -58,7 +58,8 @@ function renderFeedbackAlert(
   vocab: StudentUiCopy['vocab'],
 ) {
   const scoreLine =
-    currentAttempt?.status === 'assessed' && currentAttempt.itemScore !== null ? (
+    currentAttempt?.status === 'assessed' &&
+    currentAttempt.itemScore !== null ? (
       <p className="mt-1 text-xs font-medium tabular-nums text-foreground">
         {vocab.scoreLabel}: {currentAttempt.itemScore}
       </p>

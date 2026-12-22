@@ -16,13 +16,40 @@ afterEach(() => {
 
 describe('intent prefetch safety', () => {
   test('skips hidden tabs, offline, save-data, reduced-data and slow networks', () => {
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', online: true, effectiveType: '4g' })).toBe(true);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'hidden', online: true })).toBe(false);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', online: false })).toBe(false);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', saveData: true })).toBe(false);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', prefersReducedData: true })).toBe(false);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', effectiveType: '3g' })).toBe(false);
-    expect(isIntentPrefetchAllowed({ visibilityState: 'visible', effectiveType: '2g' })).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({
+        visibilityState: 'visible',
+        online: true,
+        effectiveType: '4g',
+      }),
+    ).toBe(true);
+    expect(
+      isIntentPrefetchAllowed({ visibilityState: 'hidden', online: true }),
+    ).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({ visibilityState: 'visible', online: false }),
+    ).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({ visibilityState: 'visible', saveData: true }),
+    ).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({
+        visibilityState: 'visible',
+        prefersReducedData: true,
+      }),
+    ).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({
+        visibilityState: 'visible',
+        effectiveType: '3g',
+      }),
+    ).toBe(false);
+    expect(
+      isIntentPrefetchAllowed({
+        visibilityState: 'visible',
+        effectiveType: '2g',
+      }),
+    ).toBe(false);
   });
 
   test('deduplicates identical in-flight prefetches and hands data to one consumer', async () => {

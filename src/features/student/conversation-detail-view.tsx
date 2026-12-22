@@ -59,7 +59,6 @@ export function ConversationDetailView({
   const [actionError, setActionError] = React.useState<string | null>(null);
   const isReplay = enableReplay && mode === 'replay';
 
-
   const handleMicCheck = async () => {
     setMicStatus('checking');
     const result = await requestMicrophoneCheck();

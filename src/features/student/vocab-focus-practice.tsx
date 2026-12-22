@@ -204,7 +204,6 @@ export function VocabFocusPractice({
     return () => clearInterval(timer);
   }, [isRecording]);
 
-
   React.useEffect(() => {
     return () => {
       clearPollTimer();
@@ -751,8 +750,7 @@ export function VocabFocusPractice({
       scope: { profileSlug: profile.slug, role: 'student' },
       sessionSlug: slug,
       initialDelayMs: Math.max(500, initialDelayMs),
-      fetchStatus: (signal) =>
-        m05Client.getSessionStatus(slug, { signal }),
+      fetchStatus: (signal) => m05Client.getSessionStatus(slug, { signal }),
       onStatus: (data, etag) => {
         if (etag) etagRef.current = etag;
         setSessionStatus(data);
@@ -945,7 +943,10 @@ export function VocabFocusPractice({
 
             <div className="flex items-center justify-between gap-2">
               <nav
-                aria-label={copy.vocab.progressLabel(resolvedCount, targetCount)}
+                aria-label={copy.vocab.progressLabel(
+                  resolvedCount,
+                  targetCount,
+                )}
                 className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-1 py-1.5"
               >
                 <span className="hidden shrink-0 rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground md:inline-flex">
@@ -955,7 +956,8 @@ export function VocabFocusPractice({
                   {items.map((item) => {
                     const selected = activePosition === item.position;
                     const reachable = isPositionReachable(item.position);
-                    const statusLabel = copy.vocab.itemStatusLabels[item.status];
+                    const statusLabel =
+                      copy.vocab.itemStatusLabels[item.status];
                     return (
                       <li key={item.position} className="shrink-0">
                         <button
@@ -1124,9 +1126,7 @@ export function VocabFocusPractice({
               className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
             >
               <PhoneOff className="size-4" aria-hidden="true" />
-              <span className="sm:hidden">
-                {copy.vocab.cancelCompactLabel}
-              </span>
+              <span className="sm:hidden">{copy.vocab.cancelCompactLabel}</span>
               <span className="hidden sm:inline">
                 {copy.practice.cancelSessionAction}
               </span>

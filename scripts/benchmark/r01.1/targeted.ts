@@ -29,7 +29,10 @@ interface StoredCookie {
   name: string;
   value: string;
 }
-async function signIn(email: string, password: string): Promise<StoredCookie[]> {
+async function signIn(
+  email: string,
+  password: string,
+): Promise<StoredCookie[]> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
       method: 'POST',
@@ -71,7 +74,9 @@ interface ScenarioRow {
 }
 
 async function newPage(browser: Browser, account: keyof typeof cookies) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
   await context.addCookies(
     cookies[account].map((cookie) => ({
       ...cookie,
@@ -140,7 +145,12 @@ function describeAccessBatch(raw: string) {
   const url = new URL(raw.startsWith('http') ? raw : `${baseUrl}${raw}`);
   const categoryCounts: Record<string, number> = {};
   let identifierCount = 0;
-  for (const name of ['unitSlugs', 'scenarioRefs', 'bannerIds', 'resultSlugs']) {
+  for (const name of [
+    'unitSlugs',
+    'scenarioRefs',
+    'bannerIds',
+    'resultSlugs',
+  ]) {
     const value = url.searchParams.get(name);
     const count = value ? value.split(',').filter(Boolean).length : 0;
     if (count > 0) categoryCounts[name] = count;
@@ -205,7 +215,9 @@ async function scenarioWarmCatalogBatching(
         catalogDataGets: counts.data.length,
         batches,
       },
-      error: ok ? null : 'warm catalog validation did not coalesce into one compatible batch',
+      error: ok
+        ? null
+        : 'warm catalog validation did not coalesce into one compatible batch',
     };
   } finally {
     await context.close();
@@ -228,7 +240,9 @@ async function scenarioWarmPracticeBatching(
       .click();
     await expectUnitDetail(page);
     await page
-      .locator('a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible')
+      .locator(
+        'a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible',
+      )
       .first()
       .click();
     await expectConversation(page);
@@ -247,7 +261,9 @@ async function scenarioWarmPracticeBatching(
     await page.waitForTimeout(500);
     const counts = trackRequests(page);
     await page
-      .locator('a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible')
+      .locator(
+        'a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]:visible',
+      )
       .first()
       .click();
     await expectConversation(page);
@@ -268,14 +284,19 @@ async function scenarioWarmPracticeBatching(
         practiceDataGets: counts.data.length,
         batches,
       },
-      error: ok ? null : 'warm practice validation did not coalesce unit+scenario into one batch',
+      error: ok
+        ? null
+        : 'warm practice validation did not coalesce unit+scenario into one batch',
     };
   } finally {
     await context.close();
   }
 }
 
-async function scenarioWarmValidation(browser: Browser, repetition: number): Promise<ScenarioRow> {
+async function scenarioWarmValidation(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   try {
@@ -323,7 +344,10 @@ async function scenarioWarmValidation(browser: Browser, repetition: number): Pro
   }
 }
 
-async function scenarioValidationFailure(browser: Browser, repetition: number): Promise<ScenarioRow> {
+async function scenarioValidationFailure(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   try {
@@ -340,8 +364,12 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
     await clickNav(page, '/app/learning');
     await page.waitForTimeout(400);
     const hidden =
-      (await page.locator('a[href^="/app/learning/telephone-courtesy"]').count()) === 0;
-    const retry = page.getByRole('button', { name: /try again|coba lagi/i }).first();
+      (await page
+        .locator('a[href^="/app/learning/telephone-courtesy"]')
+        .count()) === 0;
+    const retry = page
+      .getByRole('button', { name: /try again|coba lagi/i })
+      .first();
     const errorVisible = await retry.isVisible().catch(() => false);
     const dataDuringFailure = counts.data.length;
     const failureDataPaths = [...counts.data];
@@ -351,7 +379,11 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
     await page.waitForTimeout(250);
     const recoveryDataPaths = [...counts.data];
     const recoveredDataGets = counts.data.length - dataDuringFailure;
-    const ok = hidden && errorVisible && dataDuringFailure === 0 && recoveredDataGets === 0;
+    const ok =
+      hidden &&
+      errorVisible &&
+      dataDuringFailure === 0 &&
+      recoveredDataGets === 0;
     return {
       scenario: 'validation_failure_hides_cache',
       repetition,
@@ -372,7 +404,10 @@ async function scenarioValidationFailure(browser: Browser, repetition: number): 
   }
 }
 
-async function scenarioAvailabilityChange(browser: Browser, repetition: number): Promise<ScenarioRow> {
+async function scenarioAvailabilityChange(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   const configUrl = `${baseUrl}/api/v1/units/telephone-courtesy/scenarios/reservation-call/activities/activity`;
@@ -390,7 +425,9 @@ async function scenarioAvailabilityChange(browser: Browser, repetition: number):
     const activityLink = page.locator(
       'a[href^="/app/learning/telephone-courtesy/reservation-call/activity"]',
     );
-    await activityLink.first().waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+    await activityLink
+      .first()
+      .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
     const configResponse = await fetch(configUrl, {
       headers: { cookie: lecturerCookieHeader },
     });
@@ -445,7 +482,9 @@ async function scenarioAvailabilityChange(browser: Browser, repetition: number):
     await page.waitForURL(/\/app\/learning\/telephone-courtesy(\?|$)/, {
       timeout: HEADING_TIMEOUT,
     });
-    await activityLink.first().waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
+    await activityLink
+      .first()
+      .waitFor({ state: 'visible', timeout: HEADING_TIMEOUT });
     const ok = hidden && accessAfterChange > 0 && restoredStatus === 200;
     return {
       scenario: 'availability_revocation_and_restore',
@@ -478,14 +517,19 @@ async function scenarioAvailabilityChange(browser: Browser, repetition: number):
   }
 }
 
-async function scenarioHistoryCursor(browser: Browser, repetition: number): Promise<ScenarioRow> {
+async function scenarioHistoryCursor(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   try {
     await page.goto(`${baseUrl}/app/history`);
     await page.waitForSelector('tbody tr', { timeout: HEADING_TIMEOUT });
     const beforeCount = await page.locator('tbody tr').count();
-    const loadMore = page.getByRole('button', { name: /load more|muat lebih banyak/i }).first();
+    const loadMore = page
+      .getByRole('button', { name: /load more|muat lebih banyak/i })
+      .first();
     const canLoadMore = await loadMore.isVisible().catch(() => false);
     let afterLoadCount = beforeCount;
     let uniqueAfterLoad = beforeCount;
@@ -493,18 +537,22 @@ async function scenarioHistoryCursor(browser: Browser, repetition: number): Prom
       await loadMore.click();
       await page.waitForTimeout(600);
       afterLoadCount = await page.locator('tbody tr').count();
-      const links = await page.locator('tbody tr a[href^="/app/history/"]').evaluateAll(
-        (nodes) => nodes.map((node) => (node as HTMLAnchorElement).getAttribute('href')),
-      );
+      const links = await page
+        .locator('tbody tr a[href^="/app/history/"]')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => (node as HTMLAnchorElement).getAttribute('href')),
+        );
       uniqueAfterLoad = new Set(links).size;
     }
     const search = page.locator('input[type="search"]:visible').first();
     await search.fill('telephone');
     await page.waitForTimeout(600);
     const filteredCount = await page.locator('tbody tr').count();
-    const filteredLinks = await page.locator('tbody tr a[href^="/app/history/"]').evaluateAll(
-      (nodes) => nodes.map((node) => (node as HTMLAnchorElement).getAttribute('href')),
-    );
+    const filteredLinks = await page
+      .locator('tbody tr a[href^="/app/history/"]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLAnchorElement).getAttribute('href')),
+      );
     const filteredUnique = new Set(filteredLinks).size;
     const ok =
       (!canLoadMore || afterLoadCount > beforeCount) &&
@@ -524,14 +572,19 @@ async function scenarioHistoryCursor(browser: Browser, repetition: number): Prom
         rowsAfterFilter: filteredCount,
         uniqueLinksAfterFilter: filteredUnique,
       },
-      error: ok ? null : 'cursor append or filter reset produced duplicate/cross-filter rows',
+      error: ok
+        ? null
+        : 'cursor append or filter reset produced duplicate/cross-filter rows',
     };
   } finally {
     await context.close();
   }
 }
 
-async function scenarioTtlExpiry(browser: Browser, repetition: number): Promise<ScenarioRow> {
+async function scenarioTtlExpiry(
+  browser: Browser,
+  repetition: number,
+): Promise<ScenarioRow> {
   const started = performance.now();
   const { context, page } = await newPage(browser, 'studentA');
   try {
@@ -614,5 +667,11 @@ const summary = {
   rows,
 };
 writeJson(`${args.outDir}/targeted-scenarios-${args.label}.json`, summary);
-console.log(JSON.stringify({ file: `${args.outDir}/targeted-scenarios-${args.label}.json`, ...summary, rows: undefined }));
+console.log(
+  JSON.stringify({
+    file: `${args.outDir}/targeted-scenarios-${args.label}.json`,
+    ...summary,
+    rows: undefined,
+  }),
+);
 if (summary.failed > 0) process.exitCode = 1;

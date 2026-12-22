@@ -252,7 +252,10 @@ export function FilterBar({
                 <span className="max-w-44 truncate">
                   {selectedOption?.label ?? filter.value}
                 </span>
-                <X className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <X
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </button>
             );
           })}
@@ -311,52 +314,52 @@ export function FilterBar({
             className,
           )}
         >
-        {searchField || showReset || actions ? (
-          <div className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
-            {searchField}
-            {showReset && onReset ? (
-              <div
-                className={cn(
-                  'order-last flex w-full min-w-0 items-end sm:order-none sm:w-auto sm:shrink-0',
-                  !searchField && 'sm:ml-auto',
-                )}
-              >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full sm:w-auto"
-                  onClick={onReset}
+          {searchField || showReset || actions ? (
+            <div className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
+              {searchField}
+              {showReset && onReset ? (
+                <div
+                  className={cn(
+                    'order-last flex w-full min-w-0 items-end sm:order-none sm:w-auto sm:shrink-0',
+                    !searchField && 'sm:ml-auto',
+                  )}
                 >
-                  <RotateCcw className="size-4" aria-hidden="true" />
-                  <span>{resetLabel ?? copy.reset}</span>
-                </Button>
-              </div>
-            ) : null}
-            {actions ? (
-              <div
-                className={cn(
-                  'flex shrink-0 items-end gap-2',
-                  !searchField && !(showReset && onReset) && 'ml-auto',
-                )}
-              >
-                {actions}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="border-t border-border/60 pt-3.5">
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {filters.map((filter) => renderFilterControl(filter, 'desktop'))}
-            {extraFilters}
-          </div>
-          {helperText ? (
-            <div className="pt-2.5 text-xs leading-relaxed text-muted-foreground">
-              {helperText}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                    onClick={onReset}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <span>{resetLabel ?? copy.reset}</span>
+                  </Button>
+                </div>
+              ) : null}
+              {actions ? (
+                <div
+                  className={cn(
+                    'flex shrink-0 items-end gap-2',
+                    !searchField && !(showReset && onReset) && 'ml-auto',
+                  )}
+                >
+                  {actions}
+                </div>
+              ) : null}
             </div>
           ) : null}
-        </div>
+
+          <div className="border-t border-border/60 pt-3.5">
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {filters.map((filter) => renderFilterControl(filter, 'desktop'))}
+              {extraFilters}
+            </div>
+            {helperText ? (
+              <div className="pt-2.5 text-xs leading-relaxed text-muted-foreground">
+                {helperText}
+              </div>
+            ) : null}
+          </div>
         </div>
       </>
     );

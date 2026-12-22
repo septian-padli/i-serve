@@ -548,7 +548,9 @@ function hardGate(journey: string) {
   const baselineSql = totals.before.sqlCalls.mean;
   const candidateSql = totals.after.sqlCalls.mean;
   const accessReduction =
-    baselineAccess > 0 ? (baselineAccess - candidateAccess) / baselineAccess : null;
+    baselineAccess > 0
+      ? (baselineAccess - candidateAccess) / baselineAccess
+      : null;
   const sqlReduction =
     baselineSql > 0 ? (baselineSql - candidateSql) / baselineSql : null;
   const accessPass = accessReduction !== null && accessReduction >= 0.5;

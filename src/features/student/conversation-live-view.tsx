@@ -333,8 +333,7 @@ export function ConversationLiveView({
         scope: { profileSlug: profile.slug, role: 'student' },
         sessionSlug: slug,
         initialDelayMs,
-        fetchStatus: (signal) =>
-          m03Client.getSessionStatus(slug, { signal }),
+        fetchStatus: (signal) => m03Client.getSessionStatus(slug, { signal }),
         onStatus: (data, etag) => {
           if (!active) return;
           if (etag) etagRef.current = etag;
@@ -783,8 +782,7 @@ export function ConversationLiveView({
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       const isReloadShortcut =
-        event.key === 'F5' ||
-        ((event.metaKey || event.ctrlKey) && key === 'r');
+        event.key === 'F5' || ((event.metaKey || event.ctrlKey) && key === 'r');
       if (!isReloadShortcut) return;
       event.preventDefault();
       pendingLeaveHrefRef.current = null;

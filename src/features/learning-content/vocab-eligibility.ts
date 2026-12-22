@@ -97,10 +97,7 @@ export async function loadVocabPool(
         activityConfigurationVersions.configurationId,
       ),
     )
-    .innerJoin(
-      scenarios,
-      eq(scenarios.id, activityConfigurations.scenarioId),
-    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
     .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,
@@ -157,10 +154,7 @@ export async function loadEligibleVocabReferenceForAudio(
         activityConfigurationVersions.configurationId,
       ),
     )
-    .innerJoin(
-      scenarios,
-      eq(scenarios.id, activityConfigurations.scenarioId),
-    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
     .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,

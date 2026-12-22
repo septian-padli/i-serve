@@ -6,17 +6,17 @@ This directory only verifies and generates artifacts; it is not a second wire so
 
 ## Commands
 
-| Purpose                           | Command                                   |
-| --------------------------------- | ----------------------------------------- |
-| Semantic bundle drift check       | `bun scripts/contracts/bundle.ts`         |
-| Regenerate bundle (Bun formatter) | `bun scripts/contracts/bundle.ts --write` |
-| Full contract check               | `bun scripts/contracts/check.ts`          |
+| Purpose                           | Command                                                     |
+| --------------------------------- | ----------------------------------------------------------- |
+| Semantic bundle drift check       | `bun scripts/contracts/bundle.ts`                           |
+| Regenerate bundle (Bun formatter) | `bun scripts/contracts/bundle.ts --write`                   |
+| Full contract check               | `bun scripts/contracts/check.ts`                            |
 | Canonical fixtures (Ajv 2020)     | `bun scripts/contracts/fixtures.ts` (standalone diagnostic) |
-| Runtime DTO parity (Zod vs Ajv)   | `bun scripts/contracts/parity.ts`         |
-| Generated types drift check       | `bun scripts/contracts/types.ts`          |
-| Regenerate API types              | `bun scripts/contracts/types.ts --write`  |
-| Redocly lint of the bundle        | `bun scripts/contracts/lint.ts`           |
-| Scoped tests                      | `bun test tests/contracts`                |
+| Runtime DTO parity (Zod vs Ajv)   | `bun scripts/contracts/parity.ts`                           |
+| Generated types drift check       | `bun scripts/contracts/types.ts`                            |
+| Regenerate API types              | `bun scripts/contracts/types.ts --write`                    |
+| Redocly lint of the bundle        | `bun scripts/contracts/lint.ts`                             |
+| Scoped tests                      | `bun test tests/contracts`                                  |
 
 Suggested package scripts (wired by the coordinator):
 
