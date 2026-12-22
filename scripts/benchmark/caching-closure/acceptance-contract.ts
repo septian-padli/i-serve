@@ -46,6 +46,14 @@ export interface ContractValidationIssue {
 
 export const FH061_ACCEPTANCE_CONTRACT_VERSION = 'fh06.1-v1';
 
+export const HISTORICAL_OWNER_DISPOSITION_DECISION = 'FH-07–FH-12 D01';
+
+export interface HistoricalOwnerDisposition {
+  outcome: 'ACCEPTED';
+  decision: typeof HISTORICAL_OWNER_DISPOSITION_DECISION;
+  evidence: string;
+}
+
 const catalog = 'student_catalog_flow';
 const practice = 'student_practice_reuse';
 

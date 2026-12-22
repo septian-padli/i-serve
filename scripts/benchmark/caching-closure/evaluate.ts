@@ -10,10 +10,14 @@ import path from 'node:path';
 import {
   canonicalJson,
   FH061_ACCEPTANCE_CONTRACT,
+  FH061_ACCEPTANCE_CONTRACT_VERSION,
+  HISTORICAL_OWNER_DISPOSITION_DECISION,
   validateAcceptanceContract,
   type AcceptanceContract,
   type ContractValidationIssue,
+  type HistoricalOwnerDisposition,
 } from './acceptance-contract';
+import { validateMetricPointer } from './measurement-pointers';
 
 export type Verdict = 'PASS' | 'FAIL' | 'UNRESOLVED' | 'INVESTIGATE';
 export type Comparability =
@@ -70,6 +74,8 @@ interface HistoricalTarget {
   classification: TargetClassification | null;
   classificationSource: string | null;
   classificationRaw: string | null;
+  ownerDisposition: HistoricalOwnerDisposition | null;
+  ownerDispositionInvalid: boolean;
 }
 
 interface RegressionCheck {
@@ -149,6 +155,8 @@ export interface HistoricalMetricResult {
   strictPassEligible: boolean;
   classification: TargetClassification | null;
   classificationSource: string | null;
+  ownerDisposition: HistoricalOwnerDisposition | null;
+  ownerDispositionApplied: boolean;
   blocking: boolean;
   reasons: string[];
 }
@@ -485,6 +493,24 @@ function parseManifest(raw: unknown): Manifest {
       classification = 'REQUIRED';
       classificationSource = 'legacy-default';
     }
+    const dispositionRaw = isRecord(item.ownerDisposition)
+      ? item.ownerDisposition
+      : null;
+    const dispositionEvidence =
+      dispositionRaw === null ? null : asString(dispositionRaw.evidence);
+    const ownerDisposition: HistoricalOwnerDisposition | null =
+      dispositionRaw !== null &&
+      asString(dispositionRaw.outcome) === 'ACCEPTED' &&
+      asString(dispositionRaw.decision) ===
+        HISTORICAL_OWNER_DISPOSITION_DECISION &&
+      dispositionEvidence !== null &&
+      dispositionEvidence.trim().length > 0
+        ? {
+            outcome: 'ACCEPTED',
+            decision: HISTORICAL_OWNER_DISPOSITION_DECISION,
+            evidence: dispositionEvidence,
+          }
+        : null;
     return {
       id: asString(item.id) ?? '(missing-id)',
       label: asString(item.label),
@@ -524,6 +550,9 @@ function parseManifest(raw: unknown): Manifest {
         (item.classification === undefined
           ? null
           : JSON.stringify(item.classification ?? null)),
+      ownerDisposition,
+      ownerDispositionInvalid:
+        item.ownerDisposition !== undefined && ownerDisposition === null,
     };
   });
   const regressions: RegressionCheck[] = regressionsRaw.map((entry) => {
@@ -724,6 +753,36 @@ function validateScope(
   return { ok: true, detail: '' };
 }
 
+function resolveTrustedScope(
+  contract: AcceptanceContract,
+  id: string,
+  kind: 'historical' | 'regression',
+): unknown | null {
+  const historical = (candidateId: string) =>
+    contract.historicalRequirements.find(
+      (requirement) => requirement.id === candidateId,
+    )?.scope ?? null;
+  const regression = (candidateId: string) =>
+    contract.requiredRegressionChecks.find(
+      (requirement) => requirement.id === candidateId,
+    )?.scope ?? null;
+  if (kind === 'historical') {
+    if (historical(id) !== null) return historical(id);
+    if (id.startsWith('fix_')) return historical(id.slice('fix_'.length));
+    return null;
+  }
+  if (regression(id) !== null) return regression(id);
+  if (id.startsWith('regression_')) {
+    const withoutPrefix = id.slice('regression_'.length);
+    if (regression(withoutPrefix) !== null) return regression(withoutPrefix);
+    if (historical(withoutPrefix) !== null) return historical(withoutPrefix);
+    if (withoutPrefix.startsWith('fix_')) {
+      return historical(withoutPrefix.slice('fix_'.length));
+    }
+  }
+  return null;
+}
+
 function readMetric(
   loader: EvidenceLoader,
   issues: EvidenceIssue[],
@@ -732,6 +791,8 @@ function readMetric(
   side: 'baseline' | 'candidate',
   requireShaBinding: boolean,
   bindings: ReadonlySet<string>,
+  trustedScope: unknown | null,
+  enforceTrustedPointer: boolean,
 ): { value: number | null; sha: string | null; reasons: string[] } {
   const reasons: string[] = [];
   let sha: string | null = null;
@@ -776,6 +837,55 @@ function readMetric(
     });
     return { value: null, sha, reasons };
   }
+  if (enforceTrustedPointer) {
+    if (ref.role !== null) {
+      const allowedRoles =
+        side === 'baseline' ? ['baseline'] : ['candidate', 'current-candidate'];
+      if (!allowedRoles.includes(ref.role)) {
+        reasons.push('measurement-role-mismatch');
+        issues.push({
+          kind: 'measurement-role',
+          path: ref.evidencePath,
+          detail: `${id} ${side}: role ${JSON.stringify(ref.role)} does not match expected side`,
+        });
+        return { value: null, sha, reasons };
+      }
+    }
+    const pointerCheck =
+      trustedScope === null
+        ? { ok: false as const, reason: 'metric-identity-untrusted' }
+        : validateMetricPointer({
+            scope: trustedScope,
+            role: side,
+            pointer: ref.pointer,
+            artifact: loaded.value,
+          });
+    if (!pointerCheck.ok) {
+      reasons.push('metric-pointer-untrusted');
+      issues.push({
+        kind: 'metric-pointer-identity',
+        path: ref.evidencePath,
+        detail: `${id} ${side}: pointer ${ref.pointer} rejected (${pointerCheck.reason ?? 'untrusted'})`,
+      });
+      return { value: null, sha, reasons };
+    }
+    if (ref.cohort !== null) {
+      const artifactCohort = resolvePointer(loaded.value, '/metadata/cohort');
+      if (
+        !artifactCohort.found ||
+        typeof artifactCohort.value !== 'string' ||
+        artifactCohort.value !== ref.cohort
+      ) {
+        reasons.push('measurement-cohort-mismatch');
+        issues.push({
+          kind: 'metric-pointer-identity',
+          path: ref.evidencePath,
+          detail: `${id} ${side}: reference cohort ${ref.cohort} does not match authoritative artifact metadata cohort`,
+        });
+        return { value: null, sha, reasons };
+      }
+    }
+  }
   const resolved = resolvePointer(loaded.value, ref.pointer);
   if (!resolved.found) {
     reasons.push('metric-pointer-missing');
@@ -805,6 +915,8 @@ function evaluateHistoricalTargets(
   issues: EvidenceIssue[],
   requireShaBinding: boolean,
   bindings: ReadonlySet<string>,
+  contract: AcceptanceContract,
+  enforceTrustedPointers: boolean,
 ): EvaluationResult['historicalOptimization'] {
   const metrics: HistoricalMetricResult[] = [];
   let pass = 0;
@@ -836,6 +948,29 @@ function evaluateHistoricalTargets(
       });
       integrityBlocked = true;
     }
+    const trustedScope = enforceTrustedPointers
+      ? resolveTrustedScope(contract, target.id, 'historical')
+      : null;
+    if (enforceTrustedPointers) {
+      if (trustedScope === null) {
+        reasons.push('metric-identity-untrusted');
+        targetIssues.push({
+          kind: 'metric-identity',
+          detail: `${target.id} has no trusted acceptance-contract metric identity`,
+        });
+        integrityBlocked = true;
+      } else {
+        const trustedTargetScope = validateScope(trustedScope, target.scope);
+        if (!trustedTargetScope.ok) {
+          reasons.push('scope-mismatch');
+          targetIssues.push({
+            kind: 'scope-mismatch',
+            detail: `${target.id} scope differs from the trusted acceptance-contract scope`,
+          });
+          integrityBlocked = true;
+        }
+      }
+    }
     const baseline = readMetric(
       loader,
       targetIssues,
@@ -844,6 +979,8 @@ function evaluateHistoricalTargets(
       'baseline',
       requireShaBinding,
       bindings,
+      trustedScope,
+      enforceTrustedPointers,
     );
     const candidate = readMetric(
       loader,
@@ -853,20 +990,28 @@ function evaluateHistoricalTargets(
       'candidate',
       requireShaBinding,
       bindings,
+      trustedScope,
+      enforceTrustedPointers,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
     if (reasons.length > 0) {
       integrityBlocked = true;
     }
 
-    const scopeExpected = validateScope(target.scope, target.baseline.scope);
-    const scopeCandidate = validateScope(target.scope, target.candidate.scope);
-    if (!scopeExpected.ok) {
-      reasons.push('scope-mismatch');
-      integrityBlocked = true;
-    } else if (!scopeCandidate.ok) {
-      reasons.push('scope-mismatch');
-      integrityBlocked = true;
+    const expectedScope = enforceTrustedPointers ? trustedScope : target.scope;
+    if (expectedScope !== null) {
+      const scopeExpected = validateScope(expectedScope, target.baseline.scope);
+      const scopeCandidate = validateScope(
+        expectedScope,
+        target.candidate.scope,
+      );
+      if (!scopeExpected.ok) {
+        reasons.push('scope-mismatch');
+        integrityBlocked = true;
+      } else if (!scopeCandidate.ok) {
+        reasons.push('scope-mismatch');
+        integrityBlocked = true;
+      }
     }
 
     if (target.comparability === null) {
@@ -876,6 +1021,39 @@ function evaluateHistoricalTargets(
       target.comparability === 'INSUFFICIENT_EVIDENCE'
     ) {
       reasons.push(`comparability-${target.comparability.toLowerCase()}`);
+    }
+
+    let ownerDispositionApplied = false;
+    if (target.ownerDispositionInvalid) {
+      reasons.push('owner-disposition-invalid');
+      targetIssues.push({
+        kind: 'owner-disposition-invalid',
+        detail: `${target.id} owner disposition must record outcome ACCEPTED, decision ${HISTORICAL_OWNER_DISPOSITION_DECISION}, and non-empty evidence`,
+      });
+      integrityBlocked = true;
+    } else if (target.ownerDisposition !== null) {
+      const applicable =
+        contract.historicalRequirements.some(
+          (requirement) => requirement.id === target.id,
+        ) &&
+        target.comparability === 'PARTIALLY_COMPARABLE' &&
+        target.originalVerdict === 'PASS' &&
+        target.thresholdSource !== null &&
+        target.thresholdSource.trim().length > 0 &&
+        target.phase !== null &&
+        target.phase.trim().length > 0 &&
+        target.origin !== null &&
+        target.origin.trim().length > 0;
+      if (!applicable) {
+        reasons.push('owner-disposition-inapplicable');
+        targetIssues.push({
+          kind: 'owner-disposition-inapplicable',
+          detail: `${target.id} owner disposition applies only to a PARTIALLY_COMPARABLE historical target with original PASS, recorded phase/origin/threshold provenance`,
+        });
+        integrityBlocked = true;
+      } else {
+        ownerDispositionApplied = true;
+      }
     }
 
     const baselineValue = baseline.value;
@@ -927,7 +1105,7 @@ function evaluateHistoricalTargets(
     }
     const eligible =
       verdict === 'PASS' &&
-      target.comparability === 'COMPARABLE' &&
+      (target.comparability === 'COMPARABLE' || ownerDispositionApplied) &&
       !classificationInvalid;
     if (verdict === 'PASS') pass += 1;
     else if (verdict === 'FAIL') fail += 1;
@@ -967,6 +1145,8 @@ function evaluateHistoricalTargets(
       strictPassEligible: eligible,
       classification: target.classification,
       classificationSource: target.classificationSource,
+      ownerDisposition: target.ownerDisposition,
+      ownerDispositionApplied: ownerDispositionApplied && verdict === 'PASS',
       blocking,
       reasons,
     });
@@ -1253,6 +1433,7 @@ function evaluateRegressions(
   bindings: ReadonlySet<string>,
   contract: AcceptanceContract,
   bindingContext: CandidateBindingContext,
+  enforceTrustedPointers: boolean,
 ): EvaluationResult['performanceRegression'] {
   const metrics: RegressionMetricResult[] = [];
   let pass = 0;
@@ -1267,6 +1448,27 @@ function evaluateRegressions(
   for (const check of manifest.regressions) {
     const reasons: string[] = [];
     const mandatory = bindingContext.requiredRegressionIds.has(check.id);
+    const trustedScope = enforceTrustedPointers
+      ? resolveTrustedScope(contract, check.id, 'regression')
+      : null;
+    if (enforceTrustedPointers) {
+      if (trustedScope === null) {
+        reasons.push('metric-identity-untrusted');
+        issues.push({
+          kind: 'metric-identity',
+          detail: `${check.id} has no trusted acceptance-contract metric identity`,
+        });
+      } else {
+        const trustedCheckScope = validateScope(trustedScope, check.scope);
+        if (!trustedCheckScope.ok) {
+          reasons.push('scope-mismatch');
+          issues.push({
+            kind: 'scope-mismatch',
+            detail: `${check.id} scope differs from the trusted acceptance-contract scope`,
+          });
+        }
+      }
+    }
     const baseline = readMetric(
       loader,
       issues,
@@ -1275,6 +1477,8 @@ function evaluateRegressions(
       'baseline',
       requireShaBinding,
       bindings,
+      trustedScope,
+      enforceTrustedPointers,
     );
     const candidate = readMetric(
       loader,
@@ -1284,10 +1488,19 @@ function evaluateRegressions(
       'candidate',
       requireShaBinding,
       bindings,
+      trustedScope,
+      enforceTrustedPointers,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
-    const scopeExpected = validateScope(check.scope, check.baseline.scope);
-    const scopeCandidate = validateScope(check.scope, check.candidate.scope);
+    const expectedScope = enforceTrustedPointers ? trustedScope : check.scope;
+    const scopeExpected =
+      expectedScope === null
+        ? { ok: false, detail: 'trusted scope missing' }
+        : validateScope(expectedScope, check.baseline.scope);
+    const scopeCandidate =
+      expectedScope === null
+        ? { ok: false, detail: 'trusted scope missing' }
+        : validateScope(expectedScope, check.candidate.scope);
     if (!scopeExpected.ok || !scopeCandidate.ok) {
       reasons.push('scope-mismatch');
     }
@@ -1968,12 +2181,16 @@ export function evaluateManifest(
       bindings.add(`${binding.evidencePath}\u0000${binding.expectedSha}`);
     }
   }
+  const enforceTrustedPointers =
+    contract.version === FH061_ACCEPTANCE_CONTRACT_VERSION;
   const historicalOptimization = evaluateHistoricalTargets(
     manifest,
     loader,
     issues,
     requireShaBinding,
     bindings,
+    contract,
+    enforceTrustedPointers,
   );
   const historicalIntegrityIssues = issues.splice(0, issues.length);
   const performanceRegression = evaluateRegressions(
@@ -1984,6 +2201,7 @@ export function evaluateManifest(
     bindings,
     contract,
     bindingContext,
+    enforceTrustedPointers,
   );
   const regressionIntegrityIssues = issues.splice(0, issues.length);
   const combinedIssues = [
