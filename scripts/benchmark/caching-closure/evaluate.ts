@@ -22,6 +22,10 @@ import {
   validateMetricPointer,
 } from './measurement-pointers';
 import {
+  evaluateSupplementaryHardGates,
+  type SupplementaryPerformanceResult,
+} from './supplementary';
+import {
   deriveR04CohortIdentity,
   validateR04CohortMetadata,
 } from '../r04/cohort';
@@ -258,6 +262,7 @@ export interface EvaluationResult {
     checks: EvidenceCheck[];
     issues: EvidenceIssue[];
   };
+  supplementaryPerformance: SupplementaryPerformanceResult;
   currentCandidateApplicability: {
     status: 'APPLICABLE' | 'REVALIDATION_REQUIRED';
     sha: string | null;
@@ -2347,6 +2352,25 @@ export function evaluateManifest(
   );
   const contractStatus: Verdict =
     contractValidation.length === 0 ? 'PASS' : 'FAIL';
+  const supplementaryEvidencePath =
+    manifest.regressions.find((check) => check.candidate.evidencePath !== '')
+      ?.candidate.evidencePath ?? null;
+  const supplementaryLoaded =
+    supplementaryEvidencePath === null
+      ? null
+      : loader.readJson(supplementaryEvidencePath);
+  const supplementaryPerformance: SupplementaryPerformanceResult =
+    supplementaryLoaded?.ok
+      ? evaluateSupplementaryHardGates(supplementaryLoaded.value)
+      : {
+          status: 'NOT_APPLICABLE',
+          checks: [],
+          issues: [],
+        };
+  const supplementaryStatus: Verdict =
+    supplementaryPerformance.status === 'NOT_APPLICABLE'
+      ? 'PASS'
+      : supplementaryPerformance.status;
   const currentCandidateApplicability = evaluateCurrentCandidate(
     manifest.currentCandidate,
     worktreeHead,
@@ -2364,13 +2388,15 @@ export function evaluateManifest(
     historicalOptimization.status === 'FAIL' ||
     performanceRegression.status === 'FAIL' ||
     evidenceIntegrity.status === 'FAIL' ||
-    contractStatus === 'FAIL';
+    contractStatus === 'FAIL' ||
+    supplementaryStatus === 'FAIL';
   const allPass =
     mandatoryCheckCount > 0 &&
     contractStatus === 'PASS' &&
     historicalOptimization.status === 'PASS' &&
     performanceRegression.status === 'PASS' &&
     evidenceIntegrity.status === 'PASS' &&
+    supplementaryStatus === 'PASS' &&
     currentCandidateApplicability.status === 'APPLICABLE';
   const strictVerdict: Verdict = hasFail
     ? 'FAIL'
@@ -2407,6 +2433,7 @@ export function evaluateManifest(
       checks: evidenceIntegrity.checks,
       issues: evidenceIntegrity.issues,
     },
+    supplementaryPerformance,
     currentCandidateApplicability,
     strictVerdict,
     strictPass: strictVerdict === 'PASS',

@@ -156,6 +156,26 @@ function makeAggregate(
     ],
     r04HardGates: {
       coldTotalSql: { beforeMean: 100, afterMean: 40 },
+      coldDataGet: {
+        beforeMean: 2,
+        afterMean: 2,
+        afterMax: 2,
+        afterFailed: 0,
+      },
+      warmFreshDataGet: {
+        beforeMean: 0,
+        afterMean: 0,
+        afterMax: 0,
+        afterFailed: 0,
+      },
+      authorizationGet: {
+        coldBeforeMean: 2,
+        coldAfterMean: 2,
+        warmBeforeMean: 1,
+        warmAfterMean: 1,
+        coldPass: true,
+        warmPass: true,
+      },
     },
     mainJourneyTotals: {
       [`${catalog}|warm`]: {
