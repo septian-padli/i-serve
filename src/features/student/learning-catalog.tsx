@@ -359,9 +359,7 @@ export function LearningCatalog({
       loadStudentLearningProjection(projectionInput.slugs, { signal }),
     access: {},
     ttl: 'personalProjection',
-    // A failed catalog access validation must never trigger the projection
-    // data GET first.
-    enabled: projectionInput.enabled && catalogQuery.status === 'ready',
+    enabled: projectionInput.enabled,
   });
   const projection: {
     state: 'loading' | 'ready' | 'error';
