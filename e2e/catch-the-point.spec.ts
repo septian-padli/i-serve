@@ -451,7 +451,15 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       page.getByText('5 / 5 answered', { exact: true }),
     ).toBeVisible();
 
+    const finishResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname ===
+          `/api/v1/sessions/${firstSession.slug}/finish`,
+    );
     await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
+    const finishResponse = await finishResponsePromise;
+    expect(finishResponse.ok()).toBe(true);
     const startAnother = page.getByRole('button', {
       name: 'Start another attempt',
     });

@@ -214,6 +214,17 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
         }),
       ).toBeVisible();
       await openUnitDetail(page, 'telephone-courtesy');
+      await expect(
+        page.getByRole('heading', {
+          level: 3,
+          name: 'Taking a Reservation by Phone',
+        }),
+      ).toBeVisible();
+      await expect(
+        page.locator(
+          'a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]',
+        ),
+      ).toBeVisible();
       await expect(activityLink).toHaveCount(0);
     } finally {
       const enable = await fetch(`${configUrl}/availability`, {
