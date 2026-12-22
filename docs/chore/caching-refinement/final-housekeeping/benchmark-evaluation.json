@@ -1,0 +1,541 @@
+{
+  "schemaVersion": 1,
+  "evaluator": {
+    "name": "caching-closure-semantic-gate",
+    "version": "1.0.0"
+  },
+  "input": {
+    "path": "docs/chore/caching-refinement/final-housekeeping/benchmark-inputs.json",
+    "sha256": "c08b63bef128e5a6e724bc5056cbf625166a1c2b87a8dcdb14d3084deb5edc06",
+    "schemaVersion": 1,
+    "provenance": {
+      "generatedAt": "2026-12-22T00:00:00.000Z",
+      "worktreeHead": "c9d693b9fc62f50b15694edbbab3e4ba34e3cec78707b35cd4032aad0ef74213",
+      "note": "Read-only semantic interpretation of committed historical evidence; no benchmark was executed."
+    }
+  },
+  "historicalOptimization": {
+    "status": "FAIL",
+    "counts": {
+      "total": 10,
+      "pass": 5,
+      "fail": 5,
+      "unresolved": 0,
+      "strictPassEligible": 0
+    },
+    "metrics": [
+      {
+        "id": "cold_catalog_sql",
+        "label": "Cold catalog SQL calls (R02 vs R01.1 baseline)",
+        "group": "original_optimization",
+        "phase": "R02",
+        "origin": "original_target",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "candidateSha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+        "baselineValue": 67,
+        "candidateValue": 31,
+        "reduction": 0.5373134328358209,
+        "reductionPct": 53.73134328358209,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R02 coldTotalSql gate: mean reduction >= 50% vs matched baseline catalog step",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "Metric definition, journey, fixture scale and SQL boundary match; sample counts and baseline app state differ across phases (W04). Matched pair baseline/candidate are be204f5 and b35f9b7.",
+        "verdict": "PASS",
+        "originalVerdict": null,
+        "matchesOriginalVerdict": null,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "warm_catalog_access_get",
+        "label": "Warm catalog access GET (R01.1)",
+        "group": "original_optimization",
+        "phase": "R01.1",
+        "origin": "original_target",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        },
+        "baselineSha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "candidateSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "baselineValue": 10,
+        "candidateValue": 5,
+        "reduction": 0.5,
+        "reductionPct": 50,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.50",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "Matched R01.1 pair 74dd355 -> be204f5 shares harness, fixture, journey and metric definition; cross-phase sample scope differs (W04).",
+        "verdict": "PASS",
+        "originalVerdict": null,
+        "matchesOriginalVerdict": null,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "warm_catalog_sql",
+        "label": "Warm catalog SQL calls (R01.1)",
+        "group": "original_optimization",
+        "phase": "R01.1",
+        "origin": "original_target",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "candidateSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "baselineValue": 61,
+        "candidateValue": 38,
+        "reduction": 0.3770491803278688,
+        "reductionPct": 37.704918032786885,
+        "thresholdMinReduction": 0.3,
+        "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.30",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "Matched R01.1 pair shares harness, fixture and SQL counting boundary; cross-phase sample scope differs (W04).",
+        "verdict": "PASS",
+        "originalVerdict": null,
+        "matchesOriginalVerdict": null,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "warm_practice_access_get",
+        "label": "Warm practice access GET (R01.1)",
+        "group": "original_optimization",
+        "phase": "R01.1",
+        "origin": "original_target",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        },
+        "baselineSha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "candidateSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "baselineValue": 10,
+        "candidateValue": 5,
+        "reduction": 0.5,
+        "reductionPct": 50,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.50",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "Matched R01.1 pair shares harness, fixture, journey and metric definition; cross-phase sample scope differs (W04).",
+        "verdict": "PASS",
+        "originalVerdict": null,
+        "matchesOriginalVerdict": null,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "warm_practice_sql",
+        "label": "Warm practice SQL calls (R01.1)",
+        "group": "original_optimization",
+        "phase": "R01.1",
+        "origin": "original_target",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "candidateSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "baselineValue": 72,
+        "candidateValue": 42,
+        "reduction": 0.4166666666666667,
+        "reductionPct": 41.66666666666667,
+        "thresholdMinReduction": 0.3,
+        "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.30",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "Matched R01.1 pair shares harness, fixture and SQL counting boundary; cross-phase sample scope differs (W04).",
+        "verdict": "PASS",
+        "originalVerdict": null,
+        "matchesOriginalVerdict": null,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "fix_cold_catalog_sql",
+        "label": "FIX cold catalog SQL baseline-reset recheck",
+        "group": "FIX-12",
+        "phase": "FIX",
+        "origin": "baseline_reset_recheck",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 31,
+        "candidateValue": 31,
+        "reduction": 0,
+        "reductionPct": 0,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R02 coldTotalSql gate inherited by FIX aggregate",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "FIX baseline d5abe91 already contains R01.1/R02 optimizations; 31 -> 31 is an already-optimized baseline recheck, not an R02 regression (W04).",
+        "verdict": "FAIL",
+        "originalVerdict": "FAIL",
+        "matchesOriginalVerdict": true,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "fix_warm_catalog_access_get",
+        "label": "FIX warm catalog access GET baseline-reset recheck",
+        "group": "FIX-12",
+        "phase": "FIX",
+        "origin": "baseline_reset_recheck",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 5,
+        "candidateValue": 5,
+        "reduction": 0,
+        "reductionPct": 0,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R01.1 50% access GET gate inherited by FIX aggregate",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "FIX baseline already contains R01.1; 5 -> 5 is an already-optimized baseline recheck, not an R01.1 regression (W04).",
+        "verdict": "FAIL",
+        "originalVerdict": "FAIL",
+        "matchesOriginalVerdict": true,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "fix_warm_catalog_sql",
+        "label": "FIX warm catalog SQL baseline-reset recheck",
+        "group": "FIX-12",
+        "phase": "FIX",
+        "origin": "baseline_reset_recheck",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 39,
+        "candidateValue": 39,
+        "reduction": 0,
+        "reductionPct": 0,
+        "thresholdMinReduction": 0.3,
+        "thresholdSource": "R01.1 30% SQL gate inherited by FIX aggregate",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "FIX baseline already contains R01.1; 39 -> 39 is an already-optimized baseline recheck (W04).",
+        "verdict": "FAIL",
+        "originalVerdict": "FAIL",
+        "matchesOriginalVerdict": true,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "fix_warm_practice_access_get",
+        "label": "FIX warm practice access GET baseline-reset recheck",
+        "group": "FIX-12",
+        "phase": "FIX",
+        "origin": "baseline_reset_recheck",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 5,
+        "candidateValue": 5,
+        "reduction": 0,
+        "reductionPct": 0,
+        "thresholdMinReduction": 0.5,
+        "thresholdSource": "R01.1 50% access GET gate inherited by FIX aggregate",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "FIX baseline already contains R01.1; 5 -> 5 is an already-optimized baseline recheck (W04).",
+        "verdict": "FAIL",
+        "originalVerdict": "FAIL",
+        "matchesOriginalVerdict": true,
+        "strictPassEligible": false,
+        "reasons": []
+      },
+      {
+        "id": "fix_warm_practice_sql",
+        "label": "FIX warm practice SQL baseline-reset recheck",
+        "group": "FIX-12",
+        "phase": "FIX",
+        "origin": "baseline_reset_recheck",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 43,
+        "candidateValue": 43,
+        "reduction": 0,
+        "reductionPct": 0,
+        "thresholdMinReduction": 0.3,
+        "thresholdSource": "R01.1 30% SQL gate inherited by FIX aggregate",
+        "comparability": "PARTIALLY_COMPARABLE",
+        "comparabilityRationale": "FIX baseline already contains R01.1; 43 -> 43 is an already-optimized baseline recheck (W04).",
+        "verdict": "FAIL",
+        "originalVerdict": "FAIL",
+        "matchesOriginalVerdict": true,
+        "strictPassEligible": false,
+        "reasons": []
+      }
+    ]
+  },
+  "performanceRegression": {
+    "status": "UNRESOLVED",
+    "counts": {
+      "total": 6,
+      "pass": 4,
+      "fail": 0,
+      "unresolved": 2,
+      "investigate": 0
+    },
+    "metrics": [
+      {
+        "id": "warm_catalog_content_ready_p50",
+        "label": "FIX warm catalog content-ready p50",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 464.84,
+        "candidateValue": 471.03,
+        "delta": 6.189999999999998,
+        "deltaPct": 1.3316409947508816,
+        "policyMaxIncreasePct": 10,
+        "policyOnExceed": "INVESTIGATE",
+        "policySource": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >10% p50",
+        "verdict": "PASS",
+        "reasons": []
+      },
+      {
+        "id": "warm_catalog_content_ready_p95",
+        "label": "FIX warm catalog content-ready p95",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 1282.1,
+        "candidateValue": 1296.26,
+        "delta": 14.160000000000082,
+        "deltaPct": 1.104438031354815,
+        "policyMaxIncreasePct": 15,
+        "policyOnExceed": "INVESTIGATE",
+        "policySource": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >15% p95",
+        "verdict": "PASS",
+        "reasons": []
+      },
+      {
+        "id": "warm_practice_content_ready_p50",
+        "label": "FIX warm practice content-ready p50",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 1074.82,
+        "candidateValue": 465.08,
+        "delta": -609.74,
+        "deltaPct": -56.72949889283787,
+        "policyMaxIncreasePct": 10,
+        "policyOnExceed": "INVESTIGATE",
+        "policySource": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >10% p50",
+        "verdict": "PASS",
+        "reasons": []
+      },
+      {
+        "id": "warm_practice_content_ready_p95",
+        "label": "FIX warm practice content-ready p95",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 1457.47,
+        "candidateValue": 1299.96,
+        "delta": -157.51,
+        "deltaPct": -10.807083507722286,
+        "policyMaxIncreasePct": 15,
+        "policyOnExceed": "INVESTIGATE",
+        "policySource": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >15% p95",
+        "verdict": "PASS",
+        "reasons": []
+      },
+      {
+        "id": "warm_catalog_sql_unchanged",
+        "label": "FIX warm catalog SQL mean (no approved regression tolerance)",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 39,
+        "candidateValue": 39,
+        "delta": 0,
+        "deltaPct": 0,
+        "policyMaxIncreasePct": null,
+        "policyOnExceed": "FAIL",
+        "policySource": null,
+        "verdict": "UNRESOLVED",
+        "reasons": [
+          "policy-unresolved"
+        ]
+      },
+      {
+        "id": "warm_catalog_access_get_unchanged",
+        "label": "FIX warm catalog access GET mean (no approved regression tolerance)",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        },
+        "baselineSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "candidateSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "baselineValue": 5,
+        "candidateValue": 5,
+        "delta": 0,
+        "deltaPct": 0,
+        "policyMaxIncreasePct": null,
+        "policyOnExceed": "FAIL",
+        "policySource": null,
+        "verdict": "UNRESOLVED",
+        "reasons": [
+          "policy-unresolved"
+        ]
+      }
+    ]
+  },
+  "evidenceIntegrity": {
+    "status": "PASS",
+    "checks": [
+      {
+        "kind": "checksum-manifest",
+        "path": "docs/chore/caching-refinement/fix-final/evidence.sha256",
+        "status": "PASS",
+        "detail": "57 files verified"
+      },
+      {
+        "kind": "artifact",
+        "path": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "sha256 verified"
+      },
+      {
+        "kind": "artifact",
+        "path": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "sha256 verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      },
+      {
+        "kind": "sha-binding",
+        "path": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "status": "PASS",
+        "detail": "commit binding verified"
+      }
+    ],
+    "issues": []
+  },
+  "currentCandidateApplicability": {
+    "status": "REVALIDATION_REQUIRED",
+    "sha": "c9d693b9fc62f50b15694edbbab3e4ba34e3cec78707b35cd4032aad0ef74213",
+    "measuredSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+    "comparability": "PARTIALLY_COMPARABLE",
+    "rationale": "No benchmark exists at HEAD; latest measured candidate is FIX 5fe008a. 15 files changed after 5fe008a including application source and benchmark harness; revalidation required after R09.",
+    "reasons": [
+      "current candidate has not been measured",
+      "measured SHA differs from current candidate SHA",
+      "measurement comparability is PARTIALLY_COMPARABLE"
+    ]
+  },
+  "strictVerdict": "FAIL",
+  "strictPass": false
+}
