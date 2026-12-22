@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Page } from '@playwright/test';
+import { e2eOutputPath } from './output';
 
 /**
  * Manual evidence screenshots are opt-in. Routine E2E runs should not spend
@@ -18,7 +19,7 @@ export const CAPTURE_SCREENSHOTS =
 
 export const SCREENSHOT_DIR = resolve(
   process.env.PLAYWRIGHT_SCREENSHOT_DIR ??
-    join(process.cwd(), 'test-results/audio-player-screenshots'),
+    e2eOutputPath('audio-player-screenshots'),
 );
 
 /**

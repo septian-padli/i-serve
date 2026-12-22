@@ -40,14 +40,22 @@ describe('test environment selection', () => {
     }
   });
 
-  it('rejects E2E opt-in before resolving configuration', async () => {
+  it('routes E2E opt-in through dedicated environment resolution', async () => {
     try {
-      await prepareRunnerIntegration({ ISE_TEST_ENV: 't1' }, 'e2e');
+      await prepareRunnerIntegration(
+        {
+          ISE_TEST_ENV: 't1',
+          ISE_TEST_ENV_STATE_ROOT: '/tmp/iserve-absent-state',
+        },
+        'e2e',
+      );
       throw new Error('expected prepareRunnerIntegration to throw');
     } catch (error) {
       expect(error).toBeInstanceOf(TestEnvError);
-      expect((error as TestEnvError).exitCode).toBe(2);
-      expect((error as Error).message).toMatch(/E2E is not supported/);
+      expect((error as Error).message).not.toMatch(/E2E is not supported/);
+      expect((error as Error).message).toMatch(
+        /No test environment is initialized/,
+      );
     }
   });
 
@@ -97,6 +105,12 @@ describe('ambient environment scrubbing', () => {
       ISERVE_TEST_SMTP_OWNER: 'owner',
       BETTER_AUTH_COOKIE_PREFIX: 'dev',
       REALTIME_PUBLIC_URL: 'ws://127.0.0.1:3003',
+      E2E_BASE_URL: 'http://127.0.0.1:3100',
+      E2E_WEB_SERVER_COMMAND: 'bun dev',
+      E2E_REALTIME_COMMAND: 'bun realtime',
+      E2E_REUSE_EXISTING_SERVER: '1',
+      E2E_REALTIME_PUBLIC_URL: 'ws://127.0.0.1:9999',
+      ENABLE_QUEUE_DISPATCH: 'true',
       BETTER_AUTH_SECRET: 'keep-me',
       ASSET_STORAGE_DRIVER: 's3',
       AI_PROVIDER_MODE: 'live',
@@ -123,6 +137,12 @@ describe('ambient environment scrubbing', () => {
       'ISERVE_TEST_SMTP_OWNER',
       'BETTER_AUTH_COOKIE_PREFIX',
       'REALTIME_PUBLIC_URL',
+      'E2E_BASE_URL',
+      'E2E_WEB_SERVER_COMMAND',
+      'E2E_REALTIME_COMMAND',
+      'E2E_REUSE_EXISTING_SERVER',
+      'E2E_REALTIME_PUBLIC_URL',
+      'ENABLE_QUEUE_DISPATCH',
       'EMPTY',
     ]) {
       expect(scrubbed[key]).toBeUndefined();

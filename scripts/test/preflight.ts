@@ -8,6 +8,7 @@ import {
   parseDatabaseTarget,
   type DatabaseTarget,
 } from '../database/guard';
+import { assertFreshBuild } from './build-freshness';
 
 export type SuiteMode = 'unit' | 'integration' | 'e2e';
 
@@ -195,18 +196,31 @@ async function checkE2eRuntime(
   issues: string[],
   root: string,
 ): Promise<void> {
+  const managed = valueOf(env, 'ISE_E2E_MANAGED') === '1';
   const baseUrl = valueOf(env, 'E2E_BASE_URL');
+  if (managed && baseUrl) {
+    issues.push('managed E2E refuses E2E_BASE_URL server reuse');
+    return;
+  }
   if (baseUrl) {
     requireHttpUrl(env, 'E2E_BASE_URL', issues);
     return;
   }
-
-  if (!valueOf(env, 'E2E_WEB_SERVER_COMMAND')) {
-    const buildId = resolve(root, '.next/BUILD_ID');
-    if (!existsSync(buildId)) {
-      issues.push(
-        'production build is missing (.next/BUILD_ID); run `bun run build` before E2E',
-      );
+  if (managed && valueOf(env, 'E2E_WEB_SERVER_COMMAND')) {
+    issues.push(
+      'E2E_WEB_SERVER_COMMAND overrides are not allowed for managed E2E',
+    );
+  }
+  const buildId = resolve(root, '.next/BUILD_ID');
+  if (!existsSync(buildId)) {
+    issues.push(
+      'production build is missing (.next/BUILD_ID); run `bun run build` before E2E',
+    );
+  } else {
+    try {
+      assertFreshBuild(root, env);
+    } catch (error) {
+      issues.push(errorMessage(error));
     }
   }
 

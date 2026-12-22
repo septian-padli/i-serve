@@ -48,6 +48,12 @@ const SCRUBBED_KEYS = [
   'ISERVE_TEST_SMTP_OWNER',
   'BETTER_AUTH_COOKIE_PREFIX',
   'REALTIME_PUBLIC_URL',
+  'E2E_BASE_URL',
+  'E2E_WEB_SERVER_COMMAND',
+  'E2E_REALTIME_COMMAND',
+  'E2E_REUSE_EXISTING_SERVER',
+  'E2E_REALTIME_PUBLIC_URL',
+  'ENABLE_QUEUE_DISPATCH',
 ] as const;
 
 const MOCKED_KEYS = {
@@ -141,9 +147,6 @@ export async function prepareRunnerIntegration(
   root?: string,
 ): Promise<RunnerIntegration | null> {
   if (selectedTestEnv(env) === undefined) return null;
-  if (mode === 'e2e') {
-    throw new TestEnvError('E2E is not supported by R07.1 t1 integration', 2);
-  }
   resolveSelectedSlot(env);
   try {
     const config = resolveConfig(root, env);

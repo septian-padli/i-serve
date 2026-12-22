@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { markEmailVerified } from './db';
+import { e2eOutputPath } from './output';
 
 export const E2E_FIXTURE_STUDENT = {
   name: 'QA Fixture Student',
@@ -15,11 +16,7 @@ export interface E2eBrowserFixtures {
   activitySessionSlug: string;
 }
 
-export const E2E_FIXTURES_PATH = path.join(
-  process.cwd(),
-  'test-results',
-  '.e2e-fixtures.json',
-);
+export const E2E_FIXTURES_PATH = e2eOutputPath('.e2e-fixtures.json');
 
 function readCookieHeader(response: Response): string {
   const cookies =
@@ -51,7 +48,7 @@ async function authRequest(
   });
 }
 
-async function ensureFixtureStudent(baseUrl: string): Promise<string> {
+export async function ensureFixtureStudent(baseUrl: string): Promise<string> {
   let response = await authRequest(baseUrl, '/api/auth/sign-in/email', {
     email: E2E_FIXTURE_STUDENT.email,
     password: E2E_FIXTURE_STUDENT.password,
@@ -144,8 +141,9 @@ async function createSession(
  */
 export async function seedBrowserFixtures(
   baseUrl: string,
+  existingCookie?: string,
 ): Promise<E2eBrowserFixtures> {
-  const cookie = await ensureFixtureStudent(baseUrl);
+  const cookie = existingCookie ?? (await ensureFixtureStudent(baseUrl));
   const fixtures: E2eBrowserFixtures = {
     student: E2E_FIXTURE_STUDENT,
     conversationSessionSlug: await createSession(

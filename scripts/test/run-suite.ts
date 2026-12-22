@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
 import { SQL } from 'bun';
 import '../../tests/setup/offline-ai';
 import {
@@ -13,6 +14,8 @@ import {
   assertIsolatedTestDatabase,
   parseDatabaseTarget,
 } from '../database/guard';
+import { runMigrations } from '../database/migrate';
+import { seedE2eLearningFixtures } from '../../e2e/support/seed-learning';
 import { getProcessStartTime } from '../test-env/locking';
 import {
   clearRunRecord,
@@ -20,7 +23,15 @@ import {
   writeRunRecord,
   type RunRecord,
 } from '../test-env/run-record';
+import { acquireFileLock, type FileLockHandle } from '../test-env/flock';
 import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
+import { artifactGuardPath, assertFreshBuild } from './build-freshness';
+import {
+  createManagedE2eCredentials,
+  findManagedE2ePorts,
+  managedE2eOutputDir,
+  waitForManagedPortsClosed,
+} from './e2e-managed';
 import { runPreflight, type SuiteMode } from './preflight';
 import { runCleanupSequence } from './runner-cleanup';
 import {
@@ -127,6 +138,72 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface ManagedDatabaseTimings {
+  migrationsMs: number;
+  bootstrapMs: number;
+  seedMs: number;
+  totalMs: number;
+}
+
+async function prepareManagedE2eDatabase(
+  env: Record<string, string>,
+  databaseUrl: string,
+  credentials: { email: string; password: string },
+): Promise<ManagedDatabaseTimings> {
+  const started = Date.now();
+  await runMigrations(databaseUrl);
+  const migrationsMs = Date.now() - started;
+  const bootstrapStarted = Date.now();
+  const result = Bun.spawnSync({
+    cmd: ['bun', 'scripts/auth/bootstrap-lecturer.ts'],
+    env: {
+      ...env,
+      DATABASE_URL: databaseUrl,
+      BOOTSTRAP_LECTURER_EMAIL: credentials.email,
+      BOOTSTRAP_LECTURER_PASSWORD: credentials.password,
+      BOOTSTRAP_LECTURER_NAME: 'E2E Run Lecturer',
+    },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  if (result.exitCode !== 0) {
+    const output = `${result.stdout.toString()}\n${result.stderr.toString()}`;
+    if (!output.includes('LECTURER_EXISTS')) {
+      throw new Error(
+        `managed E2E Lecturer bootstrap failed with exit ${result.exitCode}: ${output.slice(0, 500)}`,
+      );
+    }
+  }
+  const bootstrapMs = Date.now() - bootstrapStarted;
+  const seedStarted = Date.now();
+  await seedE2eLearningFixtures(databaseUrl);
+  const sql = new SQL(databaseUrl, { max: 1 });
+  try {
+    const rows = await sql`
+      UPDATE app.user_profiles AS profile
+         SET status = 'active'
+        FROM app.users AS auth_user
+       WHERE auth_user.id = profile.auth_user_id
+         AND auth_user.email = ${credentials.email}
+      RETURNING profile.id
+    `;
+    if (rows.length !== 1) {
+      throw new Error(
+        'managed E2E Lecturer profile was not found after bootstrap',
+      );
+    }
+  } finally {
+    await sql.close({ timeout: 1 });
+  }
+  const seedMs = Date.now() - seedStarted;
+  return {
+    migrationsMs,
+    bootstrapMs,
+    seedMs,
+    totalMs: Date.now() - started,
+  };
+}
+
 /**
  * Releases the dedicated-environment lease once. A failed release is cleanup
  * failure: it is reported and turns a successful run into a failed one.
@@ -230,6 +307,8 @@ async function runIntegratedSuite(
   const childShutdown = createRunnerShutdownController();
   let cleanupStarted = false;
   let cleanupFailed = false;
+  let artifactLock: FileLockHandle | null = null;
+  let managedPorts: { app: number; realtime: number } | null = null;
 
   const onSigint = (): void => childShutdown.signal('SIGINT');
   const onSigterm = (): void => childShutdown.signal('SIGTERM');
@@ -274,6 +353,19 @@ async function runIntegratedSuite(
       }
     }
 
+    if (mode === 'e2e' && managedPorts !== null && childGone) {
+      const closed = await waitForManagedPortsClosed([
+        managedPorts.app,
+        managedPorts.realtime,
+      ]);
+      if (!closed) {
+        childGone = false;
+        cleanupFailed = true;
+        console.error(
+          `run-suite ${mode}: managed E2E ports ${managedPorts.app}/${managedPorts.realtime} are still listening after the test child exited; keeping lease and run record ${runRecordPath(config)}`,
+        );
+      }
+    }
     const smtpServer = smtp;
     const outcome = await runCleanupSequence({
       label: `run-suite ${mode}`,
@@ -333,11 +425,19 @@ async function runIntegratedSuite(
         'test database role needs CREATEDB (or superuser) to create ephemeral run databases',
       );
     }
+    if (mode === 'e2e') {
+      artifactLock = acquireFileLock(
+        artifactGuardPath(options.cwd ?? process.cwd()),
+      );
+      assertFreshBuild(options.cwd ?? process.cwd(), envSource);
+    }
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
     }
 
+    const databaseStarted = Date.now();
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
+    const databaseMs = Date.now() - databaseStarted;
     created = true;
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
@@ -356,8 +456,57 @@ async function runIntegratedSuite(
       ephemeralUrl,
       smtp ? { host: smtp.host, port: smtp.port } : undefined,
     );
+    let managedCredentials: { email: string; password: string } | null = null;
+    if (mode === 'e2e') {
+      const root = options.cwd ?? process.cwd();
+      const databasePort = Number(
+        parseDatabaseTarget(templateUrl, 'E2E template URL').port,
+      );
+      managedPorts = await findManagedE2ePorts(config, [databasePort]);
+      managedCredentials = createManagedE2eCredentials(runRecord.runToken);
+      const outputDir = managedE2eOutputDir(root, runRecord.runToken);
+      Object.assign(env, {
+        ISE_E2E_MANAGED: '1',
+        ISE_E2E_RUNNER_PREPARED: '1',
+        ISE_ARTIFACT_GUARD_HELD: '1',
+        E2E_PORT: String(managedPorts.app),
+        E2E_REALTIME_PORT: String(managedPorts.realtime),
+        BETTER_AUTH_URL: `http://127.0.0.1:${managedPorts.app}`,
+        REALTIME_PUBLIC_URL: `ws://127.0.0.1:${managedPorts.realtime}`,
+        E2E_OUTPUT_DIR: outputDir,
+        TEMPORARY_EVIDENCE_DIR: join(outputDir, 'evidence'),
+        PLAYWRIGHT_SCREENSHOT_DIR: join(outputDir, 'screenshots'),
+        BETTER_AUTH_COOKIE_PREFIX: `iserve-e2e-${runRecord.runToken.slice(0, 8)}`,
+        E2E_LECTURER_EMAIL: managedCredentials.email,
+        E2E_LECTURER_PASSWORD: managedCredentials.password,
+        BOOTSTRAP_LECTURER_EMAIL: managedCredentials.email,
+        BOOTSTRAP_LECTURER_PASSWORD: managedCredentials.password,
+        BOOTSTRAP_LECTURER_NAME: 'E2E Run Lecturer',
+      });
+      delete env.E2E_BASE_URL;
+      delete env.E2E_WEB_SERVER_COMMAND;
+      delete env.E2E_REALTIME_COMMAND;
+      delete env.E2E_REUSE_EXISTING_SERVER;
+      delete env.E2E_REALTIME_PUBLIC_URL;
+      delete env.ENABLE_QUEUE_DISPATCH;
+    }
+    const preflightStarted = Date.now();
     const preflight = await runPreflight(mode, env, { root: options.cwd });
+    const preflightMs = Date.now() - preflightStarted;
     console.log(`preflight ${preflight.mode}: OK (ephemeral ${databaseName})`);
+    let databaseTimings: ManagedDatabaseTimings | null = null;
+    if (mode === 'e2e' && managedCredentials !== null) {
+      databaseTimings = await prepareManagedE2eDatabase(
+        env,
+        ephemeralUrl,
+        managedCredentials,
+      );
+    }
+    if (mode === 'e2e') {
+      console.log(
+        `managed e2e setup: create-db=${databaseMs}ms preflight=${preflightMs}ms prepare-db=${databaseTimings?.totalMs ?? 0}ms (migrate=${databaseTimings?.migrationsMs ?? 0}ms bootstrap=${databaseTimings?.bootstrapMs ?? 0}ms seed=${databaseTimings?.seedMs ?? 0}ms)`,
+      );
+    }
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
     }
@@ -366,6 +515,10 @@ async function runIntegratedSuite(
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
     }
+    if (mode === 'e2e') {
+      env.ISE_E2E_RUN_STARTED_AT = String(Date.now());
+    }
+    const spawnedAt = Date.now();
     const spawned = Bun.spawn({
       cmd: commandFor(mode, testArgs),
       cwd: options.cwd,
@@ -386,6 +539,9 @@ async function runIntegratedSuite(
     }
 
     const code = await spawned.exited;
+    if (mode === 'e2e') {
+      console.log(`managed e2e child wall: ${Date.now() - spawnedAt}ms`);
+    }
     const signal = childShutdown.interruptedSignal;
     exitCode = signal !== null ? signalExitCode(signal) : code;
   } catch (error) {
@@ -408,6 +564,8 @@ async function runIntegratedSuite(
     } finally {
       process.off('SIGINT', onSigint);
       process.off('SIGTERM', onSigterm);
+      artifactLock?.release();
+      artifactLock = null;
     }
     const signal = childShutdown.interruptedSignal;
     if (signal !== null) {
