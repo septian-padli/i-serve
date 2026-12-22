@@ -86,29 +86,52 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
           name: 'Welcome, QA Dashboard Student A',
         }),
       ).toBeVisible();
+      const continueSection = page.getByRole('region', {
+        name: 'Continue learning',
+      });
       await expect(
-        page.getByText('4 of 4 available activities completed', {
+        continueSection.getByText('4 of 4 available activities completed', {
           exact: true,
         }),
       ).toBeVisible();
-      await expect(page.getByText('(100%)', { exact: true })).toBeVisible();
+      const overallProgress = continueSection.getByRole('progressbar', {
+        name: 'Learning progress',
+        exact: true,
+      });
+      await expect(overallProgress).toHaveAttribute('aria-valuenow', '100');
       await expect(
-        page.getByRole('heading', { level: 3, name: 'Telephone Courtesy' }),
+        overallProgress.locator('..').getByText('100%', { exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByRole('heading', { level: 3, name: 'Menu Talk' }),
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Telephone Courtesy',
+        }),
       ).toBeVisible();
       await expect(
-        page.getByRole('heading', { level: 3, name: 'Catch the Point Lab' }),
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Menu Talk',
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText('Synthetic', { exact: true }).first(),
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Catch the Point Lab',
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText('2 / 2 activities completed', { exact: true }),
+        continueSection.getByText('Synthetic', { exact: true }).first(),
       ).toBeVisible();
       await expect(
-        page.getByText('1 / 1 activities completed', { exact: true }).first(),
+        continueSection.getByText('2 / 2 activities completed', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        continueSection
+          .getByText('1 / 1 activities completed', { exact: true })
+          .first(),
       ).toBeVisible();
       await expect(
         page.getByText('dashboard-unpublished-unit', { exact: true }),
@@ -121,7 +144,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       const recentSection = page.locator('section').filter({
         has: page.getByRole('heading', { name: 'Recent practice attempts' }),
       });
-      const recentCards = recentSection.locator('div.group');
+      const recentCards = recentSection.getByRole('listitem');
       await expect(recentCards).toHaveCount(3);
       await expect(recentCards.first()).toContainText('Assessment pending');
       await expect(recentCards.first()).toContainText('No score recorded');
@@ -251,10 +274,22 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
         name: /Welcome, QA Empty Dashboard Student/,
       }),
     ).toBeVisible();
+    const continueSection = page.getByRole('region', {
+      name: 'Continue learning',
+    });
     await expect(
-      page.getByText('0 of 4 available activities completed', { exact: true }),
+      continueSection.getByText('0 of 4 available activities completed', {
+        exact: true,
+      }),
     ).toBeVisible();
-    await expect(page.getByText('(0%)', { exact: true })).toBeVisible();
+    const overallProgress = continueSection.getByRole('progressbar', {
+      name: 'Learning progress',
+      exact: true,
+    });
+    await expect(overallProgress).toHaveAttribute('aria-valuenow', '0');
+    await expect(
+      overallProgress.locator('..').getByText('0%', { exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByText('No attempts recorded yet', { exact: true }),
     ).toBeVisible();
