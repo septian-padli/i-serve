@@ -491,6 +491,43 @@ describe('FH-09 synthetic producer-to-evaluator integration', () => {
     });
   });
 
+  test('2c. baseline and candidate pointers from different metric sources are rejected', () => {
+    withSynthetic((dir, _aggregate, baseManifest) => {
+      const manifest = cloneManifest(baseManifest);
+      const check = regression(manifest, 'regression_warm_catalog_access_get');
+      check.candidate.pointer = `/mainJourneyTotals/${catalog}|warm/after/counts/json_access/mean`;
+      const result = evaluate(manifest, dir);
+      expect(result.strictVerdict).not.toBe('PASS');
+      expect(result.strictPass).toBe(false);
+      const metric = result.performanceRegression.metrics.find(
+        (entry) => entry.id === 'regression_warm_catalog_access_get',
+      )!;
+      expect(metric.verdict).toBe('UNRESOLVED');
+      expect(metric.reasons).toContain('metric-pointer-source-mismatch');
+      expect(
+        result.evidenceIntegrity.issues.some(
+          (issue) => issue.kind === 'metric-pointer-family',
+        ),
+      ).toBe(true);
+    });
+  });
+
+  test('2d. historical baseline and candidate pointers from different metric sources are rejected', () => {
+    withSynthetic((dir, _aggregate, baseManifest) => {
+      const manifest = cloneManifest(baseManifest);
+      const target = historical(manifest, 'warm_catalog_access_get');
+      target.candidate.pointer = '/hardGates/0/candidateAccessGetMean';
+      const result = evaluate(manifest, dir);
+      expect(result.strictVerdict).not.toBe('PASS');
+      expect(result.strictPass).toBe(false);
+      const metric = result.historicalOptimization.metrics.find(
+        (entry) => entry.id === 'warm_catalog_access_get',
+      )!;
+      expect(metric.verdict).toBe('UNRESOLVED');
+      expect(metric.reasons).toContain('metric-pointer-source-mismatch');
+    });
+  });
+
   test('3. baseline and candidate pointer swap is rejected', () => {
     withSynthetic((dir, _aggregate, baseManifest) => {
       const manifest = cloneManifest(baseManifest);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   deriveTrustedMetricPointer,
+  metricPointerFamily,
   validateMetricPointer,
   type TrustedMetricPointerResult,
 } from './measurement-pointers';
@@ -501,5 +502,40 @@ describe('validateMetricPointer', () => {
       reason: 'ambiguous-hard-gate-entry',
       expectedPointers: [],
     });
+  });
+
+  test('normalizes baseline and candidate pointers into the same source family', () => {
+    expect(
+      metricPointerFamily('/hardGates/0/baselineAccessGetMean', 'baseline'),
+    ).toBe(
+      metricPointerFamily('/hardGates/0/candidateAccessGetMean', 'candidate'),
+    );
+    expect(
+      metricPointerFamily(
+        `/mainJourneyTotals/${journey}|warm/before/counts/json_access/mean`,
+        'baseline',
+      ),
+    ).toBe(
+      metricPointerFamily(
+        `/mainJourneyTotals/${journey}|warm/after/counts/json_access/mean`,
+        'candidate',
+      ),
+    );
+    expect(
+      metricPointerFamily('/r04HardGates/coldTotalSql/beforeMean', 'baseline'),
+    ).toBe(
+      metricPointerFamily('/r04HardGates/coldTotalSql/afterMean', 'candidate'),
+    );
+  });
+
+  test('keeps hard-gate and journey-total pointer families distinct', () => {
+    expect(
+      metricPointerFamily('/hardGates/0/baselineAccessGetMean', 'baseline'),
+    ).not.toBe(
+      metricPointerFamily(
+        `/mainJourneyTotals/${journey}|warm/after/counts/json_access/mean`,
+        'candidate',
+      ),
+    );
   });
 });

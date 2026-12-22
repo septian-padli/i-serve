@@ -17,7 +17,10 @@ import {
   type ContractValidationIssue,
   type HistoricalOwnerDisposition,
 } from './acceptance-contract';
-import { validateMetricPointer } from './measurement-pointers';
+import {
+  metricPointerFamily,
+  validateMetricPointer,
+} from './measurement-pointers';
 import {
   deriveR04CohortIdentity,
   validateR04CohortMetadata,
@@ -998,6 +1001,18 @@ function evaluateHistoricalTargets(
       enforceTrustedPointers,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
+    if (
+      enforceTrustedPointers &&
+      metricPointerFamily(target.baseline.pointer, 'baseline') !==
+        metricPointerFamily(target.candidate.pointer, 'candidate')
+    ) {
+      reasons.push('metric-pointer-source-mismatch');
+      targetIssues.push({
+        kind: 'metric-pointer-family',
+        path: target.candidate.evidencePath,
+        detail: `${target.id}: baseline pointer ${target.baseline.pointer} and candidate pointer ${target.candidate.pointer} use different metric sources`,
+      });
+    }
     if (reasons.length > 0) {
       integrityBlocked = true;
     }
@@ -1594,6 +1609,18 @@ function evaluateRegressions(
       enforceTrustedPointers,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
+    const pointerFamilyMismatch =
+      enforceTrustedPointers &&
+      metricPointerFamily(check.baseline.pointer, 'baseline') !==
+        metricPointerFamily(check.candidate.pointer, 'candidate');
+    if (pointerFamilyMismatch) {
+      reasons.push('metric-pointer-source-mismatch');
+      issues.push({
+        kind: 'metric-pointer-family',
+        path: check.candidate.evidencePath,
+        detail: `${check.id}: baseline pointer ${check.baseline.pointer} and candidate pointer ${check.candidate.pointer} use different metric sources`,
+      });
+    }
     const expectedScope = enforceTrustedPointers ? trustedScope : check.scope;
     const scopeExpected =
       expectedScope === null
@@ -1667,6 +1694,7 @@ function evaluateRegressions(
       scopeCandidate.ok &&
       baseline.reasons.length === 0 &&
       candidate.reasons.length === 0 &&
+      !pointerFamilyMismatch &&
       !check.policyKindInvalid &&
       (!mandatory || measurementBinding === 'BOUND');
     let delta: number | null = null;
@@ -2360,7 +2388,7 @@ export function evaluateManifest(
   }
   return {
     schemaVersion: 2,
-    evaluator: { name: 'caching-closure-semantic-gate', version: '1.2.0' },
+    evaluator: { name: 'caching-closure-semantic-gate', version: '1.2.1' },
     input: {
       path: inputPath,
       sha256: inputSha,

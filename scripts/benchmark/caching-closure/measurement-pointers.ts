@@ -244,6 +244,30 @@ export function deriveTrustedMetricPointer(input: {
   };
 }
 
+/**
+ * Normalizes role-specific path segments so a baseline pointer and a candidate
+ * pointer can be compared for membership in the same metric source family.
+ * A journey-total pointer must never be mixed with a whole-gate pointer.
+ */
+export function metricPointerFamily(
+  pointer: string,
+  role: TrustedPointerRole,
+): string {
+  const sideSegment = role === 'baseline' ? 'before' : 'after';
+  const meanSegment = role === 'baseline' ? 'beforeMean' : 'afterMean';
+  const rolePrefix = role === 'baseline' ? 'baseline' : 'candidate';
+  return pointer
+    .split('/')
+    .map((token) => {
+      if (token === sideSegment) return 'side';
+      if (token === meanSegment) return 'sideMean';
+      if (token.startsWith(rolePrefix) && token.length > rolePrefix.length) {
+        return `side${token.slice(rolePrefix.length)}`;
+      }
+      return token;
+    })
+    .join('/');
+}
 export function validateMetricPointer(input: {
   scope: unknown;
   role: TrustedPointerRole;

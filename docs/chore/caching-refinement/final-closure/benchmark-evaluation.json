@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "evaluator": {
     "name": "caching-closure-semantic-gate",
-    "version": "1.2.0"
+    "version": "1.2.1"
   },
   "input": {
     "path": "docs/chore/caching-refinement/final-closure/benchmark-inputs.json",
