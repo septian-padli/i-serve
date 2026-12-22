@@ -1,6 +1,19 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import {
+  canonicalJson,
+  FH061_ACCEPTANCE_CONTRACT,
+  validateAcceptanceContract,
+  type AcceptanceContract,
+  type ContractValidationIssue,
+} from './acceptance-contract';
 
 export type Verdict = 'PASS' | 'FAIL' | 'UNRESOLVED' | 'INVESTIGATE';
 export type Comparability =
@@ -18,11 +31,26 @@ export interface InvestigateDisposition {
   evidence: string;
 }
 
+export interface FrozenSourceEquivalence {
+  measuredSha: string;
+  changedPaths: string[];
+}
+
+export interface EvaluationOptions {
+  root: string;
+  inputPath?: string | null;
+  acceptanceContract?: AcceptanceContract;
+  expectedCandidateSha?: string | null;
+  frozenSourceEquivalence?: FrozenSourceEquivalence | null;
+}
+
 interface MetricRef {
   evidencePath: string;
   pointer: string;
   sha: string | null;
   scope: unknown;
+  role: string | null;
+  cohort: string | null;
 }
 
 interface HistoricalTarget {
@@ -93,6 +121,9 @@ interface Manifest {
   regressions: RegressionCheck[];
   integrity: EvidenceIntegrityInput | null;
   currentCandidate: CurrentCandidateInput | null;
+  contractVersion: string | null;
+  contractVersionDeclared: boolean;
+  contractVersionRaw: string | null;
 }
 
 export interface HistoricalMetricResult {
@@ -141,6 +172,8 @@ export interface RegressionMetricResult {
   effectiveVerdict: Verdict;
   investigateBlocking: boolean;
   verdict: Verdict;
+  mandatory: boolean;
+  measurementBinding: 'BOUND' | 'UNBOUND' | 'NOT_REQUIRED';
   reasons: string[];
 }
 
@@ -192,8 +225,18 @@ export interface EvaluationResult {
       unresolved: number;
       investigate: number;
       investigateResolved: number;
+      mandatoryTotal: number;
+      mandatoryPass: number;
+      mandatoryFail: number;
+      mandatoryUnresolved: number;
+      mandatoryInvestigate: number;
     };
     metrics: RegressionMetricResult[];
+  };
+  acceptanceContract: {
+    version: string;
+    status: Verdict;
+    issues: EvidenceIssue[];
   };
   evidenceIntegrity: {
     status: Verdict;
@@ -204,6 +247,8 @@ export interface EvaluationResult {
     status: 'APPLICABLE' | 'REVALIDATION_REQUIRED';
     sha: string | null;
     measuredSha: string | null;
+    measurementSha: string | null;
+    measurementMode: 'CURRENT' | 'FROZEN_SOURCE_EQUIVALENT' | 'NONE';
     comparability: Comparability | null;
     rationale: string | null;
     reasons: string[];
@@ -282,24 +327,28 @@ function asPolicyKind(value: unknown): RegressionPolicyKind | null {
     : null;
 }
 
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(',')}]`;
-  }
-  if (isRecord(value)) {
-    return `{${Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value ?? null);
-}
-
 function safeResolve(root: string, relativePath: string): string | null {
   if (path.isAbsolute(relativePath)) return null;
   const resolved = path.resolve(root, relativePath);
   const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
   if (resolved !== root && !resolved.startsWith(rootWithSep)) return null;
+  if (existsSync(resolved)) {
+    try {
+      const realRoot = realpathSync(root);
+      const realResolved = realpathSync(resolved);
+      const realRootWithSep = realRoot.endsWith(path.sep)
+        ? realRoot
+        : `${realRoot}${path.sep}`;
+      if (
+        realResolved !== realRoot &&
+        !realResolved.startsWith(realRootWithSep)
+      ) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
   return resolved;
 }
 
@@ -399,6 +448,8 @@ function parseMetricRef(value: unknown): MetricRef | null {
     pointer,
     sha: typeof shaValue === 'string' ? shaValue : null,
     scope: value.scope,
+    role: asString(value.role) ?? asString(value.measurementRole),
+    cohort: asString(value.cohort),
   };
 }
 
@@ -446,12 +497,16 @@ function parseManifest(raw: unknown): Manifest {
         pointer: '',
         sha: null,
         scope: undefined,
+        role: null,
+        cohort: null,
       },
       candidate: candidate ?? {
         evidencePath: '',
         pointer: '',
         sha: null,
         scope: undefined,
+        role: null,
+        cohort: null,
       },
       thresholdMinReduction:
         asNumber(item.thresholdMinReduction) ?? minReduction,
@@ -503,12 +558,16 @@ function parseManifest(raw: unknown): Manifest {
         pointer: '',
         sha: null,
         scope: undefined,
+        role: null,
+        cohort: null,
       },
       candidate: candidate ?? {
         evidencePath: '',
         pointer: '',
         sha: null,
         scope: undefined,
+        role: null,
+        cohort: null,
       },
       policyKind: explicitKind ?? 'max-increase',
       policyKindInvalid,
@@ -622,6 +681,14 @@ function parseManifest(raw: unknown): Manifest {
           rationale: asString(candidateRaw.rationale),
         };
 
+  const contractVersionValue =
+    root.acceptanceContractVersion ??
+    (isRecord(root.acceptanceContract)
+      ? root.acceptanceContract.version
+      : undefined);
+  const contractVersionDeclared = contractVersionValue !== undefined;
+  const contractVersion = asString(contractVersionValue);
+
   return {
     schemaVersion,
     provenance: root.provenance ?? null,
@@ -629,6 +696,12 @@ function parseManifest(raw: unknown): Manifest {
     regressions,
     integrity,
     currentCandidate,
+    contractVersion,
+    contractVersionDeclared,
+    contractVersionRaw:
+      contractVersionDeclared && contractVersion === null
+        ? JSON.stringify(contractVersionValue ?? null)
+        : contractVersion,
   };
 }
 
@@ -745,6 +818,7 @@ function evaluateHistoricalTargets(
   let historicalFail = 0;
   for (const target of manifest.targets) {
     const reasons: string[] = [];
+    const targetIssues: EvidenceIssue[] = [];
     let integrityBlocked = false;
     const classificationInvalid = target.classification === null;
     const classification: TargetClassification =
@@ -752,7 +826,7 @@ function evaluateHistoricalTargets(
     const blocking = classification === 'REQUIRED';
     if (classificationInvalid) {
       reasons.push('classification-invalid');
-      issues.push({
+      targetIssues.push({
         kind: 'classification-invalid',
         detail: `${target.id} has ${
           target.classificationRaw === null
@@ -764,7 +838,7 @@ function evaluateHistoricalTargets(
     }
     const baseline = readMetric(
       loader,
-      issues,
+      targetIssues,
       target.baseline,
       target.id,
       'baseline',
@@ -773,7 +847,7 @@ function evaluateHistoricalTargets(
     );
     const candidate = readMetric(
       loader,
-      issues,
+      targetIssues,
       target.candidate,
       target.id,
       'candidate',
@@ -848,6 +922,9 @@ function evaluateHistoricalTargets(
           : 'FAIL';
     }
 
+    if (blocking) {
+      issues.push(...targetIssues);
+    }
     const eligible =
       verdict === 'PASS' &&
       target.comparability === 'COMPARABLE' &&
@@ -926,12 +1003,256 @@ function evaluateHistoricalTargets(
   };
 }
 
+interface CandidateBindingContext {
+  candidateSha: string | null;
+  measurementSha: string | null;
+  claimsMeasured: boolean;
+  frozenEquivalence: boolean;
+  measurementMode: 'CURRENT' | 'FROZEN_SOURCE_EQUIVALENT' | 'NONE';
+  trustedErrors: string[];
+  frozenErrors: string[];
+  requiredRegressionIds: ReadonlySet<string>;
+  integrity: EvidenceIntegrityInput | null;
+  checksumCoverage: ReadonlySet<string>;
+}
+
+interface MeasurementBindingResult {
+  ok: boolean;
+  reasons: string[];
+  contradiction: boolean;
+}
+
+function normalizeArtifactPath(relativePath: string): string {
+  return path.normalize(relativePath);
+}
+
+function collectChecksumCoverage(
+  integrity: EvidenceIntegrityInput | null,
+  root: string,
+): Set<string> {
+  const covered = new Set<string>();
+  if (integrity === null) return covered;
+  for (const artifact of integrity.artifacts) {
+    if (
+      artifact.expectedSha256 !== null &&
+      SHA64.test(artifact.expectedSha256)
+    ) {
+      covered.add(normalizeArtifactPath(artifact.path));
+    }
+  }
+  for (const manifestEntry of integrity.checksumManifests) {
+    const full = safeResolve(root, manifestEntry.path);
+    if (full === null || !existsSync(full)) continue;
+    let text: string;
+    try {
+      text = readFileSync(full, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^([0-9a-f]{64})  (.+)$/.exec(line);
+      if (!match || !SHA64.test(match[1]!)) continue;
+      const joined = manifestEntry.baseDir
+        ? path.join(manifestEntry.baseDir, match[2]!)
+        : match[2]!;
+      if (safeResolve(root, joined) !== null) {
+        covered.add(normalizeArtifactPath(joined));
+      }
+    }
+  }
+  return covered;
+}
+
+function isDocumentationOnlyPath(relativePath: string): boolean {
+  const normalized = relativePath.replace(/\\/g, '/');
+  return (
+    normalized.startsWith('docs/') ||
+    normalized.endsWith('.md') ||
+    normalized.endsWith('.mdx') ||
+    normalized.endsWith('.txt')
+  );
+}
+
+function resolveCandidateBindingContext(
+  manifest: Manifest,
+  worktreeHead: string | null,
+  options: EvaluationOptions,
+  contract: AcceptanceContract,
+): CandidateBindingContext {
+  const candidate = manifest.currentCandidate;
+  const trustedErrors: string[] = [];
+  const frozenErrors: string[] = [];
+  const candidateSha =
+    candidate?.sha !== null &&
+    candidate?.sha !== undefined &&
+    COMMIT_SHA.test(candidate.sha)
+      ? candidate.sha
+      : null;
+  const expected = options.expectedCandidateSha ?? null;
+  if (expected !== null) {
+    if (!COMMIT_SHA.test(expected)) {
+      trustedErrors.push('trusted expected candidate SHA is invalid');
+    } else {
+      if (candidateSha !== expected) {
+        trustedErrors.push(
+          'current candidate SHA differs from trusted expected candidate SHA',
+        );
+      }
+      if (worktreeHead !== expected) {
+        trustedErrors.push(
+          'manifest worktreeHead differs from trusted expected candidate SHA',
+        );
+      }
+    }
+  }
+
+  const claimsMeasured = candidate?.measured === true;
+  let measurementSha: string | null = claimsMeasured ? candidateSha : null;
+  let frozenEquivalence = false;
+  let measurementMode: CandidateBindingContext['measurementMode'] =
+    claimsMeasured ? 'CURRENT' : 'NONE';
+  if (candidate !== null) {
+    const measuredSha =
+      candidate.measuredSha !== null && COMMIT_SHA.test(candidate.measuredSha)
+        ? candidate.measuredSha
+        : null;
+    if (claimsMeasured) {
+      if (measuredSha === null) {
+        measurementSha = null;
+      } else if (measuredSha !== candidateSha) {
+        const equivalence = options.frozenSourceEquivalence ?? null;
+        const validEquivalence =
+          equivalence !== null &&
+          equivalence.measuredSha === measuredSha &&
+          equivalence.changedPaths.length > 0 &&
+          equivalence.changedPaths.every(
+            (changedPath) =>
+              typeof changedPath === 'string' &&
+              changedPath.length > 0 &&
+              isDocumentationOnlyPath(changedPath),
+          );
+        if (validEquivalence) {
+          measurementSha = measuredSha;
+          frozenEquivalence = true;
+          measurementMode = 'FROZEN_SOURCE_EQUIVALENT';
+        } else {
+          measurementSha = null;
+          measurementMode = 'NONE';
+          if (equivalence !== null) {
+            frozenErrors.push(
+              'frozen source equivalence requires matching measuredSha and non-empty documentation-only changed paths',
+            );
+          }
+        }
+      }
+    }
+  }
+  if (trustedErrors.length > 0 || frozenErrors.length > 0) {
+    measurementSha = null;
+    measurementMode = 'NONE';
+  }
+
+  return {
+    candidateSha,
+    measurementSha,
+    claimsMeasured,
+    frozenEquivalence,
+    measurementMode,
+    trustedErrors,
+    frozenErrors,
+    requiredRegressionIds: new Set(
+      contract.requiredRegressionChecks.map((check) => check.id),
+    ),
+    integrity: manifest.integrity,
+    checksumCoverage: collectChecksumCoverage(manifest.integrity, options.root),
+  };
+}
+
+function checkMeasurementBinding(
+  ref: MetricRef,
+  expectedRole: string,
+  expectedSha: string | null,
+  commitPointer: '/metadata/after/commit' | '/metadata/before/commit',
+  loader: EvidenceLoader,
+  context: CandidateBindingContext,
+): MeasurementBindingResult {
+  const reasons: string[] = [];
+  let contradiction = false;
+  if (ref.role !== expectedRole) {
+    reasons.push('measurement-role-mismatch');
+    contradiction = true;
+  }
+  if (ref.cohort === null) {
+    reasons.push('measurement-cohort-missing');
+    contradiction = true;
+  }
+  if (ref.sha === null || !COMMIT_SHA.test(ref.sha)) {
+    reasons.push('measurement-sha-missing-or-invalid');
+    contradiction = true;
+  } else if (
+    expectedRole !== 'baseline' &&
+    (expectedSha === null || ref.sha !== expectedSha)
+  ) {
+    reasons.push('current-regression-sha-mismatch');
+  }
+  if (ref.evidencePath === '') {
+    reasons.push('measurement-evidence-missing');
+    contradiction = true;
+    return { ok: false, reasons, contradiction };
+  }
+  if (!context.checksumCoverage.has(normalizeArtifactPath(ref.evidencePath))) {
+    reasons.push('measurement-evidence-checksum-uncovered');
+  }
+  const loaded = loader.readJson(ref.evidencePath);
+  if (!loaded.ok) {
+    reasons.push('measurement-evidence-unreadable');
+    contradiction = true;
+    return { ok: false, reasons, contradiction };
+  }
+  const commitValue = resolvePointer(loaded.value, commitPointer);
+  if (!commitValue.found || typeof commitValue.value !== 'string') {
+    reasons.push('authoritative-commit-metadata-missing');
+    contradiction = true;
+  } else if (ref.sha !== null && commitValue.value !== ref.sha) {
+    reasons.push('authoritative-commit-mismatch');
+    contradiction = true;
+  }
+  const cohortValue = resolvePointer(loaded.value, '/metadata/cohort');
+  if (
+    ref.cohort !== null &&
+    (!cohortValue.found ||
+      typeof cohortValue.value !== 'string' ||
+      cohortValue.value !== ref.cohort)
+  ) {
+    reasons.push('measurement-cohort-mismatch');
+    contradiction = true;
+  }
+  const binding = context.integrity
+    ? context.integrity.shaBindings.find(
+        (entry) =>
+          entry.evidencePath === ref.evidencePath &&
+          entry.pointer === commitPointer,
+      )
+    : undefined;
+  if (
+    binding === undefined ||
+    ref.sha === null ||
+    binding.expectedSha !== ref.sha
+  ) {
+    reasons.push('authoritative-sha-binding-missing');
+    contradiction = true;
+  }
+  return { ok: reasons.length === 0, reasons, contradiction };
+}
+
 function evaluateRegressions(
   manifest: Manifest,
   loader: EvidenceLoader,
   issues: EvidenceIssue[],
   requireShaBinding: boolean,
   bindings: ReadonlySet<string>,
+  contract: AcceptanceContract,
+  bindingContext: CandidateBindingContext,
 ): EvaluationResult['performanceRegression'] {
   const metrics: RegressionMetricResult[] = [];
   let pass = 0;
@@ -939,8 +1260,13 @@ function evaluateRegressions(
   let unresolved = 0;
   let investigate = 0;
   let investigateResolved = 0;
+  let mandatoryPass = 0;
+  let mandatoryFail = 0;
+  let mandatoryUnresolved = 0;
+  let mandatoryInvestigate = 0;
   for (const check of manifest.regressions) {
     const reasons: string[] = [];
+    const mandatory = bindingContext.requiredRegressionIds.has(check.id);
     const baseline = readMetric(
       loader,
       issues,
@@ -975,6 +1301,50 @@ function evaluateRegressions(
     if (check.dispositionInvalid) {
       reasons.push('disposition-invalid');
     }
+    let measurementBinding: RegressionMetricResult['measurementBinding'] =
+      'NOT_REQUIRED';
+    if (mandatory) {
+      const baselineBinding = checkMeasurementBinding(
+        check.baseline,
+        'baseline',
+        null,
+        '/metadata/before/commit',
+        loader,
+        bindingContext,
+      );
+      const candidateBinding = checkMeasurementBinding(
+        check.candidate,
+        'current-candidate',
+        bindingContext.measurementSha,
+        '/metadata/after/commit',
+        loader,
+        bindingContext,
+      );
+      const bindingReasons = [
+        ...baselineBinding.reasons,
+        ...candidateBinding.reasons,
+      ];
+      if (
+        check.baseline.cohort !== null &&
+        check.candidate.cohort !== null &&
+        check.baseline.cohort !== check.candidate.cohort
+      ) {
+        bindingReasons.push('measurement-cohort-mismatch');
+      }
+      if (bindingReasons.length > 0) {
+        reasons.push(...new Set(bindingReasons));
+        measurementBinding = 'UNBOUND';
+        if (bindingContext.claimsMeasured) {
+          issues.push({
+            kind: 'candidate-evidence-binding',
+            path: check.candidate.evidencePath,
+            detail: `${check.id}: ${[...new Set(bindingReasons)].join(', ')}`,
+          });
+        }
+      } else {
+        measurementBinding = 'BOUND';
+      }
+    }
     const inputsUsable =
       baseline.value !== null &&
       candidate.value !== null &&
@@ -982,7 +1352,8 @@ function evaluateRegressions(
       scopeCandidate.ok &&
       baseline.reasons.length === 0 &&
       candidate.reasons.length === 0 &&
-      !check.policyKindInvalid;
+      !check.policyKindInvalid &&
+      (!mandatory || measurementBinding === 'BOUND');
     let delta: number | null = null;
     let deltaPct: number | null = null;
     if (baseline.value !== null && candidate.value !== null) {
@@ -1001,6 +1372,14 @@ function evaluateRegressions(
             : 'policy-source-missing',
         );
         verdict = 'UNRESOLVED';
+      } else if (check.policyKind === 'authorization-get') {
+        if (candValue <= baseValue) {
+          verdict = 'PASS';
+        } else {
+          verdict = 'FAIL';
+          if (baseValue === 0) reasons.push('authorization-get-zero-increase');
+          else reasons.push('authorization-get-increase');
+        }
       } else if (baseValue === 0) {
         if (candValue === 0) {
           reasons.push('baseline-zero-unchanged');
@@ -1009,8 +1388,6 @@ function evaluateRegressions(
           reasons.push('baseline-zero-positive-candidate');
           verdict = 'UNRESOLVED';
         }
-      } else if (check.policyKind === 'authorization-get') {
-        verdict = candValue <= baseValue ? 'PASS' : 'FAIL';
       } else if (check.policyKind === 'sql-calls') {
         if (
           check.policyInvestigateMaxIncreasePct === null ||
@@ -1060,6 +1437,12 @@ function evaluateRegressions(
     else if (effectiveVerdict === 'FAIL') fail += 1;
     else if (effectiveVerdict === 'INVESTIGATE') investigate += 1;
     else unresolved += 1;
+    if (mandatory) {
+      if (effectiveVerdict === 'PASS') mandatoryPass += 1;
+      else if (effectiveVerdict === 'FAIL') mandatoryFail += 1;
+      else if (effectiveVerdict === 'INVESTIGATE') mandatoryInvestigate += 1;
+      else mandatoryUnresolved += 1;
+    }
     metrics.push({
       id: check.id,
       label: check.label,
@@ -1079,15 +1462,19 @@ function evaluateRegressions(
       effectiveVerdict,
       investigateBlocking,
       verdict,
+      mandatory,
+      measurementBinding,
       reasons,
     });
   }
+  const mandatoryTotal =
+    mandatoryPass + mandatoryFail + mandatoryUnresolved + mandatoryInvestigate;
   const status: Verdict =
-    fail > 0
+    mandatoryFail > 0
       ? 'FAIL'
-      : unresolved > 0 || metrics.length === 0
+      : mandatoryUnresolved > 0 || mandatoryTotal === 0
         ? 'UNRESOLVED'
-        : investigate > 0
+        : mandatoryInvestigate > 0
           ? 'INVESTIGATE'
           : 'PASS';
   return {
@@ -1099,6 +1486,11 @@ function evaluateRegressions(
       unresolved,
       investigate,
       investigateResolved,
+      mandatoryTotal,
+      mandatoryPass,
+      mandatoryFail,
+      mandatoryUnresolved,
+      mandatoryInvestigate,
     },
     metrics,
   };
@@ -1409,12 +1801,19 @@ function evaluateIntegrity(
 function evaluateCurrentCandidate(
   candidate: CurrentCandidateInput | null,
   worktreeHead: string | null,
+  contract: AcceptanceContract,
+  contractStatus: Verdict,
+  evidenceIntegrityStatus: Verdict,
+  performanceRegression: EvaluationResult['performanceRegression'],
+  bindingContext: CandidateBindingContext,
 ): EvaluationResult['currentCandidateApplicability'] {
   if (candidate === null) {
     return {
       status: 'REVALIDATION_REQUIRED',
       sha: null,
       measuredSha: null,
+      measurementSha: null,
+      measurementMode: 'NONE',
       comparability: null,
       rationale: null,
       reasons: ['currentCandidate block missing'],
@@ -1429,6 +1828,7 @@ function evaluateCurrentCandidate(
   } else if (candidate.sha !== null && candidate.sha !== worktreeHead) {
     reasons.push('current candidate SHA differs from manifest worktreeHead');
   }
+  reasons.push(...bindingContext.trustedErrors, ...bindingContext.frozenErrors);
   if (!candidate.measured) {
     reasons.push('current candidate has not been measured');
   }
@@ -1439,7 +1839,8 @@ function evaluateCurrentCandidate(
     reasons.push('measured candidate SHA missing or invalid');
   } else if (
     candidate.sha !== null &&
-    candidate.measuredSha !== candidate.sha
+    candidate.measuredSha !== candidate.sha &&
+    !bindingContext.frozenEquivalence
   ) {
     reasons.push('measured SHA differs from current candidate SHA');
   }
@@ -1448,11 +1849,36 @@ function evaluateCurrentCandidate(
       `measurement comparability is ${candidate.comparability ?? 'missing'}`,
     );
   }
+  if (contractStatus !== 'PASS') {
+    reasons.push('acceptance contract validation failed');
+  }
+  if (evidenceIntegrityStatus !== 'PASS') {
+    reasons.push(`evidence integrity is ${evidenceIntegrityStatus}`);
+  }
+  const unboundRequired = contract.requiredRegressionChecks
+    .filter((requirement) => {
+      const metric = performanceRegression.metrics.find(
+        (entry) => entry.id === requirement.id,
+      );
+      return (
+        metric === undefined ||
+        !metric.mandatory ||
+        metric.measurementBinding !== 'BOUND'
+      );
+    })
+    .map((requirement) => requirement.id);
+  if (unboundRequired.length > 0) {
+    reasons.push(
+      `required current measurement evidence not bound to candidate SHA (${unboundRequired.length}): ${unboundRequired.join(', ')}`,
+    );
+  }
   if (reasons.length === 0) {
     return {
       status: 'APPLICABLE',
       sha: candidate.sha,
       measuredSha: candidate.measuredSha,
+      measurementSha: bindingContext.measurementSha,
+      measurementMode: bindingContext.measurementMode,
       comparability: candidate.comparability,
       rationale: candidate.rationale,
       reasons: [],
@@ -1462,6 +1888,8 @@ function evaluateCurrentCandidate(
     status: 'REVALIDATION_REQUIRED',
     sha: candidate.sha,
     measuredSha: candidate.measuredSha,
+    measurementSha: bindingContext.measurementSha,
+    measurementMode: bindingContext.measurementMode,
     comparability: candidate.comparability,
     rationale: candidate.rationale,
     reasons,
@@ -1470,14 +1898,67 @@ function evaluateCurrentCandidate(
 
 export function evaluateManifest(
   rawManifest: unknown,
-  options: { root: string; inputPath?: string | null } = {
-    root: process.cwd(),
-  },
+  options: EvaluationOptions = { root: process.cwd() },
 ): EvaluationResult {
   const root = path.resolve(options.root);
+  const resolvedOptions: EvaluationOptions = { ...options, root };
   const manifest = parseManifest(rawManifest);
+  const contract = options.acceptanceContract ?? FH061_ACCEPTANCE_CONTRACT;
   const loader = new EvidenceLoader(root);
   const issues: EvidenceIssue[] = [];
+  const contractValidation: ContractValidationIssue[] =
+    validateAcceptanceContract(
+      {
+        contractVersion: manifest.contractVersion,
+        contractVersionDeclared: manifest.contractVersionDeclared,
+        targets: manifest.targets.map((target) => ({
+          id: target.id,
+          classification: target.classification,
+          scope: target.scope,
+          thresholdMinReduction: target.thresholdMinReduction,
+        })),
+        regressions: manifest.regressions.map((regression) => ({
+          id: regression.id,
+          scope: regression.scope,
+          policyKind: regression.policyKind,
+          policyMaxIncreasePct: regression.policyMaxIncreasePct,
+          policyInvestigateMaxIncreasePct:
+            regression.policyInvestigateMaxIncreasePct,
+          policyOnExceed: regression.policyOnExceed,
+          policySource: regression.policySource,
+        })),
+      },
+      contract,
+    );
+  const contractIssues: EvidenceIssue[] = contractValidation.map((issue) => ({
+    kind: issue.kind,
+    detail: issue.detail,
+  }));
+  issues.push(...contractIssues);
+  const provenanceRecord = isRecord(manifest.provenance)
+    ? manifest.provenance
+    : null;
+  const worktreeHead = provenanceRecord
+    ? asString(provenanceRecord.worktreeHead)
+    : null;
+  const bindingContext = resolveCandidateBindingContext(
+    manifest,
+    worktreeHead,
+    resolvedOptions,
+    contract,
+  );
+  if (bindingContext.trustedErrors.length > 0) {
+    issues.push({
+      kind: 'candidate-binding-trusted-mismatch',
+      detail: bindingContext.trustedErrors.join('; '),
+    });
+  }
+  if (bindingContext.frozenErrors.length > 0) {
+    issues.push({
+      kind: 'frozen-source-equivalence-invalid',
+      detail: bindingContext.frozenErrors.join('; '),
+    });
+  }
   const requireShaBinding = manifest.integrity
     ? manifest.integrity.required
     : false;
@@ -1501,9 +1982,12 @@ export function evaluateManifest(
     issues,
     requireShaBinding,
     bindings,
+    contract,
+    bindingContext,
   );
   const regressionIntegrityIssues = issues.splice(0, issues.length);
   const combinedIssues = [
+    ...contractIssues,
     ...historicalIntegrityIssues,
     ...regressionIntegrityIssues,
   ];
@@ -1513,26 +1997,29 @@ export function evaluateManifest(
     root,
     combinedIssues,
   );
-  const provenanceRecord = isRecord(manifest.provenance)
-    ? manifest.provenance
-    : null;
-  const worktreeHead = provenanceRecord
-    ? asString(provenanceRecord.worktreeHead)
-    : null;
+  const contractStatus: Verdict =
+    contractValidation.length === 0 ? 'PASS' : 'FAIL';
   const currentCandidateApplicability = evaluateCurrentCandidate(
     manifest.currentCandidate,
     worktreeHead,
+    contract,
+    contractStatus,
+    evidenceIntegrity.status,
+    performanceRegression,
+    bindingContext,
   );
 
   const mandatoryCheckCount =
     historicalOptimization.counts.requiredTotal +
-    performanceRegression.counts.total;
+    performanceRegression.counts.mandatoryTotal;
   const hasFail =
     historicalOptimization.status === 'FAIL' ||
     performanceRegression.status === 'FAIL' ||
-    evidenceIntegrity.status === 'FAIL';
+    evidenceIntegrity.status === 'FAIL' ||
+    contractStatus === 'FAIL';
   const allPass =
     mandatoryCheckCount > 0 &&
+    contractStatus === 'PASS' &&
     historicalOptimization.status === 'PASS' &&
     performanceRegression.status === 'PASS' &&
     evidenceIntegrity.status === 'PASS' &&
@@ -1553,7 +2040,7 @@ export function evaluateManifest(
   }
   return {
     schemaVersion: 2,
-    evaluator: { name: 'caching-closure-semantic-gate', version: '1.1.0' },
+    evaluator: { name: 'caching-closure-semantic-gate', version: '1.2.0' },
     input: {
       path: inputPath,
       sha256: inputSha,
@@ -1562,6 +2049,11 @@ export function evaluateManifest(
     },
     historicalOptimization,
     performanceRegression,
+    acceptanceContract: {
+      version: contract.version,
+      status: contractStatus,
+      issues: contractIssues,
+    },
     evidenceIntegrity: {
       status: evidenceIntegrity.status,
       checks: evidenceIntegrity.checks,
@@ -1591,7 +2083,7 @@ export function formatHuman(result: EvaluationResult): string {
     );
   }
   lines.push(
-    `performanceRegression: ${result.performanceRegression.status} (pass=${result.performanceRegression.counts.pass}, fail=${result.performanceRegression.counts.fail}, unresolved=${result.performanceRegression.counts.unresolved}, investigate=${result.performanceRegression.counts.investigate}, investigateResolved=${result.performanceRegression.counts.investigateResolved})`,
+    `performanceRegression: ${result.performanceRegression.status} (pass=${result.performanceRegression.counts.pass}, fail=${result.performanceRegression.counts.fail}, unresolved=${result.performanceRegression.counts.unresolved}, investigate=${result.performanceRegression.counts.investigate}, investigateResolved=${result.performanceRegression.counts.investigateResolved}, mandatory=${result.performanceRegression.counts.mandatoryTotal}, mandatoryPass=${result.performanceRegression.counts.mandatoryPass}, mandatoryFail=${result.performanceRegression.counts.mandatoryFail}, mandatoryUnresolved=${result.performanceRegression.counts.mandatoryUnresolved}, mandatoryInvestigate=${result.performanceRegression.counts.mandatoryInvestigate})`,
   );
   for (const metric of result.performanceRegression.metrics) {
     lines.push(
@@ -1607,7 +2099,13 @@ export function formatHuman(result: EvaluationResult): string {
     );
   }
   lines.push(
-    `currentCandidateApplicability: ${result.currentCandidateApplicability.status}${result.currentCandidateApplicability.reasons.length > 0 ? ` (${result.currentCandidateApplicability.reasons.join('; ')})` : ''}`,
+    `acceptanceContract: ${result.acceptanceContract.status} (${result.acceptanceContract.version}, issues=${result.acceptanceContract.issues.length})`,
+  );
+  for (const issue of result.acceptanceContract.issues) {
+    lines.push(`! ${issue.kind}: ${issue.detail}`);
+  }
+  lines.push(
+    `currentCandidateApplicability: ${result.currentCandidateApplicability.status} (mode=${result.currentCandidateApplicability.measurementMode}, measurementSha=${result.currentCandidateApplicability.measurementSha ?? 'n/a'})${result.currentCandidateApplicability.reasons.length > 0 ? ` (${result.currentCandidateApplicability.reasons.join('; ')})` : ''}`,
   );
   return lines.join('\n');
 }
@@ -1617,12 +2115,16 @@ function parseArgs(argv: string[]): {
   input: string;
   jsonOut: string | null;
   jsonOnly: boolean;
+  expectedCandidateSha: string | null;
+  frozenEquivalencePath: string | null;
 } {
   let root = process.cwd();
   let input =
     'docs/chore/caching-refinement/final-housekeeping/benchmark-inputs.json';
   let jsonOut: string | null = null;
   let jsonOnly = false;
+  let expectedCandidateSha: string | null = null;
+  let frozenEquivalencePath: string | null = null;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
     if (arg === '--root') {
@@ -1633,14 +2135,35 @@ function parseArgs(argv: string[]): {
       jsonOut = argv[++index] ?? null;
     } else if (arg === '--json') {
       jsonOnly = true;
+    } else if (arg === '--expected-candidate') {
+      expectedCandidateSha = argv[++index] ?? null;
+      if (expectedCandidateSha === null) {
+        console.error('semantic-gate: --expected-candidate requires a SHA');
+        process.exit(2);
+      }
+    } else if (arg === '--frozen-equivalence') {
+      frozenEquivalencePath = argv[++index] ?? null;
+      if (frozenEquivalencePath === null) {
+        console.error(
+          'semantic-gate: --frozen-equivalence requires a JSON file',
+        );
+        process.exit(2);
+      }
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: bun scripts/benchmark/caching-closure/evaluate.ts --input <manifest.json> [--json-out <result.json>] [--json] [--root <dir>]',
+        'Usage: bun scripts/benchmark/caching-closure/evaluate.ts --input <manifest.json> [--json-out <result.json>] [--json] [--root <dir>] [--expected-candidate <sha>] [--frozen-equivalence <trusted-equivalence.json>]',
       );
       process.exit(0);
     }
   }
-  return { root, input, jsonOut, jsonOnly };
+  return {
+    root,
+    input,
+    jsonOut,
+    jsonOnly,
+    expectedCandidateSha,
+    frozenEquivalencePath,
+  };
 }
 
 async function main(): Promise<number> {
@@ -1660,7 +2183,45 @@ async function main(): Promise<number> {
     );
     return 2;
   }
-  const result = evaluateManifest(raw, { root, inputPath: args.input });
+  let frozenSourceEquivalence: FrozenSourceEquivalence | null = null;
+  if (args.frozenEquivalencePath !== null) {
+    const equivalenceFull = safeResolve(root, args.frozenEquivalencePath);
+    if (equivalenceFull === null || !existsSync(equivalenceFull)) {
+      console.error(
+        `semantic-gate: frozen equivalence file missing: ${args.frozenEquivalencePath}`,
+      );
+      return 2;
+    }
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(equivalenceFull, 'utf8'));
+      if (
+        !isRecord(parsed) ||
+        asString(parsed.measuredSha) === null ||
+        !Array.isArray(parsed.changedPaths) ||
+        !parsed.changedPaths.every((entry) => typeof entry === 'string')
+      ) {
+        console.error(
+          'semantic-gate: frozen equivalence requires measuredSha string and changedPaths string array',
+        );
+        return 2;
+      }
+      frozenSourceEquivalence = {
+        measuredSha: parsed.measuredSha as string,
+        changedPaths: parsed.changedPaths as string[],
+      };
+    } catch (error) {
+      console.error(
+        `semantic-gate: malformed frozen equivalence: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 2;
+    }
+  }
+  const result = evaluateManifest(raw, {
+    root,
+    inputPath: args.input,
+    expectedCandidateSha: args.expectedCandidateSha,
+    frozenSourceEquivalence,
+  });
   if (args.jsonOut !== null) {
     const outputFull = safeResolve(root, args.jsonOut);
     if (outputFull === null) {
