@@ -536,7 +536,13 @@ export async function recomputeStatisticsForSession(
   const upsert = (
     grain: string,
     stats: ComputedGrainStats,
-    columns: 'student_id' | 'student_unit' | 'student_activity' | 'unit' | 'scenario' | 'activity',
+    columns:
+      | 'student_id'
+      | 'student_unit'
+      | 'student_activity'
+      | 'unit'
+      | 'scenario'
+      | 'activity',
     keyValues: ReturnType<typeof sql>,
     conflictColumns: string,
   ) => sql`

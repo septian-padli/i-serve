@@ -69,3 +69,14 @@ Use Proposed → Active → Ready for review → Accepted, Needs correction, Def
 | Implementation | `useDataTableUrlState` pending/latest tracker + pure helpers + 12 tests (cherry-pickable commit); `scripts/test-env/lifecycle.ts`/`run-record.ts` orphan run-record fail-closed refusal + tests; fixture cookie-prefix helper test; R08.0 design/plan + complete classification CSV; no schema/API/dependency/CI/development Compose change; no scheduler source added |
 | Known issue | Hook timer integration covered by pure-state tests plus E2E, not a React DOM harness; fixture auth inherits ambient SMTP parity and unverified Student repair remains static/source-reviewed; orphan benign setup records intentionally block lifecycle until verified recovery/explicit clear; R08.1/parallel E2E/t3/warm/full-suite not run |
 | Next action | Owner + external review of combined R07.3.1/R08.0 reports/ZIP; resolve R08.0 open decisions O1/O2/O4–O12 (`PENDING`) before any R08.1 implementation; keep R07.3B deferred and existing commands unchanged |
+
+## R08.1–R09 update (2026-12-22, Asia/Jakarta)
+| Field | Value |
+| --- | --- |
+| Last update | 2026-12-22, Asia/Jakarta (R08.1–R09 closure) |
+| Starting / code candidate | baseline `8fc98d5b505b0bead0558340b4c5590db6499761d8da88e5c235edcd78afa20c`; source/test candidate `c7f2a08918987b867441cf338a09405bd94aa802977f7200eed2617d371dc371`; final docs commit listed in the ZIP manifest |
+| Current stage | **R08.1–R08.3 READY FOR REVIEW**; **R09 COMPLETE for local agent verification**; owner acceptance pending; no push/deploy/PR |
+| Last evidence | `runs/R09/report.md`, `gates.csv`, `benchmarks.csv`; final build `dbe048012829` / `5xHuxu30eTHeeDZj4uUqq`; fast 1,322/0, unit 2,132/0/4 skip, integration 57/0/2 skip on t1+t2, E2E 146/0 cross-browser, scheduler 63/0, packaging/Garage 19/0, storage smoke t1+t2, evidence baseline 2,067/0 to candidate 2,132/0 with 0 new failures, t1/t2 ready PostgreSQL + Garage lazy + no leases |
+| Implementation | `bun run test:auto` + adaptive admission + opt-in `--auto-start`; default 2 workers/10 weight, hard 24/24 ceilings, explicit cap up to 4 on healthy host, pressure fail-closed to 1; E2E serialized; Activity replay-limit fix `2daeced`; E2E alignment `45e014be`; async transition sync `c7f2a089`; agent docs in AGENTS.md/TEST_STRATEGY.md |
+| Known issue | R08.3 benchmarks sampled on build key `811c46735a42` before later non-scheduler product/format changes; parallel E2E remains deferred with evidence; direct legacy commands remain unmanaged; owner acceptance not claimed |
+| Next action | Owner/external review of R08–R09 ZIP; keep serialized E2E unless new isolation evidence; use `ISE_TEST_ENV=t1|t2 bun run test:auto -- <paths>` for managed runs and leave slots ready/unleased |

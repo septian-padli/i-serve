@@ -1113,9 +1113,7 @@ export async function authorizeReferenceAudioPlayback(
       });
       let accessUrl = result.url;
       if (
-        accessUrl.includes(
-          `/api/v1/assets/${txOutcome.assetId}/mock-content`,
-        )
+        accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)
       ) {
         const parsed = new URL(accessUrl);
         const expiresMs = result.expiresAt.getTime();

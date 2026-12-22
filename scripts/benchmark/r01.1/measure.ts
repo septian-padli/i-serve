@@ -532,7 +532,12 @@ class Recorder {
         const url = new URL(record.url);
         const categoryCounts: Record<string, number> = {};
         let identifierCount = 0;
-        for (const name of ['unitSlugs', 'scenarioRefs', 'bannerIds', 'resultSlugs']) {
+        for (const name of [
+          'unitSlugs',
+          'scenarioRefs',
+          'bannerIds',
+          'resultSlugs',
+        ]) {
           const raw = url.searchParams.get(name);
           const count = raw ? raw.split(',').filter(Boolean).length : 0;
           if (count > 0) categoryCounts[name] = count;
@@ -2631,21 +2636,43 @@ const accessBatchSummary = {
   snapshot: label,
   generatedAt: new Date().toISOString(),
   totalAccessGets: accessBatchObservations.length,
-  failedAccessGets: accessBatchObservations.filter((row) => row.failed || row.error).length,
+  failedAccessGets: accessBatchObservations.filter(
+    (row) => row.failed || row.error,
+  ).length,
   byBatchSize: Object.fromEntries(
-    [...new Set(accessBatchObservations.map((row) => String(row.identifierCount)))]
+    [
+      ...new Set(
+        accessBatchObservations.map((row) => String(row.identifierCount)),
+      ),
+    ]
       .sort((a, b) => Number(a) - Number(b))
       .map((size) => [
         size,
-        accessBatchObservations.filter((row) => String(row.identifierCount) === size).length,
+        accessBatchObservations.filter(
+          (row) => String(row.identifierCount) === size,
+        ).length,
       ]),
   ),
   byCategoryCombination: Object.fromEntries(
-    [...new Set(accessBatchObservations.map((row) => Object.keys(row.categoryCounts as Record<string, number>).sort().join('+') || 'empty'))]
+    [
+      ...new Set(
+        accessBatchObservations.map(
+          (row) =>
+            Object.keys(row.categoryCounts as Record<string, number>)
+              .sort()
+              .join('+') || 'empty',
+        ),
+      ),
+    ]
       .sort()
       .map((combo) => [
         combo,
-        accessBatchObservations.filter((row) => (Object.keys(row.categoryCounts as Record<string, number>).sort().join('+') || 'empty') === combo).length,
+        accessBatchObservations.filter(
+          (row) =>
+            (Object.keys(row.categoryCounts as Record<string, number>)
+              .sort()
+              .join('+') || 'empty') === combo,
+        ).length,
       ]),
   ),
   maxEncodedQueryLength: accessBatchObservations.reduce(
@@ -2654,7 +2681,10 @@ const accessBatchSummary = {
   ),
   rows: accessBatchObservations,
 };
-writeJson(path.join(outDir, `access-batching-${suffix}.json`), accessBatchSummary);
+writeJson(
+  path.join(outDir, `access-batching-${suffix}.json`),
+  accessBatchSummary,
+);
 writeJson(path.join(outDir, `measurement-run-${suffix}.json`), {
   snapshot: label,
   commit: label === 'before' ? R011_REF_BEFORE : R011_REF_AFTER,

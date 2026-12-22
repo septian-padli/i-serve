@@ -207,7 +207,11 @@ export function ResultDetailView({
               m03Client.getSessionStatus(sessionSlug, { signal }),
             onTerminal: () => {
               if (cancelled) return;
-              notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
+              notifyStudentSessionMutation(
+                queryClient,
+                profile.slug,
+                sessionSlug,
+              );
               void m03Client
                 .getResult(sessionSlug)
                 .then((updated) => {

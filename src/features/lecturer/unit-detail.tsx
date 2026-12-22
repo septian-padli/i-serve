@@ -134,9 +134,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     baselineSnapshot.length > 0 &&
     formSnapshot !== baselineSnapshot;
   const { pendingHref, setPendingHref, confirmLeave } =
-    useUnsavedNavigationGuard(hasUnsavedChanges, (href) =>
-      router.push(href),
-    );
+    useUnsavedNavigationGuard(hasUnsavedChanges, (href) => router.push(href));
 
   const syncFormFromUnit = React.useCallback((u: UnitManagement) => {
     const active = u.draft?.content ?? u.published?.content;
@@ -146,13 +144,15 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     setSummary(active.summary ?? '');
     setObjectives([...active.objectives]);
     setMaterial(nextMaterial);
-    setBaselineSnapshot(JSON.stringify({
-      title: active.title,
-      summary: active.summary ?? '',
-      objectives: [...active.objectives],
-      material: nextMaterial,
-      newObjective: '',
-    }));
+    setBaselineSnapshot(
+      JSON.stringify({
+        title: active.title,
+        summary: active.summary ?? '',
+        objectives: [...active.objectives],
+        material: nextMaterial,
+        newObjective: '',
+      }),
+    );
   }, []);
 
   const fetchUnitBundle = React.useCallback(async () => {

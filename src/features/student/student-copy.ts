@@ -1184,8 +1184,7 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         evaluatingTitle: 'Evaluating assessment',
         evaluatingDetail: 'Your pronunciation results are being finalized.',
         resultTitle: 'Results ready',
-        resultDetail:
-          'Open Learning History to review your detailed feedback.',
+        resultDetail: 'Open Learning History to review your detailed feedback.',
       },
       completedAllBody:
         'All items have been resolved and saved. Your assessment will appear once scoring is complete.',

@@ -595,10 +595,7 @@ async function findReusableApprovedAudioAsset(
         activityConfigurationVersions.configurationId,
       ),
     )
-    .innerJoin(
-      scenarios,
-      eq(scenarios.id, activityConfigurations.scenarioId),
-    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
     .where(and(eq(scenarios.unitId, unit.id), reusableConditions))
     .limit(1);
   if (questionCandidate) {
@@ -630,10 +627,7 @@ async function findReusableApprovedAudioAsset(
         activityConfigurationVersions.configurationId,
       ),
     )
-    .innerJoin(
-      scenarios,
-      eq(scenarios.id, activityConfigurations.scenarioId),
-    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
     .where(and(eq(scenarios.unitId, unit.id), reusableConditions))
     .limit(1);
   if (!vocabCandidate) return null;

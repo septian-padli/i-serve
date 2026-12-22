@@ -264,56 +264,58 @@ export function ScenarioDetail({
     },
     [scenarioSlug, unitSlug],
   );
-  const applyTabData = React.useCallback(
-    (data: TabData) => {
-      setConfigsByType((prev) => ({
-        ...prev,
-        [data.activityType]: data.entry,
-      }));
-      if (data.nextQuestions !== undefined) {
-        setQuestions(data.nextQuestions);
-      }
-      if (data.nextVocab !== undefined) {
-        setVocabReferences(data.nextVocab);
-      }
-    },
-    [],
-  );
-
-  const syncForm = React.useCallback((sc: ScenarioManagement) => {
-    const active = sc.draft?.content ?? sc.published?.content;
-    if (!active) return;
-    const nextBrief =
-      active.context.publicContext.brief ??
-      active.context.publicContext.setting ??
-      '';
-    const nextMaterials =
-      (active.materials as RichTextDocument | null) ??
-      createEmptyMaterialDocument();
-    setTitle(active.title);
-    setSummary(active.summary ?? '');
-    setBaseContext(active.context);
-    setBriefContext(nextBrief);
-    setObjectives([...active.objectives]);
-    setMaterials(nextMaterials);
-    setBaselineSnapshot(JSON.stringify({
-      title: active.title,
-      summary: active.summary ?? '',
-      briefContext: nextBrief,
-      baseContext: active.context,
-      objectives: [...active.objectives],
-      newObjective: '',
-      materials: nextMaterials,
+  const applyTabData = React.useCallback((data: TabData) => {
+    setConfigsByType((prev) => ({
+      ...prev,
+      [data.activityType]: data.entry,
     }));
-  }, [
-    setBaseContext,
-    setBaselineSnapshot,
-    setBriefContext,
-    setMaterials,
-    setObjectives,
-    setSummary,
-    setTitle,
-  ]);
+    if (data.nextQuestions !== undefined) {
+      setQuestions(data.nextQuestions);
+    }
+    if (data.nextVocab !== undefined) {
+      setVocabReferences(data.nextVocab);
+    }
+  }, []);
+
+  const syncForm = React.useCallback(
+    (sc: ScenarioManagement) => {
+      const active = sc.draft?.content ?? sc.published?.content;
+      if (!active) return;
+      const nextBrief =
+        active.context.publicContext.brief ??
+        active.context.publicContext.setting ??
+        '';
+      const nextMaterials =
+        (active.materials as RichTextDocument | null) ??
+        createEmptyMaterialDocument();
+      setTitle(active.title);
+      setSummary(active.summary ?? '');
+      setBaseContext(active.context);
+      setBriefContext(nextBrief);
+      setObjectives([...active.objectives]);
+      setMaterials(nextMaterials);
+      setBaselineSnapshot(
+        JSON.stringify({
+          title: active.title,
+          summary: active.summary ?? '',
+          briefContext: nextBrief,
+          baseContext: active.context,
+          objectives: [...active.objectives],
+          newObjective: '',
+          materials: nextMaterials,
+        }),
+      );
+    },
+    [
+      setBaseContext,
+      setBaselineSnapshot,
+      setBriefContext,
+      setMaterials,
+      setObjectives,
+      setSummary,
+      setTitle,
+    ],
+  );
 
   const fetchScenarioBundle = React.useCallback(
     async (tab: string) => {
@@ -763,10 +765,10 @@ export function ScenarioDetail({
             <Button
               type="button"
               variant="outline"
-            onClick={() => {
-              setTabError(null);
-              setTabReloadKey((key) => key + 1);
-            }}
+              onClick={() => {
+                setTabError(null);
+                setTabReloadKey((key) => key + 1);
+              }}
             >
               {locale === 'id' ? 'Coba lagi' : 'Retry'}
             </Button>

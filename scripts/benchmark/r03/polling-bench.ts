@@ -17,9 +17,7 @@ const CYCLES = 20;
 const POLL_MS = 25;
 const POST_TERMINAL_WAIT_MS = POLL_MS * 3;
 
-function status(
-  overrides: Partial<SessionStatus> = {},
-): SessionStatus {
+function status(overrides: Partial<SessionStatus> = {}): SessionStatus {
   return {
     sessionSlug: 'session-bench',
     activityType: 'conversation',
@@ -268,4 +266,10 @@ const summarize = {
   },
 };
 
-console.log(JSON.stringify({ generatedAt: new Date().toISOString(), ...summarize }, null, 2));
+console.log(
+  JSON.stringify(
+    { generatedAt: new Date().toISOString(), ...summarize },
+    null,
+    2,
+  ),
+);

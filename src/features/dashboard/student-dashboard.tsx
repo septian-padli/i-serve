@@ -540,7 +540,9 @@ function SessionCompositionSummary({
 
   const breakdownSum = pending + withheld + failed;
   const canSplitBreakdown =
-    total > 0 && scored + withoutScore === total && breakdownSum <= withoutScore;
+    total > 0 &&
+    scored + withoutScore === total &&
+    breakdownSum <= withoutScore;
   const otherWithoutScore = canSplitBreakdown
     ? Math.max(0, withoutScore - breakdownSum)
     : 0;
@@ -752,10 +754,7 @@ function RecentAttemptRow({
           <Icon className="size-4" />
         </span>
         {!isLast ? (
-          <span
-            aria-hidden="true"
-            className="mt-2 w-px flex-1 bg-border/70"
-          />
+          <span aria-hidden="true" className="mt-2 w-px flex-1 bg-border/70" />
         ) : null}
       </div>
 
@@ -858,8 +857,7 @@ export function StudentDashboard({
     () => new Set(availableRoutes),
     [availableRoutes],
   );
-  const profileSlug =
-    profile && 'slug' in profile ? profile.slug : undefined;
+  const profileSlug = profile && 'slug' in profile ? profile.slug : undefined;
   const liveDashboard = useAuthorizedQuery<StudentDashboardData>({
     profileSlug: profileSlug ?? 'anonymous',
     role: 'student',

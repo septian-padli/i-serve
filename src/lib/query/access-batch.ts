@@ -773,6 +773,14 @@ export class AccessBatchCoordinator {
         }
       }
       if (needed.size === 0) continue;
+      // An actively-tearing-down batch can retain aborted chunks while its
+      // last transport settles. A fresh subscriber must open a new batch
+      // instead of inheriting that aborted chunk's AbortError.
+      if (
+        [...needed].some((index) => batch.chunks[index].state === 'aborted')
+      ) {
+        continue;
+      }
       subscriber.pendingKey = null;
       subscriber.batch = batch;
       subscriber.neededChunks = needed;

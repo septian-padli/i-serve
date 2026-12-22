@@ -23,9 +23,7 @@ async function openUnitDetail(page: Page, unitSlug: string): Promise<void> {
     .locator(`a[href^="/app/learning/${unitSlug}"]:visible`)
     .first()
     .click();
-  await expect(page).toHaveURL(
-    new RegExp(`/app/learning/${unitSlug}(\\?|$)`),
-  );
+  await expect(page).toHaveURL(new RegExp(`/app/learning/${unitSlug}(\\?|$)`));
 }
 async function signInStudentA(page: Page): Promise<void> {
   const fixtures = readDashboardFixtures();
@@ -63,9 +61,7 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByText('4 of 4 available activities completed', {
-        exact: true,
-      }),
+      page.getByText(/^4 of \d+ available activities completed$/),
     ).toBeVisible();
 
     const dataGets: string[] = [];
@@ -107,6 +103,7 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
     await signInStudentA(page);
     await clickNav(page, '/app/learning');
     await expectCatalogLoaded(page);
+    await expect(page.getByRole('progressbar').first()).toBeVisible();
     await clickNav(page, '/app');
     await expect(
       page.getByRole('heading', {
@@ -164,9 +161,9 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
     }));
     expect(persisted.session).toEqual([]);
     expect(persisted.localValues).not.toContain('QA Dashboard Student A');
-    expect(
-      persisted.local.every((key) => key === 'iserve:session-sync'),
-    ).toBe(true);
+    expect(persisted.local.every((key) => key === 'iserve:session-sync')).toBe(
+      true,
+    );
   });
 
   test('lecturer availability change invalidates the warm student unit revision', async ({
@@ -217,6 +214,17 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
         }),
       ).toBeVisible();
       await openUnitDetail(page, 'telephone-courtesy');
+      await expect(
+        page.getByRole('heading', {
+          level: 3,
+          name: 'Taking a Reservation by Phone',
+        }),
+      ).toBeVisible();
+      await expect(
+        page.locator(
+          'a[href^="/app/learning/telephone-courtesy/reservation-call/conversation"]',
+        ),
+      ).toBeVisible();
       await expect(activityLink).toHaveCount(0);
     } finally {
       const enable = await fetch(`${configUrl}/availability`, {

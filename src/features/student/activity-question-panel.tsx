@@ -98,7 +98,9 @@ export function ActivityQuestionPanel({
   const canEditAnswer = !accepted || allowResubmit;
   const controlsBusy = isBusy || isStartingRecording;
 
-  const replayReached = replayLimit !== null && slot.playedCount >= replayLimit;
+  const allowedPlays = replayLimit !== null ? replayLimit + 1 : null;
+  const replayReached =
+    allowedPlays !== null && slot.playedCount >= allowedPlays;
   const playbackIdentity = `${slot.position}:${slot.playedCount}:${audioGrantKey ?? ''}:${audioUrl ?? ''}`;
   const [endedPlaybackIdentity, setEndedPlaybackIdentity] = React.useState<
     string | null
@@ -155,8 +157,8 @@ export function ActivityQuestionPanel({
             {activity.audioPromptTitle}
           </p>
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {replayLimit !== null
-              ? `${activity.playedCountLabel(slot.playedCount)} / ${replayLimit}`
+            {allowedPlays !== null
+              ? `${activity.playedCountLabel(slot.playedCount)} / ${allowedPlays}`
               : activity.playedCountLabel(slot.playedCount)}
           </span>
         </div>

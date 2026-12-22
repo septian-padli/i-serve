@@ -4,7 +4,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 import { readBrowserFixtures } from './support/browser-fixtures';
 
 async function signInAsLecturer(page: Page): Promise<void> {
@@ -32,7 +37,7 @@ async function expectSearchHintReadable(
   page: Page,
   label: string,
 ): Promise<void> {
-  const search = page.getByRole('searchbox');
+  const search = page.getByRole('searchbox', { name: /^(Search|Cari)$/ });
   await expect(search).toHaveAttribute('placeholder', /\S/);
   await expect(search).toBeVisible();
   const measurement = await search.evaluate(async (element) => {
@@ -174,7 +179,7 @@ test.describe.serial('review remediation regressions', () => {
         .getByRole('link', { name: 'Dashboard' }),
       'Breadcrumb link',
     );
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await registerStudent(page, 'QA Target Student', uniqueStudentEmail());
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/activity',
@@ -234,7 +239,7 @@ test.describe.serial('review remediation regressions', () => {
         .getByRole('link', { name: 'Dasbor', exact: true }),
       'Dasbor breadcrumb link',
     );
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await registerStudent(page, 'QA Breadcrumb Student', uniqueStudentEmail());
     await page.goto('/app/learning');
     await minimumTargetBox(

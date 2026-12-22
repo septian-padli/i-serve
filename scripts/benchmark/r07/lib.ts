@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const R07_MAIN_ROOT = path.resolve(import.meta.dir, '../../..');
-export const R07_WORKTREE_ROOT = path.join(R07_MAIN_ROOT, '.tmp', 'r07-worktrees');
+export const R07_WORKTREE_ROOT = path.join(
+  R07_MAIN_ROOT,
+  '.tmp',
+  'r07-worktrees',
+);
 export const R07_TEMP_ROOT = path.join(R07_MAIN_ROOT, '.tmp', 'r07-temp');
 export const R07_EVIDENCE_DEFAULT = path.join(
   R07_MAIN_ROOT,

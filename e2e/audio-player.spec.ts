@@ -15,7 +15,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 import { captureScreenshot } from './support/screenshots';
 
 const HARNESS_URL = '/__qa_audio_harness';
@@ -687,7 +692,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     }
 
     // Inspect Student Catch the Point standard AudioPlayer.
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     await registerStudent(page, 'QA Audio Student', uniqueStudentEmail());
     await page.goto(

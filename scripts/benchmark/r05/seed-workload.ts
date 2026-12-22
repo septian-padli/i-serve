@@ -118,7 +118,9 @@ async function seedWorkload(
        LIMIT 60
     `) as unknown as ConfigRow[];
     if (configs.length === 0) {
-      throw new Error(`No published scale configurations found for size ${size}`);
+      throw new Error(
+        `No published scale configurations found for size ${size}`,
+      );
     }
 
     const prototypes = (await sql`
@@ -262,9 +264,12 @@ async function seedWorkload(
                 : statusPattern === 5
                   ? 'not_applicable'
                   : 'completed';
-      const terminal = ['completed', 'withheld', 'failed', 'not_applicable'].includes(
-        assessmentStatus,
-      );
+      const terminal = [
+        'completed',
+        'withheld',
+        'failed',
+        'not_applicable',
+      ].includes(assessmentStatus);
       const failed = assessmentStatus === 'failed';
       const notApplicable = assessmentStatus === 'not_applicable';
       const score = assessmentStatus === 'completed' ? 55 + (i % 41) : null;
@@ -277,7 +282,13 @@ async function seedWorkload(
         final_score: score === null ? null : score.toFixed(2),
         weighted_mean: score === null ? null : score.toFixed(2),
         cefr_level:
-          score === null ? null : score >= 85 ? 'B2' : score >= 70 ? 'B1' : 'A2',
+          score === null
+            ? null
+            : score >= 85
+              ? 'B2'
+              : score >= 70
+                ? 'B1'
+                : 'A2',
         feedback_status: failed
           ? 'failed'
           : notApplicable

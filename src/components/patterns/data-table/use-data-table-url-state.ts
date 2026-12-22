@@ -152,11 +152,18 @@ export function useDataTableUrlState(
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
+      clearTimeout(timerRef.current ?? undefined);
+      const restored =
+        new URLSearchParams(window.location.search)
+          .get(`${prefix}search`)
+          ?.trim() ?? '';
+      appliedSearchRef.current = restored;
+      setSearchInputValue(restored);
       if (tracker.clearPending()) bumpRevision();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [bumpRevision, tracker]);
+  }, [bumpRevision, prefix, tracker]);
 
   const applySearch = React.useCallback(
     (value: string) => {

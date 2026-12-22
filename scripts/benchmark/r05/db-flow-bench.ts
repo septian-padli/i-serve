@@ -11,13 +11,12 @@ import {
   writeJson,
   type R05Label,
 } from './lib';
-import {
-  startProductionServer,
-  stopServer,
-} from './server-process';
+import { startProductionServer, stopServer } from './server-process';
 
 const label = (process.argv[2] as R05Label | undefined) ?? 'before';
-const sizes = (process.argv[3] ? process.argv[3]!.split(',').map(Number) : [6, 100, 1000]) as number[];
+const sizes = (
+  process.argv[3] ? process.argv[3]!.split(',').map(Number) : [6, 100, 1000]
+) as number[];
 const baseName = R05_DATABASE_NAMES[label].replace(/_test$/, '');
 const dbNameFor = (size: number) => `${baseName}_scale${size}_test`;
 const REPS = 20;
@@ -67,7 +66,9 @@ function normalizeValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeValue);
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, inner] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
       if (
         key === 'calculatedAt' ||
         key === 'generatedAt' ||
@@ -177,17 +178,19 @@ interface DbMeta {
 async function readMeta(dbName: string, size: number): Promise<DbMeta> {
   const sql = new SQL(r05DatabaseUrl(dbName), { max: 1 });
   try {
-    const unitRows = (size === 6
-      ? await sql`
+    const unitRows = (
+      size === 6
+        ? await sql`
           SELECT slug FROM app.learning_units
            WHERE published_version_id IS NOT NULL
            ORDER BY slug LIMIT 1
         `
-      : await sql`
+        : await sql`
           SELECT slug FROM app.learning_units
            WHERE slug = ${`scale-${size}-0001`}
            LIMIT 1
-        `) as { slug: string }[];
+        `
+    ) as { slug: string }[];
     const studentRows = (await sql`
       SELECT p.id AS id, p.slug AS slug
         FROM app.users u
@@ -246,10 +249,7 @@ async function runFlow(
     latencies.push(performance.now() - start);
     if (!response.ok) failures += 1;
     status = response.status;
-    digest = responseDigest(
-      response.headers.get('content-type') ?? '',
-      text,
-    );
+    digest = responseDigest(response.headers.get('content-type') ?? '', text);
   }
   const afterStats = await snapshotStats(dbNameGlobal);
   const stats = delta(afterStats, beforeStats);
@@ -294,10 +294,7 @@ async function runFlow(
       calls: round(stats.calls / reps, 2),
       execMs: round(stats.execMs / reps, 3),
       rows: round(stats.rows / reps, 2),
-      sharedBlocks: round(
-        (stats.sharedHit + stats.sharedRead) / reps,
-        2,
-      ),
+      sharedBlocks: round((stats.sharedHit + stats.sharedRead) / reps, 2),
       sharedDirtied: round(stats.sharedDirtied / reps, 2),
       sharedWritten: round(stats.sharedWritten / reps, 2),
       tempBlocks: round((stats.tempRead + stats.tempWritten) / reps, 2),
@@ -309,10 +306,7 @@ async function runFlow(
       throughputRps: round((perWorker * CONCURRENCY * 1000) / concElapsedMs, 2),
       p95Ms: round(percentile(workerLatencies, 95)),
       failures: concFailures,
-      sqlCallsPerOp: round(
-        concStats.calls / (perWorker * CONCURRENCY),
-        2,
-      ),
+      sqlCallsPerOp: round(concStats.calls / (perWorker * CONCURRENCY), 2),
     },
   };
 }
@@ -332,11 +326,23 @@ try {
     servers.set(dbName, { stop: () => stopServer(started) });
     const baseUrl = started.baseUrl;
     const cookies = {
-      student: await signIn(baseUrl, R05_STUDENT_A.email, R05_STUDENT_A.password),
-      lecturer: await signIn(baseUrl, R05_LECTURER.email, R05_LECTURER.password),
+      student: await signIn(
+        baseUrl,
+        R05_STUDENT_A.email,
+        R05_STUDENT_A.password,
+      ),
+      lecturer: await signIn(
+        baseUrl,
+        R05_LECTURER.email,
+        R05_LECTURER.password,
+      ),
     };
     const flows: FlowSpec[] = [
-      { id: 'lecturer_dashboard', role: 'lecturer', path: '/api/v1/statistics/dashboard' },
+      {
+        id: 'lecturer_dashboard',
+        role: 'lecturer',
+        path: '/api/v1/statistics/dashboard',
+      },
       {
         id: 'lecturer_results_page',
         role: 'lecturer',
@@ -350,12 +356,16 @@ try {
       {
         id: 'lecturer_results_filtered',
         role: 'lecturer',
-        path: '/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc&studentSlug=' + meta.studentSlug,
+        path:
+          '/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc&studentSlug=' +
+          meta.studentSlug,
       },
       {
         id: 'lecturer_results_empty_deep',
         role: 'lecturer',
-        path: '/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc&studentSlug=' + meta.studentSlug,
+        path:
+          '/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc&studentSlug=' +
+          meta.studentSlug,
       },
       {
         id: 'lecturer_results_export',
@@ -378,9 +388,21 @@ try {
         role: 'lecturer',
         path: `/api/v1/results/${encodeURIComponent(meta.resultSlug)}`,
       },
-      { id: 'student_dashboard', role: 'student', path: '/api/v1/me/dashboard' },
-      { id: 'student_history', role: 'student', path: '/api/v1/sessions?limit=20' },
-      { id: 'student_statistics', role: 'student', path: '/api/v1/me/statistics' },
+      {
+        id: 'student_dashboard',
+        role: 'student',
+        path: '/api/v1/me/dashboard',
+      },
+      {
+        id: 'student_history',
+        role: 'student',
+        path: '/api/v1/sessions?limit=20',
+      },
+      {
+        id: 'student_statistics',
+        role: 'student',
+        path: '/api/v1/me/statistics',
+      },
     ];
     const results: Array<Record<string, unknown>> = [];
     for (const flow of flows) {

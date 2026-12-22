@@ -252,12 +252,7 @@ export function UnitManagement() {
         ),
       },
     ],
-    [
-      copy.learning,
-      locale,
-      renderUnitStatus,
-      copy.common.unavailableLabel,
-    ],
+    [copy.learning, locale, renderUnitStatus, copy.common.unavailableLabel],
   );
 
   const hasActiveFilters = urlState.hasActiveFilters;

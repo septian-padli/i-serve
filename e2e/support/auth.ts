@@ -97,6 +97,9 @@ export async function registerStudent(
   await page.goto('/login');
   await signIn(page, email, password);
   await expect(page).toHaveURL(/\/app(\?|$)/);
+  await expect(
+    page.getByRole('button', { name: ACCOUNT_MENU_BUTTON }),
+  ).toBeVisible();
 }
 
 export async function signIn(
@@ -119,6 +122,16 @@ export async function signOut(page: Page): Promise<void> {
 
 export async function expectOnLogin(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/login(\?|$)/);
+}
+
+/**
+ * Clears cookies from a blank document. Protected pages react to a missing
+ * session by redirecting; leaving them first prevents that client guard from
+ * racing the next public navigation.
+ */
+export async function clearBrowserCookies(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.context().clearCookies();
 }
 
 /** Better Auth returns null when no session is active. */

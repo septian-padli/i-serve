@@ -123,6 +123,7 @@ export const FAST_TEST_FILES = [
  * the runner can warn without loading the historical audit CSV at runtime.
  */
 export const KNOWN_EXCLUDED_TEST_FILES = [
+  'src/components/patterns/data-table/use-data-table-url-state.test.ts',
   'src/lib/query/cache-sync.test.ts',
   'src/lib/query/foundation.test.ts',
   'src/lib/query/intent-prefetch.test.ts',
@@ -204,6 +205,13 @@ export const KNOWN_EXCLUDED_TEST_FILES = [
   'tests/results/results-statistics-api.test.ts',
   'tests/storage/backup-object.test.ts',
   'tests/storage/purge-staging-guard.test.ts',
+  'tests/test-env/e2e-fixtures.test.ts',
+  'tests/test-env/postgres.test.ts',
+  'tests/test-env/runner-descendant-recovery.test.ts',
+  'tests/test-env/scheduler-admission.test.ts',
+  'tests/test-env/scheduler-inventory.test.ts',
+  'tests/test-env/scheduler-orchestrate.test.ts',
+  'tests/test-env/scheduler-plan.test.ts',
   'tests/vocab-focus/assess-vocab.test.ts',
   'tests/vocab-focus/vocab-api.test.ts',
   'tests/worker/assess-conversation.test.ts',

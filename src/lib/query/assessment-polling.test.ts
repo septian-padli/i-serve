@@ -250,7 +250,11 @@ describe('assessment polling lifecycle', () => {
       sessionSlug: 'session-1',
       initialDelayMs: 1_000,
       fetchStatus: async () => ({
-        data: status({ assessmentStatus: null, feedbackStatus: null, pollAfterMs: null }),
+        data: status({
+          assessmentStatus: null,
+          feedbackStatus: null,
+          pollAfterMs: null,
+        }),
       }),
       onTerminal: () => {
         terminalCalls += 1;

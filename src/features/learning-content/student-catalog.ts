@@ -290,9 +290,7 @@ function orderAvailableActivities(
  * total run in one statement; the metadata subqueries are correlated to the
  * already-limited page rows, so statement count and work do not grow per card.
  */
-export function buildPublishedUnitCardQuery(
-  query: StudentCatalogQuery,
-): SQL {
+export function buildPublishedUnitCardQuery(query: StudentCatalogQuery): SQL {
   return sql`
     WITH ${catalogFilteredCte(query)}
     SELECT

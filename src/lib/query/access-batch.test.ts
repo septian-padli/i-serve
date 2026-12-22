@@ -12,10 +12,7 @@ import {
   validateChunkSnapshot,
   type AccessRequest,
 } from './access-batch';
-import {
-  allRequestedAvailable,
-  fetchAccessSnapshot,
-} from './access-client';
+import { allRequestedAvailable, fetchAccessSnapshot } from './access-client';
 import type { AccessValidationContext } from './access-batch-context';
 import { validationDependencySignal } from './scoped-queries';
 
@@ -23,7 +20,10 @@ const BANNER_A = '01900000-0000-7000-8000-000000000001';
 const BANNER_B = '01900000-0000-7000-8000-000000000002';
 const RESULT_A = 'ses-aaaaaaaaaaaaaaaaaaaaaa';
 const RESULT_B = 'ses-bbbbbbbbbbbbbbbbbbbbbb';
-const scope = { profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa', role: 'student' as const };
+const scope = {
+  profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa',
+  role: 'student' as const,
+};
 const context: AccessValidationContext = {
   profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa',
   role: 'student',
@@ -36,7 +36,9 @@ function snapshotForQuery(
   query: string,
   requestScope: AccessSnapshot['scope'] = scope,
 ): AccessSnapshot {
-  const params = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query);
+  const params = new URLSearchParams(
+    query.startsWith('?') ? query.slice(1) : query,
+  );
   return {
     scope: requestScope,
     units: (params.get('unitSlugs')?.split(',') ?? [])
@@ -96,16 +98,21 @@ describe('access request normalization and splitting', () => {
     ]);
     expect(normalized.banners).toEqual([BANNER_A, BANNER_B]);
     expect(normalized.results).toEqual([RESULT_A, RESULT_B]);
-    expect(buildAccessQuery({
-      unitSlugs: normalized.units,
-      scenarioRefs: normalized.scenarios,
-      bannerIds: normalized.banners,
-      resultSlugs: normalized.results,
-    })).toContain('unitSlugs=alpha-unit%2Cmenu-talk');
+    expect(
+      buildAccessQuery({
+        unitSlugs: normalized.units,
+        scenarioRefs: normalized.scenarios,
+        bannerIds: normalized.banners,
+        resultSlugs: normalized.results,
+      }),
+    ).toContain('unitSlugs=alpha-unit%2Cmenu-talk');
   });
 
   test('splits over-limit categories without dropping identifiers and respects URL caps', () => {
-    const units = Array.from({ length: 45 }, (_, i) => `unit-${String(i).padStart(2, '0')}`);
+    const units = Array.from(
+      { length: 45 },
+      (_, i) => `unit-${String(i).padStart(2, '0')}`,
+    );
     const chunks = splitAccessRequest({ unitSlugs: units });
     expect(chunks.length).toBeGreaterThanOrEqual(3);
     const flattened = chunks.flatMap((chunk) => chunk.request.units);
@@ -115,9 +122,9 @@ describe('access request normalization and splitting', () => {
         ACCESS_BATCH_LIMITS.maxIdentifiersPerCategory,
       );
       const url = new URL(`http://127.0.0.1${chunk.query}`);
-      expect((url.searchParams.get('unitSlugs') ?? '').length).toBeLessThanOrEqual(
-        ACCESS_BATCH_LIMITS.maxEncodedCategoryChars,
-      );
+      expect(
+        (url.searchParams.get('unitSlugs') ?? '').length,
+      ).toBeLessThanOrEqual(ACCESS_BATCH_LIMITS.maxEncodedCategoryChars);
       expect(chunk.query.length - 1).toBeLessThanOrEqual(
         ACCESS_BATCH_LIMITS.maxEncodedQueryChars,
       );
@@ -134,11 +141,15 @@ describe('access request normalization and splitting', () => {
       bannerIds: longBannerIds,
       resultSlugs: [RESULT_A],
     });
-    expect(chunks.flatMap((chunk) => chunk.request.units)).toEqual(['menu-talk']);
+    expect(chunks.flatMap((chunk) => chunk.request.units)).toEqual([
+      'menu-talk',
+    ]);
     expect(chunks.flatMap((chunk) => chunk.request.banners)).toEqual(
       [...longBannerIds].sort(),
     );
-    expect(chunks.flatMap((chunk) => chunk.request.results)).toEqual([RESULT_A]);
+    expect(chunks.flatMap((chunk) => chunk.request.results)).toEqual([
+      RESULT_A,
+    ]);
     for (const chunk of chunks) {
       expect(chunk.query.length - 1).toBeLessThanOrEqual(
         ACCESS_BATCH_LIMITS.maxEncodedQueryChars,
@@ -161,9 +172,9 @@ describe('snapshot validation and filtering', () => {
   test('rejects malformed, wrong-scope, missing, extra and revisionless entries', () => {
     const good = snapshotForQuery('?unitSlugs=unit-a');
     expect(parseAccessSnapshot(good, context).units[0]?.slug).toBe('unit-a');
-    expect(() => parseAccessSnapshot({ ...good, scope: undefined }, context)).toThrow(
-      AccessSnapshotValidationError,
-    );
+    expect(() =>
+      parseAccessSnapshot({ ...good, scope: undefined }, context),
+    ).toThrow(AccessSnapshotValidationError);
     expect(() =>
       parseAccessSnapshot(
         { ...good, scope: { profileSlug: 'student-b', role: 'student' } },
@@ -227,10 +238,11 @@ describe('snapshot validation and filtering', () => {
     mixed.units[1] = { slug: 'unit-b', available: false, revision: null };
     const request = { unitSlugs: ['unit-a', 'unit-b'] };
     expect(allRequestedAvailable(mixed, request)).toBe(false);
-    expect(
-      allRequestedAvailable(mixed, { unitSlugs: ['unit-a'] }),
-    ).toBe(true);
-    const onlyA = filterAccessSnapshot(mixed, normalizeAccessRequest({ unitSlugs: ['unit-a'] }));
+    expect(allRequestedAvailable(mixed, { unitSlugs: ['unit-a'] })).toBe(true);
+    const onlyA = filterAccessSnapshot(
+      mixed,
+      normalizeAccessRequest({ unitSlugs: ['unit-a'] }),
+    );
     expect(onlyA.units).toEqual([
       { slug: 'unit-a', available: true, revision: 'rev-unit-unit-a' },
     ]);
@@ -247,7 +259,10 @@ describe('AccessBatchCoordinator', () => {
       },
     });
     const first = coordinator.fetch(
-      { unitSlugs: ['unit-a'], scenarioRefs: [{ unitSlug: 'unit-a', scenarioSlug: 'ordering' }] },
+      {
+        unitSlugs: ['unit-a'],
+        scenarioRefs: [{ unitSlug: 'unit-a', scenarioSlug: 'ordering' }],
+      },
       { context },
     );
     const second = coordinator.fetch(
@@ -256,11 +271,16 @@ describe('AccessBatchCoordinator', () => {
     );
     const [left, right] = await Promise.all([first, second]);
     expect(calls).toHaveLength(1);
-    expect(new URL(`http://x${calls[0]}`).searchParams.get('unitSlugs')).toBe('unit-a,unit-b');
+    expect(new URL(`http://x${calls[0]}`).searchParams.get('unitSlugs')).toBe(
+      'unit-a,unit-b',
+    );
     expect(left.units.map((entry) => entry.slug)).toEqual(['unit-a']);
     expect(left.scenarios).toHaveLength(1);
     expect(left.banners).toEqual([]);
-    expect(right.units.map((entry) => entry.slug)).toEqual(['unit-a', 'unit-b']);
+    expect(right.units.map((entry) => entry.slug)).toEqual([
+      'unit-a',
+      'unit-b',
+    ]);
     expect(right.scenarios).toEqual([]);
     expect(right.banners.map((entry) => entry.id)).toEqual([BANNER_A]);
     expect(coordinator.pendingBatchCount).toBe(0);
@@ -273,12 +293,21 @@ describe('AccessBatchCoordinator', () => {
       transport: async (query) => {
         calls.push(query);
         if (query.includes('unit-a')) {
-          return snapshotForQuery(query, { profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa', role: 'student' });
+          return snapshotForQuery(query, {
+            profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa',
+            role: 'student',
+          });
         }
         if (query.includes('unit-b')) {
-          return snapshotForQuery(query, { profileSlug: 'usr-bbbbbbbbbbbbbbbbbbbbbb', role: 'student' });
+          return snapshotForQuery(query, {
+            profileSlug: 'usr-bbbbbbbbbbbbbbbbbbbbbb',
+            role: 'student',
+          });
         }
-        return snapshotForQuery(query, { profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa', role: 'lecturer' });
+        return snapshotForQuery(query, {
+          profileSlug: 'usr-aaaaaaaaaaaaaaaaaaaaaa',
+          role: 'lecturer',
+        });
       },
     });
     const contexts: Array<[AccessRequest, AccessValidationContext]> = [
@@ -287,12 +316,15 @@ describe('AccessBatchCoordinator', () => {
         { unitSlugs: ['unit-b'] },
         { ...context, profileSlug: 'usr-bbbbbbbbbbbbbbbbbbbbbb' },
       ],
+      [{ unitSlugs: ['unit-c'] }, { ...context, role: 'lecturer' }],
       [
-        { unitSlugs: ['unit-c'] },
-        { ...context, role: 'lecturer' },
+        { unitSlugs: ['unit-a'] },
+        { ...context, sessionGeneration: 'other-session' },
       ],
-      [{ unitSlugs: ['unit-a'] }, { ...context, sessionGeneration: 'other-session' }],
-      [{ unitSlugs: ['unit-a'] }, { ...context, navigationKey: '/app/other#1' }],
+      [
+        { unitSlugs: ['unit-a'] },
+        { ...context, navigationKey: '/app/other#1' },
+      ],
       [{ unitSlugs: ['unit-a'] }, { ...context, trigger: 1 }],
     ];
     const results = await Promise.all(
@@ -315,16 +347,10 @@ describe('AccessBatchCoordinator', () => {
         return snapshotForQuery(query);
       },
     });
-    const first = coordinator.fetch(
-      { unitSlugs: ['unit-a'] },
-      { context },
-    );
+    const first = coordinator.fetch({ unitSlugs: ['unit-a'] }, { context });
     await flushMicrotasks();
     expect(calls).toHaveLength(1);
-    const sameUnit = coordinator.fetch(
-      { unitSlugs: ['unit-a'] },
-      { context },
-    );
+    const sameUnit = coordinator.fetch({ unitSlugs: ['unit-a'] }, { context });
     const emptyRevisit = coordinator.fetch({}, { context });
     await flushMicrotasks();
     expect(calls).toHaveLength(1);
@@ -332,10 +358,7 @@ describe('AccessBatchCoordinator', () => {
       { unitSlugs: ['unit-a'] },
       { context: { ...context, navigationKey: '/app/learning#1' } },
     );
-    const disjoint = coordinator.fetch(
-      { unitSlugs: ['unit-b'] },
-      { context },
-    );
+    const disjoint = coordinator.fetch({ unitSlugs: ['unit-b'] }, { context });
     await flushMicrotasks();
     expect(calls).toHaveLength(3);
     gate.resolve();
@@ -355,7 +378,10 @@ describe('AccessBatchCoordinator', () => {
   });
 
   test('merges multiple chunks and returns every requested identifier', async () => {
-    const units = Array.from({ length: 45 }, (_, i) => `unit-${String(i).padStart(2, '0')}`);
+    const units = Array.from(
+      { length: 45 },
+      (_, i) => `unit-${String(i).padStart(2, '0')}`,
+    );
     const calls: string[] = [];
     const coordinator = new AccessBatchCoordinator({
       transport: async (query) => {
@@ -412,14 +438,13 @@ describe('AccessBatchCoordinator', () => {
       { context, signal: controller.signal },
     );
     controller.abort();
-    const survivor = coordinator.fetch(
-      { unitSlugs: ['unit-b'] },
-      { context },
-    );
+    const survivor = coordinator.fetch({ unitSlugs: ['unit-b'] }, { context });
     await expect(aborted).rejects.toMatchObject({ name: 'AbortError' });
     const result = await survivor;
     expect(calls).toHaveLength(1);
-    expect(new URL(`http://x${calls[0]}`).searchParams.get('unitSlugs')).toBe('unit-b');
+    expect(new URL(`http://x${calls[0]}`).searchParams.get('unitSlugs')).toBe(
+      'unit-b',
+    );
     expect(result.units.map((entry) => entry.slug)).toEqual(['unit-b']);
   });
 
@@ -454,6 +479,38 @@ describe('AccessBatchCoordinator', () => {
     expect(coordinator.activeBatchCount).toBe(0);
   });
 
+  test('a fresh subscriber does not inherit an aborted chunk while its transport settles', async () => {
+    const started = deferred<void>();
+    const response = deferred<unknown>();
+    let calls = 0;
+    const coordinator = new AccessBatchCoordinator({
+      transport: async (query) => {
+        calls += 1;
+        if (calls === 1) {
+          started.resolve();
+          return response.promise;
+        }
+        return snapshotForQuery(query);
+      },
+    });
+    const controller = new AbortController();
+    const first = coordinator.fetch(
+      { unitSlugs: ['unit-a'] },
+      { context, signal: controller.signal },
+    );
+    await started.promise;
+    controller.abort();
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    const second = await coordinator.fetch(
+      { unitSlugs: ['unit-b'] },
+      { context },
+    );
+    expect(calls).toBe(2);
+    expect(second.units.map((entry) => entry.slug)).toEqual(['unit-b']);
+    response.resolve(snapshotForQuery('?unitSlugs=unit-a'));
+    await flushMicrotasks();
+    expect(coordinator.activeBatchCount).toBe(0);
+  });
   test('aborting all subscribers aborts the underlying chunk and cleans up', async () => {
     const started = deferred<void>();
     let transportSignal: AbortSignal | undefined;
@@ -579,7 +636,10 @@ describe('AccessBatchCoordinator', () => {
         return gate.promise.then(() => snapshotForQuery(query));
       },
     });
-    const units = Array.from({ length: 60 }, (_, i) => `unit-${String(i).padStart(2, '0')}`);
+    const units = Array.from(
+      { length: 60 },
+      (_, i) => `unit-${String(i).padStart(2, '0')}`,
+    );
     const result = coordinator.fetch({ unitSlugs: units }, { context });
     await flushMicrotasks();
     expect(calls).toHaveLength(2);
@@ -606,7 +666,11 @@ describe('fetchAccessSnapshot with validation context', () => {
         calls += 1;
         if (calls === 1) {
           return new Response(
-            JSON.stringify({ status: 503, code: 'TECHNICAL_FAILURE', detail: 'busy' }),
+            JSON.stringify({
+              status: 503,
+              code: 'TECHNICAL_FAILURE',
+              detail: 'busy',
+            }),
             {
               status: 503,
               headers: {
@@ -641,7 +705,11 @@ describe('fetchAccessSnapshot with validation context', () => {
         calls += 1;
         fetchStarted.resolve();
         return new Response(
-          JSON.stringify({ status: 503, code: 'TECHNICAL_FAILURE', detail: 'busy' }),
+          JSON.stringify({
+            status: 503,
+            code: 'TECHNICAL_FAILURE',
+            detail: 'busy',
+          }),
           {
             status: 503,
             headers: {

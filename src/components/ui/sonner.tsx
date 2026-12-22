@@ -59,8 +59,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             'border-[color-mix(in_srgb,var(--destructive)_38%,var(--popover))] bg-[color-mix(in_srgb,var(--destructive)_14%,var(--popover))] text-destructive-subtle-foreground',
           warning:
             'border-[color-mix(in_srgb,var(--warning)_38%,var(--popover))] bg-[color-mix(in_srgb,var(--warning)_14%,var(--popover))] text-warning-subtle-foreground',
-          info:
-            'border-[color-mix(in_srgb,var(--info)_38%,var(--popover))] bg-[color-mix(in_srgb,var(--info)_14%,var(--popover))] text-info-subtle-foreground',
+          info: 'border-[color-mix(in_srgb,var(--info)_38%,var(--popover))] bg-[color-mix(in_srgb,var(--info)_14%,var(--popover))] text-info-subtle-foreground',
           loading: 'border-border bg-popover text-popover-foreground',
           icon: 'mt-0.5 flex size-4 shrink-0 items-center justify-center [&_svg]:size-4',
           content: 'min-w-0 flex-1 space-y-0.5',

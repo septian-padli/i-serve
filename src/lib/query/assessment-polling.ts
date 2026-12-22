@@ -31,13 +31,11 @@ export interface AssessmentPollRuntime {
   readonly random: () => number;
   readonly isOnline: () => boolean;
   readonly isHidden: () => boolean;
-  readonly subscribeEnvironment: (
-    handlers: {
-      readonly onResume: () => void;
-      readonly onStop: () => void;
-      readonly onOffline: () => void;
-    },
-  ) => () => void;
+  readonly subscribeEnvironment: (handlers: {
+    readonly onResume: () => void;
+    readonly onStop: () => void;
+    readonly onOffline: () => void;
+  }) => () => void;
 }
 
 export interface AssessmentPollOptions {
@@ -127,8 +125,7 @@ function defaultRuntime(): AssessmentPollRuntime {
     isOnline: () =>
       typeof navigator === 'undefined' || navigator.onLine !== false,
     isHidden: () =>
-      typeof document !== 'undefined' &&
-      document.visibilityState === 'hidden',
+      typeof document !== 'undefined' && document.visibilityState === 'hidden',
     subscribeEnvironment: ({ onResume, onStop, onOffline }) => {
       if (typeof window === 'undefined') return () => {};
       const onVisibility = () => {

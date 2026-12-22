@@ -1221,7 +1221,9 @@ describe('B02 shared audio generation and persistence pipeline', () => {
   test('reuses approved teaching-reference audio only within unit and identical synthesis identity', async () => {
     let synthesizeCalls = 0;
     class CountingMockTts extends MockTtsGenerator {
-      override synthesize(input: Parameters<MockTtsGenerator['synthesize']>[0]) {
+      override synthesize(
+        input: Parameters<MockTtsGenerator['synthesize']>[0],
+      ) {
         synthesizeCalls += 1;
         return super.synthesize(input);
       }
