@@ -1,0 +1,1333 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+export type Verdict = 'PASS' | 'FAIL' | 'UNRESOLVED' | 'INVESTIGATE';
+export type Comparability =
+  | 'COMPARABLE'
+  | 'PARTIALLY_COMPARABLE'
+  | 'NOT_COMPARABLE'
+  | 'INSUFFICIENT_EVIDENCE';
+
+interface MetricRef {
+  evidencePath: string;
+  pointer: string;
+  sha: string | null;
+  scope: unknown;
+}
+
+interface HistoricalTarget {
+  id: string;
+  label: string | null;
+  group: string | null;
+  phase: string | null;
+  origin: string | null;
+  scope: unknown;
+  baseline: MetricRef;
+  candidate: MetricRef;
+  thresholdMinReduction: number | null;
+  thresholdSource: string | null;
+  comparability: Comparability | null;
+  comparabilityRationale: string | null;
+  originalVerdict: Verdict | null;
+}
+
+interface RegressionCheck {
+  id: string;
+  label: string | null;
+  scope: unknown;
+  baseline: MetricRef;
+  candidate: MetricRef;
+  policyMaxIncreasePct: number | null;
+  policyOnExceed: 'FAIL' | 'INVESTIGATE';
+  policySource: string | null;
+}
+
+interface EvidenceIntegrityInput {
+  required: boolean;
+  checksumManifests: Array<{
+    path: string;
+    baseDir: string | null;
+  }>;
+  artifacts: Array<{
+    path: string;
+    expectedSha256: string | null;
+  }>;
+  shaBindings: Array<{
+    evidencePath: string;
+    pointer: string;
+    expectedSha: string;
+  }>;
+}
+
+interface CurrentCandidateInput {
+  sha: string | null;
+  measured: boolean;
+  measuredSha: string | null;
+  comparability: Comparability | null;
+  rationale: string | null;
+}
+
+interface Manifest {
+  schemaVersion: number;
+  provenance: unknown;
+  targets: HistoricalTarget[];
+  regressions: RegressionCheck[];
+  integrity: EvidenceIntegrityInput | null;
+  currentCandidate: CurrentCandidateInput | null;
+}
+
+export interface HistoricalMetricResult {
+  id: string;
+  label: string | null;
+  group: string | null;
+  phase: string | null;
+  origin: string | null;
+  scope: unknown;
+  baselineSha: string | null;
+  candidateSha: string | null;
+  baselineValue: number | null;
+  candidateValue: number | null;
+  reduction: number | null;
+  reductionPct: number | null;
+  thresholdMinReduction: number | null;
+  thresholdSource: string | null;
+  comparability: Comparability | null;
+  comparabilityRationale: string | null;
+  verdict: Verdict;
+  originalVerdict: Verdict | null;
+  matchesOriginalVerdict: boolean | null;
+  strictPassEligible: boolean;
+  reasons: string[];
+}
+
+export interface RegressionMetricResult {
+  id: string;
+  label: string | null;
+  scope: unknown;
+  baselineSha: string | null;
+  candidateSha: string | null;
+  baselineValue: number | null;
+  candidateValue: number | null;
+  delta: number | null;
+  deltaPct: number | null;
+  policyMaxIncreasePct: number | null;
+  policyOnExceed: 'FAIL' | 'INVESTIGATE';
+  policySource: string | null;
+  verdict: Verdict;
+  reasons: string[];
+}
+
+export interface EvidenceIssue {
+  kind: string;
+  path?: string;
+  detail: string;
+}
+
+export interface EvidenceCheck {
+  kind: string;
+  path: string;
+  status: 'PASS' | 'FAIL';
+  detail: string;
+}
+
+export interface EvaluationResult {
+  schemaVersion: 1;
+  evaluator: { name: string; version: string };
+  input: {
+    path: string | null;
+    sha256: string | null;
+    schemaVersion: number | null;
+    provenance: unknown;
+  };
+  historicalOptimization: {
+    status: Verdict;
+    counts: {
+      total: number;
+      pass: number;
+      fail: number;
+      unresolved: number;
+      strictPassEligible: number;
+    };
+    metrics: HistoricalMetricResult[];
+  };
+  performanceRegression: {
+    status: Verdict;
+    counts: {
+      total: number;
+      pass: number;
+      fail: number;
+      unresolved: number;
+      investigate: number;
+    };
+    metrics: RegressionMetricResult[];
+  };
+  evidenceIntegrity: {
+    status: Verdict;
+    checks: EvidenceCheck[];
+    issues: EvidenceIssue[];
+  };
+  currentCandidateApplicability: {
+    status: 'APPLICABLE' | 'REVALIDATION_REQUIRED';
+    sha: string | null;
+    measuredSha: string | null;
+    comparability: Comparability | null;
+    rationale: string | null;
+    reasons: string[];
+  };
+  strictVerdict: Verdict;
+  strictPass: boolean;
+}
+
+const COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const SHA64 = /^[0-9a-f]{64}$/;
+const COMPARABILITY_VALUES: readonly Comparability[] = [
+  'COMPARABLE',
+  'PARTIALLY_COMPARABLE',
+  'NOT_COMPARABLE',
+  'INSUFFICIENT_EVIDENCE',
+];
+const VERDICTS: readonly Verdict[] = [
+  'PASS',
+  'FAIL',
+  'UNRESOLVED',
+  'INVESTIGATE',
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function asNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function asBoolean(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null;
+}
+
+function asVerdict(value: unknown): Verdict | null {
+  return typeof value === 'string' &&
+    (VERDICTS as readonly string[]).includes(value)
+    ? (value as Verdict)
+    : null;
+}
+
+function asComparability(value: unknown): Comparability | null {
+  return typeof value === 'string' &&
+    (COMPARABILITY_VALUES as readonly string[]).includes(value)
+    ? (value as Comparability)
+    : null;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (isRecord(value)) {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function safeResolve(root: string, relativePath: string): string | null {
+  if (path.isAbsolute(relativePath)) return null;
+  const resolved = path.resolve(root, relativePath);
+  const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  if (resolved !== root && !resolved.startsWith(rootWithSep)) return null;
+  return resolved;
+}
+
+function sha256(buffer: Buffer | string): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+function parsePointer(pointer: string): string[] | null {
+  if (pointer === '') return [];
+  if (!pointer.startsWith('/')) return null;
+  return pointer
+    .slice(1)
+    .split('/')
+    .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+function resolvePointer(
+  value: unknown,
+  pointer: string,
+): { found: boolean; value: unknown } {
+  const parts = parsePointer(pointer);
+  if (parts === null) return { found: false, value: undefined };
+  let current: unknown = value;
+  for (const part of parts) {
+    if (Array.isArray(current)) {
+      if (!/^(0|[1-9][0-9]*)$/.test(part))
+        return { found: false, value: undefined };
+      const index = Number(part);
+      if (index >= current.length) return { found: false, value: undefined };
+      current = current[index];
+      continue;
+    }
+    if (isRecord(current)) {
+      if (!Object.prototype.hasOwnProperty.call(current, part)) {
+        return { found: false, value: undefined };
+      }
+      current = current[part];
+      continue;
+    }
+    return { found: false, value: undefined };
+  }
+  return { found: true, value: current };
+}
+
+class EvidenceLoader {
+  private readonly cache = new Map<
+    string,
+    { ok: true; value: unknown } | { ok: false; detail: string }
+  >();
+
+  constructor(private readonly root: string) {}
+
+  readJson(
+    relativePath: string,
+  ): { ok: true; value: unknown } | { ok: false; detail: string } {
+    const cached = this.cache.get(relativePath);
+    if (cached) return cached;
+    const full = safeResolve(this.root, relativePath);
+    if (full === null) {
+      const result = {
+        ok: false as const,
+        detail: 'path escapes root or is absolute',
+      };
+      this.cache.set(relativePath, result);
+      return result;
+    }
+    if (!existsSync(full)) {
+      const result = { ok: false as const, detail: 'file missing' };
+      this.cache.set(relativePath, result);
+      return result;
+    }
+    try {
+      const raw = readFileSync(full, 'utf8');
+      const parsed: unknown = JSON.parse(raw);
+      const result = { ok: true as const, value: parsed };
+      this.cache.set(relativePath, result);
+      return result;
+    } catch (error) {
+      const result = {
+        ok: false as const,
+        detail: `malformed JSON: ${error instanceof Error ? error.message : String(error)}`,
+      };
+      this.cache.set(relativePath, result);
+      return result;
+    }
+  }
+}
+
+function parseMetricRef(value: unknown): MetricRef | null {
+  if (!isRecord(value)) return null;
+  const evidencePath = asString(value.evidencePath);
+  const pointer = asString(value.pointer);
+  if (evidencePath === null || pointer === null) return null;
+  const shaValue = value.sha;
+  return {
+    evidencePath,
+    pointer,
+    sha: typeof shaValue === 'string' ? shaValue : null,
+    scope: value.scope,
+  };
+}
+
+function parseManifest(raw: unknown): Manifest {
+  const root = isRecord(raw) ? raw : {};
+  const targetsRaw = Array.isArray(root.historicalTargets)
+    ? root.historicalTargets
+    : [];
+  const regressionsRaw = Array.isArray(root.performanceRegressionChecks)
+    ? root.performanceRegressionChecks
+    : [];
+  const targets: HistoricalTarget[] = targetsRaw.map((entry) => {
+    const item = isRecord(entry) ? entry : {};
+    const baseline = parseMetricRef(item.baseline);
+    const candidate = parseMetricRef(item.candidate);
+    const threshold = isRecord(item.threshold) ? item.threshold : null;
+    const minReduction = threshold
+      ? asNumber(threshold.minReduction)
+      : asNumber(item.thresholdMinReduction);
+    const policy =
+      isRecord(item.policy) && asNumber(item.policy.minReduction) !== null
+        ? item.policy
+        : null;
+    return {
+      id: asString(item.id) ?? '(missing-id)',
+      label: asString(item.label),
+      group: asString(item.group),
+      phase: asString(item.phase),
+      origin: asString(item.origin),
+      scope: item.scope,
+      baseline: baseline ?? {
+        evidencePath: '',
+        pointer: '',
+        sha: null,
+        scope: undefined,
+      },
+      candidate: candidate ?? {
+        evidencePath: '',
+        pointer: '',
+        sha: null,
+        scope: undefined,
+      },
+      thresholdMinReduction:
+        asNumber(item.thresholdMinReduction) ?? minReduction,
+      thresholdSource:
+        asString(item.thresholdSource) ??
+        asString(threshold?.source) ??
+        asString(policy?.source),
+      comparability: asComparability(item.comparability),
+      comparabilityRationale: asString(item.comparabilityRationale),
+      originalVerdict: asVerdict(item.originalVerdict),
+    };
+  });
+  const regressions: RegressionCheck[] = regressionsRaw.map((entry) => {
+    const item = isRecord(entry) ? entry : {};
+    const baseline = parseMetricRef(item.baseline);
+    const candidate = parseMetricRef(item.candidate);
+    const policy = isRecord(item.policy) ? item.policy : null;
+    const onExceedRaw = policy ? asString(policy.onExceed) : null;
+    return {
+      id: asString(item.id) ?? '(missing-id)',
+      label: asString(item.label),
+      scope: item.scope,
+      baseline: baseline ?? {
+        evidencePath: '',
+        pointer: '',
+        sha: null,
+        scope: undefined,
+      },
+      candidate: candidate ?? {
+        evidencePath: '',
+        pointer: '',
+        sha: null,
+        scope: undefined,
+      },
+      policyMaxIncreasePct: policy ? asNumber(policy.maxIncreasePct) : null,
+      policyOnExceed: onExceedRaw === 'INVESTIGATE' ? 'INVESTIGATE' : 'FAIL',
+      policySource: policy ? asString(policy.source) : null,
+    };
+  });
+
+  const integrityRaw = isRecord(root.evidenceIntegrity)
+    ? root.evidenceIntegrity
+    : null;
+  let integrity: EvidenceIntegrityInput | null = null;
+  if (integrityRaw !== null) {
+    const checksumManifestsRaw = Array.isArray(integrityRaw.checksumManifests)
+      ? integrityRaw.checksumManifests
+      : integrityRaw.checksumManifest !== undefined
+        ? [integrityRaw.checksumManifest]
+        : [];
+    const artifactsRaw = Array.isArray(integrityRaw.artifacts)
+      ? integrityRaw.artifacts
+      : [];
+    const shaBindingsRaw = Array.isArray(integrityRaw.shaBindings)
+      ? integrityRaw.shaBindings
+      : [];
+    integrity = {
+      required: asBoolean(integrityRaw.required) ?? true,
+      checksumManifests: checksumManifestsRaw.flatMap((entry) => {
+        if (!isRecord(entry)) return [];
+        const manifestPath = asString(entry.path);
+        if (manifestPath === null) return [];
+        return [{ path: manifestPath, baseDir: asString(entry.baseDir) }];
+      }),
+      artifacts: artifactsRaw.flatMap((entry) => {
+        if (!isRecord(entry)) return [];
+        const artifactPath = asString(entry.path);
+        if (artifactPath === null) return [];
+        return [
+          {
+            path: artifactPath,
+            expectedSha256:
+              typeof entry.expectedSha256 === 'string'
+                ? entry.expectedSha256
+                : null,
+          },
+        ];
+      }),
+      shaBindings: shaBindingsRaw.flatMap((entry) => {
+        if (!isRecord(entry)) return [];
+        const evidencePath = asString(entry.evidencePath);
+        const pointer = asString(entry.pointer);
+        const expectedSha = asString(entry.expectedSha);
+        if (evidencePath === null || pointer === null || expectedSha === null) {
+          return [];
+        }
+        return [{ evidencePath, pointer, expectedSha }];
+      }),
+    };
+  }
+
+  const candidateRaw = isRecord(root.currentCandidate)
+    ? root.currentCandidate
+    : null;
+  const currentCandidate: CurrentCandidateInput | null =
+    candidateRaw === null
+      ? null
+      : {
+          sha: asString(candidateRaw.sha),
+          measured: asBoolean(candidateRaw.measured) ?? false,
+          measuredSha: asString(candidateRaw.measuredSha),
+          comparability: asComparability(candidateRaw.comparability),
+          rationale: asString(candidateRaw.rationale),
+        };
+
+  return {
+    schemaVersion: asNumber(root.schemaVersion) ?? 1,
+    provenance: root.provenance ?? null,
+    targets,
+    regressions,
+    integrity,
+    currentCandidate,
+  };
+}
+
+function validateScope(
+  expected: unknown,
+  actual: unknown,
+): { ok: boolean; detail: string } {
+  if (!isRecord(expected)) {
+    return { ok: false, detail: 'target scope is missing' };
+  }
+  if (
+    actual !== undefined &&
+    canonicalJson(expected) !== canonicalJson(actual)
+  ) {
+    return {
+      ok: false,
+      detail: 'baseline/candidate scope differs from target scope',
+    };
+  }
+  return { ok: true, detail: '' };
+}
+
+function readMetric(
+  loader: EvidenceLoader,
+  issues: EvidenceIssue[],
+  ref: MetricRef,
+  id: string,
+  side: 'baseline' | 'candidate',
+  requireShaBinding: boolean,
+): { value: number | null; sha: string | null; reasons: string[] } {
+  const reasons: string[] = [];
+  let sha: string | null = null;
+  if (ref.sha === null || !COMMIT_SHA.test(ref.sha)) {
+    if (requireShaBinding) {
+      reasons.push('missing-or-invalid-sha-binding');
+      issues.push({
+        kind: 'sha-binding',
+        path: ref.evidencePath,
+        detail: `${id} ${side} sha is missing or not a 40-hex commit`,
+      });
+    }
+  } else {
+    sha = ref.sha;
+  }
+  if (ref.evidencePath === '' || ref.pointer === '') {
+    reasons.push('missing-evidence-reference');
+    issues.push({
+      kind: 'evidence-reference',
+      detail: `${id} ${side} reference is missing evidencePath or pointer`,
+    });
+    return { value: null, sha, reasons };
+  }
+  const loaded = loader.readJson(ref.evidencePath);
+  if (!loaded.ok) {
+    reasons.push('evidence-unreadable');
+    issues.push({
+      kind: 'evidence-read',
+      path: ref.evidencePath,
+      detail: `${id} ${side}: ${loaded.detail}`,
+    });
+    return { value: null, sha, reasons };
+  }
+  const resolved = resolvePointer(loaded.value, ref.pointer);
+  if (!resolved.found) {
+    reasons.push('metric-pointer-missing');
+    issues.push({
+      kind: 'metric-pointer',
+      path: ref.evidencePath,
+      detail: `${id} ${side}: pointer ${ref.pointer} not found`,
+    });
+    return { value: null, sha, reasons };
+  }
+  const numeric = asNumber(resolved.value);
+  if (numeric === null || numeric < 0) {
+    reasons.push('invalid-numeric-value');
+    issues.push({
+      kind: 'invalid-number',
+      path: ref.evidencePath,
+      detail: `${id} ${side}: value at ${ref.pointer} is not a finite non-negative number`,
+    });
+    return { value: null, sha, reasons };
+  }
+  return { value: numeric, sha, reasons };
+}
+
+function evaluateHistoricalTargets(
+  manifest: Manifest,
+  loader: EvidenceLoader,
+  issues: EvidenceIssue[],
+  requireShaBinding: boolean,
+): EvaluationResult['historicalOptimization'] {
+  const metrics: HistoricalMetricResult[] = [];
+  let pass = 0;
+  let fail = 0;
+  let unresolved = 0;
+  let strictPassEligible = 0;
+  for (const target of manifest.targets) {
+    const reasons: string[] = [];
+    let integrityBlocked = false;
+    const baseline = readMetric(
+      loader,
+      issues,
+      target.baseline,
+      target.id,
+      'baseline',
+      requireShaBinding,
+    );
+    const candidate = readMetric(
+      loader,
+      issues,
+      target.candidate,
+      target.id,
+      'candidate',
+      requireShaBinding,
+    );
+    reasons.push(...baseline.reasons, ...candidate.reasons);
+    if (reasons.length > 0) {
+      integrityBlocked = true;
+    }
+
+    const scopeExpected = validateScope(target.scope, target.baseline.scope);
+    const scopeCandidate = validateScope(target.scope, target.candidate.scope);
+    if (!scopeExpected.ok) {
+      reasons.push('scope-mismatch');
+      integrityBlocked = true;
+    } else if (!scopeCandidate.ok) {
+      reasons.push('scope-mismatch');
+      integrityBlocked = true;
+    }
+
+    if (target.comparability === null) {
+      reasons.push('comparability-missing');
+    } else if (
+      target.comparability === 'NOT_COMPARABLE' ||
+      target.comparability === 'INSUFFICIENT_EVIDENCE'
+    ) {
+      reasons.push(`comparability-${target.comparability.toLowerCase()}`);
+    }
+
+    const baselineValue = baseline.value;
+    const candidateValue = candidate.value;
+    let reduction: number | null = null;
+    let reductionPct: number | null = null;
+    if (baselineValue !== null && candidateValue !== null) {
+      if (baselineValue === 0) {
+        reasons.push('baseline-zero');
+      } else {
+        reduction = (baselineValue - candidateValue) / baselineValue;
+        reductionPct = reduction * 100;
+      }
+    }
+
+    let verdict: Verdict;
+    if (integrityBlocked) {
+      verdict = 'UNRESOLVED';
+    } else if (baselineValue === null || candidateValue === null) {
+      verdict = 'UNRESOLVED';
+    } else if (baselineValue === 0 || reduction === null) {
+      verdict = 'UNRESOLVED';
+    } else if (target.thresholdMinReduction === null) {
+      reasons.push('threshold-missing');
+      verdict = 'UNRESOLVED';
+    } else if (
+      target.comparability === null ||
+      target.comparability === 'NOT_COMPARABLE' ||
+      target.comparability === 'INSUFFICIENT_EVIDENCE'
+    ) {
+      verdict = 'UNRESOLVED';
+    } else {
+      verdict =
+        reduction + Number.EPSILON >= target.thresholdMinReduction
+          ? 'PASS'
+          : 'FAIL';
+    }
+
+    const eligible =
+      verdict === 'PASS' && target.comparability === 'COMPARABLE';
+    if (verdict === 'PASS') pass += 1;
+    else if (verdict === 'FAIL') fail += 1;
+    else unresolved += 1;
+    if (eligible) strictPassEligible += 1;
+
+    metrics.push({
+      id: target.id,
+      label: target.label,
+      group: target.group,
+      phase: target.phase,
+      origin: target.origin,
+      scope: target.scope,
+      baselineSha: baseline.sha ?? target.baseline.sha,
+      candidateSha: candidate.sha ?? target.candidate.sha,
+      baselineValue,
+      candidateValue,
+      reduction,
+      reductionPct,
+      thresholdMinReduction: target.thresholdMinReduction,
+      thresholdSource: target.thresholdSource,
+      comparability: target.comparability,
+      comparabilityRationale: target.comparabilityRationale,
+      verdict,
+      originalVerdict: target.originalVerdict,
+      matchesOriginalVerdict:
+        target.originalVerdict === null
+          ? null
+          : target.originalVerdict === verdict,
+      strictPassEligible: eligible,
+      reasons,
+    });
+  }
+  const status: Verdict =
+    fail > 0
+      ? 'FAIL'
+      : unresolved > 0 ||
+          metrics.some(
+            (metric) => metric.verdict === 'PASS' && !metric.strictPassEligible,
+          )
+        ? 'UNRESOLVED'
+        : metrics.length === 0
+          ? 'UNRESOLVED'
+          : 'PASS';
+  return {
+    status,
+    counts: {
+      total: metrics.length,
+      pass,
+      fail,
+      unresolved,
+      strictPassEligible,
+    },
+    metrics,
+  };
+}
+
+function evaluateRegressions(
+  manifest: Manifest,
+  loader: EvidenceLoader,
+  issues: EvidenceIssue[],
+  requireShaBinding: boolean,
+): EvaluationResult['performanceRegression'] {
+  const metrics: RegressionMetricResult[] = [];
+  let pass = 0;
+  let fail = 0;
+  let unresolved = 0;
+  let investigate = 0;
+  for (const check of manifest.regressions) {
+    const reasons: string[] = [];
+    const baseline = readMetric(
+      loader,
+      issues,
+      check.baseline,
+      check.id,
+      'baseline',
+      requireShaBinding,
+    );
+    const candidate = readMetric(
+      loader,
+      issues,
+      check.candidate,
+      check.id,
+      'candidate',
+      requireShaBinding,
+    );
+    reasons.push(...baseline.reasons, ...candidate.reasons);
+    const scopeExpected = validateScope(check.scope, check.baseline.scope);
+    const scopeCandidate = validateScope(check.scope, check.candidate.scope);
+    if (!scopeExpected.ok || !scopeCandidate.ok) {
+      reasons.push('scope-mismatch');
+    }
+    let delta: number | null = null;
+    let deltaPct: number | null = null;
+    let verdict: Verdict = 'UNRESOLVED';
+    if (baseline.value === null || candidate.value === null) {
+      verdict = 'UNRESOLVED';
+    } else if (baseline.value === 0) {
+      reasons.push('baseline-zero');
+      verdict = 'UNRESOLVED';
+    } else {
+      delta = candidate.value - baseline.value;
+      deltaPct = (delta / baseline.value) * 100;
+      if (
+        check.policyMaxIncreasePct === null ||
+        check.policyMaxIncreasePct < 0
+      ) {
+        reasons.push('policy-unresolved');
+        verdict = 'UNRESOLVED';
+      } else if (
+        !scopeExpected.ok ||
+        !scopeCandidate.ok ||
+        baseline.value === null ||
+        candidate.value === null ||
+        baseline.reasons.length > 0 ||
+        candidate.reasons.length > 0
+      ) {
+        verdict = 'UNRESOLVED';
+      } else if (deltaPct > check.policyMaxIncreasePct) {
+        verdict =
+          check.policyOnExceed === 'INVESTIGATE' ? 'INVESTIGATE' : 'FAIL';
+      } else {
+        verdict = 'PASS';
+      }
+    }
+    if (verdict === 'PASS') pass += 1;
+    else if (verdict === 'FAIL') fail += 1;
+    else if (verdict === 'INVESTIGATE') investigate += 1;
+    else unresolved += 1;
+    metrics.push({
+      id: check.id,
+      label: check.label,
+      scope: check.scope,
+      baselineSha: baseline.sha ?? check.baseline.sha,
+      candidateSha: candidate.sha ?? check.candidate.sha,
+      baselineValue: baseline.value,
+      candidateValue: candidate.value,
+      delta,
+      deltaPct,
+      policyMaxIncreasePct: check.policyMaxIncreasePct,
+      policyOnExceed: check.policyOnExceed,
+      policySource: check.policySource,
+      verdict,
+      reasons,
+    });
+  }
+  const status: Verdict =
+    fail > 0
+      ? 'FAIL'
+      : unresolved > 0 || metrics.length === 0
+        ? 'UNRESOLVED'
+        : investigate > 0
+          ? 'INVESTIGATE'
+          : 'PASS';
+  return {
+    status,
+    counts: {
+      total: metrics.length,
+      pass,
+      fail,
+      unresolved,
+      investigate,
+    },
+    metrics,
+  };
+}
+
+function evaluateIntegrity(
+  integrity: EvidenceIntegrityInput | null,
+  loader: EvidenceLoader,
+  root: string,
+  issues: EvidenceIssue[],
+): EvaluationResult['evidenceIntegrity'] {
+  const checks: EvidenceCheck[] = [];
+  const allIssues = [...issues];
+  if (integrity === null) {
+    allIssues.push({
+      kind: 'integrity-input-missing',
+      detail: 'evidenceIntegrity block is missing; cannot claim integrity PASS',
+    });
+    return { status: 'UNRESOLVED', checks, issues: allIssues };
+  }
+  if (
+    integrity.required &&
+    integrity.checksumManifests.length === 0 &&
+    integrity.artifacts.length === 0 &&
+    integrity.shaBindings.length === 0
+  ) {
+    allIssues.push({
+      kind: 'integrity-checks-missing',
+      detail: 'evidence integrity is required but no checks are configured',
+    });
+  }
+  for (const manifestEntry of integrity.checksumManifests) {
+    const full = safeResolve(root, manifestEntry.path);
+    if (full === null || !existsSync(full)) {
+      const detail = 'checksum manifest missing or outside root';
+      allIssues.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        detail,
+      });
+      checks.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const lines = readFileSync(full, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.length > 0);
+    if (lines.length === 0) {
+      allIssues.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        detail: 'checksum manifest is empty',
+      });
+      checks.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        status: 'FAIL',
+        detail: 'empty',
+      });
+      continue;
+    }
+    let failed = 0;
+    for (const line of lines) {
+      const match = /^([0-9a-f]{64})  (.+)$/.exec(line);
+      if (!match) {
+        failed += 1;
+        allIssues.push({
+          kind: 'checksum-manifest-line',
+          path: manifestEntry.path,
+          detail: `malformed line: ${line.slice(0, 80)}`,
+        });
+        continue;
+      }
+      const expectedHash = match[1]!;
+      const artifactPath = match[2]!;
+      const joined = manifestEntry.baseDir
+        ? path.join(manifestEntry.baseDir, artifactPath)
+        : artifactPath;
+      const artifactFull = safeResolve(root, joined);
+      if (artifactFull === null || !existsSync(artifactFull)) {
+        failed += 1;
+        allIssues.push({
+          kind: 'artifact-missing',
+          path: artifactPath,
+          detail: 'listed in checksum manifest but missing',
+        });
+        continue;
+      }
+      const actual = sha256(readFileSync(artifactFull));
+      if (actual !== expectedHash) {
+        failed += 1;
+        allIssues.push({
+          kind: 'artifact-checksum',
+          path: artifactPath,
+          detail: `expected ${expectedHash}, got ${actual}`,
+        });
+      }
+    }
+    checks.push({
+      kind: 'checksum-manifest',
+      path: manifestEntry.path,
+      status: failed === 0 ? 'PASS' : 'FAIL',
+      detail:
+        failed === 0
+          ? `${lines.length} files verified`
+          : `${failed}/${lines.length} entries failed`,
+    });
+  }
+  for (const artifact of integrity.artifacts) {
+    const full = safeResolve(root, artifact.path);
+    if (full === null || !existsSync(full)) {
+      const detail = 'artifact missing or outside root';
+      allIssues.push({ kind: 'artifact-missing', path: artifact.path, detail });
+      checks.push({
+        kind: 'artifact',
+        path: artifact.path,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    if (artifact.expectedSha256 === null) {
+      if (integrity.required) {
+        const detail = 'required artifact has no expected checksum';
+        allIssues.push({
+          kind: 'artifact-checksum-missing',
+          path: artifact.path,
+          detail,
+        });
+        checks.push({
+          kind: 'artifact',
+          path: artifact.path,
+          status: 'FAIL',
+          detail,
+        });
+        continue;
+      }
+      checks.push({
+        kind: 'artifact',
+        path: artifact.path,
+        status: 'PASS',
+        detail: 'exists (no checksum required)',
+      });
+      continue;
+    }
+    if (!SHA64.test(artifact.expectedSha256)) {
+      const detail = 'expected checksum is not a 64-hex sha256';
+      allIssues.push({
+        kind: 'artifact-checksum-format',
+        path: artifact.path,
+        detail,
+      });
+      checks.push({
+        kind: 'artifact',
+        path: artifact.path,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const actual = sha256(readFileSync(full));
+    const ok = actual === artifact.expectedSha256;
+    if (!ok) {
+      allIssues.push({
+        kind: 'artifact-checksum',
+        path: artifact.path,
+        detail: `expected ${artifact.expectedSha256}, got ${actual}`,
+      });
+    }
+    checks.push({
+      kind: 'artifact',
+      path: artifact.path,
+      status: ok ? 'PASS' : 'FAIL',
+      detail: ok ? 'sha256 verified' : 'sha256 mismatch',
+    });
+  }
+  for (const binding of integrity.shaBindings) {
+    if (!COMMIT_SHA.test(binding.expectedSha)) {
+      const detail = 'expected SHA is not a 40-hex commit';
+      allIssues.push({
+        kind: 'sha-binding-format',
+        path: binding.evidencePath,
+        detail,
+      });
+      checks.push({
+        kind: 'sha-binding',
+        path: binding.evidencePath,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const loaded = loader.readJson(binding.evidencePath);
+    if (!loaded.ok) {
+      allIssues.push({
+        kind: 'sha-binding-read',
+        path: binding.evidencePath,
+        detail: loaded.detail,
+      });
+      checks.push({
+        kind: 'sha-binding',
+        path: binding.evidencePath,
+        status: 'FAIL',
+        detail: loaded.detail,
+      });
+      continue;
+    }
+    const resolved = resolvePointer(loaded.value, binding.pointer);
+    if (!resolved.found || typeof resolved.value !== 'string') {
+      const detail = `pointer ${binding.pointer} did not resolve to a string`;
+      allIssues.push({
+        kind: 'sha-binding-pointer',
+        path: binding.evidencePath,
+        detail,
+      });
+      checks.push({
+        kind: 'sha-binding',
+        path: binding.evidencePath,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const ok = resolved.value === binding.expectedSha;
+    if (!ok) {
+      allIssues.push({
+        kind: 'sha-binding-mismatch',
+        path: binding.evidencePath,
+        detail: `expected ${binding.expectedSha}, got ${resolved.value}`,
+      });
+    }
+    checks.push({
+      kind: 'sha-binding',
+      path: binding.evidencePath,
+      status: ok ? 'PASS' : 'FAIL',
+      detail: ok ? 'commit binding verified' : 'commit binding mismatch',
+    });
+  }
+  return {
+    status: allIssues.length > 0 ? 'FAIL' : 'PASS',
+    checks,
+    issues: allIssues,
+  };
+}
+
+function evaluateCurrentCandidate(
+  candidate: CurrentCandidateInput | null,
+): EvaluationResult['currentCandidateApplicability'] {
+  if (candidate === null) {
+    return {
+      status: 'REVALIDATION_REQUIRED',
+      sha: null,
+      measuredSha: null,
+      comparability: null,
+      rationale: null,
+      reasons: ['currentCandidate block missing'],
+    };
+  }
+  const reasons: string[] = [];
+  if (candidate.sha === null || !COMMIT_SHA.test(candidate.sha)) {
+    reasons.push('current candidate SHA missing or invalid');
+  }
+  if (!candidate.measured) {
+    reasons.push('current candidate has not been measured');
+  }
+  if (
+    candidate.measuredSha === null ||
+    !COMMIT_SHA.test(candidate.measuredSha)
+  ) {
+    reasons.push('measured candidate SHA missing or invalid');
+  } else if (
+    candidate.sha !== null &&
+    candidate.measuredSha !== candidate.sha
+  ) {
+    reasons.push('measured SHA differs from current candidate SHA');
+  }
+  if (candidate.comparability !== 'COMPARABLE') {
+    reasons.push(
+      `measurement comparability is ${candidate.comparability ?? 'missing'}`,
+    );
+  }
+  if (reasons.length === 0) {
+    return {
+      status: 'APPLICABLE',
+      sha: candidate.sha,
+      measuredSha: candidate.measuredSha,
+      comparability: candidate.comparability,
+      rationale: candidate.rationale,
+      reasons: [],
+    };
+  }
+  return {
+    status: 'REVALIDATION_REQUIRED',
+    sha: candidate.sha,
+    measuredSha: candidate.measuredSha,
+    comparability: candidate.comparability,
+    rationale: candidate.rationale,
+    reasons,
+  };
+}
+
+export function evaluateManifest(
+  rawManifest: unknown,
+  options: { root: string; inputPath?: string | null } = {
+    root: process.cwd(),
+  },
+): EvaluationResult {
+  const root = path.resolve(options.root);
+  const manifest = parseManifest(rawManifest);
+  const loader = new EvidenceLoader(root);
+  const issues: EvidenceIssue[] = [];
+  const requireShaBinding = manifest.integrity
+    ? manifest.integrity.required
+    : false;
+  const historicalOptimization = evaluateHistoricalTargets(
+    manifest,
+    loader,
+    issues,
+    requireShaBinding,
+  );
+  const historicalIntegrityIssues = issues.splice(0, issues.length);
+  const performanceRegression = evaluateRegressions(
+    manifest,
+    loader,
+    issues,
+    requireShaBinding,
+  );
+  const regressionIntegrityIssues = issues.splice(0, issues.length);
+  const combinedIssues = [
+    ...historicalIntegrityIssues,
+    ...regressionIntegrityIssues,
+  ];
+  const evidenceIntegrity = evaluateIntegrity(
+    manifest.integrity,
+    loader,
+    root,
+    combinedIssues,
+  );
+  const currentCandidateApplicability = evaluateCurrentCandidate(
+    manifest.currentCandidate,
+  );
+
+  const hasFail =
+    historicalOptimization.status === 'FAIL' ||
+    performanceRegression.status === 'FAIL' ||
+    evidenceIntegrity.status === 'FAIL';
+  const allPass =
+    historicalOptimization.status === 'PASS' &&
+    performanceRegression.status === 'PASS' &&
+    evidenceIntegrity.status === 'PASS' &&
+    currentCandidateApplicability.status === 'APPLICABLE';
+  const strictVerdict: Verdict = hasFail
+    ? 'FAIL'
+    : allPass
+      ? 'PASS'
+      : 'UNRESOLVED';
+
+  let inputSha: string | null = null;
+  const inputPath: string | null = options.inputPath ?? null;
+  if (inputPath !== null) {
+    const full = safeResolve(root, inputPath);
+    if (full !== null && existsSync(full)) {
+      inputSha = sha256(readFileSync(full));
+    }
+  }
+  return {
+    schemaVersion: 1,
+    evaluator: { name: 'caching-closure-semantic-gate', version: '1.0.0' },
+    input: {
+      path: inputPath,
+      sha256: inputSha,
+      schemaVersion: manifest.schemaVersion,
+      provenance: manifest.provenance,
+    },
+    historicalOptimization,
+    performanceRegression,
+    evidenceIntegrity: {
+      status: evidenceIntegrity.status,
+      checks: evidenceIntegrity.checks,
+      issues: evidenceIntegrity.issues,
+    },
+    currentCandidateApplicability,
+    strictVerdict,
+    strictPass: strictVerdict === 'PASS',
+  };
+}
+
+function formatPercent(value: number | null): string {
+  return value === null ? 'n/a' : `${value.toFixed(2)}%`;
+}
+
+export function formatHuman(result: EvaluationResult): string {
+  const lines: string[] = [];
+  lines.push(
+    `caching-closure semantic gate: ${result.strictVerdict} (strict=${result.strictPass})`,
+  );
+  lines.push(
+    `historicalOptimization: ${result.historicalOptimization.status} (pass=${result.historicalOptimization.counts.pass}, fail=${result.historicalOptimization.counts.fail}, unresolved=${result.historicalOptimization.counts.unresolved})`,
+  );
+  for (const metric of result.historicalOptimization.metrics) {
+    lines.push(
+      `- ${metric.id}: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${formatPercent(metric.reductionPct)} reduction, threshold >=${metric.thresholdMinReduction === null ? 'n/a' : `${(metric.thresholdMinReduction * 100).toFixed(0)}%`}) [${metric.comparability ?? 'missing'}]${metric.originalVerdict ? ` original=${metric.originalVerdict}` : ''}`,
+    );
+  }
+  lines.push(
+    `performanceRegression: ${result.performanceRegression.status} (pass=${result.performanceRegression.counts.pass}, fail=${result.performanceRegression.counts.fail}, unresolved=${result.performanceRegression.counts.unresolved}, investigate=${result.performanceRegression.counts.investigate})`,
+  );
+  for (const metric of result.performanceRegression.metrics) {
+    lines.push(
+      `- ${metric.id}: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${metric.deltaPct === null ? 'n/a' : `${metric.deltaPct >= 0 ? '+' : ''}${metric.deltaPct.toFixed(2)}%`}) policy=${metric.policyMaxIncreasePct ?? 'unresolved'}${metric.policyOnExceed === 'INVESTIGATE' ? ' investigate' : ''}`,
+    );
+  }
+  lines.push(
+    `evidenceIntegrity: ${result.evidenceIntegrity.status} (checks=${result.evidenceIntegrity.checks.length}, issues=${result.evidenceIntegrity.issues.length})`,
+  );
+  for (const issue of result.evidenceIntegrity.issues) {
+    lines.push(
+      `! ${issue.kind}${issue.path ? ` ${issue.path}` : ''}: ${issue.detail}`,
+    );
+  }
+  lines.push(
+    `currentCandidateApplicability: ${result.currentCandidateApplicability.status}${result.currentCandidateApplicability.reasons.length > 0 ? ` (${result.currentCandidateApplicability.reasons.join('; ')})` : ''}`,
+  );
+  return lines.join('\n');
+}
+
+function parseArgs(argv: string[]): {
+  root: string;
+  input: string;
+  jsonOut: string | null;
+  jsonOnly: boolean;
+} {
+  let root = process.cwd();
+  let input =
+    'docs/chore/caching-refinement/final-housekeeping/benchmark-inputs.json';
+  let jsonOut: string | null = null;
+  let jsonOnly = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!;
+    if (arg === '--root') {
+      root = argv[++index] ?? root;
+    } else if (arg === '--input') {
+      input = argv[++index] ?? input;
+    } else if (arg === '--json-out') {
+      jsonOut = argv[++index] ?? null;
+    } else if (arg === '--json') {
+      jsonOnly = true;
+    } else if (arg === '--help' || arg === '-h') {
+      console.log(
+        'Usage: bun scripts/benchmark/caching-closure/evaluate.ts --input <manifest.json> [--json-out <result.json>] [--json] [--root <dir>]',
+      );
+      process.exit(0);
+    }
+  }
+  return { root, input, jsonOut, jsonOnly };
+}
+
+async function main(): Promise<number> {
+  const args = parseArgs(process.argv.slice(2));
+  const root = path.resolve(args.root);
+  const inputFull = safeResolve(root, args.input);
+  if (inputFull === null || !existsSync(inputFull)) {
+    console.error(`semantic-gate: input manifest missing: ${args.input}`);
+    return 2;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(inputFull, 'utf8'));
+  } catch (error) {
+    console.error(
+      `semantic-gate: malformed input manifest: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return 2;
+  }
+  const result = evaluateManifest(raw, { root, inputPath: args.input });
+  if (args.jsonOut !== null) {
+    const outputFull = safeResolve(root, args.jsonOut);
+    if (outputFull === null) {
+      console.error(`semantic-gate: json output escapes root: ${args.jsonOut}`);
+      return 2;
+    }
+    mkdirSync(path.dirname(outputFull), { recursive: true });
+    writeFileSync(outputFull, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+  }
+  if (args.jsonOnly) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(formatHuman(result));
+  }
+  return result.strictPass ? 0 : 1;
+}
+
+if (import.meta.main) {
+  process.exit(await main());
+}
