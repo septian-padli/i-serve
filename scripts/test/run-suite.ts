@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { SQL } from 'bun';
 import '../../tests/setup/offline-ai';
-import { startTestSmtpServer } from '../../tests/setup/test-smtp-server';
+import {
+  startTestSmtpServer,
+  type TestSmtpServer,
+} from '../../tests/setup/test-smtp-server';
 import {
   SMTP_OWNERSHIP_ENV_KEY,
   createSmtpOwnershipMarker,
@@ -9,8 +13,23 @@ import {
   assertIsolatedTestDatabase,
   parseDatabaseTarget,
 } from '../database/guard';
-import { TestEnvError } from '../test-env/types';
+import { getProcessStartTime } from '../test-env/locking';
+import {
+  clearRunRecord,
+  runRecordPath,
+  writeRunRecord,
+  type RunRecord,
+} from '../test-env/run-record';
+import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
 import { runPreflight, type SuiteMode } from './preflight';
+import { runCleanupSequence } from './runner-cleanup';
+import {
+  cleanupFailureExitCode,
+  createRunnerShutdownController,
+  RUNNER_SHUTDOWN_GRACE_MS,
+  signalExitCode,
+  type RunnerInterruptSignal,
+} from './runner-shutdown';
 import {
   prepareRunnerIntegration,
   runnerPlaceholderDatabaseUrl,
@@ -141,6 +160,263 @@ export interface RunSuiteOptions {
   stderr?: 'inherit' | number;
   stdin?: 'inherit' | 'ignore';
 }
+
+export { cleanupFailureExitCode, RUNNER_SHUTDOWN_GRACE_MS, signalExitCode };
+export type { RunnerInterruptSignal };
+
+interface IntegratedSuiteInput {
+  mode: SuiteMode;
+  options: RunSuiteOptions;
+  integration: RunnerIntegration;
+  admin: SQL;
+  maintenanceUrl: string;
+  databaseName: string;
+  envSource: Env;
+  testArgs: string[];
+  templateUrl: string;
+}
+
+/**
+ * Opt-in runner orchestration. The persisted run record is written before the
+ * ephemeral database exists and cleared after the child exit and database drop,
+ * before the lease is released. A failed drop, unverified child exit, record
+ * clear or lease release keeps the lease and record for next-run recovery.
+ */
+async function runIntegratedSuite(
+  input: IntegratedSuiteInput,
+): Promise<number> {
+  const {
+    mode,
+    options,
+    integration,
+    admin,
+    maintenanceUrl,
+    databaseName,
+    envSource,
+    testArgs,
+    templateUrl,
+  } = input;
+  const config = integration.config;
+  const leaseToken = integration.context.leaseToken;
+  const createdAt = new Date().toISOString();
+  let runRecord: RunRecord = {
+    schemaVersion: TEST_ENV_SCHEMA_VERSION,
+    slot: config.slot,
+    leaseToken,
+    runToken: randomBytes(16).toString('hex'),
+    mode,
+    phase: 'setup',
+    databaseName,
+    child: null,
+    createdAt,
+    updatedAt: createdAt,
+  };
+  let recordWritten = false;
+
+  const persistRecord = (
+    patch: Partial<Pick<RunRecord, 'phase' | 'child' | 'databaseName'>>,
+  ): void => {
+    runRecord = {
+      ...runRecord,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    writeRunRecord(config, runRecord);
+  };
+
+  let created = false;
+  let smtp: TestSmtpServer | undefined;
+  let child: Bun.Subprocess | null = null;
+  const childShutdown = createRunnerShutdownController();
+  let cleanupStarted = false;
+  let cleanupFailed = false;
+
+  const onSigint = (): void => childShutdown.signal('SIGINT');
+  const onSigterm = (): void => childShutdown.signal('SIGTERM');
+  process.on('SIGINT', onSigint);
+  process.on('SIGTERM', onSigterm);
+
+  const cleanup = async (): Promise<void> => {
+    if (cleanupStarted) return;
+    cleanupStarted = true;
+    let childGone = true;
+
+    if (recordWritten && runRecord.child !== null) {
+      try {
+        persistRecord({ phase: 'cleanup' });
+      } catch (error) {
+        cleanupFailed = true;
+        console.error(
+          `run-suite ${mode}: failed to record cleanup phase in ${runRecordPath(config)}: ${errorMessage(error)}`,
+        );
+      }
+    }
+
+    // The direct child must be confirmed gone before the database or lease is
+    // touched; otherwise retain both for stale-run recovery.
+    const activeChild = child;
+    if (activeChild !== null) {
+      try {
+        const status = await childShutdown.ensureExited();
+        if (!status.exited || status.rejected) {
+          childGone = false;
+          cleanupFailed = true;
+          console.error(
+            `run-suite ${mode}: test child pid ${activeChild.pid} exit was not verified; keeping lease and run record ${runRecordPath(config)}`,
+          );
+        }
+      } catch (error) {
+        childGone = false;
+        cleanupFailed = true;
+        console.error(
+          `run-suite ${mode}: failed to terminate test child pid ${activeChild.pid}: ${errorMessage(error)}; keeping lease and run record ${runRecordPath(config)}`,
+        );
+      }
+    }
+
+    const smtpServer = smtp;
+    const outcome = await runCleanupSequence({
+      label: `run-suite ${mode}`,
+      runRecordPath: runRecordPath(config),
+      childGone,
+      databaseCreated: created,
+      databaseName,
+      recordWritten,
+      dropDatabase: async () => {
+        try {
+          await admin.unsafe(
+            `DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`,
+          );
+        } catch (forceError) {
+          try {
+            await admin.unsafe(`DROP DATABASE IF EXISTS "${databaseName}"`);
+          } catch (fallbackError) {
+            throw new Error(
+              `WITH (FORCE) failed: ${errorMessage(forceError)}; without FORCE: ${errorMessage(fallbackError)}`,
+            );
+          }
+        }
+      },
+      closeSmtp: smtpServer ? () => smtpServer.close() : undefined,
+      closeAdmin: () => admin.close(),
+      clearRunRecord: () => clearRunRecord(config, leaseToken),
+      releaseLease: async () => {
+        const released = await integration.context.release();
+        return released !== false;
+      },
+      report: (message) => console.error(message),
+    });
+    if (outcome.cleanupFailed) cleanupFailed = true;
+  };
+
+  let exitCode = 1;
+  try {
+    writeRunRecord(config, runRecord);
+    recordWritten = true;
+
+    let role: { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
+    try {
+      const rows = await admin`
+        SELECT rolcreatedb, rolsuper
+        FROM pg_roles
+        WHERE rolname = current_user
+      `;
+      role = rows[0] as
+        { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
+    } catch (error) {
+      throw new Error(
+        `cannot connect to maintenance database "${parseDatabaseTarget(maintenanceUrl, 'maintenance URL').database}": ${errorMessage(error)}`,
+      );
+    }
+    if (!role?.rolcreatedb && !role?.rolsuper) {
+      throw new Error(
+        'test database role needs CREATEDB (or superuser) to create ephemeral run databases',
+      );
+    }
+    if (childShutdown.interruptedSignal !== null) {
+      throw new Error('interrupted during test setup');
+    }
+
+    await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
+    created = true;
+    if (childShutdown.interruptedSignal !== null) {
+      throw new Error('interrupted during test setup');
+    }
+
+    const ephemeralUrl = replaceDatabase(templateUrl, databaseName);
+    if (mode !== 'e2e') {
+      smtp = await startTestSmtpServer();
+      if (childShutdown.interruptedSignal !== null) {
+        throw new Error('interrupted during test setup');
+      }
+    }
+    const env = childEnvironment(
+      childIntegrationEnvironment(envSource),
+      mode,
+      ephemeralUrl,
+      smtp ? { host: smtp.host, port: smtp.port } : undefined,
+    );
+    const preflight = await runPreflight(mode, env, { root: options.cwd });
+    console.log(`preflight ${preflight.mode}: OK (ephemeral ${databaseName})`);
+    if (childShutdown.interruptedSignal !== null) {
+      throw new Error('interrupted during test setup');
+    }
+
+    persistRecord({ phase: 'spawning', child: null });
+    if (childShutdown.interruptedSignal !== null) {
+      throw new Error('interrupted during test setup');
+    }
+    const spawned = Bun.spawn({
+      cmd: commandFor(mode, testArgs),
+      cwd: options.cwd,
+      env,
+      stdout: options.stdout ?? 'inherit',
+      stderr: options.stderr ?? 'inherit',
+      stdin: options.stdin ?? 'inherit',
+    });
+    child = spawned;
+    childShutdown.attach(spawned);
+    const startTime = getProcessStartTime(spawned.pid) ?? '';
+    persistRecord({
+      phase: 'child',
+      child: { pid: spawned.pid, startTime },
+    });
+    if (childShutdown.interruptedSignal !== null) {
+      childShutdown.signal(childShutdown.interruptedSignal);
+    }
+
+    const code = await spawned.exited;
+    const signal = childShutdown.interruptedSignal;
+    exitCode = signal !== null ? signalExitCode(signal) : code;
+  } catch (error) {
+    const signal = childShutdown.interruptedSignal;
+    if (signal === null) {
+      console.error(`run-suite ${mode}: FAILED`);
+      console.error(errorMessage(error));
+      exitCode = 1;
+    } else {
+      exitCode = signalExitCode(signal);
+    }
+  } finally {
+    try {
+      await cleanup();
+    } catch (error) {
+      cleanupFailed = true;
+      console.error(
+        `run-suite ${mode}: unexpected cleanup failure: ${errorMessage(error)}`,
+      );
+    } finally {
+      process.off('SIGINT', onSigint);
+      process.off('SIGTERM', onSigterm);
+    }
+    const signal = childShutdown.interruptedSignal;
+    if (signal !== null) {
+      exitCode = signalExitCode(signal);
+    }
+    exitCode = cleanupFailureExitCode(exitCode, cleanupFailed);
+  }
+  return exitCode;
+}
 /**
  * Runs one test suite against an ephemeral isolated database and returns the
  * child exit code. Reused by the evidence gate to test archived snapshots.
@@ -217,10 +493,23 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
     console.error(`run-suite ${mode}: FAILED\n- ${errorMessage(error)}`);
     return releaseRunnerLease(integration, mode, 1);
   }
+  if (integration) {
+    return runIntegratedSuite({
+      mode,
+      options,
+      integration,
+      admin,
+      maintenanceUrl,
+      databaseName,
+      envSource,
+      testArgs,
+      templateUrl,
+    });
+  }
   let created = false;
   let exitCode = 1;
-  let child: ReturnType<typeof Bun.spawn> | null = null;
-  let smtp: Awaited<ReturnType<typeof startTestSmtpServer>> | undefined;
+  let child: Bun.Subprocess | null = null;
+  let smtp: TestSmtpServer | undefined;
   let interrupted = false;
 
   const onSignal = (signal: 'SIGINT' | 'SIGTERM') => {

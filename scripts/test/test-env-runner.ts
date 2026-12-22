@@ -16,6 +16,8 @@ import {
 export interface RunnerContext {
   /** Connection URL for the dedicated environment's PostgreSQL server. */
   templateUrl: string;
+  /** Token identifying the held runner lease in persisted run records. */
+  leaseToken: string;
   /** Releases the runner lease. Safe to call once, after cleanup. */
   release(): boolean | void | Promise<boolean | void>;
 }

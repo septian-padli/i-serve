@@ -45,6 +45,11 @@ import {
   verifyGarageReady,
 } from './garage';
 import {
+  inspectRunRecord,
+  recoverStaleRunnerRun,
+  runRecordPath,
+} from './run-record';
+import {
   TestEnvError,
   type LeaseHandle,
   type LeaseState,
@@ -100,6 +105,7 @@ export interface RunnerContext {
   metadata: TestEnvMetadata;
   secrets: TestEnvSecrets;
   templateUrl: string;
+  leaseToken: string;
   release(): boolean;
 }
 
@@ -115,7 +121,24 @@ function leaseBlocker(lease: LeaseState): string | undefined {
 
 function assertLeaseAllows(config: TestEnvConfig, action: string): void {
   const state = getLeaseState(config);
-  if (state.status === 'stale' && clearStaleLease(config)) return;
+  if (state.status === 'stale') {
+    const runner = inspectRunRecord(config, 'stale');
+    if (runner.malformed || runner.record !== null) {
+      const path = runRecordPath(config);
+      const record = runner.record;
+      let childText = 'none';
+      if (record !== null && record.child !== null) {
+        childText = `pid ${record.child.pid}, start time ${record.child.startTime || 'unknown'}, ${runner.childAlive ? 'alive' : 'not alive'}`;
+      }
+      const recordText = runner.malformed
+        ? `the run record is malformed (${runner.error})`
+        : `a runner run record exists at phase ${record?.phase} (${record?.databaseName ?? 'no database'}, recorded child ${childText})`;
+      throw new TestEnvError(
+        `Cannot ${action}: test environment ${config.slot} has a stale lease from pid ${state.lease.pid} (start time ${state.lease.startTime || 'unknown'}, purpose "${state.lease.purpose}", acquired ${state.lease.acquiredAt}) and ${recordText} at ${path}. Refusing to auto-clear while runner state exists. Recover the stale runner run or verify the recorded process is gone and clear the stale lease and run record explicitly, then retry.`,
+      );
+    }
+    if (clearStaleLease(config)) return;
+  }
   const blocker = leaseBlocker(state);
   if (blocker) throw new TestEnvError(`Cannot ${action}: ${blocker}`);
 }
@@ -429,17 +452,20 @@ export async function statusEnvironment(
   };
   const lease = leaseSummary(config);
   report.lease = lease.lease;
+  const runner = inspectRunRecord(config, lease.lease);
   const existing = tryReadMetadata(config);
   if (existing.error) {
     report.classification = 'malformed';
     report.message = existing.error;
     if (lease.issue) report.ownershipIssues.push(lease.issue);
+    report.ownershipIssues.push(...runner.issues);
     return report;
   }
   const metadata = existing.metadata;
   if (!metadata) {
     report.message = 'no environment metadata for this slot';
     if (lease.issue) report.ownershipIssues.push(lease.issue);
+    report.ownershipIssues.push(...runner.issues);
     return report;
   }
   report.environmentId = metadata.environmentId;
@@ -458,9 +484,12 @@ export async function statusEnvironment(
   } catch (error) {
     report.classification = 'foreign';
     report.message = errorMessage(error);
+    if (lease.issue) report.ownershipIssues.push(lease.issue);
+    report.ownershipIssues.push(...runner.issues);
     return report;
   }
   if (lease.issue) report.ownershipIssues.push(lease.issue);
+  report.ownershipIssues.push(...runner.issues);
   if (dockerAvailable()) {
     try {
       const ownership = verifyOwnership(config, metadata);
@@ -500,16 +529,25 @@ export async function doctorEnvironment(
     checks: [],
   };
   const lease = leaseSummary(config);
+  const runner = inspectRunRecord(config, lease.lease);
   if (lease.issue) report.issues.push(lease.issue);
   if (lease.lease === 'active') {
     report.issues.push('an active lease exists; mutating commands will refuse');
   } else if (lease.lease === 'stale') {
-    report.issues.push(
-      'a stale lease exists; a mutating command will clear it after verifying the owner is gone',
-    );
+    if (runner.malformed || runner.record !== null) {
+      report.issues.push(
+        'a stale lease exists with a runner run record; mutating commands refuse until runner recovery or verified explicit cleanup',
+      );
+    } else {
+      report.issues.push(
+        'a stale lease exists; a mutating command will clear it after verifying the owner is gone',
+      );
+    }
   } else {
+    report.issues.push(...runner.issues);
     report.checks.push('lease: none');
   }
+  if (lease.lease !== 'none') report.issues.push(...runner.issues);
   const existing = tryReadMetadata(config);
   if (existing.error) {
     report.classification = 'malformed';
@@ -808,46 +846,64 @@ export async function acquireRunnerContext(
   if (!metadata) throw new TestEnvError('No test environment is initialized');
   assertMetadataMatchesConfig(config, metadata);
   assertMetadataPortsSafe(config, metadata);
+  if (metadata.status !== 'ready') {
+    throw new TestEnvError(
+      `Test environment is not ready (status ${metadata.status})`,
+    );
+  }
+  await assertDockerReady();
+  const ownership = verifyOwnership(config, metadata);
+  if (!ownership.ok) {
+    throw new TestEnvError(
+      `Refusing runner context: ownership check failed (${ownership.issues.join('; ')})`,
+    );
+  }
+  const bindings = verifyPublishedBindings(config, metadata, POSTGRES_SERVICE);
+  if (!bindings.ok) {
+    throw new TestEnvError(
+      `Refusing runner context: unsafe postgres bindings (${bindings.issues.join('; ')})`,
+    );
+  }
+  const secrets = readSecrets(config);
+  if (!secrets) throw new TestEnvError('Test environment secrets are missing');
+  const mismatch = secretsMatch(metadata, secrets);
+  if (mismatch) throw new TestEnvError(mismatch);
+  const identity = await verifyPostgresReady(metadata, secrets, {
+    expectedSystemId: metadata.postgresSystemId,
+  });
+  if (
+    metadata.postgresSystemId &&
+    metadata.postgresSystemId !== identity.systemId
+  ) {
+    throw new TestEnvError('PostgreSQL identity changed since initialization');
+  }
+  const templateUrl = postgresUrl(metadata, secrets);
+  await recoverStaleRunnerRun(config, templateUrl);
   const lease = await acquireRunnerLease(config);
   try {
-    if (metadata.status !== 'ready') {
-      throw new TestEnvError(
-        `Test environment is not ready (status ${metadata.status})`,
-      );
-    }
-    await assertDockerReady();
-    const ownership = verifyOwnership(config, metadata);
-    if (!ownership.ok) {
-      throw new TestEnvError(
-        `Refusing runner context: ownership check failed (${ownership.issues.join('; ')})`,
-      );
-    }
-    const bindings = verifyPublishedBindings(
-      config,
-      metadata,
-      POSTGRES_SERVICE,
-    );
-    if (!bindings.ok) {
-      throw new TestEnvError(
-        `Refusing runner context: unsafe postgres bindings (${bindings.issues.join('; ')})`,
-      );
-    }
-    const secrets = readSecrets(config);
-    if (!secrets)
-      throw new TestEnvError('Test environment secrets are missing');
-    const mismatch = secretsMatch(metadata, secrets);
-    if (mismatch) throw new TestEnvError(mismatch);
-    const identity = await verifyPostgresReady(metadata, secrets, {
-      expectedSystemId: metadata.postgresSystemId,
-    });
+    const current = readMetadata(config);
     if (
-      metadata.postgresSystemId &&
-      metadata.postgresSystemId !== identity.systemId
+      !current ||
+      current.generation !== metadata.generation ||
+      current.environmentId !== metadata.environmentId
     ) {
       throw new TestEnvError(
-        'PostgreSQL identity changed since initialization',
+        'Test environment changed while acquiring the runner lease; retry',
       );
     }
+    assertMetadataMatchesConfig(config, current);
+    assertMetadataPortsSafe(config, current);
+    if (current.status !== 'ready') {
+      throw new TestEnvError(
+        `Test environment is not ready (status ${current.status})`,
+      );
+    }
+    const currentSecrets = readSecrets(config);
+    if (!currentSecrets) {
+      throw new TestEnvError('Test environment secrets are missing');
+    }
+    const currentMismatch = secretsMatch(current, currentSecrets);
+    if (currentMismatch) throw new TestEnvError(currentMismatch);
     let released = false;
     const release = (): boolean => {
       if (released) return true;
@@ -856,9 +912,10 @@ export async function acquireRunnerContext(
       return ok;
     };
     return {
-      metadata,
-      secrets,
-      templateUrl: postgresUrl(metadata, secrets),
+      metadata: current,
+      secrets: currentSecrets,
+      templateUrl,
+      leaseToken: lease.token,
       release,
     };
   } catch (error) {

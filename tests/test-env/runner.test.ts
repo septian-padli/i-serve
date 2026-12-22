@@ -7,6 +7,11 @@ import {
   selectedTestEnv,
 } from '../../scripts/test/test-env-runner';
 import { TestEnvError } from '../../scripts/test-env/types';
+import {
+  RUNNER_SHUTDOWN_GRACE_MS,
+  cleanupFailureExitCode,
+  signalExitCode,
+} from '../../scripts/test/run-suite';
 
 describe('test environment selection', () => {
   it('treats an absent or blank ISE_TEST_ENV as no opt-in', async () => {
@@ -50,6 +55,25 @@ describe('test environment selection', () => {
     const url = new URL(runnerPlaceholderDatabaseUrl());
     expect(url.hostname).toBe('127.0.0.1');
     expect(url.port).toBe('1');
+  });
+});
+
+describe('runner interruption exit codes', () => {
+  it('maps SIGINT and SIGTERM to conventional shell exit codes', () => {
+    expect(signalExitCode('SIGINT')).toBe(130);
+    expect(signalExitCode('SIGTERM')).toBe(143);
+  });
+
+  it('forces a nonzero exit on cleanup failure without masking other failures', () => {
+    expect(cleanupFailureExitCode(0, false)).toBe(0);
+    expect(cleanupFailureExitCode(0, true)).toBe(1);
+    expect(cleanupFailureExitCode(2, true)).toBe(2);
+    expect(cleanupFailureExitCode(130, true)).toBe(130);
+    expect(cleanupFailureExitCode(143, true)).toBe(143);
+  });
+
+  it('uses a bounded five second grace before SIGKILL', () => {
+    expect(RUNNER_SHUTDOWN_GRACE_MS).toBe(5_000);
   });
 });
 
