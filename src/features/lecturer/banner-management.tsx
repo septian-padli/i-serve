@@ -98,12 +98,30 @@ export function BannerManagement() {
       showLoading: boolean;
       resetExpansion: boolean;
       errorFallback: string;
+      // Force a fresh authorized read when no mutation already invalidated the
+      // lecturer banner query (discard, retry). Mutation paths invalidate and
+      // await the same query first, so reading the cache reuses that single
+      // server-authoritative fetch instead of issuing a second one.
+      refetch?: boolean;
     }) => {
+      const queryKey = keys.lecturerBanners(profile.slug);
       if (options.showLoading) {
         setLoadState('loading');
       }
       try {
-        const { items } = await bannersClient.listAdmin();
+        if (options.refetch) {
+          await queryClient.refetchQueries(
+            { queryKey, exact: true, type: 'active' },
+            { cancelRefetch: false },
+          );
+        }
+        const state = queryClient.getQueryState<{
+          value: { items: Parameters<typeof toBannerDrafts>[0] };
+        }>(queryKey);
+        if (!state || state.status === 'error' || state.data === undefined) {
+          throw state?.error ?? new Error(options.errorFallback);
+        }
+        const items = state.data.value.items;
         const nextDrafts = toBannerDrafts(items);
         const etagEntries = await Promise.all(
           items.map(
@@ -124,9 +142,6 @@ export function BannerManagement() {
           setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
         }
         skipHydrationRef.current = true;
-        void queryClient.invalidateQueries({
-          queryKey: keys.lecturerBanners(profile.slug),
-        });
         setLoadState('ready');
       } catch (error) {
         if (options.showLoading) {
@@ -497,6 +512,7 @@ export function BannerManagement() {
         showLoading: false,
         resetExpansion: false,
         errorFallback: copy.discardErrorFallback,
+        refetch: true,
       });
       setBusy(null);
     })();
@@ -614,11 +630,11 @@ export function BannerManagement() {
           description={copy.loadErrorDescription}
           retryLabel={copy.retryAction}
           onRetry={() => {
-            bannersQuery.refetch();
             void refreshFromServer({
               showLoading: true,
               resetExpansion: true,
               errorFallback: copy.loadErrorDescription,
+              refetch: true,
             });
           }}
         />
