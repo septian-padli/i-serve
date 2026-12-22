@@ -12,6 +12,7 @@ import {
   CardHeader,
 } from '@/components/ui/card';
 import { Heading } from '@/components/ui/typography';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
 import { getAuthCopy } from './auth-copy';
 import { ResendVerificationControl } from './resend-verification';
 
@@ -56,6 +57,7 @@ export function VerificationRequiredPanel({
         setSignOutFailed(true);
         return;
       }
+      publishSessionEnded();
       window.location.assign(loginHref);
     } catch {
       setSignOutFailed(true);

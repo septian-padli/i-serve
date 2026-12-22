@@ -26,6 +26,7 @@ import {
   writeJson,
   type R04Label,
 } from './lib';
+import { resolveR04Reps } from './config';
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -59,7 +60,7 @@ ensureDir(outDir);
 const TARGETED_ONLY = process.env.R04_ONLY_TARGETED === '1';
 const ONLY_RECONNECT = process.env.R04_ONLY_RECONNECT === '1';
 const ONLY_JOURNEY = process.env.R04_ONLY_JOURNEY ?? '';
-const REPETITIONS = Number(process.env.R04_REPS ?? 20);
+const REPETITIONS = resolveR04Reps(process.env).reps;
 const TARGETED_REPETITIONS = Number(process.env.R04_TARGETED_REPS ?? 5);
 const EXTRA_COLD_REPETITIONS = Number(process.env.R04_EXTRA_COLD ?? 30);
 const SETTLE_IDLE_MS = 200;

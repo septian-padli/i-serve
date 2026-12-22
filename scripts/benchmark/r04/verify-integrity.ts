@@ -40,32 +40,149 @@ function scriptHashes(subdir: string): Record<string, string> {
 type HistoricalManifest = {
   files: Record<string, string>;
 };
+type FormattingEquivalenceFile = {
+  originalSha256: string;
+  formattedSha256: string;
+};
+type FormattingEquivalenceManifest = {
+  formattingCommit: string;
+  baseCommit: string;
+  files: Record<string, FormattingEquivalenceFile>;
+};
+type FormattingEquivalenceProof = {
+  file: string;
+  formattingCommit: string;
+  baseCommit: string;
+  originalSha256: string;
+  formattedSha256: string;
+};
 function verifyHistoricalHashes(): {
   checked: number;
   mismatches: string[];
   missing: string[];
+  formattingEquivalences: FormattingEquivalenceProof[];
 } {
   const manifestPath = path.join(
     R04_EVIDENCE_DEFAULT,
     'historical-integrity.json',
   );
-  if (!existsSync(manifestPath)) {
-    return { checked: 0, mismatches: [], missing: [manifestPath] };
+  const historicalManifestPath = existsSync(manifestPath)
+    ? manifestPath
+    : path.join(
+        R04_MAIN_ROOT,
+        'docs',
+        'chore',
+        'caching-refinement',
+        'r08-evidence',
+        'historical-integrity.json',
+      );
+  if (!existsSync(historicalManifestPath)) {
+    return {
+      checked: 0,
+      mismatches: [],
+      missing: [manifestPath],
+      formattingEquivalences: [],
+    };
   }
   const manifest = JSON.parse(
-    readFileSync(manifestPath, 'utf8'),
+    readFileSync(historicalManifestPath, 'utf8'),
   ) as HistoricalManifest;
+  const evidenceEquivalencePath = path.join(
+    R04_EVIDENCE_DEFAULT,
+    'historical-formatting-equivalence.json',
+  );
+  const equivalencePath = existsSync(evidenceEquivalencePath)
+    ? evidenceEquivalencePath
+    : path.join(
+        R04_MAIN_ROOT,
+        'scripts',
+        'benchmark',
+        'r04',
+        'historical-formatting-equivalence.json',
+      );
+  const equivalence = existsSync(equivalencePath)
+    ? (JSON.parse(
+        readFileSync(equivalencePath, 'utf8'),
+      ) as FormattingEquivalenceManifest)
+    : null;
+  const prettier = path.join(R04_MAIN_ROOT, 'node_modules', '.bin', 'prettier');
   const mismatches: string[] = [];
   const missing: string[] = [];
+  const formattingEquivalences: FormattingEquivalenceProof[] = [];
+  let formatCommitVerified = false;
+  let formatCommitOk = false;
+  if (equivalence) {
+    try {
+      formatCommitOk =
+        git(R04_MAIN_ROOT, [
+          'rev-parse',
+          `${equivalence.formattingCommit}^`,
+        ]) === equivalence.baseCommit;
+    } catch {
+      formatCommitOk = false;
+    }
+    formatCommitVerified = true;
+  }
   for (const [file, expected] of Object.entries(manifest.files)) {
     const absolute = path.join(R04_MAIN_ROOT, file);
     if (!existsSync(absolute)) {
       missing.push(file);
       continue;
     }
-    if (sha256(readFileSync(absolute)) !== expected) mismatches.push(file);
+    const actual = sha256(readFileSync(absolute));
+    if (actual === expected) continue;
+    const record = equivalence?.files[file];
+    if (
+      equivalence &&
+      formatCommitVerified &&
+      formatCommitOk &&
+      record &&
+      record.originalSha256 === expected &&
+      record.formattedSha256 === actual
+    ) {
+      const old = spawnSync(
+        'git',
+        ['show', `${equivalence.baseCommit}:${file}`],
+        {
+          cwd: R04_MAIN_ROOT,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024,
+        },
+      );
+      const formatted =
+        old.status === 0
+          ? spawnSync(prettier, ['--stdin-filepath', file], {
+              cwd: R04_MAIN_ROOT,
+              input: old.stdout,
+              encoding: 'utf8',
+              maxBuffer: 32 * 1024 * 1024,
+            })
+          : null;
+      if (
+        old.status === 0 &&
+        sha256(old.stdout) === expected &&
+        formatted &&
+        formatted.status === 0 &&
+        formatted.stdout === readFileSync(absolute, 'utf8')
+      ) {
+        formattingEquivalences.push({
+          file,
+          formattingCommit: equivalence.formattingCommit,
+          baseCommit: equivalence.baseCommit,
+          originalSha256: expected,
+          formattedSha256: actual,
+        });
+        continue;
+      }
+    }
+    mismatches.push(file);
   }
-  return { checked: Object.keys(manifest.files).length, mismatches, missing };
+  return {
+    checked: Object.keys(manifest.files).length,
+    mismatches,
+    missing,
+    formattingEquivalences,
+  };
 }
 
 const snapshots: Record<string, unknown> = {};
@@ -111,6 +228,18 @@ const main = {
   ],
 };
 const historical = verifyHistoricalHashes();
+const relativeEvidence = path.relative(
+  R04_MAIN_ROOT,
+  path.resolve(R04_EVIDENCE_DEFAULT),
+);
+if (
+  relativeEvidence === 'docs/chore/caching-refinement' ||
+  relativeEvidence.startsWith(`docs/chore/caching-refinement${path.sep}`)
+) {
+  throw new Error(
+    'Refusing to write source-integrity.json into tracked historical evidence; set R08_EVIDENCE_DIR to a new ignored output directory',
+  );
+}
 const report = {
   generatedAt: new Date().toISOString(),
   snapshots,

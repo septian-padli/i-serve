@@ -20,6 +20,7 @@ import {
   writeJson,
   type R04Label,
 } from './lib';
+import { resolveR04Reps } from './config';
 
 function cmd(command: string, args: string[], cwd = R04_MAIN_ROOT): string {
   const result = spawnSync(command, args, {
@@ -389,7 +390,7 @@ try {
         cwd: R04_MAIN_ROOT,
         env: {
           ...process.env,
-          R04_REPS: process.env.R08_REPS ?? '20',
+          R04_REPS: String(resolveR04Reps(process.env).reps),
           R04_TARGETED_REPS: '5',
           R04_BASE_URL: baseUrlFor(),
         },

@@ -289,6 +289,7 @@ export function UnitDetailView({
     queryKey: unitQueryKey,
     fetch: unitFetcher,
     access: unitAccessRequest(unitSlug),
+    validateBeforeFetch: true,
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
   });

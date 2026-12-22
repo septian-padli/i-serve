@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import {
+  buildR04AggregateCohortMetadata,
+  deriveR04CohortIdentity,
+} from './cohort';
 import {
   R04_EVIDENCE_DEFAULT,
   ensureDir,
@@ -394,6 +398,18 @@ const runMeta = {
     path.join(dir, 'measurement-run-after.json'),
   ),
 };
+const readOptionalJson = (file: string): unknown =>
+  existsSync(file) ? readJson<unknown>(file) : undefined;
+const cohortIdentity = deriveR04CohortIdentity({
+  beforeRun: runMeta.before,
+  afterRun: runMeta.after,
+  beforeFixture: readOptionalJson(
+    path.join(dir, 'fixture-manifest-before.json'),
+  ),
+  afterFixture: readOptionalJson(path.join(dir, 'fixture-manifest-after.json')),
+  environment: readOptionalJson(path.join(dir, 'environment.json')),
+});
+const cohortMetadata = buildR04AggregateCohortMetadata(cohortIdentity);
 
 const mainJourneys = [
   'student_catalog_flow',
@@ -994,6 +1010,8 @@ const aggregate = {
       finishedAt: runMeta.after.runFinishedAt,
       browserVersion: runMeta.after.browserVersion,
     },
+    cohort: cohortMetadata.cohort,
+    cohortIdentity: cohortMetadata.cohortIdentity,
   },
 };
 
@@ -1002,6 +1020,8 @@ console.log(
   JSON.stringify(
     {
       output: path.join(dir, 'aggregate.json'),
+      cohort: cohortMetadata.cohort,
+      cohortComparable: cohortIdentity.comparable,
       totals,
       r04HardGates,
       cold50CatalogCounts: cold50Catalog.counts,

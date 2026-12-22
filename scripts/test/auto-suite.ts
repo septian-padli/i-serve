@@ -195,6 +195,8 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/banners.spec.ts', 'e2e_base'],
   ['e2e/catch-the-point.spec.ts', 'e2e_full'],
   ['e2e/email-verification.spec.ts', 'e2e_full'],
+  ['e2e/fh13-banner-refresh.spec.ts', 'e2e_base'],
+  ['e2e/fh14-session-isolation.spec.ts', 'e2e_dashboard'],
   ['e2e/invitations-onboarding.spec.ts', 'e2e_full'],
   ['e2e/invitations.spec.ts', 'e2e_full'],
   ['e2e/landing.spec.ts', 'e2e_full'],

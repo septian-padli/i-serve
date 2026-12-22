@@ -161,6 +161,12 @@ export interface AuthorizedQueryOptions<TData> {
    */
   readonly access?: AccessRequest;
   readonly accessFor?: (data: TData) => AccessRequest;
+  /**
+   * Validate the static `access` snapshot before the data GET, so a denied
+   * resource never triggers a data request. Ignored when `accessFor` derives
+   * the request from fetched data.
+   */
+  readonly validateBeforeFetch?: boolean;
   readonly ttl?: keyof typeof CACHE_TTL_MS;
   readonly enabled?: boolean;
   /** Re-run fresh validation when these values change (e.g. filters). */
@@ -197,6 +203,7 @@ export function useAuthorizedQuery<TData>(
     fetch: fetcher,
     access,
     accessFor,
+    validateBeforeFetch = false,
     ttl,
     enabled = true,
     validationDeps = [],
@@ -236,14 +243,30 @@ export function useAuthorizedQuery<TData>(
     meta: ttl ? { ttl } : undefined,
     queryFn: async ({ signal }) => {
       assertClientActive(client);
-      let value = await fetcher({ signal });
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      let request = accessFor?.(value) ?? staticAccess;
-      let snapshot = await fetchAccessSnapshot(request, {
-        signal,
-        context: accessContext,
-      });
-      if (consistency && !consistency(value, snapshot)) {
+      let value: TData;
+      let request: AccessRequest;
+      let snapshot: AccessSnapshot;
+      if (validateBeforeFetch && !accessFor) {
+        // Availability-sensitive read: prove access before the data GET so a
+        // denied resource never produces a data request.
+        request = staticAccess;
+        snapshot = await fetchAccessSnapshot(request, {
+          signal,
+          context: accessContext,
+        });
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (
+          snapshot.scope.profileSlug !== profileSlug ||
+          snapshot.scope.role !== role
+        ) {
+          throw scopeMismatchError();
+        }
+        if (!allRequestedAvailable(snapshot, request)) {
+          throw resourceUnavailableError();
+        }
+        value = await fetcher({ signal });
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      } else {
         value = await fetcher({ signal });
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         request = accessFor?.(value) ?? staticAccess;
@@ -251,18 +274,27 @@ export function useAuthorizedQuery<TData>(
           signal,
           context: accessContext,
         });
-        if (!consistency(value, snapshot)) {
-          throw new Error('Fetched data did not match the fresh validation');
+        if (consistency && !consistency(value, snapshot)) {
+          value = await fetcher({ signal });
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          request = accessFor?.(value) ?? staticAccess;
+          snapshot = await fetchAccessSnapshot(request, {
+            signal,
+            context: accessContext,
+          });
+          if (!consistency(value, snapshot)) {
+            throw new Error('Fetched data did not match the fresh validation');
+          }
         }
-      }
-      if (
-        snapshot.scope.profileSlug !== profileSlug ||
-        snapshot.scope.role !== role
-      ) {
-        throw scopeMismatchError();
-      }
-      if (!allRequestedAvailable(snapshot, request)) {
-        throw resourceUnavailableError();
+        if (
+          snapshot.scope.profileSlug !== profileSlug ||
+          snapshot.scope.role !== role
+        ) {
+          throw scopeMismatchError();
+        }
+        if (!allRequestedAvailable(snapshot, request)) {
+          throw resourceUnavailableError();
+        }
       }
       assertClientActive(client);
       if (onValidated) {
@@ -288,10 +320,18 @@ export function useAuthorizedQuery<TData>(
     },
   });
 
+  // A settled validation for the current key+trigger must not rerun; the
+  // query-data dependency below only catches a first commit after mount.
+  const validationSettled =
+    validation.key === validationScopeKey &&
+    validation.trigger === validationTrigger &&
+    validation.state !== 'idle' &&
+    validation.state !== 'pending';
+
   // Fresh validation on mount, key change, resume/visibility/pageshow and
   // reconnect. It only validates; it never calls the data GET itself.
   React.useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || validationSettled) return;
     const trigger = validationTrigger;
     const effectQueryKey = queryKeyRef.current;
     const envelope = client.getQueryData<QueryEnvelope<TData>>(effectQueryKey);
@@ -412,6 +452,8 @@ export function useAuthorizedQuery<TData>(
     profileSlug,
     role,
     validationTrigger,
+    validationSettled,
+    query.dataUpdatedAt,
     accessContext,
     client,
   ]);
