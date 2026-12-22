@@ -1,0 +1,38 @@
+{
+  "labels": [
+    "before",
+    "after"
+  ],
+  "execution": [
+    {
+      "label": "before",
+      "commit": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+      "startedAt": "2026-12-22T20:59:32.856Z",
+      "finishedAt": "2026-12-22T21:15:38.508Z",
+      "exitCode": 0
+    },
+    {
+      "label": "after",
+      "commit": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+      "startedAt": "2026-12-22T21:15:38.508Z",
+      "finishedAt": "2026-12-22T21:31:44.866Z",
+      "exitCode": 0
+    }
+  ],
+  "paused": {
+    "paused": false,
+    "pgid": null,
+    "pids": [],
+    "processes": [],
+    "portsBefore": [],
+    "reason": "owner make dev process not found; left untouched"
+  },
+  "restore": {
+    "resumed": false,
+    "alive": [],
+    "portsAfter": [],
+    "health": null,
+    "reason": "owner dev was not paused"
+  },
+  "completedAt": "2026-12-22T21:31:44.869Z"
+}
