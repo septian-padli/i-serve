@@ -116,6 +116,23 @@ export function validateOwnershipLabels(
   return issues;
 }
 
+function validateComposeProjectLabel(
+  labels: Record<string, string>,
+  composeProject: string,
+  resourceName: string,
+): string[] {
+  const project = labels[COMPOSE_PROJECT_LABEL];
+  if (project === undefined) {
+    return [`${resourceName}: missing label ${COMPOSE_PROJECT_LABEL}`];
+  }
+  if (project !== composeProject) {
+    return [
+      `${resourceName}: belongs to compose project "${project}", expected "${composeProject}"`,
+    ];
+  }
+  return [];
+}
+
 export function evaluateOwnership(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
@@ -134,28 +151,29 @@ export function evaluateOwnership(
   const expectedVolumeNames = new Set(Object.values(metadata.volumes));
 
   for (const container of snapshot.containers) {
+    const resourceName = `container ${container.name || container.id}`;
     issues.push(
       ...validateOwnershipLabels(
         config,
         metadata,
         container.labels,
-        `container ${container.name || container.id}`,
+        resourceName,
+      ),
+      ...validateComposeProjectLabel(
+        container.labels,
+        config.composeProject,
+        resourceName,
       ),
     );
-    const project = container.labels[COMPOSE_PROJECT_LABEL];
-    if (project !== undefined && project !== config.composeProject) {
-      issues.push(
-        `container ${container.name}: belongs to compose project "${project}", expected "${config.composeProject}"`,
-      );
-    }
   }
   for (const volume of snapshot.volumes) {
+    const resourceName = `volume ${volume.name}`;
     issues.push(
-      ...validateOwnershipLabels(
-        config,
-        metadata,
+      ...validateOwnershipLabels(config, metadata, volume.labels, resourceName),
+      ...validateComposeProjectLabel(
         volume.labels,
-        `volume ${volume.name}`,
+        config.composeProject,
+        resourceName,
       ),
     );
     if (!expectedVolumeNames.has(volume.name)) {
@@ -163,31 +181,25 @@ export function evaluateOwnership(
         `volume ${volume.name}: unexpected volume for this environment`,
       );
     }
-    const project = volume.labels[COMPOSE_PROJECT_LABEL];
-    if (project !== undefined && project !== config.composeProject) {
-      issues.push(
-        `volume ${volume.name}: belongs to compose project "${project}", expected "${config.composeProject}"`,
-      );
-    }
   }
   for (const network of snapshot.networks) {
+    const resourceName = `network ${network.name}`;
     issues.push(
       ...validateOwnershipLabels(
         config,
         metadata,
         network.labels,
-        `network ${network.name}`,
+        resourceName,
+      ),
+      ...validateComposeProjectLabel(
+        network.labels,
+        config.composeProject,
+        resourceName,
       ),
     );
     if (network.name !== metadata.network) {
       issues.push(
         `network ${network.name}: unexpected network for this environment`,
-      );
-    }
-    const project = network.labels[COMPOSE_PROJECT_LABEL];
-    if (project !== undefined && project !== config.composeProject) {
-      issues.push(
-        `network ${network.name}: belongs to compose project "${project}", expected "${config.composeProject}"`,
       );
     }
   }
@@ -276,6 +288,64 @@ export function getComposeContainers(config: TestEnvConfig): OwnedContainer[] {
   }));
 }
 
+export type InspectedResourcesResult =
+  { ok: true; resources: OwnedVolume[] } | { ok: false; issue: string };
+
+export function parseInspectedResources(
+  kind: 'volume' | 'network',
+  fallbackName: string,
+  stdout: string,
+): InspectedResourcesResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return {
+      ok: false,
+      issue: `Unexpected docker ${kind} inspect output for ${fallbackName}`,
+    };
+  }
+  if (!Array.isArray(parsed)) {
+    return {
+      ok: false,
+      issue: `Unexpected docker ${kind} inspect output for ${fallbackName}: expected a JSON array`,
+    };
+  }
+  if (parsed.length === 0) {
+    return {
+      ok: false,
+      issue: `Unexpected docker ${kind} inspect output for ${fallbackName}: expected one resource entry`,
+    };
+  }
+  const resources: OwnedVolume[] = [];
+  for (const entry of parsed) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      return {
+        ok: false,
+        issue: `Unexpected docker ${kind} inspect output for ${fallbackName}: resource entry must be an object`,
+      };
+    }
+    const record = entry as Record<string, unknown>;
+    if (typeof record.Name !== 'string' || record.Name.trim() === '') {
+      return {
+        ok: false,
+        issue: `Unexpected docker ${kind} inspect output for ${fallbackName}: resource entry is missing its Name`,
+      };
+    }
+    resources.push({
+      name: record.Name,
+      labels: relevantLabels(parseLabels(record.Labels)),
+    });
+  }
+  if (!resources.some((resource) => resource.name === fallbackName)) {
+    return {
+      ok: false,
+      issue: `Unexpected docker ${kind} inspect output for ${fallbackName}: response does not contain the requested resource`,
+    };
+  }
+  return { ok: true, resources };
+}
+
 function inspectResources(
   kind: 'volume' | 'network',
   names: string[],
@@ -299,23 +369,13 @@ function inspectResources(
       }
       return;
     }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(result.stdout);
-    } catch {
-      throw new TestEnvError(
-        `Unexpected docker ${kind} inspect output for ${name}`,
-      );
+    const parsed = parseInspectedResources(kind, name, result.stdout);
+    if (!parsed.ok) {
+      issues.push(parsed.issue);
+      return;
     }
-    if (!Array.isArray(parsed)) return;
-    for (const entry of parsed) {
-      if (typeof entry !== 'object' || entry === null) continue;
-      const record = entry as Record<string, unknown>;
-      const resourceName = typeof record.Name === 'string' ? record.Name : name;
-      resources.set(resourceName, {
-        name: resourceName,
-        labels: relevantLabels(parseLabels(record.Labels)),
-      });
+    for (const resource of parsed.resources) {
+      resources.set(resource.name, resource);
     }
   };
 
@@ -329,7 +389,12 @@ function inspectResources(
     '--format',
     '{{.Name}}',
   ]);
-  if (listed.code === 0) {
+  if (listed.code !== 0) {
+    const detail = (listed.stderr.trim() || listed.stdout.trim()).slice(0, 500);
+    issues.push(
+      `failed to list ${kind}s: ${detail || `docker ${kind} ls failed`}`,
+    );
+  } else {
     for (const name of listed.stdout.split('\n')) {
       const trimmed = name.trim();
       if (trimmed !== '') inspect(trimmed);

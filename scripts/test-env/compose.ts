@@ -5,6 +5,7 @@ import {
   type CommandResult,
   type TestEnvConfig,
   type TestEnvMetadata,
+  type TestEnvPorts,
   type TestEnvSecrets,
 } from './types';
 
@@ -303,10 +304,195 @@ export async function waitForHealthy(
   );
 }
 
+export interface PublishedBinding {
+  containerPort: number;
+  protocol: 'tcp';
+  hostIp: '127.0.0.1';
+  hostPort: number;
+}
+
+export interface ParsedPublishedBindings {
+  ok: boolean;
+  issues: string[];
+  bindings: PublishedBinding[];
+}
+
+const PUBLISHED_PORT_KEY = /^(\d+)\/(tcp|udp)$/;
+const LOOPBACK_HOST = '127.0.0.1';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function parsePublishedBindings(
+  value: unknown,
+): ParsedPublishedBindings {
+  const issues: string[] = [];
+  const bindings: PublishedBinding[] = [];
+  if (!isPlainObject(value)) {
+    return {
+      ok: false,
+      issues: ['published ports must be a JSON object'],
+      bindings,
+    };
+  }
+  const entries = Object.entries(value);
+  if (entries.length === 0) {
+    return {
+      ok: false,
+      issues: ['published ports object is empty'],
+      bindings,
+    };
+  }
+  for (const [key, raw] of entries) {
+    const keyMatch = PUBLISHED_PORT_KEY.exec(key);
+    if (!keyMatch || keyMatch[0] !== key) {
+      issues.push(`malformed container port key "${key}"`);
+      continue;
+    }
+    const containerPort = Number(keyMatch[1]);
+    const protocol = keyMatch[2];
+    if (protocol !== 'tcp') {
+      issues.push(`unsupported protocol in container port key "${key}"`);
+      continue;
+    }
+    if (
+      !Number.isSafeInteger(containerPort) ||
+      containerPort < 1 ||
+      containerPort > 65535
+    ) {
+      issues.push(`invalid container port in key "${key}"`);
+      continue;
+    }
+    if (!Array.isArray(raw)) {
+      issues.push(`binding list for ${key} must be an array`);
+      continue;
+    }
+    if (raw.length === 0) {
+      issues.push(`binding list for ${key} is empty`);
+      continue;
+    }
+    if (raw.length > 1) {
+      issues.push(
+        `${key} has ${raw.length} bindings; exactly one loopback binding is required`,
+      );
+      continue;
+    }
+    const entry = raw[0];
+    if (!isPlainObject(entry)) {
+      issues.push(`binding for ${key} must be an object`);
+      continue;
+    }
+    let valid = true;
+    const hostIp = entry.HostIp;
+    if (hostIp !== LOOPBACK_HOST) {
+      issues.push(
+        `${key} HostIp must be ${LOOPBACK_HOST}, got ${JSON.stringify(hostIp) ?? 'missing'}`,
+      );
+      valid = false;
+    }
+    const hostPortRaw = entry.HostPort;
+    if (typeof hostPortRaw !== 'string' || !/^\d+$/.test(hostPortRaw)) {
+      issues.push(
+        `${key} HostPort must be a non-empty decimal string, got ${JSON.stringify(hostPortRaw) ?? 'missing'}`,
+      );
+      valid = false;
+    } else {
+      const hostPort = Number(hostPortRaw);
+      if (!Number.isSafeInteger(hostPort) || hostPort < 1 || hostPort > 65535) {
+        issues.push(`${key} HostPort ${hostPortRaw} is outside 1-65535`);
+        valid = false;
+      }
+      if (valid) {
+        bindings.push({
+          containerPort,
+          protocol: 'tcp',
+          hostIp: LOOPBACK_HOST,
+          hostPort,
+        });
+      }
+    }
+  }
+  return { ok: issues.length === 0, issues, bindings };
+}
+
+function expectedPublishedBindings(
+  service: string,
+  ports: TestEnvPorts,
+): Array<{ key: string; containerPort: number; expectedPort: number }> | null {
+  if (service === 'postgres') {
+    return [
+      {
+        key: '5432/tcp',
+        containerPort: 5432,
+        expectedPort: ports.postgres,
+      },
+    ];
+  }
+  if (service === 'garage') {
+    return [
+      {
+        key: '3900/tcp',
+        containerPort: 3900,
+        expectedPort: ports.garageS3,
+      },
+      {
+        key: '3903/tcp',
+        containerPort: 3903,
+        expectedPort: ports.garageAdmin,
+      },
+    ];
+  }
+  return null;
+}
+
+export function evaluatePublishedBindings(
+  service: string,
+  ports: TestEnvPorts,
+  portsValue: unknown,
+): { ok: boolean; issues: string[] } {
+  const expected = expectedPublishedBindings(service, ports);
+  if (!expected) {
+    return {
+      ok: false,
+      issues: [`Unsupported test-environment service: ${service}`],
+    };
+  }
+  const parsed = parsePublishedBindings(portsValue);
+  const issues = [...parsed.issues];
+  const publishedPorts = new Set(
+    parsed.bindings.map((binding) => binding.containerPort),
+  );
+  const expectedByPort = new Map(
+    expected.map((item) => [item.containerPort, item]),
+  );
+  for (const binding of parsed.bindings) {
+    const match = expectedByPort.get(binding.containerPort);
+    if (!match) {
+      issues.push(
+        `${service} publishes unexpected container port ${binding.containerPort}/${binding.protocol}: ${binding.hostIp}:${binding.hostPort}`,
+      );
+      continue;
+    }
+    if (binding.hostPort !== match.expectedPort) {
+      issues.push(
+        `${service} container port ${match.key} must bind ${LOOPBACK_HOST}:${match.expectedPort}, got ${binding.hostIp}:${binding.hostPort}`,
+      );
+    }
+  }
+  for (const item of expected) {
+    if (!publishedPorts.has(item.containerPort)) {
+      issues.push(`${service} does not publish container port ${item.key}`);
+    }
+  }
+  return { ok: issues.length === 0, issues };
+}
+
 export function verifyPublishedBindings(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
   service: string,
+  docker: (args: string[]) => CommandResult = runDocker,
 ): { ok: boolean; issues: string[] } {
   void config;
   if (service !== 'postgres' && service !== 'garage') {
@@ -316,7 +502,7 @@ export function verifyPublishedBindings(
     };
   }
   const [projectFilter, serviceFilter] = serviceFilters(metadata, service);
-  const listing = runDocker([
+  const listing = docker([
     'ps',
     '-a',
     '--filter',
@@ -346,55 +532,30 @@ export function verifyPublishedBindings(
       ],
     };
   }
-  const published = runDocker(['port', ids[0]]);
-  if (published.code !== 0) {
+  const inspected = docker([
+    'inspect',
+    '--format',
+    '{{json .NetworkSettings.Ports}}',
+    ids[0],
+  ]);
+  if (inspected.code !== 0) {
     return {
       ok: false,
       issues: [
-        `Failed to read published ports for ${service}: ${published.stderr.trim() || 'docker port failed'}`,
+        `Failed to inspect published ports for ${service}: ${inspected.stderr.trim() || 'docker inspect failed'}`,
       ],
     };
   }
-  const mappings = new Map<string, string[]>();
-  for (const line of published.stdout.split('\n')) {
-    const match = /^(\d+)\/(?:tcp|udp) -> (.+)$/.exec(line.trim());
-    if (!match) continue;
-    const addresses = mappings.get(match[1]) ?? [];
-    addresses.push(match[2].trim());
-    mappings.set(match[1], addresses);
+  let portsValue: unknown;
+  try {
+    portsValue = JSON.parse(inspected.stdout);
+  } catch {
+    return {
+      ok: false,
+      issues: [
+        `Failed to parse published ports JSON for ${service}: ${inspected.stdout.trim().slice(0, 200) || 'empty output'}`,
+      ],
+    };
   }
-  const expected: Array<[string, number]> =
-    service === 'postgres'
-      ? [['5432', metadata.ports.postgres]]
-      : [
-          ['3900', metadata.ports.garageS3],
-          ['3903', metadata.ports.garageAdmin],
-        ];
-  const issues: string[] = [];
-  const expectedPorts = new Set(expected.map(([port]) => port));
-  for (const [containerPort, addresses] of mappings) {
-    if (!expectedPorts.has(containerPort)) {
-      issues.push(
-        `${service} publishes unexpected container port ${containerPort}: ${addresses.join(', ')}`,
-      );
-    }
-  }
-  for (const [containerPort, expectedPort] of expected) {
-    const addresses = mappings.get(containerPort) ?? [];
-    const wanted = `127.0.0.1:${expectedPort}`;
-    if (addresses.length === 0) {
-      issues.push(
-        `${service} does not publish container port ${containerPort}`,
-      );
-    } else if (addresses.length > 1) {
-      issues.push(
-        `${service} container port ${containerPort} has multiple bindings: ${addresses.join(', ')}`,
-      );
-    } else if (addresses[0] !== wanted) {
-      issues.push(
-        `${service} container port ${containerPort} must bind ${wanted}, got ${addresses[0]}`,
-      );
-    }
-  }
-  return { ok: issues.length === 0, issues };
+  return evaluatePublishedBindings(service, metadata.ports, portsValue);
 }

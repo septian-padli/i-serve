@@ -99,6 +99,25 @@ describe('port validation', () => {
     ).rejects.toThrow(/Port 5601 is already in use/);
   });
 
+  it('rejects NaN, string, float and out-of-range port shapes', async () => {
+    const invalidPorts = [
+      { postgres: Number.NaN, garageS3: 5601, garageAdmin: 5602 },
+      {
+        postgres: '5600' as unknown as number,
+        garageS3: 5601,
+        garageAdmin: 5602,
+      },
+      { postgres: 5600, garageS3: 5601.5, garageAdmin: 5602 },
+      { postgres: 65536, garageS3: 5601, garageAdmin: 5602 },
+      { postgres: -1, garageS3: 5601, garageAdmin: 5602 },
+    ];
+    for (const invalid of invalidPorts) {
+      await expect(
+        assertPortsUsable(config, invalid, { isAvailable: () => true }),
+      ).rejects.toThrow(/integer between 1 and 65535/);
+    }
+  });
+
   it('rejects duplicate ports', async () => {
     await expect(
       assertPortsUsable(

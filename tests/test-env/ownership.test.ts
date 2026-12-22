@@ -6,6 +6,7 @@ import { expectedLabels, resolveConfig } from '../../scripts/test-env/config';
 import {
   assertSafeComposeProject,
   evaluateOwnership,
+  parseInspectedResources,
   validateOwnershipLabels,
   type OwnedContainer,
   type OwnedVolume,
@@ -156,6 +157,70 @@ describe('ownership evaluation', () => {
     expect(report.issues.join('\n')).toMatch(/belongs to compose project/);
   });
 
+  it('rejects a missing compose project label on containers, volumes and networks', () => {
+    const report = evaluateOwnership(
+      config,
+      metadata,
+      snapshot({
+        containers: [
+          {
+            id: 'id-container',
+            name: 'iserve-postgres-1',
+            service: 'postgres',
+            state: 'running',
+            labels: { ...ownedLabels() },
+          },
+        ],
+        volumes: [
+          {
+            name: metadata.volumes.postgres,
+            labels: { ...ownedLabels() },
+          },
+        ],
+        networks: [
+          {
+            name: metadata.network,
+            labels: { ...ownedLabels() },
+          },
+        ],
+      }),
+    );
+    expect(report.ok).toBe(false);
+    const issues = report.issues.join('\n');
+    expect(issues).toMatch(
+      /container .*missing label com\.docker\.compose\.project/,
+    );
+    expect(issues).toMatch(
+      /volume .*missing label com\.docker\.compose\.project/,
+    );
+    expect(issues).toMatch(
+      /network .*missing label com\.docker\.compose\.project/,
+    );
+  });
+
+  it('rejects foreign compose project labels on volumes and networks', () => {
+    const foreignProject = 'iserve-testenv-t1-ffffffff';
+    const foreignLabels = {
+      ...ownedLabels(),
+      [COMPOSE_PROJECT]: foreignProject,
+    };
+    const report = evaluateOwnership(
+      config,
+      metadata,
+      snapshot({
+        volumes: [volume(metadata.volumes.postgres, foreignLabels)],
+        networks: [{ name: metadata.network, labels: foreignLabels }],
+      }),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(
+      /volume .*belongs to compose project/,
+    );
+    expect(report.issues.join('\n')).toMatch(
+      /network .*belongs to compose project/,
+    );
+  });
+
   it('rejects foreign worktree and generation labels', () => {
     const report = evaluateOwnership(
       config,
@@ -218,6 +283,84 @@ describe('ownership evaluation', () => {
     );
     expect(report.ok).toBe(false);
     expect(report.issues.join('\n')).toMatch(/unexpected network/);
+  });
+});
+
+describe('resource inspect parsing', () => {
+  it('parses an inspect array and keeps only relevant labels', () => {
+    const parsed = parseInspectedResources(
+      'volume',
+      metadata.volumes.postgres,
+      JSON.stringify([
+        {
+          Name: metadata.volumes.postgres,
+          Labels: {
+            [COMPOSE_PROJECT]: config.composeProject,
+            ...ownedLabels(),
+            unrelated: 'ignored',
+          },
+        },
+      ]),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error('expected parsed resources');
+    expect(parsed.resources).toEqual([
+      {
+        name: metadata.volumes.postgres,
+        labels: {
+          [COMPOSE_PROJECT]: config.composeProject,
+          ...ownedLabels(),
+        },
+      },
+    ]);
+  });
+
+  it('fails closed on malformed or non-array inspect output', () => {
+    const malformed = parseInspectedResources(
+      'volume',
+      'fallback-volume',
+      '{not json',
+    );
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) {
+      expect(malformed.issue).toMatch(
+        /Unexpected docker volume inspect output for fallback-volume/,
+      );
+    }
+    for (const stdout of ['null', '{}', '{"Name":"x"}', '"x"']) {
+      const parsed = parseInspectedResources(
+        'network',
+        'fallback-network',
+        stdout,
+      );
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok) {
+        expect(parsed.issue).toMatch(/expected a JSON array/);
+      }
+    }
+  });
+
+  it('fails closed on malformed entries, missing names and mismatched resources', () => {
+    for (const value of [
+      [],
+      [null],
+      ['x'],
+      [[]],
+      [{ Labels: ownedLabels() }],
+      [{ Name: 'other-network', Labels: ownedLabels() }],
+    ]) {
+      const parsed = parseInspectedResources(
+        'network',
+        metadata.network,
+        JSON.stringify(value),
+      );
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok) {
+        expect(parsed.issue).toMatch(
+          /expected one resource entry|must be an object|missing its Name|does not contain the requested resource/,
+        );
+      }
+    }
   });
 });
 
