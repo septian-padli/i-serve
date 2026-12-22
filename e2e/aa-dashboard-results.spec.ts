@@ -547,4 +547,50 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       page.getByRole('heading', { level: 1, name: 'Learning Results' }),
     ).toHaveCount(0);
   });
+
+  for (const elapsed of [0, 300]) {
+    test(`Pending results search debounce then browser Back at ${elapsed}ms clears draft search`, async ({
+      page,
+    }) => {
+      await ensureLecturer(page);
+      await page.goto('/admin/results');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Learning Results' }),
+      ).toBeVisible();
+      await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+
+      const searchInput = page.getByPlaceholder('Name, unit, scenario', {
+        exact: true,
+      });
+      await expect(searchInput).toBeVisible();
+      await expect(searchInput).toHaveValue('');
+
+      // Let the App Router track the new entry without remounting the page.
+      await page.evaluate(() => {
+        window.history.pushState(
+          null,
+          '',
+          `${window.location.pathname}?page=2`,
+        );
+      });
+      await expect(page).toHaveURL(/\/admin\/results\?page=2$/);
+      await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
+
+      const now = Date.now();
+      await page.clock.install({ time: now });
+      await page.clock.pauseAt(now + 10_000);
+      await searchInput.fill('pending search');
+      // Back can arrive during either the toolbar timer or the URL hook timer.
+      if (elapsed) await page.clock.runFor(elapsed);
+      await expect(page).toHaveURL(/\/admin\/results\?page=2$/);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/admin\/results$/);
+
+      await page.clock.runFor(1_000);
+      await expect(page).toHaveURL(/\/admin\/results$/);
+      await expect(searchInput).toHaveValue('');
+      await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+    });
+  }
 });

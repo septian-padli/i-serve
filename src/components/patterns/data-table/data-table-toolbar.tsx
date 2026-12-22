@@ -102,21 +102,28 @@ export function DataTableToolbar({
 }: DataTableToolbarProps) {
   const search = toolbar.search;
   const externalSearch = search?.value ?? '';
-  const [searchDraftState, setSearchDraftState] = React.useState({
-    source: externalSearch,
-    value: externalSearch,
-  });
+  const [searchDraftState, setSearchDraftState] = React.useState<{
+    source: string;
+    value: string;
+  } | null>(null);
   const searchDraft =
-    searchDraftState.source === externalSearch
+    searchDraftState?.source === externalSearch
       ? searchDraftState.value
       : externalSearch;
   const searchTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  React.useEffect(
-    () => () => clearTimeout(searchTimerRef.current ?? undefined),
-    [],
-  );
+  React.useEffect(() => {
+    const discardDraft = () => {
+      clearTimeout(searchTimerRef.current ?? undefined);
+      setSearchDraftState(null);
+    };
+    window.addEventListener('popstate', discardDraft);
+    return () => {
+      window.removeEventListener('popstate', discardDraft);
+      clearTimeout(searchTimerRef.current ?? undefined);
+    };
+  }, []);
   const handleSearchChange = React.useCallback(
     (next: string) => {
       setSearchDraftState({ source: externalSearch, value: next });
