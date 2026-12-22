@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { LECTURER_EMAIL, LECTURER_PASSWORD } from './accounts';
+import { retryDelaySeconds } from './retry-after';
 import { computeEntityEtag } from '../../src/features/learning-content/etag';
 import type { BannerAdmin, BannerWrite } from '../../src/contracts/dto';
 
@@ -48,10 +49,15 @@ async function signInLecturer(): Promise<LecturerSession> {
       }),
     });
     if (response.status === 429 && attempt === 0) {
-      const retryAfter = Number(response.headers.get('retry-after') ?? 10);
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(Math.max(retryAfter, 1) + 1, 15) * 1000),
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(
+        resolve,
+        retryDelaySeconds(
+          response.headers.get('x-retry-after'),
+          response.headers.get('retry-after'),
+        ) * 1000,
       );
+      await promise;
       continue;
     }
     const header = readCookieHeader(response);

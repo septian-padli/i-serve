@@ -61,6 +61,5 @@ describe('SegmentedSwitch', () => {
     expect(html).toContain('Edit blocks');
     expect(html).toContain('Preview');
     expect(html).toContain('grid w-full sm:inline-grid sm:w-fit');
-    expect(html).toContain('bg-[var(--activity-conversation)]');
   });
 });

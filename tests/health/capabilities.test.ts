@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import net from 'node:net';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { problemSchema } from '../../src/contracts/dto';
 import { closeAuthDatabase } from '../../src/infrastructure/auth/database';
 import { resetMailerForTests } from '../../src/infrastructure/email';
@@ -41,6 +42,7 @@ type EnvKey = (typeof ENV_KEYS)[number];
 const saved = new Map<EnvKey, string | undefined>();
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 if (!testDatabaseUrl) throw new Error('TEST_DATABASE_URL is required');
+assertIsolatedTestDatabase(testDatabaseUrl, process.env.DATABASE_URL);
 
 let blackhole: net.Server | null = null;
 const blackholeSockets: net.Socket[] = [];
@@ -152,6 +154,7 @@ describe('capability report', () => {
 
     const response = await callCapabilities(TOKEN);
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     const document = (await response.json()) as {
       status: string;
       capabilities: Record<string, { state: string; required: boolean }>;

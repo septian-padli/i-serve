@@ -1,0 +1,8 @@
+invocation_id,sample_id,test_file,test_count,passed,junit_total_ms,hook_before_all_ms,hook_before_each_total_ms,hook_before_each_count,hook_after_all_ms,reset_and_migrate_count,reset_and_migrate_ms,schema_reset_count,schema_reset_ms,first_migration_count,first_migration_ms,replay_migration_count,replay_migration_ms,fixture_profile_count,fixture_profile_ms,derived_test_body_ms
+R06-INV-01,S1,tests/health/readiness.test.ts,8,8,3124.89,0.384,0,0,10.363,0,0,0,0,0,0,0,0,0,0,3124.89
+R06-INV-02,S2,tests/auth/invitations-routes.test.ts,21,21,1003.313,1235.462,0,0,0.507,0,0,1,11.922,1,455.426,0,0,0,0,1003.313
+R06-INV-03,S3+S4,tests/banners/banners-service.test.ts,6,6,3666.914,6.457,3216.679,6,1.691,6,3184.621,6,401.216,6,2666.854,6,115.09,6,30.652,450.235
+R06-INV-03,S3+S4,tests/banners/banner-image-service.test.ts,5,5,2819.789,3.077,2409.475,5,0.602,5,2386.474,5,396.118,5,1914.481,5,74.683,5,22.114,410.314
+R06-INV-04,S5,tests/database/accounts-uniqueness.test.ts,6,6,24.583,357.265,0,0,0.224,1,356.232,1,9.308,1,335.198,1,11.538,0,0,24.583
+R06-INV-05,S3+S4,tests/banners/banners-service.test.ts,6,6,3125.817,7.109,2700.104,6,0.829,6,2665.531,6,384.978,6,2186.523,6,92.523,6,32.528,425.713
+R06-INV-05,S3+S4,tests/banners/banner-image-service.test.ts,5,5,2998.871,6.86,2520.444,5,0.423,5,2494.44,5,353.915,5,2022.477,5,116.652,5,25.102,478.427

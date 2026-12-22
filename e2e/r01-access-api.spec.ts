@@ -7,10 +7,28 @@ test.describe('R01 fresh access validation API', () => {
   test('rejects unauthenticated access validation requests', async ({
     request,
   }) => {
+    // Keep this probe standalone: the request fixture starts with an empty
+    // cookie jar, so no sign-in setup can accidentally authenticate it.
     const response = await request.get('/api/v1/me/access');
     expect(response.status()).toBe(401);
     expect(response.headers()['cache-control']).toBe('no-store');
-    expect(response.headers()['content-type']).toContain('application/problem+json');
+    expect(response.headers()['content-type']).toContain(
+      'application/problem+json',
+    );
+    const problem = (await response.json()) as {
+      status: number;
+      code: string;
+      title: string;
+      instance: string;
+      requestId: string;
+    };
+    expect(problem).toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+      title: 'Unauthorized',
+      instance: '/api/v1/me/access',
+    });
+    expect(response.headers()['x-request-id']).toBe(problem.requestId);
   });
 
   test('validates scope and returns opaque unit/result availability only', async ({
@@ -18,11 +36,7 @@ test.describe('R01 fresh access validation API', () => {
   }) => {
     const fixtures = readDashboardFixtures();
     await page.goto('/login');
-    await signIn(
-      page,
-      fixtures.studentA.email,
-      fixtures.studentA.password,
-    );
+    await signIn(page, fixtures.studentA.email, fixtures.studentA.password);
     await expect(page).toHaveURL(/\/app(\?|$)/);
 
     const ok = await page.request.get(
@@ -52,13 +66,16 @@ test.describe('R01 fresh access validation API', () => {
       'slug',
     ]);
     const pending = snapshot.results.find(
-      (r) => r.sessionSlug === fixtures.studentASessionSlugs.conversationLatestPending,
+      (r) =>
+        r.sessionSlug ===
+        fixtures.studentASessionSlugs.conversationLatestPending,
     );
     const withheld = snapshot.results.find(
       (r) => r.sessionSlug === fixtures.studentASessionSlugs.activityWithheld,
     );
     const otherStudent = snapshot.results.find(
-      (r) => r.sessionSlug === fixtures.studentBSessionSlugs.conversationCompleted,
+      (r) =>
+        r.sessionSlug === fixtures.studentBSessionSlugs.conversationCompleted,
     );
     expect(pending).toMatchObject({
       available: true,

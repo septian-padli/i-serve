@@ -1,11 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
+import { assertManagedPlaywrightEnvironment } from './scripts/test/e2e-managed';
+import {
+  E2E_FIXTURE_PROFILE_ENV,
+  parseFixtureProfile,
+} from './scripts/test/e2e-fixtures';
 
+const MANAGED = process.env.ISE_E2E_MANAGED === '1';
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? '';
 const REALTIME_PORT = Number(process.env.E2E_REALTIME_PORT ?? 3101);
-const REALTIME_PUBLIC_URL =
-  process.env.E2E_REALTIME_PUBLIC_URL ?? `ws://127.0.0.1:${REALTIME_PORT}`;
+const REALTIME_PUBLIC_URL = MANAGED
+  ? `ws://127.0.0.1:${REALTIME_PORT}`
+  : (process.env.E2E_REALTIME_PUBLIC_URL ?? `ws://127.0.0.1:${REALTIME_PORT}`);
+assertManagedPlaywrightEnvironment(process.env, PORT, REALTIME_PORT);
+const fixtureProfile =
+  process.env.ISE_E2E_MANAGED === '1'
+    ? parseFixtureProfile(process.env[E2E_FIXTURE_PROFILE_ENV])
+    : 'full';
+const realtimeNeeded =
+  fixtureProfile === 'full' || fixtureProfile.includes('realtime');
 
 const serverEnv = {
   ...(process.env as Record<string, string>),
@@ -16,6 +30,7 @@ const serverEnv = {
   LOG_LEVEL: 'silent',
   ASSET_STORAGE_DRIVER: 'mock',
   ISERVE_E2E_SPEECH_FIXTURES: 'true',
+  ENABLE_QUEUE_DISPATCH: 'false',
   /**
    * Registration now fails closed with 503 when no mail can be sent. Provide a
    * syntactically complete but unreachable relay so sign-up and resend stay
@@ -67,6 +82,7 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   reporter: [['list', { colors: false }]],
+  outputDir: process.env.E2E_OUTPUT_DIR ?? 'test-results',
   globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL: BASE_URL,
@@ -77,6 +93,13 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
+    // Browser matrix policy: this Chromium project is the always-available
+    // baseline. e2e/audio-player.spec.ts also launches Firefox and WebKit
+    // directly; those targets skip with an explicit reason unless their
+    // binaries are installed (`bunx playwright install firefox webkit`).
+    // CI installs Chromium only. For release verification, install the extra
+    // browsers and set E2E_REQUIRE_CROSS_BROWSER=1 so a missing engine fails
+    // instead of skipping.
     {
       name: 'chromium',
       use: {
@@ -97,29 +120,38 @@ export default defineConfig({
         {
           command:
             process.env.E2E_WEB_SERVER_COMMAND ??
-            `bun --bun ./node_modules/.bin/next start --port ${PORT}`,
+            `bun scripts/test/start-production.ts --hostname 127.0.0.1 --port ${PORT}`,
           url: `${BASE_URL}/api/health`,
-          reuseExistingServer: !process.env.CI,
+          reuseExistingServer: false,
+          gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
           timeout: 120_000,
           env: {
             ...serverEnv,
             REALTIME_PUBLIC_URL,
           },
         },
-        {
-          command:
-            process.env.E2E_REALTIME_COMMAND ??
-            'bun scripts/runtime/start-realtime.ts',
-          port: REALTIME_PORT,
-          reuseExistingServer: !process.env.CI,
-          timeout: 120_000,
-          env: {
-            ...serverEnv,
-            REALTIME_HOST: '127.0.0.1',
-            REALTIME_PORT: String(REALTIME_PORT),
-            REALTIME_ALLOWED_ORIGINS: BASE_URL,
-            ENABLE_QUEUE_DISPATCH: 'false',
-          },
-        },
+        ...(realtimeNeeded
+          ? [
+              {
+                command:
+                  process.env.E2E_REALTIME_COMMAND ??
+                  'bun scripts/runtime/start-realtime.ts',
+                port: REALTIME_PORT,
+                reuseExistingServer: false,
+                gracefulShutdown: {
+                  signal: 'SIGTERM' as const,
+                  timeout: 5_000,
+                },
+                timeout: 120_000,
+                env: {
+                  ...serverEnv,
+                  REALTIME_HOST: '127.0.0.1',
+                  REALTIME_PORT: String(REALTIME_PORT),
+                  REALTIME_ALLOWED_ORIGINS: BASE_URL,
+                  ENABLE_QUEUE_DISPATCH: 'false',
+                },
+              },
+            ]
+          : []),
       ],
 });

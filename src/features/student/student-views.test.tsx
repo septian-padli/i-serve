@@ -357,7 +357,7 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(conv).toContain(convCopy.detail.micCheckAction);
       expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
       expect(conv).toContain('bg-[var(--activity-conversation)]');
-      expect(conv).toContain('bg-[var(--activity-conversation-soft)]/75');
+      expect(conv).toContain('border-[var(--activity-conversation-line)]');
       expect(conv).not.toContain('bg-[var(--activity-ai)]');
       expect(conv).not.toContain('bg-[var(--activity-vocab-soft)]/75');
       expect(conv).toContain(convCopy.initiatorStudentShort);

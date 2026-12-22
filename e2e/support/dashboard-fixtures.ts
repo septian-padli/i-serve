@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { e2eOutputPath } from './output';
 
 export interface DashboardFixtureAccount {
   name: string;
@@ -25,9 +26,7 @@ export interface DashboardE2eFixtures {
   };
 }
 
-export const DASHBOARD_FIXTURES_PATH = path.join(
-  process.cwd(),
-  'test-results',
+export const DASHBOARD_FIXTURES_PATH = e2eOutputPath(
   '.e2e-dashboard-fixtures.json',
 );
 
