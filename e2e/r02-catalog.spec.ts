@@ -412,6 +412,33 @@ test.describe('R02 catalog projection and security states', () => {
     expect(log.card, 'cached card page reused after validation').toEqual([]);
   });
 
+  test('unit detail validates access before issuing the unit data GET', async ({
+    page,
+  }) => {
+    await signInStudent(page);
+    await gotoCatalog(page);
+    const log = track(page);
+    await page.route('**/api/v1/me/access*', async (route) => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(resolve, 1200);
+      await promise;
+      await route.continue();
+    });
+    await page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/app/learning/${EXTRA_UNIT_SLUG}(\\?|$)`),
+    );
+    await page.waitForTimeout(300);
+    expect(
+      log.detail,
+      'no unit data GET before fresh access validation resolves',
+    ).toEqual([]);
+    await expect(
+      page.getByRole('heading', { level: 1, name: EXTRA_UNIT_TITLE }),
+    ).toBeVisible();
+    expect(log.detail).toHaveLength(1);
+    await page.unroute('**/api/v1/me/access*');
+  });
   test('card and access endpoints keep their authorization boundaries', async ({
     page,
     request,
