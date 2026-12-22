@@ -1,5 +1,5 @@
 export const TEST_ENV_SCHEMA_VERSION = 1 as const;
-export const TEST_ENV_SLOTS = ['t1'] as const;
+export const TEST_ENV_SLOTS = ['t1', 't2'] as const;
 export type SlotId = (typeof TEST_ENV_SLOTS)[number];
 
 export const TEST_ENV_LABEL_PREFIX = 'com.iserve.test-env';

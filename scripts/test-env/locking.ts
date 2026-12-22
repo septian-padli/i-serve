@@ -17,6 +17,7 @@ import type {
   LeaseState,
   LifecycleLockHandle,
   ProcessIdentity,
+  SlotId,
   TestEnvConfig,
 } from './types';
 import {
@@ -303,6 +304,8 @@ export async function acquireLifecycleLock(
 }
 
 export function releaseLifecycleLock(handle: LifecycleLockHandle): void {
+  if (!(TEST_ENV_SLOTS as readonly string[]).includes(handle.slot)) return;
+  if (basename(handle.lockPath) !== `${handle.slot}.lock`) return;
   const guardPath = join(dirname(handle.lockPath), `${handle.slot}.guard`);
   withFileLock(guardPath, () => {
     let current: LockOwner | null;
@@ -389,7 +392,7 @@ function validateLease(value: unknown, path: string): LeaseRecord {
   };
 }
 
-function readLeaseFile(path: string): LeaseRecord | null {
+function readLeaseFile(path: string, expectedSlot: SlotId): LeaseRecord | null {
   let stat;
   try {
     stat = lstatSync(path);
@@ -418,7 +421,13 @@ function readLeaseFile(path: string): LeaseRecord | null {
   } catch {
     throw new TestEnvError(`Malformed JSON in lease file ${path}`);
   }
-  return validateLease(value, path);
+  const record = validateLease(value, path);
+  if (record.slot !== expectedSlot) {
+    throw new TestEnvError(
+      `Invalid lease file ${path}: slot ${record.slot} does not match selected slot ${expectedSlot}`,
+    );
+  }
+  return record;
 }
 
 /**
@@ -429,11 +438,12 @@ function readLeaseFile(path: string): LeaseRecord | null {
  */
 function unlinkLeaseIf(
   path: string,
+  expectedSlot: SlotId,
   predicate: (record: LeaseRecord) => boolean,
 ): boolean {
   let current: LeaseRecord | null;
   try {
-    current = readLeaseFile(path);
+    current = readLeaseFile(path, expectedSlot);
   } catch {
     return false;
   }
@@ -450,7 +460,7 @@ function unlinkLeaseIf(
 }
 
 export function readLease(config: TestEnvConfig): LeaseRecord | null {
-  return readLeaseFile(leasePath(config));
+  return readLeaseFile(leasePath(config), config.slot);
 }
 
 export function getLeaseState(config: TestEnvConfig): LeaseState {
@@ -484,9 +494,14 @@ export function clearStaleLease(config: TestEnvConfig): boolean {
   return withFileLock(leaseGuardPath(config), () => {
     // Read and liveness-check once under the guard so the unlink cannot race
     // a newer lease and holds the guard for at most one bounded `ps` probe.
-    const record = readLeaseFile(path);
+    const record = readLeaseFile(path, config.slot);
     if (record === null || isProcessAlive(record)) return false;
-    return unlinkLeaseIf(path, (current) => current.token === record.token);
+    return unlinkLeaseIf(
+      path,
+      config.slot,
+      (current) =>
+        current.slot === config.slot && current.token === record.token,
+    );
   });
 }
 
@@ -500,7 +515,11 @@ export function clearStaleLeaseIfToken(
   return withFileLock(leaseGuardPath(config), () =>
     unlinkLeaseIf(
       path,
-      (record) => record.token === expectedToken && !isProcessAlive(record),
+      config.slot,
+      (record) =>
+        record.slot === config.slot &&
+        record.token === expectedToken &&
+        !isProcessAlive(record),
     ),
   );
 }
@@ -528,7 +547,7 @@ export function acquireLease(
   };
 
   return withFileLock(leaseGuardPath(config), () => {
-    const existing = readLeaseFile(path);
+    const existing = readLeaseFile(path, config.slot);
     if (existing !== null) {
       if (existing.pid === process.pid) {
         throw new TestEnvError(
@@ -562,8 +581,15 @@ export function acquireLease(
 }
 
 export function releaseLease(handle: LeaseHandle): boolean {
+  if (!(TEST_ENV_SLOTS as readonly string[]).includes(handle.slot))
+    return false;
+  if (basename(handle.path) !== `${handle.slot}.json`) return false;
   const guardPath = join(dirname(handle.path), `${handle.slot}.guard`);
   return withFileLock(guardPath, () =>
-    unlinkLeaseIf(handle.path, (record) => record.token === handle.token),
+    unlinkLeaseIf(
+      handle.path,
+      handle.slot,
+      (record) => record.slot === handle.slot && record.token === handle.token,
+    ),
   );
 }

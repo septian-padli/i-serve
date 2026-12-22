@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { parseSlot, resolveConfig } from './config';
+import { parseSlot, resolveConfig, TEST_ENV_RUNNER_ENV } from './config';
 import {
   doctorEnvironment,
   downEnvironment,
@@ -10,14 +10,15 @@ import {
   type DoctorReport,
   type StatusReport,
 } from './lifecycle';
-import { TestEnvError } from './types';
+import { TEST_ENV_SLOTS, TestEnvError } from './types';
 
-const USAGE = `usage: test-env <up|status|doctor|down|reset|storage-smoke> t1 [flags]
-  up            start or reuse the environment (--garage to enable Garage)
+const SLOT_CHOICES = TEST_ENV_SLOTS.join('|');
+const USAGE = `usage: test-env <up|status|doctor|down|reset|storage-smoke> <${SLOT_CHOICES}> [flags]
+  up            start or reuse the selected slot (--garage to enable Garage lazily)
   status        read-only environment summary
   doctor        read-only health and ownership checks
-  down          stop owned services, keep volumes and metadata
-  reset         remove owned services and volumes (requires --confirm)
+  down          stop owned services for the selected slot, keep volumes and metadata
+  reset         remove owned services and volumes for the selected slot (requires --confirm)
   storage-smoke exercise the Garage bucket and report the object key`;
 
 export interface CliOptions {
@@ -44,7 +45,15 @@ export function parseArgs(argv: readonly string[]): CliOptions {
   }
   const slot = args.shift();
   if (!slot || slot.startsWith('-')) {
-    throw new TestEnvError('a slot is required (t1)', 2);
+    throw new TestEnvError(`a slot is required (${SLOT_CHOICES})`, 2);
+  }
+  try {
+    parseSlot(slot);
+  } catch (error) {
+    throw new TestEnvError(
+      error instanceof Error ? error.message : String(error),
+      2,
+    );
   }
   const options: CliOptions = {
     command: command as CliOptions['command'],
@@ -110,15 +119,19 @@ function printLines(lines: readonly string[]): void {
 }
 
 async function run(options: CliOptions): Promise<number> {
+  let selectedSlot: string;
   try {
-    parseSlot(options.slot);
+    selectedSlot = parseSlot(options.slot);
   } catch (error) {
     throw new TestEnvError(
       error instanceof Error ? error.message : String(error),
       2,
     );
   }
-  const config = resolveConfig(undefined, process.env);
+  const config = resolveConfig(undefined, {
+    ...process.env,
+    [TEST_ENV_RUNNER_ENV]: selectedSlot,
+  });
   switch (options.command) {
     case 'up': {
       const result = await upEnvironment(config, { garage: options.garage });

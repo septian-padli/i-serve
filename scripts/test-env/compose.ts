@@ -1,5 +1,10 @@
 import { redactSecrets } from './config';
-import { imageAvailable, runDocker } from './ownership';
+import {
+  imageAvailable,
+  runDocker,
+  validateComposeProjectLabel,
+  validateOwnershipLabels,
+} from './ownership';
 import {
   TestEnvError,
   type CommandResult,
@@ -19,6 +24,72 @@ const SERVICE_IMAGES: Record<TestEnvService, string> = {
 const DEFAULT_COMPOSE_TIMEOUT_MS = 120_000;
 const DEFAULT_DOCKER_TIMEOUT_MS = 30_000;
 const HEALTHY_POLL_MS = 300;
+const COMPOSE_SERVICE_LABEL = 'com.docker.compose.service';
+
+function composeIdentityIssues(
+  config: TestEnvConfig,
+  metadata: TestEnvMetadata,
+): string[] {
+  const issues: string[] = [];
+  if (metadata.slot !== config.slot) {
+    issues.push(
+      `metadata slot "${metadata.slot}" does not match selected slot "${config.slot}"`,
+    );
+  }
+  if (metadata.worktreeHash !== config.worktreeHash) {
+    issues.push(
+      `metadata worktree "${metadata.worktreeHash}" does not match selected worktree "${config.worktreeHash}"`,
+    );
+  }
+  if (metadata.composeProject !== config.composeProject) {
+    issues.push(
+      `metadata compose project "${metadata.composeProject}" does not match selected project "${config.composeProject}"`,
+    );
+  }
+  const resourcePrefix = `${metadata.composeProject}-`;
+  const resources = [
+    ['postgres volume', metadata.volumes.postgres],
+    ['garage meta volume', metadata.volumes.garageMeta],
+    ['garage data volume', metadata.volumes.garageData],
+    ['network', metadata.network],
+  ] as const;
+  const seen = new Set<string>();
+  for (const [label, name] of resources) {
+    if (!name.startsWith(resourcePrefix)) {
+      issues.push(
+        `${label} "${name}" does not belong to compose project "${metadata.composeProject}"`,
+      );
+    }
+    if (seen.has(name)) {
+      issues.push(`${label} "${name}" is not unique in this environment`);
+    }
+    seen.add(name);
+  }
+  return issues;
+}
+
+function portRangeIssues(config: TestEnvConfig, ports: TestEnvPorts): string[] {
+  const issues: string[] = [];
+  const values = [ports.postgres, ports.garageS3, ports.garageAdmin];
+  for (const port of values) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      issues.push(`invalid test-environment port ${String(port)}`);
+      continue;
+    }
+    if (port < config.portRange.start || port > config.portRange.end) {
+      issues.push(
+        `port ${port} is outside slot ${config.slot} range ${config.portRange.start}-${config.portRange.end}`,
+      );
+    }
+    if (config.developmentPorts.includes(port)) {
+      issues.push(`port ${port} conflicts with a development service`);
+    }
+  }
+  if (new Set(values).size !== values.length) {
+    issues.push('test-environment ports must be distinct');
+  }
+  return issues;
+}
 
 function redactOutput(text: string, secrets: TestEnvSecrets): string {
   const values: Record<string, string | undefined> = {
@@ -46,6 +117,12 @@ export function composeBaseArgs(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
 ): string[] {
+  const issues = composeIdentityIssues(config, metadata);
+  if (issues.length > 0) {
+    throw new TestEnvError(
+      `Refusing to run compose for a mismatched test environment: ${issues.join('; ')}`,
+    );
+  }
   return ['compose', '-p', metadata.composeProject, '-f', config.composeFile];
 }
 
@@ -54,7 +131,20 @@ export function composeEnvironment(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
 ): Record<string, string> {
-  void config;
+  const issues = composeIdentityIssues(config, metadata);
+  if (secrets.slot !== metadata.slot) {
+    issues.push(
+      `secrets slot "${secrets.slot}" does not match metadata slot "${metadata.slot}"`,
+    );
+  }
+  if (secrets.generation !== metadata.generation) {
+    issues.push('secrets generation does not match metadata generation');
+  }
+  if (issues.length > 0) {
+    throw new TestEnvError(
+      `Refusing to run compose for a mismatched test environment: ${issues.join('; ')}`,
+    );
+  }
   const environment: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== 'COMPOSE_PROJECT_NAME') {
@@ -234,10 +324,11 @@ export async function getServiceStatus(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
   service: TestEnvService,
+  docker: (args: string[]) => CommandResult = runDocker,
 ): Promise<ServiceStatus> {
   void config;
   const [projectFilter, serviceFilter] = serviceFilters(metadata, service);
-  const listing = runDocker([
+  const listing = docker([
     'ps',
     '-a',
     '--filter',
@@ -259,7 +350,7 @@ export async function getServiceStatus(
       `Multiple containers match ${service} in compose project ${metadata.composeProject}`,
     );
   }
-  const inspected = runDocker([
+  const inspected = docker([
     'inspect',
     '--format',
     '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.Name}}',
@@ -270,9 +361,14 @@ export async function getServiceStatus(
       `Failed to inspect the ${service} container: ${inspected.stderr.trim() || 'docker inspect failed'}`,
     );
   }
-  const [state = 'unknown', health = 'none', name = ''] = inspected.stdout
-    .trim()
-    .split('|');
+  const output = inspected.stdout.trim();
+  const fields = output.split('|');
+  if (output === '' || fields.length !== 3 || fields[0] === '') {
+    throw new TestEnvError(
+      `Malformed docker inspect output for ${service} container ${ids[0]}`,
+    );
+  }
+  const [state = '', health = 'none', name = ''] = fields;
   return {
     state,
     health: health === 'none' ? null : health,
@@ -446,6 +542,20 @@ function expectedPublishedBindings(
   return null;
 }
 
+function expectedPortIssues(ports: TestEnvPorts): string[] {
+  const issues: string[] = [];
+  const values = [ports.postgres, ports.garageS3, ports.garageAdmin];
+  for (const port of values) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      issues.push(`expected port ${String(port)} is invalid`);
+    }
+  }
+  if (new Set(values).size !== values.length) {
+    issues.push('expected test-environment ports must be distinct');
+  }
+  return issues;
+}
+
 export function evaluatePublishedBindings(
   service: string,
   ports: TestEnvPorts,
@@ -459,7 +569,7 @@ export function evaluatePublishedBindings(
     };
   }
   const parsed = parsePublishedBindings(portsValue);
-  const issues = [...parsed.issues];
+  const issues = [...expectedPortIssues(ports), ...parsed.issues];
   const publishedPorts = new Set(
     parsed.bindings.map((binding) => binding.containerPort),
   );
@@ -488,18 +598,75 @@ export function evaluatePublishedBindings(
   return { ok: issues.length === 0, issues };
 }
 
+function parseContainerLabels(
+  service: string,
+  stdout: string,
+): { labels?: Record<string, string>; issue?: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return {
+      issue: `Failed to parse container labels JSON for ${service}: ${stdout.trim().slice(0, 200) || 'empty output'}`,
+    };
+  }
+  if (!isPlainObject(parsed)) {
+    return {
+      issue: `Malformed container labels for ${service}: expected a JSON object`,
+    };
+  }
+  const labels: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value !== 'string') {
+      return {
+        issue: `Malformed container label ${key} for ${service}: value must be a string`,
+      };
+    }
+    labels[key] = value;
+  }
+  return { labels };
+}
+
+function validateServiceContainerLabels(
+  config: TestEnvConfig,
+  metadata: TestEnvMetadata,
+  service: string,
+  labels: Record<string, string>,
+): string[] {
+  const resourceName = `${service} container`;
+  const issues = [
+    ...validateOwnershipLabels(config, metadata, labels, resourceName),
+    ...validateComposeProjectLabel(labels, config.composeProject, resourceName),
+  ];
+  const serviceLabel = labels[COMPOSE_SERVICE_LABEL];
+  if (serviceLabel === undefined) {
+    issues.push(`${resourceName}: missing label ${COMPOSE_SERVICE_LABEL}`);
+  } else if (serviceLabel !== service) {
+    issues.push(
+      `${resourceName}: label ${COMPOSE_SERVICE_LABEL} is "${serviceLabel}", expected "${service}"`,
+    );
+  }
+  return issues;
+}
+
 export function verifyPublishedBindings(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
   service: string,
   docker: (args: string[]) => CommandResult = runDocker,
 ): { ok: boolean; issues: string[] } {
-  void config;
   if (service !== 'postgres' && service !== 'garage') {
     return {
       ok: false,
       issues: [`Unsupported test-environment service: ${service}`],
     };
+  }
+  const identityIssues = [
+    ...composeIdentityIssues(config, metadata),
+    ...portRangeIssues(config, metadata.ports),
+  ];
+  if (identityIssues.length > 0) {
+    return { ok: false, issues: identityIssues };
   }
   const [projectFilter, serviceFilter] = serviceFilters(metadata, service);
   const listing = docker([
@@ -532,6 +699,38 @@ export function verifyPublishedBindings(
       ],
     };
   }
+  const labelsInspect = docker([
+    'inspect',
+    '--format',
+    '{{json .Config.Labels}}',
+    ids[0],
+  ]);
+  if (labelsInspect.code !== 0) {
+    return {
+      ok: false,
+      issues: [
+        `Failed to inspect ownership labels for ${service}: ${labelsInspect.stderr.trim() || 'docker inspect failed'}`,
+      ],
+    };
+  }
+  const parsedLabels = parseContainerLabels(service, labelsInspect.stdout);
+  if (!parsedLabels.labels) {
+    return {
+      ok: false,
+      issues: [
+        parsedLabels.issue ?? `Malformed container labels for ${service}`,
+      ],
+    };
+  }
+  const labelIssues = validateServiceContainerLabels(
+    config,
+    metadata,
+    service,
+    parsedLabels.labels,
+  );
+  if (labelIssues.length > 0) {
+    return { ok: false, issues: labelIssues };
+  }
   const inspected = docker([
     'inspect',
     '--format',
@@ -557,5 +756,11 @@ export function verifyPublishedBindings(
       ],
     };
   }
-  return evaluatePublishedBindings(service, metadata.ports, portsValue);
+  const bindingResult = evaluatePublishedBindings(
+    service,
+    metadata.ports,
+    portsValue,
+  );
+  if (!bindingResult.ok) return bindingResult;
+  return { ok: true, issues: [] };
 }

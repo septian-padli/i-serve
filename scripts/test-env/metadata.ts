@@ -56,33 +56,56 @@ const SECRET_KEYS = [
   'garageBucket',
 ] as const;
 
+function requireSupportedSlot(slot: SlotId): SlotId {
+  const match = TEST_ENV_SLOTS.find((candidate) => candidate === slot);
+  if (!match) {
+    throw new TestEnvError(
+      `Unsupported test environment slot "${slot}". Expected one of: ${TEST_ENV_SLOTS.join(', ')}`,
+    );
+  }
+  return match;
+}
+
+function slotStateDirectory(config: TestEnvConfig): string {
+  const slot = requireSupportedSlot(config.slot);
+  return slot === 't1'
+    ? config.stateRoot
+    : join(config.stateRoot, 'slots', slot);
+}
+
 export function metadataPath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'metadata.json');
+  return join(slotStateDirectory(config), 'metadata.json');
 }
 
 export function credentialsPath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'secrets.json');
+  return join(slotStateDirectory(config), 'secrets.json');
 }
 
 export function leasePath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'leases', `${config.slot}.json`);
+  const slot = requireSupportedSlot(config.slot);
+  return join(config.stateRoot, 'leases', `${slot}.json`);
 }
 
 export function lifecycleLockPath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'locks', `${config.slot}.lock`);
+  const slot = requireSupportedSlot(config.slot);
+  return join(config.stateRoot, 'locks', `${slot}.lock`);
 }
 
 export function lifecycleLockGuardPath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'locks', `${config.slot}.guard`);
+  const slot = requireSupportedSlot(config.slot);
+  return join(config.stateRoot, 'locks', `${slot}.guard`);
 }
 
 export function leaseGuardPath(config: TestEnvConfig): string {
-  return join(config.stateRoot, 'leases', `${config.slot}.guard`);
+  const slot = requireSupportedSlot(config.slot);
+  return join(config.stateRoot, 'leases', `${slot}.guard`);
 }
 
 export function ensureStateRoot(config: TestEnvConfig): void {
   mkdirSync(config.stateRoot, { recursive: true, mode: PRIVATE_DIR_MODE });
   chmodSync(config.stateRoot, PRIVATE_DIR_MODE);
+  const slotsDirectory = join(config.stateRoot, 'slots');
+  if (existsSync(slotsDirectory)) chmodSync(slotsDirectory, PRIVATE_DIR_MODE);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -135,6 +158,19 @@ function requireSlot(record: Record<string, unknown>, source: string): SlotId {
   const match = TEST_ENV_SLOTS.find((candidate) => candidate === record.slot);
   if (!match) fail(source, `slot must be one of: ${TEST_ENV_SLOTS.join(', ')}`);
   return match;
+}
+
+function requireConfigSlot(
+  config: TestEnvConfig,
+  slot: SlotId,
+  source: string,
+): void {
+  if (slot !== config.slot) {
+    fail(
+      source,
+      `slot ${slot} does not match selected slot ${config.slot}; refusing to touch foreign slot state`,
+    );
+  }
 }
 
 function requireSchemaVersion(
@@ -317,7 +353,10 @@ function readJson(path: string): unknown {
 
 export function readMetadata(config: TestEnvConfig): TestEnvMetadata | null {
   const path = metadataPath(config);
-  return existsSync(path) ? validateMetadata(readJson(path)) : null;
+  if (!existsSync(path)) return null;
+  const metadata = validateMetadata(readJson(path));
+  requireConfigSlot(config, metadata.slot, 'test environment metadata');
+  return metadata;
 }
 
 export function tryReadMetadata(config: TestEnvConfig): {
@@ -337,6 +376,7 @@ export function writeMetadata(
   metadata: TestEnvMetadata,
 ): void {
   const validated = validateMetadata(metadata);
+  requireConfigSlot(config, validated.slot, 'test environment metadata');
   ensureStateRoot(config);
   atomicWrite(metadataPath(config), `${JSON.stringify(validated, null, 2)}\n`);
 }
@@ -347,7 +387,10 @@ export function deleteMetadata(config: TestEnvConfig): void {
 
 export function readSecrets(config: TestEnvConfig): TestEnvSecrets | null {
   const path = credentialsPath(config);
-  return existsSync(path) ? validateSecrets(readJson(path)) : null;
+  if (!existsSync(path)) return null;
+  const secrets = validateSecrets(readJson(path));
+  requireConfigSlot(config, secrets.slot, 'test environment secrets');
+  return secrets;
 }
 
 export function writeSecrets(
@@ -355,6 +398,7 @@ export function writeSecrets(
   secrets: TestEnvSecrets,
 ): void {
   const validated = validateSecrets(secrets);
+  requireConfigSlot(config, validated.slot, 'test environment secrets');
   ensureStateRoot(config);
   atomicWrite(
     credentialsPath(config),

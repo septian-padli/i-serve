@@ -7,6 +7,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import {
+  TEST_ENV_SLOTS,
   TestEnvError,
   type TestEnvMetadata,
   type TestEnvSecrets,
@@ -19,7 +20,8 @@ const READY_POLL_INTERVAL_MS = 250;
 const READY_REQUEST_TIMEOUT_MS = 2_000;
 const SMOKE_KEY_PREFIX = 'test-env-smoke';
 const RESERVED_PORTS = new Set([
-  5432, 5433, 5434, 5533, 5534, 3900, 3903, 3910, 3913,
+  3000, 3001, 3003, 3100, 3101, 5432, 5433, 5434, 5533, 5534, 3900, 3903, 3910,
+  3913,
 ]);
 
 export function garageS3Endpoint(metadata: TestEnvMetadata): string {
@@ -34,9 +36,19 @@ export function assertGarageIdentity(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
 ): void {
+  if (!TEST_ENV_SLOTS.includes(metadata.slot)) {
+    throw new TestEnvError(
+      `Garage slot "${metadata.slot}" is not a supported test environment slot.`,
+    );
+  }
   if (metadata.slot !== secrets.slot) {
     throw new TestEnvError(
       `Garage slot mismatch: metadata has "${metadata.slot}" but secrets have "${secrets.slot}".`,
+    );
+  }
+  if (!secrets.s3AccessKeyId.startsWith(`iserve-${metadata.slot}-`)) {
+    throw new TestEnvError(
+      `Garage S3 access key does not carry slot "${metadata.slot}" identity.`,
     );
   }
   if (metadata.generation !== secrets.generation) {
@@ -55,14 +67,33 @@ export function assertGarageIdentity(
       'Garage bucket mismatch between metadata and secrets; regenerate the environment.',
     );
   }
+  const expectedBucket =
+    `iserve-testenv-${metadata.slot}-${metadata.worktreeHash.slice(0, 8)}` +
+    `-${metadata.generation.slice(0, 8)}-assets`;
   if (!bucket.includes(metadata.generation.slice(0, 8))) {
     throw new TestEnvError(
       'Garage bucket does not carry this environment generation.',
     );
   }
   assertGarageBucketName(bucket, metadata.slot);
+  if (bucket !== expectedBucket) {
+    throw new TestEnvError(
+      `Garage bucket "${bucket}" does not match the slot, worktree and generation identity for slot ${metadata.slot}.`,
+    );
+  }
   assertGaragePort('garageS3', metadata.ports.garageS3);
   assertGaragePort('garageAdmin', metadata.ports.garageAdmin);
+  if (metadata.ports.garageS3 === metadata.ports.garageAdmin) {
+    throw new TestEnvError('Garage S3 and admin ports must be distinct.');
+  }
+  if (
+    metadata.ports.garageS3 === metadata.ports.postgres ||
+    metadata.ports.garageAdmin === metadata.ports.postgres
+  ) {
+    throw new TestEnvError(
+      'Garage ports must not collide with the PostgreSQL port.',
+    );
+  }
   assertLoopbackEndpoint('S3', garageS3Endpoint(metadata));
   assertLoopbackEndpoint('admin', garageAdminEndpoint(metadata));
 }

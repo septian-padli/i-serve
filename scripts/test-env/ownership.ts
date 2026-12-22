@@ -116,7 +116,7 @@ export function validateOwnershipLabels(
   return issues;
 }
 
-function validateComposeProjectLabel(
+export function validateComposeProjectLabel(
   labels: Record<string, string>,
   composeProject: string,
   resourceName: string,
@@ -133,6 +133,34 @@ function validateComposeProjectLabel(
   return [];
 }
 
+function metadataIdentityIssues(
+  config: TestEnvConfig,
+  metadata: TestEnvMetadata,
+): string[] {
+  const issues: string[] = [];
+  if (metadata.slot !== config.slot) {
+    issues.push(
+      `metadata slot "${metadata.slot}" does not match selected slot "${config.slot}"`,
+    );
+  }
+  if (metadata.worktreePath !== config.rootDir) {
+    issues.push(
+      `metadata worktree path "${metadata.worktreePath}" does not match "${config.rootDir}"`,
+    );
+  }
+  if (metadata.worktreeHash !== config.worktreeHash) {
+    issues.push(
+      `metadata worktree hash "${metadata.worktreeHash}" does not match "${config.worktreeHash}"`,
+    );
+  }
+  if (metadata.composeProject !== config.composeProject) {
+    issues.push(
+      `metadata compose project "${metadata.composeProject}" does not match "${config.composeProject}"`,
+    );
+  }
+  return issues;
+}
+
 export function evaluateOwnership(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
@@ -142,7 +170,7 @@ export function evaluateOwnership(
     networks: OwnedVolume[];
   },
 ): OwnershipReport {
-  const issues: string[] = [];
+  const issues: string[] = metadataIdentityIssues(config, metadata);
   try {
     assertSafeComposeProject(config.composeProject);
   } catch (error) {
@@ -407,6 +435,16 @@ export function verifyOwnership(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
 ): OwnershipReport {
+  const identityIssues = metadataIdentityIssues(config, metadata);
+  if (identityIssues.length > 0) {
+    return {
+      ok: false,
+      issues: identityIssues,
+      containers: [],
+      volumes: [],
+      networks: [],
+    };
+  }
   assertSafeComposeProject(config.composeProject);
   const containers = getComposeContainers(config);
   const inspectionIssues: string[] = [];

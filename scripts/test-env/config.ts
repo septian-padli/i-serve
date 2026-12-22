@@ -21,7 +21,10 @@ const DEFAULT_STATE_ROOT_DIRS = [
   'state',
   'i-serve-test-env',
 ] as const;
-const PORT_RANGE = { start: 5600, end: 5799 } as const;
+const SLOT_PORT_RANGES: Record<SlotId, { start: number; end: number }> = {
+  t1: { start: 5600, end: 5699 },
+  t2: { start: 5700, end: 5799 },
+};
 const DEVELOPMENT_PORTS = [
   3000, 3001, 3003, 3100, 3101, 3900, 3903, 3910, 3913, 5432, 5433, 5434, 5533,
   5534,
@@ -74,7 +77,7 @@ export function resolveConfig(
     composeProject: `iserve-testenv-${slot}-${worktreeHash.slice(0, 8)}`,
     composeFile: resolve(root, 'compose.test-env.yaml'),
     stateRoot: resolve(stateRoot),
-    portRange: { ...PORT_RANGE },
+    portRange: { ...SLOT_PORT_RANGES[slot] },
     developmentPorts: [...DEVELOPMENT_PORTS],
   };
 }

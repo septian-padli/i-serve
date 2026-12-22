@@ -17,6 +17,7 @@ import {
   findAvailablePorts,
   isDevelopmentPort,
   isPortAvailable,
+  releasePortReservation,
 } from './ports';
 import {
   acquireLease,
@@ -37,6 +38,7 @@ import {
   getServiceStatus,
   verifyPublishedBindings,
   waitForHealthy,
+  type ServiceStatus,
 } from './compose';
 import { postgresUrl, verifyPostgresReady } from './postgres';
 import {
@@ -111,6 +113,37 @@ export interface RunnerContext {
   release(): boolean;
 }
 
+export interface LifecycleDependencies {
+  dockerAvailable?: () => boolean;
+  verifyOwnership?: typeof verifyOwnership;
+  getServiceStatus?: typeof getServiceStatus;
+  verifyPublishedBindings?: typeof verifyPublishedBindings;
+  verifyPostgresReady?: typeof verifyPostgresReady;
+  verifyGarageReady?: typeof verifyGarageReady;
+  assertGarageIdentity?: typeof assertGarageIdentity;
+  isPortAvailable?: typeof isPortAvailable;
+  recoverStaleRunnerRun?: typeof recoverStaleRunnerRun;
+}
+
+function resolveDependencies(
+  overrides: LifecycleDependencies = {},
+): Required<LifecycleDependencies> {
+  return {
+    dockerAvailable: overrides.dockerAvailable ?? dockerAvailable,
+    verifyOwnership: overrides.verifyOwnership ?? verifyOwnership,
+    getServiceStatus: overrides.getServiceStatus ?? getServiceStatus,
+    verifyPublishedBindings:
+      overrides.verifyPublishedBindings ?? verifyPublishedBindings,
+    verifyPostgresReady: overrides.verifyPostgresReady ?? verifyPostgresReady,
+    verifyGarageReady: overrides.verifyGarageReady ?? verifyGarageReady,
+    assertGarageIdentity:
+      overrides.assertGarageIdentity ?? assertGarageIdentity,
+    isPortAvailable: overrides.isPortAvailable ?? isPortAvailable,
+    recoverStaleRunnerRun:
+      overrides.recoverStaleRunnerRun ?? recoverStaleRunnerRun,
+  };
+}
+
 function leaseBlocker(lease: LeaseState): string | undefined {
   if (lease.status === 'active') {
     return `environment is leased by "${lease.lease.purpose}" (pid ${lease.lease.pid})`;
@@ -166,6 +199,11 @@ function assertMetadataPortsSafe(
     throw new TestEnvError('Metadata ports are not distinct');
   }
   for (const port of ports) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new TestEnvError(
+        `Metadata port ${String(port)} must be an integer between 1 and 65535`,
+      );
+    }
     if (port < config.portRange.start || port > config.portRange.end) {
       throw new TestEnvError(
         `Metadata port ${port} is outside ${config.portRange.start}-${config.portRange.end}`,
@@ -197,8 +235,10 @@ function secretsMatch(
   return undefined;
 }
 
-async function assertDockerReady(): Promise<void> {
-  if (!dockerAvailable()) {
+async function assertDockerReady(
+  availability: () => boolean = dockerAvailable,
+): Promise<void> {
+  if (!availability()) {
     throw new TestEnvError(
       'Docker is not available; start Docker Desktop and retry',
     );
@@ -234,28 +274,39 @@ async function createEnvironment(
   await assertDockerReady();
   const generation = generateGeneration();
   const ports = await findAvailablePorts(config);
-  await assertPortsUsable(config, ports);
   const metadata = createMetadata(config, generation, ports);
   const secrets = generateSecrets(config, generation);
-  const preflightOwnership = verifyOwnership(config, metadata);
-  if (!preflightOwnership.ok) {
-    throw new TestEnvError(
-      `Refusing to start: foreign resources exist for ${config.composeProject} (${preflightOwnership.issues.join('; ')})`,
-    );
-  }
+  let wroteSecrets = false;
+  let wroteMetadata = false;
   try {
+    await assertPortsUsable(config, ports);
+    const preflightOwnership = verifyOwnership(config, metadata);
+    if (!preflightOwnership.ok) {
+      throw new TestEnvError(
+        `Refusing to start: foreign resources exist for ${config.composeProject} (${preflightOwnership.issues.join('; ')})`,
+      );
+    }
     writeSecrets(config, secrets);
+    wroteSecrets = true;
     writeMetadata(config, metadata);
+    wroteMetadata = true;
   } catch (error) {
-    deleteSecrets(config);
-    deleteMetadata(config);
+    if (wroteMetadata) deleteMetadata(config);
+    if (wroteSecrets) deleteSecrets(config);
+    try {
+      releasePortReservation(config);
+    } catch {
+      // Preserve the original start failure over reservation cleanup errors.
+    }
     throw error;
   }
   try {
     await composeUp(config, metadata, secrets, [POSTGRES_SERVICE]);
     await waitForHealthy(config, metadata, POSTGRES_SERVICE);
     assertBindings(config, metadata, POSTGRES_SERVICE);
-    const { systemId } = await verifyPostgresReady(metadata, secrets);
+    const { systemId } = await verifyPostgresReady(metadata, secrets, {
+      config,
+    });
     metadata.postgresSystemId = systemId;
     if (options.garage) await startGarage(config, metadata, secrets);
     metadata.status = 'ready';
@@ -282,7 +333,7 @@ function assertBindings(
   const result = verifyPublishedBindings(config, metadata, service);
   if (!result.ok) {
     throw new TestEnvError(
-      `Refusing ${service}: published bindings are unsafe (${result.issues.join('; ')})`,
+      `Refusing ${service}: container bindings or ownership labels are unsafe (${result.issues.join('; ')})`,
     );
   }
 }
@@ -293,21 +344,33 @@ async function startGarage(
   secrets: TestEnvSecrets,
 ): Promise<void> {
   if (!metadata.garageEnabled) {
-    for (const port of [metadata.ports.garageS3, metadata.ports.garageAdmin]) {
-      if (isDevelopmentPort(config, port) || !(await isPortAvailable(port))) {
-        throw new TestEnvError(
-          `Refusing to start Garage: port ${port} is unavailable or reserved`,
-        );
+    const current = await getServiceStatus(config, metadata, GARAGE_SERVICE);
+    if (current.state !== 'running') {
+      for (const port of [
+        metadata.ports.garageS3,
+        metadata.ports.garageAdmin,
+      ]) {
+        if (isDevelopmentPort(config, port) || !(await isPortAvailable(port))) {
+          throw new TestEnvError(
+            `Refusing to start Garage: port ${port} is unavailable or reserved`,
+          );
+        }
       }
     }
   }
   await composeUp(config, metadata, secrets, [GARAGE_SERVICE]);
   await waitForHealthy(config, metadata, GARAGE_SERVICE);
   assertBindings(config, metadata, GARAGE_SERVICE);
-  metadata.garageEnabled = true;
+  const previousBucket = metadata.garageBucket;
   metadata.garageBucket = secrets.garageBucket;
-  await verifyGarageReady(metadata, secrets);
-  assertGarageIdentity(metadata, secrets);
+  try {
+    await verifyGarageReady(metadata, secrets);
+    assertGarageIdentity(metadata, secrets);
+  } catch (error) {
+    metadata.garageBucket = previousBucket;
+    throw error;
+  }
+  metadata.garageEnabled = true;
 }
 
 async function reuseEnvironment(
@@ -365,6 +428,7 @@ async function reuseEnvironment(
   assertBindings(config, metadata, POSTGRES_SERVICE);
   const ready = await verifyPostgresReady(metadata, secrets, {
     expectedSystemId: metadata.postgresSystemId,
+    config,
   });
   if (metadata.postgresSystemId !== ready.systemId) {
     metadata.postgresSystemId = ready.systemId;
@@ -378,13 +442,15 @@ async function reuseEnvironment(
     if (!garageWasHealthy) changed = true;
   } else {
     if (garageStatus.state === 'running') {
-      if (!metadata.garageEnabled) {
-        metadata.garageEnabled = true;
-        metadata.garageBucket = secrets.garageBucket;
-        changed = true;
-      }
+      const wasEnabled = metadata.garageEnabled;
+      if (!wasEnabled) metadata.garageBucket = secrets.garageBucket;
+      assertBindings(config, metadata, GARAGE_SERVICE);
       await verifyGarageReady(metadata, secrets);
       assertGarageIdentity(metadata, secrets);
+      if (!wasEnabled) {
+        metadata.garageEnabled = true;
+        changed = true;
+      }
     } else if (metadata.garageEnabled) {
       metadata.garageEnabled = false;
       metadata.garageBucket = undefined;
@@ -424,19 +490,40 @@ function errorMessage(error: unknown): string {
 async function serviceSummary(
   config: TestEnvConfig,
   metadata: TestEnvMetadata,
+  deps: Required<LifecycleDependencies>,
+  issues: string[],
 ): Promise<Record<string, string>> {
   const services: Record<string, string> = {};
-  const names = metadata.garageEnabled
-    ? [POSTGRES_SERVICE, GARAGE_SERVICE]
-    : [POSTGRES_SERVICE];
+  const names: readonly ServiceName[] = [POSTGRES_SERVICE, GARAGE_SERVICE];
   for (const name of names) {
+    let status: ServiceStatus;
     try {
-      const status = await getServiceStatus(config, metadata, name);
-      services[name] = status.health
-        ? `${status.state}/${status.health}`
-        : status.state;
+      status = await deps.getServiceStatus(config, metadata, name);
     } catch (error) {
-      services[name] = `unknown (${errorMessage(error)})`;
+      if (name === POSTGRES_SERVICE || metadata.garageEnabled) {
+        services[name] = `unknown (${errorMessage(error)})`;
+      } else {
+        issues.push(`${name}: ${errorMessage(error)}`);
+      }
+      continue;
+    }
+    if (
+      name === GARAGE_SERVICE &&
+      !metadata.garageEnabled &&
+      status.state === 'absent'
+    ) {
+      continue;
+    }
+    services[name] = status.health
+      ? `${status.state}/${status.health}`
+      : status.state;
+    if (status.state === 'running') {
+      try {
+        const bindings = deps.verifyPublishedBindings(config, metadata, name);
+        if (!bindings.ok) issues.push(...bindings.issues);
+      } catch (error) {
+        issues.push(`${name}: ${errorMessage(error)}`);
+      }
     }
   }
   return services;
@@ -444,7 +531,9 @@ async function serviceSummary(
 
 export async function statusEnvironment(
   config: TestEnvConfig,
+  overrides: LifecycleDependencies = {},
 ): Promise<StatusReport> {
+  const deps = resolveDependencies(overrides);
   const report: StatusReport = {
     slot: config.slot,
     classification: 'absent',
@@ -492,14 +581,19 @@ export async function statusEnvironment(
   }
   if (lease.issue) report.ownershipIssues.push(lease.issue);
   report.ownershipIssues.push(...runner.issues);
-  if (dockerAvailable()) {
+  if (deps.dockerAvailable()) {
     try {
-      const ownership = verifyOwnership(config, metadata);
+      const ownership = deps.verifyOwnership(config, metadata);
       report.ownershipIssues.push(...ownership.issues);
     } catch (error) {
       report.ownershipIssues.push(errorMessage(error));
     }
-    report.services = await serviceSummary(config, metadata);
+    report.services = await serviceSummary(
+      config,
+      metadata,
+      deps,
+      report.ownershipIssues,
+    );
   } else {
     report.ownershipIssues.push(
       'Docker is not available; ownership not checked',
@@ -522,7 +616,9 @@ export async function statusEnvironment(
 
 export async function doctorEnvironment(
   config: TestEnvConfig,
+  overrides: LifecycleDependencies = {},
 ): Promise<DoctorReport> {
+  const deps = resolveDependencies(overrides);
   const report: DoctorReport = {
     ok: false,
     slot: config.slot,
@@ -559,7 +655,7 @@ export async function doctorEnvironment(
   const metadata = existing.metadata;
   if (!metadata) {
     report.issues.push(
-      'environment is absent; run `bun run test:env:up t1` to initialize it',
+      `environment is absent; run \`bun run test:env:up ${config.slot}\` to initialize it`,
     );
     return report;
   }
@@ -578,18 +674,33 @@ export async function doctorEnvironment(
     report.issues.push(errorMessage(error));
   }
   if (metadata.status === 'stopped') {
-    report.issues.push('environment is stopped; run `up t1` before using it');
+    report.issues.push(
+      `environment is stopped; run \`up ${config.slot}\` before using it`,
+    );
   } else if (metadata.status === 'degraded') {
     report.issues.push(
       'environment is degraded; inspect services before retrying',
     );
   }
+  let portsSafe = true;
   try {
     assertMetadataPortsSafe(config, metadata);
+    report.checks.push('ports: slot range and development denylist verified');
   } catch (error) {
+    portsSafe = false;
     report.issues.push(errorMessage(error));
   }
-  if (!dockerAvailable()) {
+  if (!portsSafe) {
+    report.classification =
+      metadata.status === 'stopped'
+        ? 'stopped'
+        : metadata.status === 'degraded'
+          ? 'degraded'
+          : 'partial';
+    report.ok = false;
+    return report;
+  }
+  if (!deps.dockerAvailable()) {
     report.issues.push('Docker is not available');
     report.classification =
       metadata.status === 'stopped'
@@ -600,7 +711,7 @@ export async function doctorEnvironment(
     return report;
   }
   try {
-    const ownership = verifyOwnership(config, metadata);
+    const ownership = deps.verifyOwnership(config, metadata);
     report.issues.push(...ownership.issues);
     if (ownership.ok)
       report.checks.push('ownership: labels and resources match');
@@ -608,39 +719,83 @@ export async function doctorEnvironment(
     report.issues.push(errorMessage(error));
   }
 
-  const services = metadata.garageEnabled
-    ? [POSTGRES_SERVICE, GARAGE_SERVICE]
-    : [POSTGRES_SERVICE];
-  const running: Record<string, boolean> = {};
-  for (const service of services) {
-    const status = await getServiceStatus(config, metadata, service);
-    running[service] = status.state === 'running';
-    if (status.state !== 'running' || status.health !== 'healthy') {
+  const statuses: Partial<Record<ServiceName, ServiceStatus>> = {};
+  for (const service of [POSTGRES_SERVICE, GARAGE_SERVICE] as const) {
+    try {
+      statuses[service] = await deps.getServiceStatus(
+        config,
+        metadata,
+        service,
+      );
+    } catch (error) {
+      report.issues.push(`${service}: ${errorMessage(error)}`);
+    }
+  }
+  const verifyBindings = (service: ServiceName): void => {
+    try {
+      const bindings = deps.verifyPublishedBindings(config, metadata, service);
+      report.issues.push(...bindings.issues);
+      if (bindings.ok)
+        report.checks.push(`${service}: loopback bindings verified`);
+    } catch (error) {
+      report.issues.push(`${service}: ${errorMessage(error)}`);
+    }
+  };
+  const postgresStatus = statuses[POSTGRES_SERVICE];
+  if (postgresStatus) {
+    if (
+      postgresStatus.state !== 'running' ||
+      postgresStatus.health !== 'healthy'
+    ) {
       report.issues.push(
-        `${service}: state ${status.state}, health ${status.health ?? 'none'}`,
+        `${POSTGRES_SERVICE}: state ${postgresStatus.state}, health ${postgresStatus.health ?? 'none'}`,
       );
     } else {
-      report.checks.push(`${service}: running and healthy`);
+      report.checks.push(`${POSTGRES_SERVICE}: running and healthy`);
     }
-    const bindings = verifyPublishedBindings(config, metadata, service);
-    report.issues.push(...bindings.issues);
-    if (bindings.ok)
-      report.checks.push(`${service}: loopback bindings verified`);
+    verifyBindings(POSTGRES_SERVICE);
   }
-
-  const ports = [
-    metadata.ports.postgres,
-    metadata.ports.garageS3,
-    metadata.ports.garageAdmin,
-  ];
-  for (const port of ports) {
-    if (isDevelopmentPort(config, port)) {
-      report.issues.push(`port ${port} conflicts with a development port`);
+  const garageStatus = statuses[GARAGE_SERVICE];
+  const garageRunning = garageStatus?.state === 'running';
+  if (
+    garageStatus &&
+    (metadata.garageEnabled || garageStatus.state !== 'absent')
+  ) {
+    if (metadata.garageEnabled) {
+      if (
+        garageStatus.state !== 'running' ||
+        garageStatus.health !== 'healthy'
+      ) {
+        report.issues.push(
+          `${GARAGE_SERVICE}: state ${garageStatus.state}, health ${garageStatus.health ?? 'none'}`,
+        );
+      } else {
+        report.checks.push(`${GARAGE_SERVICE}: running and healthy`);
+      }
+    } else if (garageRunning) {
+      if (garageStatus.health !== 'healthy') {
+        report.issues.push(
+          `${GARAGE_SERVICE}: state ${garageStatus.state}, health ${garageStatus.health ?? 'none'}`,
+        );
+      } else {
+        report.checks.push(
+          `${GARAGE_SERVICE}: running while metadata disables Garage`,
+        );
+      }
+    } else {
+      report.issues.push(
+        `${GARAGE_SERVICE}: state ${garageStatus.state} while metadata disables Garage`,
+      );
     }
+    verifyBindings(GARAGE_SERVICE);
   }
+  const running: Record<ServiceName, boolean> = {
+    postgres: postgresStatus?.state === 'running',
+    garage: garageRunning,
+  };
   if (
     !running[POSTGRES_SERVICE] &&
-    !(await isPortAvailable(metadata.ports.postgres))
+    !(await deps.isPortAvailable(metadata.ports.postgres))
   ) {
     report.issues.push(
       `port ${metadata.ports.postgres} is occupied while postgres is down`,
@@ -649,8 +804,8 @@ export async function doctorEnvironment(
   if (
     metadata.garageEnabled &&
     !running[GARAGE_SERVICE] &&
-    (!(await isPortAvailable(metadata.ports.garageS3)) ||
-      !(await isPortAvailable(metadata.ports.garageAdmin)))
+    (!(await deps.isPortAvailable(metadata.ports.garageS3)) ||
+      !(await deps.isPortAvailable(metadata.ports.garageAdmin)))
   ) {
     report.issues.push('a Garage port is occupied while Garage is down');
   }
@@ -671,8 +826,9 @@ export async function doctorEnvironment(
 
   if (running[POSTGRES_SERVICE] && secrets) {
     try {
-      const identity = await verifyPostgresReady(metadata, secrets, {
+      const identity = await deps.verifyPostgresReady(metadata, secrets, {
         expectedSystemId: metadata.postgresSystemId,
+        config,
       });
       report.checks.push(`postgres: identity ${identity.systemId}`);
     } catch (error) {
@@ -681,8 +837,8 @@ export async function doctorEnvironment(
   }
   if (metadata.garageEnabled && running[GARAGE_SERVICE] && secrets) {
     try {
-      await verifyGarageReady(metadata, secrets);
-      assertGarageIdentity(metadata, secrets);
+      await deps.verifyGarageReady(metadata, secrets);
+      deps.assertGarageIdentity(metadata, secrets);
       report.checks.push('garage: ready and bucket identity verified');
     } catch (error) {
       report.issues.push(`garage: ${errorMessage(error)}`);
@@ -714,6 +870,11 @@ export async function downEnvironment(
     assertMetadataMatchesConfig(config, metadata);
     assertMetadataPortsSafe(config, metadata);
     assertSafeComposeProject(metadata.composeProject);
+    const secrets = readSecrets(config);
+    if (!secrets)
+      throw new TestEnvError('Refusing to stop: secrets are missing');
+    const mismatch = secretsMatch(metadata, secrets);
+    if (mismatch) throw new TestEnvError(`Refusing to stop: ${mismatch}`);
     await assertDockerReady();
     const ownership = verifyOwnership(config, metadata);
     if (!ownership.ok) {
@@ -721,11 +882,6 @@ export async function downEnvironment(
         `Refusing to stop: ownership check failed (${ownership.issues.join('; ')})`,
       );
     }
-    const secrets = readSecrets(config);
-    if (!secrets)
-      throw new TestEnvError('Refusing to stop: secrets are missing');
-    const mismatch = secretsMatch(metadata, secrets);
-    if (mismatch) throw new TestEnvError(`Refusing to stop: ${mismatch}`);
     const postgres = await getServiceStatus(config, metadata, POSTGRES_SERVICE);
     const garage = await getServiceStatus(config, metadata, GARAGE_SERVICE);
     const present = postgres.state !== 'absent' || garage.state !== 'absent';
@@ -758,10 +914,17 @@ export async function resetEnvironment(
   try {
     assertLeaseAllows(config, 'reset the test environment');
     const metadata = readMetadata(config);
-    if (!metadata) return { changed: false };
+    if (!metadata) {
+      return { changed: releasePortReservation(config) };
+    }
     assertMetadataMatchesConfig(config, metadata);
     assertMetadataPortsSafe(config, metadata);
     assertSafeComposeProject(metadata.composeProject);
+    const secrets = readSecrets(config);
+    if (!secrets)
+      throw new TestEnvError('Refusing to reset: secrets are missing');
+    const mismatch = secretsMatch(metadata, secrets);
+    if (mismatch) throw new TestEnvError(`Refusing to reset: ${mismatch}`);
     await assertDockerReady();
     const ownership = verifyOwnership(config, metadata);
     if (!ownership.ok) {
@@ -769,9 +932,6 @@ export async function resetEnvironment(
         `Refusing to reset: ownership check failed (${ownership.issues.join('; ')})`,
       );
     }
-    const secrets = readSecrets(config);
-    if (!secrets)
-      throw new TestEnvError('Refusing to reset: secrets are missing');
     await composeDown(config, metadata, secrets, { removeVolumes: true });
     const remaining = verifyOwnership(config, metadata);
     const leftovers =
@@ -783,6 +943,7 @@ export async function resetEnvironment(
         `Reset incomplete: owned resources remain (${remaining.issues.join('; ') || `${leftovers} resource(s)`})`,
       );
     }
+    releasePortReservation(config);
     deleteMetadata(config);
     deleteSecrets(config);
     return { changed: true };
@@ -814,16 +975,16 @@ export async function smokeStorage(
         `Refusing storage smoke: environment status is ${metadata.status}`,
       );
     }
-    if (!metadata.garageEnabled) {
-      throw new TestEnvError(
-        'Refusing storage smoke: Garage is not enabled; run `up t1 --garage`',
-      );
-    }
     const secrets = readSecrets(config);
     if (!secrets)
       throw new TestEnvError('Refusing storage smoke: secrets missing');
     const mismatch = secretsMatch(metadata, secrets);
     if (mismatch) throw new TestEnvError(`Refusing storage smoke: ${mismatch}`);
+    if (!metadata.garageEnabled) {
+      await startGarage(config, metadata, secrets);
+      metadata.updatedAt = new Date().toISOString();
+      writeMetadata(config, metadata);
+    }
     await verifyGarageReady(metadata, secrets);
     assertGarageIdentity(metadata, secrets);
     return await smokeGarageObject(metadata, secrets);
@@ -832,64 +993,77 @@ export async function smokeStorage(
   }
 }
 
-async function acquireRunnerLease(config: TestEnvConfig): Promise<LeaseHandle> {
-  const lifecycleLock = await acquireLifecycleLock(config);
-  try {
-    return await acquireLease(config, 'test-runner');
-  } finally {
-    releaseLifecycleLock(lifecycleLock);
-  }
-}
-
 export async function acquireRunnerContext(
   config: TestEnvConfig,
+  overrides: LifecycleDependencies = {},
 ): Promise<RunnerContext> {
-  const metadata = readMetadata(config);
-  if (!metadata) throw new TestEnvError('No test environment is initialized');
-  assertMetadataMatchesConfig(config, metadata);
-  assertMetadataPortsSafe(config, metadata);
-  if (metadata.status !== 'ready') {
-    throw new TestEnvError(
-      `Test environment is not ready (status ${metadata.status})`,
-    );
-  }
-  await assertDockerReady();
-  const ownership = verifyOwnership(config, metadata);
-  if (!ownership.ok) {
-    throw new TestEnvError(
-      `Refusing runner context: ownership check failed (${ownership.issues.join('; ')})`,
-    );
-  }
-  const bindings = verifyPublishedBindings(config, metadata, POSTGRES_SERVICE);
-  if (!bindings.ok) {
-    throw new TestEnvError(
-      `Refusing runner context: unsafe postgres bindings (${bindings.issues.join('; ')})`,
-    );
-  }
-  const secrets = readSecrets(config);
-  if (!secrets) throw new TestEnvError('Test environment secrets are missing');
-  const mismatch = secretsMatch(metadata, secrets);
-  if (mismatch) throw new TestEnvError(mismatch);
-  const identity = await verifyPostgresReady(metadata, secrets, {
-    expectedSystemId: metadata.postgresSystemId,
-  });
-  if (
-    metadata.postgresSystemId &&
-    metadata.postgresSystemId !== identity.systemId
-  ) {
-    throw new TestEnvError('PostgreSQL identity changed since initialization');
-  }
-  const templateUrl = postgresUrl(metadata, secrets);
-  await recoverStaleRunnerRun(config, templateUrl, {
-    environmentGeneration: metadata.generation,
-  });
-  const lease = await acquireRunnerLease(config);
+  const deps = resolveDependencies(overrides);
+  const lifecycleLock = await acquireLifecycleLock(config);
+  let lease: LeaseHandle | undefined;
   try {
+    const metadata = readMetadata(config);
+    if (!metadata) throw new TestEnvError('No test environment is initialized');
+    assertMetadataMatchesConfig(config, metadata);
+    assertMetadataPortsSafe(config, metadata);
+    if (metadata.status !== 'ready') {
+      throw new TestEnvError(
+        `Test environment is not ready (status ${metadata.status})`,
+      );
+    }
+    await assertDockerReady(deps.dockerAvailable);
+    const ownership = deps.verifyOwnership(config, metadata);
+    if (!ownership.ok) {
+      throw new TestEnvError(
+        `Refusing runner context: ownership check failed (${ownership.issues.join('; ')})`,
+      );
+    }
+    const bindings = deps.verifyPublishedBindings(
+      config,
+      metadata,
+      POSTGRES_SERVICE,
+    );
+    if (!bindings.ok) {
+      throw new TestEnvError(
+        `Refusing runner context: unsafe postgres bindings (${bindings.issues.join('; ')})`,
+      );
+    }
+    const secrets = readSecrets(config);
+    if (!secrets)
+      throw new TestEnvError('Test environment secrets are missing');
+    const mismatch = secretsMatch(metadata, secrets);
+    if (mismatch) throw new TestEnvError(mismatch);
+    const identity = await deps.verifyPostgresReady(metadata, secrets, {
+      expectedSystemId: metadata.postgresSystemId,
+      config,
+    });
+    if (
+      metadata.postgresSystemId &&
+      metadata.postgresSystemId !== identity.systemId
+    ) {
+      throw new TestEnvError(
+        'PostgreSQL identity changed since initialization',
+      );
+    }
+    const templateUrl = postgresUrl(
+      metadata,
+      secrets,
+      secrets.postgresDatabase,
+      config,
+    );
+    await deps.recoverStaleRunnerRun(config, templateUrl, {
+      environmentGeneration: metadata.generation,
+    });
+    const acquiredLease = await acquireLease(config, 'test-runner');
+    lease = acquiredLease;
     const current = readMetadata(config);
     if (
       !current ||
       current.generation !== metadata.generation ||
-      current.environmentId !== metadata.environmentId
+      current.environmentId !== metadata.environmentId ||
+      current.postgresSystemId !== metadata.postgresSystemId ||
+      current.ports.postgres !== metadata.ports.postgres ||
+      current.ports.garageS3 !== metadata.ports.garageS3 ||
+      current.ports.garageAdmin !== metadata.ports.garageAdmin
     ) {
       throw new TestEnvError(
         'Test environment changed while acquiring the runner lease; retry',
@@ -908,23 +1082,31 @@ export async function acquireRunnerContext(
     }
     const currentMismatch = secretsMatch(current, currentSecrets);
     if (currentMismatch) throw new TestEnvError(currentMismatch);
+    const currentTemplateUrl = postgresUrl(
+      current,
+      currentSecrets,
+      currentSecrets.postgresDatabase,
+      config,
+    );
     let released = false;
     const release = (): boolean => {
       if (released) return true;
-      const ok = releaseLease(lease);
+      const ok = releaseLease(acquiredLease);
       if (ok) released = true;
       return ok;
     };
     return {
       metadata: current,
       secrets: currentSecrets,
-      templateUrl,
-      leaseToken: lease.token,
+      templateUrl: currentTemplateUrl,
+      leaseToken: acquiredLease.token,
       generation: current.generation,
       release,
     };
   } catch (error) {
-    releaseLease(lease);
+    if (lease) releaseLease(lease);
     throw error;
+  } finally {
+    releaseLifecycleLock(lifecycleLock);
   }
 }

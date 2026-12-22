@@ -1,19 +1,101 @@
 import { SQL } from 'bun';
-import { redactSecrets } from './config';
+import { redactSecrets, resolveConfig, TEST_ENV_RUNNER_ENV } from './config';
 import {
+  TEST_ENV_SLOTS,
   TestEnvError,
+  type TestEnvConfig,
   type TestEnvMetadata,
   type TestEnvSecrets,
 } from './types';
 
 const DEFAULT_READY_TIMEOUT_MS = 60_000;
 const READY_POLL_INTERVAL_MS = 250;
+const POSTGRES_GENERATED_PREFIX = 'iserve_testenv';
+
+export type PostgresEndpointPolicy = Pick<
+  TestEnvConfig,
+  'slot' | 'portRange' | 'developmentPorts'
+>;
+
+function resolveEndpointPolicy(
+  metadata: TestEnvMetadata,
+  policy?: PostgresEndpointPolicy,
+): PostgresEndpointPolicy {
+  const resolved =
+    policy ??
+    resolveConfig(undefined, { [TEST_ENV_RUNNER_ENV]: metadata.slot });
+  if (resolved.slot !== metadata.slot) {
+    throw new TestEnvError(
+      `PostgreSQL endpoint policy slot "${resolved.slot}" does not match metadata slot "${metadata.slot}".`,
+    );
+  }
+  return resolved;
+}
+
+export function assertPostgresEndpoint(
+  metadata: TestEnvMetadata,
+  policy?: PostgresEndpointPolicy,
+): void {
+  if (!TEST_ENV_SLOTS.includes(metadata.slot)) {
+    throw new TestEnvError(
+      `PostgreSQL slot "${metadata.slot}" is not a supported test environment slot.`,
+    );
+  }
+  const endpoint = resolveEndpointPolicy(metadata, policy);
+  const port = metadata.ports.postgres;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new TestEnvError(`Invalid PostgreSQL port: ${port}`);
+  }
+  if (port < endpoint.portRange.start || port > endpoint.portRange.end) {
+    throw new TestEnvError(
+      `PostgreSQL port ${port} is outside slot ${metadata.slot} range ${endpoint.portRange.start}-${endpoint.portRange.end}.`,
+    );
+  }
+  if (endpoint.developmentPorts.includes(port)) {
+    throw new TestEnvError(
+      `PostgreSQL port ${port} conflicts with a development service.`,
+    );
+  }
+}
+
+export function assertPostgresIdentity(
+  metadata: TestEnvMetadata,
+  secrets: TestEnvSecrets,
+  policy?: PostgresEndpointPolicy,
+): void {
+  assertPostgresEndpoint(metadata, policy);
+  if (secrets.slot !== metadata.slot) {
+    throw new TestEnvError(
+      `PostgreSQL slot mismatch: metadata has "${metadata.slot}" but secrets have "${secrets.slot}".`,
+    );
+  }
+  if (secrets.generation !== metadata.generation) {
+    throw new TestEnvError(
+      `PostgreSQL generation mismatch for slot ${metadata.slot}: metadata and secrets disagree.`,
+    );
+  }
+  const generationPrefix = metadata.generation.slice(0, 8);
+  const expectedUser = `${POSTGRES_GENERATED_PREFIX}_${metadata.slot}_${generationPrefix}`;
+  if (secrets.postgresUser !== expectedUser) {
+    throw new TestEnvError(
+      `PostgreSQL role "${secrets.postgresUser}" does not match generated identity "${expectedUser}" for slot ${metadata.slot}.`,
+    );
+  }
+  const expectedDatabase = `${POSTGRES_GENERATED_PREFIX}_${metadata.slot}_test`;
+  if (secrets.postgresDatabase !== expectedDatabase) {
+    throw new TestEnvError(
+      `PostgreSQL database "${secrets.postgresDatabase}" does not match generated identity "${expectedDatabase}" for slot ${metadata.slot}.`,
+    );
+  }
+}
 
 export function postgresUrl(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
   database: string = secrets.postgresDatabase,
+  policy?: PostgresEndpointPolicy,
 ): string {
+  assertPostgresIdentity(metadata, secrets, policy);
   const port = metadata.ports.postgres;
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new TestEnvError(`Invalid PostgreSQL port: ${port}`);
@@ -33,14 +115,20 @@ function redactedError(
   error: unknown,
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
+  policy?: PostgresEndpointPolicy,
 ): string {
   const message = error instanceof Error ? error.message : String(error);
   return redactSecrets(message, {
     postgresUser: secrets.postgresUser,
     postgresPassword: secrets.postgresPassword,
     postgresDatabase: secrets.postgresDatabase,
-    databaseUrl: postgresUrl(metadata, secrets),
-    maintenanceUrl: postgresUrl(metadata, secrets, 'postgres'),
+    databaseUrl: postgresUrl(
+      metadata,
+      secrets,
+      secrets.postgresDatabase,
+      policy,
+    ),
+    maintenanceUrl: postgresUrl(metadata, secrets, 'postgres', policy),
   });
 }
 
@@ -54,8 +142,9 @@ interface PostgresInspection {
 async function inspectPostgres(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
+  policy?: PostgresEndpointPolicy,
 ): Promise<PostgresInspection> {
-  const url = postgresUrl(metadata, secrets, 'postgres');
+  const url = postgresUrl(metadata, secrets, 'postgres', policy);
   const endpoint = new URL(url);
   if (
     endpoint.hostname !== '127.0.0.1' ||
@@ -98,7 +187,7 @@ async function inspectPostgres(
   } catch (error) {
     if (error instanceof TestEnvError) throw error;
     throw new TestEnvError(
-      `Failed to query PostgreSQL at 127.0.0.1:${metadata.ports.postgres}: ${redactedError(error, metadata, secrets)}`,
+      `Failed to query PostgreSQL at 127.0.0.1:${metadata.ports.postgres}: ${redactedError(error, metadata, secrets, policy)}`,
     );
   } finally {
     if (sql) {
@@ -114,29 +203,38 @@ async function inspectPostgres(
 export async function postgresIdentity(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
+  policy?: PostgresEndpointPolicy,
 ): Promise<{ systemId: string; user: string; database: string }> {
-  const { systemId, user, database } = await inspectPostgres(metadata, secrets);
+  const { systemId, user, database } = await inspectPostgres(
+    metadata,
+    secrets,
+    policy,
+  );
   return { systemId, user, database };
 }
 
 export async function verifyPostgresReady(
   metadata: TestEnvMetadata,
   secrets: TestEnvSecrets,
-  options: { timeoutMs?: number; expectedSystemId?: string } = {},
+  options: {
+    timeoutMs?: number;
+    expectedSystemId?: string;
+    config?: PostgresEndpointPolicy;
+  } = {},
 ): Promise<{ systemId: string }> {
-  postgresUrl(metadata, secrets, 'postgres');
+  postgresUrl(metadata, secrets, 'postgres', options.config);
   const timeoutMs = options.timeoutMs ?? DEFAULT_READY_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;
   let lastError = 'no connection attempt completed';
   while (Date.now() < deadline) {
     let inspection: PostgresInspection;
     try {
-      inspection = await inspectPostgres(metadata, secrets);
+      inspection = await inspectPostgres(metadata, secrets, options.config);
     } catch (error) {
       lastError =
         error instanceof TestEnvError
           ? error.message
-          : redactedError(error, metadata, secrets);
+          : redactedError(error, metadata, secrets, options.config);
       await Bun.sleep(READY_POLL_INTERVAL_MS);
       continue;
     }
