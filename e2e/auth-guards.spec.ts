@@ -152,6 +152,19 @@ test.describe.serial('authentication and authorization boundary', () => {
         page.getByRole('heading', { name: 'Learning Catalog', exact: true }),
       ).toHaveCount(0);
     }
+    await page.goto('/app');
+    await expectAccessDenied(page);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login(\?|$)/);
+    const marker = await page.evaluate(() =>
+      window.localStorage.getItem('iserve:session-sync'),
+    );
+    expect(marker).not.toBeNull();
+    expect(JSON.parse(marker ?? '{}')).toMatchObject({
+      version: 1,
+      type: 'logout',
+      eventId: expect.any(String),
+    });
   });
   test('a signed-in Lecturer sees the Lecturer dashboard entry and cannot open auth screens', async ({
     page,
