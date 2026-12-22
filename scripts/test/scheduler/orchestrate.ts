@@ -13,7 +13,12 @@ import {
   type RunnerInterruptSignal,
   type RunnerShutdownController,
 } from '../runner-shutdown';
-import { acquire, schedulerRunsDirectory, type Grant } from './admission';
+  SCHEDULER_MAX_WEIGHT,
+  acquire,
+  schedulerRunsDirectory,
+  type Grant,
+} from './admission';
+import {
 import type { Job, Options, Slot } from './types';
 
 export const SCHEDULER_RESERVATION_ENV = 'ISE_TEST_SCHEDULER_RESERVATION';
@@ -330,7 +335,27 @@ function validateJobs(jobs: Job[]): string | null {
     if (job.backend !== 'fast' && !job.needsSlot) {
       return `job "${job.id}": ${job.backend} backend requires a slot`;
     }
-    if (!Number.isInteger(job.weight) || job.weight < 1) {
+    if (!Array.isArray(job.scopes)) {
+      return `job "${job.id}" has an invalid scopes list`;
+    }
+    for (const scope of job.scopes) {
+      if (typeof scope !== 'string' || scope.trim() === '') {
+        return `job "${job.id}" has an invalid scope entry`;
+      }
+      if (/\s/.test(scope)) {
+        return `job "${job.id}" scope must not contain whitespace`;
+      }
+    }
+    for (const flag of ['needsSlot', 'garage', 'realtime'] as const) {
+      if (typeof job[flag] !== 'boolean') {
+        return `job "${job.id}" ${flag} must be a boolean`;
+      }
+    }
+    if (
+      !Number.isInteger(job.weight) ||
+      job.weight < 1 ||
+      job.weight > SCHEDULER_MAX_WEIGHT
+    ) {
       return `job "${job.id}" has an invalid weight`;
     }
     if (job.workers !== 1) {
@@ -481,36 +506,37 @@ async function runOneJob(
     context.runDir,
     `worker-${String(index + 1).padStart(2, '0')}-${safeLogName(job.id)}.stderr.log`,
   );
-  const result: JobResult = {
-    id: job.id,
-    files: [...job.files],
-    backend: job.backend,
-    weight: job.weight,
-    workers: job.workers,
-    scopes: [...job.scopes],
-    needsSlot: job.needsSlot,
-    status: 'not_started',
-    slot: null,
-    command: [],
-    stdoutLog,
-    stderrLog,
-    startedAt: null,
-    endedAt: null,
-    waitMs: 0,
-    wallMs: 0,
-    exitCode: null,
-    signal: null,
-    spawned: false,
-    cleanupFailed: false,
-    survivor: false,
-    error: null,
-  };
+  let result: JobResult | null = null;
   let grant: Grant | null = null;
   let child: SpawnedWorker | null = null;
   let controller: RunnerShutdownController | null = null;
   let spawnStart: number | null = null;
 
   try {
+    result = {
+      id: job.id,
+      files: [...job.files],
+      backend: job.backend,
+      weight: job.weight,
+      workers: job.workers,
+      scopes: [...job.scopes],
+      needsSlot: job.needsSlot,
+      status: 'not_started',
+      slot: null,
+      command: [],
+      stdoutLog,
+      stderrLog,
+      startedAt: null,
+      endedAt: null,
+      waitMs: 0,
+      wallMs: 0,
+      exitCode: null,
+      signal: null,
+      spawned: false,
+      cleanupFailed: false,
+      survivor: false,
+      error: null,
+    };
     if (state.signal !== null) {
       result.status = 'interrupted';
       result.error = `interrupted before start (${state.signal})`;
@@ -680,6 +706,7 @@ async function runOneJob(
       result.error = `worker remained alive after ${outcome.signal} shutdown grace`;
     }
   } catch (error) {
+    if (result === null) throw error;
     result.status = 'failed';
     result.error = appendError(result.error, errorMessage(error));
   } finally {
@@ -688,15 +715,17 @@ async function runOneJob(
       try {
         await grant.release();
       } catch (error) {
-        result.cleanupFailed = true;
-        result.error = appendError(
-          result.error,
-          `reservation release failed: ${errorMessage(error)}`,
-        );
-        if (result.status === 'passed') result.status = 'failed';
+        if (result !== null) {
+          result.cleanupFailed = true;
+          result.error = appendError(
+            result.error,
+            `reservation release failed: ${errorMessage(error)}`,
+          );
+          if (result.status === 'passed') result.status = 'failed';
+        }
       }
     }
-    if (result.endedAt === null) {
+    if (result !== null && result.endedAt === null) {
       const ended = now();
       result.endedAt = iso(ended);
       if (spawnStart !== null) {
@@ -704,6 +733,7 @@ async function runOneJob(
       }
     }
   }
+  if (result === null) throw new Error('job result was not constructed');
   return result;
 }
 

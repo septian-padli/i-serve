@@ -525,6 +525,15 @@ function validateReservationValue(
       fail(source, `slot ${slot} must be represented in scopes`);
     }
   }
+  for (const scope of scopes) {
+    if (!scope.startsWith('slot:')) continue;
+    if (slot === null || scope !== `slot:${slot}`) {
+      fail(
+        source,
+        `slot scope "${scope}" requires matching slot "${slot ?? 'null'}"`,
+      );
+    }
+  }
   const createdAt = requireTimestamp(object, 'createdAt', source);
   const updatedAt = requireTimestamp(object, 'updatedAt', source);
   return {
@@ -1337,6 +1346,16 @@ function attemptAcquire(
   let entries = reaped.state.entries;
   let nextSeq = reaped.state.nextSeq;
   const queueDirty = reaped.changed;
+  if (seam.now() >= input.expiresAt) {
+    if (queueDirty) {
+      writeQueue(seam.root, {
+        schemaVersion: SCHEDULER_SCHEMA_VERSION,
+        nextSeq,
+        entries,
+      });
+    }
+    return { kind: 'waiting', reason: 'admission deadline elapsed' };
+  }
 
   const persistedSelf = entries.some((entry) => entry.token === input.token);
   if (!persistedSelf) {
@@ -1403,6 +1422,10 @@ function attemptAcquire(
       timeoutMs: Math.max(0, Math.min(5_000, input.expiresAt - seam.now())),
       pollMs: LOCK_POLL_MS,
     });
+    if (seam.now() >= input.expiresAt) {
+      fence.release();
+      return { kind: 'waiting', reason: 'admission deadline elapsed' };
+    }
     try {
       const timestamp = new Date(seam.now()).toISOString();
       const record: ReservationRecord = {

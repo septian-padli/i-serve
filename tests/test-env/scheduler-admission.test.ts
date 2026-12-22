@@ -773,6 +773,22 @@ describe('scheduler admission durable state and release proof', () => {
     ).toBe(true);
   });
 
+  test('rejects null-slot reservations that still claim a slot scope', async () => {
+    const harness = createHarness();
+    harness.runnerState = 'active';
+    writeReservationFixture(harness.root, {
+      slot: null,
+      scopes: ['slot:t1'],
+    });
+    const error = await captureRejection(
+      acquire(fastJob('null-slot-scope'), [], options(), signal()),
+    );
+    expect(error.message).toMatch(/slot scope/);
+    expect(existsSync(join(harness.root, 'leases', 'dead-token.json'))).toBe(
+      true,
+    );
+  });
+
   test('fails closed on malformed reservation and queue state', async () => {
     const symlinkedLease = createHarness();
     const fakeTarget = mkdtempSync(join(tmpdir(), 'iserve-lease-target-'));
@@ -788,6 +804,22 @@ describe('scheduler admission durable state and release proof', () => {
     expect(existsSync(join(symlinkedLease.root, 'leases', 'link.json'))).toBe(
       true,
     );
+
+    const mismatchedScope = createHarness();
+    writeReservationFixture(mismatchedScope.root, {
+      slot: 't1',
+      scopes: ['slot:t1', 'slot:t2'],
+    });
+    expect(
+      (
+        await captureRejection(
+          acquire(fastJob('mismatched-scope'), [], options(), signal()),
+        )
+      ).message,
+    ).toMatch(/slot scope/);
+    expect(
+      existsSync(join(mismatchedScope.root, 'leases', 'dead-token.json')),
+    ).toBe(true);
 
     const malformedLease = createHarness();
     writeFileSync(
@@ -863,6 +895,28 @@ describe('scheduler admission waiting and fairness', () => {
     } finally {
       lock.release();
     }
+  });
+
+  test('refuses to grant or queue after the deadline expires during a lock wait', async () => {
+    const harness = createHarness();
+    let calls = 0;
+    harness.install({
+      now: () => {
+        calls += 1;
+        return calls <= 3 ? 1_000 : 1_200;
+      },
+    });
+    const error = await captureRejection(
+      acquire(
+        fastJob('expired-lock'),
+        [],
+        options({ waitTimeout: 100 }),
+        signal(),
+      ),
+    );
+    expect(error.message).toMatch(/Scheduler busy/);
+    expect(queueEntries(harness.root)).toHaveLength(0);
+    expect(leaseTokens(harness.root)).toHaveLength(0);
   });
 
   test('removes timed-out and aborted waiters without holding permits', async () => {

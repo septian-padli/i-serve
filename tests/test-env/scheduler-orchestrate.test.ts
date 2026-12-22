@@ -895,6 +895,53 @@ describe('scheduler orchestration', () => {
           }),
         ],
       },
+      {
+        name: 'weight-over-ceiling',
+        options: basicOptions(),
+        jobs: [
+          testJob({
+            id: 'heavy-weight',
+            backend: 'fast',
+            files: ['src/heavy-weight.test.ts'],
+            weight: 25,
+          }),
+        ],
+      },
+      {
+        name: 'malformed-scopes',
+        options: basicOptions(),
+        jobs: [
+          {
+            ...validJob,
+            scopes: 'not-an-array' as unknown as string[],
+          },
+        ],
+      },
+      {
+        name: 'scope-with-whitespace',
+        options: basicOptions(),
+        jobs: [{ ...validJob, scopes: ['bad scope'] }],
+      },
+      {
+        name: 'non-boolean-garage',
+        options: basicOptions(),
+        jobs: [
+          {
+            ...validJob,
+            garage: 'yes' as unknown as boolean,
+          },
+        ],
+      },
+      {
+        name: 'non-boolean-realtime',
+        options: basicOptions(),
+        jobs: [
+          {
+            ...validJob,
+            realtime: 1 as unknown as boolean,
+          },
+        ],
+      },
     ];
 
     for (const scenario of cases) {
