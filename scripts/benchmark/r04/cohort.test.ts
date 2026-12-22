@@ -196,4 +196,51 @@ describe('R04 cohort identity (FH-08)', () => {
       }).ok,
     ).toBe(false);
   });
+
+  test('validate rejects condition mutations that keep the cohort text', () => {
+    const identity = deriveR04CohortIdentity({
+      beforeRun: run(),
+      afterRun: run(),
+      beforeFixture: fixture(),
+      afterFixture: fixture(),
+    });
+    const metadata = structuredClone(buildR04AggregateCohortMetadata(identity));
+    (
+      metadata.cohortIdentity.before.conditions.fixture as Record<
+        string,
+        unknown
+      >
+    ).tables = { learning_units: 99 };
+
+    const result = validateR04CohortMetadata(metadata);
+    expect(result.ok).toBe(false);
+    expect(result.reasons).toContain('conditions');
+    expect(result.reasons).toContain('cohort.digest');
+  });
+
+  test('validate rejects missing fields, protocol drift and side id drift', () => {
+    const identity = deriveR04CohortIdentity({
+      beforeRun: run(),
+      afterRun: run(),
+      beforeFixture: fixture(),
+      afterFixture: fixture(),
+    });
+    const metadata = buildR04AggregateCohortMetadata(identity);
+
+    const missing = structuredClone(metadata);
+    missing.cohortIdentity.before.missing = ['fixture.tables'];
+    expect(validateR04CohortMetadata(missing).reasons).toContain(
+      'before.missingFields',
+    );
+
+    const protocol = structuredClone(metadata);
+    protocol.cohortIdentity.protocolVersion = 'legacy-protocol';
+    expect(validateR04CohortMetadata(protocol).reasons).toContain(
+      'protocolVersion',
+    );
+
+    const side = structuredClone(metadata);
+    side.cohortIdentity.after.id = `r04-cohort-v1:${'0'.repeat(64)}`;
+    expect(validateR04CohortMetadata(side).reasons).toContain('after.id');
+  });
 });

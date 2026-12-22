@@ -13,6 +13,7 @@ import { evaluateManifest, type EvaluationResult } from './evaluate';
 import {
   FH061_ACCEPTANCE_CONTRACT,
   type AcceptanceContract,
+  type ContractPolicyKind,
 } from './acceptance-contract';
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
@@ -161,10 +162,10 @@ function createFixtureContract(
     return {
       id: String(check.id),
       scope: check.scope,
-      policyKind:
-        policy.kind === 'authorization-get' || policy.kind === 'sql-calls'
-          ? policy.kind
-          : 'max-increase',
+      policyKind: (policy.kind === 'authorization-get' ||
+      policy.kind === 'sql-calls'
+        ? policy.kind
+        : 'max-increase') as ContractPolicyKind,
       policyMaxIncreasePct:
         typeof policy.maxIncreasePct === 'number'
           ? policy.maxIncreasePct

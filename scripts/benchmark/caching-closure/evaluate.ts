@@ -18,6 +18,10 @@ import {
   type HistoricalOwnerDisposition,
 } from './acceptance-contract';
 import { validateMetricPointer } from './measurement-pointers';
+import {
+  deriveR04CohortIdentity,
+  validateR04CohortMetadata,
+} from '../r04/cohort';
 
 export type Verdict = 'PASS' | 'FAIL' | 'UNRESOLVED' | 'INVESTIGATE';
 export type Comparability =
@@ -1194,6 +1198,7 @@ interface CandidateBindingContext {
   requiredRegressionIds: ReadonlySet<string>;
   integrity: EvidenceIntegrityInput | null;
   checksumCoverage: ReadonlySet<string>;
+  cohortValidation: Map<string, string[]>;
 }
 
 interface MeasurementBindingResult {
@@ -1345,7 +1350,93 @@ function resolveCandidateBindingContext(
     ),
     integrity: manifest.integrity,
     checksumCoverage: collectChecksumCoverage(manifest.integrity, options.root),
+    cohortValidation: new Map(),
   };
+}
+
+function reconstructR04CohortInput(identity: unknown): {
+  beforeRun: Record<string, unknown>;
+  afterRun: Record<string, unknown>;
+  beforeFixture: unknown;
+  afterFixture: unknown;
+  environment: unknown;
+} | null {
+  if (!isRecord(identity)) return null;
+  const side = (
+    value: unknown,
+  ): {
+    run: Record<string, unknown>;
+    fixture: unknown;
+    runtime: unknown;
+  } | null => {
+    if (!isRecord(value) || !isRecord(value.conditions)) return null;
+    const conditions = value.conditions;
+    return {
+      run: {
+        protocol: conditions.measurementProtocol,
+        repetitions: conditions.repetitions,
+        extraColdRepetitions: conditions.extraColdRepetitions,
+        targetedRepetitions: conditions.targetedRepetitions,
+        browserVersion: conditions.browserVersion,
+      },
+      fixture: conditions.fixture,
+      runtime: conditions.runtime,
+    };
+  };
+  const before = side(identity.before);
+  const after = side(identity.after);
+  if (before === null || after === null) return null;
+  if (canonicalJson(before.runtime) !== canonicalJson(after.runtime)) {
+    return null;
+  }
+  return {
+    beforeRun: before.run,
+    afterRun: after.run,
+    beforeFixture: before.fixture,
+    afterFixture: after.fixture,
+    environment: isRecord(before.runtime) ? before.runtime : undefined,
+  };
+}
+
+function checkR04CohortArtifact(
+  artifact: unknown,
+  evidencePath: string,
+  context: CandidateBindingContext,
+): string[] {
+  if (!isRecord(artifact)) return [];
+  const metadata = artifact.metadata;
+  const isR04Aggregate =
+    isRecord(artifact.r04HardGates) ||
+    (isRecord(metadata) && metadata.cohortIdentity !== undefined);
+  if (!isR04Aggregate) return [];
+  const cached = context.cohortValidation.get(evidencePath);
+  if (cached !== undefined) return cached;
+  const reasons: string[] = [];
+  for (const reason of validateR04CohortMetadata(metadata).reasons) {
+    reasons.push(`r04-cohort-${reason}`);
+  }
+  if (isRecord(metadata)) {
+    const reconstructed = reconstructR04CohortInput(metadata.cohortIdentity);
+    if (reconstructed === null) {
+      reasons.push('r04-cohort-recompute-unavailable');
+    } else {
+      const recomputed = deriveR04CohortIdentity(reconstructed);
+      if (
+        canonicalJson(recomputed) !== canonicalJson(metadata.cohortIdentity)
+      ) {
+        reasons.push('r04-cohort-recompute-mismatch');
+      }
+      if (recomputed.cohort !== metadata.cohort) {
+        reasons.push('r04-cohort-digest-mismatch');
+      }
+      if (!recomputed.comparable) {
+        reasons.push('r04-cohort-not-comparable');
+      }
+    }
+  }
+  const unique = [...new Set(reasons)];
+  context.cohortValidation.set(evidencePath, unique);
+  return unique;
 }
 
 function checkMeasurementBinding(
@@ -1405,6 +1496,15 @@ function checkMeasurementBinding(
       cohortValue.value !== ref.cohort)
   ) {
     reasons.push('measurement-cohort-mismatch');
+    contradiction = true;
+  }
+  const cohortReasons = checkR04CohortArtifact(
+    loaded.value,
+    ref.evidencePath,
+    context,
+  );
+  if (cohortReasons.length > 0) {
+    reasons.push(...cohortReasons);
     contradiction = true;
   }
   const binding = context.integrity

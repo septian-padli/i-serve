@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 export const R04_COHORT_PROTOCOL_VERSION = 'r04-measurement-protocol-v1';
 
 const COHORT_PREFIX = 'r04-cohort-v1';
+const COHORT_ID_PATTERN = /^r04-cohort-v1:[0-9a-f]{64}$/;
 
 export interface R04CohortSide {
   id: string | null;
@@ -247,6 +248,71 @@ export function buildR04AggregateCohortMetadata(identity: R04CohortIdentity): {
   return { cohort: identity.cohort, cohortIdentity: identity };
 }
 
+function validateSideConditions(
+  side: unknown,
+  label: 'before' | 'after',
+  cohort: string,
+  reasons: string[],
+): void {
+  if (!isRecord(side)) {
+    reasons.push(label);
+    return;
+  }
+  if (side.id !== cohort) reasons.push(`${label}.id`);
+  if (!Array.isArray(side.missing)) {
+    reasons.push(`${label}.missing`);
+  } else if (side.missing.length > 0) {
+    reasons.push(`${label}.missingFields`);
+  }
+  const conditions = side.conditions;
+  if (!isRecord(conditions)) {
+    reasons.push(`${label}.conditions`);
+    return;
+  }
+  if (conditions.protocolVersion !== R04_COHORT_PROTOCOL_VERSION) {
+    reasons.push(`${label}.conditions.protocolVersion`);
+  }
+  if (!isRecord(conditions.measurementProtocol)) {
+    reasons.push(`${label}.conditions.measurementProtocol`);
+  }
+  for (const field of REPETITION_FIELDS) {
+    const value = conditions[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      reasons.push(`${label}.conditions.${field}`);
+    }
+  }
+  const browserVersion = conditions.browserVersion;
+  if (typeof browserVersion !== 'string' || browserVersion.length === 0) {
+    reasons.push(`${label}.conditions.browserVersion`);
+  }
+  const fixture = conditions.fixture;
+  if (!isRecord(fixture)) {
+    reasons.push(`${label}.conditions.fixture`);
+  } else {
+    for (const field of FIXTURE_FIELDS) {
+      if (fixture[field] === undefined || fixture[field] === null) {
+        reasons.push(`${label}.conditions.fixture.${field}`);
+      }
+    }
+  }
+  const runtime = conditions.runtime;
+  if (runtime !== null) {
+    if (!isRecord(runtime)) {
+      reasons.push(`${label}.conditions.runtime`);
+    } else {
+      if (!isRecord(runtime.host)) {
+        reasons.push(`${label}.conditions.runtime.host`);
+      }
+      if (!isRecord(runtime.postgres)) {
+        reasons.push(`${label}.conditions.runtime.postgres`);
+      }
+      if (!Object.prototype.hasOwnProperty.call(runtime, 'safeMocks')) {
+        reasons.push(`${label}.conditions.runtime.safeMocks`);
+      }
+    }
+  }
+}
+
 export function validateR04CohortMetadata(metadata: unknown): {
   ok: boolean;
   reasons: string[];
@@ -256,7 +322,9 @@ export function validateR04CohortMetadata(metadata: unknown): {
     return { ok: false, reasons: ['metadata'] };
   }
   const cohort = metadata.cohort;
-  if (typeof cohort !== 'string' || cohort.length === 0) {
+  const validCohort =
+    typeof cohort === 'string' && COHORT_ID_PATTERN.test(cohort);
+  if (!validCohort) {
     reasons.push('cohort');
   }
   const identity = metadata.cohortIdentity;
@@ -270,17 +338,27 @@ export function validateR04CohortMetadata(metadata: unknown): {
   if (identity.comparable !== true) {
     reasons.push('comparable');
   }
-  if (typeof cohort === 'string' && cohort.length > 0) {
-    const before = identity.before;
-    const after = identity.after;
-    if (!isRecord(before) || before.id !== cohort) {
-      reasons.push('before.id');
-    }
-    if (!isRecord(after) || after.id !== cohort) {
-      reasons.push('after.id');
-    }
+  if (typeof cohort === 'string' && validCohort) {
     if (identity.cohort !== cohort) {
       reasons.push('cohortIdentity.cohort');
+    }
+    validateSideConditions(identity.before, 'before', cohort, reasons);
+    validateSideConditions(identity.after, 'after', cohort, reasons);
+    const before = identity.before;
+    const after = identity.after;
+    if (
+      isRecord(before) &&
+      isRecord(after) &&
+      isRecord(before.conditions) &&
+      isRecord(after.conditions)
+    ) {
+      const beforeCanonical = canonicalJson(before.conditions);
+      if (beforeCanonical !== canonicalJson(after.conditions)) {
+        reasons.push('conditions');
+      }
+      if (`${COHORT_PREFIX}:${sha256(beforeCanonical)}` !== cohort) {
+        reasons.push('cohort.digest');
+      }
     }
   }
   if (

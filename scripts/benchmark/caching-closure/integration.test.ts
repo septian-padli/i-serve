@@ -331,6 +331,11 @@ function makeManifest(
   };
 }
 
+interface MutableAggregate {
+  metadata: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 function withSynthetic(
   run: (
     dir: string,
@@ -340,6 +345,7 @@ function withSynthetic(
   options: {
     dropCohort?: boolean;
     cohortOverrides?: Parameters<typeof cohortFixture>[0];
+    mutateAggregate?: (aggregate: MutableAggregate) => void;
   } = {},
 ): void {
   const dir = mkdtempSync(path.join(tmpdir(), 'caching-closure-integration-'));
@@ -348,6 +354,7 @@ function withSynthetic(
     const aggregate = makeAggregate(identity, {
       dropCohort: options.dropCohort,
     });
+    options.mutateAggregate?.(aggregate);
     const manifest = makeManifest(aggregate);
     writeArtifacts(dir, aggregate);
     run(dir, aggregate, manifest);
@@ -371,7 +378,8 @@ function evaluate(manifest: unknown, dir: string): EvaluationResult {
 }
 
 type Manifest = ReturnType<typeof makeManifest>;
-type MutableManifest = Manifest & {
+type MutableManifest = Omit<Manifest, 'provenance'> & {
+  provenance: unknown;
   historicalTargets: Array<Record<string, unknown>>;
   performanceRegressionChecks: Array<Record<string, unknown>>;
   evidenceIntegrity: Record<string, unknown>;
@@ -598,6 +606,148 @@ describe('FH-09 synthetic producer-to-evaluator integration', () => {
     });
   });
 
+  test('6b. deleting cohortIdentity while keeping metadata.cohort and regenerated checksums is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        const mandatory = result.performanceRegression.metrics.filter(
+          (metric) => metric.mandatory,
+        );
+        expect(mandatory.length).toBe(16);
+        expect(
+          mandatory.every((metric) => metric.measurementBinding === 'UNBOUND'),
+        ).toBe(true);
+        expect(mandatory[0]!.reasons).toContain('r04-cohort-cohortIdentity');
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          delete aggregate.metadata.cohortIdentity;
+        },
+      },
+    );
+  });
+
+  test('6c. comparable=false with matching cohort text and checksums is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        expect(
+          result.performanceRegression.metrics.find(
+            (metric) => metric.id === 'regression_warm_catalog_access_get',
+          )!.reasons,
+        ).toEqual(
+          expect.arrayContaining([
+            'r04-cohort-comparable',
+            'r04-cohort-recompute-mismatch',
+          ]),
+        );
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          const identity = aggregate.metadata.cohortIdentity as {
+            comparable: boolean;
+          };
+          identity.comparable = false;
+        },
+      },
+    );
+  });
+
+  test('6d. mutated fixture scale with unchanged IDs is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        expect(
+          result.performanceRegression.metrics.find(
+            (metric) => metric.id === 'regression_warm_catalog_access_get',
+          )!.reasons,
+        ).toEqual(
+          expect.arrayContaining([
+            'r04-cohort-conditions',
+            'r04-cohort-cohort.digest',
+            'r04-cohort-recompute-mismatch',
+          ]),
+        );
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          const identity = aggregate.metadata.cohortIdentity as {
+            before: { conditions: { fixture: Record<string, unknown> } };
+          };
+          identity.before.conditions.fixture.tables = {
+            learning_units: { rows: 99 },
+          };
+        },
+      },
+    );
+  });
+
+  test('6e. mutated repetitions on both sides with unchanged IDs is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        expect(
+          result.performanceRegression.metrics.find(
+            (metric) => metric.id === 'regression_warm_catalog_access_get',
+          )!.reasons,
+        ).toEqual(
+          expect.arrayContaining([
+            'r04-cohort-cohort.digest',
+            'r04-cohort-recompute-mismatch',
+          ]),
+        );
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          const identity = aggregate.metadata.cohortIdentity as {
+            before: { conditions: Record<string, unknown> };
+            after: { conditions: Record<string, unknown> };
+          };
+          identity.before.conditions.repetitions = 30;
+          identity.after.conditions.repetitions = 30;
+        },
+      },
+    );
+  });
+
+  test('6f. mismatched commit metadata is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        expect(
+          result.performanceRegression.metrics.find(
+            (metric) => metric.id === 'regression_warm_catalog_access_get',
+          )!.reasons,
+        ).toContain('authoritative-commit-mismatch');
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          (aggregate.metadata.after as Record<string, unknown>).commit = SHA_A;
+        },
+      },
+    );
+  });
+
+  test('6g. wrong reference role is rejected', () => {
+    withSynthetic((dir, _aggregate, baseManifest) => {
+      const manifest = cloneManifest(baseManifest);
+      const check = regression(manifest, 'regression_warm_catalog_access_get');
+      check.baseline.role = 'current-candidate';
+      const result = evaluate(manifest, dir);
+      expect(result.strictVerdict).not.toBe('PASS');
+      expect(
+        result.performanceRegression.metrics.find(
+          (metric) => metric.id === 'regression_warm_catalog_access_get',
+        )!.reasons,
+      ).toContain('measurement-role-mismatch');
+    });
+  });
+
   test('7. identical conditions with different timestamps and commits share a cohort', () => {
     const base = cohortFixture();
     const variant = cohortFixture({
@@ -769,7 +919,8 @@ describe('FH-09 synthetic producer-to-evaluator integration', () => {
     });
     withSynthetic((dir, aggregate, baseManifest) => {
       const malformed = structuredClone(aggregate);
-      malformed.r04HardGates.coldTotalSql.afterMean = 'forty';
+      malformed.r04HardGates.coldTotalSql.afterMean =
+        'forty' as unknown as number;
       writeArtifacts(dir, malformed);
       const result = evaluate(baseManifest, dir);
       expect(result.strictVerdict).not.toBe('PASS');
