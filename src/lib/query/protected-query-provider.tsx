@@ -17,6 +17,7 @@ import {
   createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
+  parseSessionEndedSignal,
 } from './cache-sync';
 import { applyInvalidationTargets } from './invalidation';
 import {
@@ -145,16 +146,7 @@ function ScopedQueryClientProvider({
         return;
       }
       if (event.key !== SESSION_SYNC_KEY || !event.newValue) return;
-      let type = 'logout';
-      try {
-        const parsed = JSON.parse(event.newValue) as { type?: unknown };
-        if (typeof parsed.type === 'string') type = parsed.type;
-      } catch {
-        // Ignore malformed marker; treat as logout signal only.
-      }
-      if (type === 'logout' || type === 'revoked' || type === 'signout') {
-        clearAndReload();
-      }
+      if (parseSessionEndedSignal(event.newValue)) clearAndReload();
     };
     window.addEventListener(SESSION_INVALIDATED_EVENT, clearAndReload);
     window.addEventListener(CACHE_CLEAR_EVENT, clearWithoutReload);

@@ -8,6 +8,7 @@ import {
   createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
+  parseSessionEndedSignal,
   publishSessionEnded,
 } from './cache-sync';
 import { applyInvalidationTargets } from './invalidation';
@@ -73,6 +74,27 @@ describe('cross-tab cache invalidation signal', () => {
     expect(
       parseCacheInvalidation(
         message({ eventId: 'bad event id with spaces' }),
+        'this-tab',
+      ),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(message({ payload: 'secret' }), 'this-tab'),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(
+        message({
+          targets: [
+            { resource: 'result', sessionSlug: 'session-1', extra: 'secret' },
+          ],
+        }),
+        'this-tab',
+      ),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(
+        message({
+          scope: { profileSlug: 'student-a', role: 'student', extra: 1 },
+        }),
         'this-tab',
       ),
     ).toBeNull();
@@ -270,9 +292,78 @@ describe('cross-tab cache invalidation signal', () => {
       publishSessionEnded();
       const raw = stored.get(SESSION_SYNC_KEY);
       expect(raw).toBeDefined();
-      expect(JSON.parse(raw ?? '{}')).toMatchObject({ type: 'logout' });
+      const parsed = JSON.parse(raw ?? '{}') as {
+        version?: unknown;
+        type?: unknown;
+        eventId?: unknown;
+        at?: unknown;
+      };
+      expect(parsed).toMatchObject({
+        version: 1,
+        type: 'logout',
+        eventId: expect.any(String),
+        at: expect.any(Number),
+      });
+      expect(parseSessionEndedSignal(raw)).toBe(true);
     } finally {
       testGlobals.window = originalWindow;
+    }
+  });
+  test('emits distinct session-ended markers within the same millisecond', () => {
+    const writes: string[] = [];
+    const testGlobals = globalThis as unknown as { window?: unknown };
+    const originalWindow = testGlobals.window;
+    try {
+      testGlobals.window = {
+        localStorage: {
+          setItem: (_key: string, value: string) => {
+            writes.push(value);
+          },
+        },
+      };
+      publishSessionEnded();
+      publishSessionEnded();
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).not.toBe(writes[1]);
+      expect(parseSessionEndedSignal(writes[0])).toBe(true);
+      expect(parseSessionEndedSignal(writes[1])).toBe(true);
+    } finally {
+      testGlobals.window = originalWindow;
+    }
+  });
+  test('rejects malformed, unknown, oversized and legacy session-ended markers', () => {
+    for (const raw of [
+      'not-json',
+      '{}',
+      JSON.stringify({
+        version: 2,
+        type: 'logout',
+        eventId: 'event-1234',
+        at: 1,
+      }),
+      JSON.stringify({
+        version: 1,
+        type: 'admin',
+        eventId: 'event-1234',
+        at: 1,
+      }),
+      JSON.stringify({ version: 1, type: 'logout', eventId: 'short', at: 1 }),
+      JSON.stringify({
+        version: 1,
+        type: 'logout',
+        eventId: 'event-1234',
+        at: 'now',
+      }),
+      JSON.stringify({ type: 'logout', at: 1 }),
+      JSON.stringify({
+        version: 1,
+        type: 'logout',
+        eventId: 'event-1234',
+        at: 1,
+        extra: 'x'.repeat(201),
+      }),
+    ]) {
+      expect(parseSessionEndedSignal(raw)).toBe(false);
     }
   });
 });

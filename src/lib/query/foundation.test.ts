@@ -21,8 +21,55 @@ import {
 } from './invalidation';
 import { keys } from './keys';
 import { CACHE_TTL_MS, createQueryClientForScope } from './query-client';
+import {
+  isAuthorizationFailure,
+  isValidationSettled,
+  type ValidationState,
+} from './scoped-queries';
 
 const scope = { profileSlug: 'student-a', role: 'student' as const };
+
+describe('scoped query error classification', () => {
+  test('treats 401, 403 and 404 as authorization failures', () => {
+    for (const status of [401, 403, 404]) {
+      expect(
+        isAuthorizationFailure(
+          new ApiProblemError({ status, message: 'denied' }),
+        ),
+      ).toBe(true);
+    }
+  });
+  test('reuses validation only for the current key and trigger', () => {
+    const base = { key: 'key-a', trigger: 0 } as const;
+    const settled: ValidationState = { ...base, state: 'ok' };
+    expect(isValidationSettled(settled, 'key-a', 0)).toBe(true);
+    expect(isValidationSettled(settled, 'key-b', 0)).toBe(false);
+    expect(isValidationSettled(settled, 'key-a', 1)).toBe(false);
+    for (const state of ['idle', 'pending'] as const) {
+      expect(
+        isValidationSettled({ ...base, state }, 'key-a', 0),
+      ).toBe(false);
+    }
+    expect(
+      isValidationSettled(
+        { ...base, state: 'error', error: new Error('x') },
+        'key-a',
+        0,
+      ),
+    ).toBe(true);
+  });
+  test('does not misclassify 400, 429 or transient errors as authorization failures', () => {
+    for (const status of [400, 409, 429, 500, 503]) {
+      expect(
+        isAuthorizationFailure(
+          new ApiProblemError({ status, message: 'request failed' }),
+        ),
+      ).toBe(false);
+    }
+    expect(isAuthorizationFailure(new TypeError('network failed'))).toBe(false);
+    expect(isAuthorizationFailure(null)).toBe(false);
+  });
+});
 
 describe('scoped key factory closure', () => {
   test('banners, pilot statistics and lookups are account+role scoped', () => {
