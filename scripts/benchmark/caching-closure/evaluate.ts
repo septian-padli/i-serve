@@ -8,6 +8,15 @@ export type Comparability =
   | 'PARTIALLY_COMPARABLE'
   | 'NOT_COMPARABLE'
   | 'INSUFFICIENT_EVIDENCE';
+export type TargetClassification =
+  'REQUIRED' | 'HISTORICAL_ONLY' | 'DIAGNOSTIC' | 'SUPERSEDED';
+export type RegressionPolicyKind =
+  'max-increase' | 'authorization-get' | 'sql-calls';
+export interface InvestigateDisposition {
+  outcome: 'PASS' | 'FAIL';
+  ownerApproval: string;
+  evidence: string;
+}
 
 interface MetricRef {
   evidencePath: string;
@@ -30,6 +39,9 @@ interface HistoricalTarget {
   comparability: Comparability | null;
   comparabilityRationale: string | null;
   originalVerdict: Verdict | null;
+  classification: TargetClassification | null;
+  classificationSource: string | null;
+  classificationRaw: string | null;
 }
 
 interface RegressionCheck {
@@ -38,9 +50,14 @@ interface RegressionCheck {
   scope: unknown;
   baseline: MetricRef;
   candidate: MetricRef;
+  policyKind: RegressionPolicyKind;
+  policyKindInvalid: boolean;
   policyMaxIncreasePct: number | null;
+  policyInvestigateMaxIncreasePct: number | null;
   policyOnExceed: 'FAIL' | 'INVESTIGATE';
   policySource: string | null;
+  disposition: InvestigateDisposition | null;
+  dispositionInvalid: boolean;
 }
 
 interface EvidenceIntegrityInput {
@@ -99,6 +116,9 @@ export interface HistoricalMetricResult {
   originalVerdict: Verdict | null;
   matchesOriginalVerdict: boolean | null;
   strictPassEligible: boolean;
+  classification: TargetClassification | null;
+  classificationSource: string | null;
+  blocking: boolean;
   reasons: string[];
 }
 
@@ -112,9 +132,14 @@ export interface RegressionMetricResult {
   candidateValue: number | null;
   delta: number | null;
   deltaPct: number | null;
+  policyKind: RegressionPolicyKind;
   policyMaxIncreasePct: number | null;
+  policyInvestigateMaxIncreasePct: number | null;
   policyOnExceed: 'FAIL' | 'INVESTIGATE';
   policySource: string | null;
+  disposition: InvestigateDisposition | null;
+  effectiveVerdict: Verdict;
+  investigateBlocking: boolean;
   verdict: Verdict;
   reasons: string[];
 }
@@ -133,7 +158,7 @@ export interface EvidenceCheck {
 }
 
 export interface EvaluationResult {
-  schemaVersion: 1;
+  schemaVersion: 2;
   evaluator: { name: string; version: string };
   input: {
     path: string | null;
@@ -149,7 +174,13 @@ export interface EvaluationResult {
       fail: number;
       unresolved: number;
       strictPassEligible: number;
+      requiredTotal: number;
+      requiredPass: number;
+      requiredFail: number;
+      requiredUnresolved: number;
+      historicalFail: number;
     };
+    requiredSetEmpty: boolean;
     metrics: HistoricalMetricResult[];
   };
   performanceRegression: {
@@ -160,6 +191,7 @@ export interface EvaluationResult {
       fail: number;
       unresolved: number;
       investigate: number;
+      investigateResolved: number;
     };
     metrics: RegressionMetricResult[];
   };
@@ -194,6 +226,17 @@ const VERDICTS: readonly Verdict[] = [
   'UNRESOLVED',
   'INVESTIGATE',
 ];
+const TARGET_CLASSIFICATIONS: readonly TargetClassification[] = [
+  'REQUIRED',
+  'HISTORICAL_ONLY',
+  'DIAGNOSTIC',
+  'SUPERSEDED',
+];
+const POLICY_KINDS: readonly RegressionPolicyKind[] = [
+  'max-increase',
+  'authorization-get',
+  'sql-calls',
+];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -222,6 +265,20 @@ function asComparability(value: unknown): Comparability | null {
   return typeof value === 'string' &&
     (COMPARABILITY_VALUES as readonly string[]).includes(value)
     ? (value as Comparability)
+    : null;
+}
+
+function asTargetClassification(value: unknown): TargetClassification | null {
+  return typeof value === 'string' &&
+    (TARGET_CLASSIFICATIONS as readonly string[]).includes(value)
+    ? (value as TargetClassification)
+    : null;
+}
+
+function asPolicyKind(value: unknown): RegressionPolicyKind | null {
+  return typeof value === 'string' &&
+    (POLICY_KINDS as readonly string[]).includes(value)
+    ? (value as RegressionPolicyKind)
     : null;
 }
 
@@ -347,6 +404,7 @@ function parseMetricRef(value: unknown): MetricRef | null {
 
 function parseManifest(raw: unknown): Manifest {
   const root = isRecord(raw) ? raw : {};
+  const schemaVersion = asNumber(root.schemaVersion) ?? 1;
   const targetsRaw = Array.isArray(root.historicalTargets)
     ? root.historicalTargets
     : [];
@@ -365,6 +423,17 @@ function parseManifest(raw: unknown): Manifest {
       isRecord(item.policy) && asNumber(item.policy.minReduction) !== null
         ? item.policy
         : null;
+    const classificationRaw =
+      typeof item.classification === 'string' ? item.classification : null;
+    const explicitClassification = asTargetClassification(item.classification);
+    let classification: TargetClassification | null = explicitClassification;
+    let classificationSource: string | null =
+      explicitClassification === null ? null : 'manifest';
+    if (item.classification === undefined && schemaVersion < 2) {
+      // Legacy manifests: conservative default, cannot exclude a requirement.
+      classification = 'REQUIRED';
+      classificationSource = 'legacy-default';
+    }
     return {
       id: asString(item.id) ?? '(missing-id)',
       label: asString(item.label),
@@ -393,6 +462,13 @@ function parseManifest(raw: unknown): Manifest {
       comparability: asComparability(item.comparability),
       comparabilityRationale: asString(item.comparabilityRationale),
       originalVerdict: asVerdict(item.originalVerdict),
+      classification,
+      classificationSource,
+      classificationRaw:
+        classificationRaw ??
+        (item.classification === undefined
+          ? null
+          : JSON.stringify(item.classification ?? null)),
     };
   });
   const regressions: RegressionCheck[] = regressionsRaw.map((entry) => {
@@ -401,6 +477,23 @@ function parseManifest(raw: unknown): Manifest {
     const candidate = parseMetricRef(item.candidate);
     const policy = isRecord(item.policy) ? item.policy : null;
     const onExceedRaw = policy ? asString(policy.onExceed) : null;
+    const kindRaw = policy ? policy.kind : undefined;
+    const explicitKind = asPolicyKind(kindRaw);
+    const policyKindInvalid = kindRaw !== undefined && explicitKind === null;
+    const dispositionRaw = isRecord(item.disposition) ? item.disposition : null;
+    const dispositionOutcome =
+      dispositionRaw && asString(dispositionRaw.outcome);
+    const disposition: InvestigateDisposition | null =
+      dispositionRaw !== null &&
+      (dispositionOutcome === 'PASS' || dispositionOutcome === 'FAIL') &&
+      asString(dispositionRaw.ownerApproval) !== null &&
+      asString(dispositionRaw.evidence) !== null
+        ? {
+            outcome: dispositionOutcome,
+            ownerApproval: asString(dispositionRaw.ownerApproval)!,
+            evidence: asString(dispositionRaw.evidence)!,
+          }
+        : null;
     return {
       id: asString(item.id) ?? '(missing-id)',
       label: asString(item.label),
@@ -417,9 +510,18 @@ function parseManifest(raw: unknown): Manifest {
         sha: null,
         scope: undefined,
       },
+      policyKind: explicitKind ?? 'max-increase',
+      policyKindInvalid,
       policyMaxIncreasePct: policy ? asNumber(policy.maxIncreasePct) : null,
+      policyInvestigateMaxIncreasePct:
+        policy && asNumber(policy.investigateMaxIncreasePct) !== null
+          ? (asNumber(policy.investigateMaxIncreasePct) as number)
+          : asNumber(item.policyInvestigateMaxIncreasePct),
       policyOnExceed: onExceedRaw === 'INVESTIGATE' ? 'INVESTIGATE' : 'FAIL',
       policySource: policy ? asString(policy.source) : null,
+      disposition,
+      dispositionInvalid:
+        item.disposition !== undefined && disposition === null,
     };
   });
 
@@ -521,7 +623,7 @@ function parseManifest(raw: unknown): Manifest {
         };
 
   return {
-    schemaVersion: asNumber(root.schemaVersion) ?? 1,
+    schemaVersion,
     provenance: root.provenance ?? null,
     targets,
     regressions,
@@ -636,9 +738,30 @@ function evaluateHistoricalTargets(
   let fail = 0;
   let unresolved = 0;
   let strictPassEligible = 0;
+  let requiredTotal = 0;
+  let requiredPass = 0;
+  let requiredFail = 0;
+  let requiredUnresolved = 0;
+  let historicalFail = 0;
   for (const target of manifest.targets) {
     const reasons: string[] = [];
     let integrityBlocked = false;
+    const classificationInvalid = target.classification === null;
+    const classification: TargetClassification =
+      target.classification ?? 'REQUIRED';
+    const blocking = classification === 'REQUIRED';
+    if (classificationInvalid) {
+      reasons.push('classification-invalid');
+      issues.push({
+        kind: 'classification-invalid',
+        detail: `${target.id} has ${
+          target.classificationRaw === null
+            ? 'a missing'
+            : `an unrecognized (${target.classificationRaw})`
+        } target classification; treated as blocking REQUIRED`,
+      });
+      integrityBlocked = true;
+    }
     const baseline = readMetric(
       loader,
       issues,
@@ -726,11 +849,20 @@ function evaluateHistoricalTargets(
     }
 
     const eligible =
-      verdict === 'PASS' && target.comparability === 'COMPARABLE';
+      verdict === 'PASS' &&
+      target.comparability === 'COMPARABLE' &&
+      !classificationInvalid;
     if (verdict === 'PASS') pass += 1;
     else if (verdict === 'FAIL') fail += 1;
     else unresolved += 1;
+    if (verdict === 'FAIL' && !blocking) historicalFail += 1;
     if (eligible) strictPassEligible += 1;
+    if (blocking) {
+      requiredTotal += 1;
+      if (verdict === 'PASS') requiredPass += 1;
+      else if (verdict === 'FAIL') requiredFail += 1;
+      else requiredUnresolved += 1;
+    }
 
     metrics.push({
       id: target.id,
@@ -756,18 +888,23 @@ function evaluateHistoricalTargets(
           ? null
           : target.originalVerdict === verdict,
       strictPassEligible: eligible,
+      classification: target.classification,
+      classificationSource: target.classificationSource,
+      blocking,
       reasons,
     });
   }
+  const requiredMetrics = metrics.filter((metric) => metric.blocking);
+  const requiredSetEmpty = requiredMetrics.length === 0;
   const status: Verdict =
-    fail > 0
+    requiredFail > 0
       ? 'FAIL'
-      : unresolved > 0 ||
-          metrics.some(
+      : requiredUnresolved > 0 ||
+          requiredMetrics.some(
             (metric) => metric.verdict === 'PASS' && !metric.strictPassEligible,
           )
         ? 'UNRESOLVED'
-        : metrics.length === 0
+        : requiredSetEmpty
           ? 'UNRESOLVED'
           : 'PASS';
   return {
@@ -778,7 +915,13 @@ function evaluateHistoricalTargets(
       fail,
       unresolved,
       strictPassEligible,
+      requiredTotal,
+      requiredPass,
+      requiredFail,
+      requiredUnresolved,
+      historicalFail,
     },
+    requiredSetEmpty,
     metrics,
   };
 }
@@ -795,6 +938,7 @@ function evaluateRegressions(
   let fail = 0;
   let unresolved = 0;
   let investigate = 0;
+  let investigateResolved = 0;
   for (const check of manifest.regressions) {
     const reasons: string[] = [];
     const baseline = readMetric(
@@ -821,42 +965,100 @@ function evaluateRegressions(
     if (!scopeExpected.ok || !scopeCandidate.ok) {
       reasons.push('scope-mismatch');
     }
+    if (check.policyKindInvalid) {
+      reasons.push('policy-kind-unrecognized');
+      issues.push({
+        kind: 'policy-invalid',
+        detail: `${check.id} regression policy kind is not recognized; policy cannot be applied`,
+      });
+    }
+    if (check.dispositionInvalid) {
+      reasons.push('disposition-invalid');
+    }
+    const inputsUsable =
+      baseline.value !== null &&
+      candidate.value !== null &&
+      scopeExpected.ok &&
+      scopeCandidate.ok &&
+      baseline.reasons.length === 0 &&
+      candidate.reasons.length === 0 &&
+      !check.policyKindInvalid;
     let delta: number | null = null;
     let deltaPct: number | null = null;
-    let verdict: Verdict = 'UNRESOLVED';
-    if (baseline.value === null || candidate.value === null) {
-      verdict = 'UNRESOLVED';
-    } else if (baseline.value === 0) {
-      reasons.push('baseline-zero');
-      verdict = 'UNRESOLVED';
-    } else {
+    if (baseline.value !== null && candidate.value !== null) {
       delta = candidate.value - baseline.value;
-      deltaPct = (delta / baseline.value) * 100;
-      if (
+      deltaPct = baseline.value === 0 ? null : (delta / baseline.value) * 100;
+    }
+    let verdict: Verdict = 'UNRESOLVED';
+    if (inputsUsable) {
+      const baseValue = baseline.value as number;
+      const candValue = candidate.value as number;
+      if (check.policySource === null) {
+        reasons.push(
+          check.policyMaxIncreasePct === null &&
+            check.policyInvestigateMaxIncreasePct === null
+            ? 'policy-unresolved'
+            : 'policy-source-missing',
+        );
+        verdict = 'UNRESOLVED';
+      } else if (baseValue === 0) {
+        if (candValue === 0) {
+          reasons.push('baseline-zero-unchanged');
+          verdict = 'PASS';
+        } else {
+          reasons.push('baseline-zero-positive-candidate');
+          verdict = 'UNRESOLVED';
+        }
+      } else if (check.policyKind === 'authorization-get') {
+        verdict = candValue <= baseValue ? 'PASS' : 'FAIL';
+      } else if (check.policyKind === 'sql-calls') {
+        if (
+          check.policyInvestigateMaxIncreasePct === null ||
+          check.policyInvestigateMaxIncreasePct < 0 ||
+          check.policyInvestigateMaxIncreasePct > 100
+        ) {
+          reasons.push('policy-unresolved');
+          verdict = 'UNRESOLVED';
+        } else if (candValue <= baseValue) {
+          verdict = 'PASS';
+        } else if (
+          deltaPct !== null &&
+          deltaPct > check.policyInvestigateMaxIncreasePct
+        ) {
+          verdict = 'FAIL';
+        } else {
+          verdict = 'INVESTIGATE';
+        }
+      } else if (
         check.policyMaxIncreasePct === null ||
         check.policyMaxIncreasePct < 0
       ) {
         reasons.push('policy-unresolved');
         verdict = 'UNRESOLVED';
-      } else if (
-        !scopeExpected.ok ||
-        !scopeCandidate.ok ||
-        baseline.value === null ||
-        candidate.value === null ||
-        baseline.reasons.length > 0 ||
-        candidate.reasons.length > 0
-      ) {
-        verdict = 'UNRESOLVED';
-      } else if (deltaPct > check.policyMaxIncreasePct) {
+      } else if (deltaPct !== null && deltaPct > check.policyMaxIncreasePct) {
         verdict =
           check.policyOnExceed === 'INVESTIGATE' ? 'INVESTIGATE' : 'FAIL';
       } else {
         verdict = 'PASS';
       }
     }
-    if (verdict === 'PASS') pass += 1;
-    else if (verdict === 'FAIL') fail += 1;
-    else if (verdict === 'INVESTIGATE') investigate += 1;
+    let effectiveVerdict: Verdict = verdict;
+    let investigateBlocking = false;
+    if (verdict === 'INVESTIGATE') {
+      if (check.disposition !== null) {
+        effectiveVerdict = check.disposition.outcome;
+        investigateResolved += 1;
+        reasons.push(
+          `investigate-resolved-${check.disposition.outcome.toLowerCase()}`,
+        );
+      } else {
+        investigateBlocking = true;
+        reasons.push('investigate-disposition-required');
+      }
+    }
+    if (effectiveVerdict === 'PASS') pass += 1;
+    else if (effectiveVerdict === 'FAIL') fail += 1;
+    else if (effectiveVerdict === 'INVESTIGATE') investigate += 1;
     else unresolved += 1;
     metrics.push({
       id: check.id,
@@ -868,9 +1070,14 @@ function evaluateRegressions(
       candidateValue: candidate.value,
       delta,
       deltaPct,
+      policyKind: check.policyKind,
       policyMaxIncreasePct: check.policyMaxIncreasePct,
+      policyInvestigateMaxIncreasePct: check.policyInvestigateMaxIncreasePct,
       policyOnExceed: check.policyOnExceed,
       policySource: check.policySource,
+      disposition: check.disposition,
+      effectiveVerdict,
+      investigateBlocking,
       verdict,
       reasons,
     });
@@ -891,6 +1098,7 @@ function evaluateRegressions(
       fail,
       unresolved,
       investigate,
+      investigateResolved,
     },
     metrics,
   };
@@ -1316,11 +1524,15 @@ export function evaluateManifest(
     worktreeHead,
   );
 
+  const mandatoryCheckCount =
+    historicalOptimization.counts.requiredTotal +
+    performanceRegression.counts.total;
   const hasFail =
     historicalOptimization.status === 'FAIL' ||
     performanceRegression.status === 'FAIL' ||
     evidenceIntegrity.status === 'FAIL';
   const allPass =
+    mandatoryCheckCount > 0 &&
     historicalOptimization.status === 'PASS' &&
     performanceRegression.status === 'PASS' &&
     evidenceIntegrity.status === 'PASS' &&
@@ -1340,8 +1552,8 @@ export function evaluateManifest(
     }
   }
   return {
-    schemaVersion: 1,
-    evaluator: { name: 'caching-closure-semantic-gate', version: '1.0.0' },
+    schemaVersion: 2,
+    evaluator: { name: 'caching-closure-semantic-gate', version: '1.1.0' },
     input: {
       path: inputPath,
       sha256: inputSha,
@@ -1371,19 +1583,19 @@ export function formatHuman(result: EvaluationResult): string {
     `caching-closure semantic gate: ${result.strictVerdict} (strict=${result.strictPass})`,
   );
   lines.push(
-    `historicalOptimization: ${result.historicalOptimization.status} (pass=${result.historicalOptimization.counts.pass}, fail=${result.historicalOptimization.counts.fail}, unresolved=${result.historicalOptimization.counts.unresolved})`,
+    `historicalOptimization: ${result.historicalOptimization.status} (requiredTotal=${result.historicalOptimization.counts.requiredTotal}, requiredPass=${result.historicalOptimization.counts.requiredPass}, requiredFail=${result.historicalOptimization.counts.requiredFail}, requiredUnresolved=${result.historicalOptimization.counts.requiredUnresolved}, historicalFail=${result.historicalOptimization.counts.historicalFail}, pass=${result.historicalOptimization.counts.pass}, fail=${result.historicalOptimization.counts.fail}, unresolved=${result.historicalOptimization.counts.unresolved})`,
   );
   for (const metric of result.historicalOptimization.metrics) {
     lines.push(
-      `- ${metric.id}: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${formatPercent(metric.reductionPct)} reduction, threshold >=${metric.thresholdMinReduction === null ? 'n/a' : `${(metric.thresholdMinReduction * 100).toFixed(0)}%`}) [${metric.comparability ?? 'missing'}]${metric.originalVerdict ? ` original=${metric.originalVerdict}` : ''}`,
+      `- ${metric.id} [${metric.classification ?? 'invalid'}${metric.blocking ? '' : ' non-blocking'}]: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${formatPercent(metric.reductionPct)} reduction, threshold >=${metric.thresholdMinReduction === null ? 'n/a' : `${(metric.thresholdMinReduction * 100).toFixed(0)}%`}) [${metric.comparability ?? 'missing'}]${metric.originalVerdict ? ` original=${metric.originalVerdict}` : ''}`,
     );
   }
   lines.push(
-    `performanceRegression: ${result.performanceRegression.status} (pass=${result.performanceRegression.counts.pass}, fail=${result.performanceRegression.counts.fail}, unresolved=${result.performanceRegression.counts.unresolved}, investigate=${result.performanceRegression.counts.investigate})`,
+    `performanceRegression: ${result.performanceRegression.status} (pass=${result.performanceRegression.counts.pass}, fail=${result.performanceRegression.counts.fail}, unresolved=${result.performanceRegression.counts.unresolved}, investigate=${result.performanceRegression.counts.investigate}, investigateResolved=${result.performanceRegression.counts.investigateResolved})`,
   );
   for (const metric of result.performanceRegression.metrics) {
     lines.push(
-      `- ${metric.id}: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${metric.deltaPct === null ? 'n/a' : `${metric.deltaPct >= 0 ? '+' : ''}${metric.deltaPct.toFixed(2)}%`}) policy=${metric.policyMaxIncreasePct ?? 'unresolved'}${metric.policyOnExceed === 'INVESTIGATE' ? ' investigate' : ''}`,
+      `- ${metric.id} [${metric.policyKind}]: ${metric.verdict} ${metric.baselineValue ?? 'n/a'} -> ${metric.candidateValue ?? 'n/a'} (${metric.deltaPct === null ? 'n/a' : `${metric.deltaPct >= 0 ? '+' : ''}${metric.deltaPct.toFixed(2)}%`}) policy=${metric.policyMaxIncreasePct ?? 'n/a'}${metric.policyInvestigateMaxIncreasePct === null ? '' : ` investigate<=${metric.policyInvestigateMaxIncreasePct}%`}${metric.investigateBlocking ? ' blocking' : ''}`,
     );
   }
   lines.push(

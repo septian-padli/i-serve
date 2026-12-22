@@ -32,10 +32,22 @@ bun scripts/benchmark/r04/init-db.ts after --recreate --template before
 cp .tmp/r04-temp/fixture-state-before.json .tmp/r04-temp/fixture-state-after.json
 bun scripts/benchmark/r04/verify-fixtures.ts
 R04_CANDIDATE_REF=<full-candidate-sha> R04_REPS=20 R04_EXTRA_COLD=30 R04_TARGETED_REPS=5 bun scripts/benchmark/r04/run-benchmark.ts
+```
+`R04_REPS` is the canonical repetition setting for R04 (default `20`).
+`R08_REPS` is accepted only as a documented legacy fallback when `R04_REPS` is
+unset; `R04_REPS` takes precedence when both are supplied. Non-positive,
+non-integer or empty values for either variable are rejected with an
+actionable error naming the variable, and do not silently fall back. Real R08
+benchmark behavior is unchanged.
+```bash
 bun scripts/benchmark/r04/aggregate.ts
 bun scripts/benchmark/r04/run-snapshot.ts after --mode targeted
 bun scripts/benchmark/r04/verify-integrity.ts
 ```
+
+`R04_REPS` / `R08_REPS` precedence (FH-06.3): `R04_REPS` > legacy `R08_REPS` >
+default `20`. Both the parent (`run-benchmark.ts`) and child (`measure.ts`)
+resolve repetitions through `scripts/benchmark/r04/config.ts`.
 
 `json_access` counts every `/api/v1/me/access` attempt (successful, failed,
 aborted) separately from `json_data`; `r04HardGates` evaluates cold catalog

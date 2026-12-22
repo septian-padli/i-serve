@@ -29,6 +29,14 @@ function withFixture(
       boundaryCandidate: 50,
       sqlBase: 100,
       sqlBoundary: 70,
+      sqlEqual: 100,
+      sqlDecrease: 95,
+      sqlUpUnder: 104.99,
+      sqlUpBoundary: 105,
+      sqlUpOver: 106,
+      getEqual: 10,
+      getIncrease: 11,
+      getDecrease: 9,
     },
     meta: { sha: SHA_A },
   },
@@ -53,6 +61,84 @@ function ref(valuePointer: string, overrides: Record<string, unknown> = {}) {
     pointer: valuePointer,
     sha: SHA_A,
     scope: SCOPE,
+    ...overrides,
+  };
+}
+function v2Target(
+  id: string,
+  classification: unknown,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    classification,
+    thresholdMinReduction: 0.5,
+    comparability: 'COMPARABLE',
+    scope: SCOPE,
+    baseline: ref('/metrics/baseline'),
+    candidate: ref('/metrics/candidate'),
+    ...overrides,
+  };
+}
+function regCheck(
+  id: string,
+  baselinePointer: string,
+  candidatePointer: string,
+  policy: Record<string, unknown> | null,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    scope: SCOPE,
+    baseline: ref(baselinePointer),
+    candidate: ref(candidatePointer),
+    ...(policy === null ? {} : { policy }),
+    ...overrides,
+  };
+}
+const FH06_POLICY_SOURCE = 'FH-06 owner decision (D02 regression policy)';
+function v2Manifest(overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 2,
+    provenance: {
+      generatedAt: '2026-12-22T00:00:00.000Z',
+      worktreeHead: SHA_A,
+    },
+    historicalTargets: [
+      {
+        id: 'required_original',
+        classification: 'REQUIRED',
+        thresholdMinReduction: 0.5,
+        comparability: 'COMPARABLE',
+        scope: SCOPE,
+        baseline: ref('/metrics/baseline'),
+        candidate: ref('/metrics/candidate'),
+      },
+    ],
+    performanceRegressionChecks: [
+      regCheck('unchanged_check', '/metrics/same', '/metrics/same', {
+        kind: 'authorization-get',
+        source: FH06_POLICY_SOURCE,
+      }),
+    ],
+    evidenceIntegrity: {
+      required: true,
+      checksumManifest: { path: 'checksums.txt' },
+      shaBindings: [
+        {
+          evidencePath: 'evidence.json',
+          pointer: '/meta/sha',
+          expectedSha: SHA_A,
+        },
+      ],
+    },
+    currentCandidate: {
+      sha: SHA_A,
+      measured: true,
+      measuredSha: SHA_A,
+      comparability: 'COMPARABLE',
+      rationale: 'test fixture',
+    },
     ...overrides,
   };
 }
@@ -600,6 +686,404 @@ describe('caching-closure semantic gate evaluator', () => {
       expect(result.currentCandidateApplicability.status).toBe(
         'REVALIDATION_REQUIRED',
       );
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+});
+
+describe('FH-06 historical classification and acceptance separation', () => {
+  test('non-blocking preserved historical FAIL does not block valid acceptance', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        historicalTargets: [
+          v2Target('required_original', 'REQUIRED'),
+          v2Target('fix_recheck', 'HISTORICAL_ONLY', {
+            baseline: ref('/metrics/optimized'),
+            candidate: ref('/metrics/unchangedOptimized'),
+            thresholdMinReduction: 0.5,
+            comparability: 'PARTIALLY_COMPARABLE',
+            originalVerdict: 'FAIL',
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      const fix = result.historicalOptimization.metrics[1]!;
+      expect(fix.verdict).toBe('FAIL');
+      expect(fix.originalVerdict).toBe('FAIL');
+      expect(fix.matchesOriginalVerdict).toBe(true);
+      expect(fix.classification).toBe('HISTORICAL_ONLY');
+      expect(fix.blocking).toBe(false);
+      expect(result.historicalOptimization.counts.historicalFail).toBe(1);
+      expect(result.historicalOptimization.counts.requiredFail).toBe(0);
+      expect(result.historicalOptimization.status).toBe('PASS');
+      expect(result.strictVerdict).toBe('PASS');
+      expect(result.strictPass).toBe(true);
+    });
+  });
+  test('required FAIL still blocks strict acceptance', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        historicalTargets: [
+          v2Target('required_fail', 'REQUIRED', {
+            baseline: ref('/metrics/optimized'),
+            candidate: ref('/metrics/unchangedOptimized'),
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.historicalOptimization.metrics[0]!.verdict).toBe('FAIL');
+      expect(result.historicalOptimization.status).toBe('FAIL');
+      expect(result.strictVerdict).toBe('FAIL');
+      expect(result.strictPass).toBe(false);
+    });
+  });
+  test('empty required historical set never produces PASS', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        historicalTargets: [
+          v2Target('historical_only', 'HISTORICAL_ONLY'),
+          v2Target('diagnostic', 'DIAGNOSTIC'),
+          v2Target('superseded', 'SUPERSEDED'),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.historicalOptimization.requiredSetEmpty).toBe(true);
+      expect(result.historicalOptimization.status).toBe('UNRESOLVED');
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('missing mandatory check set never produces PASS', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        historicalTargets: [v2Target('historical_only', 'HISTORICAL_ONLY')],
+        performanceRegressionChecks: [],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.performanceRegression.status).toBe('UNRESOLVED');
+      expect(result.historicalOptimization.status).toBe('UNRESOLVED');
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('unrecognized classification cannot bypass a gate', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        historicalTargets: [
+          v2Target('required_original', 'REQUIRED'),
+          v2Target('unknown_class', 'NOT_A_CLASS', {
+            baseline: ref('/metrics/optimized'),
+            candidate: ref('/metrics/unchangedOptimized'),
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      const metric = result.historicalOptimization.metrics[1]!;
+      expect(metric.verdict).toBe('UNRESOLVED');
+      expect(metric.reasons).toContain('classification-invalid');
+      expect(metric.blocking).toBe(true);
+      expect(
+        result.evidenceIntegrity.issues.some(
+          (issue) => issue.kind === 'classification-invalid',
+        ),
+      ).toBe(true);
+      expect(result.evidenceIntegrity.status).toBe('FAIL');
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('missing classification for a new v2 requirement cannot bypass a gate', () => {
+    withFixture((dir) => {
+      const target = v2Target('missing_class', 'REQUIRED');
+      delete (target as Record<string, unknown>).classification;
+      const result = evaluateManifest(
+        v2Manifest({ historicalTargets: [target] }),
+        { root: dir },
+      );
+      expect(result.historicalOptimization.metrics[0]!.reasons).toContain(
+        'classification-invalid',
+      );
+      expect(result.evidenceIntegrity.status).toBe('FAIL');
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('legacy v1 manifest defaults missing classification conservatively to REQUIRED', () => {
+    withFixture((dir) => {
+      const result = evaluateManifest(baseManifest(), { root: dir });
+      const metric = result.historicalOptimization.metrics[0]!;
+      expect(metric.classification).toBe('REQUIRED');
+      expect(metric.classificationSource).toBe('legacy-default');
+      expect(metric.blocking).toBe(true);
+    });
+  });
+});
+
+describe('FH-06 approved regression policy', () => {
+  test('authorization GET equality and decrease PASS, increase FAIL', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck('get_equal', '/metrics/getEqual', '/metrics/getEqual', {
+            kind: 'authorization-get',
+            source: FH06_POLICY_SOURCE,
+          }),
+          regCheck(
+            'get_decrease',
+            '/metrics/getEqual',
+            '/metrics/getDecrease',
+            {
+              kind: 'authorization-get',
+              source: FH06_POLICY_SOURCE,
+            },
+          ),
+          regCheck(
+            'get_increase',
+            '/metrics/getEqual',
+            '/metrics/getIncrease',
+            {
+              kind: 'authorization-get',
+              source: FH06_POLICY_SOURCE,
+            },
+          ),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(
+        result.performanceRegression.metrics.map((m) => m.verdict),
+      ).toEqual(['PASS', 'PASS', 'FAIL']);
+      expect(result.performanceRegression.status).toBe('FAIL');
+      expect(result.strictVerdict).toBe('FAIL');
+    });
+  });
+  test('SQL equality and decrease PASS', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck('sql_equal', '/metrics/sqlBase', '/metrics/sqlEqual', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+          regCheck('sql_decrease', '/metrics/sqlBase', '/metrics/sqlDecrease', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(
+        result.performanceRegression.metrics.map((m) => m.verdict),
+      ).toEqual(['PASS', 'PASS']);
+      expect(result.performanceRegression.status).toBe('PASS');
+      expect(result.strictVerdict).toBe('PASS');
+    });
+  });
+  test('SQL increase when 0% < increase <= 5% requires blocking INVESTIGATE', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck('sql_under_5', '/metrics/sqlBase', '/metrics/sqlUpUnder', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+          regCheck(
+            'sql_exact_5',
+            '/metrics/sqlBase',
+            '/metrics/sqlUpBoundary',
+            {
+              kind: 'sql-calls',
+              investigateMaxIncreasePct: 5,
+              source: FH06_POLICY_SOURCE,
+            },
+          ),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(
+        result.performanceRegression.metrics.map((m) => m.verdict),
+      ).toEqual(['INVESTIGATE', 'INVESTIGATE']);
+      expect(
+        result.performanceRegression.metrics.every(
+          (m) => m.investigateBlocking,
+        ),
+      ).toBe(true);
+      expect(result.performanceRegression.status).toBe('INVESTIGATE');
+      expect(result.strictVerdict).not.toBe('PASS');
+      expect(result.strictPass).toBe(false);
+    });
+  });
+  test('SQL increase above 5% is FAIL, not INVESTIGATE', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck('sql_over_5', '/metrics/sqlBase', '/metrics/sqlUpOver', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.performanceRegression.metrics[0]!.verdict).toBe('FAIL');
+      expect(result.performanceRegression.status).toBe('FAIL');
+      expect(result.strictVerdict).toBe('FAIL');
+    });
+  });
+  test('INVESTIGATE requires owner-approved disposition before strict PASS', () => {
+    withFixture((dir) => {
+      const base = {
+        id: 'sql_boundary',
+        scope: SCOPE,
+        baseline: ref('/metrics/sqlBase'),
+        candidate: ref('/metrics/sqlUpBoundary'),
+        policy: {
+          kind: 'sql-calls',
+          investigateMaxIncreasePct: 5,
+          source: FH06_POLICY_SOURCE,
+        },
+      };
+      const unresolved = evaluateManifest(
+        v2Manifest({ performanceRegressionChecks: [base] }),
+        { root: dir },
+      );
+      expect(unresolved.performanceRegression.status).toBe('INVESTIGATE');
+      expect(unresolved.strictVerdict).not.toBe('PASS');
+
+      const invalidDisposition = evaluateManifest(
+        v2Manifest({
+          performanceRegressionChecks: [
+            { ...base, disposition: { outcome: 'PASS', ownerApproval: '' } },
+          ],
+        }),
+        { root: dir },
+      );
+      expect(invalidDisposition.performanceRegression.metrics[0]!.verdict).toBe(
+        'INVESTIGATE',
+      );
+      expect(
+        invalidDisposition.performanceRegression.metrics[0]!.reasons,
+      ).toContain('disposition-invalid');
+      expect(invalidDisposition.strictVerdict).not.toBe('PASS');
+
+      const resolved = evaluateManifest(
+        v2Manifest({
+          performanceRegressionChecks: [
+            {
+              ...base,
+              disposition: {
+                outcome: 'PASS',
+                ownerApproval: 'FH-06 owner D02',
+                evidence: 'review evidence placeholder',
+              },
+            },
+          ],
+        }),
+        { root: dir },
+      );
+      expect(resolved.performanceRegression.metrics[0]!.verdict).toBe(
+        'INVESTIGATE',
+      );
+      expect(resolved.performanceRegression.metrics[0]!.effectiveVerdict).toBe(
+        'PASS',
+      );
+      expect(resolved.performanceRegression.status).toBe('PASS');
+      expect(resolved.strictVerdict).toBe('PASS');
+    });
+  });
+  test('zero baseline: zero to zero unchanged PASS; positive candidate never PASS', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck('zero_equal', '/metrics/zero', '/metrics/zero', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+          regCheck('zero_positive', '/metrics/zero', '/metrics/getIncrease', {
+            kind: 'sql-calls',
+            investigateMaxIncreasePct: 5,
+            source: FH06_POLICY_SOURCE,
+          }),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      const [zeroEqual, zeroPositive] = result.performanceRegression.metrics;
+      expect(zeroEqual!.verdict).toBe('PASS');
+      expect(zeroEqual!.reasons).toContain('baseline-zero-unchanged');
+      expect(zeroPositive!.verdict).toBe('UNRESOLVED');
+      expect(zeroPositive!.reasons).toContain(
+        'baseline-zero-positive-candidate',
+      );
+      expect(result.performanceRegression.status).toBe('UNRESOLVED');
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('missing policy source or unrecognized policy kind cannot pass', () => {
+    withFixture((dir) => {
+      const missingSource = evaluateManifest(
+        v2Manifest({
+          performanceRegressionChecks: [
+            regCheck('no_source', '/metrics/sqlBase', '/metrics/sqlEqual', {
+              kind: 'sql-calls',
+              investigateMaxIncreasePct: 5,
+            }),
+          ],
+        }),
+        { root: dir },
+      );
+      expect(missingSource.performanceRegression.metrics[0]!.verdict).toBe(
+        'UNRESOLVED',
+      );
+      expect(missingSource.performanceRegression.metrics[0]!.reasons).toContain(
+        'policy-source-missing',
+      );
+      expect(missingSource.strictVerdict).not.toBe('PASS');
+
+      const unknownKind = evaluateManifest(
+        v2Manifest({
+          performanceRegressionChecks: [
+            regCheck('bad_kind', '/metrics/sqlBase', '/metrics/sqlEqual', {
+              kind: 'made-up',
+              source: FH06_POLICY_SOURCE,
+            }),
+          ],
+        }),
+        { root: dir },
+      );
+      expect(unknownKind.performanceRegression.metrics[0]!.verdict).toBe(
+        'UNRESOLVED',
+      );
+      expect(unknownKind.performanceRegression.metrics[0]!.reasons).toContain(
+        'policy-kind-unrecognized',
+      );
+      expect(unknownKind.evidenceIntegrity.status).toBe('FAIL');
+      expect(unknownKind.strictVerdict).not.toBe('PASS');
+    });
+  });
+  test('incompatible regression scope is UNRESOLVED, not evaluated', () => {
+    withFixture((dir) => {
+      const manifest = v2Manifest({
+        performanceRegressionChecks: [
+          regCheck(
+            'scope_incompatible',
+            '/metrics/sqlBase',
+            '/metrics/sqlUpOver',
+            {
+              kind: 'sql-calls',
+              investigateMaxIncreasePct: 5,
+              source: FH06_POLICY_SOURCE,
+            },
+            {
+              candidate: ref('/metrics/sqlUpOver', {
+                scope: { ...SCOPE, condition: 'cold' },
+              }),
+            },
+          ),
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      const metric = result.performanceRegression.metrics[0]!;
+      expect(metric.verdict).toBe('UNRESOLVED');
+      expect(metric.reasons).toContain('scope-mismatch');
       expect(result.strictVerdict).not.toBe('PASS');
     });
   });
