@@ -38,9 +38,15 @@ describe('test-env registry regressions', () => {
 
   it('validates generated secrets and rejects foreign or incomplete secrets', () => {
     const secrets = generateSecrets(config, 'abcdef1234567890');
+    const t2Config = resolveConfig(config.rootDir, {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: config.stateRoot,
+    });
+    const t2Secrets = generateSecrets(t2Config, 'abcdef1234567890');
 
     expect(validateSecrets(secrets)).toEqual(secrets);
-    expect(() => validateSecrets({ ...secrets, slot: 't2' })).toThrow(
+    expect(validateSecrets(t2Secrets)).toEqual(t2Secrets);
+    expect(() => validateSecrets({ ...secrets, slot: 't3' })).toThrow(
       TestEnvError,
     );
     expect(() =>
@@ -77,6 +83,9 @@ describe('test-env registry regressions', () => {
     });
 
     expect(validateMetadata(metadata)).toEqual(metadata);
+    expect(() =>
+      validateMetadata({ ...metadata, slot: 't3' as never }),
+    ).toThrow(TestEnvError);
     expect(() =>
       assertMetadataMatchesConfig(config, {
         ...metadata,

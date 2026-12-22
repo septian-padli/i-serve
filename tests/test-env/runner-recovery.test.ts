@@ -22,6 +22,8 @@ import { leasePath } from '../../scripts/test-env/metadata';
 import {
   clearRunRecord,
   evaluateRunRecovery,
+  inspectRunRecord,
+  isValidRunDatabaseName,
   readRunRecord,
   recoverStaleRunnerRun,
   runRecordPath,
@@ -41,6 +43,8 @@ const TEMPLATE_URL =
   'postgresql://test-user:super-secret-password@127.0.0.1:1/iserve_template_test';
 const NOW = '2026-12-22T00:00:00.000Z';
 const DATABASE_NAME = 'iserve_qa_integration_abc123_test';
+const GENERATION = 'generation-a';
+const MARKER = 'iserve-runner:t1:lease-token:run-token';
 
 function tempConfig(): TestEnvConfig {
   const stateRoot = mkdtempSync(join(tmpdir(), 'iserve-testenv-recovery-'));
@@ -156,6 +160,26 @@ describe('run record persistence', () => {
     ).toThrow(/updatedAt/);
   });
 
+  test('accepts only isolated disposable database names for each suite mode', () => {
+    for (const name of [
+      'iserve_qa_unit_abc123_test',
+      'iserve_qa_integration_abc123_test',
+      'iserve_e2e_abc123_test',
+    ]) {
+      expect(isValidRunDatabaseName(name)).toBe(true);
+    }
+    for (const name of [
+      'postgres',
+      'iserve_qa_e2e_abc123_test',
+      'iserve_e2e_abc123',
+      'iserve_qa_unit_abc123',
+      'iserve_qa_unit_ABC123_test',
+      'iserve_qa_unit_abc123_test_extra',
+    ]) {
+      expect(isValidRunDatabaseName(name)).toBe(false);
+    }
+  });
+
   test('malformed files fail closed and clear leaves them in place', () => {
     const config = tempConfig();
     const path = runRecordPath(config);
@@ -187,6 +211,58 @@ describe('run record persistence', () => {
     expect(clearRunRecord(config, record.leaseToken)).toBe(true);
     expect(readRunRecord(config)).toBeNull();
     expect(clearRunRecord(config, record.leaseToken)).toBe(false);
+  });
+
+  test('refuses to write, inspect or clear another slot record', () => {
+    const t1 = tempConfig();
+    const t2 = resolveConfig(t1.rootDir, {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: t1.stateRoot,
+    });
+    const record = makeRecord(t1);
+    writeRunRecord(t1, record);
+
+    expect(() => writeRunRecord(t2, record)).toThrow(
+      /does not match configured slot t2/,
+    );
+
+    const path = runRecordPath(t2);
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+
+    const inspection = inspectRunRecord(t2, 'stale', () => false);
+    expect(inspection.malformed).toBe(true);
+    expect(inspection.issues.join('\n')).toMatch(
+      /malformed.*does not match configured slot t2/,
+    );
+    expect(() => clearRunRecord(t2, record.leaseToken)).toThrow(
+      /does not match configured slot t2/,
+    );
+    expect(() => readRunRecord(t2)).toThrow(
+      /does not match configured slot t2/,
+    );
+    expect(readRunRecord(t1)).toEqual(record);
+  });
+
+  test('inspects ambiguous child and E2E ownership metadata as blocked', () => {
+    const config = tempConfig();
+    const record = makeRecord(config, {
+      mode: 'e2e',
+      phase: 'child',
+      child: { pid: 4242, startTime: '   ' },
+      databaseName: 'iserve_e2e_abc123_test',
+    });
+    writeRunRecord(config, record);
+
+    const inspection = inspectRunRecord(config, 'stale', () => false);
+    expect(inspection.malformed).toBe(false);
+    expect(inspection.childAlive).toBe(false);
+    const issues = inspection.issues.join('\n');
+    expect(issues).toMatch(/without a start-time identity/);
+    expect(issues).toMatch(/missing environment generation ownership metadata/);
+    expect(issues).toMatch(/missing managed port ownership metadata/);
+    expect(issues).toMatch(/missing invocation marker ownership metadata/);
+    expect(issues).toMatch(/stale lease/);
   });
 });
 
@@ -268,10 +344,15 @@ describe('run recovery decisions', () => {
     const config = tempConfig();
     const lease = makeLease(config);
     const setup = evaluateRunRecovery({
-      record: makeRecord(config, { phase: 'setup', child: null }),
+      record: makeRecord(config, {
+        phase: 'setup',
+        child: null,
+        environmentGeneration: GENERATION,
+      }),
       lease,
       stale: true,
       childAlive: false,
+      environmentGeneration: GENERATION,
     });
     expect(setup.action).toBe('recover');
     expect(setup.databaseName).toBe(DATABASE_NAME);
@@ -301,14 +382,135 @@ describe('run recovery decisions', () => {
         record: makeRecord(config, {
           phase,
           child: { pid: 4242, startTime: 'child-start' },
+          environmentGeneration: GENERATION,
+          invocationMarker: MARKER,
         }),
         lease,
         stale: true,
         childAlive: false,
+        environmentGeneration: GENERATION,
       });
       expect(deadChild.action).toBe('recover');
       expect(deadChild.databaseName).toBe(DATABASE_NAME);
     }
+  });
+
+  test('requires matching generation for setup records with a databaseName', () => {
+    const config = tempConfig();
+    const lease = makeLease(config);
+    const missing = evaluateRunRecovery({
+      record: makeRecord(config, {
+        phase: 'setup',
+        child: null,
+        databaseName: DATABASE_NAME,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: GENERATION,
+    });
+    expect(missing.action).toBe('refuse');
+    expect(missing.reason).toMatch(/environment generation/);
+
+    const mismatched = evaluateRunRecovery({
+      record: makeRecord(config, {
+        phase: 'setup',
+        child: null,
+        databaseName: DATABASE_NAME,
+        environmentGeneration: GENERATION,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: 'generation-b',
+    });
+    expect(mismatched.action).toBe('refuse');
+    expect(mismatched.reason).toMatch(/generation mismatch/);
+
+    const matched = evaluateRunRecovery({
+      record: makeRecord(config, {
+        phase: 'setup',
+        child: null,
+        databaseName: DATABASE_NAME,
+        environmentGeneration: GENERATION,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: GENERATION,
+    });
+    expect(matched.action).toBe('recover');
+
+    const noDatabase = evaluateRunRecovery({
+      record: makeRecord(config, {
+        phase: 'setup',
+        child: null,
+        databaseName: null,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+    });
+    expect(noDatabase.action).toBe('recover');
+  });
+
+  test('requires generation and invocation marker for non-setup records of every mode', () => {
+    const config = tempConfig();
+    const lease = makeLease(config);
+    const base = {
+      phase: 'child' as const,
+      child: { pid: 4242, startTime: 'child-start' },
+    };
+    const missingGeneration = evaluateRunRecovery({
+      record: makeRecord(config, { ...base, invocationMarker: MARKER }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: GENERATION,
+    });
+    expect(missingGeneration.action).toBe('refuse');
+    expect(missingGeneration.reason).toMatch(/environment generation/);
+
+    const missingMarker = evaluateRunRecovery({
+      record: makeRecord(config, {
+        ...base,
+        environmentGeneration: GENERATION,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: GENERATION,
+    });
+    expect(missingMarker.action).toBe('refuse');
+    expect(missingMarker.reason).toMatch(/invocation marker/);
+
+    const mismatched = evaluateRunRecovery({
+      record: makeRecord(config, {
+        ...base,
+        environmentGeneration: GENERATION,
+        invocationMarker: MARKER,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGeneration: 'generation-b',
+    });
+    expect(mismatched.action).toBe('refuse');
+    expect(mismatched.reason).toMatch(/generation mismatch/);
+
+    const unavailable = evaluateRunRecovery({
+      record: makeRecord(config, {
+        ...base,
+        environmentGeneration: GENERATION,
+        invocationMarker: MARKER,
+      }),
+      lease,
+      stale: true,
+      childAlive: false,
+      environmentGenerationError: 'current environment metadata is missing',
+    });
+    expect(unavailable.action).toBe('refuse');
+    expect(unavailable.reason).toMatch(/environment metadata is missing/);
   });
 
   test('a stale lease with a mismatched record token refuses', () => {
@@ -357,10 +559,13 @@ describe('run recovery decisions', () => {
       record: makeRecord(config, {
         phase: 'spawning',
         child: { pid: 4242, startTime: 'child-start' },
+        environmentGeneration: GENERATION,
+        invocationMarker: MARKER,
       }),
       lease: makeLease(config),
       stale: true,
       childAlive: false,
+      environmentGeneration: GENERATION,
     });
     expect(decision.action).toBe('recover');
   });
@@ -496,11 +701,14 @@ describe('recoverStaleRunnerRun', () => {
     const record = makeRecord(config, {
       leaseToken: lease.token,
       phase: 'setup',
+      environmentGeneration: GENERATION,
     });
     writeRunRecord(config, record);
 
     await expect(
-      recoverStaleRunnerRun(config, 'not-a-postgres-url'),
+      recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        environmentGeneration: GENERATION,
+      }),
     ).rejects.toThrow(/failed to drop recorded database/);
 
     expect(readLease(config)).toEqual(lease);
@@ -545,6 +753,44 @@ describe('recoverStaleRunnerRun', () => {
     expect(decision.action).toBe('recover');
     expect(readRunRecord(config)).toBeNull();
     expect(readLease(config)).toBeNull();
+  });
+
+  test('refuses non-E2E non-setup records missing generation or marker without dropping', async () => {
+    const config = tempConfig();
+    const lease = writeStaleLease(config);
+    const missingGeneration = makeRecord(config, {
+      leaseToken: lease.token,
+      phase: 'child',
+      child: { pid: 4242, startTime: 'child-start' },
+      invocationMarker: MARKER,
+    });
+    writeRunRecord(config, missingGeneration);
+
+    await expect(
+      recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        isAlive: () => false,
+        environmentGeneration: GENERATION,
+      }),
+    ).rejects.toThrow(/environment generation/);
+    expect(readLease(config)).toEqual(lease);
+    expect(readRunRecord(config)).toEqual(missingGeneration);
+
+    const missingMarker = makeRecord(config, {
+      leaseToken: lease.token,
+      phase: 'child',
+      child: { pid: 4242, startTime: 'child-start' },
+      environmentGeneration: GENERATION,
+    });
+    writeRunRecord(config, missingMarker);
+
+    await expect(
+      recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        isAlive: () => false,
+        environmentGeneration: GENERATION,
+      }),
+    ).rejects.toThrow(/invocation marker/);
+    expect(readLease(config)).toEqual(lease);
+    expect(readRunRecord(config)).toEqual(missingMarker);
   });
 
   test('a stale lease blocks a new lease acquisition until recovery clears it', async () => {

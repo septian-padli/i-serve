@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveConfig } from '../../scripts/test-env/config';
-import { assertGarageIdentity } from '../../scripts/test-env/garage';
+import {
+  assertGarageIdentity,
+  garageAdminEndpoint,
+  garageS3Endpoint,
+} from '../../scripts/test-env/garage';
 import {
   createMetadata,
   generateSecrets,
@@ -86,6 +90,12 @@ describe('Garage identity', () => {
         secrets,
       ),
     ).toThrow(/integer from 1 to 65535/);
+    expect(() =>
+      assertGarageIdentity(
+        { ...metadata, ports: { ...metadata.ports, garageAdmin: 3903 } },
+        secrets,
+      ),
+    ).toThrow(/reserved development or test port/);
   });
 
   it('rejects a bucket that does not carry the slot identity', () => {
@@ -96,5 +106,108 @@ describe('Garage identity', () => {
         { ...secrets, garageBucket: foreign },
       ),
     ).toThrow(TestEnvError);
+  });
+
+  it('rejects a bucket that does not carry this generation', () => {
+    const staleBucket =
+      `iserve-testenv-t1-${config.worktreeHash.slice(0, 8)}-` +
+      'ffffffff-assets';
+    expect(() =>
+      assertGarageIdentity(
+        { ...metadata, garageBucket: staleBucket },
+        { ...secrets, garageBucket: staleBucket },
+      ),
+    ).toThrow(/does not carry this environment generation/);
+  });
+
+  it('rejects an unsupported metadata slot', () => {
+    expect(() =>
+      assertGarageIdentity(
+        { ...metadata, slot: 't3' as unknown as SlotId },
+        secrets,
+      ),
+    ).toThrow(/not a supported test environment slot/);
+  });
+
+  it('rejects bucket names with invalid length or characters', () => {
+    const cases: Array<[string, RegExp]> = [
+      [
+        `iserve-testenv-t1-${'a'.repeat(60)}-aabbccdd-assets`,
+        /at most 63 characters/,
+      ],
+      [
+        'iserve-testenv-t1-abc_def-aabbccdd-assets',
+        /lowercase letters, digits, dots or hyphens/,
+      ],
+    ];
+    for (const [bucket, pattern] of cases) {
+      expect(() =>
+        assertGarageIdentity(
+          { ...metadata, garageBucket: bucket },
+          { ...secrets, garageBucket: bucket },
+        ),
+      ).toThrow(pattern);
+    }
+  });
+
+  it('keeps t1 and t2 Garage identities distinct', () => {
+    const t2Config = resolveConfig(join(tempRoot, 'worktree'), {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: join(tempRoot, 'state'),
+    });
+    const t2Metadata = createMetadata(t2Config, 'aabbccdd', {
+      postgres: 5700,
+      garageS3: 5701,
+      garageAdmin: 5702,
+    });
+    const t2Secrets = generateSecrets(t2Config, t2Metadata.generation);
+    t2Metadata.garageEnabled = true;
+    t2Metadata.garageBucket = t2Secrets.garageBucket;
+    expect(() => assertGarageIdentity(t2Metadata, t2Secrets)).not.toThrow();
+    expect(t2Secrets.garageBucket).not.toBe(secrets.garageBucket);
+    expect(t2Secrets.s3AccessKeyId).not.toBe(secrets.s3AccessKeyId);
+    expect(t2Secrets.postgresUser).not.toBe(secrets.postgresUser);
+    expect(() => assertGarageIdentity(t2Metadata, secrets)).toThrow(
+      /slot mismatch/,
+    );
+    expect(() => assertGarageIdentity(metadata, t2Secrets)).toThrow(
+      /slot mismatch/,
+    );
+    expect(garageS3Endpoint(t2Metadata)).toBe('http://127.0.0.1:5701');
+    expect(garageAdminEndpoint(t2Metadata)).toBe('http://127.0.0.1:5702');
+    expect(garageS3Endpoint(t2Metadata)).not.toBe(garageS3Endpoint(metadata));
+  });
+
+  it('rejects foreign slot credentials and colliding ports; endpoint stays loopback', () => {
+    expect(() =>
+      assertGarageIdentity(metadata, {
+        ...secrets,
+        s3AccessKeyId: 'iserve-t2-deadbeefdeadbeef',
+      }),
+    ).toThrow(/access key/);
+    expect(() =>
+      assertGarageIdentity(
+        {
+          ...metadata,
+          ports: { ...metadata.ports, garageAdmin: metadata.ports.garageS3 },
+        },
+        secrets,
+      ),
+    ).toThrow(/must be distinct/);
+    expect(() =>
+      assertGarageIdentity(
+        {
+          ...metadata,
+          ports: { ...metadata.ports, garageS3: metadata.ports.postgres },
+        },
+        secrets,
+      ),
+    ).toThrow(/must not collide with the PostgreSQL port/);
+    expect(
+      garageS3Endpoint({
+        ...metadata,
+        ports: { ...metadata.ports, garageS3: 5601 },
+      }),
+    ).toBe('http://127.0.0.1:5601');
   });
 });

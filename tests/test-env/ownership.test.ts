@@ -7,7 +7,9 @@ import {
   assertSafeComposeProject,
   evaluateOwnership,
   parseInspectedResources,
+  validateComposeProjectLabel,
   validateOwnershipLabels,
+  verifyOwnership,
   type OwnedContainer,
   type OwnedVolume,
 } from '../../scripts/test-env/ownership';
@@ -263,6 +265,186 @@ describe('ownership evaluation', () => {
     );
     expect(wrongLabels.ok).toBe(false);
     expect(wrongLabels.issues.join('\n')).toMatch(/label .*owner/);
+  });
+
+  it('rejects metadata and resources belonging to another slot', () => {
+    const t2Config = resolveConfig(join(tempRoot, 'worktree'), {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: join(tempRoot, 'state'),
+    });
+    const t2Metadata = createMetadata(t2Config, '11223344', {
+      postgres: 5700,
+      garageS3: 5701,
+      garageAdmin: 5702,
+    });
+    const t1Labels = ownedLabels();
+    const report = evaluateOwnership(
+      t2Config,
+      t2Metadata,
+      snapshot({
+        containers: [
+          container({
+            ...t1Labels,
+          }),
+        ],
+        volumes: [
+          volume(t2Metadata.volumes.postgres, {
+            ...t1Labels,
+            [COMPOSE_PROJECT]: t2Config.composeProject,
+          }),
+        ],
+      }),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(/slot/);
+    expect(report.issues.join('\n')).toMatch(/generation/);
+  });
+
+  it('fails closed when metadata belongs to a different slot or worktree', () => {
+    const t2Config = resolveConfig(join(tempRoot, 'worktree'), {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: join(tempRoot, 'state'),
+    });
+    const mismatchedSlot = evaluateOwnership(t2Config, metadata, snapshot());
+    expect(mismatchedSlot.ok).toBe(false);
+    expect(mismatchedSlot.issues.join('\n')).toMatch(
+      /metadata slot "t1" does not match selected slot "t2"/,
+    );
+    const mismatchedWorktree = evaluateOwnership(
+      { ...config, worktreeHash: 'ffffffffffff' },
+      metadata,
+      snapshot(),
+    );
+    expect(mismatchedWorktree.ok).toBe(false);
+    expect(mismatchedWorktree.issues.join('\n')).toMatch(/metadata worktree/);
+    const report = verifyOwnership(t2Config, metadata);
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(/slot/);
+  });
+
+  it('rejects foreign slot label in an otherwise owned t1 snapshot', () => {
+    const labels = { ...ownedLabels(), [TEST_ENV_LABELS.slot]: 't2' };
+    const report = evaluateOwnership(
+      config,
+      metadata,
+      snapshot({ containers: [container(labels)] }),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(/label .*slot is "t2"/);
+    expect(
+      validateComposeProjectLabel(
+        { [COMPOSE_PROJECT]: 'iserve-testenv-t2-abcdef12' },
+        config.composeProject,
+        'container test',
+      ).join('\n'),
+    ).toMatch(/belongs to compose project/);
+  });
+
+  it('keeps volume and network ownership distinct across slots', () => {
+    const t2Config = resolveConfig(join(tempRoot, 'worktree'), {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: join(tempRoot, 'state'),
+    });
+    const t2Metadata = createMetadata(t2Config, '11223344', {
+      postgres: 5700,
+      garageS3: 5701,
+      garageAdmin: 5702,
+    });
+    const allNames = [
+      ...Object.values(metadata.volumes),
+      ...Object.values(t2Metadata.volumes),
+    ];
+    expect(new Set(allNames).size).toBe(allNames.length);
+    expect(t2Metadata.network).not.toBe(metadata.network);
+
+    const report = evaluateOwnership(
+      t2Config,
+      t2Metadata,
+      snapshot({
+        volumes: [
+          volume(metadata.volumes.postgres, {
+            ...ownedLabels(),
+            [COMPOSE_PROJECT]: t2Config.composeProject,
+          }),
+        ],
+        networks: [
+          {
+            name: metadata.network,
+            labels: {
+              ...ownedLabels(),
+              [COMPOSE_PROJECT]: t2Config.composeProject,
+            },
+          },
+        ],
+      }),
+    );
+    expect(report.ok).toBe(false);
+    const issues = report.issues.join('\n');
+    expect(issues).toMatch(/unexpected volume/);
+    expect(issues).toMatch(/unexpected network/);
+    expect(issues).toMatch(/label .*slot is "t1"/);
+  });
+
+  it('rejects a container owned by another slot under the selected project', () => {
+    const t2Config = resolveConfig(join(tempRoot, 'worktree'), {
+      ISE_TEST_ENV: 't2',
+      ISE_TEST_ENV_STATE_ROOT: join(tempRoot, 'state'),
+    });
+    const t2Metadata = createMetadata(t2Config, '11223344', {
+      postgres: 5700,
+      garageS3: 5701,
+      garageAdmin: 5702,
+    });
+    const report = evaluateOwnership(
+      t2Config,
+      t2Metadata,
+      snapshot({
+        containers: [
+          container({
+            ...ownedLabels(),
+            [COMPOSE_PROJECT]: t2Config.composeProject,
+          }),
+        ],
+      }),
+    );
+    expect(report.ok).toBe(false);
+    const issues = report.issues.join('\n');
+    expect(issues).toMatch(/label .*slot is "t1"/);
+    expect(issues).toMatch(/label .*generation/);
+  });
+
+  it('rejects extra resources returned by docker inspect', () => {
+    const parsed = parseInspectedResources(
+      'volume',
+      metadata.volumes.postgres,
+      JSON.stringify([
+        {
+          Name: metadata.volumes.postgres,
+          Labels: {
+            [COMPOSE_PROJECT]: config.composeProject,
+            ...ownedLabels(),
+          },
+        },
+        {
+          Name: 'foreign-volume',
+          Labels: {
+            [COMPOSE_PROJECT]: config.composeProject,
+            ...ownedLabels(),
+          },
+        },
+      ]),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error('expected parsed resources');
+    const report = evaluateOwnership(
+      config,
+      metadata,
+      snapshot({ volumes: parsed.resources }),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(
+      /volume foreign-volume: unexpected volume/,
+    );
   });
 
   it('rejects a foreign network name', () => {

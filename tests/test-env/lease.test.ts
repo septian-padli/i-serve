@@ -25,16 +25,39 @@ import {
   TEST_ENV_SCHEMA_VERSION,
   TestEnvError,
   type LeaseRecord,
+  type SlotId,
   type TestEnvConfig,
 } from '../../scripts/test-env/types';
 
 const roots: string[] = [];
 
-function tempConfig(): TestEnvConfig {
+interface TempPair {
+  stateRoot: string;
+  worktree: string;
+  t1: TestEnvConfig;
+  t2: TestEnvConfig;
+}
+
+function tempPair(): TempPair {
   const stateRoot = mkdtempSync(join(tmpdir(), 'iserve-testenv-lease-'));
   const worktree = mkdtempSync(join(tmpdir(), 'iserve-testenv-worktree-'));
   roots.push(stateRoot, worktree);
-  return resolveConfig(worktree, { ISE_TEST_ENV_STATE_ROOT: stateRoot });
+  const configFor = (slot: SlotId) =>
+    resolveConfig(worktree, {
+      ISE_TEST_ENV: slot,
+      ISE_TEST_ENV_STATE_ROOT: stateRoot,
+    });
+  return {
+    stateRoot,
+    worktree,
+    t1: configFor('t1'),
+    t2: configFor('t2'),
+  };
+}
+
+function tempConfig(slot: SlotId = 't1'): TestEnvConfig {
+  const pair = tempPair();
+  return slot === 't1' ? pair.t1 : pair.t2;
 }
 
 function writeLease(
@@ -75,6 +98,120 @@ describe('test-env lease', () => {
     expect(releaseLease(first)).toBe(false);
     expect(first.release()).toBe(false);
     expect(readLease(config)).toBeNull();
+  });
+
+  test('allows independent t1 and t2 leases at the same time', () => {
+    const { stateRoot, t1, t2 } = tempPair();
+    const first = acquireLease(t1, 'suite-t1');
+
+    expect(() => assertNoActiveLease(t2, 'down')).not.toThrow();
+    const second = acquireLease(t2, 'suite-t2');
+
+    expect(first.slot).toBe('t1');
+    expect(second.slot).toBe('t2');
+    expect(first.path).toBe(join(stateRoot, 'leases', 't1.json'));
+    expect(second.path).toBe(join(stateRoot, 'leases', 't2.json'));
+    expect(readLease(t1)?.token).toBe(first.token);
+    expect(readLease(t2)?.token).toBe(second.token);
+    expect(() => assertNoActiveLease(t1, 'down')).toThrow(/leased/);
+    expect(() => assertNoActiveLease(t2, 'down')).toThrow(/leased/);
+    expect(() => acquireLease(t1, 'contend')).toThrow(/already leased/);
+    expect(() => acquireLease(t2, 'contend')).toThrow(/already leased/);
+
+    expect(releaseLease(second)).toBe(true);
+    expect(readLease(t2)).toBeNull();
+    expect(readLease(t1)?.token).toBe(first.token);
+    expect(releaseLease(first)).toBe(true);
+    expect(readLease(t1)).toBeNull();
+  });
+
+  test('refuses cross-slot release and foreign slot lease files', () => {
+    const { t1, t2 } = tempPair();
+    const first = acquireLease(t1, 'suite-t1');
+    const second = acquireLease(t2, 'suite-t2');
+
+    expect(releaseLease({ ...first, path: leasePath(t2) })).toBe(false);
+    expect(releaseLease({ ...first, slot: 't2', path: leasePath(t2) })).toBe(
+      false,
+    );
+    expect(releaseLease({ ...first, slot: 't3' as never })).toBe(false);
+    expect(readLease(t1)?.token).toBe(first.token);
+    expect(readLease(t2)?.token).toBe(second.token);
+
+    writeLease(t1, {
+      slot: 't2',
+      token: first.token,
+      pid: 999999,
+      startTime: 'definitely-not-a-live-start-time',
+    });
+    expect(() => readLease(t1)).toThrow(/does not match selected slot/);
+    expect(() => getLeaseState(t1)).toThrow(/does not match selected slot/);
+    expect(releaseLease(first)).toBe(false);
+    const foreign = JSON.parse(
+      readFileSync(leasePath(t1), 'utf8'),
+    ) as LeaseRecord;
+    expect(foreign.slot).toBe('t2');
+
+    expect(releaseLease(second)).toBe(true);
+    expect(readLease(t2)).toBeNull();
+  });
+
+  test('isolates stale lease state and recovery per slot', () => {
+    const { t1, t2 } = tempPair();
+    writeLease(t1, {
+      pid: 999999,
+      startTime: 'definitely-not-a-live-start-time',
+      token: 'stale-t1',
+      purpose: 'dead',
+    });
+
+    expect(getLeaseState(t1).status).toBe('stale');
+    expect(getLeaseState(t2).status).toBe('none');
+    const live = acquireLease(t2, 'live-t2');
+    expect(getLeaseState(t2).status).toBe('active');
+    expect(clearStaleLease(t2)).toBe(false);
+    expect(readLease(t2)?.token).toBe(live.token);
+
+    expect(clearStaleLease(t1)).toBe(true);
+    expect(readLease(t1)).toBeNull();
+    expect(readLease(t2)?.token).toBe(live.token);
+    expect(releaseLease(live)).toBe(true);
+  });
+
+  test('stale clearing in one slot never touches the other slot', () => {
+    const { t1, t2 } = tempPair();
+    const live = acquireLease(t2, 'live-t2');
+    const stale = {
+      pid: 999999,
+      startTime: 'definitely-not-a-live-start-time',
+      token: live.token,
+    };
+    writeLease(t1, { ...stale, purpose: 'stale-t1' });
+
+    expect(clearStaleLeaseIfToken(t1, live.token)).toBe(true);
+    expect(readLease(t1)).toBeNull();
+    expect(readLease(t2)?.token).toBe(live.token);
+    expect(getLeaseState(t2).status).toBe('active');
+
+    writeLease(t1, {
+      ...stale,
+      token: 'another-stale',
+      purpose: 'stale-t1',
+    });
+    expect(clearStaleLease(t1)).toBe(true);
+    expect(readLease(t2)?.token).toBe(live.token);
+    expect(releaseLease(live)).toBe(true);
+  });
+
+  test('rejects an invalid slot in a lease file', () => {
+    const config = tempConfig();
+    writeLease(config, { slot: 't3' as never, token: 'bad-slot' });
+
+    expect(() => readLease(config)).toThrow(/slot must be one of/);
+    expect(() => getLeaseState(config)).toThrow(/slot must be one of/);
+    expect(() => acquireLease(config, 'suite')).toThrow(/slot must be one of/);
+    expect(() => clearStaleLease(config)).toThrow(/slot must be one of/);
+    expect(clearStaleLeaseIfToken(config, 'bad-slot')).toBe(false);
   });
 
   test('stale lease blocks acquire until explicit stale recovery', () => {

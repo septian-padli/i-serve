@@ -107,6 +107,33 @@ describe('runner cleanup sequence', () => {
     expect(outcome.cleanupFailed).toBe(true);
   });
 
+  test('record clear error blocks lease release and stays visible', async () => {
+    const fixture = effects({
+      runRecordPath: '/state/runs/t2.json',
+      clearRunRecord: () => {
+        fixture.calls.push('clear-record');
+        throw new Error(
+          'run record /state/runs/t2.json does not match configured slot t2',
+        );
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual([
+      'drop-database',
+      'close-smtp',
+      'close-admin',
+      'clear-record',
+    ]);
+    expect(outcome.recordCleared).toBe(false);
+    expect(outcome.leaseReleased).toBe(false);
+    expect(outcome.cleanupFailed).toBe(true);
+    expect(fixture.reports.join('\n')).toMatch(
+      /failed to clear run record .*does not match configured slot t2/,
+    );
+    expect(fixture.reports.join('\n')).toMatch(/lease was retained/);
+  });
+
   test('lease release failure is reported and fails cleanup', async () => {
     const fixture = effects({
       releaseLease: async () => {
@@ -138,5 +165,126 @@ describe('runner cleanup sequence', () => {
 
     expect(fixture.calls).toEqual(['close-admin', 'release-lease']);
     expect(outcome.cleanupFailed).toBe(false);
+  });
+
+  test('releases managed port reservation before clearing record and lease', async () => {
+    const fixture = effects({
+      clearRunRecord: () => {
+        fixture.calls.push('clear-record');
+        return true;
+      },
+      releasePortReservation: () => {
+        fixture.calls.push('release-reservation');
+        return true;
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual([
+      'drop-database',
+      'close-smtp',
+      'close-admin',
+      'release-reservation',
+      'clear-record',
+      'release-lease',
+    ]);
+    expect(outcome.portReservationReleased).toBe(true);
+    expect(outcome.cleanupFailed).toBe(false);
+  });
+
+  test('keeps reservation, record and lease when child is not verified gone', async () => {
+    const fixture = effects({
+      childGone: false,
+      releasePortReservation: () => {
+        fixture.calls.push('release-reservation');
+        return true;
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual(['close-smtp', 'close-admin']);
+    expect(outcome.portReservationReleased).toBe(false);
+    expect(outcome.recordCleared).toBe(false);
+    expect(outcome.leaseReleased).toBe(false);
+    expect(fixture.reports.join('\n')).toMatch(
+      /skipped release of the managed port reservation/,
+    );
+  });
+
+  test('keeps reservation, record and lease when database drop fails', async () => {
+    const fixture = effects({
+      dropDatabase: async () => {
+        fixture.calls.push('drop-database');
+        throw new Error('drop failed');
+      },
+      releasePortReservation: () => {
+        fixture.calls.push('release-reservation');
+        return true;
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual([
+      'drop-database',
+      'close-smtp',
+      'close-admin',
+    ]);
+    expect(outcome.portReservationReleased).toBe(false);
+    expect(outcome.cleanupFailed).toBe(true);
+  });
+
+  test('record clear failure keeps record and lease after reservation release', async () => {
+    const fixture = effects({
+      clearRunRecord: () => {
+        fixture.calls.push('clear-record');
+        return false;
+      },
+      releasePortReservation: () => {
+        fixture.calls.push('release-reservation');
+        return true;
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual([
+      'drop-database',
+      'close-smtp',
+      'close-admin',
+      'release-reservation',
+      'clear-record',
+    ]);
+    expect(outcome.portReservationReleased).toBe(true);
+    expect(outcome.recordCleared).toBe(false);
+    expect(outcome.leaseReleased).toBe(false);
+    expect(outcome.cleanupFailed).toBe(true);
+    expect(fixture.reports.join('\n')).toMatch(/run record .* was not cleared/);
+  });
+
+  test('reservation release failure retains record and blocks lease release', async () => {
+    const fixture = effects({
+      clearRunRecord: () => {
+        fixture.calls.push('clear-record');
+        return true;
+      },
+      releasePortReservation: () => {
+        fixture.calls.push('release-reservation');
+        return false;
+      },
+    });
+    const outcome = await runCleanupSequence(fixture.effects);
+
+    expect(fixture.calls).toEqual([
+      'drop-database',
+      'close-smtp',
+      'close-admin',
+      'release-reservation',
+    ]);
+    expect(outcome.portReservationReleased).toBe(false);
+    expect(outcome.recordCleared).toBe(false);
+    expect(outcome.leaseReleased).toBe(false);
+    expect(outcome.cleanupFailed).toBe(true);
+    expect(fixture.reports.join('\n')).toMatch(
+      /failed to release the managed port reservation/,
+    );
   });
 });

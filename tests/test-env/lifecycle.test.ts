@@ -3,18 +3,22 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { parseArgs } from '../../scripts/test-env/cli';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { resolveConfig } from '../../scripts/test-env/config';
 import {
+  acquireRunnerContext,
   doctorEnvironment,
   downEnvironment,
   resetEnvironment,
   statusEnvironment,
   upEnvironment,
+  type LifecycleDependencies,
 } from '../../scripts/test-env/lifecycle';
 import {
   acquireLease,
@@ -24,11 +28,15 @@ import {
 } from '../../scripts/test-env/locking';
 import {
   createMetadata,
+  credentialsPath,
   generateSecrets,
   leasePath,
+  lifecycleLockPath,
   metadataPath,
   readMetadata,
+  readSecrets,
   writeMetadata,
+  writeSecrets,
 } from '../../scripts/test-env/metadata';
 import {
   readRunRecord,
@@ -45,22 +53,43 @@ import {
 
 const roots: string[] = [];
 
-function tempConfig(): TestEnvConfig {
+function tempConfig(slot: 't1' | 't2' = 't1'): TestEnvConfig {
   const stateRoot = mkdtempSync(join(tmpdir(), 'iserve-testenv-lifecycle-'));
   const worktree = mkdtempSync(join(tmpdir(), 'iserve-testenv-worktree-'));
   roots.push(stateRoot, worktree);
-  return resolveConfig(worktree, { ISE_TEST_ENV_STATE_ROOT: stateRoot });
+  return resolveConfig(worktree, {
+    ISE_TEST_ENV: slot,
+    ISE_TEST_ENV_STATE_ROOT: stateRoot,
+  });
+}
+
+function tempSlotConfigs(): { t1: TestEnvConfig; t2: TestEnvConfig } {
+  const stateRoot = mkdtempSync(join(tmpdir(), 'iserve-testenv-lifecycle-'));
+  const worktree = mkdtempSync(join(tmpdir(), 'iserve-testenv-worktree-'));
+  roots.push(stateRoot, worktree);
+  const env = {
+    ISE_TEST_ENV_STATE_ROOT: stateRoot,
+    ISE_TEST_ENV: 't1',
+  };
+  return {
+    t1: resolveConfig(worktree, env),
+    t2: resolveConfig(worktree, { ...env, ISE_TEST_ENV: 't2' }),
+  };
+}
+
+function fixturePorts(config: TestEnvConfig) {
+  return config.slot === 't1'
+    ? { postgres: 5601, garageS3: 5602, garageAdmin: 5603 }
+    : { postgres: 5701, garageS3: 5702, garageAdmin: 5703 };
 }
 
 function writeFixture(config: TestEnvConfig): void {
-  const metadata = createMetadata(config, 'generation-1', {
-    postgres: 5601,
-    garageS3: 5602,
-    garageAdmin: 5603,
-  });
+  const metadata = createMetadata(config, 'generation-1', fixturePorts(config));
   const secrets = generateSecrets(config, 'generation-1');
+  metadata.status = 'ready';
   metadata.garageBucket = secrets.garageBucket;
   writeMetadata(config, metadata);
+  writeSecrets(config, secrets);
 }
 
 function writeStaleLease(
@@ -112,6 +141,328 @@ afterEach(() => {
   }
 });
 
+describe('slot isolation', () => {
+  test('t1 and t2 keep separate metadata and secrets in the same state root', () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    writeFixture(t2);
+    expect(metadataPath(t1)).not.toBe(metadataPath(t2));
+    expect(credentialsPath(t1)).not.toBe(credentialsPath(t2));
+    expect(readMetadata(t1)?.slot).toBe('t1');
+    expect(readMetadata(t2)?.slot).toBe('t2');
+    expect(readSecrets(t1)?.slot).toBe('t1');
+    expect(readSecrets(t2)?.slot).toBe('t2');
+  });
+
+  test('down and reset on t2 leave t1 state untouched when t2 is absent', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    const t1Metadata = readMetadata(t1);
+    const t1Secrets = readSecrets(t1);
+
+    await expect(downEnvironment(t2)).resolves.toEqual({ changed: false });
+    await expect(resetEnvironment(t2, { confirm: true })).resolves.toEqual({
+      changed: false,
+    });
+
+    expect(readMetadata(t1)).toEqual(t1Metadata);
+    expect(readSecrets(t1)).toEqual(t1Secrets);
+    expect(existsSync(metadataPath(t1))).toBe(true);
+    expect(existsSync(credentialsPath(t1))).toBe(true);
+  });
+
+  test('down and reset refuse foreign slot metadata before touching Docker', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    mkdirSync(dirname(metadataPath(t2)), { recursive: true, mode: 0o700 });
+    mkdirSync(dirname(credentialsPath(t2)), { recursive: true, mode: 0o700 });
+    writeFileSync(metadataPath(t2), readFileSync(metadataPath(t1)));
+    writeFileSync(credentialsPath(t2), readFileSync(credentialsPath(t1)));
+
+    await expect(downEnvironment(t2)).rejects.toThrow(
+      /another worktree or slot|does not match selected slot/,
+    );
+    await expect(resetEnvironment(t2, { confirm: true })).rejects.toThrow(
+      /another worktree or slot|does not match selected slot/,
+    );
+    expect(readMetadata(t1)?.slot).toBe('t1');
+    const copied: unknown = JSON.parse(readFileSync(metadataPath(t2), 'utf8'));
+    const copiedSlot =
+      typeof copied === 'object' && copied !== null && 'slot' in copied
+        ? copied.slot
+        : undefined;
+    expect(copiedSlot).toBe('t1');
+  });
+
+  test('reset refuses t2 metadata with a t1 compose project', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    const t1Project = t1.composeProject;
+    const metadata = createMetadata(t2, 'generation-2', fixturePorts(t2));
+    metadata.composeProject = t1Project;
+    writeMetadata(t2, metadata);
+    writeSecrets(t2, generateSecrets(t2, metadata.generation));
+
+    await expect(resetEnvironment(t2, { confirm: true })).rejects.toThrow(
+      /composeProject|another worktree or slot/,
+    );
+    expect(readMetadata(t2)?.composeProject).toBe(t1Project);
+  });
+
+  test('reset refuses mismatched secrets generation before Docker', async () => {
+    const t2 = tempConfig('t2');
+    writeFixture(t2);
+    const secrets = readSecrets(t2);
+    if (!secrets) throw new Error('expected secrets fixture');
+    writeSecrets(t2, { ...secrets, generation: 'ffffffff' });
+
+    await expect(resetEnvironment(t2, { confirm: true })).rejects.toThrow(
+      /Refusing to reset: secrets generation does not match metadata/,
+    );
+    expect(readMetadata(t2)?.slot).toBe('t2');
+  });
+
+  test('doctor reports the absent slot name for t2', async () => {
+    const t2 = tempConfig('t2');
+    const doctor = await doctorEnvironment(t2);
+    expect(doctor.slot).toBe('t2');
+    expect(doctor.classification).toBe('absent');
+    expect(doctor.issues.join('\n')).toMatch(/test:env:up t2/);
+    expect(doctor.issues.join('\n')).not.toMatch(/up t1/);
+  });
+
+  test('CLI enables Garage only for up --garage', () => {
+    expect(parseArgs(['up', 't1']).garage).toBe(false);
+    expect(parseArgs(['up', 't1', '--garage']).garage).toBe(true);
+    for (const argv of [
+      ['status', 't1', '--garage'],
+      ['down', 't2', '--garage'],
+      ['reset', 't1', '--garage', '--confirm'],
+    ]) {
+      expect(() => parseArgs(argv)).toThrow(/unknown argument: --garage/);
+    }
+  });
+
+  test('CLI accepts t1 and t2 and reports both slot choices when missing', () => {
+    expect(parseArgs(['status', 't1']).slot).toBe('t1');
+    expect(parseArgs(['up', 't2', '--garage'])).toEqual({
+      command: 'up',
+      slot: 't2',
+      garage: true,
+      confirm: false,
+    });
+    try {
+      parseArgs(['status']);
+      throw new Error('expected parseArgs to throw');
+    } catch (error) {
+      expect(error).toBeInstanceOf(TestEnvError);
+      expect((error as TestEnvError).exitCode).toBe(2);
+      expect((error as TestEnvError).message).toContain('t1|t2');
+    }
+    try {
+      parseArgs(['status', 't3']);
+      throw new Error('expected parseArgs to reject unknown slot');
+    } catch (error) {
+      expect(error).toBeInstanceOf(TestEnvError);
+      expect((error as TestEnvError).exitCode).toBe(2);
+      expect((error as TestEnvError).message).toMatch(/Unsupported.*t3/);
+    }
+  });
+});
+
+describe('injected doctor, status and runner checks', () => {
+  function healthyDeps(overrides: LifecycleDependencies = {}) {
+    const bindingsCalls: string[] = [];
+    const defaults: Required<LifecycleDependencies> = {
+      dockerAvailable: () => true,
+      verifyOwnership: () => ({
+        ok: true,
+        issues: [],
+        containers: [],
+        volumes: [],
+        networks: [],
+      }),
+      getServiceStatus: async (
+        _config: TestEnvConfig,
+        _metadata: unknown,
+        service: string,
+      ) => ({
+        state: 'running',
+        health: 'healthy',
+        containerName: `iserve-${service}-1`,
+      }),
+      verifyPublishedBindings: (
+        _config: TestEnvConfig,
+        _metadata: unknown,
+        service: string,
+      ) => {
+        bindingsCalls.push(service);
+        return { ok: true, issues: [] };
+      },
+      verifyPostgresReady: async () => ({ systemId: 'sys-1' }),
+      verifyGarageReady: async () => undefined,
+      assertGarageIdentity: () => undefined,
+      isPortAvailable: async () => true,
+      recoverStaleRunnerRun: async () => ({
+        action: 'none',
+        reason: 'test recovery',
+      }),
+    };
+    const deps: Required<LifecycleDependencies> = {
+      dockerAvailable: overrides.dockerAvailable ?? defaults.dockerAvailable,
+      verifyOwnership: overrides.verifyOwnership ?? defaults.verifyOwnership,
+      getServiceStatus: overrides.getServiceStatus ?? defaults.getServiceStatus,
+      verifyPublishedBindings:
+        overrides.verifyPublishedBindings ?? defaults.verifyPublishedBindings,
+      verifyPostgresReady:
+        overrides.verifyPostgresReady ?? defaults.verifyPostgresReady,
+      verifyGarageReady:
+        overrides.verifyGarageReady ?? defaults.verifyGarageReady,
+      assertGarageIdentity:
+        overrides.assertGarageIdentity ?? defaults.assertGarageIdentity,
+      isPortAvailable: overrides.isPortAvailable ?? defaults.isPortAvailable,
+      recoverStaleRunnerRun:
+        overrides.recoverStaleRunnerRun ?? defaults.recoverStaleRunnerRun,
+    };
+    return { deps, bindingsCalls };
+  }
+
+  test('doctor reports unsafe metadata ports and skips every network probe', async () => {
+    const config = tempConfig('t1');
+    writeFixture(config);
+    const metadata = readMetadata(config);
+    if (!metadata) throw new Error('expected metadata fixture');
+    writeMetadata(config, {
+      ...metadata,
+      ports: { ...metadata.ports, postgres: 5700 },
+    });
+    let networkCalls = 0;
+    const deps = {
+      dockerAvailable: () => {
+        networkCalls += 1;
+        return true;
+      },
+      verifyOwnership: () => {
+        networkCalls += 1;
+        throw new Error('ownership should not be called');
+      },
+      getServiceStatus: async () => {
+        networkCalls += 1;
+        throw new Error('service status should not be called');
+      },
+      verifyPublishedBindings: () => {
+        networkCalls += 1;
+        throw new Error('bindings should not be called');
+      },
+      verifyPostgresReady: async () => {
+        networkCalls += 1;
+        throw new Error('postgres should not be probed');
+      },
+      verifyGarageReady: async () => {
+        networkCalls += 1;
+        throw new Error('garage should not be probed');
+      },
+      assertGarageIdentity: () => {
+        networkCalls += 1;
+      },
+      isPortAvailable: async () => {
+        networkCalls += 1;
+        return true;
+      },
+    };
+    const report = await doctorEnvironment(config, deps);
+    expect(report.ok).toBe(false);
+    expect(report.issues.join('\n')).toMatch(
+      /outside slot t1|outside 5600-5699/,
+    );
+    expect(networkCalls).toBe(0);
+  });
+
+  test('doctor and status verify bindings for a running Garage while metadata disables it', async () => {
+    const config = tempConfig('t1');
+    writeFixture(config);
+    const metadata = readMetadata(config);
+    if (!metadata) throw new Error('expected metadata fixture');
+    expect(metadata.garageEnabled).toBe(false);
+    const { deps, bindingsCalls } = healthyDeps({
+      verifyPublishedBindings: (
+        _config: TestEnvConfig,
+        _metadata: unknown,
+        service: string,
+      ) => {
+        bindingsCalls.push(service);
+        return service === 'garage'
+          ? {
+              ok: false,
+              issues: ['garage container: label slot is "t2", expected "t1"'],
+            }
+          : { ok: true, issues: [] };
+      },
+    });
+
+    const doctor = await doctorEnvironment(config, deps);
+    expect(doctor.ok).toBe(false);
+    expect(doctor.issues.join('\n')).toMatch(/garage container: label slot/);
+    expect(bindingsCalls).toEqual(['postgres', 'garage']);
+
+    bindingsCalls.length = 0;
+    const status = await statusEnvironment(config, deps);
+    expect(status.ownershipIssues.join('\n')).toMatch(
+      /garage container: label slot/,
+    );
+    expect(status.classification).toBe('partial');
+    expect(status.services.garage).toBe('running/healthy');
+    expect(bindingsCalls).toEqual(['postgres', 'garage']);
+  });
+
+  test('runner recovery and lease acquisition hold the per-slot lifecycle lock', async () => {
+    const config = tempConfig('t1');
+    writeFixture(config);
+    let lockDuringVerify = false;
+    let lockDuringRecovery = false;
+    const deps = healthyDeps({
+      verifyPostgresReady: async () => {
+        lockDuringVerify = existsSync(lifecycleLockPath(config));
+        return { systemId: 'sys-1' };
+      },
+      recoverStaleRunnerRun: async () => {
+        lockDuringRecovery = existsSync(lifecycleLockPath(config));
+        return { action: 'none', reason: 'test recovery' };
+      },
+    }).deps;
+    const context = await acquireRunnerContext(config, deps);
+    try {
+      expect(lockDuringVerify).toBe(true);
+      expect(lockDuringRecovery).toBe(true);
+      expect(existsSync(lifecycleLockPath(config))).toBe(false);
+      expect(readLease(config)?.purpose).toBe('test-runner');
+      expect(context.templateUrl).toContain('127.0.0.1:5601');
+      expect(context.leaseToken ?? '').toBe(readLease(config)?.token ?? '');
+    } finally {
+      expect(context.release()).toBe(true);
+    }
+    expect(readLease(config)).toBeNull();
+    expect(existsSync(lifecycleLockPath(config))).toBe(false);
+  });
+
+  test('runner context revalidates metadata after recovery and releases all state on mismatch', async () => {
+    const config = tempConfig('t1');
+    writeFixture(config);
+    const deps = healthyDeps({
+      recoverStaleRunnerRun: async () => {
+        const current = readMetadata(config);
+        if (!current) throw new Error('expected metadata');
+        writeMetadata(config, { ...current, generation: 'ffffffff' });
+        return { action: 'none', reason: 'test recovery' };
+      },
+    }).deps;
+    await expect(acquireRunnerContext(config, deps)).rejects.toThrow(
+      /changed while acquiring the runner lease/,
+    );
+    expect(readLease(config)).toBeNull();
+    expect(existsSync(lifecycleLockPath(config))).toBe(false);
+  });
+});
+
 describe('malformed environment state', () => {
   test('up refuses malformed metadata before any compose work', async () => {
     const config = tempConfig();
@@ -119,6 +470,56 @@ describe('malformed environment state', () => {
     writeFileSync(metadataPath(config), '{ malformed registry');
 
     await expect(upEnvironment(config)).rejects.toThrow(/malformed/);
+  });
+
+  test('status and doctor classify malformed metadata without Docker', async () => {
+    const config = tempConfig();
+    mkdirSync(config.stateRoot, { recursive: true, mode: 0o700 });
+    writeFileSync(metadataPath(config), '{ malformed registry');
+
+    const status = await statusEnvironment(config);
+    expect(status.classification).toBe('malformed');
+    expect(status.slot).toBe('t1');
+    expect(status.message).toMatch(/malformed/i);
+
+    const doctor = await doctorEnvironment(config);
+    expect(doctor.classification).toBe('malformed');
+    expect(doctor.ok).toBe(false);
+    expect(doctor.issues.join('\n')).toMatch(/metadata is malformed/);
+  });
+});
+
+describe('guarded teardown refusals', () => {
+  test('down and reset refuse missing secrets without touching metadata', async () => {
+    const config = tempConfig();
+    writeFixture(config);
+    const before = readMetadata(config);
+    rmSync(credentialsPath(config));
+
+    await expect(downEnvironment(config)).rejects.toThrow(
+      /Refusing to stop: secrets are missing/,
+    );
+    await expect(resetEnvironment(config, { confirm: true })).rejects.toThrow(
+      /Refusing to reset: secrets are missing/,
+    );
+    expect(readMetadata(config)).toEqual(before);
+  });
+
+  test('down and reset refuse foreign slot state before Docker', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    mkdirSync(dirname(metadataPath(t2)), { recursive: true, mode: 0o700 });
+    mkdirSync(dirname(credentialsPath(t2)), { recursive: true, mode: 0o700 });
+    writeFileSync(metadataPath(t2), readFileSync(metadataPath(t1)));
+    writeFileSync(credentialsPath(t2), readFileSync(credentialsPath(t1)));
+
+    await expect(downEnvironment(t2)).rejects.toThrow(
+      /another worktree or slot|does not match selected slot/,
+    );
+    await expect(resetEnvironment(t2, { confirm: true })).rejects.toThrow(
+      /another worktree or slot|does not match selected slot/,
+    );
+    expect(readMetadata(t1)?.slot).toBe('t1');
   });
 });
 

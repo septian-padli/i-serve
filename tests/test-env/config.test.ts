@@ -41,7 +41,7 @@ describe('test-env config', () => {
     );
     expect(config.composeFile.endsWith('compose.test-env.yaml')).toBe(true);
     expect(config.stateRoot).toBe(stateRoot);
-    expect(config.portRange).toEqual({ start: 5600, end: 5799 });
+    expect(config.portRange).toEqual({ start: 5600, end: 5699 });
 
     for (const port of [3000, 3900, 5432]) {
       expect(config.developmentPorts).toContain(port);
@@ -50,6 +50,35 @@ describe('test-env config', () => {
       config.developmentPorts.some(
         (port) =>
           port >= config.portRange.start && port <= config.portRange.end,
+      ),
+    ).toBe(false);
+  });
+
+  test('resolves the t2 identity with a disjoint port partition', () => {
+    const stateRoot = tempRoot();
+    const t1 = resolveConfig(undefined, {
+      [TEST_ENV_RUNNER_ENV]: 't1',
+      [TEST_ENV_STATE_ROOT_ENV]: stateRoot,
+    });
+    const t2 = resolveConfig(undefined, {
+      [TEST_ENV_RUNNER_ENV]: 't2',
+      [TEST_ENV_STATE_ROOT_ENV]: stateRoot,
+    });
+
+    expect(t2.slot).toBe('t2');
+    expect(t2.worktreeHash).toBe(t1.worktreeHash);
+    expect(t2.composeProject).toBe(
+      `iserve-testenv-t2-${t2.worktreeHash.slice(0, 8)}`,
+    );
+    expect(t2.composeProject).not.toBe(t1.composeProject);
+    expect(t2.stateRoot).toBe(stateRoot);
+    expect(t2.portRange).toEqual({ start: 5700, end: 5799 });
+    expect(t2.portRange.start).toBeGreaterThan(t1.portRange.end);
+    expect(t2.portRange.start).toBe(5700);
+    expect(t2.portRange.end).toBe(5799);
+    expect(
+      t2.developmentPorts.some(
+        (port) => port >= t2.portRange.start && port <= t2.portRange.end,
       ),
     ).toBe(false);
   });
@@ -71,8 +100,10 @@ describe('test-env config', () => {
     expect(first.composeProject).not.toBe(second.composeProject);
   });
 
-  test('rejects unsupported slots', () => {
-    expect(() => parseSlot('t2')).toThrow(TestEnvError);
+  test('accepts supported slots and rejects unsupported slots', () => {
+    expect(parseSlot('t1')).toBe('t1');
+    expect(parseSlot('t2')).toBe('t2');
+    expect(() => parseSlot('t3')).toThrow(TestEnvError);
     expect(() => parseSlot('')).toThrow(TestEnvError);
     expect(() =>
       resolveConfig(undefined, { [TEST_ENV_RUNNER_ENV]: 'dev' }),
