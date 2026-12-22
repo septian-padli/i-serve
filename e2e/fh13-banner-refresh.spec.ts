@@ -148,10 +148,13 @@ test('discard refreshes from the server with one admin list read', async ({
   await installRequestObservers(page);
   resetCounts();
   await page.goto('/admin/banners');
-  const headline = page.getByLabel('Headline');
+  const headline = page.getByLabel('Headline').first();
   await expect(headline).toHaveValue(firstTitle);
   await settle(page);
-
+  // Expand a second banner so a reset-to-first hydration cannot pass as
+  // preserved expansion.
+  await page.locator('button[aria-label="Edit"]').first().click();
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(2);
   await headline.fill(`${firstTitle} edited`);
   await expect(
     page.getByRole('button', { name: 'Discard changes' }),
@@ -160,12 +163,11 @@ test('discard refreshes from the server with one admin list read', async ({
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await expect(headline).toHaveValue(firstTitle);
   await settle(page);
-
   expect(counts.listStarted).toBe(1);
   expect(counts.listCompleted).toBe(1);
   await expectSavedOrder(page);
   // Expansion is preserved by a discard refresh.
-  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(1);
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(2);
 });
 
 test('retry recovers with one admin list read after a failed load', async ({
@@ -221,9 +223,11 @@ test('deleting a banner refreshes once and keeps fresh ETags', async ({
   await installRequestObservers(page);
   resetCounts();
   await page.goto('/admin/banners');
-  await expect(page.getByLabel('Headline')).toHaveValue(firstTitle);
+  const firstHeadline = page.getByLabel('Headline').first();
+  await expect(firstHeadline).toHaveValue(firstTitle);
   await settle(page);
-
+  await page.locator('button[aria-label="Edit"]').first().click();
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(2);
   resetCounts();
   await page
     .getByRole('button', { name: 'Remove', exact: true })
@@ -239,11 +243,11 @@ test('deleting a banner refreshes once and keeps fresh ETags', async ({
   expect(counts.listStarted).toBe(1);
   expect(counts.listCompleted).toBe(1);
   await expect(page.getByText(secondTitle, { exact: true })).toBeVisible();
-  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(1);
+  // Expansion survives the post-delete refresh (first and second expanded).
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(2);
 
   // Deletion compacts positions; a stale ETag would reject this save.
-  const headline = page.getByLabel('Headline');
-  await headline.fill(`${firstTitle} kept`);
+  await firstHeadline.fill(`${firstTitle} kept`);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Banner changes saved.')).toBeVisible();
 });

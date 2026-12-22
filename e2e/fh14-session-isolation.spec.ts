@@ -112,21 +112,24 @@ test.describe.serial('FH-14 session isolation', () => {
 
     const delayedGate = Promise.withResolvers<void>();
     let delayedStarted = false;
+    let capturedStatus: number | null = null;
     await page.route('**/api/v1/me/access*', async (route) => {
       if (delayedStarted) {
         await route.continue();
         return;
       }
       delayedStarted = true;
+      // Capture Student A's authoritative response now, but do not deliver it
+      // until Student B is signed in.
+      const captured = await route.fetch();
+      capturedStatus = captured.status();
       await delayedGate.promise;
-      await route.continue().catch(() => undefined);
+      await route.fulfill({ response: captured }).catch(() => undefined);
     });
-
     try {
       // Focus triggers fresh access validation without leaving the page.
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect.poll(() => delayedStarted, { timeout: 10_000 }).toBe(true);
-
+      await expect.poll(() => capturedStatus, { timeout: 10_000 }).toBe(200);
       await signOut(page);
       await signInStudent(page, 'studentB');
       await expectDashboard(page, STUDENT_B_NAME);
@@ -134,7 +137,6 @@ test.describe.serial('FH-14 session isolation', () => {
       delayedGate.resolve();
       await page.unroute('**/api/v1/me/access*');
     }
-
     await page.waitForTimeout(500);
     await expectDashboard(page, STUDENT_B_NAME);
     await expectNoPrivateContent(page, STUDENT_A_NAME);

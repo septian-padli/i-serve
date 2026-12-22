@@ -10,6 +10,8 @@ export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   readonly E2eFixtureCapability[]
 > = {
   'e2e/banners.spec.ts': [],
+  'e2e/fh13-banner-refresh.spec.ts': [],
+  'e2e/fh14-session-isolation.spec.ts': ['dashboard'],
   'e2e/route-matrix.spec.ts': ['browser'],
   'e2e/remediation.spec.ts': ['browser', 'dashboard'],
   'e2e/lecturer-journeys.spec.ts': ['browser'],
