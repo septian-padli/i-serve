@@ -1,7 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { markEmailVerified } from './db';
+import { e2eDatabaseUrl } from '../../tests/integration/helpers';
+import { findAuthUserId, markEmailVerified } from './db';
+import {
+  assertRunCookiePrefix,
+  fixtureAuthRequest,
+  withFixtureAuthEnvironment,
+} from './fixture-auth';
 import { e2eOutputPath } from './output';
 
 export const E2E_FIXTURE_STUDENT = {
@@ -32,42 +38,49 @@ function readCookieHeader(response: Response): string {
     .join('; ');
 }
 
-async function authRequest(
-  baseUrl: string,
-  endpoint: string,
-  body: unknown,
-): Promise<Response> {
-  return fetch(`${baseUrl}${endpoint}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      origin: baseUrl,
-    },
-    body: JSON.stringify(body),
-    redirect: 'manual',
-  });
-}
-
 export async function ensureFixtureStudent(baseUrl: string): Promise<string> {
-  let response = await authRequest(baseUrl, '/api/auth/sign-in/email', {
-    email: E2E_FIXTURE_STUDENT.email,
-    password: E2E_FIXTURE_STUDENT.password,
-  });
-  if (!response.ok) {
-    // Sign-up no longer issues a session while verification is required, so the
-    // new identity is verified directly in the e2e database before signing in.
-    await authRequest(baseUrl, '/api/auth/sign-up/email', {
-      name: E2E_FIXTURE_STUDENT.name,
-      email: E2E_FIXTURE_STUDENT.email,
-      password: E2E_FIXTURE_STUDENT.password,
-    });
-    await markEmailVerified(E2E_FIXTURE_STUDENT.email);
-    response = await authRequest(baseUrl, '/api/auth/sign-in/email', {
-      email: E2E_FIXTURE_STUDENT.email,
-      password: E2E_FIXTURE_STUDENT.password,
-    });
+  const databaseUrl = e2eDatabaseUrl();
+  const existing = (await findAuthUserId(E2E_FIXTURE_STUDENT.email)) !== null;
+  if (!existing) {
+    const signup = await withFixtureAuthEnvironment(databaseUrl, baseUrl, () =>
+      fixtureAuthRequest(baseUrl, '/sign-up/email', {
+        name: E2E_FIXTURE_STUDENT.name,
+        email: E2E_FIXTURE_STUDENT.email,
+        password: E2E_FIXTURE_STUDENT.password,
+      }),
+    );
+    if (!signup.ok) {
+      throw new Error(
+        `E2E fixture Student sign-up failed with status ${signup.status}`,
+      );
+    }
   }
-  const cookie = readCookieHeader(response);
+  // Sign-up does not issue a session while verification is required, so the
+  // fixture identity is verified (or repaired) directly in the e2e database
+  // before signing in, including a pre-existing unverified account.
+  const verified = await markEmailVerified(E2E_FIXTURE_STUDENT.email);
+  if (verified !== 1) {
+    throw new Error('E2E fixture Student was not created in the e2e database');
+  }
+  const { response, cookie } = await withFixtureAuthEnvironment(
+    databaseUrl,
+    baseUrl,
+    async () => {
+      const signinResponse = await fixtureAuthRequest(
+        baseUrl,
+        '/sign-in/email',
+        {
+          email: E2E_FIXTURE_STUDENT.email,
+          password: E2E_FIXTURE_STUDENT.password,
+        },
+      );
+      const sessionCookie = readCookieHeader(signinResponse);
+      if (signinResponse.ok && sessionCookie) {
+        assertRunCookiePrefix(sessionCookie, 'Fixture Student');
+      }
+      return { response: signinResponse, cookie: sessionCookie };
+    },
+  );
   if (!response.ok || !cookie) {
     throw new Error(
       `E2E fixture Student authentication failed with status ${response.status}`,
@@ -136,8 +149,8 @@ async function createSession(
 
 /**
  * Provisions the synthetic Student and one conversation plus one activity
- * session used by Lecturer result views. Runs after the web server is up so it
- * exercises the same auth and session APIs the browser suite uses.
+ * session used by Lecturer result views. Fixture auth uses the application's
+ * auth handler in-process; session APIs still run against the started server.
  */
 export async function seedBrowserFixtures(
   baseUrl: string,

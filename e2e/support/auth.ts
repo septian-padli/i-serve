@@ -1,5 +1,6 @@
 import { expect, type Page, type Response } from '@playwright/test';
 import { markEmailVerified } from './db';
+import { retryDelaySeconds } from './retry-after';
 
 const REQUIRED_SUFFIX = String.raw`(?: \((?:required|wajib diisi)\))?`;
 
@@ -38,11 +39,11 @@ async function submitAuth(
   if (response.status() !== 429) {
     return response;
   }
-  const retryAfterSeconds = Number(response.headers()['retry-after'] ?? 10);
+  const headers = response.headers();
   // Real wait required: the shared local limiter enforces a 10s window, and
   // fake time cannot advance the server's clock.
   await page.waitForTimeout(
-    Math.min(Math.max(retryAfterSeconds, 1) + 1, 15) * 1000,
+    retryDelaySeconds(headers['x-retry-after'], headers['retry-after']) * 1000,
   );
   const retryPromise = page.waitForResponse(
     (retryResponse) =>

@@ -10,6 +10,7 @@ import {
   ensureFixtureStudent,
   seedBrowserFixtures,
 } from './support/browser-fixtures';
+import { assertRunCookiePrefix } from './support/fixture-auth';
 import { seedDashboardResultsFixtures } from './support/seed-dashboard-results';
 import {
   LECTURER_EMAIL,
@@ -74,20 +75,6 @@ function readCookieHeader(response: Response): string {
     .map((cookie) => cookie.split(';')[0]?.trim() ?? '')
     .filter(Boolean)
     .join('; ');
-}
-
-function assertRunCookiePrefix(cookie: string, label: string): void {
-  const prefix = process.env.BETTER_AUTH_COOKIE_PREFIX?.trim();
-  if (!prefix) return;
-  const expected = `${prefix}.session_token=`;
-  const matches = cookie
-    .split(';')
-    .some((part) => part.trim().startsWith(expected));
-  if (!matches) {
-    throw new Error(
-      `${label} session cookie does not match the run cookie prefix`,
-    );
-  }
 }
 
 async function signInEmail(
