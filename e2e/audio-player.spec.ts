@@ -677,6 +677,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     await firstQuestionExpand.click();
     const compactPlayers = page.locator('[data-audio-player-type="compact"]');
     await expect(compactPlayers.first()).toBeVisible();
+    await waitForMediaChromeReady(page);
     await expect(page.locator('audio[controls]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'lecturer-question-bank');
     await compactPlayers.first().scrollIntoViewIfNeeded();
@@ -695,6 +696,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
       const vocabPlayers = page.locator('[data-audio-player-type="compact"]');
       if ((await vocabPlayers.count()) > 0) {
         await expect(vocabPlayers.first()).toBeVisible();
+        await waitForMediaChromeReady(page);
         await assertNoHorizontalOverflow(page, 'lecturer-vocab-bank');
         await captureScreenshot(page, 'feature-lecturer-vocab-bank.png');
       }
