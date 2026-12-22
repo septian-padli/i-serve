@@ -416,6 +416,53 @@ describe('B04 Catch the Point student UI', () => {
     expect(html).not.toContain('<audio controls');
   });
 
+  test('question audio allows the configured replays after the first play', () => {
+    const copy = getStudentUiCopy('en');
+    const renderPanel = (playedCount: number) => {
+      const html = renderWithStudentShell(
+        <ActivityQuestionPanel
+          slot={questionSlot({ position: 2, playedCount })}
+          activeSlot={2}
+          copy={copy}
+          locale="en"
+          isBusy={false}
+          isRecording={false}
+          isStartingRecording={false}
+          allowResubmit={false}
+          audioUrl={null}
+          previewUrl={null}
+          replayLimit={1}
+          selectedBoolean={null}
+          playbackError={null}
+          inlineError={null}
+          onSelectBoolean={() => {}}
+          onSubmitBoolean={() => {}}
+          onPlayAudio={() => {}}
+          onPlaybackError={() => {}}
+          onRetryPlayback={() => {}}
+          onStartRecording={() => {}}
+          onStopRecording={() => {}}
+          onRecordAgain={() => {}}
+          onSubmitAudio={() => {}}
+          audioRef={{ current: null }}
+        />,
+      );
+      const replayButton =
+        html.match(/<button[^>]*aria-label="Replay"[^>]*>/)?.[0] ?? '';
+      return { html, replayButton };
+    };
+
+    const firstReplay = renderPanel(1);
+    expect(firstReplay.html).toContain('Plays: 1 / 2');
+    expect(firstReplay.replayButton).toContain('aria-label="Replay"');
+    expect(firstReplay.replayButton).not.toContain('disabled=""');
+
+    const exhausted = renderPanel(2);
+    expect(exhausted.html).toContain('Plays: 2 / 2');
+    expect(exhausted.replayButton).toContain('aria-label="Replay"');
+    expect(exhausted.replayButton).toContain('disabled=""');
+  });
+
   test('copy adds bilingual strings for every new student-facing activity label', () => {
     const en = getStudentUiCopy('en').activity;
     const id = getStudentUiCopy('id').activity;
