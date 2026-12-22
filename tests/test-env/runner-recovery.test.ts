@@ -755,6 +755,82 @@ describe('recoverStaleRunnerRun', () => {
     expect(readLease(config)).toBeNull();
   });
 
+  test('refuses an orphan record with a live recorded child and keeps files', async () => {
+    const config = tempConfig();
+    const record = makeRecord(config, {
+      phase: 'child',
+      child: { pid: 4242, startTime: 'child-start' },
+      databaseName: DATABASE_NAME,
+      environmentGeneration: GENERATION,
+      invocationMarker: MARKER,
+    });
+    writeRunRecord(config, record);
+
+    await expect(
+      recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        isAlive: () => true,
+        environmentGeneration: GENERATION,
+        findInvocationProcesses: () => [],
+      }),
+    ).rejects.toThrow(/still alive|live child/);
+
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readLease(config)).toBeNull();
+  });
+
+  test('refuses an orphan record with a surviving owned descendant', async () => {
+    const config = tempConfig();
+    const record = makeRecord(config, {
+      phase: 'child',
+      child: { pid: 4242, startTime: 'child-start' },
+      databaseName: DATABASE_NAME,
+      environmentGeneration: GENERATION,
+      invocationMarker: MARKER,
+    });
+    writeRunRecord(config, record);
+
+    let thrown: unknown;
+    try {
+      await recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        isAlive: () => false,
+        environmentGeneration: GENERATION,
+        findInvocationProcesses: () => [8123, 8123],
+      });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(TestEnvError);
+    const message = (thrown as Error).message;
+    expect(message).toMatch(/descendant/i);
+    expect(message).toContain('8123');
+    expect(message).not.toMatch(/failed to drop/);
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readLease(config)).toBeNull();
+  });
+
+  test('refuses an orphan record whose generation differs from current state', async () => {
+    const config = tempConfig();
+    const record = makeRecord(config, {
+      phase: 'child',
+      child: { pid: 4242, startTime: 'child-start' },
+      databaseName: DATABASE_NAME,
+      environmentGeneration: GENERATION,
+      invocationMarker: MARKER,
+    });
+    writeRunRecord(config, record);
+
+    await expect(
+      recoverStaleRunnerRun(config, 'not-a-postgres-url', {
+        isAlive: () => false,
+        environmentGeneration: 'generation-b',
+        findInvocationProcesses: () => [],
+      }),
+    ).rejects.toThrow(/generation mismatch/);
+
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readLease(config)).toBeNull();
+  });
+
   test('refuses non-E2E non-setup records missing generation or marker without dropping', async () => {
     const config = tempConfig();
     const lease = writeStaleLease(config);

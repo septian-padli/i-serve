@@ -1376,7 +1376,7 @@ export function inspectRunRecord(
       );
     } else {
       issues.push(
-        `orphan run record at ${path} (phase ${record.phase}, database ${record.databaseName ?? 'none'}) has no lease; runner recovery is required`,
+        `orphan run record at ${path} (phase ${record.phase}, database ${record.databaseName ?? 'none'}) has no lease; runner recovery is required (mutating commands refuse; verify recorded and invocation-marker descendant processes are gone before recovery or explicit cleanup)`,
       );
     }
   }

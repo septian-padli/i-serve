@@ -40,6 +40,7 @@ import {
 } from '../../scripts/test-env/metadata';
 import {
   readRunRecord,
+  recoverStaleRunnerRun,
   runRecordPath,
   writeRunRecord,
   type RunRecord,
@@ -621,5 +622,212 @@ describe('stale lease with a runner run record', () => {
     expect(doctor.issues.join('\n')).toMatch(
       new RegExp(`live orphan child pid ${child.pid}`),
     );
+  });
+});
+
+describe('orphan run record without a lease', () => {
+  test('up, down and reset refuse and leave every file intact', async () => {
+    const config = tempConfig();
+    writeFixture(config);
+    const record = writeRunFixture(config, 'orphan-lease-token', null, {
+      phase: 'setup',
+      databaseName: 'iserve_qa_integration_abc123_test',
+    });
+    const metadataBefore = readMetadata(config);
+    const secretsBefore = readSecrets(config);
+
+    await expect(upEnvironment(config)).rejects.toThrow(
+      /no lease.*orphan run record/i,
+    );
+    await expect(downEnvironment(config)).rejects.toThrow(
+      /no lease.*orphan run record/i,
+    );
+    await expect(resetEnvironment(config, { confirm: true })).rejects.toThrow(
+      /no lease.*orphan run record/i,
+    );
+
+    expect(readLease(config)).toBeNull();
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readMetadata(config)).toEqual(metadataBefore);
+    expect(readSecrets(config)).toEqual(secretsBefore);
+    expect(existsSync(lifecycleLockPath(config))).toBe(false);
+  });
+
+  test('live orphan child fails closed while status and doctor stay read-only', async () => {
+    const config = tempConfig();
+    writeFixture(config);
+    const child = currentProcessIdentity();
+    const record = writeRunFixture(config, 'orphan-lease-token', child, {
+      phase: 'child',
+      environmentGeneration: 'generation-1',
+      invocationMarker: `iserve-runner:${config.slot}:orphan-lease-token:run-token`,
+    });
+    const metadataBefore = readMetadata(config);
+
+    await expect(downEnvironment(config)).rejects.toThrow(
+      new RegExp(`orphan run record.*pid ${child.pid}.*alive`, 'is'),
+    );
+
+    const status = await statusEnvironment(config, {
+      dockerAvailable: () => false,
+    });
+    expect(status.classification).toBe('partial');
+    expect(status.ownershipIssues.join('\n')).toMatch(
+      new RegExp(`orphan run record.*phase child.*no lease`, 's'),
+    );
+    expect(status.ownershipIssues.join('\n')).toMatch(
+      new RegExp(`live orphan child pid ${child.pid}`),
+    );
+
+    const doctor = await doctorEnvironment(config, {
+      dockerAvailable: () => false,
+    });
+    expect(doctor.ok).toBe(false);
+    expect(doctor.issues.join('\n')).toMatch(
+      /orphan run record.*no lease|no lease.*orphan run record/is,
+    );
+    expect(doctor.issues.join('\n')).toMatch(
+      new RegExp(`live orphan child pid ${child.pid}`),
+    );
+
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readMetadata(config)).toEqual(metadataBefore);
+    expect(readLease(config)).toBeNull();
+  });
+
+  test('malformed and foreign-slot records fail closed without modification', async () => {
+    const config = tempConfig();
+    writeFixture(config);
+    const path = runRecordPath(config);
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, '{ broken orphan record');
+    const metadataBefore = readMetadata(config);
+
+    await expect(upEnvironment(config)).rejects.toThrow(
+      /run record.*malformed|malformed.*run record/i,
+    );
+    await expect(downEnvironment(config)).rejects.toThrow(/malformed/i);
+    await expect(resetEnvironment(config, { confirm: true })).rejects.toThrow(
+      /malformed/i,
+    );
+
+    expect(readFileSync(path, 'utf8')).toBe('{ broken orphan record');
+    expect(readMetadata(config)).toEqual(metadataBefore);
+    expect(readLease(config)).toBeNull();
+
+    const status = await statusEnvironment(config, {
+      dockerAvailable: () => false,
+    });
+    expect(status.ownershipIssues.join('\n')).toMatch(/malformed/);
+    const doctor = await doctorEnvironment(config, {
+      dockerAvailable: () => false,
+    });
+    expect(doctor.issues.join('\n')).toMatch(/malformed/);
+
+    expect(readFileSync(path, 'utf8')).toBe('{ broken orphan record');
+    expect(readMetadata(config)).toEqual(metadataBefore);
+    expect(readLease(config)).toBeNull();
+    expect(existsSync(lifecycleLockPath(config))).toBe(false);
+  });
+
+  test('generation mismatch detail is reported and still refuses mutation', async () => {
+    const config = tempConfig();
+    writeFixture(config);
+    const record = writeRunFixture(config, 'orphan-lease-token', null, {
+      phase: 'setup',
+      databaseName: 'iserve_qa_integration_abc123_test',
+      environmentGeneration: 'generation-other',
+    });
+
+    await expect(downEnvironment(config)).rejects.toThrow(
+      /current environment generation "generation-1" differs from the recorded generation/,
+    );
+    expect(readRunRecord(config)).toEqual(record);
+    expect(readLease(config)).toBeNull();
+  });
+
+  test('verified recovery of an orphan setup record still clears only that state', async () => {
+    const config = tempConfig();
+    writeRunFixture(config, 'orphan-lease-token', null, {
+      phase: 'setup',
+      databaseName: null,
+    });
+    const path = runRecordPath(config);
+
+    const decision = await recoverStaleRunnerRun(config, 'not-a-postgres-url');
+    expect(decision.action).toBe('recover');
+    expect(readRunRecord(config)).toBeNull();
+    expect(readLease(config)).toBeNull();
+    expect(existsSync(path)).toBe(false);
+
+    await expect(downEnvironment(config)).resolves.toEqual({ changed: false });
+  });
+
+  test('foreign-slot record at the selected slot path cannot drive another slot', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    const t1Record = writeRunFixture(t1, 'orphan-lease-token', null, {
+      phase: 'setup',
+      databaseName: null,
+    });
+    const t1Metadata = readMetadata(t1);
+    const path = runRecordPath(t2);
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, `${JSON.stringify(t1Record, null, 2)}\n`);
+
+    await expect(upEnvironment(t2)).rejects.toThrow(
+      /does not match configured slot t2|malformed/i,
+    );
+    await expect(downEnvironment(t2)).rejects.toThrow(
+      /does not match configured slot t2|malformed/i,
+    );
+    await expect(resetEnvironment(t2, { confirm: true })).rejects.toThrow(
+      /does not match configured slot t2|malformed/i,
+    );
+
+    expect(readRunRecord(t1)).toEqual(t1Record);
+    expect(readMetadata(t1)).toEqual(t1Metadata);
+    expect(readLease(t1)).toBeNull();
+    expect(existsSync(path)).toBe(true);
+  });
+
+  test('t1 orphan and active state do not block independent t2 operations', async () => {
+    const { t1, t2 } = tempSlotConfigs();
+    writeFixture(t1);
+    const orphan = writeRunFixture(t1, 'orphan-lease-token', null, {
+      phase: 'setup',
+      databaseName: null,
+    });
+    const t1Metadata = readMetadata(t1);
+
+    await expect(downEnvironment(t2)).resolves.toEqual({ changed: false });
+    await expect(resetEnvironment(t2, { confirm: true })).resolves.toEqual({
+      changed: false,
+    });
+    expect(readRunRecord(t1)).toEqual(orphan);
+    expect(readMetadata(t1)).toEqual(t1Metadata);
+
+    rmSync(runRecordPath(t1));
+    const lease = acquireLease(t1, 'active-t1-runner');
+    try {
+      const activeRecord = writeRunFixture(
+        t1,
+        lease.token,
+        currentProcessIdentity(),
+        {
+          phase: 'child',
+          environmentGeneration: 'generation-1',
+          invocationMarker: `iserve-runner:${t1.slot}:${lease.token}:run-token`,
+        },
+      );
+      await expect(downEnvironment(t2)).resolves.toEqual({ changed: false });
+      await expect(resetEnvironment(t2, { confirm: true })).resolves.toEqual({
+        changed: false,
+      });
+      expect(readLease(t1)?.token).toBe(lease.token);
+      expect(readRunRecord(t1)).toEqual(activeRecord);
+    } finally {
+      releaseLease(lease);
+    }
   });
 });

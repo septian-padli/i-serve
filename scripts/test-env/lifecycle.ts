@@ -50,6 +50,7 @@ import {
   inspectRunRecord,
   recoverStaleRunnerRun,
   runRecordPath,
+  type RunRecordInspection,
 } from './run-record';
 import {
   TestEnvError,
@@ -154,8 +155,62 @@ function leaseBlocker(lease: LeaseState): string | undefined {
   return undefined;
 }
 
+function orphanRunRecordError(
+  config: TestEnvConfig,
+  action: string,
+  runner: RunRecordInspection,
+): TestEnvError {
+  const path = runRecordPath(config);
+  if (runner.malformed) {
+    return new TestEnvError(
+      `Cannot ${action}: test environment ${config.slot} has no lease but the orphan run record at ${path} is malformed or belongs to another slot (${runner.error}). Refusing to change any resources because this state may belong to an ambiguous or foreign invocation. Files were left unchanged. Run status/doctor, verify no recorded or foreign process owns this slot, then repair or explicitly clear the run record and retry.`,
+    );
+  }
+  const record = runner.record;
+  if (record === null) {
+    throw new TestEnvError(
+      `Cannot ${action}: test environment ${config.slot} has no lease and no run record`,
+    );
+  }
+  let childText = 'none';
+  if (record.child !== null) {
+    childText = `pid ${record.child.pid}, start time ${record.child.startTime || 'unknown'}, ${runner.childAlive ? 'alive' : 'not alive'}`;
+  }
+  const details = [
+    `phase ${record.phase}`,
+    `mode ${record.mode}`,
+    record.databaseName ? `database "${record.databaseName}"` : 'no database',
+    `recorded child ${childText}`,
+    record.environmentGeneration
+      ? `recorded environment generation "${record.environmentGeneration}"`
+      : 'no recorded environment generation',
+  ];
+  const current = tryReadMetadata(config);
+  if (current.metadata) {
+    if (
+      record.environmentGeneration !== undefined &&
+      current.metadata.generation !== record.environmentGeneration
+    ) {
+      details.push(
+        `current environment generation "${current.metadata.generation}" differs from the recorded generation`,
+      );
+    }
+  } else if (current.error) {
+    details.push('current environment metadata is unreadable');
+  }
+  return new TestEnvError(
+    `Cannot ${action}: test environment ${config.slot} has no lease but an orphan run record exists at ${path} (${details.join(', ')}). Refusing to change any resources because this state may belong to a live, ambiguous or foreign invocation, and run records without a matching lease are not an idle safe environment. Up/down/reset do not auto-recover or clear it. Files were left unchanged. Run status/doctor, verify the recorded process identity and any invocation-marker descendants are gone, then use verified runner recovery or explicitly clear the run record and retry; never delete resources based only on PID, port, age or database name.`,
+  );
+}
+
 function assertLeaseAllows(config: TestEnvConfig, action: string): void {
   const state = getLeaseState(config);
+  if (state.status === 'none') {
+    const runner = inspectRunRecord(config, 'none');
+    if (runner.malformed || runner.record !== null) {
+      throw orphanRunRecordError(config, action, runner);
+    }
+  }
   if (state.status === 'stale') {
     const runner = inspectRunRecord(config, 'stale');
     if (runner.malformed || runner.record !== null) {
