@@ -10,7 +10,7 @@
 - FH-18 benchmark: accepted attempt 3; strict cohort/identity/fixture/integrity clean
 - FH-19 acceptance: strict PASS, `benchmark-evaluation.json`
 - Checkpoint B: strict PASS, no outstanding mandatory residual; final independent evidence review APPROVE (see `review-notes.md`)
-- FH-20: closure report and evidence index written; documentation-only commit pending; not measured
+- FH-20: closure report and evidence index committed as documentation-only (not measured); documentation SHA recorded in final response
 - Submission state: review only; no push/PR/deploy/merge performed
 - Test slots: t1 and t2 ready, leases none, Garage lazy/disabled; R04 container and benchmark snapshots removed
 - Private evidence archive: `$HOME/i-serve-evidence/fh15-fh20-20261223-run1/` with `SHA256SUMS`
