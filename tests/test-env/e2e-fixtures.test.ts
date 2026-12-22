@@ -13,7 +13,10 @@ import {
   type FixturePreparationAdapters,
   type FixturePreparationPlan,
 } from '../../scripts/test/e2e-fixtures';
-import { withFixtureAuthEnvironment } from '../../e2e/support/fixture-auth';
+import {
+  assertRunCookiePrefix,
+  withFixtureAuthEnvironment,
+} from '../../e2e/support/fixture-auth';
 
 const cwd = process.cwd();
 const repoOptions = { cwd };
@@ -554,6 +557,31 @@ describe('E2E fixture in-process auth environment', () => {
       for (const key of keys) {
         restore(key, original.get(key));
       }
+    }
+  });
+  test('asserts the run cookie prefix for fixture sessions', () => {
+    const previous = process.env.BETTER_AUTH_COOKIE_PREFIX;
+    try {
+      process.env.BETTER_AUTH_COOKIE_PREFIX = 'iserve-e2e-run';
+      expect(() =>
+        assertRunCookiePrefix(
+          'iserve-e2e-run.session_token=abc; Path=/; HttpOnly',
+          'Dashboard fixture',
+        ),
+      ).not.toThrow();
+      expect(() =>
+        assertRunCookiePrefix(
+          'better-auth.session_token=abc; Path=/; HttpOnly',
+          'Dashboard fixture',
+        ),
+      ).toThrow(/cookie prefix/);
+      delete process.env.BETTER_AUTH_COOKIE_PREFIX;
+      expect(() =>
+        assertRunCookiePrefix('anything=value', 'Dashboard fixture'),
+      ).not.toThrow();
+    } finally {
+      if (previous === undefined) delete process.env.BETTER_AUTH_COOKIE_PREFIX;
+      else process.env.BETTER_AUTH_COOKIE_PREFIX = previous;
     }
   });
 });
