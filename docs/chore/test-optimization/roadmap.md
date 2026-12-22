@@ -34,6 +34,8 @@ Only the current run receives a detailed brief. Later rows are proposals. A row 
 
 R07.1.1 and R07.2-PREP are READY FOR REVIEW (no owner acceptance). R07.2A is READY FOR REVIEW and R07.2B is DEFERRED_WITH_EVIDENCE (no owner acceptance); R07.3–R09 remain proposals and are not authorized. R04.1 and R05 are accepted with observations; R06.0 remains historical profiling evidence; R06.1 is READY FOR REVIEW with owner_decision PENDING; R06.2 is not recommended; R07.0 is READY FOR REVIEW (architecture only).
 
+## R07.2.1 status (2026-12-22)
+R07.2.1 implemented and **READY FOR REVIEW** (owner_decision PENDING): selective E2E fixture profiles for verified test selections with full fallback, descendant-aware stale-run recovery hardening, and read-only R07.3 preparation (`runs/R07.2.1/01-report.md`..`06-r07.3-preparation.md`). Measured banner invocation ~21.7 s -> ~7.3 s by skipping unneeded browser/dashboard/realtime fixture groups; V1 210 pass / 0 fail; V4 live refusal + recovery verified. R07.3 remains **proposed only, not authorized**; preparation recommends Option 1 (slot-scoped t1/t2 lifecycle, shared canonical `.next`, serialized E2E lane) as the smallest next step after owner review. R07.2B remains deferred.
 ## Review cycle
 
 1. Confirm one scope, exclusions and validation budget. Record the starting SHA and any local changes.
