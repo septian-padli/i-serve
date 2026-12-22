@@ -1,30 +1,37 @@
 # R04 Benchmark Harness
 
 Test-only parameterized adapter of the R01.1 harness for reproducible R04
-catalog performance evidence. It compares clean baseline
-`be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23` (R01.1)
-with the frozen R04 candidate (`R04_CANDIDATE_REF`). Historical R0, R01 and
-R01.1 scripts/evidence are never modified or overwritten.
+catalog performance evidence. The measured baseline is pinned with
+`R08_BASELINE_REF` (harness default `eca68028eb16defec3754468136c5379d04df73c9b09c67516afc8f6d5ea1df8`)
+and the candidate with `R08_CANDIDATE_REF` (legacy fallback
+`R04_CANDIDATE_REF`; harness default
+`f4e7c914537e99bfbfc3c5985b0355cc3fd7217c6ae3d4301a0d2004340945f8`).
+Historical R0, R01 and R01.1 scripts/evidence are never modified or
+overwritten.
 
 ## Isolation
 
-- Dedicated Postgres container `iserve-r04-postgres` on `127.0.0.1:5546`
+- Dedicated Postgres container `iserve-r04-postgres` on `127.0.0.1:5548`
   with `pg_stat_statements` (`bun scripts/benchmark/r04/ensure-postgres.ts`).
 - Dedicated test databases `iserve_e2e_r04_before_test` and
   `iserve_e2e_r04_after_test`; fixture parity uses the existing synthetic
   six-unit/six-scenario/four-account/banner shape.
-- Detached worktrees under `.tmp/r04-worktrees/{before,after}` with frozen
-  dependencies; production builds use distinct build IDs.
+- Detached worktrees under `R08_WORKTREE_ROOT` (default
+  `.tmp/r04-worktrees/{before,after}`) with frozen dependencies; production
+  builds use distinct build IDs.
 - Possible owner `make dev` pause only through the verified process-group
   guard, restored with `SIGCONT` in `finally`; dev database is never touched.
-- Evidence output: `docs/chore/caching-refinement/r04-evidence/`.
+- Evidence output: `R08_EVIDENCE_DIR` (default
+  `docs/chore/caching-refinement/r04-evidence/`). Temp state is under
+  `R08_TEMP_ROOT` (default `.tmp/r04-temp`); database names are prefixed by
+  `R08_DB_PREFIX` (default `iserve_e2e_r04_`).
 
 ## Reproduction
 
 ```bash
 bun scripts/benchmark/r04/ensure-postgres.ts
-git worktree add --detach .tmp/r04-worktrees/before be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23
-git worktree add --detach .tmp/r04-worktrees/after "$R04_CANDIDATE_REF"
+git worktree add --detach .tmp/r04-worktrees/before "$R08_BASELINE_REF"
+git worktree add --detach .tmp/r04-worktrees/after "$R08_CANDIDATE_REF"
 (cd .tmp/r04-worktrees/before && bun install --frozen-lockfile)
 (cd .tmp/r04-worktrees/after && bun install --frozen-lockfile)
 bun scripts/benchmark/r04/build-snapshot.ts before
@@ -34,14 +41,16 @@ bun scripts/benchmark/r04/run-snapshot.ts before --mode seed
 bun scripts/benchmark/r04/init-db.ts after --recreate --template before
 cp .tmp/r04-temp/fixture-state-before.json .tmp/r04-temp/fixture-state-after.json
 bun scripts/benchmark/r04/verify-fixtures.ts
-R04_CANDIDATE_REF=<full-candidate-sha> R04_REPS=20 R04_EXTRA_COLD=30 R04_TARGETED_REPS=5 bun scripts/benchmark/r04/run-benchmark.ts
+R08_BASELINE_REF=<full-baseline-sha> R08_CANDIDATE_REF=<full-candidate-sha> R04_REPS=20 R04_EXTRA_COLD=30 R04_TARGETED_REPS=5 bun scripts/benchmark/r04/run-benchmark.ts
 ```
+
 `R04_REPS` is the canonical repetition setting for R04 (default `20`).
 `R08_REPS` is accepted only as a documented legacy fallback when `R04_REPS` is
 unset; `R04_REPS` takes precedence when both are supplied. Non-positive,
 non-integer or empty values for either variable are rejected with an
 actionable error naming the variable, and do not silently fall back. Real R08
 benchmark behavior is unchanged.
+
 ```bash
 bun scripts/benchmark/r04/aggregate.ts
 bun scripts/benchmark/r04/run-snapshot.ts after --mode targeted
