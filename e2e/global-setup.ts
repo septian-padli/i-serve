@@ -17,6 +17,12 @@ import {
   LECTURER_PASSWORD,
   setProfileStatus,
 } from './support/accounts';
+import {
+  E2E_FIXTURE_PROFILE_ENV,
+  executeFixturePreparation,
+  parseFixtureProfile,
+  planFixturePreparation,
+} from '../scripts/test/e2e-fixtures';
 
 function bootstrapLecturer(databaseUrl: string): void {
   if (!process.env.BETTER_AUTH_SECRET) {
@@ -239,6 +245,17 @@ export default async function globalSetup(): Promise<void> {
   const runStartedAt = Number(process.env.ISE_E2E_RUN_STARTED_AT ?? '0');
   const databaseUrl = e2eDatabaseUrl();
   const runnerPrepared = process.env.ISE_E2E_RUNNER_PREPARED === '1';
+  const parsedProfile =
+    process.env.ISE_E2E_MANAGED === '1'
+      ? parseFixtureProfile(process.env[E2E_FIXTURE_PROFILE_ENV])
+      : 'full';
+  const plan = planFixturePreparation(parsedProfile);
+  const fixtureProfile =
+    parsedProfile === 'full'
+      ? 'full'
+      : parsedProfile.length === 0
+        ? 'base'
+        : parsedProfile.join(',');
   if (!runnerPrepared) {
     await runMigrations(databaseUrl);
     // Content seeding needs the bootstrap Lecturer profile for reviewed audio.
@@ -253,29 +270,60 @@ export default async function globalSetup(): Promise<void> {
     process.env.E2E_BASE_URL ??
     `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`;
   let identityMs = 0;
+  let studentAuthMs = 0;
   let realtimeProbeMs = 0;
-  let fixtureCookie: string | undefined;
+  let browserFixturesMs = 0;
+  let dashboardFixturesMs = 0;
   if (runnerPrepared) {
-    const identityStarted = Date.now();
-    await verifyApplicationDatabaseIdentity(databaseUrl, baseUrl);
-    identityMs = Date.now() - identityStarted;
-    fixtureCookie = await ensureFixtureStudent(baseUrl);
-    assertRunCookiePrefix(fixtureCookie, 'Fixture Student');
-    const realtimeStarted = Date.now();
-    await verifyRealtimeDatabaseIdentity(baseUrl, fixtureCookie);
-    realtimeProbeMs = Date.now() - realtimeStarted;
+    await executeFixturePreparation(plan, {
+      async verifyApplicationIdentity() {
+        const started = Date.now();
+        await verifyApplicationDatabaseIdentity(databaseUrl, baseUrl);
+        identityMs = Date.now() - started;
+      },
+      async ensureStudentAuth() {
+        const started = Date.now();
+        const cookie = await ensureFixtureStudent(baseUrl);
+        assertRunCookiePrefix(cookie, 'Fixture Student');
+        studentAuthMs = Date.now() - started;
+        return cookie;
+      },
+      async verifyRealtimeIdentity(cookie) {
+        const started = Date.now();
+        await verifyRealtimeDatabaseIdentity(baseUrl, cookie);
+        realtimeProbeMs = Date.now() - started;
+      },
+      async seedBrowserFixtures(cookie) {
+        const started = Date.now();
+        await seedBrowserFixtures(baseUrl, cookie);
+        browserFixturesMs = Date.now() - started;
+      },
+      async seedDashboardFixtures() {
+        const started = Date.now();
+        await seedDashboardResultsFixtures(databaseUrl, baseUrl);
+        dashboardFixturesMs = Date.now() - started;
+      },
+    });
+  } else {
+    if (plan.browserFixtures) {
+      const started = Date.now();
+      await seedBrowserFixtures(baseUrl);
+      browserFixturesMs = Date.now() - started;
+    }
+    if (plan.dashboardFixtures) {
+      const started = Date.now();
+      await seedDashboardResultsFixtures(databaseUrl, baseUrl);
+      dashboardFixturesMs = Date.now() - started;
+    }
   }
-  const fixtureSeedStarted = Date.now();
-  await seedBrowserFixtures(baseUrl, fixtureCookie);
-  const fixtureSeedMs = Date.now() - fixtureSeedStarted;
-  const dashboardSeedStarted = Date.now();
-  await seedDashboardResultsFixtures(databaseUrl, baseUrl);
-  const dashboardSeedMs = Date.now() - dashboardSeedStarted;
   if (runnerPrepared) {
     const startupToSetupStartMs =
       runStartedAt > 0 ? globalStarted - runStartedAt : -1;
     console.log(
-      `managed e2e global setup: startup-to-setup-start=${startupToSetupStartMs}ms identity=${identityMs}ms http-fixtures=${fixtureSeedMs + dashboardSeedMs}ms realtime-probe=${realtimeProbeMs}ms total=${Date.now() - globalStarted}ms`,
+      `managed e2e global setup: startup-to-setup-start=${startupToSetupStartMs}ms identity=${identityMs}ms http-fixtures=${browserFixturesMs + dashboardFixturesMs}ms realtime-probe=${realtimeProbeMs}ms total=${Date.now() - globalStarted}ms`,
+    );
+    console.log(
+      `managed e2e fixtures: profile=${fixtureProfile} browser-fixtures=${browserFixturesMs}ms dashboard-fixtures=${dashboardFixturesMs}ms student-auth=${studentAuthMs}ms`,
     );
   }
 }

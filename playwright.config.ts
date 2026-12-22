@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 import { assertManagedPlaywrightEnvironment } from './scripts/test/e2e-managed';
+import {
+  E2E_FIXTURE_PROFILE_ENV,
+  parseFixtureProfile,
+} from './scripts/test/e2e-fixtures';
 
 const MANAGED = process.env.ISE_E2E_MANAGED === '1';
 const PORT = Number(process.env.E2E_PORT ?? 3100);
@@ -10,6 +14,12 @@ const REALTIME_PUBLIC_URL = MANAGED
   ? `ws://127.0.0.1:${REALTIME_PORT}`
   : (process.env.E2E_REALTIME_PUBLIC_URL ?? `ws://127.0.0.1:${REALTIME_PORT}`);
 assertManagedPlaywrightEnvironment(process.env, PORT, REALTIME_PORT);
+const fixtureProfile =
+  process.env.ISE_E2E_MANAGED === '1'
+    ? parseFixtureProfile(process.env[E2E_FIXTURE_PROFILE_ENV])
+    : 'full';
+const realtimeNeeded =
+  fixtureProfile === 'full' || fixtureProfile.includes('realtime');
 
 const serverEnv = {
   ...(process.env as Record<string, string>),
@@ -120,21 +130,28 @@ export default defineConfig({
             REALTIME_PUBLIC_URL,
           },
         },
-        {
-          command:
-            process.env.E2E_REALTIME_COMMAND ??
-            'bun scripts/runtime/start-realtime.ts',
-          port: REALTIME_PORT,
-          reuseExistingServer: false,
-          gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
-          timeout: 120_000,
-          env: {
-            ...serverEnv,
-            REALTIME_HOST: '127.0.0.1',
-            REALTIME_PORT: String(REALTIME_PORT),
-            REALTIME_ALLOWED_ORIGINS: BASE_URL,
-            ENABLE_QUEUE_DISPATCH: 'false',
-          },
-        },
+        ...(realtimeNeeded
+          ? [
+              {
+                command:
+                  process.env.E2E_REALTIME_COMMAND ??
+                  'bun scripts/runtime/start-realtime.ts',
+                port: REALTIME_PORT,
+                reuseExistingServer: false,
+                gracefulShutdown: {
+                  signal: 'SIGTERM' as const,
+                  timeout: 5_000,
+                },
+                timeout: 120_000,
+                env: {
+                  ...serverEnv,
+                  REALTIME_HOST: '127.0.0.1',
+                  REALTIME_PORT: String(REALTIME_PORT),
+                  REALTIME_ALLOWED_ORIGINS: BASE_URL,
+                  ENABLE_QUEUE_DISPATCH: 'false',
+                },
+              },
+            ]
+          : []),
       ],
 });
