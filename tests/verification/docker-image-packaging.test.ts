@@ -74,6 +74,13 @@ describe('Docker runner packaging', () => {
     }
   });
 
+  test('includes guarded package start wrapper dependencies in runner', () => {
+    const copies = runnerCopies();
+    expect(copies).toContain('scripts/runtime');
+    expect(copies).toContain('scripts/test');
+    expect(copies).toContain('scripts/test-env');
+  });
+
   test('does not weaken the builder, runtime or cache invariants', () => {
     expect(dockerfile).toContain('COPY tests ./tests');
     expect(dockerfile).toContain('bun install --frozen-lockfile --production');

@@ -106,11 +106,25 @@ function sleepSync(ms: number): void {
  * cannot be opened, flock fails, or the bounded wait elapses. The descriptor
  * is always closed in a finally block, releasing the advisory lock.
  */
-export function withFileLock<T>(
+export interface FileLockHandle {
+  readonly guardPath: string;
+  release(): void;
+}
+/**
+ * Acquires an exclusive advisory lock and keeps it held until `release()`.
+ * Callers must release in a finally block. Closing the descriptor releases the
+ * kernel lock; process exit also releases it.
+ */
+export function acquireFileLock(
   guardPath: string,
-  fn: () => T,
   options: { timeoutMs?: number; pollMs?: number } = {},
-): T {
+): FileLockHandle {
+  return openFileLock(guardPath, options);
+}
+function openFileLock(
+  guardPath: string,
+  options: { timeoutMs?: number; pollMs?: number } = {},
+): FileLockHandle {
   const timeoutMs = Math.max(0, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const pollMs = Math.max(1, options.pollMs ?? DEFAULT_POLL_MS);
   const native = loadNativeLock();
@@ -139,7 +153,6 @@ export function withFileLock<T>(
       `Cannot prepare file lock guard ${guardPath}: ${errorMessage(error)}`,
     );
   }
-
   let fd: number;
   try {
     fd = openSync(
@@ -153,8 +166,8 @@ export function withFileLock<T>(
     );
   }
   try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) {
+    const stats = fstatSync(fd);
+    if (!stats.isFile()) {
       throw new TestEnvError(
         `File lock guard ${guardPath} is not a regular file.`,
       );
@@ -171,7 +184,6 @@ export function withFileLock<T>(
       `Cannot initialize file lock guard ${guardPath}: ${errorMessage(error)}`,
     );
   }
-
   const deadline = Date.now() + timeoutMs;
   const busyErrno =
     process.platform === 'darwin' ? EWOULDBLOCK_DARWIN : EWOULDBLOCK_LINUX;
@@ -194,8 +206,29 @@ export function withFileLock<T>(
       }
       sleepSync(Math.min(pollMs, remaining));
     }
+  } catch (error) {
+    closeSync(fd);
+    throw error;
+  }
+  let released = false;
+  return {
+    guardPath,
+    release: () => {
+      if (released) return;
+      released = true;
+      closeSync(fd);
+    },
+  };
+}
+export function withFileLock<T>(
+  guardPath: string,
+  fn: () => T,
+  options: { timeoutMs?: number; pollMs?: number } = {},
+): T {
+  const lock = openFileLock(guardPath, options);
+  try {
     return fn();
   } finally {
-    closeSync(fd);
+    lock.release();
   }
 }

@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "bun --bun next dev",
-    "build": "bun --bun next build",
-    "start": "bun --bun next start",
+    "build": "bun scripts/test/build-production.ts",
+    "start": "bun scripts/test/start-production.ts",
     "start:realtime": "bun scripts/runtime/start-realtime.ts",
     "start:worker": "bun scripts/runtime/start-worker.ts",
     "lint": "eslint .",

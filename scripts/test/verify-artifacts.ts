@@ -11,6 +11,8 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { acquireFileLock } from '../test-env/flock';
+import { artifactGuardPath, assertFreshBuild } from './build-freshness';
 
 const ROOT = resolve(process.cwd());
 const NEXT_DIR = join(ROOT, '.next');
@@ -18,26 +20,6 @@ const BUILD_ID_FILE = join(NEXT_DIR, 'BUILD_ID');
 const STATIC_CHUNKS = join(NEXT_DIR, 'static', 'chunks');
 const APP_DIR = join(NEXT_DIR, 'server', 'app');
 const SOURCE_APP_DIR = join(ROOT, 'src', 'app');
-
-// Inputs whose changes invalidate the checked artifacts. `public/` is omitted:
-// it cannot change the client-reference manifests or the chunks they list.
-const BUILD_INPUT_FILES = ['package.json', 'bun.lock', 'tsconfig.json'].map(
-  (name) => join(ROOT, name),
-);
-const BUILD_INPUT_PREFIXES = ['next.config', 'postcss.config'];
-const BUILD_INPUT_DIRECTORIES = [join(ROOT, 'src')];
-// Local env files can change the build output, so include the ones that exist.
-// Ambient environment variables (and dotenv-style files such as .env.development)
-// are NOT tracked: a build made with different shell env can still look fresh.
-const BUILD_INPUT_ENV_FILES = [
-  '.env',
-  '.env.local',
-  '.env.production',
-  '.env.production.local',
-].map((name) => join(ROOT, name));
-const TEST_FILE_PATTERN = /\.(?:test|spec)\.[^/]+$/;
-// Metadata that Next writes when a production build completes. All of them
-// must exist; the newest timestamp is the provenance baseline for staleness.
 const BUILD_COMPLETION_FILES = [
   BUILD_ID_FILE,
   join(NEXT_DIR, 'build-manifest.json'),
@@ -248,57 +230,9 @@ function assertArtifactPrerequisites(): void {
   }
 }
 
-function newestBuildCompletionTime(): number {
-  return Math.max(
-    ...BUILD_COMPLETION_FILES.map((path) => statSync(path).mtimeMs),
-  );
-}
-function buildInputFiles(): string[] {
-  const files = [
-    ...BUILD_INPUT_FILES,
-    ...BUILD_INPUT_ENV_FILES.filter(existsSync),
-  ];
-  for (const directory of BUILD_INPUT_DIRECTORIES) {
-    if (existsSync(directory)) {
-      files.push(
-        ...collectFiles(directory).filter(
-          (path) => !TEST_FILE_PATTERN.test(path),
-        ),
-      );
-    }
-  }
-  for (const entry of readdirSync(ROOT)) {
-    if (BUILD_INPUT_PREFIXES.some((prefix) => entry.startsWith(prefix))) {
-      files.push(join(ROOT, entry));
-    }
-  }
-  return files;
-}
-
-/**
- * Provenance without a cache: every source or build-config input must be older
- * than the newest build-completion marker. A newer input proves the artifacts
- * cannot be trusted, even when their shape still looks complete.
- */
 function assertBuildIsFresh(): void {
-  const baseline = newestBuildCompletionTime();
-  const newer = buildInputFiles()
-    .map((path) => ({ path, mtime: statSync(path).mtimeMs }))
-    .filter((entry) => entry.mtime > baseline)
-    .sort((left, right) => right.mtime - left.mtime);
-  assertCondition(
-    newer.length === 0,
-    [
-      'stale build: these inputs are newer than the production artifacts.',
-      ...newer.slice(0, 10).map((entry) => `- ${relative(ROOT, entry.path)}`),
-      newer.length > 10 ? `- ... and ${newer.length - 10} more` : '',
-      'Run `bun run build` again before verifying artifacts.',
-    ]
-      .filter((line) => line.length > 0)
-      .join('\n'),
-  );
+  assertFreshBuild(ROOT);
 }
-
 function clientReferenceManifests(
   segment: '(student)' | '(lecturer)',
 ): string[] {
@@ -616,5 +550,13 @@ export function runChecks(): number {
 }
 
 if (import.meta.main) {
-  process.exitCode = runChecks();
+  const lock =
+    process.env.ISE_ARTIFACT_GUARD_HELD === '1'
+      ? null
+      : acquireFileLock(artifactGuardPath(ROOT));
+  try {
+    process.exitCode = runChecks();
+  } finally {
+    lock?.release();
+  }
 }
