@@ -46,6 +46,7 @@
     "test:env:storage-smoke": "bun scripts/test-env/cli.ts storage-smoke",
     "test:preflight": "bun scripts/test/preflight.ts",
     "test:fast": "bun scripts/test/run-fast.ts",
+    "test:auto": "bun scripts/test/run-auto.ts",
     "test:unit": "bun scripts/test/run-suite.ts unit",
     "test:integration": "bun scripts/test/run-suite.ts integration",
     "test:e2e": "bun scripts/test/run-suite.ts e2e",
