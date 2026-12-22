@@ -1,14 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
-  existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
-  renameSync,
-  rmSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { withFileLock } from './flock';
 import { TEST_ENV_SCHEMA_VERSION, TEST_ENV_SLOTS, TestEnvError } from './types';
 import type {
   LeaseHandle,
@@ -18,7 +19,13 @@ import type {
   ProcessIdentity,
   TestEnvConfig,
 } from './types';
-import { ensureStateRoot, leasePath, lifecycleLockPath } from './metadata';
+import {
+  ensureStateRoot,
+  leaseGuardPath,
+  leasePath,
+  lifecycleLockGuardPath,
+  lifecycleLockPath,
+} from './metadata';
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
@@ -31,11 +38,18 @@ interface LockOwner extends ProcessIdentity {
   acquiredAt: string;
 }
 
+type LifecycleClaim =
+  { status: 'acquired' } | { status: 'busy'; owner: LockOwner | null };
+
 function errorCode(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null || !('code' in error)) {
     return undefined;
   }
   return String(error.code);
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function sleep(ms: number): Promise<void> {
@@ -79,53 +93,135 @@ export function isProcessAlive(identity: ProcessIdentity): boolean {
   return current === identity.startTime;
 }
 
-function readLockOwner(lockPath: string): LockOwner | null {
-  const ownerPath = join(lockPath, 'owner.json');
-  if (!existsSync(ownerPath)) return null;
+/**
+ * Writes `content` as a complete private file using a same-directory temp
+ * file plus `linkSync`, which atomically fails with EEXIST instead of
+ * replacing an existing file. Readers only ever observe absent or complete
+ * content. Live canonical locks/leases are never renamed or overwritten.
+ */
+function writePrivateFileAtomic(
+  path: string,
+  content: string,
+  label: string,
+): void {
+  const directory = dirname(path);
+  mkdirSync(directory, { recursive: true, mode: PRIVATE_DIR_MODE });
+  chmodSync(directory, PRIVATE_DIR_MODE);
+  const tempPath = join(
+    directory,
+    `.${basename(path)}.tmp-${process.pid}-${randomBytes(6).toString('hex')}`,
+  );
   try {
-    const value = JSON.parse(readFileSync(ownerPath, 'utf8')) as unknown;
-    if (typeof value !== 'object' || value === null) return null;
-    const record = value as Record<string, unknown>;
-    if (
-      typeof record.token !== 'string' ||
-      typeof record.pid !== 'number' ||
-      !Number.isInteger(record.pid) ||
-      typeof record.startTime !== 'string' ||
-      typeof record.acquiredAt !== 'string'
-    ) {
-      return null;
+    writeFileSync(tempPath, content, {
+      flag: 'wx',
+      mode: PRIVATE_FILE_MODE,
+    });
+    chmodSync(tempPath, PRIVATE_FILE_MODE);
+    linkSync(tempPath, path);
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      // Canonical file is complete; temp cleanup is best-effort.
     }
-    return {
-      token: record.token,
-      pid: record.pid,
-      startTime: record.startTime,
-      acquiredAt: record.acquiredAt,
-    };
-  } catch {
-    return null;
+  } catch (error) {
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      // Temp file may not exist if write itself failed.
+    }
+    if (errorCode(error) === 'EEXIST') {
+      throw new TestEnvError(
+        `Cannot create ${label} ${path}: path already exists. Wait for the current owner or inspect it before retrying.`,
+      );
+    }
+    throw new TestEnvError(
+      `Cannot create ${label} ${path}: ${messageOf(error)}`,
+    );
   }
 }
 
-function reclaimStaleLock(lockPath: string, expectedToken: string): boolean {
-  const stalePath = `${lockPath}.stale-${randomBytes(6).toString('hex')}`;
+function parseLockOwner(text: string, path: string): LockOwner {
+  let value: unknown;
   try {
-    renameSync(lockPath, stalePath);
+    value = JSON.parse(text);
   } catch {
-    return false;
+    throw new TestEnvError(
+      `Invalid lifecycle lock file ${path}: malformed JSON. Verify no process owns it, then remove ${path} manually and retry.`,
+    );
   }
-  const staleOwner = readLockOwner(stalePath);
-  if (staleOwner?.token !== expectedToken) {
-    if (!existsSync(lockPath)) {
-      try {
-        renameSync(stalePath, lockPath);
-      } catch {
-        // A newer owner appeared; leave its lock alone.
-      }
-    }
-    return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TestEnvError(
+      `Invalid lifecycle lock file ${path}: expected an owner object. Verify no process owns it, then remove ${path} manually and retry.`,
+    );
   }
-  rmSync(stalePath, { recursive: true, force: true });
-  return true;
+  const record = value as Record<string, unknown>;
+  const valid =
+    typeof record.token === 'string' &&
+    record.token !== '' &&
+    typeof record.pid === 'number' &&
+    Number.isInteger(record.pid) &&
+    record.pid > 0 &&
+    typeof record.startTime === 'string' &&
+    typeof record.acquiredAt === 'string' &&
+    record.acquiredAt !== '';
+  if (!valid) {
+    throw new TestEnvError(
+      `Invalid lifecycle lock file ${path}: expected { token, pid, startTime, acquiredAt }. Verify no process owns it, then remove ${path} manually and retry.`,
+    );
+  }
+  return {
+    token: record.token as string,
+    pid: record.pid as number,
+    startTime: record.startTime as string,
+    acquiredAt: record.acquiredAt as string,
+  };
+}
+
+function readLifecycleOwner(path: string): LockOwner | null {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return null;
+    throw new TestEnvError(
+      `Cannot inspect lifecycle lock ${path}: ${messageOf(error)}`,
+    );
+  }
+  if (stat.isDirectory()) {
+    throw new TestEnvError(
+      `Legacy lifecycle lock directory found at ${path}. Verify no process owns it, remove that directory manually, and retry.`,
+    );
+  }
+  if (!stat.isFile()) {
+    throw new TestEnvError(
+      `Lifecycle lock ${path} must be a regular JSON file. Verify what owns it before removing it.`,
+    );
+  }
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    throw new TestEnvError(
+      `Cannot read lifecycle lock ${path}: ${messageOf(error)}`,
+    );
+  }
+  return parseLockOwner(text, path);
+}
+
+/** Token-verified unlink; caller holds the lifecycle guard. */
+function unlinkLifecycleIfToken(path: string, expectedToken: string): boolean {
+  const current = readLifecycleOwner(path);
+  if (current === null || current.token !== expectedToken) return false;
+  if (isProcessAlive(current)) return false;
+  try {
+    unlinkSync(path);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw new TestEnvError(
+      `Cannot remove lifecycle lock ${path}: ${messageOf(error)}`,
+    );
+  }
 }
 
 export async function acquireLifecycleLock(
@@ -135,39 +231,53 @@ export async function acquireLifecycleLock(
   ensureStateRoot(config);
   const lockPath = lifecycleLockPath(config);
   mkdirSync(dirname(lockPath), { recursive: true, mode: PRIVATE_DIR_MODE });
+  const guardPath = lifecycleLockGuardPath(config);
   const timeoutMs = options.timeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS;
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const deadline = Date.now() + timeoutMs;
   const owner = currentProcessIdentity();
   const token = randomBytes(16).toString('hex');
+  const recordText = `${JSON.stringify(
+    {
+      token,
+      pid: owner.pid,
+      startTime: owner.startTime,
+      acquiredAt: new Date().toISOString(),
+    },
+    null,
+    2,
+  )}\n`;
 
   for (;;) {
-    let created = false;
-    try {
-      mkdirSync(lockPath, { mode: PRIVATE_DIR_MODE });
-      created = true;
-    } catch (error) {
-      if (errorCode(error) !== 'EEXIST') {
-        throw new TestEnvError(
-          `Cannot create lifecycle lock ${lockPath}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    if (created) {
-      try {
-        const ownerPath = join(lockPath, 'owner.json');
-        writeFileSync(
-          ownerPath,
-          `${JSON.stringify({ token, pid: owner.pid, startTime: owner.startTime, acquiredAt: new Date().toISOString() }, null, 2)}\n`,
-          { mode: PRIVATE_FILE_MODE },
-        );
-        chmodSync(ownerPath, PRIVATE_FILE_MODE);
-      } catch (error) {
-        rmSync(lockPath, { recursive: true, force: true });
-        throw new TestEnvError(
-          `Cannot initialize lifecycle lock ${lockPath}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+    const remaining = Math.max(1, deadline - Date.now());
+    const outcome = withFileLock(
+      guardPath,
+      (): LifecycleClaim => {
+        const existing = readLifecycleOwner(lockPath);
+        if (existing === null) {
+          writePrivateFileAtomic(lockPath, recordText, 'lifecycle lock');
+          return { status: 'acquired' };
+        }
+        if (isProcessAlive(existing)) {
+          return { status: 'busy', owner: existing };
+        }
+        // Stale owner: token/identity-verified unlink under the guard, then
+        // create our complete file before releasing the guard.
+        if (!unlinkLifecycleIfToken(lockPath, existing.token)) {
+          const fresh = readLifecycleOwner(lockPath);
+          if (fresh === null) {
+            writePrivateFileAtomic(lockPath, recordText, 'lifecycle lock');
+            return { status: 'acquired' };
+          }
+          return { status: 'busy', owner: fresh };
+        }
+        writePrivateFileAtomic(lockPath, recordText, 'lifecycle lock');
+        return { status: 'acquired' };
+      },
+      { timeoutMs: remaining, pollMs },
+    );
+
+    if (outcome.status === 'acquired') {
       const handle: LifecycleLockHandle = {
         slot: config.slot,
         token,
@@ -178,14 +288,11 @@ export async function acquireLifecycleLock(
       return handle;
     }
 
-    const existing = readLockOwner(lockPath);
-    if (existing !== null && !isProcessAlive(existing)) {
-      if (reclaimStaleLock(lockPath, existing.token)) continue;
-    }
     if (Date.now() >= deadline) {
+      const existing = outcome.owner;
       const ownerText =
         existing === null
-          ? 'unknown owner (missing or unreadable owner.json)'
+          ? 'unknown owner (missing or unreadable owner record)'
           : `pid ${existing.pid} since ${existing.acquiredAt}`;
       throw new TestEnvError(
         `Test environment lifecycle lock is busy: ${ownerText}. Wait for the other operation to finish, or remove ${lockPath} only after proving that process is gone.`,
@@ -196,24 +303,25 @@ export async function acquireLifecycleLock(
 }
 
 export function releaseLifecycleLock(handle: LifecycleLockHandle): void {
-  const releasedPath = `${handle.lockPath}.release-${handle.token}`;
-  try {
-    renameSync(handle.lockPath, releasedPath);
-  } catch {
-    return;
-  }
-  const owner = readLockOwner(releasedPath);
-  if (owner?.token !== handle.token) {
-    if (!existsSync(handle.lockPath)) {
-      try {
-        renameSync(releasedPath, handle.lockPath);
-      } catch {
-        // A newer owner appeared; never delete its lock.
-      }
+  const guardPath = join(dirname(handle.lockPath), `${handle.slot}.guard`);
+  withFileLock(guardPath, () => {
+    let current: LockOwner | null;
+    try {
+      current = readLifecycleOwner(handle.lockPath);
+    } catch {
+      // Malformed/legacy lock cannot be proven ours: fail closed, never touch it.
+      return;
     }
-    return;
-  }
-  rmSync(releasedPath, { recursive: true, force: true });
+    if (current === null || current.token !== handle.token) return;
+    try {
+      unlinkSync(handle.lockPath);
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') return;
+      throw new TestEnvError(
+        `Cannot release lifecycle lock ${handle.lockPath}: ${messageOf(error)}`,
+      );
+    }
+  });
 }
 
 const LEASE_KEYS = [
@@ -282,13 +390,26 @@ function validateLease(value: unknown, path: string): LeaseRecord {
 }
 
 function readLeaseFile(path: string): LeaseRecord | null {
-  if (!existsSync(path)) return null;
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return null;
+    throw new TestEnvError(
+      `Cannot inspect lease file ${path}: ${messageOf(error)}`,
+    );
+  }
+  if (!stat.isFile()) {
+    throw new TestEnvError(
+      `Invalid lease file ${path}: expected a regular JSON file, not a directory, symlink, or special file`,
+    );
+  }
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
   } catch (error) {
     throw new TestEnvError(
-      `Cannot read lease file ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      `Cannot read lease file ${path}: ${messageOf(error)}`,
     );
   }
   let value: unknown;
@@ -298,6 +419,34 @@ function readLeaseFile(path: string): LeaseRecord | null {
     throw new TestEnvError(`Malformed JSON in lease file ${path}`);
   }
   return validateLease(value, path);
+}
+
+/**
+ * Token-verified unlink for an existing lease record; caller holds the lease
+ * guard. Reads fail closed (returns false) on malformed/foreign content so an
+ * unknown record is never deleted. Re-checks the predicate right before
+ * unlink so a newer lease can never be cleared by an old token.
+ */
+function unlinkLeaseIf(
+  path: string,
+  predicate: (record: LeaseRecord) => boolean,
+): boolean {
+  let current: LeaseRecord | null;
+  try {
+    current = readLeaseFile(path);
+  } catch {
+    return false;
+  }
+  if (current === null || !predicate(current)) return false;
+  try {
+    unlinkSync(path);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw new TestEnvError(
+      `Cannot remove lease file ${path}: ${messageOf(error)}`,
+    );
+  }
 }
 
 export function readLease(config: TestEnvConfig): LeaseRecord | null {
@@ -330,33 +479,30 @@ export function assertNoActiveLease(
 }
 
 export function clearStaleLease(config: TestEnvConfig): boolean {
-  const state = getLeaseState(config);
-  if (state.status !== 'stale') return false;
+  ensureStateRoot(config);
   const path = leasePath(config);
-  const clearedPath = `${path}.stale-${randomBytes(6).toString('hex')}`;
-  try {
-    renameSync(path, clearedPath);
-  } catch {
-    return false;
-  }
-  let current: LeaseRecord | null;
-  try {
-    current = readLeaseFile(clearedPath);
-  } catch {
-    current = null;
-  }
-  if (current?.token !== state.lease.token) {
-    if (!existsSync(path)) {
-      try {
-        renameSync(clearedPath, path);
-      } catch {
-        // A newer owner appeared; never delete its lease.
-      }
-    }
-    return false;
-  }
-  rmSync(clearedPath, { force: true });
-  return true;
+  return withFileLock(leaseGuardPath(config), () => {
+    // Read and liveness-check once under the guard so the unlink cannot race
+    // a newer lease and holds the guard for at most one bounded `ps` probe.
+    const record = readLeaseFile(path);
+    if (record === null || isProcessAlive(record)) return false;
+    return unlinkLeaseIf(path, (current) => current.token === record.token);
+  });
+}
+
+export function clearStaleLeaseIfToken(
+  config: TestEnvConfig,
+  expectedToken: string,
+): boolean {
+  if (expectedToken === '') return false;
+  ensureStateRoot(config);
+  const path = leasePath(config);
+  return withFileLock(leaseGuardPath(config), () =>
+    unlinkLeaseIf(
+      path,
+      (record) => record.token === expectedToken && !isProcessAlive(record),
+    ),
+  );
 }
 
 export function acquireLease(
@@ -381,99 +527,43 @@ export function acquireLease(
     startTime: owner.startTime,
   };
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`, {
-        flag: 'wx',
-        mode: PRIVATE_FILE_MODE,
-      });
-      chmodSync(path, PRIVATE_FILE_MODE);
-      const handle: LeaseHandle = {
-        slot: config.slot,
-        token,
-        path,
-        owner,
-        release: () => releaseLease(handle),
-      };
-      return handle;
-    } catch (error) {
-      if (errorCode(error) !== 'EEXIST') {
+  return withFileLock(leaseGuardPath(config), () => {
+    const existing = readLeaseFile(path);
+    if (existing !== null) {
+      if (existing.pid === process.pid) {
         throw new TestEnvError(
-          `Cannot create lease ${path}: ${error instanceof Error ? error.message : String(error)}`,
+          `Test environment ${config.slot} is already leased by this process (pid ${existing.pid}, "${existing.purpose}"). Release that lease first.`,
         );
       }
-    }
-
-    const existing = readLease(config);
-    if (existing === null) continue;
-    if (existing.pid === process.pid) {
+      if (isProcessAlive(existing)) {
+        throw new TestEnvError(
+          `Test environment ${config.slot} is already leased by pid ${existing.pid} for "${existing.purpose}" since ${existing.acquiredAt}.`,
+        );
+      }
       throw new TestEnvError(
-        `Test environment ${config.slot} is already leased by this process (pid ${existing.pid}, "${existing.purpose}"). Release that lease first.`,
-      );
-    }
-    if (isProcessAlive(existing)) {
-      throw new TestEnvError(
-        `Test environment ${config.slot} is already leased by pid ${existing.pid} for "${existing.purpose}" since ${existing.acquiredAt}.`,
+        `Test environment ${config.slot} has a stale lease from pid ${existing.pid} ("${existing.purpose}", acquired ${existing.acquiredAt}). Clear it explicitly with clearStaleLease while holding the lifecycle lock before acquiring a new lease.`,
       );
     }
 
-    const stalePath = `${path}.stale-${token}`;
-    try {
-      renameSync(path, stalePath);
-    } catch {
-      continue;
-    }
-    let staleToken: string | undefined;
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(stalePath, 'utf8'));
-      if (typeof parsed === 'object' && parsed !== null && 'token' in parsed) {
-        staleToken =
-          typeof parsed.token === 'string' ? parsed.token : undefined;
-      }
-    } catch {
-      staleToken = undefined;
-    }
-    if (staleToken !== existing.token) {
-      if (!existsSync(path)) {
-        try {
-          renameSync(stalePath, path);
-        } catch {
-          // A newer owner appeared; leave its lease alone.
-        }
-      }
-      continue;
-    }
-    rmSync(stalePath, { force: true });
-  }
-
-  throw new TestEnvError(
-    `Could not acquire test environment lease ${path}; another process keeps winning the race. Retry after it finishes.`,
-  );
+    writePrivateFileAtomic(
+      path,
+      `${JSON.stringify(record, null, 2)}\n`,
+      'lease file',
+    );
+    const handle: LeaseHandle = {
+      slot: config.slot,
+      token,
+      path,
+      owner,
+      release: () => releaseLease(handle),
+    };
+    return handle;
+  });
 }
 
 export function releaseLease(handle: LeaseHandle): boolean {
-  const releasedPath = `${handle.path}.release-${handle.token}-${randomBytes(4).toString('hex')}`;
-  try {
-    renameSync(handle.path, releasedPath);
-  } catch {
-    return false;
-  }
-  let current: LeaseRecord | null;
-  try {
-    current = readLeaseFile(releasedPath);
-  } catch {
-    current = null;
-  }
-  if (current?.token !== handle.token) {
-    if (!existsSync(handle.path)) {
-      try {
-        renameSync(releasedPath, handle.path);
-      } catch {
-        // A newer owner appeared; never delete its lease.
-      }
-    }
-    return false;
-  }
-  rmSync(releasedPath, { force: true });
-  return true;
+  const guardPath = join(dirname(handle.path), `${handle.slot}.guard`);
+  return withFileLock(guardPath, () =>
+    unlinkLeaseIf(handle.path, (record) => record.token === handle.token),
+  );
 }

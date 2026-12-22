@@ -72,6 +72,14 @@ export function lifecycleLockPath(config: TestEnvConfig): string {
   return join(config.stateRoot, 'locks', `${config.slot}.lock`);
 }
 
+export function lifecycleLockGuardPath(config: TestEnvConfig): string {
+  return join(config.stateRoot, 'locks', `${config.slot}.guard`);
+}
+
+export function leaseGuardPath(config: TestEnvConfig): string {
+  return join(config.stateRoot, 'leases', `${config.slot}.guard`);
+}
+
 export function ensureStateRoot(config: TestEnvConfig): void {
   mkdirSync(config.stateRoot, { recursive: true, mode: PRIVATE_DIR_MODE });
   chmodSync(config.stateRoot, PRIVATE_DIR_MODE);

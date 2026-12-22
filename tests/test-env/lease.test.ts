@@ -14,6 +14,7 @@ import {
   acquireLease,
   assertNoActiveLease,
   clearStaleLease,
+  clearStaleLeaseIfToken,
   currentProcessIdentity,
   getLeaseState,
   readLease,
@@ -71,7 +72,43 @@ describe('test-env lease', () => {
 
     expect(() => acquireLease(config, 'second')).toThrow(TestEnvError);
     expect(releaseLease(first)).toBe(true);
+    expect(releaseLease(first)).toBe(false);
+    expect(first.release()).toBe(false);
     expect(readLease(config)).toBeNull();
+  });
+
+  test('stale lease blocks acquire until explicit stale recovery', () => {
+    const config = tempConfig();
+    writeLease(config, {
+      pid: 999999,
+      startTime: 'definitely-not-a-live-start-time',
+      token: 'dead-token',
+      purpose: 'dead',
+    });
+
+    expect(() => acquireLease(config, 'suite')).toThrow(
+      /stale lease.*clearStaleLease/,
+    );
+    expect(readLease(config)?.token).toBe('dead-token');
+
+    expect(clearStaleLeaseIfToken(config, 'wrong-token')).toBe(false);
+    expect(readLease(config)?.token).toBe('dead-token');
+    expect(clearStaleLeaseIfToken(config, 'dead-token')).toBe(true);
+    expect(readLease(config)).toBeNull();
+
+    const lease = acquireLease(config, 'suite');
+    expect(lease.token).not.toBe('dead-token');
+    expect(releaseLease(lease)).toBe(true);
+  });
+
+  test('clearStaleLeaseIfToken never clears an active lease', () => {
+    const config = tempConfig();
+    const lease = acquireLease(config, 'active');
+
+    expect(clearStaleLeaseIfToken(config, lease.token)).toBe(false);
+    expect(clearStaleLease(config)).toBe(false);
+    expect(readLease(config)?.token).toBe(lease.token);
+    expect(releaseLease(lease)).toBe(true);
   });
 
   test('a lease blocks assertNoActiveLease until released', () => {
@@ -132,6 +169,17 @@ describe('test-env lease', () => {
     expect(() => getLeaseState(config)).toThrow(TestEnvError);
     expect(() => clearStaleLease(config)).toThrow(TestEnvError);
     expect(() => acquireLease(config, 'suite')).toThrow(TestEnvError);
+    expect(clearStaleLeaseIfToken(config, 'manual-token')).toBe(false);
+    expect(
+      releaseLease({
+        slot: config.slot,
+        token: 'manual-token',
+        path,
+        owner: currentProcessIdentity(),
+        release: () => false,
+      }),
+    ).toBe(false);
+    expect(readFileSync(path, 'utf8')).toBe('{ not valid json');
   });
 
   test('writes a private lease file', () => {
