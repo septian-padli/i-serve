@@ -12,13 +12,14 @@ import {
 import { join } from 'node:path';
 import { SQL } from 'bun';
 import { redactSecrets } from './config';
+import { isTcpPortOpen, probeManagedPorts } from './ports';
 import { withFileLock } from './flock';
 import {
   clearStaleLeaseIfToken,
   getLeaseState,
   isProcessAlive,
 } from './locking';
-import { ensureStateRoot } from './metadata';
+import { ensureStateRoot, tryReadMetadata } from './metadata';
 import {
   TEST_ENV_SCHEMA_VERSION,
   TEST_ENV_SLOTS,
@@ -43,10 +44,13 @@ const RUN_RECORD_KEYS = [
   'phase',
   'databaseName',
   'child',
+  'managedPorts',
+  'environmentGeneration',
   'createdAt',
   'updatedAt',
 ] as const;
 const CHILD_KEYS = ['pid', 'startTime'] as const;
+const MANAGED_PORT_KEYS = ['app', 'realtime'] as const;
 
 export const RUN_DATABASE_NAME_PATTERN =
   /^iserve_(?:qa_(?:unit|integration)|e2e)_[a-z0-9]+_test$/;
@@ -59,6 +63,11 @@ export interface RunChild {
   startTime: string;
 }
 
+export interface RunManagedPorts {
+  app: number;
+  realtime: number;
+}
+
 export interface RunRecord {
   schemaVersion: typeof TEST_ENV_SCHEMA_VERSION;
   slot: SlotId;
@@ -68,6 +77,16 @@ export interface RunRecord {
   phase: RunPhase;
   databaseName: string | null;
   child: RunChild | null;
+  /**
+   * Managed E2E application and realtime ports persisted before Playwright is
+   * spawned. Playwright-owned descendants cannot be known before launch, so
+   * these ports only block unsafe cleanup when still open; they never identify
+   * or authorize killing a process. Equal values are invalid, and absent
+   * optional fields are omitted from validated records for compatibility.
+   */
+  managedPorts?: RunManagedPorts | null;
+  /** Environment generation that owned the run when it was created. */
+  environmentGeneration?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -77,6 +96,10 @@ export interface RunRecoveryInput {
   lease: LeaseRecord | null;
   stale: boolean;
   childAlive: boolean;
+  /** Managed ports observed accepting connections; only blocks E2E cleanup. */
+  managedPortsOpen?: readonly number[];
+  /** Current environment generation used to detect cross-generation state. */
+  environmentGeneration?: string;
 }
 
 export interface RunRecoveryDecision {
@@ -84,6 +107,10 @@ export interface RunRecoveryDecision {
   reason: string;
   databaseName?: string;
   childPid?: number;
+  managedPorts?: RunManagedPorts;
+  openManagedPorts?: number[];
+  recordedEnvironmentGeneration?: string;
+  currentEnvironmentGeneration?: string;
 }
 
 export interface RunRecordInspection {
@@ -179,6 +206,52 @@ export function validateRunRecord(
       fail('databaseName must be a string or null');
     }
   }
+  let managedPorts: RunManagedPorts | null | undefined;
+  if (Object.prototype.hasOwnProperty.call(record, 'managedPorts')) {
+    const rawManagedPorts = record.managedPorts;
+    if (rawManagedPorts === null) {
+      managedPorts = null;
+    } else if (
+      typeof rawManagedPorts !== 'object' ||
+      rawManagedPorts === null ||
+      Array.isArray(rawManagedPorts)
+    ) {
+      fail('managedPorts must be an object with app and realtime or null');
+    } else {
+      const managedRecord = rawManagedPorts as Record<string, unknown>;
+      rejectUnknownKeys(managedRecord, MANAGED_PORT_KEYS, fail);
+      const rawApp = managedRecord.app;
+      const rawRealtime = managedRecord.realtime;
+      for (const [key, value] of [
+        ['app', rawApp],
+        ['realtime', rawRealtime],
+      ] as const) {
+        if (
+          typeof value !== 'number' ||
+          !Number.isInteger(value) ||
+          value < 1 ||
+          value > 65_535
+        ) {
+          fail(`managedPorts.${key} must be an integer TCP port (1-65535)`);
+        }
+      }
+      if (rawApp === rawRealtime) {
+        fail('managedPorts.app and managedPorts.realtime must be distinct');
+      }
+      managedPorts = {
+        app: rawApp as number,
+        realtime: rawRealtime as number,
+      };
+    }
+  }
+  let environmentGeneration: string | undefined;
+  if (Object.prototype.hasOwnProperty.call(record, 'environmentGeneration')) {
+    environmentGeneration = requireNonEmptyString(
+      record,
+      'environmentGeneration',
+      fail,
+    );
+  }
   let child: RunChild | null = null;
   const rawChild = record.child;
   if (rawChild !== null) {
@@ -210,7 +283,7 @@ export function validateRunRecord(
   }
   const createdAt = requireTimestamp(record, 'createdAt', fail);
   const updatedAt = requireTimestamp(record, 'updatedAt', fail);
-  return {
+  const validated: RunRecord = {
     schemaVersion: TEST_ENV_SCHEMA_VERSION,
     slot: slot as SlotId,
     leaseToken,
@@ -222,6 +295,11 @@ export function validateRunRecord(
     createdAt,
     updatedAt,
   };
+  if (managedPorts !== undefined) validated.managedPorts = managedPorts;
+  if (environmentGeneration !== undefined) {
+    validated.environmentGeneration = environmentGeneration;
+  }
+  return validated;
 }
 
 export function runRecordPath(config: TestEnvConfig): string {
@@ -333,15 +411,40 @@ export function clearRunRecord(
   });
 }
 
+interface RecoveryDiagnostics {
+  managedPorts?: RunManagedPorts;
+  openManagedPorts?: readonly number[];
+  recordedEnvironmentGeneration?: string;
+  currentEnvironmentGeneration?: string;
+}
+
 function decisionFor(
   action: RunRecoveryDecision['action'],
   reason: string,
   record: RunRecord | null,
   childPid?: number,
+  diagnostics?: RecoveryDiagnostics,
 ): RunRecoveryDecision {
   const decision: RunRecoveryDecision = { action, reason };
   if (record?.databaseName) decision.databaseName = record.databaseName;
   if (childPid !== undefined) decision.childPid = childPid;
+  if (diagnostics?.managedPorts !== undefined) {
+    decision.managedPorts = diagnostics.managedPorts;
+  }
+  if (
+    diagnostics?.openManagedPorts !== undefined &&
+    diagnostics.openManagedPorts.length > 0
+  ) {
+    decision.openManagedPorts = [...diagnostics.openManagedPorts];
+  }
+  if (diagnostics?.recordedEnvironmentGeneration !== undefined) {
+    decision.recordedEnvironmentGeneration =
+      diagnostics.recordedEnvironmentGeneration;
+  }
+  if (diagnostics?.currentEnvironmentGeneration !== undefined) {
+    decision.currentEnvironmentGeneration =
+      diagnostics.currentEnvironmentGeneration;
+  }
   return decision;
 }
 
@@ -349,8 +452,38 @@ function refuse(
   reason: string,
   record: RunRecord | null,
   childPid?: number,
+  diagnostics?: RecoveryDiagnostics,
 ): RunRecoveryDecision {
-  return decisionFor('refuse', reason, record, childPid);
+  return decisionFor('refuse', reason, record, childPid, diagnostics);
+}
+
+/**
+ * An open managed port is ownership-ambiguous: Playwright descendants are
+ * created after spawn, so the port could belong to a surviving descendant or a
+ * foreign listener. It only blocks cleanup; it is never used to kill a process.
+ * Process identity (pid + startTime) covers only the direct child.
+ */
+function openManagedPortsFor(
+  ports: RunManagedPorts,
+  reportedOpen: readonly number[] | undefined,
+): number[] {
+  if (reportedOpen === undefined || reportedOpen.length === 0) return [];
+  const openSet = new Set(reportedOpen);
+  const open: number[] = [];
+  if (openSet.has(ports.app)) open.push(ports.app);
+  if (openSet.has(ports.realtime)) open.push(ports.realtime);
+  return open;
+}
+
+function formatManagedPortsOpen(
+  ports: RunManagedPorts,
+  open: readonly number[],
+): string {
+  return open
+    .map((port) =>
+      port === ports.app ? `${port} (app)` : `${port} (realtime)`,
+    )
+    .join(', ');
 }
 
 export function evaluateRunRecovery(
@@ -411,6 +544,81 @@ export function evaluateRunRecovery(
     );
   }
 
+  if (record.mode === 'e2e') {
+    const recordedGeneration = record.environmentGeneration;
+    if (recordedGeneration === undefined || recordedGeneration.trim() === '') {
+      return refuse(
+        'e2e run record is missing environment generation ownership metadata; refusing cleanup without generation proof',
+        record,
+        undefined,
+        {
+          managedPorts: record.managedPorts ?? undefined,
+          recordedEnvironmentGeneration: recordedGeneration,
+          currentEnvironmentGeneration: input.environmentGeneration,
+        },
+      );
+    }
+    if (
+      input.environmentGeneration === undefined ||
+      input.environmentGeneration.trim() === ''
+    ) {
+      return refuse(
+        'current environment generation is unavailable; cannot verify E2E run ownership before cleanup',
+        record,
+        undefined,
+        {
+          managedPorts: record.managedPorts ?? undefined,
+          recordedEnvironmentGeneration: recordedGeneration,
+        },
+      );
+    }
+    if (input.environmentGeneration !== recordedGeneration) {
+      return refuse(
+        `environment generation mismatch: run record generation "${recordedGeneration}" does not match current generation "${input.environmentGeneration}"`,
+        record,
+        undefined,
+        {
+          managedPorts: record.managedPorts ?? undefined,
+          recordedEnvironmentGeneration: recordedGeneration,
+          currentEnvironmentGeneration: input.environmentGeneration,
+        },
+      );
+    }
+    if (record.phase !== 'setup' && !record.managedPorts) {
+      return refuse(
+        `e2e run record in ${record.phase} phase is missing managed port ownership metadata; process ownership is ambiguous`,
+        record,
+        undefined,
+        {
+          recordedEnvironmentGeneration: recordedGeneration,
+          currentEnvironmentGeneration: input.environmentGeneration,
+        },
+      );
+    }
+    if (record.managedPorts) {
+      const openPorts = openManagedPortsFor(
+        record.managedPorts,
+        input.managedPortsOpen,
+      );
+      if (openPorts.length > 0) {
+        const databaseText = record.databaseName
+          ? `database "${record.databaseName}"`
+          : 'the database';
+        return refuse(
+          `managed e2e port(s) ${formatManagedPortsOpen(record.managedPorts, openPorts)} are open; a surviving managed descendant or foreign listener may still use ${databaseText}; refusing to authorize cleanup`,
+          record,
+          undefined,
+          {
+            managedPorts: record.managedPorts,
+            openManagedPorts: openPorts,
+            recordedEnvironmentGeneration: recordedGeneration,
+            currentEnvironmentGeneration: input.environmentGeneration,
+          },
+        );
+      }
+    }
+  }
+
   const leaseText =
     lease === null
       ? 'with no lease'
@@ -456,6 +664,7 @@ function recoveryRefusalError(
   state: LeaseState,
   record: RunRecord | null,
   reason: string,
+  diagnostics?: RecoveryDiagnostics,
 ): TestEnvError {
   const lease = state.status === 'stale' ? state.lease : null;
   const path = runRecordPath(config);
@@ -479,8 +688,38 @@ function recoveryRefusalError(
       `run record phase ${record.phase}${record.databaseName ? `, database "${record.databaseName}"` : ''}`,
     );
   }
+  const extraInstructions: string[] = [];
+  if (
+    diagnostics?.openManagedPorts !== undefined &&
+    diagnostics.openManagedPorts.length > 0
+  ) {
+    const managedPorts = diagnostics.managedPorts ?? record?.managedPorts;
+    details.push(
+      managedPorts
+        ? `open managed E2E port(s): ${formatManagedPortsOpen(managedPorts, diagnostics.openManagedPorts)}`
+        : `open managed E2E port(s): ${diagnostics.openManagedPorts.join(', ')}`,
+    );
+    extraInstructions.push(
+      'Open managed E2E ports are ownership-ambiguous: verify whether each listener is an owned Playwright descendant or a foreign listener, and never blindly kill a foreign process.',
+    );
+  }
+  const recordedGeneration =
+    diagnostics?.recordedEnvironmentGeneration ?? record?.environmentGeneration;
+  const currentGeneration = diagnostics?.currentEnvironmentGeneration;
+  if (
+    recordedGeneration !== undefined &&
+    currentGeneration !== undefined &&
+    recordedGeneration !== currentGeneration
+  ) {
+    details.push(
+      `environment generation mismatch: recorded "${recordedGeneration}", current "${currentGeneration}"`,
+    );
+    extraInstructions.push(
+      'The recorded generation differs from the current environment generation: verify no process from the recorded generation is alive before clearing this state.',
+    );
+  }
   return new TestEnvError(
-    `Refusing to recover stale test runner state for slot ${config.slot}: ${reason}. Owner identity: pid ${pid ?? 'unknown'}, start time ${startTime || 'unknown'}${details.length > 0 ? ` (${details.join('; ')})` : ''}. Run record: ${path}. Files were left unchanged. Verify the recorded process identity, stop the verified process if it is still alive, or wait for it to exit; clear the stale lease and run record explicitly only after proving the process is gone.`,
+    `Refusing to recover stale test runner state for slot ${config.slot}: ${reason}. Owner identity: pid ${pid ?? 'unknown'}, start time ${startTime || 'unknown'}${details.length > 0 ? ` (${details.join('; ')})` : ''}. Run record: ${path}. Files were left unchanged.${extraInstructions.length > 0 ? ` ${extraInstructions.join(' ')}` : ''} Verify the recorded process identity, stop the verified process if it is still alive, or wait for it to exit; clear the stale lease and run record explicitly only after proving the process is gone.`,
   );
 }
 
@@ -536,11 +775,43 @@ async function dropRecordedRunDatabase(
   }
 }
 
+export interface RecoverStaleRunnerRunOptions {
+  isAlive?: (identity: ProcessIdentity) => boolean;
+  isPortOpen?: (port: number) => boolean | Promise<boolean>;
+  environmentGeneration?: string;
+  portQuietMs?: number;
+}
+const DEFAULT_MANAGED_PORT_QUIET_MS = 125;
+function delay(ms: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, ms);
+  return promise;
+}
+async function probeRecordedManagedPorts(
+  record: RunRecord | null,
+  isPortOpen: (port: number) => boolean | Promise<boolean>,
+  quietMs: number,
+): Promise<number[]> {
+  if (record === null || record.mode !== 'e2e' || !record.managedPorts) {
+    return [];
+  }
+  const ports = [record.managedPorts.app, record.managedPorts.realtime];
+  const first = await probeManagedPorts(ports, isPortOpen);
+  if (first.length > 0 || quietMs <= 0) return first;
+  // Require a short quiet confirmation before treating closed ports as proof
+  // that no managed descendant remains; a booting/restarting descendant could
+  // briefly not be listening. Non-listening descendants remain a documented
+  // residual limitation.
+  await delay(quietMs);
+  return probeManagedPorts(ports, isPortOpen);
+}
+
 export async function recoverStaleRunnerRun(
   config: TestEnvConfig,
   templateUrl: string,
-  isAlive: (identity: ProcessIdentity) => boolean = isProcessAlive,
+  options: RecoverStaleRunnerRunOptions = {},
 ): Promise<RunRecoveryDecision> {
+  const isAlive = options.isAlive ?? isProcessAlive;
   let state: LeaseState;
   try {
     state = getLeaseState(config);
@@ -575,15 +846,78 @@ export async function recoverStaleRunnerRun(
           pid: record.child.pid,
           startTime: record.child.startTime,
         });
-  const decision = evaluateRunRecovery({
+  let environmentGeneration = options.environmentGeneration;
+  if (environmentGeneration === undefined && record?.mode === 'e2e') {
+    const current = tryReadMetadata(config);
+    if (current.metadata) {
+      environmentGeneration = current.metadata.generation;
+    } else {
+      throw recoveryRefusalError(
+        config,
+        state,
+        record,
+        current.error
+          ? `current environment metadata is unreadable (${current.error}); cannot verify E2E run ownership before cleanup`
+          : 'current environment metadata is missing; cannot verify E2E run ownership before cleanup',
+      );
+    }
+  } else if (environmentGeneration === undefined) {
+    environmentGeneration = tryReadMetadata(config).metadata?.generation;
+  }
+  const lease = state.status === 'stale' ? state.lease : null;
+  const stale = state.status === 'stale';
+  let decision = evaluateRunRecovery({
     record,
-    lease: state.status === 'stale' ? state.lease : null,
-    stale: state.status === 'stale',
+    lease,
+    stale,
     childAlive,
+    environmentGeneration,
   });
   if (decision.action === 'none') return decision;
   if (decision.action === 'refuse') {
-    throw recoveryRefusalError(config, state, record, decision.reason);
+    throw recoveryRefusalError(config, state, record, decision.reason, {
+      managedPorts: decision.managedPorts,
+      openManagedPorts: decision.openManagedPorts,
+      recordedEnvironmentGeneration: decision.recordedEnvironmentGeneration,
+      currentEnvironmentGeneration: decision.currentEnvironmentGeneration,
+    });
+  }
+  if (record !== null && record.mode === 'e2e' && record.managedPorts) {
+    // Only E2E records with persisted managed ports probe TCP listeners, and
+    // only after earlier identity/metadata checks allowed recovery. Open ports
+    // fail closed before any database drop, record clear or lease clear.
+    let managedPortsOpen: number[];
+    try {
+      managedPortsOpen = await probeRecordedManagedPorts(
+        record,
+        options.isPortOpen ?? isTcpPortOpen,
+        options.portQuietMs ?? DEFAULT_MANAGED_PORT_QUIET_MS,
+      );
+    } catch (error) {
+      throw recoveryRefusalError(
+        config,
+        state,
+        record,
+        `cannot probe managed E2E port(s) ${record.managedPorts.app}/${record.managedPorts.realtime} (${errorMessage(error)}); unable to prove no managed descendant is listening`,
+      );
+    }
+    decision = evaluateRunRecovery({
+      record,
+      lease,
+      stale,
+      childAlive,
+      managedPortsOpen,
+      environmentGeneration,
+    });
+    if (decision.action === 'none') return decision;
+    if (decision.action === 'refuse') {
+      throw recoveryRefusalError(config, state, record, decision.reason, {
+        managedPorts: decision.managedPorts,
+        openManagedPorts: decision.openManagedPorts,
+        recordedEnvironmentGeneration: decision.recordedEnvironmentGeneration,
+        currentEnvironmentGeneration: decision.currentEnvironmentGeneration,
+      });
+    }
   }
 
   const path = runRecordPath(config);
@@ -693,6 +1027,21 @@ export function inspectRunRecord(
       issues.push(
         `stale run record has a live orphan child pid ${record.child.pid} (start time ${record.child.startTime || 'unknown'}, phase ${record.phase}, database ${record.databaseName ?? 'none'}); stop that verified process or wait before recovery (record ${path})`,
       );
+    }
+    if (record.mode === 'e2e') {
+      if (
+        record.environmentGeneration === undefined ||
+        record.environmentGeneration.trim() === ''
+      ) {
+        issues.push(
+          `e2e run record at ${path} is missing environment generation ownership metadata; recovery will refuse until it is repaired or explicitly cleared after verifying no recorded process is alive`,
+        );
+      }
+      if (record.phase !== 'setup' && !record.managedPorts) {
+        issues.push(
+          `e2e run record at ${path} (phase ${record.phase}) is missing managed port ownership metadata; recovery will refuse as ambiguous`,
+        );
+      }
     }
     if (leaseStatus === 'stale') {
       issues.push(

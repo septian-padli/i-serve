@@ -1,9 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import net from 'node:net';
-import { isDevelopmentPort, isPortAvailable } from '../test-env/ports';
+import {
+  isDevelopmentPort,
+  isPortAvailable,
+  isTcpPortOpen,
+  probeManagedPorts,
+} from '../test-env/ports';
 import { TestEnvError, type TestEnvConfig } from '../test-env/types';
+
+export { isTcpPortOpen, probeManagedPorts };
 
 export function assertManagedPlaywrightEnvironment(
   env: Record<string, string | undefined>,
@@ -57,25 +63,6 @@ export interface ManagedE2eCredentials {
   password: string;
 }
 
-function portOpen(port: number, timeoutMs = 300): Promise<boolean> {
-  return new Promise((resolveOpen) => {
-    const socket = net.connect({ host: '127.0.0.1', port });
-    const timer = setTimeout(() => {
-      socket.destroy();
-      resolveOpen(false);
-    }, timeoutMs);
-    socket.once('connect', () => {
-      clearTimeout(timer);
-      socket.destroy();
-      resolveOpen(true);
-    });
-    socket.once('error', () => {
-      clearTimeout(timer);
-      resolveOpen(false);
-    });
-  });
-}
-
 function sleep(ms: number): Promise<void> {
   const { promise, resolve: resolveDelay } = Promise.withResolvers<void>();
   setTimeout(resolveDelay, ms);
@@ -126,20 +113,37 @@ export function managedE2eOutputDir(root: string, runToken: string): string {
   return directory;
 }
 
+const MANAGED_PORT_QUIET_MS = 50;
 export async function waitForManagedPortsClosed(
   ports: readonly number[],
   timeoutMs = 5_000,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
+  let closedSince: number | null = null;
   for (;;) {
     let anyOpen = false;
+    let probeFailed = false;
     for (const port of ports) {
-      if (await portOpen(port)) {
-        anyOpen = true;
+      try {
+        if (await isTcpPortOpen(port)) {
+          anyOpen = true;
+          break;
+        }
+      } catch {
+        // Probe errors are not proof that a port is closed: retry until the
+        // deadline and report failure to confirm closure.
+        probeFailed = true;
         break;
       }
     }
-    if (!anyOpen) return true;
+    if (!anyOpen && !probeFailed) {
+      // Require a short quiet window across two scans so a descendant that is
+      // just starting to listen is not mistaken for an exited lifecycle.
+      closedSince ??= Date.now();
+      if (Date.now() - closedSince >= MANAGED_PORT_QUIET_MS) return true;
+    } else {
+      closedSince = null;
+    }
     if (Date.now() >= deadline) return false;
     await sleep(100);
   }

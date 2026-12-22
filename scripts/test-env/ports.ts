@@ -108,3 +108,61 @@ export async function assertPortsUsable(
     }
   }
 }
+
+/**
+ * Probes whether a loopback TCP port accepts connections. Only a refused
+ * connection proves the port is closed; timeouts and other probe errors reject
+ * so callers fail closed instead of treating an unknown state as closed.
+ */
+export function isTcpPortOpen(port: number, timeoutMs = 300): Promise<boolean> {
+  return new Promise((resolveOpen, reject) => {
+    const socket = net.connect({ host: LOOPBACK, port });
+    let settled = false;
+    const finish = (settle: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.destroy();
+      settle();
+    };
+    const timer = setTimeout(() => {
+      finish(() =>
+        reject(
+          new Error(`port probe for ${port} timed out after ${timeoutMs}ms`),
+        ),
+      );
+    }, timeoutMs);
+    socket.once('connect', () => {
+      finish(() => resolveOpen(true));
+    });
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ECONNREFUSED') {
+        finish(() => resolveOpen(false));
+        return;
+      }
+      finish(() =>
+        reject(
+          new Error(
+            `port probe for ${port} failed: ${error.code ?? error.message}`,
+          ),
+        ),
+      );
+    });
+  });
+}
+
+/**
+ * Returns the subset of `ports` that accept loopback connections. An open
+ * managed port is ownership-ambiguous: it may be a surviving descendant or a
+ * foreign listener, so cleanup must fail closed.
+ */
+export async function probeManagedPorts(
+  ports: readonly number[],
+  probe: (port: number) => boolean | Promise<boolean> = isTcpPortOpen,
+): Promise<number[]> {
+  const open: number[] = [];
+  for (const port of ports) {
+    if (await probe(port)) open.push(port);
+  }
+  return open;
+}

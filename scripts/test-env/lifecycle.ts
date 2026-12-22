@@ -106,6 +106,8 @@ export interface RunnerContext {
   secrets: TestEnvSecrets;
   templateUrl: string;
   leaseToken: string;
+  /** Environment generation verified when the runner lease was acquired. */
+  generation: string;
   release(): boolean;
 }
 
@@ -878,7 +880,9 @@ export async function acquireRunnerContext(
     throw new TestEnvError('PostgreSQL identity changed since initialization');
   }
   const templateUrl = postgresUrl(metadata, secrets);
-  await recoverStaleRunnerRun(config, templateUrl);
+  await recoverStaleRunnerRun(config, templateUrl, {
+    environmentGeneration: metadata.generation,
+  });
   const lease = await acquireRunnerLease(config);
   try {
     const current = readMetadata(config);
@@ -916,6 +920,7 @@ export async function acquireRunnerContext(
       secrets: currentSecrets,
       templateUrl,
       leaseToken: lease.token,
+      generation: current.generation,
       release,
     };
   } catch (error) {

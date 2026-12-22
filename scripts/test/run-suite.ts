@@ -27,6 +27,10 @@ import { acquireFileLock, type FileLockHandle } from '../test-env/flock';
 import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
 import { artifactGuardPath, assertFreshBuild } from './build-freshness';
 import {
+  E2E_FIXTURE_PROFILE_ENV,
+  resolveManagedFixtureProfile,
+} from './e2e-fixtures';
+import {
   createManagedE2eCredentials,
   findManagedE2ePorts,
   managedE2eOutputDir,
@@ -276,6 +280,14 @@ async function runIntegratedSuite(
   const config = integration.config;
   const leaseToken = integration.context.leaseToken;
   const createdAt = new Date().toISOString();
+  const fixtureProfile =
+    mode === 'e2e'
+      ? resolveManagedFixtureProfile(
+          testArgs,
+          envSource,
+          options.cwd ?? process.cwd(),
+        )
+      : null;
   let runRecord: RunRecord = {
     schemaVersion: TEST_ENV_SCHEMA_VERSION,
     slot: config.slot,
@@ -285,13 +297,20 @@ async function runIntegratedSuite(
     phase: 'setup',
     databaseName,
     child: null,
+    ...(mode === 'e2e'
+      ? {
+          managedPorts: null,
+          environmentGeneration: integration.context.generation,
+        }
+      : {}),
     createdAt,
     updatedAt: createdAt,
   };
   let recordWritten = false;
-
   const persistRecord = (
-    patch: Partial<Pick<RunRecord, 'phase' | 'child' | 'databaseName'>>,
+    patch: Partial<
+      Pick<RunRecord, 'phase' | 'child' | 'databaseName' | 'managedPorts'>
+    >,
   ): void => {
     runRecord = {
       ...runRecord,
@@ -463,12 +482,16 @@ async function runIntegratedSuite(
         parseDatabaseTarget(templateUrl, 'E2E template URL').port,
       );
       managedPorts = await findManagedE2ePorts(config, [databasePort]);
+      if (recordWritten) {
+        persistRecord({ managedPorts });
+      }
       managedCredentials = createManagedE2eCredentials(runRecord.runToken);
       const outputDir = managedE2eOutputDir(root, runRecord.runToken);
       Object.assign(env, {
         ISE_E2E_MANAGED: '1',
         ISE_E2E_RUNNER_PREPARED: '1',
         ISE_ARTIFACT_GUARD_HELD: '1',
+        [E2E_FIXTURE_PROFILE_ENV]: fixtureProfile?.profile ?? 'full',
         E2E_PORT: String(managedPorts.app),
         E2E_REALTIME_PORT: String(managedPorts.realtime),
         BETTER_AUTH_URL: `http://127.0.0.1:${managedPorts.app}`,
@@ -504,14 +527,18 @@ async function runIntegratedSuite(
     }
     if (mode === 'e2e') {
       console.log(
-        `managed e2e setup: create-db=${databaseMs}ms preflight=${preflightMs}ms prepare-db=${databaseTimings?.totalMs ?? 0}ms (migrate=${databaseTimings?.migrationsMs ?? 0}ms bootstrap=${databaseTimings?.bootstrapMs ?? 0}ms seed=${databaseTimings?.seedMs ?? 0}ms)`,
+        `managed e2e setup: create-db=${databaseMs}ms preflight=${preflightMs}ms prepare-db=${databaseTimings?.totalMs ?? 0}ms (migrate=${databaseTimings?.migrationsMs ?? 0}ms bootstrap=${databaseTimings?.bootstrapMs ?? 0}ms seed=${databaseTimings?.seedMs ?? 0}ms) fixtures=${fixtureProfile?.profile ?? 'full'} selection=${fixtureProfile?.selection.reason ?? 'unknown'}`,
       );
     }
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
     }
 
-    persistRecord({ phase: 'spawning', child: null });
+    persistRecord({
+      phase: 'spawning',
+      child: null,
+      ...(mode === 'e2e' && managedPorts !== null ? { managedPorts } : {}),
+    });
     if (childShutdown.interruptedSignal !== null) {
       throw new Error('interrupted during test setup');
     }

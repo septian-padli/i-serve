@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveConfig } from '../../scripts/test-env/config';
@@ -8,6 +9,7 @@ import {
   assertManagedPlaywrightEnvironment,
   createManagedE2eCredentials,
   findManagedE2ePorts,
+  isTcpPortOpen,
   managedE2eOutputDir,
   waitForManagedPortsClosed,
 } from '../../scripts/test/e2e-managed';
@@ -118,5 +120,28 @@ describe('managed E2E ports and credentials', () => {
   test('reports closed ports as safe to drop the database', async () => {
     const closed = await waitForManagedPortsClosed([1], 100);
     expect(closed).toBe(true);
+  });
+  test('classifies open, refused and invalid port probes fail-closed', async () => {
+    const server = net.createServer();
+    const listening = Promise.withResolvers<number>();
+    server.once('error', (error) => listening.reject(error));
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address !== null && typeof address === 'object') {
+        listening.resolve(address.port);
+      } else {
+        listening.reject(new Error('expected a TCP port'));
+      }
+    });
+    const port = await listening.promise;
+    try {
+      expect(await isTcpPortOpen(port)).toBe(true);
+    } finally {
+      const closed = Promise.withResolvers<void>();
+      server.close(() => closed.resolve());
+      await closed.promise;
+    }
+    expect(await isTcpPortOpen(port)).toBe(false);
+    await expect(isTcpPortOpen(-1)).rejects.toThrow();
   });
 });

@@ -18,6 +18,8 @@ export interface RunnerContext {
   templateUrl: string;
   /** Token identifying the held runner lease in persisted run records. */
   leaseToken: string;
+  /** Environment generation verified when the runner lease was acquired. */
+  generation: string;
   /** Releases the runner lease. Safe to call once, after cleanup. */
   release(): boolean | void | Promise<boolean | void>;
 }
