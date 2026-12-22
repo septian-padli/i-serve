@@ -54,12 +54,29 @@ benchmark behavior is unchanged.
 ```bash
 bun scripts/benchmark/r04/aggregate.ts
 bun scripts/benchmark/r04/run-snapshot.ts after --mode targeted
-bun scripts/benchmark/r04/verify-integrity.ts
+R08_EVIDENCE_DIR=<new-ignored-output-dir> bun scripts/benchmark/r04/verify-integrity.ts
 ```
+
+`verify-integrity.ts` refuses to write `source-integrity.json` into the tracked
+`docs/chore/caching-refinement/` evidence tree; point `R08_EVIDENCE_DIR` at a
+new ignored output directory. It reads `historical-integrity.json` from that
+directory when present, otherwise from
+`docs/chore/caching-refinement/r08-evidence/` (read-only). Exact historical
+hashes remain mandatory. The committed
+`scripts/benchmark/r04/historical-formatting-equivalence.json` records the 11
+scripts changed only by Prettier in commit `bf996e4e`; for those files only,
+the verifier re-derives the base blob, checks its hash against the historical
+manifest, formats it with the repository Prettier binary and requires
+byte-equal output before reporting a formatting equivalence.
 
 `R04_REPS` / `R08_REPS` precedence (FH-06.3): `R04_REPS` > legacy `R08_REPS` >
 default `20`. Both the parent (`run-benchmark.ts`) and child (`measure.ts`)
 resolve repetitions through `scripts/benchmark/r04/config.ts`.
+The FIX-compatible closure counts are `R04_REPS=30 R04_EXTRA_COLD=30
+R04_TARGETED_REPS=5` (30 paired runs, 30 extra cold runs, 5 targeted runs).
+Baseline commit `bb7e2df` and candidate commit must be pinned explicitly with
+`R08_BASELINE_REF` and `R08_CANDIDATE_REF`; the harness defaults above are
+historical references only.
 
 `json_access` counts every `/api/v1/me/access` attempt (successful, failed,
 aborted) separately from `json_data`; `r04HardGates` evaluates cold catalog

@@ -1,0 +1,52 @@
+{
+  "generatedAt": "2026-12-22T18:20:39.290Z",
+  "reason": "11 historical benchmark scripts changed only by prettier formatting in bf996e4e; original hashes preserved from r08-evidence/historical-integrity.json; proof compares prettier(baseCommit blob) byte-for-byte with current file",
+  "formattingCommit": "bf996e4e13333e35dba48d80c89c9fa2ee6bdfd1fd3a52320f66be2b4cb9c8e6",
+  "baseCommit": "b75bbfb4a933f192f7b95e6041997b46e92b52b01ed2460c3754164853b8db4e",
+  "files": {
+    "scripts/benchmark/r01.1/aggregate.ts": {
+      "originalSha256": "f5875dd77f03310f6cd94d0abb2108735e6987d5c7ea70c0b250c1e740a3d4b1",
+      "formattedSha256": "7e0b4b9d5e2ed38b637357dcfac635262b81b796b8ed0afecdf7a0826d082182"
+    },
+    "scripts/benchmark/r01.1/ensure-postgres.ts": {
+      "originalSha256": "d9d2a4e90f231436a71c7fc798490ab2a6a35dacc78b218b9c31a079d56946d2",
+      "formattedSha256": "c2922023bd4c725ba4e5cdd62620785affe4e0b3859b5ac9af8a0573b1ba1d83"
+    },
+    "scripts/benchmark/r01.1/lib.ts": {
+      "originalSha256": "dce9d27407575f956f0aa6dc3a5a7bcba96990aeeedc45b9b0397e5add2ba6f2",
+      "formattedSha256": "b571aaa567bf8baf603798097a846de3e352f479c548df7d5a7ba8e131ae1ad1"
+    },
+    "scripts/benchmark/r01.1/measure.ts": {
+      "originalSha256": "d1db1cb2c3cb71982f0de9c03695eb8a5c00b1500f55d12299af86b6ecbec02a",
+      "formattedSha256": "228a0ad88c0bbd9141d4399b799e6272ffe3da67696b8cd198d28dc68d17f822"
+    },
+    "scripts/benchmark/r01.1/README.md": {
+      "originalSha256": "c4d154db657336a81b287723bb19a14391b112060703320ccb0a748ee1c199fc",
+      "formattedSha256": "9c654d3cd876a450392d4bd036eed6ba28875e837e6065d32e6ca51a8178fee4"
+    },
+    "scripts/benchmark/r01.1/run-benchmark.ts": {
+      "originalSha256": "24f51e167dc8485caac8a24aa5927a6c8ffccf57ced7bab6b6cd89b78f32a572",
+      "formattedSha256": "261967b391b0204a8cb9400a83418c4cb8175f35155c1703fa5908265ed2aba1"
+    },
+    "scripts/benchmark/r01.1/targeted.ts": {
+      "originalSha256": "9d2ea3fd427488cdd363a999c50e114711c35bcc29036105df7bb456827c5cd7",
+      "formattedSha256": "a1ffad8cafd51b9b063ee799e4d97f8426ec522acb12c911dd6aacbaee7c6bb0"
+    },
+    "scripts/benchmark/r01/ensure-postgres.ts": {
+      "originalSha256": "02243fa1423eff049a8231f2e4332b60ed13f30e5a798a0561f3caf6dbddc713",
+      "formattedSha256": "a6d181410ac7187d60659955d4fd804b91b5e10c610b8bbdbb1545f4f81eb710"
+    },
+    "scripts/benchmark/r01/lib.ts": {
+      "originalSha256": "28864256d074c4dec9989d78bdaf59508f45b20e68b291de7c19d140a7a04bf8",
+      "formattedSha256": "6b9fe110e0fbce0a5533f5fb6a540455572e72580b064d1ffad9209fc182858a"
+    },
+    "scripts/benchmark/r01/run-benchmark.ts": {
+      "originalSha256": "63c264abb8d99edff5b6e49ff0cdcea1c0c433827aa17e4131b06030b4687613",
+      "formattedSha256": "a030a95d1198264abb58624b4b550d6899268e4316589b51ba219f10eb784edf"
+    },
+    "scripts/benchmark/r01/targeted.ts": {
+      "originalSha256": "2fb19e5d92ca726356da303ede91f158187ae3bc71549aec1c1b3097f13ceb81",
+      "formattedSha256": "8107e038419167ec10d0cf42c3d06f4a426d51f0662e33c9492365ad8a6eab10"
+    }
+  }
+}

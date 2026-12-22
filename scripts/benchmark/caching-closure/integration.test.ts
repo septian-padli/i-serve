@@ -628,6 +628,29 @@ describe('FH-09 synthetic producer-to-evaluator integration', () => {
     );
   });
 
+  test('6h. R04 aggregate with metadata only (no r04HardGates or cohortIdentity) is rejected', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.strictVerdict).not.toBe('PASS');
+        const mandatory = result.performanceRegression.metrics.filter(
+          (metric) => metric.mandatory,
+        );
+        expect(mandatory.length).toBe(16);
+        expect(
+          mandatory.some((metric) =>
+            metric.reasons.includes('r04-cohort-cohortIdentity'),
+          ),
+        ).toBe(true);
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          delete aggregate['r04HardGates'];
+          delete aggregate.metadata.cohortIdentity;
+        },
+      },
+    );
+  });
   test('6c. comparable=false with matching cohort text and checksums is rejected', () => {
     withSynthetic(
       (dir, _aggregate, manifest) => {

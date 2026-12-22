@@ -66,7 +66,17 @@ function verifyHistoricalHashes(): {
     R04_EVIDENCE_DEFAULT,
     'historical-integrity.json',
   );
-  if (!existsSync(manifestPath)) {
+  const historicalManifestPath = existsSync(manifestPath)
+    ? manifestPath
+    : path.join(
+        R04_MAIN_ROOT,
+        'docs',
+        'chore',
+        'caching-refinement',
+        'r08-evidence',
+        'historical-integrity.json',
+      );
+  if (!existsSync(historicalManifestPath)) {
     return {
       checked: 0,
       mismatches: [],
@@ -75,12 +85,21 @@ function verifyHistoricalHashes(): {
     };
   }
   const manifest = JSON.parse(
-    readFileSync(manifestPath, 'utf8'),
+    readFileSync(historicalManifestPath, 'utf8'),
   ) as HistoricalManifest;
-  const equivalencePath = path.join(
+  const evidenceEquivalencePath = path.join(
     R04_EVIDENCE_DEFAULT,
     'historical-formatting-equivalence.json',
   );
+  const equivalencePath = existsSync(evidenceEquivalencePath)
+    ? evidenceEquivalencePath
+    : path.join(
+        R04_MAIN_ROOT,
+        'scripts',
+        'benchmark',
+        'r04',
+        'historical-formatting-equivalence.json',
+      );
   const equivalence = existsSync(equivalencePath)
     ? (JSON.parse(
         readFileSync(equivalencePath, 'utf8'),
@@ -140,6 +159,8 @@ function verifyHistoricalHashes(): {
             })
           : null;
       if (
+        old.status === 0 &&
+        sha256(old.stdout) === expected &&
         formatted &&
         formatted.status === 0 &&
         formatted.stdout === readFileSync(absolute, 'utf8')
@@ -207,6 +228,18 @@ const main = {
   ],
 };
 const historical = verifyHistoricalHashes();
+const relativeEvidence = path.relative(
+  R04_MAIN_ROOT,
+  path.resolve(R04_EVIDENCE_DEFAULT),
+);
+if (
+  relativeEvidence === 'docs/chore/caching-refinement' ||
+  relativeEvidence.startsWith(`docs/chore/caching-refinement${path.sep}`)
+) {
+  throw new Error(
+    'Refusing to write source-integrity.json into tracked historical evidence; set R08_EVIDENCE_DIR to a new ignored output directory',
+  );
+}
 const report = {
   generatedAt: new Date().toISOString(),
   snapshots,

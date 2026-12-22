@@ -1199,6 +1199,7 @@ interface CandidateBindingContext {
   integrity: EvidenceIntegrityInput | null;
   checksumCoverage: ReadonlySet<string>;
   cohortValidation: Map<string, string[]>;
+  productionContract: boolean;
 }
 
 interface MeasurementBindingResult {
@@ -1351,6 +1352,7 @@ function resolveCandidateBindingContext(
     integrity: manifest.integrity,
     checksumCoverage: collectChecksumCoverage(manifest.integrity, options.root),
     cohortValidation: new Map(),
+    productionContract: contract.version === FH061_ACCEPTANCE_CONTRACT_VERSION,
   };
 }
 
@@ -1403,12 +1405,12 @@ function checkR04CohortArtifact(
   evidencePath: string,
   context: CandidateBindingContext,
 ): string[] {
-  if (!isRecord(artifact)) return [];
-  const metadata = artifact.metadata;
+  if (!context.productionContract) return [];
+  const metadata = isRecord(artifact) ? artifact.metadata : undefined;
   const isR04Aggregate =
-    isRecord(artifact.r04HardGates) ||
-    (isRecord(metadata) && metadata.cohortIdentity !== undefined);
-  if (!isR04Aggregate) return [];
+    isRecord(artifact) &&
+    (isRecord(artifact.r04HardGates) || isRecord(metadata));
+  if (!isR04Aggregate) return ['r04-cohort-metadata'];
   const cached = context.cohortValidation.get(evidencePath);
   if (cached !== undefined) return cached;
   const reasons: string[] = [];
