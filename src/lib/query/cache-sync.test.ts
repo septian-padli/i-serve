@@ -3,10 +3,12 @@ import { QueryClient } from '@tanstack/react-query';
 import {
   CACHE_SYNC_CHANNEL,
   CACHE_SYNC_KEY,
+  SESSION_SYNC_KEY,
   broadcastCacheInvalidation,
   createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
+  publishSessionEnded,
 } from './cache-sync';
 import { applyInvalidationTargets } from './invalidation';
 import { createQueryClientForScope } from './query-client';
@@ -38,7 +40,9 @@ describe('cross-tab cache invalidation signal', () => {
     });
 
     expect(parseCacheInvalidation(message(), 'other-tab')).toBeNull();
-    expect(parseCacheInvalidation(message({ version: 2 }), 'this-tab')).toBeNull();
+    expect(
+      parseCacheInvalidation(message({ version: 2 }), 'this-tab'),
+    ).toBeNull();
     expect(parseCacheInvalidation('not-json', 'this-tab')).toBeNull();
     expect(
       parseCacheInvalidation(
@@ -60,12 +64,11 @@ describe('cross-tab cache invalidation signal', () => {
         'this-tab',
       ),
     ).toBeNull();
-    expect(parseCacheInvalidation(message({ targets: [] }), 'this-tab')).toBeNull();
     expect(
-      parseCacheInvalidation(
-        message({ eventId: 'short' }),
-        'this-tab',
-      ),
+      parseCacheInvalidation(message({ targets: [] }), 'this-tab'),
+    ).toBeNull();
+    expect(
+      parseCacheInvalidation(message({ eventId: 'short' }), 'this-tab'),
     ).toBeNull();
     expect(
       parseCacheInvalidation(
@@ -74,10 +77,7 @@ describe('cross-tab cache invalidation signal', () => {
       ),
     ).toBeNull();
     expect(
-      parseCacheInvalidation(
-        message({ eventId: 'event-0001' }),
-        'this-tab',
-      ),
+      parseCacheInvalidation(message({ eventId: 'event-0001' }), 'this-tab'),
     ).toEqual({
       version: 1,
       sourceId: 'other-tab',
@@ -253,6 +253,26 @@ describe('cross-tab cache invalidation signal', () => {
     } finally {
       testGlobals.window = originalWindow;
       testGlobals.BroadcastChannel = originalChannel;
+    }
+  });
+  test('publishes session-ended marker for other tabs across sign-out paths', () => {
+    const stored = new Map<string, string>();
+    const testGlobals = globalThis as unknown as { window?: unknown };
+    const originalWindow = testGlobals.window;
+    try {
+      testGlobals.window = {
+        localStorage: {
+          setItem: (key: string, value: string) => {
+            stored.set(key, value);
+          },
+        },
+      };
+      publishSessionEnded();
+      const raw = stored.get(SESSION_SYNC_KEY);
+      expect(raw).toBeDefined();
+      expect(JSON.parse(raw ?? '{}')).toMatchObject({ type: 'logout' });
+    } finally {
+      testGlobals.window = originalWindow;
     }
   });
 });

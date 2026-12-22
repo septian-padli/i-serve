@@ -1,9 +1,6 @@
 'use client';
 
-import type {
-  InvalidationTarget,
-  QueryScope,
-} from './invalidation';
+import type { InvalidationTarget, QueryScope } from './invalidation';
 import {
   INVALIDATION_RESOURCES,
   type InvalidationResource,
@@ -11,6 +8,7 @@ import {
 
 export const CACHE_SYNC_KEY = 'iserve:cache-sync';
 export const CACHE_SYNC_CHANNEL = 'iserve:cache-sync';
+export const SESSION_SYNC_KEY = 'iserve:session-sync';
 
 const MAX_TARGETS = 50;
 const MAX_IDENTIFIER_LENGTH = 200;
@@ -131,10 +129,7 @@ export function parseCacheInvalidation(
   if (record.version !== 1) return null;
   if (!isBoundedString(record.sourceId)) return null;
   if (record.sourceId === ownSourceId) return null;
-  if (
-    record.eventId !== undefined &&
-    !isValidEventId(record.eventId)
-  ) {
+  if (record.eventId !== undefined && !isValidEventId(record.eventId)) {
     return null;
   }
   const scopeRaw = record.scope;
@@ -166,6 +161,21 @@ export function parseCacheInvalidation(
   };
 }
 
+/**
+ * Signals every other tab of this origin that the current session ended.
+ * Server authorization still applies if storage is unavailable.
+ */
+export function publishSessionEnded(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SESSION_SYNC_KEY,
+      JSON.stringify({ type: 'logout', at: Date.now() }),
+    );
+  } catch {
+    // Storage may be unavailable; server validation still applies.
+  }
+}
 /**
  * Publishes an identifier-only invalidation signal to other tabs of the same
  * origin. Uses BroadcastChannel when available, with a localStorage fallback.

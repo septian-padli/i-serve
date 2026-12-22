@@ -13,6 +13,7 @@ import { createQueryClientForScope } from './query-client';
 import {
   CACHE_SYNC_CHANNEL,
   CACHE_SYNC_KEY,
+  SESSION_SYNC_KEY,
   createCacheSignalDeduplicator,
   getCacheSyncSourceId,
   parseCacheInvalidation,
@@ -23,7 +24,6 @@ import {
   type AccessValidationScope,
 } from './access-validation-context';
 
-export const SESSION_SYNC_KEY = 'iserve:session-sync';
 export const CACHE_CLEAR_EVENT = 'iserve:cache-clear';
 
 let sessionGenerationSequence = 0;

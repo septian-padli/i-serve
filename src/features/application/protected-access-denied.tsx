@@ -17,6 +17,7 @@ import { DocumentLanguage } from './document-language';
 import { localeHref, resolveLocale } from './locale';
 import { WORKSPACE_PATH } from './workspace';
 import { SkipLink } from '@/components/layout/skip-link';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
 
 export function ProtectedAccessDenied({
   locale: fallbackLocale,
@@ -59,6 +60,7 @@ export function ProtectedAccessDenied({
         setSignOutFailed(true);
         return;
       }
+      publishSessionEnded();
       window.location.assign(localeHref('/login', locale));
     } catch {
       setSignOutFailed(true);
