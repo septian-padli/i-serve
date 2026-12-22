@@ -90,3 +90,19 @@ Measured with Bun 1.3.14, Docker Desktop allocation unchanged at 4 CPU / 3.825 G
 | Host baseline → final | free 49% → 45%; swap used 3939 → 3109.94 MiB (swap total changed 5120 → 4096 MiB); `/` avail 37 → 35 GiB | measured read-only snapshots |
 | Final t1 state | absent/stopped; no t1 containers, volumes, networks, listeners or leases; developer containers unchanged healthy (~608 MiB) | final audit |
 Estimates/unknown: disk delta while t1 was running was not captured; Docker image/cache changed externally during the session (48→51 images, new unrelated image observed), not attributed to t1; Next.js/Chromium/realtime/Garage peak RSS are not measured by R07.1 and must not be extrapolated from PostgreSQL-only data.
+
+### R07.1.1 hardening observations (not a matched benchmark)
+Bun 1.3.14, macOS arm64, same test-optimize worktree; t1 generation `3f2ad37f` created once and reset at the end; developer containers healthy and unchanged. Raw values in [`runs/R07.1.1/06-overhead-measurements.csv`](runs/R07.1.1/06-overhead-measurements.csv).
+
+| Observation | Value | Basis |
+|---|---|---|
+| Lifecycle lock acquire+release | median 3.735 ms (min 3.291, max 16.312; n=20) | temp isolated state root; includes `ps` identity, flock guard, atomic file |
+| Lease acquire+release | median 3.692 ms (min 3.147, max 6.378; n=20) | temp isolated state root; includes `ps` identity, flock guard |
+| Registry read metadata+secrets | median 0.050 ms (n=20) | running t1; no secrets printed |
+| Ownership Docker inspection | median 166.507 ms (min 162.601, max 184.484; n=5) | running t1; read-only Docker ps/inspect/ls |
+| PostgreSQL identity verification | median 6.259 ms (min 4.810, max 15.330; n=5) | running t1 |
+| Runner context acquire+release | median 265.412 ms (min 253.495, max 268.232; n=3) | running t1; includes ownership+PG identity+lease (overlaps rows) |
+| Targeted banner invocation | 2.724 s first, 2.541 s final after cleanup helper (child 1.86 s internal) | `ISE_TEST_ENV=t1`, 11 pass; includes runner start, DB create/drop, preflight, SMTP |
+| Introspection/validation note | 149 pure test-env tests pass; live SIGINT 130 / SIGTERM 143 / SIGKILL 137 and fail-closed recovery verified | see `runs/R07.1.1/05-validation.md` |
+
+These are small-sample observations under one host condition, not matched benchmark comparisons; historical R06.1 2.678 s and R07.1 3.102 s are not used to claim a regression or speedup. No permanent instrumentation remains.
