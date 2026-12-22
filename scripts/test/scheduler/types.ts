@@ -13,6 +13,7 @@ export interface Job {
 }
 
 export interface Options {
+  autoStart?: boolean;
   maxWorkers: number;
   waitTimeout: number;
   slot?: Slot;

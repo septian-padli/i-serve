@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
+import { main, parseCliArgs } from '../../scripts/test/scheduler/cli';
 import {
   DEFAULT_MAX_WORKERS,
   PlanError,
@@ -17,6 +18,46 @@ import {
 import type { Job } from '../../scripts/test/scheduler/types';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
+
+test('startup is opt-in and never runs during planning', async () => {
+  const file = 'tests/banners/banners-service.test.ts';
+  expect(parseCliArgs([file], {}).autoStart).toBe(false);
+  const args = [
+    '--auto-start',
+    '--plan',
+    '--max-workers=1',
+    '--wait-timeout',
+    '25',
+    file,
+  ];
+  const env = { ISE_TEST_ENV: 't2' };
+  expect(parseCliArgs(args, env)).toMatchObject({
+    autoStart: true,
+    plan: true,
+    maxWorkers: 1,
+    waitTimeout: 25,
+    slot: 't2',
+  });
+  const output: string[] = [];
+  expect(
+    await main(args, env, {
+      stdout: (line) => output.push(line),
+      stderr: (line) => {
+        throw Error(line);
+      },
+    }),
+  ).toBe(0);
+  expect(JSON.parse(output[0]).files).toEqual([file]);
+  for (const arg of [
+    '--auto-start=false',
+    '--changed',
+    '--max-workers=25',
+    '--wait-timeout=0',
+  ]) {
+    expect(() => parseCliArgs([arg, file], {})).toThrow();
+  }
+  expect(() => parseCliArgs([file], { ISE_TEST_ENV: 't3' })).toThrow();
+});
 const GROUPABLE_FAST = [
   'tests/realtime/binary-frame.test.ts',
   'tests/realtime/objective-evaluator.test.ts',

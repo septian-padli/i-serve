@@ -24,6 +24,7 @@ export class CliUsageError extends Error {
 export interface CliOptions {
   help: boolean;
   plan: boolean;
+  autoStart: boolean;
   maxWorkers: number;
   waitTimeout: number;
   slot?: Slot;
@@ -38,10 +39,11 @@ export interface CliIo {
 export const USAGE = `Usage: bun run test:auto -- [flags] <test path...>
 
 Plan and run selected test files through the existing runners under the
-host-global scheduler admission limits (2 workers / 8 weight by default).
+host-global scheduler admission limits. Set ISE_TEST_ENV=t1 or t2 to pin a slot.
 
 Flags:
   --plan                  print the deterministic plan without leases or spawns
+  --auto-start            allow bounded PostgreSQL startup for slot-backed work
   --max-workers <n>       integer 1..24 (default ${DEFAULT_MAX_WORKERS})
   --wait-timeout <ms>     admission wait deadline 1..${MAX_WAIT_TIMEOUT} (default ${DEFAULT_WAIT_TIMEOUT})
   --help, -h              show this help
@@ -85,6 +87,7 @@ export function parseCliArgs(
 ): CliOptions {
   let help = false;
   let plan = false;
+  let autoStart = false;
   let maxWorkers = DEFAULT_MAX_WORKERS;
   let waitTimeout = DEFAULT_WAIT_TIMEOUT;
   const paths: string[] = [];
@@ -105,6 +108,10 @@ export function parseCliArgs(
     }
     if (arg === '--plan') {
       plan = true;
+      continue;
+    }
+    if (arg === '--auto-start') {
+      autoStart = true;
       continue;
     }
     if (arg === '--max-workers' || arg.startsWith('--max-workers=')) {
@@ -149,7 +156,7 @@ export function parseCliArgs(
     }
     if (arg === '--changed' || arg.startsWith('--changed=')) {
       throw new CliUsageError(
-        '--changed is not implemented in R08.1; provide explicit test paths',
+        '--changed is unsupported; provide explicit test paths',
       );
     }
     throw new CliUsageError(`unsupported flag: ${arg}`);
@@ -158,7 +165,7 @@ export function parseCliArgs(
     throw new CliUsageError('no test paths were provided');
   }
   const slot = help ? undefined : parseSlotEnv(env);
-  return { help, plan, maxWorkers, waitTimeout, slot, paths };
+  return { help, plan, autoStart, maxWorkers, waitTimeout, slot, paths };
 }
 
 function errorMessage(error: unknown): string {
@@ -192,6 +199,7 @@ export async function main(
       );
     }
     const code = await runJobs(details.jobs, {
+      autoStart: options.autoStart,
       maxWorkers: options.maxWorkers,
       waitTimeout: options.waitTimeout,
       ...(options.slot === undefined ? {} : { slot: options.slot }),
