@@ -62,6 +62,7 @@ export function usePracticeContent(input: {
     queryKey: keys.publicUnit(profile.slug, input.unitSlug),
     fetch: ({ signal }) => m02Client.getPublicUnit(input.unitSlug, { signal }),
     access: unitAccessRequest(input.unitSlug),
+    validateBeforeFetch: true,
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
   });
@@ -76,6 +77,7 @@ export function usePracticeContent(input: {
         { unitSlug: input.unitSlug, scenarioSlug: input.scenarioSlug },
       ],
     },
+    validateBeforeFetch: true,
     ttl: 'publishedContent',
     enabled: profile.role === 'student',
   });
