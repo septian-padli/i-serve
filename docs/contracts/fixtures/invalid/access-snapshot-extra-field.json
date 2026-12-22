@@ -1,0 +1,22 @@
+{
+  "schemaId": "urn:iserve:contract:1:AccessSnapshot",
+  "expectedValid": false,
+  "note": "Invalid: strict schema must not leak resource titles or extra metadata.",
+  "data": {
+    "scope": {
+      "profileSlug": "usr-aaaaaaaaaaaaaaaaaaaaaa",
+      "role": "student"
+    },
+    "units": [
+      {
+        "slug": "menu-talk",
+        "title": "Leaked title",
+        "available": true,
+        "revision": "unit-revision-token"
+      }
+    ],
+    "scenarios": [],
+    "banners": [],
+    "results": []
+  }
+}

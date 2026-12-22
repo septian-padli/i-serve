@@ -39,6 +39,7 @@ export interface ActivityQuestionPanelProps {
   isStartingRecording: boolean;
   allowResubmit: boolean;
   audioUrl: string | null;
+  audioGrantKey?: string | null;
   previewUrl: string | null;
   replayLimit?: number | null;
   maxAnswerDurationMs?: number | null;
@@ -69,16 +70,19 @@ export function ActivityQuestionPanel({
   isStartingRecording,
   allowResubmit,
   audioUrl,
+  audioGrantKey = null,
   previewUrl,
   replayLimit = null,
   maxAnswerDurationMs = null,
   recordingElapsedMs = 0,
   recordingStream = null,
   selectedBoolean,
+  playbackError,
   onSelectBoolean,
   onSubmitBoolean,
   onPlayAudio,
   onPlaybackError,
+  onRetryPlayback,
   onStartRecording,
   onStopRecording,
   onRecordAgain,
@@ -94,7 +98,14 @@ export function ActivityQuestionPanel({
   const canEditAnswer = !accepted || allowResubmit;
   const controlsBusy = isBusy || isStartingRecording;
 
-  const replayReached = replayLimit !== null && slot.playedCount >= replayLimit;
+  const allowedPlays = replayLimit !== null ? replayLimit + 1 : null;
+  const replayReached =
+    allowedPlays !== null && slot.playedCount >= allowedPlays;
+  const playbackIdentity = `${slot.position}:${slot.playedCount}:${audioGrantKey ?? ''}:${audioUrl ?? ''}`;
+  const [endedPlaybackIdentity, setEndedPlaybackIdentity] = React.useState<
+    string | null
+  >(null);
+  const audioEnded = endedPlaybackIdentity === playbackIdentity;
   const durationLimitSec =
     maxAnswerDurationMs !== null ? maxAnswerDurationMs / 1000 : null;
   const elapsedSec = recordingElapsedMs / 1000;
@@ -146,8 +157,8 @@ export function ActivityQuestionPanel({
             {activity.audioPromptTitle}
           </p>
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {replayLimit !== null
-              ? `${activity.playedCountLabel(slot.playedCount)} / ${replayLimit}`
+            {allowedPlays !== null
+              ? `${activity.playedCountLabel(slot.playedCount)} / ${allowedPlays}`
               : activity.playedCountLabel(slot.playedCount)}
           </span>
         </div>
@@ -166,9 +177,10 @@ export function ActivityQuestionPanel({
             allowPlaybackRate={false}
             allowVolumeControl
             allowReplayAfterEnded={false}
-            playbackGrantKey={slot.playedCount}
+            playbackGrantKey={audioGrantKey ?? slot.playedCount}
             playbackScope="student-practice"
             className="mt-4 border-0 bg-transparent p-0 shadow-none"
+            onEnded={() => setEndedPlaybackIdentity(playbackIdentity)}
             onError={onPlaybackError}
           />
         ) : (
@@ -221,8 +233,41 @@ export function ActivityQuestionPanel({
           </div>
         )}
 
+        {audioUrl && audioEnded && !replayReached ? (
+          <div className="mt-3 flex justify-end">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={controlsBusy || isRecording}
+              onClick={onPlayAudio}
+              className="sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span>{activity.replayAudioAction}</span>
+            </Button>
+          </div>
+        ) : null}
+
+        {playbackError ? (
+          <div
+            role="alert"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-soft)] border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+          >
+            <span>{playbackError}</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={controlsBusy}
+              onClick={onRetryPlayback}
+            >
+              {activity.playbackRetryAction}
+            </Button>
+          </div>
+        ) : null}
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-          {replayReached && !audioUrl
+          {replayReached && (audioEnded || !audioUrl)
             ? audioCopy.replayDisabled
             : activity.audioPromptDescription}
         </p>

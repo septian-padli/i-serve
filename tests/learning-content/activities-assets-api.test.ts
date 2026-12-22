@@ -21,6 +21,10 @@ import { closeAuth, getAuth } from '../../src/infrastructure/auth';
 
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
+const originalAuthUrl = process.env.BETTER_AUTH_URL;
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+process.env.BETTER_AUTH_URL = BASE_URL;
+process.env.ASSET_STORAGE_DRIVER = 'mock';
 const testUrl = process.env.TEST_DATABASE_URL;
 
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
@@ -49,6 +53,7 @@ let assetCompleteRoute: typeof import('../../src/app/api/v1/assets/[assetId]/com
 let assetReviewRoute: typeof import('../../src/app/api/v1/assets/[assetId]/review/route');
 let assetAccessRoute: typeof import('../../src/app/api/v1/assets/[assetId]/access/route');
 let assetMockUploadRoute: typeof import('../../src/app/api/v1/assets/[assetId]/mock-upload/route');
+let assetMockContentRoute: typeof import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
 let studentCookie = '';
 let lecturerCookie = '';
@@ -189,6 +194,8 @@ beforeAll(async () => {
     await import('../../src/app/api/v1/assets/[assetId]/access/route');
   assetMockUploadRoute =
     await import('../../src/app/api/v1/assets/[assetId]/mock-upload/route');
+  assetMockContentRoute =
+    await import('../../src/app/api/v1/assets/[assetId]/mock-content/route');
 
   const suffix = Date.now().toString(36);
   studentCookie = await provisionUserCookie(
@@ -205,6 +212,11 @@ afterAll(async () => {
   await closeAuth();
   await sql.close();
   process.env.DATABASE_URL = originalDevUrl;
+  if (originalAuthUrl === undefined) delete process.env.BETTER_AUTH_URL;
+  else process.env.BETTER_AUTH_URL = originalAuthUrl;
+  if (originalStorageDriver === undefined)
+    delete process.env.ASSET_STORAGE_DRIVER;
+  else process.env.ASSET_STORAGE_DRIVER = originalStorageDriver;
 });
 
 describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Assets API', () => {
@@ -331,9 +343,47 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
       { params: Promise.resolve({ assetId }) },
     );
     expect(allowedAccess.status).toBe(200);
-    expect(
-      assetAccessSchema.parse(await allowedAccess.json()).contentType,
-    ).toBe('image/png');
+    const access = assetAccessSchema.parse(await allowedAccess.json());
+    expect(access.contentType).toBe('image/png');
+    const contentParams = { params: Promise.resolve({ assetId }) };
+    const contentRequest = (init?: RequestInit) =>
+      new Request(access.url, {
+        ...init,
+        headers: { cookie: studentCookie, ...init?.headers },
+      });
+    const getRes = await assetMockContentRoute.GET(
+      contentRequest(),
+      contentParams,
+    );
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('accept-ranges')).toBe('bytes');
+    expect(getRes.headers.get('content-length')).toBe('8');
+    expect(new Uint8Array(await getRes.arrayBuffer())).toEqual(imageBytes);
+    const headRes = await assetMockContentRoute.HEAD(
+      contentRequest({ method: 'HEAD' }),
+      contentParams,
+    );
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get('content-length')).toBe('8');
+    expect(await headRes.arrayBuffer()).toHaveProperty('byteLength', 0);
+    const rangeRes = await assetMockContentRoute.GET(
+      contentRequest({ headers: { range: 'bytes=2-5' } }),
+      contentParams,
+    );
+    expect(rangeRes.status).toBe(206);
+    expect(rangeRes.headers.get('content-range')).toBe('bytes 2-5/8');
+    expect(rangeRes.headers.get('content-length')).toBe('4');
+    expect(new Uint8Array(await rangeRes.arrayBuffer())).toEqual(
+      imageBytes.subarray(2, 6),
+    );
+    for (const range of ['bytes=99-', 'bytes=5-2', 'bytes=-', 'items=0-1']) {
+      const invalidRes = await assetMockContentRoute.GET(
+        contentRequest({ headers: { range } }),
+        contentParams,
+      );
+      expect(invalidRes.status).toBe(416);
+      expect(invalidRes.headers.get('content-range')).toBe('bytes */8');
+    }
   });
 
   test('FR-207 activity 5-question reviewed audio gate, mock TTS idempotency, auto-fork, and vocab focus', async () => {

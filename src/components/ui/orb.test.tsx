@@ -8,6 +8,11 @@ import {
 } from './orb-state';
 
 describe('ElevenLabs UI Orb', () => {
+  const orbSource = readFileSync(
+    resolve(process.cwd(), 'src/components/ui/orb.tsx'),
+    'utf8',
+  );
+
   test('ships local perlin noise texture and uses official ElevenLabs Three.js Orb', () => {
     expect(
       existsSync(
@@ -15,17 +20,13 @@ describe('ElevenLabs UI Orb', () => {
       ),
     ).toBe(true);
 
-    const source = readFileSync(
-      resolve(process.cwd(), 'src/components/ui/orb.tsx'),
-      'utf8',
-    );
-    expect(source).toContain("from '@react-three/drei'");
-    expect(source).toContain("from '@react-three/fiber'");
-    expect(source).toContain("from 'three'");
-    expect(source).toContain('/assets/images/perlin-noise.png');
-    expect(source).toContain('shaderMaterial');
-    expect(source).toContain('data-appearance="dark"');
-    expect(source).toContain('OrbErrorBoundary');
+    expect(orbSource).toContain("from '@react-three/drei'");
+    expect(orbSource).toContain("from '@react-three/fiber'");
+    expect(orbSource).toContain("from 'three'");
+    expect(orbSource).toContain('/assets/images/perlin-noise.png');
+    expect(orbSource).toContain('shaderMaterial');
+    expect(orbSource).toContain('data-appearance="dark"');
+    expect(orbSource).toContain('OrbErrorBoundary');
   });
 
   test('is dynamically imported solely inside ConversationLiveView so other student routes stay clean', () => {
@@ -46,12 +47,8 @@ describe('ElevenLabs UI Orb', () => {
     expect(normalizeOrbAgentState('thinking')).toBe('thinking');
     expect(normalizeOrbAgentState('unknown' as never)).toBe('idle');
 
-    const source = readFileSync(
-      resolve(process.cwd(), 'src/components/ui/orb.tsx'),
-      'utf8',
-    );
-    expect(source).toContain('normalizeOrbAgentState(agentState)');
-    expect(source).toContain('data-orb-agent-state={normalizedState}');
+    expect(orbSource).toContain('normalizeOrbAgentState(agentState)');
+    expect(orbSource).toContain('data-orb-agent-state={normalizedState}');
   });
 
   test('resolves bounded auto and manual volumes with per-channel fallback', () => {

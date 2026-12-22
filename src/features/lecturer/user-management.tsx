@@ -9,6 +9,9 @@ import { cardVariants } from '@/components/ui/card';
 import type { Profile } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import {
   ApiProblemError,
   identityClient,
@@ -39,6 +42,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
 import { InvitationManagement } from './invitation-management';
+import { invalidateAfterMutation } from './query-helpers';
 
 const USERS_DEFAULT_SORT = { sort: 'createdAt', direction: 'desc' as const };
 
@@ -123,6 +127,7 @@ function UserRowActions({
 
 export function UserManagement() {
   const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const urlState = useDataTableUrlState({
@@ -140,66 +145,51 @@ export function UserManagement() {
     (urlState.filters.status as 'all' | 'active' | 'inactive') ?? 'all';
   const page = urlState.page;
   const pageSize = urlState.pageSize;
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [users, setUsers] = React.useState<Profile[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
-
-  const queryKey = `${page}:${pageSize}:${urlState.sorting.sort}:${urlState.sorting.direction}:${roleFilter}:${statusFilter}:${search}:${reloadNonce}`;
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'name' | 'email' | 'status',
+      direction: urlState.sorting.direction ?? 'desc',
+      role: roleFilter === 'all' ? undefined : roleFilter,
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: search || undefined,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      roleFilter,
+      statusFilter,
+      search,
+    ],
+  );
+  const usersQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUsers(profile.slug, listParams),
+    fetch: ({ signal }) => identityClient.listUsers(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const usersData = usersQuery.status === 'ready' ? usersQuery.data : null;
+  const users = usersData?.items ?? [];
+  const totalItems = Number(usersData?.pagination.total ?? 0) || 0;
   const effectiveViewState: 'loading' | 'ready' | 'error' =
-    loadedKey !== queryKey ? 'loading' : viewState;
-
+    usersQuery.status === 'error'
+      ? 'error'
+      : usersQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const usersRefreshError =
+    usersQuery.status === 'ready' ? usersQuery.refreshError : null;
   const [pendingToggle, setPendingToggle] = React.useState<{
     userSlug: string;
     nextStatus: 'active' | 'inactive';
   } | null>(null);
   const [togglePending, setTogglePending] = React.useState(false);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await identityClient.listUsers({
-          page,
-          pageSize,
-          sort: (urlState.sorting.sort ?? 'createdAt') as
-            'createdAt' | 'name' | 'email' | 'status',
-          direction: urlState.sorting.direction ?? 'desc',
-          role: roleFilter === 'all' ? undefined : roleFilter,
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          search: search || undefined,
-        });
-        if (cancelled) return;
-        setUsers(res.items);
-        setTotalItems(Number(res.pagination.total) || 0);
-        setViewState('ready');
-        setLoadedKey(queryKey);
-      } catch {
-        if (!cancelled) {
-          setViewState('error');
-          setLoadedKey(queryKey);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    roleFilter,
-    statusFilter,
-    search,
-    reloadNonce,
-    queryKey,
-  ]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
@@ -291,18 +281,27 @@ export function UserManagement() {
     setTogglePending(true);
 
     try {
-      const current = await identityClient.getUser(target.userSlug);
-      if (!current.etag) {
-        throw new Error('Missing user ETag');
-      }
-      await identityClient.setUserStatus(
-        target.userSlug,
-        target.nextStatus,
-        current.etag,
+      await invalidateAfterMutation(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-user', userSlug: target.userSlug },
+          { resource: 'lecturer-users', userSlug: target.userSlug },
+        ],
+        async () => {
+          const current = await identityClient.getUser(target.userSlug);
+          if (!current.etag) {
+            throw new Error('Missing user ETag');
+          }
+          await identityClient.setUserStatus(
+            target.userSlug,
+            target.nextStatus,
+            current.etag,
+          );
+        },
       );
       setPendingToggle(null);
       toast.success(copy.common.statusUpdatedFeedback);
-      setReloadNonce((n) => n + 1);
     } catch (error) {
       setPendingToggle(null);
       toast.error(
@@ -415,6 +414,26 @@ export function UserManagement() {
         }
       >
         <div className="space-y-4">
+          {usersRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui daftar pengguna. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh users. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => usersQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             columns={userColumns}
             rows={users}
@@ -422,9 +441,7 @@ export function UserManagement() {
             caption={copy.users.studentsTitle}
             state={effectiveViewState}
             refreshing={
-              effectiveViewState === 'ready' &&
-              reloadNonce > 0 &&
-              loadedKey !== queryKey
+              usersQuery.status === 'ready' && usersQuery.isRefreshing
             }
             mobileLayout="cards"
             mobileRender={renderUserCard}
@@ -489,7 +506,7 @@ export function UserManagement() {
               <ErrorState
                 title={copy.users.errorTitle}
                 description={copy.users.errorDescription}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={() => void usersQuery.refetch()}
               />
             }
             emptyState={

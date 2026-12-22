@@ -29,10 +29,10 @@ import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
-import {
-  ApiProblemError,
-  m02Client,
-} from '@/features/learning-content/api-client';
+import { usePracticeContent } from './use-practice-content';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
 import { m03Client } from '@/features/conversation/api-client';
 import {
   ConversationRealtimeClient,
@@ -62,6 +62,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { getStudentUiCopy } from './student-copy';
+import { captureLeaveDestination } from './conversation-leave-guard';
 
 type ConversationPhase =
   | 'ready'
@@ -216,25 +217,17 @@ export function ConversationLiveView({
   enableReplay?: boolean;
 }) {
   const router = useRouter();
-  const { locale, appearance } = useProtectedSession();
+  const { locale, appearance, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
   const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [publicScenario, setPublicScenario] =
-    React.useState<ScenarioPublic | null>(initialScenario ?? null);
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
-    initialUnit !== undefined && initialScenario !== undefined
-      ? initialUnit && initialScenario
-        ? 'ready'
-        : 'not_found'
-      : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
+    unitSlug,
+    scenarioSlug,
+    initialUnit,
+    initialScenario,
+  });
 
   const [phase, setPhase] = React.useState<ConversationPhase>('ready');
   const [initiator, setInitiator] = React.useState<'student' | 'ai'>('student');
@@ -262,6 +255,9 @@ export function ConversationLiveView({
   const [objectivesOpen, setObjectivesOpen] = React.useState(false);
   const [endCallDialogOpen, setEndCallDialogOpen] = React.useState(false);
   const [exitDialogOpen, setExitDialogOpen] = React.useState(false);
+  const [leaveDialogKind, setLeaveDialogKind] = React.useState<
+    'reload' | 'navigate' | null
+  >(null);
 
   const [mode, setMode] = React.useState<'mock' | 'replay'>('mock');
   const [replayFile, setReplayFile] = React.useState<File | null>(null);
@@ -270,12 +266,14 @@ export function ConversationLiveView({
   const clientRef = React.useRef<ConversationRealtimeClient | null>(null);
   const etagRef = React.useRef<string | null>(null);
   const sessionSlugRef = React.useRef<string | null>(null);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
   const replayRef = React.useRef<HTMLAudioElement | null>(null);
   const replayFileRef = React.useRef<File | null>(null);
   const continueCallRef = React.useRef<HTMLButtonElement>(null);
   const stayInCallRef = React.useRef<HTMLButtonElement>(null);
+  const leaveDialogCancelRef = React.useRef<HTMLButtonElement>(null);
+  const allowUnloadRef = React.useRef(false);
+  const pendingLeaveHrefRef = React.useRef<string | null>(null);
   const elapsedSecondsRef = React.useRef(0);
   const mockProgressSecRef = React.useRef(0);
   const mockGuestIndexRef = React.useRef(0);
@@ -299,6 +297,11 @@ export function ConversationLiveView({
       stayInCallRef.current?.focus();
     }
   }, [exitDialogOpen]);
+  React.useEffect(() => {
+    if (leaveDialogKind) {
+      leaveDialogCancelRef.current?.focus();
+    }
+  }, [leaveDialogKind]);
   const launchConfigRef = React.useRef<
     ConversationLaunchConfig | null | undefined
   >(undefined);
@@ -318,109 +321,58 @@ export function ConversationLiveView({
   }, []);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
-
-  React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) {
-      return;
-    }
-
-    let cancelled = false;
-    async function loadContent() {
-      setLoadState('loading');
-      try {
-        const [unitData, scenarioData] = await Promise.all([
-          m02Client.getPublicUnit(unitSlug),
-          m02Client.getPublicScenario(unitSlug, scenarioSlug),
-        ]);
-        if (cancelled) return;
-        setPublicUnit(unitData);
-        setPublicScenario(scenarioData);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setPublicUnit(null);
-          setPublicScenario(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-
-    void loadContent();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, scenarioSlug, reloadNonce, initialUnit, initialScenario]);
 
   const pollAssessmentUntilTerminal = React.useCallback(
     (slug: string, initialDelayMs = 1000) => {
       clearPollTimer();
-      const runId = pollRunRef.current;
-
-      void (async () => {
-        let delayMs = initialDelayMs;
-        while (pollRunRef.current === runId) {
-          await new Promise<void>((resolve) => {
-            pollTimerRef.current = setTimeout(resolve, delayMs);
-          });
-          if (pollRunRef.current !== runId) return;
-
-          try {
-            const { data, etag } = await m03Client.getSessionStatus(slug);
-            if (pollRunRef.current !== runId) return;
-            if (etag) etagRef.current = etag;
-            setSessionStatus(data);
-
-            if (
-              data.assessmentStatus === 'completed' ||
-              data.assessmentStatus === 'withheld' ||
-              data.assessmentStatus === 'failed' ||
-              data.interactionStatus === 'failed' ||
-              data.interactionStatus === 'cancelled'
-            ) {
-              try {
-                const fullSession = await m03Client.getSession(slug);
-                if (pollRunRef.current !== runId) return;
-                if (fullSession.etag) etagRef.current = fullSession.etag;
-                setSessionScore(fullSession.data.summary.finalScore);
-                setTurns(fullSession.data.progress.studentTurnCount);
-                setInterruptions(fullSession.data.progress.interruptionCount);
-                if (fullSession.data.progress.objectiveProgress) {
-                  setObjectiveProgress(
-                    fullSession.data.progress.objectiveProgress,
-                  );
-                }
-              } catch {
-                // Keep latest status and local counters if summary fetch fails.
-              }
-
-              setPhase(
-                data.interactionStatus === 'cancelled'
-                  ? 'cancelled'
-                  : 'completed',
-              );
-              return;
-            }
-
-            delayMs = data.pollAfterMs ?? 1500;
-          } catch {
-            delayMs = 2000;
+      let active = true;
+      const unsubscribe = subscribeAssessmentPolling({
+        scope: { profileSlug: profile.slug, role: 'student' },
+        sessionSlug: slug,
+        initialDelayMs,
+        fetchStatus: (signal) => m03Client.getSessionStatus(slug, { signal }),
+        onStatus: (data, etag) => {
+          if (!active) return;
+          if (etag) etagRef.current = etag;
+          setSessionStatus(data);
+        },
+        onTerminal: (data) => {
+          if (!active) return;
+          if (data.interactionStatus === 'cancelled') {
+            setPhase('cancelled');
+            notifyStudentSessionMutation(queryClient, profile.slug, slug);
+            return;
           }
-        }
-      })();
+          setPhase('completed');
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
+          void (async () => {
+            try {
+              const fullSession = await m03Client.getSession(slug);
+              if (!active) return;
+              if (fullSession.etag) etagRef.current = fullSession.etag;
+              setSessionScore(fullSession.data.summary.finalScore);
+              setTurns(fullSession.data.progress.studentTurnCount);
+              setInterruptions(fullSession.data.progress.interruptionCount);
+              if (fullSession.data.progress.objectiveProgress) {
+                setObjectiveProgress(
+                  fullSession.data.progress.objectiveProgress,
+                );
+              }
+            } catch {
+              // Keep latest status and local counters if summary fetch fails.
+            }
+          })();
+        },
+      });
+      pollStopRef.current = () => {
+        active = false;
+        unsubscribe();
+      };
     },
-    [clearPollTimer],
+    [clearPollTimer, queryClient, profile.slug],
   );
 
   const playReplay = React.useCallback(
@@ -600,6 +552,11 @@ export function ConversationLiveView({
             setSessionStatus(status);
             setMicActive(false);
             setCaptionLines([]);
+            notifyStudentSessionMutation(
+              queryClient,
+              profile.slug,
+              status.sessionSlug,
+            );
             if (status.interactionStatus === 'cancelled') {
               setPhase('cancelled');
               return;
@@ -644,6 +601,8 @@ export function ConversationLiveView({
       copy.practice.stateErrorTitle,
       locale,
       pollAssessmentUntilTerminal,
+      queryClient,
+      profile.slug,
       scenarioSlug,
       unitSlug,
     ],
@@ -687,15 +646,24 @@ export function ConversationLiveView({
         setElapsedSeconds(0);
         setPhase('listening');
         if (resolvedInitiator === 'ai') {
-          void playReplayRef.current(false, resolvedReplayFile);
+          queueMicrotask(() => {
+            if (!cancelled) {
+              void playReplayRef.current(false, resolvedReplayFile);
+            }
+          });
         }
       } else {
         setPhase('ready');
       }
     } else {
-      void startLiveSessionRef.current({ isCancelled: () => cancelled });
+      // Defer until after React Strict Mode's synchronous setup/cleanup replay
+      // so it cannot create a duplicate server session.
+      queueMicrotask(() => {
+        if (!cancelled) {
+          void startLiveSessionRef.current({ isCancelled: () => cancelled });
+        }
+      });
     }
-
     return () => {
       cancelled = true;
       clearPollTimer();
@@ -792,15 +760,86 @@ export function ConversationLiveView({
     phase === 'interrupted';
 
   React.useEffect(() => {
-    if (!isActive || typeof window === 'undefined') return;
+    if (!isActive || isReplay || typeof window === 'undefined') return;
+    allowUnloadRef.current = false;
+    const conversationHref = window.location.href;
+    const currentHistoryState = window.history.state as Record<
+      string,
+      unknown
+    > | null;
+    const guardState = {
+      ...(currentHistoryState ?? {}),
+      __conversationLeaveGuard: true,
+    };
+    if (!currentHistoryState?.__conversationLeaveGuard) {
+      window.history.pushState(guardState, '', conversationHref);
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (allowUnloadRef.current) return;
       event.preventDefault();
+      event.returnValue = '';
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const isReloadShortcut =
+        event.key === 'F5' || ((event.metaKey || event.ctrlKey) && key === 'r');
+      if (!isReloadShortcut) return;
+      event.preventDefault();
+      pendingLeaveHrefRef.current = null;
+      setLeaveDialogKind('reload');
+    };
+    const handlePopState = () => {
+      if (allowUnloadRef.current) return;
+      const destinationHref = captureLeaveDestination(
+        window.history,
+        window.location.href,
+        guardState,
+        conversationHref,
+      );
+      if (destinationHref === null) return;
+      pendingLeaveHrefRef.current = destinationHref;
+      setLeaveDialogKind('navigate');
+    };
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest('a[href]')
+          : null;
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== '_self') return;
+      if (anchor.hasAttribute('download')) return;
+      const target = new URL(anchor.href, window.location.href);
+      if (
+        (target.protocol !== 'http:' && target.protocol !== 'https:') ||
+        target.href === window.location.href
+      ) {
+        return;
+      }
+      event.preventDefault();
+      pendingLeaveHrefRef.current = target.href;
+      setLeaveDialogKind('navigate');
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handlePopState);
+    document.addEventListener('click', handleDocumentClick, true);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handlePopState);
+      document.removeEventListener('click', handleDocumentClick, true);
     };
-  }, [isActive]);
+  }, [isActive, isReplay]);
 
   if (loadState === 'loading') {
     return (
@@ -832,7 +871,7 @@ export function ConversationLiveView({
             <ErrorState
               title={copy.learning.errorTitle}
               description={copy.learning.errorDescription}
-              onRetry={() => setReloadNonce((n) => n + 1)}
+              onRetry={retry}
             />
             <div className="flex justify-center">
               <Button asChild variant="ghost" size="sm">
@@ -1059,6 +1098,7 @@ export function ConversationLiveView({
       );
       etagRef.current = nextEtag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, slug);
       setPhase('assessment-pending');
       pollAssessmentUntilTerminal(slug, data.pollAfterMs ?? 1000);
     } catch (err) {
@@ -1094,6 +1134,7 @@ export function ConversationLiveView({
         if (latest.etag) {
           const { data } = await m03Client.cancelSession(slug, latest.etag);
           setSessionStatus(data);
+          notifyStudentSessionMutation(queryClient, profile.slug, slug);
         }
       } catch {
         // Best-effort cancel if already closed.
@@ -1124,7 +1165,57 @@ export function ConversationLiveView({
     clientRef.current?.close();
     clientRef.current = null;
     setCaptionLines([]);
-    router.push(conversationDetailHref);
+    allowUnloadRef.current = true;
+    try {
+      router.replace(conversationDetailHref);
+    } catch (err) {
+      allowUnloadRef.current = false;
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    }
+  };
+  const closeLeaveDialog = () => {
+    pendingLeaveHrefRef.current = null;
+    setLeaveDialogKind(null);
+  };
+
+  const handleConfirmLeave = () => {
+    const kind = leaveDialogKind;
+    const pendingHref = pendingLeaveHrefRef.current;
+    pendingLeaveHrefRef.current = null;
+    setLeaveDialogKind(null);
+    if (kind === 'reload') {
+      allowUnloadRef.current = true;
+      window.location.reload();
+      return;
+    }
+    if (pendingHref) {
+      const target = new URL(pendingHref, window.location.href);
+      allowUnloadRef.current = true;
+      if (target.origin === window.location.origin) {
+        try {
+          router.replace(`${target.pathname}${target.search}${target.hash}`);
+        } catch (err) {
+          allowUnloadRef.current = false;
+          setActionError(
+            err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+          );
+        }
+      } else {
+        window.location.replace(target.href);
+      }
+      return;
+    }
+    allowUnloadRef.current = true;
+    try {
+      router.replace(conversationDetailHref);
+    } catch (err) {
+      allowUnloadRef.current = false;
+      setActionError(
+        err instanceof Error ? err.message : copy.practice.stateErrorTitle,
+      );
+    }
   };
 
   const contextSummary =
@@ -2031,6 +2122,54 @@ export function ConversationLiveView({
             <span>{copy.practice.cancelConfirmAction}</span>
           </Button>
         </div>
+      </Dialog>
+      <Dialog
+        open={leaveDialogKind !== null}
+        onOpenChange={(open) => {
+          if (!open) closeLeaveDialog();
+        }}
+        title={
+          leaveDialogKind === 'reload'
+            ? copy.conversation.live.reloadDialogTitle
+            : copy.conversation.live.leaveDialogTitle
+        }
+        description={
+          leaveDialogKind === 'reload'
+            ? copy.conversation.live.reloadDialogDescription
+            : copy.conversation.live.leaveDialogDescription
+        }
+        closeLabel={uiCopy.actions.close}
+        maxWidthClassName="max-w-md"
+        footer={
+          <Button
+            ref={leaveDialogCancelRef}
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={closeLeaveDialog}
+          >
+            {uiCopy.patterns.confirmDialog.cancel}
+          </Button>
+        }
+      >
+        <Button
+          type="button"
+          variant="destructive"
+          size="lg"
+          onClick={handleConfirmLeave}
+          className="w-full"
+        >
+          {leaveDialogKind === 'reload' ? (
+            <RotateCcw className="size-4" aria-hidden="true" />
+          ) : (
+            <LogOut className="size-4" aria-hidden="true" />
+          )}
+          <span>
+            {leaveDialogKind === 'reload'
+              ? copy.conversation.live.reloadDialogConfirm
+              : copy.conversation.live.leaveDialogConfirm}
+          </span>
+        </Button>
       </Dialog>
     </div>
   );

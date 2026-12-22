@@ -8,13 +8,11 @@ import type {
   AssessmentStatus,
   InteractionStatus,
   LecturerResultSummary,
-  PilotStatistics,
-  ResultPage,
-  Profile,
-  UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
@@ -41,8 +39,27 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import {
+  applyLookupPage,
+  createLookupPaginationState,
+  lookupHasMore,
+  lookupSearchKey,
+  lookupStateForScope,
+  nextLookupPage,
+  type LookupOption,
+  type LookupPaginationState,
+} from './lookup-pagination';
+import type { QueryKey } from '@tanstack/react-query';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS_DEFAULT_SORT = {
   sort: 'createdAt',
@@ -63,6 +80,166 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   return date.toISOString();
 }
 
+const LOOKUP_PAGE_SIZE = 20;
+const LOOKUP_DEBOUNCE_MS = 300;
+function LookupSearchFilter({
+  profileSlug,
+  scopeKey = '',
+  queryKeyFor,
+  loadOptions,
+  defaultValue = 'all',
+  value,
+  label,
+  allLabel,
+  placeholder,
+  loadMoreLabel,
+  loadingMoreLabel,
+  retryLabel,
+  onChange,
+}: {
+  profileSlug: string;
+  scopeKey?: string;
+  queryKeyFor: (search: string | undefined, page: number) => QueryKey;
+  loadOptions: (
+    search: string | undefined,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<{ items: LookupOption[]; hasMore: boolean }>;
+  defaultValue?: string;
+  value: string;
+  label: string;
+  allLabel: string;
+  placeholder: string;
+  loadMoreLabel: string;
+  loadingMoreLabel: string;
+  retryLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const inputId = React.useId();
+  const [queryInput, setQueryInput] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [lookupState, setLookupState] = React.useState<LookupPaginationState>(
+    () => createLookupPaginationState(scopeKey, undefined),
+  );
+  const [selectedLabel, setSelectedLabel] = React.useState('');
+  const searchKey = React.useMemo(
+    () => lookupSearchKey(debouncedSearch),
+    [debouncedSearch],
+  );
+  React.useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedSearch(queryInput.trim()),
+      LOOKUP_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [queryInput]);
+  const activeLookup = lookupStateForScope(lookupState, scopeKey, searchKey);
+  const optionsQuery = useAuthorizedQuery({
+    profileSlug,
+    role: 'lecturer',
+    queryKey: queryKeyFor(searchKey, activeLookup.page),
+    fetch: ({ signal }) => loadOptions(searchKey, activeLookup.page, signal),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const readyResult =
+    optionsQuery.status === 'ready' ? optionsQuery.data : null;
+  if (readyResult !== null && lookupState.appliedResult !== readyResult) {
+    setLookupState((current) =>
+      applyLookupPage(current, scopeKey, searchKey, readyResult),
+    );
+  }
+  const items = activeLookup.items;
+  const hasMore = activeLookup.hasMore;
+  const selectedItem = items.find((item) => item.value === value);
+  const options = [
+    { value: defaultValue, label: allLabel },
+    ...(value !== defaultValue && !selectedItem
+      ? [{ value, label: selectedLabel || value }]
+      : []),
+    ...items,
+  ];
+  const isLoadingMore =
+    optionsQuery.status === 'loading' && activeLookup.page > 1;
+  const loadError = optionsQuery.status === 'error' ? optionsQuery.error : null;
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="min-w-0">
+        <Label
+          htmlFor={inputId}
+          className="mb-1.5 block text-sm leading-5 font-medium"
+        >
+          {label}
+        </Label>
+        <Input
+          id={inputId}
+          type="search"
+          value={queryInput}
+          placeholder={placeholder}
+          onChange={(event) => setQueryInput(event.target.value)}
+          className="sm:min-h-9 sm:py-1"
+        />
+      </div>
+      <Select
+        value={value}
+        onValueChange={(next) => {
+          const chosen = options.find((option) => option.value === next);
+          setSelectedLabel(next === defaultValue ? '' : (chosen?.label ?? ''));
+          onChange(next);
+        }}
+      >
+        <SelectTrigger size="sm" className="sm:py-1" aria-label={label}>
+          <SelectValue>
+            {options.find((option) => option.value === value)?.label ?? value}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem
+                key={option.value}
+                value={option.value}
+                className="min-h-11 sm:min-h-11"
+              >
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {hasMore ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          disabled={optionsQuery.status === 'loading'}
+          onClick={() => {
+            if (optionsQuery.status === 'loading') return;
+            setLookupState((current) =>
+              nextLookupPage(current, scopeKey, searchKey),
+            );
+          }}
+        >
+          {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
+        </Button>
+      ) : null}
+      {loadError ? (
+        <div className="space-y-1" role="alert">
+          <p className="text-xs text-destructive">{loadError.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void optionsQuery.refetch()}
+          >
+            {retryLabel}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ResultMonitoring({
   initialFromDate = '',
   initialToDate = '',
@@ -70,7 +247,7 @@ export function ResultMonitoring({
   initialFromDate?: string;
   initialToDate?: string;
 } = {}) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
   const urlState = useDataTableUrlState({
@@ -102,111 +279,8 @@ export function ResultMonitoring({
   const page = urlState.page;
   const pageSize = urlState.pageSize;
   const setPage = urlState.setPage;
-  const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
-  const [scenarioOptions, setScenarioOptions] = React.useState<
-    Array<{ value: string; label: string }>
-  >([]);
-
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'error'
-  >('loading');
-  const [resultPage, setResultPage] = React.useState<ResultPage | null>(null);
-  const [pilotStats, setPilotStats] = React.useState<PilotStatistics | null>(
-    null,
-  );
-  const [units, setUnits] = React.useState<UnitManagement[]>([]);
   const [isExporting, setIsExporting] = React.useState(false);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
-
-  React.useEffect(() => {
-    let cancelled = false;
-    async function loadUnitsOnce() {
-      try {
-        const all: UnitManagement[] = [];
-        let unitPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listUnits({
-            page: unitPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          unitPage += 1;
-        }
-        if (!cancelled) setUnits(all);
-      } catch {
-        // Unit dropdown stays empty if unit listing fails; table still loads.
-      }
-    }
-    async function loadStudentsOnce() {
-      try {
-        const all: Profile[] = [];
-        let userPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await identityClient.listUsers({
-            page: userPage,
-            pageSize: 100,
-            role: 'student',
-            sort: 'name',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          userPage += 1;
-        }
-        if (!cancelled) setStudentOptions(all);
-      } catch {
-        // The Student filter remains usable with All when options fail.
-      }
-    }
-    void loadUnitsOnce();
-    void loadStudentsOnce();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (unitFilter === 'all') return;
-    let cancelled = false;
-    async function loadScenarios() {
-      try {
-        const all: Array<{ value: string; label: string }> = [];
-        let scenarioPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listScenarios(unitFilter, {
-            page: scenarioPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          for (const item of res.items) {
-            const title =
-              item.published?.content.title ?? item.draft?.content.title;
-            all.push({ value: item.slug, label: title ?? item.slug });
-          }
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          scenarioPage += 1;
-        }
-        if (!cancelled) setScenarioOptions(all);
-      } catch {
-        if (!cancelled) setScenarioOptions([]);
-      }
-    }
-    void loadScenarios();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitFilter]);
 
   const resultQuery = React.useMemo(
     () => ({
@@ -234,43 +308,52 @@ export function ResultMonitoring({
     ],
   );
 
-  React.useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadState('loading');
-      try {
-        const [pageData, statsData] = await Promise.all([
-          m06Client.listResults({
-            page,
-            pageSize,
-            sort: (urlState.sorting.sort ?? 'createdAt') as
-              'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
-            direction: urlState.sorting.direction ?? 'desc',
-            ...resultQuery,
-          }),
-          m06Client.getPilotStatistics().catch(() => null),
-        ]);
-        if (cancelled) return;
-        setResultPage(pageData);
-        setPilotStats(statsData);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) return;
-        setLoadState('error');
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    page,
-    pageSize,
-    urlState.sorting.sort,
-    urlState.sorting.direction,
-    reloadNonce,
-    resultQuery,
-  ]);
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+      direction: urlState.sorting.direction ?? 'desc',
+      ...resultQuery,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      resultQuery,
+    ],
+  );
+  const resultsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerResults(profile.slug, listParams),
+    fetch: ({ signal }) => m06Client.listResults(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const statsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerPilotStatistics(profile.slug),
+    fetch: ({ signal }) => m06Client.getPilotStatistics({ signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const resultPage = resultsQuery.status === 'ready' ? resultsQuery.data : null;
+  const pilotStats = statsQuery.status === 'ready' ? statsQuery.data : null;
+  const loadState: 'loading' | 'ready' | 'error' =
+    resultsQuery.status === 'error'
+      ? 'error'
+      : resultsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const resultsRefreshError =
+    resultsQuery.status === 'ready' ? resultsQuery.refreshError : null;
+  const statsRefreshError =
+    statsQuery.status === 'ready' ? statsQuery.refreshError : null;
+  const statsLoadFailed = statsQuery.status === 'error';
 
   const rows = resultPage?.items ?? [];
 
@@ -392,6 +475,7 @@ export function ResultMonitoring({
         <div className="space-y-0.5">
           <Link
             href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
+            prefetch={false}
             className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
           >
             {row.studentName}
@@ -512,6 +596,7 @@ export function ResultMonitoring({
               locale,
             )}
             label={copy.results.inspectAction}
+            prefetch={false}
           />
         </div>
       ),
@@ -559,11 +644,33 @@ export function ResultMonitoring({
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
       >
-        <MetricGrid
-          items={summaryStats}
-          columns={4}
-          ariaLabel={copy.results.statsTitle}
-        />
+        <div className="space-y-3">
+          <MetricGrid
+            items={summaryStats}
+            columns={4}
+            ariaLabel={copy.results.statsTitle}
+          />
+          {statsLoadFailed || statsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Statistik pilot tidak tersedia saat ini.'
+                  : 'Pilot statistics are currently unavailable.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => statsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>
@@ -574,6 +681,26 @@ export function ResultMonitoring({
           >
             {copy.results.csvExportDescription}
           </p>
+          {resultsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui daftar hasil. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh results. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => resultsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             columns={columns}
             rows={rows}
@@ -605,48 +732,6 @@ export function ResultMonitoring({
                 placeholder: copy.results.searchPlaceholder,
               },
               filters: [
-                {
-                  id: 'results-student',
-                  label: copy.results.studentFilterLabel,
-                  value: studentFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...studentOptions.map((student) => ({
-                      value: student.slug,
-                      label: student.name,
-                    })),
-                  ],
-                  onChange: (value) => urlState.setFilter('student', value),
-                },
-                {
-                  id: 'results-unit',
-                  label: copy.results.unitFilterLabel,
-                  value: unitFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...units.map((u) => ({
-                      value: u.slug,
-                      label:
-                        u.published?.content.title ??
-                        u.draft?.content.title ??
-                        u.slug,
-                    })),
-                  ],
-                  onChange: (value) => {
-                    urlState.setFilters({ unit: value, scenario: 'all' });
-                    setScenarioOptions([]);
-                  },
-                },
-                {
-                  id: 'results-scenario',
-                  label: copy.results.scenarioFilterLabel,
-                  value: scenarioFilter,
-                  options: [
-                    { value: 'all', label: copy.results.allOption },
-                    ...(unitFilter === 'all' ? [] : scenarioOptions),
-                  ],
-                  onChange: (value) => urlState.setFilter('scenario', value),
-                },
                 {
                   id: 'results-activity',
                   label: copy.results.activityFilterLabel,
@@ -692,6 +777,135 @@ export function ResultMonitoring({
               onReset: resetFilters,
               extraFilters: (
                 <>
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupUnits(profile.slug, search, page)
+                    }
+                    loadOptions={async (search, page, signal) => {
+                      const res = await m02Client.listUnits(
+                        {
+                          page,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          sort: 'title',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label:
+                            item.published?.content.title ??
+                            item.draft?.content.title ??
+                            item.slug,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
+                    }}
+                    value={unitFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
+                    label={copy.results.unitFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id' ? 'Cari judul unit' : 'Search unit title'
+                    }
+                    onChange={(value) =>
+                      urlState.setFilters({ unit: value, scenario: 'all' })
+                    }
+                  />
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupStudents(profile.slug, search, page)
+                    }
+                    loadOptions={async (search, page, signal) => {
+                      const res = await identityClient.listUsers(
+                        {
+                          page,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          role: 'student',
+                          sort: 'name',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label: item.name,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
+                    }}
+                    value={studentFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
+                    label={copy.results.studentFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id'
+                        ? 'Cari nama mahasiswa'
+                        : 'Search student name'
+                    }
+                    onChange={(value) => urlState.setFilter('student', value)}
+                  />
+                  {unitFilter === 'all' ? null : (
+                    <LookupSearchFilter
+                      key={unitFilter}
+                      profileSlug={profile.slug}
+                      queryKeyFor={(search, page) =>
+                        keys.lecturerLookupScenarios(
+                          profile.slug,
+                          unitFilter,
+                          search,
+                          page,
+                        )
+                      }
+                      loadOptions={async (search, page, signal) => {
+                        const res = await m02Client.listScenarios(
+                          unitFilter,
+                          {
+                            page,
+                            pageSize: LOOKUP_PAGE_SIZE,
+                            sort: 'title',
+                            direction: 'asc',
+                            search: search || undefined,
+                          },
+                          { signal },
+                        );
+                        return {
+                          items: res.items.map((item) => ({
+                            value: item.slug,
+                            label:
+                              item.published?.content.title ??
+                              item.draft?.content.title ??
+                              item.slug,
+                          })),
+                          hasMore: lookupHasMore(res.pagination),
+                        };
+                      }}
+                      value={scenarioFilter}
+                      loadMoreLabel={copy.results.loadMoreLabel}
+                      loadingMoreLabel={copy.results.loadingMoreLabel}
+                      retryLabel={copy.results.lookupRetryLabel}
+                      label={copy.results.scenarioFilterLabel}
+                      allLabel={copy.results.allOption}
+                      placeholder={
+                        locale === 'id'
+                          ? 'Cari judul skenario'
+                          : 'Search scenario title'
+                      }
+                      onChange={(value) =>
+                        urlState.setFilter('scenario', value)
+                      }
+                    />
+                  )}
                   <div className="min-w-0">
                     <Label
                       htmlFor="results-date-from"
@@ -735,7 +949,10 @@ export function ResultMonitoring({
               <ErrorState
                 title={copy.common.errorPrefix}
                 description={copy.results.emptyDescription}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={() => {
+                  void resultsQuery.refetch();
+                  void statsQuery.refetch();
+                }}
               />
             }
             emptyState={

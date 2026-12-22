@@ -6,6 +6,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Material, Objective } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
@@ -54,7 +56,8 @@ function documentHasContent(doc: RichTextDocument): boolean {
 
 export function UnitCreate() {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const [title, setTitle] = React.useState('');
@@ -165,6 +168,11 @@ export function UnitCreate() {
         objectives: cleanedObjectives,
         materials: material as Material,
       });
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [{ resource: 'lecturer-units', unitSlug: created.slug }],
+      );
       router.push(localeHref(`/admin/learning/${created.slug}`, locale));
     } catch (err) {
       if (err instanceof ApiProblemError) {

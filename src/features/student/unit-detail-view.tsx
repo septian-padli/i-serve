@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { SessionSummary, UnitPublic } from '@/contracts/dto';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import {
   EmptyState,
   ErrorState,
@@ -36,6 +37,11 @@ import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
+import { consumeIntentPrefetch } from '@/lib/query/intent-prefetch';
+import { useIntentPrefetch } from '@/lib/query/use-intent-prefetch';
 import {
   ProgressMeter,
   deriveUnitProgressStatus,
@@ -44,6 +50,7 @@ import {
 import type { ActivityType } from '@/features/dashboard/types';
 import { activityIdentityKey } from '@/features/dashboard/semantics';
 import { getStudentUiCopy } from './student-copy';
+import { unitAccessRequest } from './unit-cache';
 import { activityHref } from './student-helpers';
 import {
   loadStudentLearningProjection,
@@ -88,25 +95,6 @@ const ACTIVITY_ILLUSTRATION: Record<
   },
 };
 export type UnitDetailProjectionState = 'loading' | 'ready' | 'error';
-export interface UnitDetailProjectionSnapshot {
-  unitSlug: string;
-  reloadNonce: number;
-  state: UnitDetailProjectionState;
-  data: StudentLearningProjection | null;
-}
-export function resolveUnitDetailProjection(
-  snapshot: UnitDetailProjectionSnapshot,
-  unitSlug: string,
-  reloadNonce: number,
-): {
-  state: UnitDetailProjectionState;
-  data: StudentLearningProjection | null;
-} {
-  if (snapshot.unitSlug !== unitSlug || snapshot.reloadNonce !== reloadNonce) {
-    return { state: 'loading', data: null };
-  }
-  return { state: snapshot.state, data: snapshot.data };
-}
 export type UnitDetailLatestAttemptState =
   'loading' | 'unavailable' | 'incomplete' | 'present' | 'empty';
 export function resolveUnitDetailLatestAttemptState(input: {
@@ -217,14 +205,52 @@ export function resolveUnitDetailLatestAttemptDisplay(
       };
   }
 }
-type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
-interface UnitDetailUnitSnapshot {
-  unitSlug: string;
-  reloadNonce: number;
-  status: UnitDetailUnitStatus;
-  unit: UnitPublic | null;
-}
+type ScenarioPracticeLinkProps = Omit<
+  React.ComponentPropsWithoutRef<typeof Link>,
+  'href'
+> & {
+  readonly href: string;
+  readonly unitSlug: string;
+  readonly scenarioSlug: string;
+};
+const ScenarioPracticeLink = React.forwardRef<
+  HTMLAnchorElement,
+  ScenarioPracticeLinkProps
+>(function ScenarioPracticeLink(
+  { href, unitSlug, scenarioSlug, onClick, ...linkProps },
+  ref,
+) {
+  const { profile } = useProtectedSession();
+  const queryKey = React.useMemo(
+    () => keys.publicScenario(profile.slug, unitSlug, scenarioSlug),
+    [profile.slug, unitSlug, scenarioSlug],
+  );
+  const fetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) =>
+      m02Client.getPublicScenario(unitSlug, scenarioSlug, { signal }),
+    [unitSlug, scenarioSlug],
+  );
+  const intent = useIntentPrefetch({
+    queryKey,
+    fetcher,
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
+  });
+  return (
+    <Link
+      ref={ref}
+      href={href}
+      {...linkProps}
+      {...intent}
+      onClick={(event) => {
+        intent.onClick();
+        onClick?.(event);
+      }}
+    />
+  );
+});
 
+type UnitDetailUnitStatus = 'loading' | 'ready' | 'not_found' | 'error';
 export function UnitDetailView({
   unitSlug,
   initialUnit,
@@ -234,130 +260,88 @@ export function UnitDetailView({
   initialUnit?: UnitPublic | null;
   initialProjection?: StudentLearningProjection;
 }) {
-  const { locale } = useProtectedSession();
+  const queryClient = useQueryClient();
+  const { profile, locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const unitQueryKey = React.useMemo(
+    () => keys.publicUnit(profile.slug, unitSlug),
+    [profile.slug, unitSlug],
+  );
+  const unitFetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) => {
+      const prefetched = consumeIntentPrefetch<UnitPublic>(
+        queryClient,
+        unitQueryKey,
+        signal,
+      );
+      return prefetched ?? m02Client.getPublicUnit(unitSlug, { signal });
+    },
+    [queryClient, unitQueryKey, unitSlug],
+  );
   const scenariosHeadingId = React.useId();
   const objectivesPanelId = React.useId();
   const materialsPanelId = React.useId();
   const [objectivesOpen, setObjectivesOpen] = React.useState(true);
   const [materialsOpen, setMaterialsOpen] = React.useState(true);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const initialStatus: UnitDetailUnitStatus =
-    initialUnit === undefined
-      ? 'loading'
-      : initialUnit === null
-        ? 'not_found'
-        : 'ready';
-  const [unitSnapshot, setUnitSnapshot] =
-    React.useState<UnitDetailUnitSnapshot>({
-      unitSlug,
-      reloadNonce: 0,
-      status: initialStatus,
-      unit: initialUnit ?? null,
-    });
-  const unitSnapshotFresh =
-    unitSnapshot.unitSlug === unitSlug &&
-    unitSnapshot.reloadNonce === reloadNonce;
-  const publicUnit = unitSnapshotFresh
-    ? unitSnapshot.unit
-    : reloadNonce > 0
+  const unitQuery = useAuthorizedQuery<UnitPublic>({
+    profileSlug: profile.slug,
+    role: 'student',
+    queryKey: unitQueryKey,
+    fetch: unitFetcher,
+    access: unitAccessRequest(unitSlug),
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
+  });
+  const projectionQuery = useAuthorizedQuery<StudentLearningProjection>({
+    profileSlug: profile.slug,
+    role: 'student',
+    queryKey: keys.studentDashboardProjection(profile.slug, [unitSlug]),
+    fetch: ({ signal }) =>
+      loadStudentLearningProjection([unitSlug], { signal }),
+    access: {},
+    ttl: 'personalProjection',
+    enabled: profile.role === 'student',
+  });
+  // SSR fixture props may fill server markup, but client revisits must pass
+  // fresh authorization before any restricted unit payload is displayed.
+  const allowInitial = typeof window === 'undefined';
+  const initialUnitDisplay = allowInitial ? initialUnit : undefined;
+  const initialProjectionDisplay = allowInitial ? initialProjection : undefined;
+  const publicUnit: UnitPublic | null =
+    unitQuery.status === 'error'
       ? null
-      : (initialUnit ?? null);
-  const status: UnitDetailUnitStatus = unitSnapshotFresh
-    ? unitSnapshot.status
-    : reloadNonce > 0
-      ? 'loading'
-      : initialStatus;
-
-  const [projectionSnapshot, setProjectionSnapshot] =
-    React.useState<UnitDetailProjectionSnapshot>(() =>
-      initialProjection
-        ? {
-            unitSlug,
-            reloadNonce: 0,
-            state: 'ready',
-            data: initialProjection,
-          }
-        : {
-            unitSlug,
-            reloadNonce: 0,
-            state: 'loading',
-            data: null,
-          },
-    );
-  const { state: projectionState, data: projectionData } =
-    resolveUnitDetailProjection(projectionSnapshot, unitSlug, reloadNonce);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    async function loadProjection() {
-      try {
-        const data = await loadStudentLearningProjection([unitSlug]);
-        if (cancelled) return;
-        setProjectionSnapshot({
-          unitSlug,
-          reloadNonce,
-          state: 'ready',
-          data,
-        });
-      } catch {
-        if (cancelled) return;
-        setProjectionSnapshot({
-          unitSlug,
-          reloadNonce,
-          state: 'error',
-          data: null,
-        });
-      }
-    }
-    void loadProjection();
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadNonce, unitSlug]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const fetched = await m02Client.getPublicUnit(unitSlug);
-        if (cancelled) return;
-        setUnitSnapshot({
-          unitSlug,
-          reloadNonce,
-          status: 'ready',
-          unit: fetched,
-        });
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setUnitSnapshot({
-            unitSlug,
-            reloadNonce,
-            status: 'not_found',
-            unit: null,
-          });
-        } else {
-          setUnitSnapshot({
-            unitSlug,
-            reloadNonce,
-            status: 'error',
-            unit: null,
-          });
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, reloadNonce, initialUnit]);
+      : (unitQuery.data ?? initialUnitDisplay ?? null);
+  const status: UnitDetailUnitStatus =
+    unitQuery.status === 'error'
+      ? unitQuery.error instanceof ApiProblemError &&
+        (unitQuery.error.status === 404 || unitQuery.error.status === 400)
+        ? 'not_found'
+        : 'error'
+      : unitQuery.status === 'ready'
+        ? publicUnit
+          ? 'ready'
+          : 'not_found'
+        : publicUnit
+          ? 'ready'
+          : initialUnit === null && allowInitial
+            ? 'not_found'
+            : 'loading';
+  const projectionData =
+    projectionQuery.status === 'error'
+      ? null
+      : (projectionQuery.data ?? initialProjectionDisplay ?? null);
+  const projectionState: 'loading' | 'ready' | 'error' =
+    projectionQuery.status === 'error'
+      ? 'error'
+      : projectionQuery.status === 'ready'
+        ? 'ready'
+        : projectionData
+          ? 'ready'
+          : 'loading';
+  const unitRefreshError =
+    unitQuery.status === 'ready' ? unitQuery.refreshError : null;
+  const projectionRefreshError =
+    projectionQuery.status === 'ready' ? projectionQuery.refreshError : null;
 
   const unitAttemptSummary =
     projectionState === 'ready'
@@ -401,7 +385,7 @@ export function UnitDetailView({
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void unitQuery.refetch()}
         />
       </div>
     );
@@ -577,6 +561,29 @@ export function UnitDetailView({
         <p role="alert" className="text-xs leading-relaxed text-destructive">
           {copy.unitDetail.historyLoadError}
         </p>
+      ) : null}
+      {unitRefreshError || projectionRefreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>
+            {unitRefreshError
+              ? copy.learning.errorDescription
+              : copy.unitDetail.historyLoadError}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (unitRefreshError) unitQuery.refetch();
+              if (projectionRefreshError) projectionQuery.refetch();
+            }}
+          >
+            {getUiCopy(locale).actions.retry}
+          </Button>
+        </div>
       ) : null}
       {projectionState === 'ready' && projectionData?.truncated ? (
         <p
@@ -899,7 +906,11 @@ export function UnitDetailView({
                                   tone={ACTIVITY_CARD_TONE[activityType]}
                                   className="mt-auto w-full justify-between"
                                 >
-                                  <Link href={href}>
+                                  <ScenarioPracticeLink
+                                    href={href}
+                                    unitSlug={publicUnit.slug}
+                                    scenarioSlug={scenario.slug}
+                                  >
                                     <span>
                                       {
                                         copy.unitDetail.startActivity[
@@ -911,7 +922,7 @@ export function UnitDetailView({
                                       className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
                                       aria-hidden="true"
                                     />
-                                  </Link>
+                                  </ScenarioPracticeLink>
                                 </Button>
                               </Card>
                             );

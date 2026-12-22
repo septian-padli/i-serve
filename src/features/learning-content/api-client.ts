@@ -23,6 +23,7 @@ import type {
   ScenarioManagementPage,
   ScenarioPatch,
   ScenarioPublic,
+  UnitCardPage,
   UnitCreate,
   UnitManagement,
   UnitManagementPage,
@@ -37,9 +38,11 @@ export class ApiProblemError extends Error {
   readonly status: number;
   readonly code: string;
   readonly issues: Array<{ path: string; code: string; message: string }>;
-
+  /** Original response headers, kept so Retry-After can pace client retries. */
+  readonly headers: Headers | null;
   constructor(
     problem: Partial<Problem> & { status: number; message?: string },
+    headers?: Headers | null,
   ) {
     super(
       problem.detail ?? problem.title ?? problem.message ?? 'Request failed',
@@ -48,6 +51,7 @@ export class ApiProblemError extends Error {
     this.status = problem.status;
     this.code = problem.code ?? 'TECHNICAL_FAILURE';
     this.issues = problem.issues ?? [];
+    this.headers = headers ?? null;
   }
 }
 
@@ -69,7 +73,6 @@ export async function requestJson<T>(
       ...(init?.headers ?? {}),
     },
   });
-
   if (!response.ok) {
     let payload: Partial<Problem> = {};
     try {
@@ -77,11 +80,14 @@ export async function requestJson<T>(
     } catch {
       // Ignore malformed error body
     }
-    throw new ApiProblemError({
-      ...payload,
-      status: response.status,
-      message: response.statusText,
-    });
+    throw new ApiProblemError(
+      {
+        ...payload,
+        status: response.status,
+        message: response.statusText,
+      },
+      response.headers,
+    );
   }
 
   const etag = response.headers.get('etag');
@@ -112,47 +118,76 @@ export function makeIdempotencyKey(prefix: string): string {
 
 export const m02Client = {
   // Student Catalog
-  async listPublicUnits(params?: {
-    page?: number;
-    pageSize?: number;
-    sort?: 'title' | 'slug';
-    direction?: 'asc' | 'desc';
-    search?: string;
-  }): Promise<PublicUnitPage> {
+  async listPublicUnits(
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'title' | 'slug';
+      direction?: 'asc' | 'desc';
+      search?: string;
+    },
+    init?: { signal?: AbortSignal },
+  ): Promise<PublicUnitPage> {
     const { data } = await requestJson<PublicUnitPage>(
       `/api/v1/learning/units${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
     );
     return data;
   },
-
-  async getPublicUnit(unitSlug: string): Promise<UnitPublic> {
+  async listPublicUnitCards(
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'title' | 'slug';
+      direction?: 'asc' | 'desc';
+      search?: string;
+    },
+    init?: { signal?: AbortSignal },
+  ): Promise<UnitCardPage> {
+    const { data } = await requestJson<UnitCardPage>(
+      `/api/v1/learning/units${buildQuery({ ...params, view: 'card' })}`,
+      { signal: init?.signal },
+    );
+    return data;
+  },
+  async getPublicUnit(
+    unitSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<UnitPublic> {
     const { data } = await requestJson<UnitPublic>(
       `/api/v1/learning/units/${encodeURIComponent(unitSlug)}`,
+      { signal: init?.signal },
     );
     return data;
   },
-
   async getPublicScenario(
     unitSlug: string,
     scenarioSlug: string,
+    init?: { signal?: AbortSignal },
   ): Promise<ScenarioPublic> {
     const { data } = await requestJson<ScenarioPublic>(
       `/api/v1/learning/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}`,
+      { signal: init?.signal },
     );
     return data;
   },
 
   // Lecturer Units
-  async listUnits(params?: {
-    page?: number;
-    pageSize?: number;
-    sort?: 'title' | 'slug' | 'updatedAt';
-    direction?: 'asc' | 'desc';
-    status?: 'draft' | 'published';
-    search?: string;
-  }): Promise<UnitManagementPage> {
+  async listUnits(
+    params?: {
+      page?: number;
+      pageSize?: number;
+      sort?: 'title' | 'slug' | 'updatedAt';
+      direction?: 'asc' | 'desc';
+      status?: 'draft' | 'published';
+      search?: string;
+      include?: 'summary';
+    },
+    init?: { signal?: AbortSignal },
+  ): Promise<UnitManagementPage> {
     const { data } = await requestJson<UnitManagementPage>(
       `/api/v1/units${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -164,9 +199,13 @@ export const m02Client = {
     });
   },
 
-  getUnit(unitSlug: string): Promise<EtagResult<UnitManagement>> {
+  getUnit(
+    unitSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<EtagResult<UnitManagement>> {
     return requestJson<UnitManagement>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}`,
+      { signal: init?.signal },
     );
   },
 
@@ -192,9 +231,13 @@ export const m02Client = {
     });
   },
 
-  async checkUnitReadiness(unitSlug: string): Promise<Readiness> {
+  async checkUnitReadiness(
+    unitSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<Readiness> {
     const { data } = await requestJson<Readiness>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/readiness`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -246,9 +289,11 @@ export const m02Client = {
       status?: 'draft' | 'published';
       search?: string;
     },
+    init?: { signal?: AbortSignal },
   ): Promise<ScenarioManagementPage> {
     const { data } = await requestJson<ScenarioManagementPage>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -269,9 +314,11 @@ export const m02Client = {
   getScenario(
     unitSlug: string,
     scenarioSlug: string,
+    init?: { signal?: AbortSignal },
   ): Promise<EtagResult<ScenarioManagement>> {
     return requestJson<ScenarioManagement>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}`,
+      { signal: init?.signal },
     );
   },
 
@@ -308,9 +355,11 @@ export const m02Client = {
   async checkScenarioReadiness(
     unitSlug: string,
     scenarioSlug: string,
+    init?: { signal?: AbortSignal },
   ): Promise<Readiness> {
     const { data } = await requestJson<Readiness>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/readiness`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -361,9 +410,11 @@ export const m02Client = {
   async listActivityConfigs(
     unitSlug: string,
     scenarioSlug: string,
+    init?: { signal?: AbortSignal },
   ): Promise<ConfigList> {
     const { data } = await requestJson<ConfigList>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -466,9 +517,11 @@ export const m02Client = {
       sort?: 'position' | 'createdAt';
       direction?: 'asc' | 'desc';
     },
+    init?: { signal?: AbortSignal },
   ): Promise<EtagResult<QuestionPage>> {
     return requestJson<QuestionPage>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/activity/questions${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
     );
   },
 
@@ -607,9 +660,11 @@ export const m02Client = {
       sort?: 'position' | 'createdAt';
       direction?: 'asc' | 'desc';
     },
+    init?: { signal?: AbortSignal },
   ): Promise<EtagResult<VocabReferencePage>> {
     return requestJson<VocabReferencePage>(
       `/api/v1/units/${encodeURIComponent(unitSlug)}/scenarios/${encodeURIComponent(scenarioSlug)}/activities/vocab_focus/references${buildQuery(params ?? {})}`,
+      { signal: init?.signal },
     );
   },
 

@@ -14,6 +14,7 @@ import {
   and,
   desc,
   eq,
+  inArray,
   isNotNull,
   isNull,
   sql,
@@ -23,6 +24,7 @@ import {
   learningUnits,
   learningUnitVersions,
   scenarios,
+  unitStatistics,
 } from '../../infrastructure/database/schema';
 import { computeEntityEtag, verifyIfMatch } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
@@ -219,6 +221,18 @@ export async function listManagedUnits(
     };
   }
   const search = searchParams.get('search')?.trim().toLowerCase() ?? '';
+  const include = searchParams.get('include');
+  if (include !== null && include !== 'summary') {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        detail: 'include must be summary when provided',
+      },
+    };
+  }
+  const includeSummary = include === 'summary';
 
   const allUnits = await db.select().from(learningUnits);
   const allVersions = await db
@@ -285,10 +299,50 @@ export async function listManagedUnits(
     );
   });
 
+  const pageItems = filtered.slice(offset, offset + pageSize);
+  if (includeSummary && pageItems.length > 0) {
+    const slugs = pageItems.map((item) => item.slug);
+    const unitRows = await db
+      .select({ id: learningUnits.id, slug: learningUnits.slug })
+      .from(learningUnits)
+      .where(inArray(learningUnits.slug, slugs));
+    const unitIds = unitRows.map((row) => row.id);
+    const idBySlug = new Map(unitRows.map((row) => [row.slug, row.id]));
+    const [scenarioRows, statisticRows] = await Promise.all([
+      db
+        .select({
+          unitId: scenarios.unitId,
+          total: sql<number>`count(*)::int`,
+        })
+        .from(scenarios)
+        .where(inArray(scenarios.unitId, unitIds))
+        .groupBy(scenarios.unitId),
+      db
+        .select({
+          unitId: unitStatistics.unitId,
+          sourceSessionCount: unitStatistics.sourceSessionCount,
+        })
+        .from(unitStatistics)
+        .where(inArray(unitStatistics.unitId, unitIds)),
+    ]);
+    const scenarioCountByUnit = new Map(
+      scenarioRows.map((row) => [row.unitId, Number(row.total)]),
+    );
+    const sessionsByUnit = new Map(
+      statisticRows.map((row) => [row.unitId, Number(row.sourceSessionCount)]),
+    );
+    for (const item of pageItems) {
+      const unitId = idBySlug.get(item.slug);
+      item.scenarioCount = unitId ? (scenarioCountByUnit.get(unitId) ?? 0) : 0;
+      item.sourceSessionCount = unitId
+        ? (sessionsByUnit.get(unitId) ?? null)
+        : null;
+    }
+  }
   return {
     ok: true,
     page: {
-      items: filtered.slice(offset, offset + pageSize),
+      items: pageItems,
       pagination: {
         page,
         pageSize,

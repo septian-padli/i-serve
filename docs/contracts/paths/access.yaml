@@ -1,0 +1,116 @@
+paths:
+  /api/v1/me/access:
+    get:
+      tags:
+      - identity
+      operationId: getAccessSnapshot
+      summary: Validate fresh account scope and requested resource access revisions
+      description: Minimal read-only fresh validation for cached restricted views. Validates active session, account status and role through the existing guard, then returns availability and opaque revision tokens only for identifiers explicitly requested by the caller. Returns no titles, content, counts or existence signal beyond the requested identifiers; unknown and unauthorized identifiers share the same denial shape.
+      security:
+      - sessionCookie: []
+      x-access: authenticated
+      x-requirements:
+      - FR-105
+      x-database-tables:
+      - users
+      - user_profiles
+      - learning_units
+      - learning_unit_versions
+      - scenarios
+      - scenario_versions
+      - activity_configurations
+      - banners
+      - practice_sessions
+      - assessment_results
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      parameters:
+      - name: unitSlugs
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+        description: Comma-separated up to 20 unit slugs to validate.
+      - name: scenarioRefs
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+        description: Comma-separated up to 20 unitSlug/scenarioSlug references.
+      - name: bannerIds
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+        description: Comma-separated up to 20 banner UUIDv7 identifiers.
+      - name: resultSlugs
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+        description: Comma-separated up to 20 session slugs.
+      - name: catalog
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2048
+        description: URL-encoded catalog list context (page, pageSize, sort, direction, search). When present, the snapshot returns a page-scoped catalog revision bound to that context.
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/identity/AccessSnapshot.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive account
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Invalid or excessive access validation identifiers
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

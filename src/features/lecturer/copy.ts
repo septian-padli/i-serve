@@ -477,6 +477,9 @@ export interface LecturerCopy {
     dateRangeNote: string;
     periodFilterLabel: string;
     allOption: string;
+    loadMoreLabel: string;
+    loadingMoreLabel: string;
+    lookupRetryLabel: string;
     interactionStatuses: Record<
       | 'created'
       | 'active'
@@ -1252,6 +1255,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Calendar dates convert to UTC boundaries; the start is inclusive and the end date includes the full UTC day.',
       periodFilterLabel: 'Period',
       allOption: 'All',
+      loadMoreLabel: 'Load more',
+      loadingMoreLabel: 'Loading...',
+      lookupRetryLabel: 'Retry',
       interactionStatuses: {
         created: 'Created',
         active: 'Active',
@@ -2058,6 +2064,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Tanggal kalender dikonversi ke batas UTC; awal inklusif dan tanggal akhir mencakup satu hari UTC penuh.',
       periodFilterLabel: 'Periode',
       allOption: 'Semua',
+      loadMoreLabel: 'Muat lebih banyak',
+      loadingMoreLabel: 'Memuat...',
+      lookupRetryLabel: 'Coba lagi',
       interactionStatuses: {
         created: 'Dibuat',
         active: 'Aktif',

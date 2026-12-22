@@ -1,0 +1,7 @@
+timestamp_utc,phase,event,host_mem_free_pct,swap_total_mib,swap_used_mib,swap_free_mib,disk_avail_gib,docker_alloc_cpu,docker_alloc_mem_gib,postgres_mem_mib,garage_mem_mib,postgres_mem_peak_mib,duration_s,notes
+2026-12-21T21:31:42Z,M0,baseline before t1,49,5120,3939,1181,37,4,3.825,,,,,"5 developer containers healthy ~608MiB total; no t1 state; Docker 48 images/22.33GB; 38 volumes/4.079GB; build cache 22.69GB"
+2026-12-21T22:34:53Z,M1,PostgreSQL ready first t1,47,4096,3117.94,978.06,,4,3.825,28.51,0,,7.112,"generation abec1f1b; container iserve-testenv-t1-fd4ffe57-postgres-1; 127.0.0.1:5600; healthy; memory from docker stats"
+,M2,targeted banner DB invocation,,,,,,,,,,154.75,3.102,"exact host snapshot timestamp unavailable; PostgreSQL cgroup memory.peak 162263040 bytes observed after 11-case banner invocation; invocation wall 3.102s"
+2026-12-21T22:35:52Z,M3,PostgreSQL plus Garage ready,42,4096,3109.94,986.06,,4,3.825,49.18,7.227,154.75,8.856,"docker stats snapshot at 22:35:52Z; Garage start duration 8.856s; idle pair sum 56.4MiB; do not double count Docker VM allocation"
+,not-captured,idle before down,,,,,,,,47.01,6.492,,,"docker stats just before shutdown on generation c7ec3c1e; no timestamp captured"
+2026-12-21T22:41:42Z,M4,after reset and final audit,45,4096,3109.94,986.06,35,4,3.825,0,0,,,"no t1 containers/volumes/networks/listeners/leases/metadata; developer containers unchanged healthy ~608MiB; unrelated Docker image additions observed (51 images/22.48GB)"

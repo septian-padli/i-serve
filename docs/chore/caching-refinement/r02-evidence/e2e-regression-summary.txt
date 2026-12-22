@@ -1,0 +1,26 @@
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer] EmailDeliveryError: Email delivery failed
+  ✓   1 [chromium] › e2e/auth-guards.spec.ts:52:3 › authentication and authorization boundary › anonymous visitors are redirected before any protected content renders (1.7s)
+[WebServer] EmailDeliveryError: Email delivery failed
+  ✓   2 [chromium] › e2e/auth-guards.spec.ts:74:3 › authentication and authorization boundary › a real Student registration yields a real session and Student content (1.3s)
+  ✓   3 [chromium] › e2e/auth-guards.spec.ts:84:3 › authentication and authorization boundary › a signed-in Student sees the dashboard entry and loses the auth screens (1.2s)
+  ✓   4 [chromium] › e2e/auth-guards.spec.ts:109:3 › authentication and authorization boundary › Student sessions are denied every Lecturer route, including deep routes (757ms)
+  ✓   5 [chromium] › e2e/auth-guards.spec.ts:132:3 › authentication and authorization boundary › the real Lecturer session is denied every Student route (1.3s)
+  ✓   6 [chromium] › e2e/auth-guards.spec.ts:156:3 › authentication and authorization boundary › a signed-in Lecturer sees the Lecturer dashboard entry and cannot open auth screens (12.2s)
+  ✓   7 [chromium] › e2e/auth-guards.spec.ts:175:3 › authentication and authorization boundary › an inactive Student is denied even with a valid session and recovers when reactivated (502ms)
+[WebServer] EmailDeliveryError: Email delivery failed
+  ✓   8 [chromium] › e2e/auth-guards.spec.ts:197:3 › authentication and authorization boundary › a valid auth identity without an application profile fails closed (1.3s)
+  ✓   9 [chromium] › e2e/banners.spec.ts:29:1 › Lecturer creates, edits, activates, uploads and deletes a banner (1.7s)
+[WebServer] EmailDeliveryError: Email delivery failed
+  ✓  10 [chromium] › e2e/banners.spec.ts:115:1 › Student dashboard shows only active banners and hides the empty carousel (12.5s)
+  ✓  11 [chromium] › e2e/banners.spec.ts:148:1 › the Add action stops at five banners (825ms)
+  ✓  12 [chromium] › e2e/banners.spec.ts:165:1 › Lecturer reorders banners and reloads the saved order (924ms)
+  ✓  13 [chromium] › e2e/banners.spec.ts:197:1 › the banner image endpoint rejects a non-4:1 image (51ms)
+  ✓  14 [chromium] › e2e/r01-access-api.spec.ts:7:3 › R01 fresh access validation API › rejects unauthenticated access validation requests (6ms)
+  ✓  15 [chromium] › e2e/r01-access-api.spec.ts:16:3 › R01 fresh access validation API › validates scope and returns opaque unit/result availability only (864ms)
+  ✓  16 [chromium] › e2e/r01-caching.spec.ts:55:3 › R01 cached reads and fresh authorization › warm student navigation reuses data and runs mandatory access validation (2.2s)
+  ✓  17 [chromium] › e2e/r01-caching.spec.ts:104:3 › R01 cached reads and fresh authorization › validation failure hides cached restricted content and recovers without data refetch (12.6s)
+  ✓  18 [chromium] › e2e/r01-caching.spec.ts:143:3 › R01 cached reads and fresh authorization › logout and account switch never leak the previous account cache (1.4s)
+  ✓  19 [chromium] › e2e/r01-caching.spec.ts:172:3 › R01 cached reads and fresh authorization › lecturer availability change invalidates the warm student unit revision (13.1s)
+  19 passed (1.4m)

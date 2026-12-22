@@ -14,6 +14,8 @@ export interface RowActionLinkProps {
   visibleLabel?: string;
   icon?: React.ReactNode;
   className?: string;
+  /** Set false for dynamic, data-sensitive destinations that should fetch on click only. */
+  prefetch?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function RowActionLink({
   visibleLabel,
   icon,
   className,
+  prefetch,
 }: RowActionLinkProps) {
   if (visibleLabel) {
     return (
@@ -39,7 +42,12 @@ export function RowActionLink({
           className,
         )}
       >
-        <Link href={href} aria-label={label} title={tooltip ?? label}>
+        <Link
+          href={href}
+          prefetch={prefetch}
+          aria-label={label}
+          title={tooltip ?? label}
+        >
           {icon ?? <Eye aria-hidden="true" />}
           <span>{visibleLabel}</span>
         </Link>
@@ -57,7 +65,12 @@ export function RowActionLink({
         className,
       )}
     >
-      <Link href={href} aria-label={label} title={tooltip ?? label}>
+      <Link
+        href={href}
+        prefetch={prefetch}
+        aria-label={label}
+        title={tooltip ?? label}
+      >
         {icon ?? <Eye aria-hidden="true" />}
       </Link>
     </Button>

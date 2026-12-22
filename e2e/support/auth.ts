@@ -1,5 +1,6 @@
 import { expect, type Page, type Response } from '@playwright/test';
 import { markEmailVerified } from './db';
+import { retryDelaySeconds } from './retry-after';
 
 const REQUIRED_SUFFIX = String.raw`(?: \((?:required|wajib diisi)\))?`;
 
@@ -38,11 +39,11 @@ async function submitAuth(
   if (response.status() !== 429) {
     return response;
   }
-  const retryAfterSeconds = Number(response.headers()['retry-after'] ?? 10);
+  const headers = response.headers();
   // Real wait required: the shared local limiter enforces a 10s window, and
   // fake time cannot advance the server's clock.
   await page.waitForTimeout(
-    Math.min(Math.max(retryAfterSeconds, 1) + 1, 15) * 1000,
+    retryDelaySeconds(headers['x-retry-after'], headers['retry-after']) * 1000,
   );
   const retryPromise = page.waitForResponse(
     (retryResponse) =>
@@ -96,6 +97,9 @@ export async function registerStudent(
   await page.goto('/login');
   await signIn(page, email, password);
   await expect(page).toHaveURL(/\/app(\?|$)/);
+  await expect(
+    page.getByRole('button', { name: ACCOUNT_MENU_BUTTON }),
+  ).toBeVisible();
 }
 
 export async function signIn(
@@ -118,6 +122,16 @@ export async function signOut(page: Page): Promise<void> {
 
 export async function expectOnLogin(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/login(\?|$)/);
+}
+
+/**
+ * Clears cookies from a blank document. Protected pages react to a missing
+ * session by redirecting; leaving them first prevents that client guard from
+ * racing the next public navigation.
+ */
+export async function clearBrowserCookies(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.context().clearCookies();
 }
 
 /** Better Auth returns null when no session is active. */

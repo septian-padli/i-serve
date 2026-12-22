@@ -38,7 +38,6 @@ import {
 import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
-  m02Client,
   makeIdempotencyKey,
 } from '@/features/learning-content/api-client';
 import {
@@ -61,7 +60,12 @@ import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
+import { usePracticeContent } from './use-practice-content';
 import { getStudentUiCopy } from './student-copy';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { isSignedReadUrlUsable } from '@/lib/media/signed-read-url';
 import { VocabItemPanel } from './vocab-item-panel';
 
 type VocabPhase =
@@ -119,25 +123,17 @@ export function VocabFocusPractice({
   initialScenario?: ScenarioPublic | null;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
   const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [publicScenario, setPublicScenario] =
-    React.useState<ScenarioPublic | null>(initialScenario ?? null);
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
-    initialUnit !== undefined && initialScenario !== undefined
-      ? initialUnit && initialScenario
-        ? 'ready'
-        : 'not_found'
-      : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
+    unitSlug,
+    scenarioSlug,
+    initialUnit,
+    initialScenario,
+  });
 
   const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
   const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
@@ -171,21 +167,18 @@ export function VocabFocusPractice({
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const playbackInFlightRef = React.useRef(false);
   const previewUrlRef = React.useRef<string | null>(null);
   const pendingAnswerRef = React.useRef<{
     position: number;
     key: string;
     blob: Blob;
   } | null>(null);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
 
   const releaseRecording = React.useCallback(() => {
@@ -210,44 +203,6 @@ export function VocabFocusPractice({
     }, 100);
     return () => clearInterval(timer);
   }, [isRecording]);
-
-  React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) {
-      return;
-    }
-
-    let cancelled = false;
-    async function loadContent() {
-      setLoadState('loading');
-      try {
-        const [unitData, scenarioData] = await Promise.all([
-          m02Client.getPublicUnit(unitSlug),
-          m02Client.getPublicScenario(unitSlug, scenarioSlug),
-        ]);
-        if (cancelled) return;
-        setPublicUnit(unitData);
-        setPublicScenario(scenarioData);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setPublicUnit(null);
-          setPublicScenario(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-
-    void loadContent();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, scenarioSlug, initialUnit, initialScenario, reloadNonce]);
 
   React.useEffect(() => {
     return () => {
@@ -423,7 +378,7 @@ export function VocabFocusPractice({
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={retry}
         />
       </PracticeFrame>
     );
@@ -606,6 +561,8 @@ export function VocabFocusPractice({
 
   const handlePlayReferenceAudio = async () => {
     if (!sessionSlug || !etagRef.current || !currentItem) return;
+    if (playbackInFlightRef.current) return;
+    playbackInFlightRef.current = true;
     setActionError(null);
     setIsBusy(true);
     try {
@@ -615,6 +572,16 @@ export function VocabFocusPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      if (
+        !isSignedReadUrlUsable({
+          url: data.url,
+          expiresAt: data.expiresAt,
+        })
+      ) {
+        setAudioUrl(null);
+        setActionError(copy.activity.playbackErrorBody);
+        return;
+      }
       setAudioUrl(data.url);
       await refreshSession(sessionSlug);
       if (audioRef.current) {
@@ -635,10 +602,10 @@ export function VocabFocusPractice({
         );
       }
     } finally {
+      playbackInFlightRef.current = false;
       setIsBusy(false);
     }
   };
-
   const submitRecordedAnswer = async () => {
     const pending = pendingAnswerRef.current;
     if (
@@ -774,42 +741,31 @@ export function VocabFocusPractice({
     void handleStartRecording();
   };
 
-  const pollAssessmentUntilTerminal = async (
+  const pollAssessmentUntilTerminal = (
     slug: string,
     initialDelayMs: number,
   ) => {
-    const runId = ++pollRunRef.current;
-    let delayMs = Math.max(500, initialDelayMs);
-
-    while (pollRunRef.current === runId) {
-      await new Promise<void>((resolve) => {
-        pollTimerRef.current = setTimeout(resolve, delayMs);
-      });
-      if (pollRunRef.current !== runId) return;
-
-      try {
-        const { data, etag } = await m05Client.getSessionStatus(slug);
-        if (pollRunRef.current !== runId) return;
+    clearPollTimer();
+    pollStopRef.current = subscribeAssessmentPolling({
+      scope: { profileSlug: profile.slug, role: 'student' },
+      sessionSlug: slug,
+      initialDelayMs: Math.max(500, initialDelayMs),
+      fetchStatus: (signal) => m05Client.getSessionStatus(slug, { signal }),
+      onStatus: (data, etag) => {
         if (etag) etagRef.current = etag;
         setSessionStatus(data);
-
-        const terminal =
-          data.assessmentStatus !== null &&
-          data.assessmentStatus !== 'pending' &&
-          data.assessmentStatus !== 'processing';
-        if (terminal) {
-          setPhase('completed');
-          return;
-        }
-        delayMs = Math.max(800, data.pollAfterMs ?? 1500);
-      } catch (err) {
-        if (pollRunRef.current !== runId) return;
+      },
+      onTerminal: () => {
+        notifyStudentSessionMutation(queryClient, profile.slug, slug);
+        setPhase('completed');
+      },
+      onError: (err, retryable) => {
+        if (retryable) return;
         setActionError(
           err instanceof Error ? err.message : copy.practice.stateErrorTitle,
         );
-        return;
-      }
-    }
+      },
+    });
   };
 
   const handleFinishSession = async () => {
@@ -824,6 +780,7 @@ export function VocabFocusPractice({
       );
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
 
       const terminal =
         data.assessmentStatus !== null &&
@@ -864,6 +821,7 @@ export function VocabFocusPractice({
       );
       if (etag) etagRef.current = etag;
       setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
       writeStoredValue(storageKey, null);
       setPhase('cancelled');
     } catch (err) {
@@ -985,7 +943,10 @@ export function VocabFocusPractice({
 
             <div className="flex items-center justify-between gap-2">
               <nav
-                aria-label={copy.vocab.progressLabel(resolvedCount, targetCount)}
+                aria-label={copy.vocab.progressLabel(
+                  resolvedCount,
+                  targetCount,
+                )}
                 className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-1 py-1.5"
               >
                 <span className="hidden shrink-0 rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground md:inline-flex">
@@ -995,7 +956,8 @@ export function VocabFocusPractice({
                   {items.map((item) => {
                     const selected = activePosition === item.position;
                     const reachable = isPositionReachable(item.position);
-                    const statusLabel = copy.vocab.itemStatusLabels[item.status];
+                    const statusLabel =
+                      copy.vocab.itemStatusLabels[item.status];
                     return (
                       <li key={item.position} className="shrink-0">
                         <button
@@ -1164,9 +1126,7 @@ export function VocabFocusPractice({
               className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
             >
               <PhoneOff className="size-4" aria-hidden="true" />
-              <span className="sm:hidden">
-                {copy.vocab.cancelCompactLabel}
-              </span>
+              <span className="sm:hidden">{copy.vocab.cancelCompactLabel}</span>
               <span className="hidden sm:inline">
                 {copy.practice.cancelSessionAction}
               </span>

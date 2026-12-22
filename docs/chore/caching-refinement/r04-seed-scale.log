@@ -1,0 +1,12 @@
+PostgresError: source database "iserve_e2e_r04_before_test" is being accessed by other users
+    errno: "55006",
+   detail: "There are 20 other sessions using the database.",
+ severity: "ERROR",
+     file: "dbcommands.c",
+  routine: "createdb",
+     code: "ERR_POSTGRES_SERVER_ERROR"
+
+      at wrapPostgresError (internal:sql/postgres:171:27)
+      at onRejectPostgresQuery (internal:sql/postgres:199:33)
+
+Bun v1.3.14 (macOS arm64)

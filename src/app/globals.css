@@ -471,7 +471,11 @@ body:has([data-appearance='dark']) {
   --secondary: var(--color-blue-400);
   --secondary-foreground: var(--color-blue-950);
   --secondary-hover: var(--color-blue-300);
-  --secondary-subtle: color-mix(in srgb, var(--color-blue-400) 16%, transparent);
+  --secondary-subtle: color-mix(
+    in srgb,
+    var(--color-blue-400) 16%,
+    transparent
+  );
   --secondary-subtle-foreground: var(--color-blue-200);
 
   --muted: rgba(248, 242, 232, 0.08);
@@ -490,13 +494,21 @@ body:has([data-appearance='dark']) {
   --destructive: var(--color-rose-400);
   --destructive-foreground: var(--color-rose-950);
   --destructive-hover: var(--color-rose-300);
-  --destructive-subtle: color-mix(in srgb, var(--color-rose-400) 16%, transparent);
+  --destructive-subtle: color-mix(
+    in srgb,
+    var(--color-rose-400) 16%,
+    transparent
+  );
   --destructive-subtle-foreground: var(--color-rose-200);
 
   --success: var(--color-emerald-400);
   --success-foreground: var(--color-emerald-950);
   --success-hover: var(--color-emerald-300);
-  --success-subtle: color-mix(in srgb, var(--color-emerald-400) 16%, transparent);
+  --success-subtle: color-mix(
+    in srgb,
+    var(--color-emerald-400) 16%,
+    transparent
+  );
   --success-subtle-foreground: var(--color-emerald-200);
 
   --warning: #f7c873;

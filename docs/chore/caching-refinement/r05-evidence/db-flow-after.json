@@ -1,0 +1,1228 @@
+{
+  "label": "after",
+  "sizes": [
+    6,
+    100,
+    1000
+  ],
+  "reps": 20,
+  "concurrency": 4,
+  "concurrentReps": 20,
+  "runs": [
+    {
+      "label": "after",
+      "size": 6,
+      "database": "iserve_e2e_r05_after_scale6_test",
+      "baseUrl": "http://127.0.0.1:3280",
+      "generatedAt": "2026-12-20T16:59:13.359Z",
+      "flows": [
+        {
+          "id": "lecturer_dashboard",
+          "path": "/api/v1/statistics/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "7e30d660b69cf202c2cf9970d9567697693c2a5af04976c3081e1c8a4b1def6e",
+          "latencyMs": {
+            "p50": 25.273,
+            "p95": 33.05,
+            "mean": 25.806,
+            "min": 19.391,
+            "max": 33.969
+          },
+          "sqlPerOp": {
+            "calls": 17,
+            "execMs": 0.502,
+            "rows": 46,
+            "sharedBlocks": 99,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 170.049,
+            "throughputRps": 117.61,
+            "p95Ms": 41.295,
+            "failures": 0,
+            "sqlCallsPerOp": 17
+          }
+        },
+        {
+          "id": "lecturer_results_page",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "d3a2b18555e21ce8ac3d4a0c85488296d5b1403adf2d0072ebf62757e711e9ee",
+          "latencyMs": {
+            "p50": 5.526,
+            "p95": 11.43,
+            "mean": 6.765,
+            "min": 4.185,
+            "max": 12.237
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.142,
+            "rows": 19,
+            "sharedBlocks": 16,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 64.599,
+            "throughputRps": 309.6,
+            "p95Ms": 17.534,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "4ece0e9f50c04dc3ab1223035f7ec687cc1552189429cc41a10f9a9717042f9f",
+          "latencyMs": {
+            "p50": 6.465,
+            "p95": 10.788,
+            "mean": 7.21,
+            "min": 4.756,
+            "max": 11.994
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.158,
+            "rows": 4,
+            "sharedBlocks": 23,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 67.341,
+            "throughputRps": 296.99,
+            "p95Ms": 17.524,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_results_filtered",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-5d18c2f9c63e4bb88965f76067519605",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "a5be2cbf36d16a408cb5b02b338b34860f008f9d0998099d4a0c97bee732a92f",
+          "latencyMs": {
+            "p50": 5.121,
+            "p95": 8.605,
+            "mean": 5.904,
+            "min": 4.147,
+            "max": 9.59
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.14,
+            "rows": 14,
+            "sharedBlocks": 142,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 54.45,
+            "throughputRps": 367.31,
+            "p95Ms": 14.93,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_empty_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-5d18c2f9c63e4bb88965f76067519605",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "f2bd8f2ec0f3f9f21c93333642a82e6adf66a18c96f9b2204da0de488ed2e5e6",
+          "latencyMs": {
+            "p50": 5.134,
+            "p95": 8.183,
+            "mean": 5.799,
+            "min": 4.12,
+            "max": 10.423
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.163,
+            "rows": 4,
+            "sharedBlocks": 256,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 62.195,
+            "throughputRps": 321.57,
+            "p95Ms": 16.613,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_results_export",
+          "path": "/api/v1/results/export?sort=createdAt&direction=desc",
+          "reps": 5,
+          "status": 200,
+          "failures": 0,
+          "checksum": "b97bb418648248f76f6225848226752e8f5d21bba70e64ffa3c15927041fb8d4",
+          "latencyMs": {
+            "p50": 8.836,
+            "p95": 11.694,
+            "mean": 7.697,
+            "min": 4.167,
+            "max": 11.694
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.13,
+            "rows": 19,
+            "sharedBlocks": 18,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 65.161,
+            "throughputRps": 306.93,
+            "p95Ms": 16.333,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_unit_management",
+          "path": "/api/v1/units?page=1&pageSize=20&sort=updatedAt&direction=desc&include=summary",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "1c635d702a32dd54dba827286f4f290b07c0b45fc401522d6e430bd69af4c746",
+          "latencyMs": {
+            "p50": 6.176,
+            "p95": 8.758,
+            "mean": 6.733,
+            "min": 5.499,
+            "max": 8.782
+          },
+          "sqlPerOp": {
+            "calls": 8,
+            "execMs": 0.122,
+            "rows": 33,
+            "sharedBlocks": 16,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 56.544,
+            "throughputRps": 353.71,
+            "p95Ms": 14.466,
+            "failures": 0,
+            "sqlCallsPerOp": 8
+          }
+        },
+        {
+          "id": "lecturer_unit_statistics",
+          "path": "/api/v1/statistics/units/benchmark-checkout-courtesy",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "7a485856bac358c3dca8a8575df25bc3c89cb4f9a4f6fbef821b1d69bea3dcc5",
+          "latencyMs": {
+            "p50": 4.213,
+            "p95": 6.402,
+            "mean": 4.722,
+            "min": 3.7,
+            "max": 6.573
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.049,
+            "rows": 4,
+            "sharedBlocks": 11,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 39.193,
+            "throughputRps": 510.29,
+            "p95Ms": 10.922,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_result_detail",
+          "path": "/api/v1/results/ses-935ea458fb5445148b0845187aed10b0",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "3654dac07c08aee87fe9553f99f5eb106c1adfefe7a977181f0d02f9ed4326f9",
+          "latencyMs": {
+            "p50": 7.793,
+            "p95": 10.592,
+            "mean": 8.42,
+            "min": 5.898,
+            "max": 11.594
+          },
+          "sqlPerOp": {
+            "calls": 9,
+            "execMs": 0.119,
+            "rows": 6,
+            "sharedBlocks": 38,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 78.639,
+            "throughputRps": 254.33,
+            "p95Ms": 19.678,
+            "failures": 0,
+            "sqlCallsPerOp": 9
+          }
+        },
+        {
+          "id": "student_dashboard",
+          "path": "/api/v1/me/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "a38a94e35503ee55f35b434831e5be686c681e7c31f6efe6ffab036fcc8f35a3",
+          "latencyMs": {
+            "p50": 13.633,
+            "p95": 19.105,
+            "mean": 14.095,
+            "min": 9.953,
+            "max": 19.923
+          },
+          "sqlPerOp": {
+            "calls": 13,
+            "execMs": 0.271,
+            "rows": 37,
+            "sharedBlocks": 231,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 84.729,
+            "throughputRps": 236.05,
+            "p95Ms": 18.987,
+            "failures": 0,
+            "sqlCallsPerOp": 13
+          }
+        },
+        {
+          "id": "student_history",
+          "path": "/api/v1/sessions?limit=20",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "da67d9ef0c7db78b5eeb5616b10075a22ffb837f09b47ce91f9c7ed271cdd191",
+          "latencyMs": {
+            "p50": 5.249,
+            "p95": 8.598,
+            "mean": 5.997,
+            "min": 4.16,
+            "max": 8.944
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.159,
+            "rows": 15,
+            "sharedBlocks": 228,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 59.663,
+            "throughputRps": 335.21,
+            "p95Ms": 14.289,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "student_statistics",
+          "path": "/api/v1/me/statistics",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "8bf0c38d0c997115573e2a28335a23b2de3e69d66ce73437bc4503c64f6bcf74",
+          "latencyMs": {
+            "p50": 3.759,
+            "p95": 6.788,
+            "mean": 4.253,
+            "min": 3.203,
+            "max": 7.002
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.045,
+            "rows": 4,
+            "sharedBlocks": 10,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 33.337,
+            "throughputRps": 599.93,
+            "p95Ms": 9.573,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "size": 100,
+      "database": "iserve_e2e_r05_after_scale100_test",
+      "baseUrl": "http://127.0.0.1:3280",
+      "generatedAt": "2026-12-20T16:59:18.162Z",
+      "flows": [
+        {
+          "id": "lecturer_dashboard",
+          "path": "/api/v1/statistics/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "8ba28790b38a55f5675a7c6adc20fc18de8fd2dc7cd423fbafe7a03b3c2fc0df",
+          "latencyMs": {
+            "p50": 33.88,
+            "p95": 40.207,
+            "mean": 34.443,
+            "min": 27.728,
+            "max": 41.3
+          },
+          "sqlPerOp": {
+            "calls": 17,
+            "execMs": 2.604,
+            "rows": 296,
+            "sharedBlocks": 1364,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 190.211,
+            "throughputRps": 105.15,
+            "p95Ms": 44.1,
+            "failures": 0,
+            "sqlCallsPerOp": 17
+          }
+        },
+        {
+          "id": "lecturer_results_page",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "08b4c3d4edf08f57277e23b1002050488d3429028b36cf865e3f50a030273036",
+          "latencyMs": {
+            "p50": 6.497,
+            "p95": 15.483,
+            "mean": 8.372,
+            "min": 5.298,
+            "max": 16.152
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.637,
+            "rows": 23,
+            "sharedBlocks": 48,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 79.707,
+            "throughputRps": 250.92,
+            "p95Ms": 22.933,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "14b0a84a86fb75254d34942ca73f8a8ec09a7a04962f3a7c10787541d5e6c041",
+          "latencyMs": {
+            "p50": 6.249,
+            "p95": 12.013,
+            "mean": 7.442,
+            "min": 4.53,
+            "max": 12.204
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.659,
+            "rows": 23,
+            "sharedBlocks": 48,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 74.007,
+            "throughputRps": 270.25,
+            "p95Ms": 23.231,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_filtered",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-scale-*",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "73562e98f070bc5c097c601bcc04775396bfe18eb64c235ac3b66e2561dccffd",
+          "latencyMs": {
+            "p50": 5.056,
+            "p95": 8.118,
+            "mean": 5.984,
+            "min": 4.056,
+            "max": 12.047
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.144,
+            "rows": 6,
+            "sharedBlocks": 51,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 59.64,
+            "throughputRps": 335.34,
+            "p95Ms": 15.128,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_empty_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-scale-*",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "77075708d2b53de6a8e4c2835ce9f28f3b48a057e6a083ef89265dd6ef148289",
+          "latencyMs": {
+            "p50": 5.068,
+            "p95": 9.638,
+            "mean": 6.11,
+            "min": 4.396,
+            "max": 9.777
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.173,
+            "rows": 4,
+            "sharedBlocks": 83,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 59.946,
+            "throughputRps": 333.63,
+            "p95Ms": 17.029,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_results_export",
+          "path": "/api/v1/results/export?sort=createdAt&direction=desc",
+          "reps": 5,
+          "status": 200,
+          "failures": 0,
+          "checksum": "9053fe61b80e1ea57b8a7bcd3b23b052a46e5c853fe50657bdc90195253e2b7d",
+          "latencyMs": {
+            "p50": 17.318,
+            "p95": 19.591,
+            "mean": 14.712,
+            "min": 8.054,
+            "max": 19.591
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.97,
+            "rows": 319,
+            "sharedBlocks": 58,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 122.797,
+            "throughputRps": 162.87,
+            "p95Ms": 33.198,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_unit_management",
+          "path": "/api/v1/units?page=1&pageSize=20&sort=updatedAt&direction=desc&include=summary",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "32724b87f330fe4a7fddc922a423a56cd672856c230624feaf97801bab9d2dd3",
+          "latencyMs": {
+            "p50": 7.209,
+            "p95": 11.263,
+            "mean": 7.975,
+            "min": 6.101,
+            "max": 11.396
+          },
+          "sqlPerOp": {
+            "calls": 8,
+            "execMs": 0.462,
+            "rows": 239,
+            "sharedBlocks": 21,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 68.709,
+            "throughputRps": 291.08,
+            "p95Ms": 15.834,
+            "failures": 0,
+            "sqlCallsPerOp": 8
+          }
+        },
+        {
+          "id": "lecturer_unit_statistics",
+          "path": "/api/v1/statistics/units/scale-100-0001",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "7a485856bac358c3dca8a8575df25bc3c89cb4f9a4f6fbef821b1d69bea3dcc5",
+          "latencyMs": {
+            "p50": 4.18,
+            "p95": 6.945,
+            "mean": 4.604,
+            "min": 3.437,
+            "max": 6.967
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.054,
+            "rows": 4,
+            "sharedBlocks": 11,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 44.187,
+            "throughputRps": 452.62,
+            "p95Ms": 10.461,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_result_detail",
+          "path": "/api/v1/results/ses-s100-000000000000000001",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "5bfba9e920150c31e3e3f56579b7959717e9c32c5210b8c24b37e33d184173dd",
+          "latencyMs": {
+            "p50": 7.739,
+            "p95": 11.237,
+            "mean": 8.37,
+            "min": 6.298,
+            "max": 11.307
+          },
+          "sqlPerOp": {
+            "calls": 9,
+            "execMs": 0.162,
+            "rows": 6,
+            "sharedBlocks": 47,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 82.51,
+            "throughputRps": 242.39,
+            "p95Ms": 20.501,
+            "failures": 0,
+            "sqlCallsPerOp": 9
+          }
+        },
+        {
+          "id": "student_dashboard",
+          "path": "/api/v1/me/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "296c5f7132a1c0fbc012bed087263a56e4ac7df77f649a5e854d3a1b3ebc6ca4",
+          "latencyMs": {
+            "p50": 17.316,
+            "p95": 20.922,
+            "mean": 17.408,
+            "min": 13.311,
+            "max": 21.989
+          },
+          "sqlPerOp": {
+            "calls": 13,
+            "execMs": 0.905,
+            "rows": 348,
+            "sharedBlocks": 112,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 119.206,
+            "throughputRps": 167.78,
+            "p95Ms": 27.439,
+            "failures": 0,
+            "sqlCallsPerOp": 13
+          }
+        },
+        {
+          "id": "student_history",
+          "path": "/api/v1/sessions?limit=20",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "bec8186c992fd9d55dd4f068c35e6e6d7cafaf880c23f06e161c67ce0df0dbd6",
+          "latencyMs": {
+            "p50": 5.951,
+            "p95": 8.644,
+            "mean": 6.618,
+            "min": 5.105,
+            "max": 9.642
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.44,
+            "rows": 25,
+            "sharedBlocks": 445.3,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 62.939,
+            "throughputRps": 317.77,
+            "p95Ms": 17.99,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "student_statistics",
+          "path": "/api/v1/me/statistics",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "8bf0c38d0c997115573e2a28335a23b2de3e69d66ce73437bc4503c64f6bcf74",
+          "latencyMs": {
+            "p50": 3.283,
+            "p95": 6.054,
+            "mean": 3.895,
+            "min": 2.912,
+            "max": 6.277
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.055,
+            "rows": 4,
+            "sharedBlocks": 10,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 34.626,
+            "throughputRps": 577.61,
+            "p95Ms": 9.154,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "size": 1000,
+      "database": "iserve_e2e_r05_after_scale1000_test",
+      "baseUrl": "http://127.0.0.1:3280",
+      "generatedAt": "2026-12-20T16:59:26.899Z",
+      "flows": [
+        {
+          "id": "lecturer_dashboard",
+          "path": "/api/v1/statistics/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "206dfb7473e9f4b765fa0ff5e53b78f1345c5ead32f50d08adc01fe20e77015d",
+          "latencyMs": {
+            "p50": 52.499,
+            "p95": 61.024,
+            "mean": 53.7,
+            "min": 43.684,
+            "max": 64.727
+          },
+          "sqlPerOp": {
+            "calls": 17,
+            "execMs": 16.106,
+            "rows": 334,
+            "sharedBlocks": 6662,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 280.837,
+            "throughputRps": 71.22,
+            "p95Ms": 61.741,
+            "failures": 0,
+            "sqlCallsPerOp": 17
+          }
+        },
+        {
+          "id": "lecturer_results_page",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "a7f1748617495d275e645845aba31630eb66250635ec81ccf79f62b04acdf9c3",
+          "latencyMs": {
+            "p50": 18.158,
+            "p95": 21.959,
+            "mean": 18.475,
+            "min": 14.512,
+            "max": 27.895
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 5.455,
+            "rows": 23,
+            "sharedBlocks": 473,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 123.717,
+            "throughputRps": 161.66,
+            "p95Ms": 28.849,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "28c9e442bdca09e970d14eb160568e621d61be5574c744eea335657999853a20",
+          "latencyMs": {
+            "p50": 17.513,
+            "p95": 26.108,
+            "mean": 18.751,
+            "min": 14.154,
+            "max": 26.914
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 5.241,
+            "rows": 23,
+            "sharedBlocks": 473,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 104.29,
+            "throughputRps": 191.77,
+            "p95Ms": 25.336,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_filtered",
+          "path": "/api/v1/results?page=1&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-scale-*",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "e76ff5961ad06b01419162ddf9e5cb35a6a5afa3447c3d37cfc6a75b9b706158",
+          "latencyMs": {
+            "p50": 5.149,
+            "p95": 10.219,
+            "mean": 6.347,
+            "min": 3.693,
+            "max": 10.862
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.132,
+            "rows": 6,
+            "sharedBlocks": 67,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 57.005,
+            "throughputRps": 350.85,
+            "p95Ms": 15.001,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_results_empty_deep",
+          "path": "/api/v1/results?page=10&pageSize=20&sort=createdAt&direction=desc&studentSlug=usr-scale-*",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "77075708d2b53de6a8e4c2835ce9f28f3b48a057e6a083ef89265dd6ef148289",
+          "latencyMs": {
+            "p50": 4.958,
+            "p95": 9.945,
+            "mean": 6.081,
+            "min": 3.992,
+            "max": 10.396
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.165,
+            "rows": 4,
+            "sharedBlocks": 112,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 66.04,
+            "throughputRps": 302.85,
+            "p95Ms": 15.361,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_results_export",
+          "path": "/api/v1/results/export?sort=createdAt&direction=desc",
+          "reps": 5,
+          "status": 200,
+          "failures": 0,
+          "checksum": "fbe55dae4bb4d0eb5c4b5725857b21977ca87bbab18dfe278182b65792d8d5ff",
+          "latencyMs": {
+            "p50": 43.568,
+            "p95": 49.464,
+            "mean": 42.799,
+            "min": 36.746,
+            "max": 49.464
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 7.85,
+            "rows": 3019,
+            "sharedBlocks": 500,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 538.699,
+            "throughputRps": 37.13,
+            "p95Ms": 116.613,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        },
+        {
+          "id": "lecturer_unit_management",
+          "path": "/api/v1/units?page=1&pageSize=20&sort=updatedAt&direction=desc&include=summary",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "01810010a38a7fcc7d73fbca92f5673bbc5114283487a2701820c209babf5b4d",
+          "latencyMs": {
+            "p50": 15.053,
+            "p95": 22.727,
+            "mean": 16.083,
+            "min": 11.306,
+            "max": 23.454
+          },
+          "sqlPerOp": {
+            "calls": 8,
+            "execMs": 2.958,
+            "rows": 2039,
+            "sharedBlocks": 97,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 183.92,
+            "throughputRps": 108.74,
+            "p95Ms": 41.516,
+            "failures": 0,
+            "sqlCallsPerOp": 8
+          }
+        },
+        {
+          "id": "lecturer_unit_statistics",
+          "path": "/api/v1/statistics/units/scale-1000-0001",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "7a485856bac358c3dca8a8575df25bc3c89cb4f9a4f6fbef821b1d69bea3dcc5",
+          "latencyMs": {
+            "p50": 4.058,
+            "p95": 6.605,
+            "mean": 4.496,
+            "min": 3.321,
+            "max": 7.068
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 0.051,
+            "rows": 4,
+            "sharedBlocks": 15,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 38.748,
+            "throughputRps": 516.15,
+            "p95Ms": 10.003,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "lecturer_result_detail",
+          "path": "/api/v1/results/ses-s1000-000000000000000001",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "836e93fb84f18dd41fe587b3c1f04039f68a36a44e622aa63ea7da2d4db3bd6e",
+          "latencyMs": {
+            "p50": 7.773,
+            "p95": 11.372,
+            "mean": 8.524,
+            "min": 6.485,
+            "max": 12.707
+          },
+          "sqlPerOp": {
+            "calls": 9,
+            "execMs": 0.129,
+            "rows": 6,
+            "sharedBlocks": 51,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 87.514,
+            "throughputRps": 228.54,
+            "p95Ms": 25.955,
+            "failures": 0,
+            "sqlCallsPerOp": 9
+          }
+        },
+        {
+          "id": "student_dashboard",
+          "path": "/api/v1/me/dashboard",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "b6eda865a359fc0386760e0aaeabc35437946411a434be21d523cf04abca50eb",
+          "latencyMs": {
+            "p50": 64.069,
+            "p95": 72.405,
+            "mean": 64.213,
+            "min": 56.949,
+            "max": 77.838
+          },
+          "sqlPerOp": {
+            "calls": 13,
+            "execMs": 8.131,
+            "rows": 2878,
+            "sharedBlocks": 1064,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 824.383,
+            "throughputRps": 24.26,
+            "p95Ms": 177.713,
+            "failures": 0,
+            "sqlCallsPerOp": 13
+          }
+        },
+        {
+          "id": "student_history",
+          "path": "/api/v1/sessions?limit=20",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "c5c3444ca805c0520b04173fcb7f2db2e5ceb0a2e928f73deb3658dc46c38590",
+          "latencyMs": {
+            "p50": 10.124,
+            "p95": 12.842,
+            "mean": 10.396,
+            "min": 8.229,
+            "max": 14.6
+          },
+          "sqlPerOp": {
+            "calls": 5,
+            "execMs": 3.892,
+            "rows": 25,
+            "sharedBlocks": 13471.9,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 71.354,
+            "throughputRps": 280.29,
+            "p95Ms": 16.915,
+            "failures": 0,
+            "sqlCallsPerOp": 5
+          }
+        },
+        {
+          "id": "student_statistics",
+          "path": "/api/v1/me/statistics",
+          "reps": 20,
+          "status": 200,
+          "failures": 0,
+          "checksum": "8bf0c38d0c997115573e2a28335a23b2de3e69d66ce73437bc4503c64f6bcf74",
+          "latencyMs": {
+            "p50": 3.45,
+            "p95": 6.198,
+            "mean": 4.002,
+            "min": 3.025,
+            "max": 6.81
+          },
+          "sqlPerOp": {
+            "calls": 4,
+            "execMs": 0.051,
+            "rows": 4,
+            "sharedBlocks": 13,
+            "sharedDirtied": 0,
+            "sharedWritten": 0,
+            "tempBlocks": 0
+          },
+          "concurrency": {
+            "workers": 4,
+            "requests": 20,
+            "elapsedMs": 31.228,
+            "throughputRps": 640.45,
+            "p95Ms": 8.852,
+            "failures": 0,
+            "sqlCallsPerOp": 4
+          }
+        }
+      ]
+    }
+  ]
+}

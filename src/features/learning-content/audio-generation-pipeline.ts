@@ -12,18 +12,29 @@ import {
   type TtsSynthesisResult,
 } from '../../infrastructure/ai/tts/types';
 import {
+  computeTtsReuseFingerprint,
+  type TtsSynthesisIdentity,
+} from '../../infrastructure/ai/tts/reuse';
+import {
   and,
   asc,
   eq,
   getDedicatedWriterDb,
+  isNotNull,
   lte,
   sql,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
+  activityConfigurationVersions,
+  activityConfigurations,
+  activityQuestions,
   aiUsageRecords,
   audioOrphanObjects,
   learningAssets,
+  learningUnits,
+  scenarios,
+  vocabReferences,
 } from '../../infrastructure/database/schema';
 import { getAssetStorage } from '../../infrastructure/storage';
 import { getLogger } from '../../infrastructure/observability/logger';
@@ -149,6 +160,11 @@ export interface GenerateAudioAssetInput {
   lecturerProfileId: string;
   /** Associates the new asset with the intended draft item; throws on drift. */
   associate: (tx: Tx, assetId: string) => Promise<void>;
+  /**
+   * Optional teaching-reference reuse scope. Without a unit and explicit
+   * eligibility the pipeline uses operation-key dedupe only (profile 2B).
+   */
+  reuseScope?: { unitSlug: string; eligible: boolean };
 }
 
 export type GenerateAudioAssetResult =
@@ -537,6 +553,92 @@ export async function reconcileGeneratedAudioOrphans(
  * - Registers a durable orphan candidate before upload; the caller cleans it
  *   on any transaction failure.
  */
+async function findReusableApprovedAudioAsset(
+  tx: Tx,
+  input: {
+    reuseFingerprint: string;
+    unitSlug: string;
+    contentType: string;
+  },
+): Promise<typeof learningAssets.$inferSelect | null> {
+  const [unit] = await tx
+    .select({ id: learningUnits.id })
+    .from(learningUnits)
+    .where(eq(learningUnits.slug, input.unitSlug))
+    .limit(1);
+  if (!unit) return null;
+  const reusableConditions = and(
+    eq(learningAssets.state, 'ready'),
+    eq(learningAssets.contentType, input.contentType),
+    isNotNull(learningAssets.reviewedAt),
+    sql`${learningAssets.generationMetadata}->>'reuseFingerprint' = ${input.reuseFingerprint}`,
+    sql`${learningAssets.generationMetadata}->>'scopeUnitSlug' = ${input.unitSlug}`,
+  );
+  const [questionCandidate] = await tx
+    .select({ id: learningAssets.id })
+    .from(activityQuestions)
+    .innerJoin(
+      learningAssets,
+      eq(learningAssets.id, activityQuestions.audioAssetId),
+    )
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        activityQuestions.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .where(and(eq(scenarios.unitId, unit.id), reusableConditions))
+    .limit(1);
+  if (questionCandidate) {
+    const [asset] = await tx
+      .select()
+      .from(learningAssets)
+      .where(eq(learningAssets.id, questionCandidate.id))
+      .limit(1);
+    if (asset) return asset;
+  }
+  const [vocabCandidate] = await tx
+    .select({ id: learningAssets.id })
+    .from(vocabReferences)
+    .innerJoin(
+      learningAssets,
+      eq(learningAssets.id, vocabReferences.audioAssetId),
+    )
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        vocabReferences.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .where(and(eq(scenarios.unitId, unit.id), reusableConditions))
+    .limit(1);
+  if (!vocabCandidate) return null;
+  const [vocabAsset] = await tx
+    .select()
+    .from(learningAssets)
+    .where(eq(learningAssets.id, vocabCandidate.id))
+    .limit(1);
+  return vocabAsset ?? null;
+}
+
 export async function generateAudioAssetInTransaction(
   tx: Tx,
   db: DatabaseClient['db'],
@@ -634,6 +736,8 @@ export async function generateAudioAssetInTransaction(
   };
   tracker.attempt = attempt;
   let synth: TtsSynthesisResult;
+  let reuseFingerprint: string | null = null;
+  let synthesisIdentity: TtsSynthesisIdentity | null = null;
   try {
     const generator = getTtsGenerator();
     if (generator instanceof GeminiTtsGenerator) {
@@ -642,6 +746,33 @@ export async function generateAudioAssetInTransaction(
     } else if (generator instanceof MockTtsGenerator) {
       attempt.provider = 'mock-tts';
       attempt.model = 'mock-tts-v1';
+    }
+    synthesisIdentity = generator.identity?.(synthesisInput) ?? null;
+    if (
+      input.reuseScope &&
+      input.reuseScope.unitSlug.length > 0 &&
+      synthesisIdentity !== null
+    ) {
+      reuseFingerprint = computeTtsReuseFingerprint({
+        text: synthesisInput.text,
+        scopeUnitSlug: input.reuseScope.unitSlug,
+        identity: synthesisIdentity,
+      });
+      if (input.reuseScope.eligible) {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext('tts:reuse'), hashtext(${reuseFingerprint}))`,
+        );
+        const reusable = await findReusableApprovedAudioAsset(tx, {
+          reuseFingerprint,
+          unitSlug: input.reuseScope.unitSlug,
+          contentType: synthesisIdentity.format,
+        });
+        if (reusable) {
+          await input.associate(tx, reusable.id);
+          tracker.attempt = undefined;
+          return { ok: true, asset: toAssetDto(reusable) };
+        }
+      }
     }
     synth = await generator.synthesize(synthesisInput);
   } catch (error) {
@@ -778,6 +909,13 @@ export async function generateAudioAssetInTransaction(
     configId: input.intent.configId,
     itemKey: input.intent.itemKey,
     verifiedState: 'verified',
+    ...(reuseFingerprint && synthesisIdentity && input.reuseScope
+      ? {
+          reuseFingerprint,
+          scopeUnitSlug: input.reuseScope.unitSlug,
+          synthesisIdentity,
+        }
+      : {}),
   };
   attempt.failureCode = 'association_failure';
   const now = new Date();

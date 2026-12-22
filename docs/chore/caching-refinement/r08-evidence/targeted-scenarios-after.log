@@ -1,0 +1,2 @@
+{"server":"http://127.0.0.1:3260","pid":48337,"buildId":"N_XzQlRf8VLlCmTxnCZma","label":"after","mode":"targeted"}
+{"file":"/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/r08-evidence/targeted-scenarios-after.json","label":"after","generatedAt":"2026-12-20T20:07:12.824Z","repetitions":5,"baseUrl":"http://127.0.0.1:3260","total":31,"passed":31,"failed":0}

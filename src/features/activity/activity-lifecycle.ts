@@ -46,6 +46,11 @@ import {
 } from '../conversation/session-etag';
 import { buildSessionStatus } from '../conversation/session-read';
 import { signScopedAudioAccessToken } from '../learning-content/asset-service';
+import {
+  SCOPED_AUDIO_URL_POLICY_VERSION,
+  buildSignedReadUrlKey,
+  scopedAudioUrlResolver,
+} from '../learning-content/signed-audio-url-resolver';
 import { loadQuestionPool } from '../learning-content/question-eligibility';
 import { findQualifyingConversation } from './conversation-prerequisite';
 import { selectCategorizedQuestionPackage } from './question-selection';
@@ -1012,33 +1017,48 @@ export async function authorizeQuestionAudioPlayback(
   );
 
   if (!txOutcome.ok) return txOutcome;
-
-  const signed = await getAssetStorage().createAccessUrl({
-    assetId: txOutcome.assetId,
-    objectKey: txOutcome.objectKey,
-    contentType: txOutcome.contentType,
-  });
-
-  let accessUrl = signed.url;
-  if (accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)) {
-    const parsed = new URL(accessUrl);
-    const expiresMs = signed.expiresAt.getTime();
-    parsed.searchParams.set('expires', String(expiresMs));
-    parsed.searchParams.set(
-      'sig',
-      signScopedAudioAccessToken({
+  const policyScope = `activity:${params.sessionSlug}:${params.position}`;
+  const signed = await scopedAudioUrlResolver.resolve(
+    buildSignedReadUrlKey({
+      policyVersion: SCOPED_AUDIO_URL_POLICY_VERSION,
+      scope: policyScope,
+      studentId: params.studentId,
+      assetId: txOutcome.assetId,
+      objectKey: txOutcome.objectKey,
+      contentType: txOutcome.contentType,
+    }),
+    async () => {
+      const result = await getAssetStorage().createAccessUrl({
         assetId: txOutcome.assetId,
-        studentId: params.studentId,
-        expiresMs,
-      }),
-    );
-    accessUrl = parsed.toString();
-  }
-
+        objectKey: txOutcome.objectKey,
+        contentType: txOutcome.contentType,
+      });
+      let accessUrl = result.url;
+      if (
+        accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)
+      ) {
+        const parsed = new URL(accessUrl);
+        const expiresMs = result.expiresAt.getTime();
+        parsed.searchParams.set('expires', String(expiresMs));
+        parsed.searchParams.set('scope', policyScope);
+        parsed.searchParams.set(
+          'sig',
+          signScopedAudioAccessToken({
+            assetId: txOutcome.assetId,
+            studentId: params.studentId,
+            expiresMs,
+            policyScope,
+          }),
+        );
+        accessUrl = parsed.toString();
+      }
+      return { ...result, url: accessUrl };
+    },
+  );
   return {
     ok: true,
     access: audioAccessSchema.parse({
-      url: accessUrl,
+      url: signed.url,
       expiresAt: signed.expiresAt.toISOString(),
       contentType: signed.contentType,
       stateRevision: String(txOutcome.stateRevision),
@@ -1046,7 +1066,6 @@ export async function authorizeQuestionAudioPlayback(
     etag: txOutcome.etag,
   };
 }
-
 export async function submitActivityAnswer(
   db: AppDb,
   params: {

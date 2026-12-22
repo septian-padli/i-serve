@@ -4,7 +4,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 
 const UNIT_SLUG = 'vocab-focus-b05';
 const SCENARIO_SLUG = 'vocab-learning';
@@ -132,7 +137,7 @@ test.describe.serial('B05 Language Boost browser verification', () => {
     }
     await expect(availability).toBeChecked();
 
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     const studentEmail = uniqueStudentEmail();
     await registerStudent(page, 'QA Vocab Student', studentEmail);

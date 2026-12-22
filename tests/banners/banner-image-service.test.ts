@@ -29,8 +29,15 @@ import {
   databaseUrl,
   resetAndMigrate,
 } from '../database/helpers';
+import {
+  cleanupBannerFixtures,
+  clearMockAssetStorageForTests,
+  mockAssetStorageKeysForTests,
+  restoreAssetStorageEnvironment,
+} from './support';
 
 const FIXTURES = new URL('../fixtures/banners/', import.meta.url);
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
 
 let client: DatabaseClient;
 let lecturerId: string;
@@ -72,20 +79,38 @@ async function png(): Promise<Uint8Array> {
   );
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   process.env.ASSET_STORAGE_DRIVER = 'mock';
   resetAssetStorageForTests();
-  client = createDatabaseClient(databaseUrl());
+  try {
+    client = createDatabaseClient(databaseUrl());
+    await resetAndMigrate(client.sql);
+    const lecturer = await createProfile(client.sql, 'lecturer');
+    lecturerId = lecturer.profileId;
+  } catch (error) {
+    try {
+      if (client) await client.close();
+    } finally {
+      restoreAssetStorageEnvironment(originalStorageDriver);
+    }
+    throw error;
+  }
 });
-
 beforeEach(async () => {
-  await resetAndMigrate(client.sql);
-  const lecturer = await createProfile(client.sql, 'lecturer');
-  lecturerId = lecturer.profileId;
+  await cleanupBannerFixtures(client.sql, lecturerId);
+  clearMockAssetStorageForTests();
 });
-
 afterAll(async () => {
-  await client.close();
+  try {
+    if (lecturerId) await cleanupBannerFixtures(client.sql, lecturerId);
+  } finally {
+    try {
+      clearMockAssetStorageForTests();
+      if (client) await client.close();
+    } finally {
+      restoreAssetStorageEnvironment(originalStorageDriver);
+    }
+  }
 });
 
 describe('banner image lifecycle', () => {
@@ -132,6 +157,9 @@ describe('banner image lifecycle', () => {
       ),
     );
     const oldAssetId = first.banner.imageAssetId;
+    const [oldAsset] = await client.sql`
+      SELECT object_key FROM app.learning_assets WHERE id = ${oldAssetId}
+    `;
 
     const second = expectOk(
       await replaceBannerImage(
@@ -147,10 +175,14 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets WHERE id = ${oldAssetId}
     `;
     expect(oldRows).toHaveLength(0);
+    expect(
+      await getAssetStorage().getStoredObject(oldAsset!.object_key),
+    ).toBeNull();
 
     const assetsBefore = await client.sql`
       SELECT id FROM app.learning_assets
     `;
+    const storedObjectsBeforeStale = mockAssetStorageKeysForTests();
     const stale = await replaceBannerImage(
       client.db,
       lecturerId,
@@ -164,6 +196,7 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets
     `;
     expect(assetsAfter).toHaveLength(assetsBefore.length);
+    expect(mockAssetStorageKeysForTests()).toEqual(storedObjectsBeforeStale);
   });
 
   test('remove deletes the image asset, and no-image removal is idempotent', async () => {
@@ -180,6 +213,9 @@ describe('banner image lifecycle', () => {
       ),
     );
     const assetId = uploaded.banner.imageAssetId;
+    const [asset] = await client.sql`
+      SELECT object_key FROM app.learning_assets WHERE id = ${assetId}
+    `;
 
     const removed = expectOk(
       await removeBannerImage(
@@ -195,6 +231,9 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets WHERE id = ${assetId}
     `;
     expect(rows).toHaveLength(0);
+    expect(
+      await getAssetStorage().getStoredObject(asset!.object_key),
+    ).toBeNull();
 
     const again = expectOk(
       await removeBannerImage(
@@ -221,6 +260,9 @@ describe('banner image lifecycle', () => {
       ),
     );
     const assetId = uploaded.banner.imageAssetId;
+    const [asset] = await client.sql`
+      SELECT object_key FROM app.learning_assets WHERE id = ${assetId}
+    `;
 
     const deleted = await deleteBanner(
       client.db,
@@ -233,6 +275,9 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets WHERE id = ${assetId}
     `;
     expect(rows).toHaveLength(0);
+    expect(
+      await getAssetStorage().getStoredObject(asset!.object_key),
+    ).toBeNull();
   });
   test('deleting one banner keeps an image shared by another banner', async () => {
     const first = expectOk(
@@ -287,5 +332,8 @@ describe('banner image lifecycle', () => {
       SELECT id FROM app.learning_assets WHERE id = ${assetId}
     `;
     expect(gone).toHaveLength(0);
+    expect(
+      await getAssetStorage().getStoredObject(surviving[0]!.object_key),
+    ).toBeNull();
   });
 });

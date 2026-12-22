@@ -1,0 +1,68 @@
+stage,invocation,value_ms,classification,notes
+fingerprint_compute,r07.2_historical,106,measured,reused build manifest
+artifact_verification,r07.2_historical,361.5,measured,2088-file tree
+production_build,r07.2_historical,8660,measured,not rerun in R07.2.1; reuse only
+prepare_database_total,baseline_banner,1852,measured,migrate 422 + bootstrap 1300 + seed 130
+create_disposable_database,baseline_banner,57,measured,CREATE DATABASE
+frontend_preflight,baseline_banner,145,measured,manifest + artifact check
+startup_to_global_setup,baseline_banner,1387,measured,Playwright init + webServer readiness
+app_database_identity_probe,baseline_banner,185,measured,DB check + Lecturer sign-in + cookie prefix
+student_auth,baseline_banner,1030,measured,ensureFixtureStudent sign-up/verify/sign-in
+browser_fixtures_total,baseline_banner,184,measured,seedBrowserFixtures
+browser_conversation_fixture,baseline_banner,123,measured,nested in browser_fixtures_total
+browser_activity_fixture,baseline_banner,57,measured,nested in browser_fixtures_total
+dashboard_fixtures_total,baseline_banner,13306,measured,seedDashboardResultsFixtures (dominant)
+dashboard_accounts,baseline_banner,12897,measured,dominant individual operation two fixture accounts
+dashboard_sessions_assessments,baseline_banner,345,measured,nested in dashboard_fixtures_total
+dashboard_statistics_recompute,baseline_banner,51,measured,nested in dashboard_fixtures_total
+http_fixture_setup,baseline_banner,13490,measured,browser + dashboard seeds
+realtime_identity_probe,baseline_banner,147,measured,fixture session + WS upgrade
+global_setup_total,baseline_banner,14866,measured,startup-to-setup excluded
+selected_test_duration,baseline_banner,2200,measured,Playwright list reporter
+playwright_reported_total,baseline_banner,18800,measured,1 passed
+playwright_child_wall,baseline_banner,19132,measured,spawn to child exit
+total_wall,baseline_banner,21700,derived,child 19132 + create 57 + preflight 145 + prepare 1852 + process overhead; historical 21.79/21.81 s
+historical_total_wall_fresh,r07.2_historical,21790,measured,matched historical invocation
+historical_total_wall_reuse,r07.2_historical,21810,measured,matched historical invocation
+prepare_database_total,optimized_banner,1791,measured,migrate 379 + bootstrap 1285 + seed 127
+create_disposable_database,optimized_banner,60,measured,CREATE DATABASE
+frontend_preflight,optimized_banner,144,measured,manifest + artifact check
+startup_to_global_setup,optimized_banner,1035,measured,Playwright init + app webServer readiness
+app_database_identity_probe,optimized_banner,215,measured,base guard retained
+http_fixture_setup,optimized_banner,0,measured,profile=base no browser/dashboard seeding
+realtime_identity_probe,optimized_banner,0,measured,realtime skipped for base profile
+global_setup_total,optimized_banner,228,measured,base only
+selected_test_duration,optimized_banner,2200,measured,same assertion as baseline
+playwright_reported_total,optimized_banner,3800,measured,1 passed
+playwright_child_wall,optimized_banner,4130,measured,spawn to child exit
+total_wall,optimized_banner,7300,measured,tool wall-clock; ~7s date stamps
+wall_reduction_absolute,comparison,14400,derived,baseline 21700 - optimized 7300
+wall_reduction_percent,comparison,66.4,derived,(21700-7300)/21700*100
+wall_speedup,comparison,2.97,derived,21700/7300
+prepare_database_total,fixture_dependent_grouped,1743,measured,route-matrix + r01-access-api
+startup_to_global_setup,fixture_dependent_grouped,1066,measured,profile browser,dashboard
+app_database_identity_probe,fixture_dependent_grouped,176,measured,base guard
+student_auth,fixture_dependent_grouped,1043,measured,ensureFixtureStudent
+browser_fixtures_total,fixture_dependent_grouped,260,measured,seedBrowserFixtures
+dashboard_fixtures_total,fixture_dependent_grouped,13492,measured,seedDashboardResultsFixtures
+http_fixture_setup,fixture_dependent_grouped,13752,measured,browser + dashboard
+realtime_identity_probe,fixture_dependent_grouped,0,measured,no realtime capability
+global_setup_total,fixture_dependent_grouped,14985,measured,profile browser,dashboard
+playwright_child_wall,fixture_dependent_grouped,45703,measured,9 tests passed
+prepare_database_total,realtime_only,1698,measured,navigation-locale continuity
+startup_to_global_setup,realtime_only,1359,measured,profile realtime
+student_auth,realtime_only,1053,measured,fixture student for realtime probe
+realtime_identity_probe,realtime_only,141,measured,realtime server + probe
+http_fixture_setup,realtime_only,0,measured,browser/dashboard skipped
+playwright_reported_total,realtime_only,24600,measured,1 passed
+realtime_only_child_wall,realtime_only,24938,measured,navigation-locale continuity test 16.6 s
+prepare_database_total,full_profile_success,1760,measured,banner with explicit full profile
+http_fixture_setup,full_profile_success,13485,measured,browser + dashboard
+realtime_identity_probe,full_profile_success,149,measured,realtime started
+playwright_reported_total,full_profile_success,18600,measured,1 passed
+full_profile_child_wall,full_profile_success,18954,measured,1 passed
+prepare_database_total,recovery_success,1661,measured,post-recovery banner invocation
+global_setup_total,recovery_success,188,measured,profile base
+playwright_reported_total,recovery_success,3500,measured,1 passed after stale recovery
+recovery_success_child_wall,recovery_success,3800,measured,spawn to child exit
+recovery_refusal_exit,recovery_refusal,1,measured,refused cleanup with open managed ports 5601/5602 and retained record/lease

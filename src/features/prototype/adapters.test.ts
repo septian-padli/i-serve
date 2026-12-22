@@ -18,7 +18,6 @@ function expectCanonical(schemaId: string, data: unknown): void {
   if (!validator.validate(schemaId, data)) {
     throw new Error(`${schemaId}: ${validator.errors()}`);
   }
-  expect(true).toBe(true);
 }
 
 function canonicalPayloads(): unknown[] {

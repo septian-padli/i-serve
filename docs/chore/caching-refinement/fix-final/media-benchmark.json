@@ -1,0 +1,95 @@
+{
+  "generatedAt": "2026-12-21T00:43:44.759Z",
+  "cyclesPerCondition": 15,
+  "fixture": {
+    "assetId": "01a2960d-eaf2-7000-ab6e-0bd79bdd2577",
+    "contentType": "image/png",
+    "storageBytes": 131072,
+    "sha256": "a11fe18f963518803fbebdaebf4d408609e3a323c70194b3b507d47a392a2496"
+  },
+  "cold": {
+    "cycles": 15,
+    "signerCalls": 15,
+    "getRequests": 15,
+    "headRequests": 0,
+    "rangeRequests": 0,
+    "wireBytes": 1966080,
+    "storageBytes": 131072,
+    "medianTimeToPlayMs": 3.5,
+    "p95TimeToPlayMs": 5.071
+  },
+  "warm": {
+    "cycles": 15,
+    "signerCalls": 0,
+    "rangeRequests": 15,
+    "headRequests": 15,
+    "wireBytes": 983040,
+    "medianTimeToPlayMs": 3.124,
+    "p95TimeToPlayMs": 4.553
+  },
+  "noReuseControl": {
+    "cycles": 15,
+    "signerCalls": 15,
+    "wireBytes": 983040,
+    "notes": "Equivalent no-reuse control: commissioning a fresh signed URL per range request."
+  },
+  "seek": {
+    "offsets": [
+      0,
+      32768,
+      65536,
+      98304
+    ],
+    "statuses": [
+      206,
+      206,
+      206,
+      206
+    ]
+  },
+  "replay": {
+    "cycles": 15,
+    "medianMs": 3.152,
+    "wireBytes": 1966080
+  },
+  "concurrentReads": {
+    "requests": 8,
+    "statuses": [
+      206,
+      206,
+      206,
+      206,
+      206,
+      206,
+      206,
+      206
+    ],
+    "p95Ms": 13.835
+  },
+  "controls": {
+    "validSignedAudioStatus": 200,
+    "expiredStatus": 403,
+    "invalidSignatureStatus": 403,
+    "accountSwitchStatus": 403,
+    "revokedSessionStatus": 401,
+    "otherActiveAccountStatus": 200,
+    "inactiveAccountStatus": 403
+  },
+  "ttsMock": {
+    "cycles": 15,
+    "synthesizeCalls": 1,
+    "synthesizeCallsAvoided": 15,
+    "outputBytes": 3244
+  },
+  "interpretation": {
+    "signerReduction": 15,
+    "wireBytesChanged": false,
+    "browserCache": "Responses send cache-control: no-store; no browser HTTP cache reuse is claimed.",
+    "bandwidth": "Signer reduction does not reduce wire bytes; warm range wire bytes equal the no-reuse control."
+  },
+  "limitations": [
+    "Direct route invocation measures handler latency, not real network RTT or media decoder playback.",
+    "Storage is the approved in-process local mock, not Garage/R2.",
+    "Image and audio fixtures exercise the mock-content HEAD/range route; no paid TTS provider was called."
+  ]
+}

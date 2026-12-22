@@ -21,6 +21,10 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { invalidateTargets } from '@/lib/query/invalidation';
+import { keys } from '@/lib/query/keys';
 import {
   ApiProblemError,
   m02Client,
@@ -51,7 +55,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { cn } from '@/lib/ui/cn';
 import { getLecturerCopy } from './copy';
-import { ReadinessPanel } from './shared';
+import {
+  mapWithConcurrency,
+  ReadinessPanel,
+  useUnsavedNavigationGuard,
+} from './shared';
 
 interface ScenarioRowMeta {
   scenario: ScenarioManagement;
@@ -73,11 +81,9 @@ function scenarioDisplayContent(s: ScenarioManagement) {
 
 export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
-  const [statistics, setStatistics] = React.useState<StatisticsView | null>(
-    null,
-  );
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
@@ -111,14 +117,42 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
+  const [baselineSnapshot, setBaselineSnapshot] = React.useState('');
+  const formSnapshot = React.useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        summary,
+        objectives,
+        material,
+        newObjective,
+      }),
+    [title, summary, objectives, material, newObjective],
+  );
+  const hasUnsavedChanges =
+    loadState === 'ready' &&
+    baselineSnapshot.length > 0 &&
+    formSnapshot !== baselineSnapshot;
+  const { pendingHref, setPendingHref, confirmLeave } =
+    useUnsavedNavigationGuard(hasUnsavedChanges, (href) => router.push(href));
 
   const syncFormFromUnit = React.useCallback((u: UnitManagement) => {
     const active = u.draft?.content ?? u.published?.content;
     if (!active) return;
+    const nextMaterial = active.materials as RichTextDocument;
     setTitle(active.title);
     setSummary(active.summary ?? '');
     setObjectives([...active.objectives]);
-    setMaterial(active.materials as RichTextDocument);
+    setMaterial(nextMaterial);
+    setBaselineSnapshot(
+      JSON.stringify({
+        title: active.title,
+        summary: active.summary ?? '',
+        objectives: [...active.objectives],
+        material: nextMaterial,
+        newObjective: '',
+      }),
+    );
   }, []);
 
   const fetchUnitBundle = React.useCallback(async () => {
@@ -143,8 +177,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       }
       scenarioPageNo += 1;
     }
-    const metas = await Promise.all(
-      scenarioItems.map(async (scenario) => {
+    const metas = await mapWithConcurrency(
+      scenarioItems,
+      4,
+      async (scenario) => {
         try {
           const configs = await m02Client.listActivityConfigs(
             unitSlug,
@@ -154,7 +190,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         } catch {
           return { scenario, configs: null };
         }
-      }),
+      },
     );
     return { unitRes, readinessRes, metas };
   }, [unitSlug]);
@@ -209,20 +245,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       cancelled = true;
     };
   }, [fetchUnitBundle, syncFormFromUnit]);
-  React.useEffect(() => {
-    let cancelled = false;
-    m06Client
-      .getUnitStatistics(unitSlug)
-      .then((view) => {
-        if (!cancelled) setStatistics(view);
-      })
-      .catch(() => {
-        if (!cancelled) setStatistics(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug]);
+  // The editor bundle (draft content, readiness, ETag) is fetched fresh and
+  // never cached: it is mutable form/write-precondition state. Only the
+  // read-only statistics aggregate is eligible for the scoped cache.
+  const statisticsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUnitStatistics(profile.slug, unitSlug),
+    fetch: ({ signal }) => m06Client.getUnitStatistics(unitSlug, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const statistics: StatisticsView | null =
+    statisticsQuery.status === 'ready' ? statisticsQuery.data : null;
   const aggregate =
     statistics?.status === 'ready' ? statistics.aggregate : null;
   const totalSessions = aggregate ? Number(aggregate.sourceSessionCount) : null;
@@ -422,6 +457,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     },
   ];
 
+  const invalidateUnitCaches = React.useCallback(
+    () =>
+      invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-unit', unitSlug },
+          { resource: 'lecturer-lookups' },
+        ],
+      ),
+    [queryClient, profile.slug, unitSlug],
+  );
+
   const handleSaveDraft = async (event: React.FormEvent) => {
     event.preventDefault();
 
@@ -445,8 +493,22 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       setEtag(res.etag ?? '');
       syncFormFromUnit(res.data);
       setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+      await invalidateUnitCaches();
       toast.success(copy.common.savedFeedback);
     } catch (err) {
+      if (err instanceof ApiProblemError && err.status === 412) {
+        // Stale precondition: refresh the authoritative unit/ETag but keep the
+        // dirty draft fields the lecturer is editing.
+        const fresh = await m02Client.getUnit(unitSlug).catch(() => null);
+        if (fresh) {
+          setUnit(fresh.data);
+          setEtag(fresh.etag ?? '');
+          const freshReadiness = await m02Client
+            .checkUnitReadiness(unitSlug)
+            .catch(() => null);
+          if (freshReadiness) setReadiness(freshReadiness);
+        }
+      }
       toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
@@ -479,11 +541,13 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     try {
       if (action === 'delete') {
         await m02Client.deleteUnit(unitSlug, etag);
+        await invalidateUnitCaches();
         router.push(localeHref('/admin/learning', locale));
         return;
       }
       if (action === 'discard') {
         await m02Client.discardUnitDraft(unitSlug, etag);
+        await invalidateUnitCaches();
         await refreshAll();
         toast.success(copy.common.deletedFeedback);
         return;
@@ -494,6 +558,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+        await invalidateUnitCaches();
         toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
@@ -503,6 +568,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
+        await invalidateUnitCaches();
         toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
@@ -954,6 +1020,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         }
         locale={locale}
         onConfirm={() => void handleConfirmAction()}
+      />
+      <ConfirmDialog
+        open={pendingHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingHref(null);
+        }}
+        title={copy.common.unsavedTitle}
+        description={copy.common.unsavedDescription}
+        confirmLabel={copy.common.leaveWithoutSaving}
+        cancelLabel={copy.common.stayAndEdit}
+        variant="destructive"
+        locale={locale}
+        onConfirm={confirmLeave}
       />
     </div>
   );

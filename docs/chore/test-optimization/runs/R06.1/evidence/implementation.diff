@@ -1,0 +1,395 @@
+diff --git a/tests/auth/account-security-email.test.ts b/tests/auth/account-security-email.test.ts
+index d7d7496..fe99f35 100644
+--- a/tests/auth/account-security-email.test.ts
++++ b/tests/auth/account-security-email.test.ts
+@@ -178,7 +178,6 @@ beforeAll(async () => {
+   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(testUrl);
+-  await runMigrations(testUrl);
+   auth = await import('../../src/infrastructure/auth');
+   schema = await import('../../src/infrastructure/database/schema');
+   email = await import('../../src/infrastructure/email');
+diff --git a/tests/auth/auth.test.ts b/tests/auth/auth.test.ts
+index f9b820a..ac0fc13 100644
+--- a/tests/auth/auth.test.ts
++++ b/tests/auth/auth.test.ts
+@@ -214,7 +214,6 @@ beforeAll(async () => {
+   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(testUrl);
+-  await runMigrations(testUrl);
+ 
+   // Runtime modules load only after DATABASE_URL points at the auth test
+   // database; static imports would initialize the singleton against dev data.
+diff --git a/tests/auth/password-recovery-concurrency.test.ts b/tests/auth/password-recovery-concurrency.test.ts
+index 350e8e2..7b02fd3 100644
+--- a/tests/auth/password-recovery-concurrency.test.ts
++++ b/tests/auth/password-recovery-concurrency.test.ts
+@@ -122,7 +122,6 @@ beforeAll(async () => {
+   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(testUrl);
+-  await runMigrations(testUrl);
+ 
+   // Runtime modules load only after DATABASE_URL points at the isolated test
+   // database; static imports would initialize the singleton against dev data.
+diff --git a/tests/auth/password-recovery-flow.test.ts b/tests/auth/password-recovery-flow.test.ts
+index 6ff288c..27a8411 100644
+--- a/tests/auth/password-recovery-flow.test.ts
++++ b/tests/auth/password-recovery-flow.test.ts
+@@ -192,7 +192,6 @@ beforeAll(async () => {
+   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(testUrl);
+-  await runMigrations(testUrl);
+ 
+   auth = await import('../../src/infrastructure/auth');
+   schema = await import('../../src/infrastructure/database/schema');
+diff --git a/tests/auth/passwordless-recovery.test.ts b/tests/auth/passwordless-recovery.test.ts
+index 68c7349..05ed54d 100644
+--- a/tests/auth/passwordless-recovery.test.ts
++++ b/tests/auth/passwordless-recovery.test.ts
+@@ -161,7 +161,6 @@ beforeAll(async () => {
+   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(testUrl);
+-  await runMigrations(testUrl);
+   auth = await import('../../src/infrastructure/auth');
+   schema = await import('../../src/infrastructure/database/schema');
+   email = await import('../../src/infrastructure/email');
+diff --git a/tests/banners/banner-image-service.test.ts b/tests/banners/banner-image-service.test.ts
+index cd22a83..1540d53 100644
+--- a/tests/banners/banner-image-service.test.ts
++++ b/tests/banners/banner-image-service.test.ts
+@@ -29,8 +29,15 @@ import {
+   databaseUrl,
+   resetAndMigrate,
+ } from '../database/helpers';
++import {
++  cleanupBannerFixtures,
++  clearMockAssetStorageForTests,
++  mockAssetStorageKeysForTests,
++  restoreAssetStorageEnvironment,
++} from './support';
+ 
+ const FIXTURES = new URL('../fixtures/banners/', import.meta.url);
++const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+ 
+ let client: DatabaseClient;
+ let lecturerId: string;
+@@ -72,20 +79,38 @@ async function png(): Promise<Uint8Array> {
+   );
+ }
+ 
+-beforeAll(() => {
++beforeAll(async () => {
+   process.env.ASSET_STORAGE_DRIVER = 'mock';
+   resetAssetStorageForTests();
+-  client = createDatabaseClient(databaseUrl());
++  try {
++    client = createDatabaseClient(databaseUrl());
++    await resetAndMigrate(client.sql);
++    const lecturer = await createProfile(client.sql, 'lecturer');
++    lecturerId = lecturer.profileId;
++  } catch (error) {
++    try {
++      if (client) await client.close();
++    } finally {
++      restoreAssetStorageEnvironment(originalStorageDriver);
++    }
++    throw error;
++  }
+ });
+-
+ beforeEach(async () => {
+-  await resetAndMigrate(client.sql);
+-  const lecturer = await createProfile(client.sql, 'lecturer');
+-  lecturerId = lecturer.profileId;
++  await cleanupBannerFixtures(client.sql, lecturerId);
++  clearMockAssetStorageForTests();
+ });
+-
+ afterAll(async () => {
+-  await client.close();
++  try {
++    if (lecturerId) await cleanupBannerFixtures(client.sql, lecturerId);
++  } finally {
++    try {
++      clearMockAssetStorageForTests();
++      if (client) await client.close();
++    } finally {
++      restoreAssetStorageEnvironment(originalStorageDriver);
++    }
++  }
+ });
+ 
+ describe('banner image lifecycle', () => {
+@@ -132,6 +157,9 @@ describe('banner image lifecycle', () => {
+       ),
+     );
+     const oldAssetId = first.banner.imageAssetId;
++    const [oldAsset] = await client.sql`
++      SELECT object_key FROM app.learning_assets WHERE id = ${oldAssetId}
++    `;
+ 
+     const second = expectOk(
+       await replaceBannerImage(
+@@ -147,10 +175,14 @@ describe('banner image lifecycle', () => {
+       SELECT id FROM app.learning_assets WHERE id = ${oldAssetId}
+     `;
+     expect(oldRows).toHaveLength(0);
++    expect(
++      await getAssetStorage().getStoredObject(oldAsset!.object_key),
++    ).toBeNull();
+ 
+     const assetsBefore = await client.sql`
+       SELECT id FROM app.learning_assets
+     `;
++    const storedObjectsBeforeStale = mockAssetStorageKeysForTests();
+     const stale = await replaceBannerImage(
+       client.db,
+       lecturerId,
+@@ -164,6 +196,7 @@ describe('banner image lifecycle', () => {
+       SELECT id FROM app.learning_assets
+     `;
+     expect(assetsAfter).toHaveLength(assetsBefore.length);
++    expect(mockAssetStorageKeysForTests()).toEqual(storedObjectsBeforeStale);
+   });
+ 
+   test('remove deletes the image asset, and no-image removal is idempotent', async () => {
+@@ -180,6 +213,9 @@ describe('banner image lifecycle', () => {
+       ),
+     );
+     const assetId = uploaded.banner.imageAssetId;
++    const [asset] = await client.sql`
++      SELECT object_key FROM app.learning_assets WHERE id = ${assetId}
++    `;
+ 
+     const removed = expectOk(
+       await removeBannerImage(
+@@ -195,6 +231,9 @@ describe('banner image lifecycle', () => {
+       SELECT id FROM app.learning_assets WHERE id = ${assetId}
+     `;
+     expect(rows).toHaveLength(0);
++    expect(
++      await getAssetStorage().getStoredObject(asset!.object_key),
++    ).toBeNull();
+ 
+     const again = expectOk(
+       await removeBannerImage(
+@@ -221,6 +260,9 @@ describe('banner image lifecycle', () => {
+       ),
+     );
+     const assetId = uploaded.banner.imageAssetId;
++    const [asset] = await client.sql`
++      SELECT object_key FROM app.learning_assets WHERE id = ${assetId}
++    `;
+ 
+     const deleted = await deleteBanner(
+       client.db,
+@@ -233,6 +275,9 @@ describe('banner image lifecycle', () => {
+       SELECT id FROM app.learning_assets WHERE id = ${assetId}
+     `;
+     expect(rows).toHaveLength(0);
++    expect(
++      await getAssetStorage().getStoredObject(asset!.object_key),
++    ).toBeNull();
+   });
+   test('deleting one banner keeps an image shared by another banner', async () => {
+     const first = expectOk(
+@@ -287,5 +332,8 @@ describe('banner image lifecycle', () => {
+       SELECT id FROM app.learning_assets WHERE id = ${assetId}
+     `;
+     expect(gone).toHaveLength(0);
++    expect(
++      await getAssetStorage().getStoredObject(surviving[0]!.object_key),
++    ).toBeNull();
+   });
+ });
+diff --git a/tests/banners/banners-service.test.ts b/tests/banners/banners-service.test.ts
+index 25f8c6e..c8992e4 100644
+--- a/tests/banners/banners-service.test.ts
++++ b/tests/banners/banners-service.test.ts
+@@ -26,6 +26,12 @@ import {
+   resetAndMigrate,
+ } from '../database/helpers';
+ import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
++import {
++  cleanupBannerFixtures,
++  restoreAssetStorageEnvironment,
++} from './support';
++
++const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
+ 
+ let client: DatabaseClient;
+ let lecturerId: string;
+@@ -61,20 +67,38 @@ function expectOk<T extends { ok: boolean }>(
+   return result as Extract<T, { ok: true }>;
+ }
+ 
+-beforeAll(() => {
++beforeAll(async () => {
+   process.env.ASSET_STORAGE_DRIVER = 'mock';
+   resetAssetStorageForTests();
+-  client = createDatabaseClient(databaseUrl());
++  try {
++    client = createDatabaseClient(databaseUrl());
++    await resetAndMigrate(client.sql);
++    const lecturer = await createProfile(client.sql, 'lecturer');
++    lecturerId = lecturer.profileId;
++  } catch (error) {
++    try {
++      if (client) await client.close();
++    } finally {
++      restoreAssetStorageEnvironment(originalStorageDriver);
++    }
++    throw error;
++  }
+ });
+ 
+ beforeEach(async () => {
+-  await resetAndMigrate(client.sql);
+-  const lecturer = await createProfile(client.sql, 'lecturer');
+-  lecturerId = lecturer.profileId;
++  await cleanupBannerFixtures(client.sql, lecturerId);
+ });
+ 
+ afterAll(async () => {
+-  await client.close();
++  try {
++    if (lecturerId) await cleanupBannerFixtures(client.sql, lecturerId);
++  } finally {
++    try {
++      if (client) await client.close();
++    } finally {
++      restoreAssetStorageEnvironment(originalStorageDriver);
++    }
++  }
+ });
+ 
+ describe('banner service', () => {
+diff --git a/tests/database/helpers.ts b/tests/database/helpers.ts
+index 5a8c6cf..640a079 100644
+--- a/tests/database/helpers.ts
++++ b/tests/database/helpers.ts
+@@ -30,13 +30,12 @@ export function createSql(): SQL {
+   return new SQL(databaseUrl(), { max: 2 });
+ }
+ 
+-/** Drops both managed schemas and replays every migration twice. */
++/** Drops managed schemas and applies every migration once. */
+ export async function resetAndMigrate(sql: SQL): Promise<void> {
+   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
+   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+   await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+   await runMigrations(databaseUrl());
+-  await runMigrations(databaseUrl());
+ }
+ 
+ export async function createProfile(
+diff --git a/tests/banners/support.ts b/tests/banners/support.ts
+new file mode 100644
+index 0000000..6bbfb85
+--- /dev/null
++++ b/tests/banners/support.ts
+@@ -0,0 +1,99 @@
++import type { SQL } from 'bun';
++import {
++  getAssetStorage,
++  resetAssetStorageForTests,
++} from '../../src/infrastructure/storage';
++
++const MOCK_ASSET_STORE_KEY = '__iserve_local_mock_asset_storage__';
++
++function mockAssetStore(): Map<string, unknown> | null {
++  const store = (globalThis as Record<string, unknown>)[MOCK_ASSET_STORE_KEY];
++  return store instanceof Map ? store : null;
++}
++
++/** Snapshot of the in-memory mock storage keys, for test isolation checks. */
++export function mockAssetStorageKeysForTests(): string[] {
++  return [...(mockAssetStore()?.keys() ?? [])].sort();
++}
++
++/** Clears the in-memory mock storage objects left by this test file. */
++export function clearMockAssetStorageForTests(): void {
++  mockAssetStore()?.clear();
++}
++
++/**
++ * Restores the storage driver environment and drops the cached test storage
++ * instance, matching `tests/banners/banners-api.test.ts` cleanup behavior.
++ */
++export function restoreAssetStorageEnvironment(
++  originalDriver: string | undefined,
++): void {
++  if (originalDriver === undefined) {
++    delete process.env.ASSET_STORAGE_DRIVER;
++  } else {
++    process.env.ASSET_STORAGE_DRIVER = originalDriver;
++  }
++  resetAssetStorageForTests();
++}
++
++/**
++ * Removes banner-owned rows for one profile and deletes its unreferenced
++ * stored objects. Shared profiles and unrelated rows are preserved.
++ */
++export async function cleanupBannerFixtures(
++  sql: SQL,
++  ownerProfileId: string,
++): Promise<void> {
++  const deletedAssets = await sql.begin(async (tx) => {
++    await tx`
++      DELETE FROM app.banner_audit_events
++       WHERE actor_profile_id = ${ownerProfileId}
++          OR banner_id IN (
++            SELECT id FROM app.banners WHERE created_by = ${ownerProfileId}
++          )
++    `;
++    await tx`DELETE FROM app.banners WHERE created_by = ${ownerProfileId}`;
++    return await tx`
++      DELETE FROM app.learning_assets AS la
++       WHERE la.created_by = ${ownerProfileId}
++         AND la.object_key LIKE 'banners/%'
++         AND NOT EXISTS (
++           SELECT 1 FROM app.banners b WHERE b.image_asset_id = la.id
++         )
++      RETURNING la.object_key
++    `;
++  });
++  const storage = getAssetStorage();
++  for (const asset of deletedAssets as { object_key: string }[]) {
++    await storage.deleteObject(asset.object_key);
++    if ((await storage.getStoredObject(asset.object_key)) !== null) {
++      throw new Error(
++        `banner fixture cleanup left stored object ${asset.object_key}`,
++      );
++    }
++  }
++  const [residual] = await sql`
++    SELECT
++      (SELECT count(*)::int FROM app.banners
++        WHERE created_by = ${ownerProfileId}) AS banners,
++      (SELECT count(*)::int FROM app.banner_audit_events
++        WHERE actor_profile_id = ${ownerProfileId}) AS audit_events,
++      (SELECT count(*)::int FROM app.learning_assets la
++        WHERE la.created_by = ${ownerProfileId}
++          AND la.object_key LIKE 'banners/%'
++          AND NOT EXISTS (
++            SELECT 1 FROM app.banners b WHERE b.image_asset_id = la.id
++          )) AS assets
++  `;
++  const leftovers = residual as {
++    banners: number;
++    audit_events: number;
++    assets: number;
++  };
++  if (leftovers.banners || leftovers.audit_events || leftovers.assets) {
++    throw new Error(
++      `banner fixture cleanup left rows: banners=${leftovers.banners} ` +
++        `audit_events=${leftovers.audit_events} assets=${leftovers.assets}`,
++    );
++  }
++}

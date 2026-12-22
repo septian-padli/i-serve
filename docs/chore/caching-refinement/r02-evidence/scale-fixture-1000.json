@@ -1,0 +1,78 @@
+{
+  "seed": 20261220,
+  "size": 1000,
+  "database": "iserve_e2e_r02_scale1000_test",
+  "totalUnits": 1000,
+  "publishedUnits": 900,
+  "eligibleUnits": 603,
+  "addedUnits": 993,
+  "checksum": "c546282093ac8ffeab76444c3ac1fb67d0ecee53b6e4e4d6c7ff5242fafb5c6e",
+  "lastPage": {
+    "pageSize": 6,
+    "totalPages": 101,
+    "lastPageSize": 3
+  },
+  "sampleEligible": [
+    {
+      "slug": "scale-1000-0010",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0019",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0040",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0049",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0070",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0079",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0100",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0109",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0130",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    },
+    {
+      "slug": "scale-1000-0139",
+      "title": "Scale Shared Title A",
+      "version_no": 1,
+      "scenario_count": 1
+    }
+  ],
+  "emptySearchTerm": "no-such-scale-result-zzzz"
+}

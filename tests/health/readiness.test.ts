@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import net from 'node:net';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { problemSchema } from '../../src/contracts/dto';
 import { closeAuthDatabase } from '../../src/infrastructure/auth/database';
 import {
@@ -34,6 +35,7 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const databaseUrl = process.env.DATABASE_URL;
 if (!testDatabaseUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testDatabaseUrl, databaseUrl);
 
 let blackhole: net.Server | null = null;
 const blackholeSockets: net.Socket[] = [];
@@ -58,9 +60,14 @@ function useTestDatabase(): void {
   process.env.DATABASE_URL = testDatabaseUrl;
 }
 
-async function getReady(): Promise<Response> {
+async function getReady(
+  headers: Record<string, string> = {},
+): Promise<Response> {
   return readyRoute.GET(
-    new Request('http://localhost/api/health/ready', { method: 'GET' }),
+    new Request('http://localhost/api/health/ready', {
+      method: 'GET',
+      headers,
+    }),
   );
 }
 
@@ -114,23 +121,42 @@ describe('readiness', () => {
     resetHealthCapabilityCacheForTests();
     await closeAuthDatabase();
 
-    const response = await getReady();
+    const response = await getReady({ 'x-request-id': 'ready-ok' });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'ok' });
     expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-request-id')).toBe('ready-ok');
   });
 
   test('answers a generic 503 when the database is unreachable', async () => {
     await closeAuthDatabase();
-    process.env.DATABASE_URL = 'postgresql://iserve:secret@127.0.0.1:1/iserve';
+    process.env.DATABASE_URL =
+      'postgresql://iserve:super-secret-value@127.0.0.1:1/iserve_qa_test';
     resetHealthCapabilityCacheForTests();
 
-    const response = await getReady();
+    const response = await getReady({ 'x-request-id': 'ready-down' });
     expect(response.status).toBe(503);
-    const problem = problemSchema.parse(await response.json());
+    expect(response.headers.get('content-type')).toStartWith(
+      'application/problem+json',
+    );
+    expect(response.headers.get('x-request-id')).toBe('ready-down');
+
+    const raw = await response.text();
+    const problem = problemSchema.parse(JSON.parse(raw));
+    expect(problem.status).toBe(503);
     expect(problem.code).toBe('TECHNICAL_FAILURE');
-    expect(JSON.stringify(problem)).not.toContain('127.0.0.1');
-    expect(JSON.stringify(problem)).not.toContain('postgresql');
+    expect(problem.requestId).toBe('ready-down');
+
+    for (const secret of [
+      'super-secret-value',
+      'iserve_qa_test',
+      '127.0.0.1',
+      'postgresql',
+      'ECONNREFUSED',
+      'connect',
+    ]) {
+      expect(raw.toLowerCase()).not.toContain(secret.toLowerCase());
+    }
 
     await closeAuthDatabase();
     useTestDatabase();

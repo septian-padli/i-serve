@@ -1,0 +1,247 @@
+{
+  "generatedAt": "2026-12-21T02:52:59.466Z",
+  "beforeCsv": "/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/fix-final/benchmark/fix11-reconnect-10-before.csv",
+  "afterCsv": "/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/fix-final/benchmark/fix11-reconnect-10-after.csv",
+  "groups": {
+    "reconnect|lecturer_learning|initial_load|cold": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 0,
+        "contentReadyMsP50": 437.06,
+        "contentReadyMsP95": 481.79,
+        "contentReadyMsMean": 446.01,
+        "settledMsP50": 677.07,
+        "settledMsP95": 743.58,
+        "settledMsMean": 689.31,
+        "totalRequestsMean": 61,
+        "totalBytesMean": 721128.7
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 0,
+        "contentReadyMsP50": 441.15,
+        "contentReadyMsP95": 533.49,
+        "contentReadyMsMean": 450.73,
+        "settledMsP50": 678.03,
+        "settledMsP95": 779.72,
+        "settledMsMean": 699.53,
+        "totalRequestsMean": 61,
+        "totalBytesMean": 721382.2
+      },
+      "deltaPct": {
+        "contentReadyMsP50": 0.94,
+        "contentReadyMsP95": 10.73,
+        "settledMsP50": 0.14,
+        "settledMsP95": 4.86,
+        "totalRequestsMean": 0,
+        "totalBytesMean": 0.04
+      }
+    },
+    "reconnect|lecturer_learning|offline_revisit|cold": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 10,
+        "contentReadyMsP50": 40.49,
+        "contentReadyMsP95": 109.27,
+        "contentReadyMsMean": 46.7,
+        "settledMsP50": 40.49,
+        "settledMsP95": 109.27,
+        "settledMsMean": 46.7,
+        "totalRequestsMean": 1,
+        "totalBytesMean": 0
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 10,
+        "contentReadyMsP50": 41.57,
+        "contentReadyMsP95": 110.83,
+        "contentReadyMsMean": 48.24,
+        "settledMsP50": 41.57,
+        "settledMsP95": 110.83,
+        "settledMsMean": 48.24,
+        "totalRequestsMean": 1,
+        "totalBytesMean": 0
+      },
+      "deltaPct": {
+        "contentReadyMsP50": 2.67,
+        "contentReadyMsP95": 1.43,
+        "settledMsP50": 2.67,
+        "settledMsP95": 1.43,
+        "totalRequestsMean": 0,
+        "totalBytesMean": null
+      }
+    },
+    "reconnect|lecturer_learning|reconnect_recovery|warm": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 10,
+        "failedRequests": 0,
+        "errors": 62,
+        "contentReadyMsP50": 1289.65,
+        "contentReadyMsP95": 2579.47,
+        "contentReadyMsMean": 1692.77,
+        "settledMsP50": 2805.02,
+        "settledMsP95": 4105.24,
+        "settledMsMean": 3208.7,
+        "totalRequestsMean": 93.8,
+        "totalBytesMean": 45020.6
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 10,
+        "failedRequests": 0,
+        "errors": 58,
+        "contentReadyMsP50": 1282.03,
+        "contentReadyMsP95": 2570.98,
+        "contentReadyMsMean": 1627.67,
+        "settledMsP50": 2805.88,
+        "settledMsP95": 4094.14,
+        "settledMsMean": 3145.07,
+        "totalRequestsMean": 90.3,
+        "totalBytesMean": 44008.7
+      },
+      "deltaPct": {
+        "contentReadyMsP50": -0.59,
+        "contentReadyMsP95": -0.33,
+        "settledMsP50": 0.03,
+        "settledMsP95": -0.27,
+        "totalRequestsMean": -3.73,
+        "totalBytesMean": -2.25
+      }
+    },
+    "reconnect|student_catalog|initial_load|cold": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 0,
+        "contentReadyMsP50": 430.02,
+        "contentReadyMsP95": 460.09,
+        "contentReadyMsMean": 436.95,
+        "settledMsP50": 664.56,
+        "settledMsP95": 681.66,
+        "settledMsMean": 665.17,
+        "totalRequestsMean": 51,
+        "totalBytesMean": 677012.6
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 0,
+        "contentReadyMsP50": 440.64,
+        "contentReadyMsP95": 455.49,
+        "contentReadyMsMean": 443.45,
+        "settledMsP50": 671.26,
+        "settledMsP95": 703.79,
+        "settledMsMean": 675.39,
+        "totalRequestsMean": 51,
+        "totalBytesMean": 677490.9
+      },
+      "deltaPct": {
+        "contentReadyMsP50": 2.47,
+        "contentReadyMsP95": -1,
+        "settledMsP50": 1.01,
+        "settledMsP95": 3.25,
+        "totalRequestsMean": 0,
+        "totalBytesMean": 0.07
+      }
+    },
+    "reconnect|student_catalog|offline_revisit|cold": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 10,
+        "contentReadyMsP50": 37.57,
+        "contentReadyMsP95": 49.45,
+        "contentReadyMsMean": 38.55,
+        "settledMsP50": 37.57,
+        "settledMsP95": 49.45,
+        "settledMsMean": 38.55,
+        "totalRequestsMean": 1,
+        "totalBytesMean": 0
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 0,
+        "failedRequests": 0,
+        "errors": 10,
+        "contentReadyMsP50": 34.76,
+        "contentReadyMsP95": 45.54,
+        "contentReadyMsMean": 36.83,
+        "settledMsP50": 34.76,
+        "settledMsP95": 45.54,
+        "settledMsMean": 36.83,
+        "totalRequestsMean": 1,
+        "totalBytesMean": 0
+      },
+      "deltaPct": {
+        "contentReadyMsP50": -7.48,
+        "contentReadyMsP95": -7.91,
+        "settledMsP50": -7.48,
+        "settledMsP95": -7.91,
+        "totalRequestsMean": 0,
+        "totalBytesMean": null
+      }
+    },
+    "reconnect|student_catalog|reconnect_recovery|warm": {
+      "before": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 10,
+        "failedRequests": 0,
+        "errors": 20,
+        "contentReadyMsP50": 1224.16,
+        "contentReadyMsP95": 1491.83,
+        "contentReadyMsMean": 1260.82,
+        "settledMsP50": 2740.03,
+        "settledMsP95": 3008.14,
+        "settledMsMean": 2776.68,
+        "totalRequestsMean": 58.9,
+        "totalBytesMean": 29121.6
+      },
+      "after": {
+        "samples": 10,
+        "failures": 0,
+        "settleTimedOut": 10,
+        "failedRequests": 0,
+        "errors": 20,
+        "contentReadyMsP50": 1243.43,
+        "contentReadyMsP95": 1542.39,
+        "contentReadyMsMean": 1307.2,
+        "settledMsP50": 2809.56,
+        "settledMsP95": 3074.48,
+        "settledMsMean": 2836.83,
+        "totalRequestsMean": 58.8,
+        "totalBytesMean": 29023.9
+      },
+      "deltaPct": {
+        "contentReadyMsP50": 1.57,
+        "contentReadyMsP95": 3.39,
+        "settledMsP50": 2.54,
+        "settledMsP95": 2.21,
+        "totalRequestsMean": -0.17,
+        "totalBytesMean": -0.34
+      }
+    }
+  }
+}

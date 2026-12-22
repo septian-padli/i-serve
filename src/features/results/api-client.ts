@@ -60,25 +60,39 @@ function buildResultsQueryString(query: ListResultsQuery): string {
 }
 
 export const m06Client = {
-  async listResults(query: ListResultsQuery = {}): Promise<ResultPage> {
+  async listResults(
+    query: ListResultsQuery = {},
+    init?: { signal?: AbortSignal },
+  ): Promise<ResultPage> {
     const qs = buildResultsQueryString(query);
-    const { data } = await requestJson<ResultPage>(`/api/v1/results${qs}`);
+    const { data } = await requestJson<ResultPage>(`/api/v1/results${qs}`, {
+      signal: init?.signal,
+    });
     return data;
   },
 
-  async getLecturerResult(sessionSlug: string): Promise<LecturerResultDetail> {
+  async getLecturerResult(
+    sessionSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<LecturerResultDetail> {
     const { data } = await requestJson<LecturerResultDetail>(
       `/api/v1/results/${encodeURIComponent(sessionSlug)}`,
+      { signal: init?.signal },
     );
     return data;
   },
 
-  async getPilotStatistics(): Promise<PilotStatistics> {
-    const { data } = await requestJson<PilotStatistics>('/api/v1/statistics');
+  async getPilotStatistics(init?: {
+    signal?: AbortSignal;
+  }): Promise<PilotStatistics> {
+    const { data } = await requestJson<PilotStatistics>('/api/v1/statistics', {
+      signal: init?.signal,
+    });
     return data;
   },
   async getStudentDashboard(
     query: { unitSlugs?: readonly string[] } = {},
+    init?: { signal?: AbortSignal },
   ): Promise<StudentDashboard> {
     const params = new URLSearchParams();
     if (query.unitSlugs && query.unitSlugs.length > 0) {
@@ -87,6 +101,7 @@ export const m06Client = {
     const qs = params.toString();
     const { data } = await requestJson<StudentDashboard>(
       `/api/v1/me/dashboard${qs ? `?${qs}` : ''}`,
+      { signal: init?.signal },
     );
     return data;
   },
@@ -95,6 +110,7 @@ export const m06Client = {
       from?: string;
       to?: string;
     } = {},
+    init?: { signal?: AbortSignal },
   ): Promise<LecturerDashboard> {
     const params = new URLSearchParams();
     if (query.from) params.set('from', query.from);
@@ -102,25 +118,38 @@ export const m06Client = {
     const qs = params.toString();
     const { data } = await requestJson<LecturerDashboard>(
       `/api/v1/statistics/dashboard${qs ? `?${qs}` : ''}`,
+      { signal: init?.signal },
     );
     return data;
   },
-
-  async getMyStatistics(): Promise<StatisticsView> {
-    const { data } = await requestJson<StatisticsView>('/api/v1/me/statistics');
+  async getMyStatistics(init?: {
+    signal?: AbortSignal;
+  }): Promise<StatisticsView> {
+    const { data } = await requestJson<StatisticsView>(
+      '/api/v1/me/statistics',
+      {
+        signal: init?.signal,
+      },
+    );
     return data;
   },
   async getMyActivityStatistics(
     activityType: ActivityType,
+    init?: { signal?: AbortSignal },
   ): Promise<StatisticsView> {
     const { data } = await requestJson<StatisticsView>(
       `/api/v1/me/statistics/activities/${encodeURIComponent(activityType)}`,
+      { signal: init?.signal },
     );
     return data;
   },
-  async getUnitStatistics(unitSlug: string): Promise<StatisticsView> {
+  async getUnitStatistics(
+    unitSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<StatisticsView> {
     const { data } = await requestJson<StatisticsView>(
       `/api/v1/statistics/units/${encodeURIComponent(unitSlug)}`,
+      { signal: init?.signal },
     );
     return data;
   },

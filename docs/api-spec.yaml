@@ -39,6 +39,8 @@ tags:
 paths:
   /api/v1/me:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1me
+  /api/v1/me/access:
+    $ref: ./contracts/paths/access.yaml#/paths/~1api~1v1~1me~1access
   /api/v1/users:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users
   /api/v1/users/{userSlug}:

@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-20T15:10:00Z",
+  "command": "bun test src tests",
+  "baseline": {
+    "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+    "pass": 1406,
+    "skip": 2,
+    "fail": 56,
+    "errors": 3,
+    "tests": 1464,
+    "files": 153,
+    "failureIdsArtifact": "unit-failures-baseline.txt"
+  },
+  "candidate": {
+    "sha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+    "pass": 1523,
+    "skip": 2,
+    "fail": 56,
+    "errors": 3,
+    "tests": 1581,
+    "files": 158,
+    "failureIdsArtifact": "unit-failures-candidate.txt"
+  },
+  "parity": {
+    "identicalFailureIds": true,
+    "failureIdCount": 56,
+    "newFailureIds": [],
+    "removedFailureIds": [],
+    "newPassingTests": 117,
+    "newTestFiles": 5,
+    "requiredTestsSkipped": 0,
+    "skipCountUnchanged": true,
+    "errorCountUnchanged": true,
+    "note": "All 56 failures and 2 skips are pre-existing baseline failures (styling/old auth/realtime tests); R02 adds 117 passing tests in five new test files and does not introduce or remove failure IDs."
+  }
+}

@@ -1,0 +1,624 @@
+bun test v1.3.14 (0d9b296a)
+{"level":40,"time":"2026-12-21T03:48:35.367Z","service":"i-serve","capability":"tts","attemptId":"01a296b7-27a3-7000-af3b-d18d35b05527","failureCode":"provider_unavailable","msg":"TTS failure evidence could not be persisted"}
+{"level":30,"time":"2026-12-21T03:48:38.242Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-21T03:48:38.259Z","service":"i-serve","component":"conversation-worker","component":"audio-orphan-reconcile","inspected":1,"cleaned":1,"referenced":0,"skippedActive":0,"skippedGrace":0,"failed":0,"msg":"Generated audio orphan reconciliation finished"}
+{"level":30,"time":"2026-12-21T03:48:38.260Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":40,"time":"2026-12-21T03:48:40.894Z","service":"i-serve","userId":"004nI0NsLCHb0PHnoEbzrYwiniONtytS","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/auth/email-delivery-honesty.test.ts:
+2026-12-21T03:48:40.894Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:40.901Z","service":"i-serve","userId":"004nI0NsLCHb0PHnoEbzrYwiniONtytS","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:41.401Z ERROR [Better Auth]: EmailDeliveryError 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+                   ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:15)
+      at processTicksAndRejections (unknown:7:39)
+
+# SERVER_ERROR:  82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+                   ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:15)
+      at processTicksAndRejections (unknown:7:39)
+
+
+tests/auth/auth.test.ts:
+2026-12-21T03:48:43.860Z ERROR [Better Auth]: Invalid origin: https://evil.example
+
+tests/auth/auth-email-lifecycle-integration.test.ts:
+2026-12-21T03:48:50.971Z WARN [Better Auth]: Invalid password
+2026-12-21T03:48:51.303Z WARN [Better Auth]: Invalid password
+{"level":50,"time":"2026-12-21T03:48:52.289Z","service":"i-serve","component":"invitations","err":{"type":"Error","message":"synthetic SMTP failure","stack":"Error: synthetic SMTP failure\n    at send (<repo>/tests/auth/invitations-delivery.test.ts:56:17)\n    at createInvitation (<repo>/src/features/invitations/invitation-service.ts:644:23)\n    at async <anonymous> (<repo>/tests/auth/invitations-delivery.test.ts:243:26)\n    at processTicksAndRejections (native:7:39)"},"invitationId":"01a296b7-69ba-76a3-85f3-b50101831be5","msg":"Invitation email delivery failed"}
+{"level":50,"time":"2026-12-21T03:48:52.311Z","service":"i-serve","component":"invitations","err":{"type":"Error","message":"synthetic SMTP failure","stack":"Error: synthetic SMTP failure\n    at send (<repo>/tests/auth/invitations-delivery.test.ts:56:17)\n    at createInvitation (<repo>/src/features/invitations/invitation-service.ts:644:23)\n    at async <anonymous> (<repo>/tests/auth/invitations-delivery.test.ts:266:26)\n    at processTicksAndRejections (native:7:39)"},"invitationId":"01a296b7-69d0-7248-8fdd-021f69e353ba","msg":"Invitation email delivery failed"}
+{"level":40,"time":"2026-12-21T03:48:56.296Z","service":"i-serve","userId":"2M5kozj69O6bdou4SoQ5wNoUCbWUSJ67","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/auth/sign-in-methods-routes.test.ts:
+2026-12-21T03:48:56.296Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:56.443Z","service":"i-serve","userId":"b5Hbdhm2BD0QRE2BtVzkuQPSRP4Ot4AK","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:56.443Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:56.576Z","service":"i-serve","userId":"NIwBoJhacD8ADEVtO3a8UPaDavGH9rVH","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:56.576Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:56.739Z","service":"i-serve","userId":"YfpQVgvPJx3fmOOvU0WNxQG0GsnQSQtD","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:56.739Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:56.881Z","service":"i-serve","userId":"ZMe5OI94XVyDZtfK0GNq5JfJ1gS7c1qD","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:56.881Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:57.029Z","service":"i-serve","userId":"uHFndix7ivHmuGXnwY1PyjLBJGhgp8BH","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:57.029Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:57.164Z","service":"i-serve","userId":"8Q2Z2tb4ZYAKAqxwYfvWOjFZBBzVYYay","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:57.164Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:57.433Z","service":"i-serve","userId":"8Q2Z2tb4ZYAKAqxwYfvWOjFZBBzVYYay","event":"google_disconnected","reason":"DELIVERY_FAILED","msg":"Sign-in method change email delivery failed"}
+{"level":40,"time":"2026-12-21T03:48:57.541Z","service":"i-serve","userId":"poQmBEuAOWiylM5wJr4UDbK5uDZ9En4A","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:57.541Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:57.686Z","service":"i-serve","userId":"poQmBEuAOWiylM5wJr4UDbK5uDZ9En4A","event":"password_added","reason":"DELIVERY_FAILED","msg":"Sign-in method change email delivery failed"}
+{"level":40,"time":"2026-12-21T03:48:57.756Z","service":"i-serve","userId":"YLw3n4IG4r7YLuVZBMjVVnbz08vkCtl9","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:57.756Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:48:57.893Z","service":"i-serve","userId":"VjBKFihuvVActZQNt02KqtRufTgS1RPO","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:48:57.893Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+
+tests/auth/password-recovery-concurrency.test.ts:
+2026-12-21T03:48:59.173Z WARN [Better Auth]: Invalid password
+2026-12-21T03:48:59.174Z WARN [Better Auth]: Invalid password
+2026-12-21T03:48:59.174Z WARN [Better Auth]: Invalid password
+2026-12-21T03:48:59.175Z WARN [Better Auth]: Invalid password
+{"level":40,"time":"2026-12-21T03:48:59.899Z","service":"i-serve","userId":"auth_084cb1ec02654467918988586527afa1","event":"google_disconnected","reason":"DELIVERY_FAILED","msg":"Sign-in method change email delivery failed"}
+
+tests/auth/seed-accounts.test.ts:
+2026-12-21T03:49:04.428Z WARN [Better Auth]: Invalid password
+{"level":40,"time":"2026-12-21T03:49:05.136Z","service":"i-serve","userId":"e6nrc8T3JDbGHiaJoCw5U0g48W5k4SfW","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:05.136Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:05.981Z","service":"i-serve","userId":"X8Cl63jjoYa1vdYo2BU9U9zG4YRl12cD","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:05.982Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+
+tests/auth/password-recovery-flow.test.ts:
+2026-12-21T03:49:07.153Z WARN [Better Auth]: Reset Password: User not found
+{"level":50,"time":"2026-12-21T03:49:07.974Z","service":"i-serve","name":"password-recovery-mailer","userId":"er0ggBaX8hnljAKTQ7rYLfat7aFg1NIU","msg":"Password reset email delivery failed"}
+2026-12-21T03:49:08.493Z WARN [Better Auth]: Invalid password
+2026-12-21T03:49:09.000Z WARN [Better Auth]: Invalid password
+2026-12-21T03:49:09.174Z WARN [Better Auth]: Password is too short
+2026-12-21T03:49:09.176Z WARN [Better Auth]: Password is too long
+{"level":40,"time":"2026-12-21T03:49:10.807Z","service":"i-serve","userId":"NTfi38XePrrxi1WB9WdfCND3Tjen0ar2","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/auth/email-verification-flow.test.ts:
+2026-12-21T03:49:10.808Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:10.812Z","service":"i-serve","userId":"NTfi38XePrrxi1WB9WdfCND3Tjen0ar2","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:11.314Z ERROR [Better Auth]: EmailDeliveryError 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+                   ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:15)
+      at processTicksAndRejections (unknown:7:39)
+
+# SERVER_ERROR:  82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+                   ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:15)
+      at processTicksAndRejections (unknown:7:39)
+
+{"level":50,"time":"2026-12-21T03:49:12.610Z","service":"i-serve","component":"invitations","err":{"type":"Error","message":"smtp unavailable","stack":"Error: smtp unavailable\n    at send (<repo>/tests/auth/invitations-routes.test.ts:500:19)\n    at createInvitation (<repo>/src/features/invitations/invitation-service.ts:644:23)\n    at async POST (<repo>/src/app/api/v1/invitations/route.ts:55:25)\n    at processTicksAndRejections (native:7:39)"},"invitationId":"01a296b7-b91b-7ee0-9c9a-5fddabf13a99","msg":"Invitation email delivery failed"}
+{"level":40,"time":"2026-12-21T03:49:14.144Z","service":"i-serve","userId":"qu4lCjR7WMymyTVBsJqHch0wqtzplqQm","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/auth/identity-management.test.ts:
+2026-12-21T03:49:14.145Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:14.278Z","service":"i-serve","userId":"bCUrv8CSRYPZHYyu5vJbIuLWsbUi75fR","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:14.278Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:14.416Z","service":"i-serve","userId":"TwqV86dgm5jc8AlFhobKbPLJBlhkcIjM","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:14.416Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+2026-12-21T03:49:14.906Z WARN [Better Auth]: Invalid password
+{"level":50,"time":"2026-12-21T03:49:16.101Z","service":"i-serve","component":"invitations","err":{"type":"Error","message":"synthetic SMTP failure","stack":"Error: synthetic SMTP failure\n    at send (<repo>/tests/auth/invitations-service.test.ts:73:17)\n    at createInvitation (<repo>/src/features/invitations/invitation-service.ts:644:23)\n    at async <anonymous> (<repo>/tests/auth/invitations-service.test.ts:309:26)\n    at processTicksAndRejections (native:7:39)"},"invitationId":"01a296b7-c6ba-7acf-9fe8-2233b22fef31","msg":"Invitation email delivery failed"}
+{"level":40,"time":"2026-12-21T03:49:20.920Z","service":"i-serve","userId":"68oejiG5IPp4fXjQ0PcDqJL3j3AqRAOL","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/activity/activity-api.test.ts:
+2026-12-21T03:49:20.921Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:21.050Z","service":"i-serve","userId":"Jk74unxdiYqJYe80k5KGosNARBhtCaEP","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:21.050Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:22.482Z","service":"i-serve","userId":"e1D6OPmpq0t9T5wG9vhvGj7vLdBPosIL","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/activity/b04-catch-the-point.test.ts:
+2026-12-21T03:49:22.482Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:22.638Z","service":"i-serve","userId":"GO9SYS6dFIq1VRkqymLsu5bM6tIYIm19","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:22.638Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-21T03:49:25.622Z","service":"i-serve","component":"assess-activity-worker","sessionId":"01a296b7-eb19-7bae-9c00-4597ae202d2a","reason":"mixed_modality_pending_b06","msg":"Activity assessment withheld for mixed-modality evidence"}
+{"level":40,"time":"2026-12-21T03:49:28.796Z","service":"i-serve","userId":"JjlhTLnCWMEDSXgYhTW4Ns3Osz6zH1uA","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/activity/assess-activity.test.ts:
+2026-12-21T03:49:28.796Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-21T03:49:28.982Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-21T03:49:29.605Z","service":"i-serve","component":"assess-activity-worker","sessionId":"01a296b7-f928-72ad-b436-a6d5e7c4530d","status":"completed","cefrLevel":"B2","msg":"Activity assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:29.614Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b7-f928-72ad-b436-a6d5e7c4530d","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:29.871Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":40,"time":"2026-12-21T03:49:49.619Z","service":"i-serve","userId":"JWENsGgIPwM5BJwH3VN2PbsZu1GNJ1bV","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/realtime/gateway.test.ts:
+2026-12-21T03:49:49.619Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-21T03:49:49.746Z","service":"i-serve","userId":"FCmfxdZXkaJejxevfxL7U43HlYuoQAC8","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-21T03:49:49.746Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-21T03:49:49.839Z","service":"i-serve","component":"realtime-gateway","port":57142,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:50.266Z","service":"i-serve","component":"realtime-gateway","port":57153,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:50.448Z","service":"i-serve","component":"realtime-gateway","port":57155,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:51.384Z","service":"i-serve","component":"realtime-gateway","port":57161,"msg":"Conversation WebSocket gateway listening"}
+
+tests/results/results-statistics-api.test.ts:
+82 |       method: 'POST',
+83 |       headers: { origin: BASE_URL, 'content-type': 'application/json' },
+84 |       body: JSON.stringify({ email, password, name }),
+85 |     }),
+86 |   );
+87 |   expect(response.status).toBe(200);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at signUp (<repo>/tests/results/results-statistics-api.test.ts:87:27)
+      at async <anonymous> (<repo>/tests/results/results-statistics-api.test.ts:150:25)
+(fail) (unnamed) [556.07ms]
+
+tests/results/dashboard-aggregates-api.test.ts:
+53 |       method: 'POST',
+54 |       headers: { origin: BASE_URL, 'content-type': 'application/json' },
+55 |       body: JSON.stringify({ email, password, name }),
+56 |     }),
+57 |   );
+58 |   expect(response.status).toBe(200);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at signUp (<repo>/tests/results/dashboard-aggregates-api.test.ts:58:27)
+      at async <anonymous> (<repo>/tests/results/dashboard-aggregates-api.test.ts:193:26)
+(fail) (unnamed) [561.60ms]
+
+tests/results/export-security.test.ts:
+54 |         password: 'Correct-Horse-Battery-9',
+55 |         name,
+56 |       }),
+57 |     }),
+58 |   );
+59 |   expect(response.status).toBe(200);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at signUp (<repo>/tests/results/export-security.test.ts:59:27)
+      at async <anonymous> (<repo>/tests/results/export-security.test.ts:218:25)
+(fail) (unnamed) [589.68ms]
+
+tests/vocab-focus/vocab-api.test.ts:
+69 |       method: 'POST',
+70 |       headers: { origin: BASE_URL, 'content-type': 'application/json' },
+71 |       body: JSON.stringify({ email, password, name }),
+72 |     }),
+73 |   );
+74 |   expect(response.status).toBe(200);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at signUpStudent (<repo>/tests/vocab-focus/vocab-api.test.ts:74:27)
+      at async <anonymous> (<repo>/tests/vocab-focus/vocab-api.test.ts:146:26)
+(fail) (unnamed) [491.79ms]
+
+tests/vocab-focus/assess-vocab.test.ts:
+126 |         password,
+127 |         name: 'Vocab Worker Student',
+128 |       }),
+129 |     }),
+130 |   );
+131 |   expect(signUpRes.status).toBe(200);
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at <anonymous> (<repo>/tests/vocab-focus/assess-vocab.test.ts:131:28)
+(fail) (unnamed) [552.91ms]
+{"level":40,"time":"2026-12-21T03:49:55.517Z","service":"i-serve","userId":"iECpnt55lVZ65T8JQxpjQPC7kF3yYOKt","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/worker/assess-conversation.test.ts:
+2026-12-21T03:49:55.517Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (<repo>/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-21T03:49:55.684Z","service":"i-serve","component":"realtime-gateway","port":57197,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:55.821Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-21T03:49:56.418Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-613c-7958-aa81-0debd3695b2f","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:56.424Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-613c-7958-aa81-0debd3695b2f","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:56.870Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a296b8-613c-7958-aa81-0debd3695b2f","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-21T03:49:56.977Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":30,"time":"2026-12-21T03:49:57.163Z","service":"i-serve","component":"realtime-gateway","port":57199,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:57.309Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-66f8-7c0d-a9ef-cc6a1c1bb909","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:57.316Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-66f8-7c0d-a9ef-cc6a1c1bb909","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:57.436Z","service":"i-serve","component":"realtime-gateway","port":57201,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:57.575Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-680e-7c9e-83f0-deb3989a18d8","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:57.579Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-680e-7c9e-83f0-deb3989a18d8","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:57.624Z","service":"i-serve","component":"realtime-gateway","port":57203,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-21T03:49:57.703Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-68e0-73fa-811b-35ea80cc110e","failureCode":"INVALID_PROVIDER_JUDGMENT","msg":"Assessment failed after bounded retries"}
+{"level":30,"time":"2026-12-21T03:49:57.705Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-68e0-73fa-811b-35ea80cc110e","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:57.738Z","service":"i-serve","component":"realtime-gateway","port":57205,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-21T03:49:57.817Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-694f-7fc5-8b0c-817d43a8b638","reason":"EVIDENCE_EXPIRED","msg":"Assessment failed safely"}
+{"level":30,"time":"2026-12-21T03:49:57.820Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-694f-7fc5-8b0c-817d43a8b638","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:57.866Z","service":"i-serve","component":"realtime-gateway","port":57207,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:57.951Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-69d6-73c6-8140-e85c4933d19d","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:58.032Z","service":"i-serve","component":"realtime-gateway","port":57209,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:58.167Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-6a6f-7ad4-8717-f6b90ff09825","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:58.170Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-6a6f-7ad4-8717-f6b90ff09825","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-21T03:49:58.285Z","service":"i-serve","component":"realtime-gateway","port":57211,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-21T03:49:58.434Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a296b8-6b45-70c9-8cd6-243059114e2c","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-21T03:49:58.436Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a296b8-6b45-70c9-8cd6-243059114e2c","outcome":"purged","msg":"Session temporary evidence purged"}
+
+tests/conversation/sessions-api.test.ts:
+88 |         'content-type': 'application/json',
+89 |       },
+90 |       body: JSON.stringify({ email, password, name }),
+91 |     }),
+92 |   );
+93 |   expect(response.status).toBe(200);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 503
+
+      at signUpStudent (<repo>/tests/conversation/sessions-api.test.ts:93:27)
+      at async <anonymous> (<repo>/tests/conversation/sessions-api.test.ts:151:26)
+(fail) (unnamed) [651.42ms]
+
+src/features/student/student-views.test.tsx:
+355 |       expect(conv).toContain(convCopy.startAction);
+356 |       expect(conv).toContain(convCopy.detail.micCheckTitle);
+357 |       expect(conv).toContain(convCopy.detail.micCheckAction);
+358 |       expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
+359 |       expect(conv).toContain('bg-[var(--activity-conversation)]');
+360 |       expect(conv).toContain('bg-[var(--activity-conversation-soft)]/75');
+                         ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "bg-[var(--activity-conversation-soft)]/75"
+Received: "<div data-appearance=\"dark\" class=\"contents\"><div lang=\"en\" class=\"application-surface flex min-h-dvh flex-col bg-background text-foreground\"><a href=\"#main-content\" class=\"sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-[var(--shadow-surface)]\">Skip to main content</a><header class=\"sticky top-0 z-30 border-b border-line bg-background/88 shadow-[var(--shadow-header)] backdrop-blur-md backdrop-saturate-150\"><div class=\"mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8\"><div class=\"flex min-w-0 items-center gap-4 md:gap-8\"><a class=\"inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-md px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\" href=\"/app\"><img alt=\"\" aria-hidden=\"true\" loading=\"lazy\" width=\"36\" height=\"36\" decoding=\"async\" data-nimg=\"1\" class=\"size-9 shrink-0 rounded-md object-cover\" style=\"color:transparent\" srcSet=\"/_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=48&amp;q=75 1x, /_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=96&amp;q=75 2x\" src=\"/_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=96&amp;q=75\"/><span class=\"flex min-w-0 flex-col\"><span class=\"truncate text-base font-bold leading-tight tracking-tight text-foreground\">i-serve</span></span></a><nav aria-label=\"Primary navigation\" class=\"hidden items-center gap-1 md:flex\"><a aria-current=\"page\" class=\"inline-flex min-h-11 items-center border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary gap-1.5\" href=\"/app\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-house lucide-home size-4 shrink-0 aria-[current=page]:text-primary\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path></svg><span>Home</span></a><a class=\"inline-flex min-h-11 items-center border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary gap-1.5\" href=\"/app/learning\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-book-open size-4 shrink-0 aria-[current=page]:text-primary\" aria-hidden=\"true\"><path d=\"M12 5v16\"></path><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"></path></svg><span>Learning</span></a><a class=\"inline-flex min-h-11 items-center border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary gap-1.5\" href=\"/app/history\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw-clock lucide-history size-4 shrink-0 aria-[current=page]:text-primary\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path></svg><span>History</span></a></nav></div><div aria-label=\"Account controls\" class=\"flex shrink-0 items-center gap-1.5 sm:gap-2\"><button type=\"button\" aria-label=\"Student Test — Account controls\" class=\"group inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-card/80 py-1 pl-1.5 pr-3 text-left text-sm font-medium text-foreground transition-colors duration-150 hover:border-line-strong hover:bg-card data-[state=open]:border-line-strong data-[state=open]:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\" aria-haspopup=\"dialog\" aria-expanded=\"false\" data-state=\"closed\"><span aria-hidden=\"true\" class=\"flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-semibold text-accent-foreground ring-1 ring-primary/15\">S</span><span class=\"hidden max-w-40 truncate sm:inline lg:max-w-52\">Student Test</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:-rotate-180\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button></div></div></header><main id=\"main-content\" tabindex=\"-1\" class=\"mx-auto w-full px-[var(--gutter-inline)] max-w-[var(--container-wide)] flex-1 space-y-8 pt-[var(--gutter-block-start)] outline-none sm:pb-10 pb-28 md:pb-10 lg:pb-12\"><div class=\"application-surface flex min-h-dvh flex-col bg-background text-foreground\"><a href=\"#main-content\" class=\"sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-[var(--shadow-surface)]\">Skip to main content</a><header class=\"sticky top-0 z-30 border-b border-border/70 bg-card\"><div class=\"mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6 sm:py-2.5\"><div class=\"flex min-w-0 flex-1 items-center gap-3\"><a aria-label=\"i-serve\" class=\"min-h-11 items-center gap-2.5 rounded-md px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-w-11 justify-center hidden sm:inline-flex\" href=\"/app\"><img alt=\"\" aria-hidden=\"true\" loading=\"lazy\" width=\"36\" height=\"36\" decoding=\"async\" data-nimg=\"1\" class=\"size-9 shrink-0 rounded-md object-cover\" style=\"color:transparent\" srcSet=\"/_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=48&amp;q=75 1x, /_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=96&amp;q=75 2x\" src=\"/_next/image?url=%2Fassets%2Flogo%2Ficon-primary.webp&amp;w=96&amp;q=75\"/></a><div class=\"min-w-0\"><p class=\"truncate text-sm font-semibold leading-snug text-foreground sm:text-base\">Meet the Guest</p><p class=\"hidden truncate text-xs leading-relaxed text-muted-foreground sm:block\">Telephone Courtesy</p></div></div><div class=\"flex shrink-0 items-center gap-2 sm:gap-3\"><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)] min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9 rounded-full shrink-0\" aria-label=\"Exit practice\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-log-out size-4\" aria-hidden=\"true\"><path d=\"m16 17 5-5-5-5\"></path><path d=\"M21 12H9\"></path><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path></svg><span class=\"sm:hidden\">Exit</span><span class=\"hidden sm:inline\">Exit practice</span></button></div></div></header><main id=\"main-content\" tabindex=\"-1\" class=\"mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pt-[var(--gutter-block-start)] pb-6 outline-none sm:px-6 sm:pb-8\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><p class=\"text-xs font-medium text-muted-foreground sm:hidden\">Telephone Courtesy</p><span class=\"inline-flex items-center gap-1.5 border font-medium whitespace-nowrap transition-colors duration-150 [&amp;_svg]:size-3.5 [&amp;_svg]:shrink-0 border-[color-mix(in_srgb,var(--info)_22%,transparent)] bg-info-subtle text-info-subtle-foreground text-xs px-2.5 py-1 rounded-full\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-info size-3.5\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 16v-4\"></path><path d=\"M12 8h.01\"></path></svg><span>Simulation: no audio recorded</span></span></div><div><div class=\"mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2.5\"><h1 class=\"text-foreground font-display max-w-4xl text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl\">Taking a Reservation by Phone</h1></div></div><div class=\"mx-auto w-full max-w-2xl space-y-5\"><div class=\"text-card-foreground rounded-lg border border-border bg-card shadow-[var(--shadow-surface)] overflow-clip\" role=\"group\" aria-labelledby=\"_R_33rd_\"><div class=\"flex flex-col gap-1.5 p-4 sm:p-6\"><div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6\"><div class=\"min-w-0 flex-1 space-y-1.5\"><div class=\"flex flex-wrap items-center gap-x-2.5 gap-y-1.5\"><h2 id=\"_R_33rd_\" class=\"text-foreground font-display text-[1.25rem] leading-tight tracking-[-0.01em] sm:text-[1.5rem] text-balance\">Scenario brief and open rules</h2></div><p class=\"text-sm leading-relaxed text-muted-foreground sm:text-base max-w-prose\">Prepare your role and audio before entering the live call.</p></div></div></div></div><div class=\"px-4 pb-4 pt-0 sm:px-6 sm:pb-6\"><dl class=\"space-y-5 text-sm\"><div><dt class=\"text-xs font-semibold uppercase tracking-wide text-muted-foreground\">Scenario context</dt><dd class=\"mt-1.5 max-w-prose text-pretty leading-relaxed text-foreground\">Hotel reservation desk. You are the receptionist; the guest asks for a table for four at 19:00.</dd></div><div><dt class=\"text-xs font-semibold uppercase tracking-wide text-muted-foreground\">Your role</dt><dd class=\"mt-2\"><span class=\"inline-flex items-center rounded-full border border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] px-3 py-1 text-xs font-semibold text-[var(--activity-conversation-ink)]\">Hospitality staff (per scenario context)</span></dd></div></dl></div></div><div class=\"text-card-foreground rounded-lg border border-border bg-card shadow-[var(--shadow-surface)] overflow-clip\" role=\"group\" aria-labelledby=\"_R_53rd_\"><div class=\"flex flex-col gap-1.5 p-4 sm:p-6\"><div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6\"><div class=\"min-w-0 flex-1 space-y-1.5\"><div class=\"flex flex-wrap items-center gap-x-2.5 gap-y-1.5\"><h2 id=\"_R_53rd_\" class=\"text-foreground font-display text-[1.25rem] leading-tight tracking-[-0.01em] sm:text-[1.5rem] text-balance\">Learning objectives</h2></div><p class=\"text-sm leading-relaxed text-muted-foreground sm:text-base max-w-prose\">Cover these points naturally during your conversation.</p></div></div></div></div><div class=\"px-4 pb-4 pt-0 sm:px-6 sm:pb-6\"><ol class=\"space-y-2.5 text-sm text-foreground\"><li class=\"flex items-start gap-2.5 text-pretty leading-relaxed\"><span aria-hidden=\"true\" class=\"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted/70 text-[11px] font-semibold tabular-nums text-muted-foreground\">1</span><span class=\"min-w-0 flex-1\">Greet the caller politely and identify the hotel.</span></li><li class=\"flex items-start gap-2.5 text-pretty leading-relaxed\"><span aria-hidden=\"true\" class=\"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted/70 text-[11px] font-semibold tabular-nums text-muted-foreground\">2</span><span class=\"min-w-0 flex-1\">Confirm date, time and party size for a reservation.</span></li></ol></div></div><div class=\"text-card-foreground rounded-lg border border-border bg-card shadow-[var(--shadow-surface)] overflow-clip\" role=\"group\" aria-labelledby=\"_R_73rd_\"><div class=\"flex flex-col gap-1.5 p-4 sm:p-6\"><div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6\"><div class=\"min-w-0 flex-1 space-y-1.5\"><div class=\"flex flex-wrap items-center gap-x-2.5 gap-y-1.5\"><h2 id=\"_R_73rd_\" class=\"text-foreground font-display text-[1.25rem] leading-tight tracking-[-0.01em] sm:text-[1.5rem] text-balance\">Audio readiness</h2></div><p class=\"text-sm leading-relaxed text-muted-foreground sm:text-base max-w-prose\">Answer the guest naturally and stay within the scenario details.</p></div></div></div></div><div class=\"px-4 pb-4 pt-0 sm:px-6 sm:pb-6\"><div class=\"space-y-5\"><div role=\"status\" aria-live=\"polite\" class=\"flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between border-border/70 bg-muted/40 text-foreground\"><div class=\"flex min-w-0 items-start gap-3\"><span class=\"flex size-9 shrink-0 items-center justify-center rounded-full bg-background text-foreground\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-mic size-4\" aria-hidden=\"true\"><path d=\"M12 19v3\"></path><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"></path><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"></rect></svg></span><p class=\"min-w-0 self-center text-sm leading-relaxed\">Browser permission will be requested when you start, or test now.</p></div><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)] min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9 rounded-full shrink-0 self-start sm:self-center\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-mic size-4\" aria-hidden=\"true\"><path d=\"M12 19v3\"></path><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"></path><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"></rect></svg><span>Test microphone</span></button></div><fieldset class=\"space-y-2.5\"><legend class=\"text-sm font-medium text-foreground\">Turn starter</legend><div class=\"grid grid-cols-1 gap-2.5 sm:grid-cols-2\"><button type=\"button\" aria-pressed=\"true\" class=\"flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-left transition-[background-color,border-color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] text-[var(--activity-conversation-ink)] ring-2 ring-[var(--activity-conversation-line)] shadow-[var(--shadow-surface)]\"><span class=\"min-w-0\"><span class=\"block text-sm font-semibold\">I speak first</span><span class=\"mt-1 block text-xs leading-relaxed text-[var(--activity-conversation-ink)]/85\">Student initiates or responds first</span></span><span aria-hidden=\"true\" class=\"mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-[color:var(--activity-conversation-ink)] bg-[color:var(--activity-conversation-ink)]\"><span class=\"size-1.5 rounded-full bg-[color:var(--activity-conversation-soft)]\"></span></span></button><button type=\"button\" aria-pressed=\"false\" class=\"flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-left transition-[background-color,border-color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background border-border bg-card text-foreground hover:bg-muted/40\"><span class=\"min-w-0\"><span class=\"block text-sm font-semibold\">Guest speaks first</span><span class=\"mt-1 block text-xs leading-relaxed text-muted-foreground\">Virtual Guest initiates turn</span></span><span aria-hidden=\"true\" class=\"mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground/50 bg-transparent\"></span></button></div></fieldset><div class=\"flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4\"><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer min-h-12 px-6 text-[0.95rem] font-semibold tracking-[-0.006em] rounded-full bg-[color:var(--activity-conversation-ink)] text-[color:var(--activity-conversation-soft)] shadow-[var(--shadow-surface)] hover:bg-[color:color-mix(in_srgb,var(--activity-conversation-ink)_88%,var(--activity-conversation-soft))] active:bg-[color:color-mix(in_srgb,var(--activity-conversation-ink)_82%,var(--activity-conversation-soft))] w-full sm:w-auto\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-play size-4\" aria-hidden=\"true\"><path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"></path></svg><span>Start conversation</span></button></div></div></div></div></div></main><dialog aria-labelledby=\"_R_4rd_\" aria-describedby=\"_R_4rdH1_\" class=\"m-auto hidden w-[calc(100vw-2rem)] flex-col rounded-[var(--radius-card)] border border-border bg-card p-0 text-card-foreground shadow-[var(--shadow-raised)] open:flex max-h-[calc(100dvh-2rem)] backdrop:bg-zinc-950/45 max-w-lg\"><div class=\"flex items-start justify-between gap-3 border-b border-border px-5 py-4\"><div class=\"min-w-0\"><h2 id=\"_R_4rd_\" class=\"text-foreground text-lg font-semibold leading-snug tracking-tight\">Leave current practice session?</h2><p id=\"_R_4rdH1_\" class=\"mt-1 text-sm leading-relaxed text-muted-foreground\">Leaving now ends this practice attempt and returns you to the unit.</p></div><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer text-foreground hover:bg-muted active:bg-muted size-11 p-0 rounded-full\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x size-4\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></button></div><div class=\"flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-muted/40 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]\"><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)] min-h-11 px-5 text-sm font-semibold rounded-full\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg><span>Stay in session</span></button><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer bg-destructive text-destructive-foreground shadow-[var(--shadow-surface)] hover:bg-destructive-hover active:bg-destructive-hover min-h-11 px-5 text-sm font-semibold rounded-full\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-log-out\" aria-hidden=\"true\"><path d=\"m16 17 5-5-5-5\"></path><path d=\"M21 12H9\"></path><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path></svg><span>Leave session</span></button></div></dialog></div></main><nav aria-label=\"Mobile navigation\" class=\"fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden\"><ul class=\"mx-auto grid max-w-md gap-1 rounded-full border border-line bg-card/95 p-1.5 shadow-[var(--shadow-raised)] backdrop-blur-md backdrop-saturate-150\" style=\"grid-template-columns:repeat(3, minmax(0, 1fr))\"><li class=\"min-w-0\"><a aria-current=\"page\" class=\"flex h-full min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-primary-subtle aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground\" href=\"/app\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-house lucide-home shrink-0 aria-[current=page]:text-primary size-5\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path></svg><span class=\"max-w-full truncate\">Home</span></a></li><li class=\"min-w-0\"><a title=\"Learning\" class=\"flex h-full min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-primary-subtle aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground\" href=\"/app/learning\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-book-open shrink-0 aria-[current=page]:text-primary size-5\" aria-hidden=\"true\"><path d=\"M12 5v16\"></path><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"></path></svg><span class=\"sr-only\">Learning</span></a></li><li class=\"min-w-0\"><a title=\"History\" class=\"flex h-full min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-primary-subtle aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground\" href=\"/app/history\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw-clock lucide-history shrink-0 aria-[current=page]:text-primary size-5\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path></svg><span class=\"sr-only\">History</span></a></li></ul></nav></div><section aria-label=\"Notifications alt+T\" tabindex=\"-1\" aria-live=\"polite\" aria-relevant=\"additions text\" aria-atomic=\"false\" data-react-aria-top-layer=\"true\"></section></div>"
+
+      at <anonymous> (<repo>/src/features/student/student-views.test.tsx:360:20)
+(fail) student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID [19.91ms]
+
+src/features/lecturer/banner-repeater-item.test.tsx:
+84 |     expect(html).toContain('lucide-chevrons-down-up');
+85 |     expect(html).toContain('p-3 sm:p-4');
+86 |     expect(html).toContain('divide-y divide-border');
+87 |     expect(html).toContain('sm:w-64 md:w-72');
+88 |     expect(html).toContain('w-fit max-w-full');
+89 |     expect(html).toContain('bg-[var(--activity-conversation)]');
+                      ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "bg-[var(--activity-conversation)]"
+Received: "<div class=\"text-card-foreground rounded-lg border border-border bg-card shadow-[var(--shadow-raised)] transition-shadow duration-150\"><div class=\"flex flex-col p-4 sm:p-6 gap-3 pb-3.5 sm:pb-4\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2.5 lg:flex lg:items-center lg:gap-3\"><div class=\"flex min-w-0 items-center gap-2.5 lg:flex-1\"><button type=\"button\" aria-label=\"Drag to reorder banner #1\" class=\"hidden size-10 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] border border-border bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-grip-vertical size-4\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"12\" r=\"1\"></circle><circle cx=\"9\" cy=\"5\" r=\"1\"></circle><circle cx=\"9\" cy=\"19\" r=\"1\"></circle><circle cx=\"15\" cy=\"12\" r=\"1\"></circle><circle cx=\"15\" cy=\"5\" r=\"1\"></circle><circle cx=\"15\" cy=\"19\" r=\"1\"></circle></svg></button><span class=\"inline-flex items-center gap-1.5 border font-medium whitespace-nowrap transition-colors duration-150 [&amp;_svg]:size-3.5 [&amp;_svg]:shrink-0 border-border bg-muted text-foreground text-[0.7rem] px-2 py-0.5 rounded-full shrink-0\">#1</span><p class=\"min-w-0 flex-1 truncate text-sm font-semibold text-foreground\">New banner #1</p></div><div class=\"shrink-0 lg:order-4\"><button type=\"button\" aria-label=\"Collapse\" class=\"inline-flex cursor-pointer items-center justify-center rounded-full p-0 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 border border-[color-mix(in_srgb,var(--secondary)_45%,transparent)] bg-transparent text-secondary hover:border-secondary hover:bg-secondary-subtle hover:text-secondary-subtle-foreground active:bg-secondary-subtle size-10 lg:size-9\" title=\"Collapse\" aria-expanded=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevrons-down-up size-4\" aria-hidden=\"true\"><path d=\"m7 20 5-5 5 5\"></path><path d=\"m7 4 5 5 5-5\"></path></svg></button></div><div class=\"col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 lg:order-2 lg:col-span-1 lg:border-t-0 lg:pt-0\"><div class=\"flex min-w-0 flex-wrap items-center gap-1.5\"><span class=\"items-center gap-1.5 border font-medium whitespace-nowrap transition-colors duration-150 [&amp;_svg]:size-3.5 [&amp;_svg]:shrink-0 border-[var(--brand-fuchsia-line)] bg-accent text-accent-foreground text-[0.7rem] px-2 py-0.5 rounded-full hidden shrink-0 sm:inline-flex\">Featured</span><span class=\"inline-flex items-center gap-1.5 border font-medium whitespace-nowrap transition-colors duration-150 [&amp;_svg]:size-3.5 [&amp;_svg]:shrink-0 border-[color-mix(in_srgb,var(--success)_22%,transparent)] bg-success-subtle text-success-subtle-foreground text-[0.7rem] px-2 py-0.5 rounded-full shrink-0\">Active</span></div><div class=\"ml-auto flex shrink-0 items-center gap-1\"><button type=\"button\" disabled=\"\" aria-label=\"Move banner up\" class=\"inline-flex cursor-pointer items-center justify-center rounded-full p-0 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 text-foreground hover:bg-muted active:bg-muted size-10 lg:size-9\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-up size-4\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"></path></svg></button><button type=\"button\" disabled=\"\" aria-label=\"Move banner down\" class=\"inline-flex cursor-pointer items-center justify-center rounded-full p-0 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 text-foreground hover:bg-muted active:bg-muted size-10 lg:size-9\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button><span aria-hidden=\"true\" class=\"mx-0.5 h-5 w-px bg-border\"></span><button type=\"button\" aria-label=\"Duplicate\" class=\"inline-flex cursor-pointer items-center justify-center rounded-full p-0 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 text-foreground hover:bg-muted active:bg-muted size-10 lg:size-9\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-copy size-4\" aria-hidden=\"true\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"></path></svg></button><button type=\"button\" aria-label=\"Remove\" class=\"inline-flex cursor-pointer items-center justify-center rounded-full p-0 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 text-foreground hover:bg-muted active:bg-muted size-10 lg:size-9\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-trash lucide-trash-2 size-4\" aria-hidden=\"true\"><path d=\"M10 11v6\"></path><path d=\"M14 11v6\"></path><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"></path><path d=\"M3 6h18\"></path><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"></path></svg></button></div></div></div></div><div class=\"px-4 pb-4 sm:px-6 sm:pb-6 space-y-4 border-t border-border pt-4 sm:space-y-5 sm:pt-5\"><div class=\"divide-y divide-border rounded-[var(--radius-md)] border border-border bg-muted/20 px-3 sm:px-4\"><div class=\"py-3 sm:py-4\"><div class=\"flex items-center justify-between gap-4\"><div class=\"min-w-0 space-y-0.5\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer\" for=\"_R_0_-active\"><span>Show on student dashboard</span></label><p id=\"_R_0_-active-desc\" class=\"text-xs leading-relaxed text-muted-foreground\">Hidden banners stay saved here without appearing to students.</p></div><button id=\"_R_0_-active\" type=\"button\" role=\"switch\" aria-checked=\"true\" aria-describedby=\"_R_0_-active-desc\" class=\"relative inline-flex min-h-11 min-w-14 shrink-0 cursor-pointer items-center justify-center rounded-full p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50\"><span aria-hidden=\"true\" class=\"relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-150 border-primary bg-primary\"><span class=\"inline-block size-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-5\"></span></span></button></div></div><div class=\"flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-4\"><div class=\"min-w-0 space-y-0.5\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-tone\"><span>Color theme</span></label><p id=\"_R_0_-tone-description\" class=\"text-xs leading-relaxed text-muted-foreground\">Sets the badge color and background when no image is uploaded.</p></div><div class=\"w-full shrink-0 sm:w-64 md:w-72\"><button type=\"button\" role=\"combobox\" aria-expanded=\"false\" aria-autocomplete=\"none\" dir=\"ltr\" data-state=\"closed\" data-slot=\"select-trigger\" data-size=\"default\" class=\"group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm hover:bg-muted/40 data-[size=default]:min-h-11 data-[size=sm]:min-h-11 sm:data-[size=sm]:min-h-9 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 disabled:hover:bg-muted data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2\" id=\"_R_0_-tone\" aria-describedby=\"_R_0_-tone-description\"><span data-slot=\"select-value\" style=\"pointer-events:none\"></span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button><select aria-hidden=\"true\" tabindex=\"-1\" style=\"position:absolute;border:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;word-wrap:normal\"></select></div></div></div><div class=\"space-y-4 rounded-[var(--radius-md)] border border-border bg-card p-3 sm:p-4\"><div class=\"space-y-4\"><div class=\"flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between\"><div class=\"min-w-0\"><div class=\"space-y-0.5\"><h4 class=\"text-foreground text-base font-semibold leading-snug\">Banner text</h4><p class=\"text-xs leading-relaxed text-muted-foreground\">Write the badge, headline, and summary shown on the left side of the banner.</p></div></div><div class=\"relative w-fit max-w-full overflow-clip rounded-full border border-border bg-muted shadow-[var(--shadow-surface)] transition-colors duration-300\"><div role=\"tablist\" aria-label=\"Banner text language\" class=\"relative flex gap-1 overflow-x-auto overscroll-x-contain p-1\"><button id=\"_R_l_-tab-en\" type=\"button\" role=\"tab\" aria-selected=\"true\" aria-controls=\"_R_l_-panel-en\" tabindex=\"0\" class=\"relative z-10 inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-xs transition-colors duration-300 sm:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 border-transparent bg-secondary shadow-[var(--shadow-surface)] font-semibold text-secondary-foreground\"><span>EN</span></button><button id=\"_R_l_-tab-id\" type=\"button\" role=\"tab\" aria-selected=\"false\" aria-controls=\"_R_l_-panel-id\" tabindex=\"-1\" class=\"relative z-10 inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-xs transition-colors duration-300 sm:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 border-transparent font-medium text-muted-foreground hover:bg-card/50 hover:text-foreground\"><span>ID</span></button></div><span aria-hidden=\"true\" class=\"pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-card via-card/75 to-transparent transition-opacity duration-200 opacity-0\" style=\"box-shadow:inset 12px 0 16px -10px color-mix(in srgb, var(--foreground) 22%, transparent)\"></span><span aria-hidden=\"true\" class=\"pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-card via-card/75 to-transparent transition-opacity duration-200 opacity-0\" style=\"box-shadow:inset -12px 0 16px -10px color-mix(in srgb, var(--foreground) 22%, transparent)\"></span></div></div><div id=\"_R_l_-panel-en\" role=\"tabpanel\" aria-labelledby=\"_R_l_-tab-en\" tabindex=\"0\" class=\"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"><div class=\"grid gap-4 sm:grid-cols-12\"><div class=\"flex flex-col gap-2 sm:col-span-4\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-en-badge\"><span>Badge label (optional)</span></label><input type=\"text\" class=\"flex min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 read-only:cursor-default read-only:bg-muted/50 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground\" id=\"_R_0_-en-badge\" placeholder=\"e.g. Featured · leave blank to hide\" value=\"Featured\"/></div><div class=\"flex flex-col gap-2 sm:col-span-8\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-en-title\"><span>Headline</span></label><input type=\"text\" class=\"flex min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 read-only:cursor-default read-only:bg-muted/50 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground\" id=\"_R_0_-en-title\" placeholder=\"e.g. Practice speaking Beyond the Menu\" value=\"New banner #1\"/></div><div class=\"flex flex-col gap-2 sm:col-span-12\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-en-description\"><span>Short summary</span></label><textarea rows=\"2\" class=\"flex min-h-28 w-full resize-y rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2.5 text-base leading-relaxed text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70\" id=\"_R_0_-en-description\" placeholder=\"1–2 lines displayed below the headline\">Add a short summary to guide students to this learning highlight.</textarea></div></div></div><div id=\"_R_l_-panel-id\" role=\"tabpanel\" aria-labelledby=\"_R_l_-tab-id\" hidden=\"\" class=\"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"></div></div></div><div class=\"space-y-4 rounded-[var(--radius-md)] border border-border bg-muted/20 p-3 sm:p-4\"><div class=\"flex items-center justify-between gap-4\"><div class=\"min-w-0 space-y-0.5\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer\" for=\"_R_0_-cta\"><span>Include action button</span></label><p id=\"_R_0_-cta-desc\" class=\"text-xs leading-relaxed text-muted-foreground\">Adds a button below the summary to send students to a page.</p></div><button id=\"_R_0_-cta\" type=\"button\" role=\"switch\" aria-checked=\"true\" aria-describedby=\"_R_0_-cta-desc\" class=\"relative inline-flex min-h-11 min-w-14 shrink-0 cursor-pointer items-center justify-center rounded-full p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50\"><span aria-hidden=\"true\" class=\"relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-150 border-primary bg-primary\"><span class=\"inline-block size-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-5\"></span></span></button></div><div class=\"space-y-4 border-t border-border pt-4\"><div class=\"grid gap-4 sm:grid-cols-2\"><div class=\"flex flex-col gap-2\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-action-label-en\"><span>Button label (EN)</span></label><input type=\"text\" class=\"flex min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 read-only:cursor-default read-only:bg-muted/50 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground\" id=\"_R_0_-action-label-en\" placeholder=\"e.g. Open learning catalog\" value=\"Open learning catalog\"/></div><div class=\"flex flex-col gap-2\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-action-label-id\"><span>Button label (ID)</span></label><input type=\"text\" class=\"flex min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 read-only:cursor-default read-only:bg-muted/50 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground\" id=\"_R_0_-action-label-id\" placeholder=\"mis. Buka katalog pembelajaran\" value=\"Buka katalog pembelajaran\"/></div></div><div class=\"flex flex-col gap-2\"><label class=\"inline-flex items-center gap-1 text-sm font-medium leading-snug text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70\" for=\"_R_0_-route\"><span>Button destination</span></label><button type=\"button\" role=\"combobox\" aria-expanded=\"false\" aria-autocomplete=\"none\" dir=\"ltr\" data-state=\"closed\" data-slot=\"select-trigger\" data-size=\"default\" class=\"group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm hover:bg-muted/40 data-[size=default]:min-h-11 data-[size=sm]:min-h-11 sm:data-[size=sm]:min-h-9 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 disabled:hover:bg-muted data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2\" id=\"_R_0_-route\"><span data-slot=\"select-value\" style=\"pointer-events:none\"></span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button><select aria-hidden=\"true\" tabindex=\"-1\" style=\"position:absolute;border:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;word-wrap:normal\"></select></div></div></div><div class=\"space-y-4 rounded-[var(--radius-md)] border border-border bg-card p-3 sm:p-4\"><div class=\"space-y-3\"><div class=\"space-y-0.5\"><label class=\"inline-flex items-center gap-1 text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-base font-semibold leading-snug\" for=\"_R_0_-image-dropzone-input\"><span>Banner image (4:1)</span></label><p class=\"text-xs leading-relaxed text-muted-foreground\">Images are cropped to 4:1 (1200 × 300 px). Place the main subject on the right so it stays clear of the text on the left.</p></div><div role=\"presentation\" tabindex=\"0\" class=\"flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed px-4 py-6 text-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring border-input bg-muted/40 hover:border-primary/60 hover:bg-muted/70\"><input accept=\"image/webp,.webp,image/png,.png,image/jpeg,.jpg,.jpeg\" multiple=\"\" type=\"file\" aria-label=\"file upload\" style=\"border:0;display:block;height:0;margin:0;max-width:0;opacity:0;overflow:hidden;padding:0;width:0\" tabindex=\"-1\" id=\"_R_0_-image-dropzone-input\"/><div class=\"flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-image size-5\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"></rect><circle cx=\"9\" cy=\"9\" r=\"2\"></circle><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"></path></svg></div><p class=\"text-sm font-medium text-foreground\">Drag and drop an image here, or click to select</p><p class=\"text-xs text-muted-foreground\">WEBP, PNG, or JPG · Max 8 MB</p></div><dialog aria-labelledby=\"_R_r5_\" aria-describedby=\"_R_r5H1_\" class=\"m-auto hidden w-[calc(100vw-2rem)] flex-col rounded-[var(--radius-card)] border border-border bg-card p-0 text-card-foreground shadow-[var(--shadow-raised)] open:flex max-h-[calc(100dvh-2rem)] backdrop:bg-zinc-950/45 max-w-3xl\"><div class=\"flex items-start justify-between gap-3 border-b border-border px-5 py-4\"><div class=\"min-w-0\"><h2 id=\"_R_r5_\" class=\"text-foreground text-lg font-semibold leading-snug tracking-tight\">Adjust 4:1 banner crop</h2><p id=\"_R_r5H1_\" class=\"mt-1 text-sm leading-relaxed text-muted-foreground\">Drag or resize the frame to choose which part of the image appears on the banner.</p></div><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer text-foreground hover:bg-muted active:bg-muted size-11 p-0 rounded-full\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x size-4\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></button></div><div class=\"flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-muted/40 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]\"><div class=\"flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between\"><button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer text-foreground hover:bg-muted active:bg-muted min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9 rounded-full w-full justify-center sm:w-auto\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw size-3.5\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path></svg><span>Center frame</span></button><div class=\"grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center\"><button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)] min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9 rounded-full w-full justify-center sm:w-auto\">Cancel</button><button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer bg-secondary text-secondary-foreground shadow-[var(--shadow-surface)] hover:bg-secondary-hover active:bg-secondary-hover min-h-11 px-3.5 text-[0.82rem] font-semibold sm:min-h-9 rounded-full w-full justify-center sm:w-auto\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-crop size-3.5\" aria-hidden=\"true\"><path d=\"M6 2v14a2 2 0 0 0 2 2h14\"></path><path d=\"M18 22V8a2 2 0 0 0-2-2H2\"></path></svg><span>Apply crop</span></button></div></div></div></dialog><dialog aria-labelledby=\"_R_135_\" aria-describedby=\"_R_135H1_\" class=\"m-auto hidden w-[calc(100vw-2rem)] flex-col rounded-[var(--radius-card)] border border-border bg-card p-0 text-card-foreground shadow-[var(--shadow-raised)] open:flex max-h-[calc(100dvh-2rem)] backdrop:bg-zinc-950/45 max-w-lg\"><div class=\"flex items-start justify-between gap-3 border-b border-border px-5 py-4\"><div class=\"min-w-0\"><h2 id=\"_R_135_\" class=\"text-foreground text-lg font-semibold leading-snug tracking-tight\">Remove this banner image?</h2><p id=\"_R_135H1_\" class=\"mt-1 text-sm leading-relaxed text-muted-foreground\">The uploaded image will be removed immediately. The banner will keep its text and fall back to its color theme.</p></div><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer text-foreground hover:bg-muted active:bg-muted size-11 p-0 rounded-full\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x size-4\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></button></div><div class=\"flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-muted/40 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]\"><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)] min-h-11 px-5 text-sm font-semibold rounded-full\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg><span>Cancel</span></button><button type=\"button\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 cursor-pointer bg-destructive text-destructive-foreground shadow-[var(--shadow-surface)] hover:bg-destructive-hover active:bg-destructive-hover min-h-11 px-5 text-sm font-semibold rounded-full\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-trash lucide-trash-2\" aria-hidden=\"true\"><path d=\"M10 11v6\"></path><path d=\"M14 11v6\"></path><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"></path><path d=\"M3 6h18\"></path><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"></path></svg><span>Remove image</span></button></div></dialog></div></div></div></div>"
+
+      at <anonymous> (<repo>/src/features/lecturer/banner-repeater-item.test.tsx:89:18)
+(fail) BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded [4.76ms]
+
+src/components/ui/select.test.tsx:
+155 | 
+156 |     expect(html).toContain(
+157 |       'rounded-[var(--radius-card)] border border-border bg-card p-4',
+158 |     );
+159 |     expect(html).toContain('sm:grid-cols-2');
+160 |     expect(html).toContain('sm:col-span-2');
+                       ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "sm:col-span-2"
+Received: "<div class=\"flex max-w-full min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4\"><div class=\"flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end\"><div class=\"flex flex-col gap-3 sm:flex-row sm:items-end lg:contents\"><div class=\"min-w-0 flex-1 sm:min-w-52 lg:order-1 lg:min-w-60 lg:flex-1\"><label class=\"items-center gap-1 text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block text-sm leading-5 font-medium\" for=\"_R_0_-search\"><span>Search</span></label><div class=\"relative flex items-center\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-search pointer-events-none absolute left-3 size-4 text-muted-foreground\" aria-hidden=\"true\"><path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle></svg><input type=\"search\" class=\"flex min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 read-only:cursor-default read-only:bg-muted/50 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground pl-9 sm:min-h-9 sm:py-1\" id=\"_R_0_-search\" placeholder=\"Filter by title or keyword...\" value=\"\"/></div></div></div><div class=\"grid grid-cols-1 items-end gap-3 lg:order-2 lg:flex lg:flex-wrap lg:items-end sm:grid-cols-2\"><div class=\"min-w-0 lg:min-w-44\"><label class=\"items-center gap-1 text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block text-sm leading-5 font-medium\" for=\"_R_0_-desktop-filter-role\"><span>Role</span></label><button type=\"button\" role=\"combobox\" aria-expanded=\"false\" aria-autocomplete=\"none\" dir=\"ltr\" data-state=\"closed\" data-slot=\"select-trigger\" data-size=\"sm\" class=\"group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm hover:bg-muted/40 data-[size=default]:min-h-11 data-[size=sm]:min-h-11 sm:data-[size=sm]:min-h-9 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 disabled:hover:bg-muted data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 sm:py-1\" id=\"_R_0_-desktop-filter-role\"><span data-slot=\"select-value\" style=\"pointer-events:none\">All roles</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button><select aria-hidden=\"true\" tabindex=\"-1\" style=\"position:absolute;border:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;word-wrap:normal\"></select></div><div class=\"min-w-0 lg:min-w-44\"><label class=\"items-center gap-1 text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block text-sm leading-5 font-medium\" for=\"_R_0_-desktop-filter-status\"><span>Status</span></label><button type=\"button\" role=\"combobox\" aria-expanded=\"false\" aria-autocomplete=\"none\" dir=\"ltr\" data-state=\"closed\" data-slot=\"select-trigger\" data-size=\"sm\" class=\"group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 sm:text-sm hover:bg-muted/40 data-[size=default]:min-h-11 data-[size=sm]:min-h-11 sm:data-[size=sm]:min-h-9 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:outline-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 disabled:hover:bg-muted data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 sm:py-1\" id=\"_R_0_-desktop-filter-status\"><span data-slot=\"select-value\" style=\"pointer-events:none\">All statuses</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg></button><select aria-hidden=\"true\" tabindex=\"-1\" style=\"position:absolute;border:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;word-wrap:normal\"></select></div></div></div></div>"
+
+      at <anonymous> (<repo>/src/components/ui/select.test.tsx:160:18)
+(fail) Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present [0.66ms]
+
+ 1638 pass
+ 4 skip
+ 9 fail
+ 22745 expect() calls
+Ran 1651 tests across 164 files. [114.61s]

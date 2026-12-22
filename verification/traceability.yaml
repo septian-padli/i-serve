@@ -37,6 +37,7 @@ FR-104:
 FR-105:
   operations:
   - getMe
+  - getAccessSnapshot
   - updateMe
   - listUsers
   - getUser

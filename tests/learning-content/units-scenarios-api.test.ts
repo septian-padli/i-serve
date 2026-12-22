@@ -5,6 +5,7 @@ import {
   readinessSchema,
   scenarioManagementSchema,
   scenarioPublicSchema,
+  unitManagementPageSchema,
   unitManagementSchema,
   unitPublicSchema,
 } from '../../src/contracts/dto';
@@ -740,5 +741,115 @@ describe('M02 Units, Scenarios, and Student Learning Catalog API', () => {
       { params: Promise.resolve({ unitSlug: tempDto.slug }) },
     );
     expect(tempDelete.status).toBe(204);
+  });
+  test('unit list summary projection is bounded, filtered, authorized and matches stored aggregates', async () => {
+    const invalidInclude = await unitsRoute.GET(
+      new Request(`${BASE_URL}/api/v1/units?include=everything`, {
+        headers: { cookie: lecturerCookie },
+      }),
+    );
+    expect(invalidInclude.status).toBe(400);
+    expect((await invalidInclude.json()).code).toBe('VALIDATION_FAILED');
+
+    const forbidden = await unitsRoute.GET(
+      new Request(`${BASE_URL}/api/v1/units?include=summary`, {
+        headers: { cookie: studentCookie },
+      }),
+    );
+    expect(forbidden.status).toBe(403);
+
+    const plainRes = await unitsRoute.GET(
+      new Request(`${BASE_URL}/api/v1/units?page=1&pageSize=2`, {
+        headers: { cookie: lecturerCookie },
+      }),
+    );
+    expect(plainRes.status).toBe(200);
+    const plainPage = unitManagementPageSchema.parse(await plainRes.json());
+    expect(plainPage.items.length).toBeGreaterThan(0);
+    expect(plainPage.items[0]?.scenarioCount).toBeUndefined();
+
+    const summaryRes = await unitsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units?include=summary&page=1&pageSize=2&status=draft&sort=slug&direction=asc`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+    );
+    expect(summaryRes.status).toBe(200);
+    const summaryPage = unitManagementPageSchema.parse(await summaryRes.json());
+    expect(summaryPage.items.length).toBeGreaterThan(0);
+    expect(summaryPage.items.length).toBeLessThanOrEqual(2);
+    expect(Number(summaryPage.pagination.total)).toBeGreaterThanOrEqual(
+      summaryPage.items.length,
+    );
+    for (const item of summaryPage.items) {
+      const [scenarioRow] = await sql`
+        SELECT count(*)::int AS total
+        FROM app.scenarios s
+        JOIN app.learning_units u ON u.id = s.unit_id
+        WHERE u.slug = ${item.slug}
+      `;
+      const [statRow] = await sql`
+        SELECT source_session_count
+        FROM app.unit_statistics us
+        JOIN app.learning_units u ON u.id = us.unit_id
+        WHERE u.slug = ${item.slug}
+      `;
+      expect(item.scenarioCount).toBe(Number(scenarioRow?.total ?? 0));
+      expect(item.sourceSessionCount).toBe(
+        statRow ? Number(statRow.source_session_count) : null,
+      );
+    }
+    const nextPageRes = await unitsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units?include=summary&page=2&pageSize=2&status=draft`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+    );
+    const nextPage = unitManagementPageSchema.parse(await nextPageRes.json());
+    expect(nextPage.items).toEqual([]);
+    expect(nextPage.pagination.page).toBe(2);
+
+    const createRes = await unitsRoute.POST(
+      new Request(`${BASE_URL}/api/v1/units`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: '[SYNTHETIC] Empty Summary Unit',
+          summary: null,
+          objectives: [{ key: 'o1', text: 'Obj' }],
+          materials: { type: 'doc', content: [] },
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const created = unitManagementSchema.parse(await createRes.json());
+    const createdEtag = createRes.headers.get('etag')!;
+    const emptyRes = await unitsRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units?include=summary&search=${encodeURIComponent('empty summary')}`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+    );
+    const emptyPage = unitManagementPageSchema.parse(await emptyRes.json());
+    expect(emptyPage.items).toHaveLength(1);
+    expect(emptyPage.items[0]?.slug).toBe(created.slug);
+    expect(emptyPage.items[0]?.scenarioCount).toBe(0);
+    expect(emptyPage.items[0]?.sourceSessionCount).toBeNull();
+    const deleteRes = await unitSlugRoute.DELETE(
+      new Request(`${BASE_URL}/api/v1/units/${created.slug}`, {
+        method: 'DELETE',
+        headers: {
+          origin: BASE_URL,
+          cookie: lecturerCookie,
+          'if-match': createdEtag,
+        },
+      }),
+      { params: Promise.resolve({ unitSlug: created.slug }) },
+    );
+    expect(deleteRes.status).toBe(204);
   });
 });

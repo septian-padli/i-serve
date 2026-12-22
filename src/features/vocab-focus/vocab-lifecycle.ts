@@ -50,6 +50,7 @@ import {
   expectedVocabAudioSourceDigest,
   loadSelectableVocabPool,
 } from '../learning-content/vocab-eligibility';
+import { isReusableAudioForItem } from '../learning-content/audio-reuse-validation';
 import { selectVocabReferences } from './vocab-selection';
 import {
   assertVocabScoringAllowed,
@@ -66,6 +67,11 @@ import {
 } from '../conversation/session-etag';
 import { buildSessionStatus } from '../conversation/session-read';
 import { signScopedAudioAccessToken } from '../learning-content/asset-service';
+import {
+  SCOPED_AUDIO_URL_POLICY_VERSION,
+  buildSignedReadUrlKey,
+  scopedAudioUrlResolver,
+} from '../learning-content/signed-audio-url-resolver';
 
 type AppDb = DatabaseClient['db'];
 
@@ -286,6 +292,7 @@ export async function loadVocabSessionDetail(
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
       assetSourceDigest: learningAssets.sourceDigest,
+      assetMetadata: learningAssets.generationMetadata,
     })
     .from(vocabSessionItems)
     .innerJoin(
@@ -332,11 +339,16 @@ export async function loadVocabSessionDetail(
     audioAvailable:
       allowAudio &&
       slot.audioAssetId !== null &&
-      slot.assetKind === 'vocab_example_audio' &&
       slot.assetState === 'ready' &&
       slot.assetReviewedAt !== null &&
-      slot.assetSourceDigest ===
-        expectedVocabAudioSourceDigest(slot.referenceText),
+      ((slot.assetKind === 'vocab_example_audio' &&
+        slot.assetSourceDigest ===
+          expectedVocabAudioSourceDigest(slot.referenceText)) ||
+        isReusableAudioForItem({
+          metadata: slot.assetMetadata,
+          unitSlug: row.unitSlug,
+          text: slot.referenceText,
+        })),
     playedCount: slot.audioPlayedCount,
   }));
 
@@ -1016,14 +1028,21 @@ export async function authorizeReferenceAudioPlayback(
         .from(learningAssets)
         .where(eq(learningAssets.id, slot.audioAssetId))
         .limit(1);
-
+      const sharedAsset =
+        asset !== undefined &&
+        isReusableAudioForItem({
+          metadata: asset.generationMetadata,
+          unitSlug: current.unitSlug,
+          text: slot.referenceText,
+        });
       if (
         !asset ||
         asset.state !== 'ready' ||
         !asset.reviewedAt ||
-        asset.kind !== 'vocab_example_audio' ||
-        asset.sourceDigest !==
-          expectedVocabAudioSourceDigest(slot.referenceText)
+        (!sharedAsset &&
+          (asset.kind !== 'vocab_example_audio' ||
+            asset.sourceDigest !==
+              expectedVocabAudioSourceDigest(slot.referenceText)))
       ) {
         return {
           ok: false,
@@ -1076,33 +1095,48 @@ export async function authorizeReferenceAudioPlayback(
   );
 
   if (!txOutcome.ok) return txOutcome;
-
-  const signed = await getAssetStorage().createAccessUrl({
-    assetId: txOutcome.assetId,
-    objectKey: txOutcome.objectKey,
-    contentType: txOutcome.contentType,
-  });
-
-  let accessUrl = signed.url;
-  if (accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)) {
-    const parsed = new URL(accessUrl);
-    const expiresMs = signed.expiresAt.getTime();
-    parsed.searchParams.set('expires', String(expiresMs));
-    parsed.searchParams.set(
-      'sig',
-      signScopedAudioAccessToken({
+  const policyScope = `vocab:${params.sessionSlug}:${params.position}`;
+  const signed = await scopedAudioUrlResolver.resolve(
+    buildSignedReadUrlKey({
+      policyVersion: SCOPED_AUDIO_URL_POLICY_VERSION,
+      scope: policyScope,
+      studentId: params.studentId,
+      assetId: txOutcome.assetId,
+      objectKey: txOutcome.objectKey,
+      contentType: txOutcome.contentType,
+    }),
+    async () => {
+      const result = await getAssetStorage().createAccessUrl({
         assetId: txOutcome.assetId,
-        studentId: params.studentId,
-        expiresMs,
-      }),
-    );
-    accessUrl = parsed.toString();
-  }
-
+        objectKey: txOutcome.objectKey,
+        contentType: txOutcome.contentType,
+      });
+      let accessUrl = result.url;
+      if (
+        accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)
+      ) {
+        const parsed = new URL(accessUrl);
+        const expiresMs = result.expiresAt.getTime();
+        parsed.searchParams.set('expires', String(expiresMs));
+        parsed.searchParams.set('scope', policyScope);
+        parsed.searchParams.set(
+          'sig',
+          signScopedAudioAccessToken({
+            assetId: txOutcome.assetId,
+            studentId: params.studentId,
+            expiresMs,
+            policyScope,
+          }),
+        );
+        accessUrl = parsed.toString();
+      }
+      return { ...result, url: accessUrl };
+    },
+  );
   return {
     ok: true,
     access: audioAccessSchema.parse({
-      url: accessUrl,
+      url: signed.url,
       expiresAt: signed.expiresAt.toISOString(),
       contentType: signed.contentType,
       stateRevision: String(txOutcome.stateRevision),
@@ -1110,7 +1144,6 @@ export async function authorizeReferenceAudioPlayback(
     etag: txOutcome.etag,
   };
 }
-
 export async function submitVocabAttempt(
   db: AppDb,
   params: {

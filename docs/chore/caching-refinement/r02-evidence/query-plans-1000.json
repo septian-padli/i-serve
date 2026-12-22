@@ -1,0 +1,1412 @@
+{
+  "size": 1000,
+  "database": "iserve_e2e_r02_scale1000_test",
+  "metadata": {
+    "seed": 20261220,
+    "size": 1000,
+    "database": "iserve_e2e_r02_scale1000_test",
+    "totalUnits": 1000,
+    "publishedUnits": 900,
+    "eligibleUnits": 603,
+    "addedUnits": 993,
+    "checksum": "c546282093ac8ffeab76444c3ac1fb67d0ecee53b6e4e4d6c7ff5242fafb5c6e",
+    "lastPage": {
+      "pageSize": 6,
+      "totalPages": 101,
+      "lastPageSize": 3
+    },
+    "sampleEligible": [
+      {
+        "slug": "scale-1000-0010",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0019",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0040",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0049",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0070",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0079",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0100",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0109",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0130",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      },
+      {
+        "slug": "scale-1000-0139",
+        "title": "Scale Shared Title A",
+        "version_no": 1,
+        "scenario_count": 1
+      }
+    ],
+    "emptySearchTerm": "no-such-scale-result-zzzz"
+  },
+  "plans": [
+    {
+      "context": {
+        "id": "default",
+        "page": 1,
+        "pageSize": 6,
+        "sort": "title",
+        "direction": "asc",
+        "search": "",
+        "description": "first page, default title asc, six cards"
+      },
+      "baseline": {
+        "statements": 2,
+        "planningMs": 0,
+        "executionMs": 3.85,
+        "planRows": 1357,
+        "actualRows": 1804,
+        "loops": 2,
+        "sharedHitBlocks": 137,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "statementsDetail": [
+          {
+            "planningMs": null,
+            "executionMs": 3.007,
+            "planRows": 810,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 82,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Sort",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 82,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_units",
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 21,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_unit_versions",
+                "indexName": null,
+                "actualRows": 1000,
+                "loops": 1,
+                "sharedHitBlocks": 58,
+                "sharedReadBlocks": 0
+              }
+            ]
+          },
+          {
+            "planningMs": null,
+            "executionMs": 0.843,
+            "planRows": 547,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 904,
+                "loops": 1,
+                "sharedHitBlocks": 55,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "activity_configurations",
+                "indexName": null,
+                "actualRows": 1102,
+                "loops": 1,
+                "sharedHitBlocks": 32,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "scenarios",
+                "indexName": null,
+                "actualRows": 802,
+                "loops": 1,
+                "sharedHitBlocks": 23,
+                "sharedReadBlocks": 0
+              }
+            ]
+          }
+        ],
+        "note": "app-side search/sort/pagination happens after these two SQL statements in baseline"
+      },
+      "candidate": {
+        "statements": 1,
+        "planningMs": null,
+        "executionMs": 2.189,
+        "planRows": 6,
+        "actualRows": 6,
+        "loops": 1,
+        "sharedHitBlocks": 212,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "nodeSummary": [
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 212,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 603,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "activity_configurations",
+            "indexName": null,
+            "actualRows": 1102,
+            "loops": 1,
+            "sharedHitBlocks": 32,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "scenarios",
+            "indexName": null,
+            "actualRows": 802,
+            "loops": 1,
+            "sharedHitBlocks": 23,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_units",
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 21,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_unit_versions",
+            "indexName": null,
+            "actualRows": 1000,
+            "loops": 1,
+            "sharedHitBlocks": 58,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 206,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Limit",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          }
+        ]
+      },
+      "delta": {
+        "executionMs": -1.661,
+        "sharedBlocks": 75,
+        "statements": -1
+      }
+    },
+    {
+      "context": {
+        "id": "search",
+        "page": 1,
+        "pageSize": 6,
+        "sort": "title",
+        "direction": "asc",
+        "search": "shared title a",
+        "description": "literal substring search \"shared title a\""
+      },
+      "baseline": {
+        "statements": 2,
+        "planningMs": 0,
+        "executionMs": 2.498,
+        "planRows": 1357,
+        "actualRows": 1804,
+        "loops": 2,
+        "sharedHitBlocks": 134,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "statementsDetail": [
+          {
+            "planningMs": null,
+            "executionMs": 2.037,
+            "planRows": 810,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Sort",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_units",
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 21,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_unit_versions",
+                "indexName": null,
+                "actualRows": 1000,
+                "loops": 1,
+                "sharedHitBlocks": 58,
+                "sharedReadBlocks": 0
+              }
+            ]
+          },
+          {
+            "planningMs": null,
+            "executionMs": 0.461,
+            "planRows": 547,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 904,
+                "loops": 1,
+                "sharedHitBlocks": 55,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "activity_configurations",
+                "indexName": null,
+                "actualRows": 1102,
+                "loops": 1,
+                "sharedHitBlocks": 32,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "scenarios",
+                "indexName": null,
+                "actualRows": 802,
+                "loops": 1,
+                "sharedHitBlocks": 23,
+                "sharedReadBlocks": 0
+              }
+            ]
+          }
+        ],
+        "note": "app-side search/sort/pagination happens after these two SQL statements in baseline"
+      },
+      "candidate": {
+        "statements": 1,
+        "planningMs": null,
+        "executionMs": 2.004,
+        "planRows": 6,
+        "actualRows": 6,
+        "loops": 1,
+        "sharedHitBlocks": 206,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "nodeSummary": [
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 206,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 66,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "activity_configurations",
+            "indexName": null,
+            "actualRows": 1102,
+            "loops": 1,
+            "sharedHitBlocks": 32,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "scenarios",
+            "indexName": null,
+            "actualRows": 802,
+            "loops": 1,
+            "sharedHitBlocks": 23,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 66,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_units",
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 21,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_unit_versions",
+            "indexName": null,
+            "actualRows": 1000,
+            "loops": 1,
+            "sharedHitBlocks": 58,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 206,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Limit",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          }
+        ]
+      },
+      "delta": {
+        "executionMs": -0.4940000000000002,
+        "sharedBlocks": 72,
+        "statements": -1
+      }
+    },
+    {
+      "context": {
+        "id": "deep_page",
+        "page": 100,
+        "pageSize": 6,
+        "sort": "title",
+        "direction": "desc",
+        "search": "",
+        "description": "deep page 100, title desc"
+      },
+      "baseline": {
+        "statements": 2,
+        "planningMs": 0,
+        "executionMs": 2.384,
+        "planRows": 1357,
+        "actualRows": 1804,
+        "loops": 2,
+        "sharedHitBlocks": 134,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "statementsDetail": [
+          {
+            "planningMs": null,
+            "executionMs": 1.939,
+            "planRows": 810,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Sort",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_units",
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 21,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_unit_versions",
+                "indexName": null,
+                "actualRows": 1000,
+                "loops": 1,
+                "sharedHitBlocks": 58,
+                "sharedReadBlocks": 0
+              }
+            ]
+          },
+          {
+            "planningMs": null,
+            "executionMs": 0.445,
+            "planRows": 547,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 904,
+                "loops": 1,
+                "sharedHitBlocks": 55,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "activity_configurations",
+                "indexName": null,
+                "actualRows": 1102,
+                "loops": 1,
+                "sharedHitBlocks": 32,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "scenarios",
+                "indexName": null,
+                "actualRows": 802,
+                "loops": 1,
+                "sharedHitBlocks": 23,
+                "sharedReadBlocks": 0
+              }
+            ]
+          }
+        ],
+        "note": "app-side search/sort/pagination happens after these two SQL statements in baseline"
+      },
+      "candidate": {
+        "statements": 1,
+        "planningMs": null,
+        "executionMs": 2.58,
+        "planRows": 6,
+        "actualRows": 6,
+        "loops": 1,
+        "sharedHitBlocks": 206,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "nodeSummary": [
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 206,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 603,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "activity_configurations",
+            "indexName": null,
+            "actualRows": 1102,
+            "loops": 1,
+            "sharedHitBlocks": 32,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "scenarios",
+            "indexName": null,
+            "actualRows": 802,
+            "loops": 1,
+            "sharedHitBlocks": 23,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_units",
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 21,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_unit_versions",
+            "indexName": null,
+            "actualRows": 1000,
+            "loops": 1,
+            "sharedHitBlocks": 58,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 206,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 134,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Limit",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 6,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 600,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 36,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 6,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          }
+        ]
+      },
+      "delta": {
+        "executionMs": 0.19600000000000017,
+        "sharedBlocks": 72,
+        "statements": -1
+      }
+    },
+    {
+      "context": {
+        "id": "empty",
+        "page": 1,
+        "pageSize": 6,
+        "sort": "title",
+        "direction": "asc",
+        "search": "no-such-r02-search-result-zzzz",
+        "description": "empty search result set"
+      },
+      "baseline": {
+        "statements": 2,
+        "planningMs": 0,
+        "executionMs": 2.483,
+        "planRows": 1357,
+        "actualRows": 1804,
+        "loops": 2,
+        "sharedHitBlocks": 134,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "statementsDetail": [
+          {
+            "planningMs": null,
+            "executionMs": 2.009,
+            "planRows": 810,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Sort",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 79,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_units",
+                "indexName": null,
+                "actualRows": 900,
+                "loops": 1,
+                "sharedHitBlocks": 21,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "learning_unit_versions",
+                "indexName": null,
+                "actualRows": 1000,
+                "loops": 1,
+                "sharedHitBlocks": 58,
+                "sharedReadBlocks": 0
+              }
+            ]
+          },
+          {
+            "planningMs": null,
+            "executionMs": 0.474,
+            "planRows": 547,
+            "actualRows": 904,
+            "loops": 1,
+            "sharedHitBlocks": 55,
+            "sharedReadBlocks": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0,
+            "nodeSummary": [
+              {
+                "nodeType": "Hash Join",
+                "relationName": null,
+                "indexName": null,
+                "actualRows": 904,
+                "loops": 1,
+                "sharedHitBlocks": 55,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "activity_configurations",
+                "indexName": null,
+                "actualRows": 1102,
+                "loops": 1,
+                "sharedHitBlocks": 32,
+                "sharedReadBlocks": 0
+              },
+              {
+                "nodeType": "Seq Scan",
+                "relationName": "scenarios",
+                "indexName": null,
+                "actualRows": 802,
+                "loops": 1,
+                "sharedHitBlocks": 23,
+                "sharedReadBlocks": 0
+              }
+            ]
+          }
+        ],
+        "note": "app-side search/sort/pagination happens after these two SQL statements in baseline"
+      },
+      "candidate": {
+        "statements": 1,
+        "planningMs": null,
+        "executionMs": 1.5,
+        "planRows": 6,
+        "actualRows": 1,
+        "loops": 1,
+        "sharedHitBlocks": 104,
+        "sharedReadBlocks": 0,
+        "tempReadBlocks": 0,
+        "tempWrittenBlocks": 0,
+        "nodeSummary": [
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 104,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 104,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 25,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "activity_configurations",
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "scenarios",
+            "indexName": null,
+            "actualRows": 802,
+            "loops": 1,
+            "sharedHitBlocks": 23,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Hash Join",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 79,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_units",
+            "indexName": null,
+            "actualRows": 900,
+            "loops": 1,
+            "sharedHitBlocks": 21,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Seq Scan",
+            "relationName": "learning_unit_versions",
+            "indexName": null,
+            "actualRows": 1000,
+            "loops": 1,
+            "sharedHitBlocks": 58,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 104,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 104,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Limit",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 0,
+            "loops": 0,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Sort",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Nested Loop",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "scenarios",
+            "indexName": "scenarios_unit_id_key",
+            "actualRows": 0,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Index Scan",
+            "relationName": "activity_configurations",
+            "indexName": "activity_configurations_scenario_id_type_key",
+            "actualRows": 0,
+            "loops": 0,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          },
+          {
+            "nodeType": "Aggregate",
+            "relationName": null,
+            "indexName": null,
+            "actualRows": 1,
+            "loops": 1,
+            "sharedHitBlocks": 0,
+            "sharedReadBlocks": 0
+          }
+        ]
+      },
+      "delta": {
+        "executionMs": -0.9830000000000001,
+        "sharedBlocks": -30,
+        "statements": -1
+      }
+    }
+  ]
+}

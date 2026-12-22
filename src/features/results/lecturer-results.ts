@@ -398,32 +398,6 @@ export async function listLecturerResults(
   if (!parsed.ok) return parsed;
   const { filters } = parsed;
   const whereClause = buildFilterConditions(filters);
-
-  const [countRow] = await db
-    .select({
-      total: sql<number | string>`count(*)`,
-    })
-    .from(practiceSessions)
-    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
-    .innerJoin(users, eq(users.id, userProfiles.authUserId))
-    .innerJoin(
-      learningUnitVersions,
-      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
-    )
-    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
-    .innerJoin(
-      scenarioVersions,
-      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
-    )
-    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
-    .leftJoin(
-      assessmentResults,
-      eq(assessmentResults.sessionId, practiceSessions.id),
-    )
-    .where(whereClause);
-
-  const totalCount = Number(countRow?.total ?? 0);
-
   const sortCol = (() => {
     switch (filters.sort) {
       case 'updatedAt':
@@ -460,6 +434,7 @@ export async function listLecturerResults(
       assessmentStatus: assessmentResults.status,
       feedbackStatus: assessmentResults.feedbackStatus,
       finalScore: assessmentResults.finalScore,
+      totalCount: sql<number | string>`count(*) over()`,
     })
     .from(practiceSessions)
     .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
@@ -482,7 +457,33 @@ export async function listLecturerResults(
     .orderBy(dirFn(sortCol), dirFn(practiceSessions.id))
     .limit(filters.pageSize)
     .offset(offset);
-
+  let totalCount = Number(rows[0]?.totalCount ?? 0);
+  if (rows.length === 0 && offset > 0) {
+    const [countRow] = await db
+      .select({ total: sql<number | string>`count(*)` })
+      .from(practiceSessions)
+      .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
+      .innerJoin(users, eq(users.id, userProfiles.authUserId))
+      .innerJoin(
+        learningUnitVersions,
+        eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+      )
+      .innerJoin(
+        learningUnits,
+        eq(learningUnits.id, learningUnitVersions.unitId),
+      )
+      .innerJoin(
+        scenarioVersions,
+        eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+      )
+      .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+      .leftJoin(
+        assessmentResults,
+        eq(assessmentResults.sessionId, practiceSessions.id),
+      )
+      .where(whereClause);
+    totalCount = Number(countRow?.total ?? 0);
+  }
   const items = rows.map((row) => ({
     studentSlug: row.studentSlug,
     studentName: row.studentName,

@@ -305,10 +305,16 @@ export class BrowserAudioRecorder {
   cleanup(): void {
     this.startToken += 1;
     if (this.recorder) {
-      this.recorder.onstop = null;
-      this.recorder.onerror = null;
-      this.recorder.ondataavailable = null;
+      const recorder = this.recorder;
+      recorder.onstop = null;
+      recorder.onerror = null;
+      recorder.ondataavailable = null;
       this.recorder = null;
+      try {
+        if (recorder.state !== 'inactive') recorder.stop();
+      } catch {
+        // The browser may already have released the recorder.
+      }
     }
     if (this.stream) {
       for (const track of this.stream.getTracks()) {

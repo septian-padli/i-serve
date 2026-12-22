@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { UnitPublic } from '@/contracts/dto';
+import type { AccessSnapshot, UnitCard, UnitCardPage } from '@/contracts/dto';
 import {
   EmptyState,
   ErrorState,
@@ -38,6 +38,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { ChipButton } from '@/components/ui/chip';
+import { useIntentPrefetch } from '@/lib/query/use-intent-prefetch';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,9 +49,18 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { m02Client } from '@/features/learning-content/api-client';
+import {
+  normalizeStudentCatalogQuery,
+  type StudentCatalogQuery,
+} from '@/features/learning-content/catalog-query';
+import { useQueryClient } from '@tanstack/react-query';
+import type { AccessRequest } from '@/lib/query/access-client';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import {
   ProgressMeter,
   deriveUnitProgressStatus,
@@ -58,6 +68,7 @@ import {
 } from '@/features/dashboard/dashboard-shared';
 import type { ActivityType } from '@/features/dashboard/types';
 import { getStudentUiCopy } from './student-copy';
+import type { AuthorizedQueryEnvelope } from './unit-cache';
 import {
   loadStudentLearningProjection,
   type StudentLearningProjection,
@@ -65,6 +76,7 @@ import {
 
 const PAGE_SIZE = 6;
 const MAX_CARD_OBJECTIVES = 2;
+export const CATALOG_SEARCH_DEBOUNCE_MS = 300;
 
 const ACTIVITY_ORDER: readonly ActivityType[] = [
   'conversation',
@@ -81,110 +93,306 @@ const ACTIVITY_CHIP_ACTIVE: Record<ActivityType, string> = {
     'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
 };
 
-function availableActivitiesForUnit(unit: UnitPublic): ActivityType[] {
-  const set = new Set<ActivityType>();
-  for (const scenario of unit.scenarios) {
-    for (const activity of scenario.activities) {
-      if (activity.available) {
-        set.add(activity.activityType);
-      }
-    }
-  }
-  return ACTIVITY_ORDER.filter((type) => set.has(type));
+/** Canonical context for one catalog page: one parser for key, access and GET. */
+export function catalogQueryContext(input: {
+  readonly page: number;
+  readonly search: string;
+}): StudentCatalogQuery {
+  return normalizeStudentCatalogQuery({
+    page: input.page,
+    pageSize: PAGE_SIZE,
+    search: input.search,
+    sort: 'title',
+    direction: 'asc',
+  });
+}
+
+/**
+ * Card pages validate the listed units plus the exact page context. The
+ * catalog context is what binds the collection revision to this page/search.
+ */
+export function catalogAccessRequest(
+  data: Pick<UnitCardPage, 'items'>,
+  context: StudentCatalogQuery,
+): AccessRequest {
+  return {
+    unitSlugs: data.items.map((card) => card.slug),
+    catalog: context,
+  };
+}
+
+/**
+ * Atomic fetch/validation consistency: a card page may only be displayed when
+ * the fresh snapshot revision is the revision embedded in that page.
+ */
+export function catalogRevisionMatches(
+  data: Pick<UnitCardPage, 'revision'>,
+  snapshot: Pick<AccessSnapshot, 'catalog'>,
+): boolean {
+  return snapshot.catalog?.revision === data.revision;
+}
+
+/** Keeps the established conversation → activity → vocab focus display order. */
+export function orderAvailableActivities(
+  activities: readonly ActivityType[],
+): ActivityType[] {
+  const present = new Set(activities);
+  return ACTIVITY_ORDER.filter((type) => present.has(type));
+}
+
+export interface CatalogProjectionInput {
+  readonly slugs: string[];
+  readonly revision?: string;
+  readonly enabled: boolean;
+}
+
+/**
+ * Personal projection is derived only from the active card page. During a warm
+ * revisit the cached envelope supplies the same slugs/revision so an unchanged
+ * page keeps its projection cache; an error or missing catalog disables it.
+ */
+export function catalogProjectionInput(
+  source: {
+    readonly catalogError: boolean;
+    readonly data?: UnitCardPage | null;
+    readonly cachedEnvelope?: AuthorizedQueryEnvelope<UnitCardPage> | null;
+    readonly initialCards?: readonly UnitCard[] | null;
+  },
+  role: 'student' | 'lecturer',
+): CatalogProjectionInput {
+  const cards = source.catalogError
+    ? null
+    : (source.data ?? source.cachedEnvelope?.value ?? null);
+  const items = source.catalogError
+    ? []
+    : (cards?.items ?? source.initialCards ?? []);
+  const slugs = [...new Set(items.map((card) => card.slug))];
+  return {
+    slugs,
+    revision: cards?.revision,
+    enabled: role === 'student' && !source.catalogError && slugs.length > 0,
+  };
+}
+
+/**
+ * Single card-page data request. It never fetches unit details: a card summary
+ * is not a UnitPublic and must not seed the detail cache.
+ */
+export function fetchCatalogCardPage(
+  context: StudentCatalogQuery,
+  options?: {
+    readonly signal?: AbortSignal;
+    readonly client?: Pick<typeof m02Client, 'listPublicUnitCards'>;
+  },
+): Promise<UnitCardPage> {
+  const client = options?.client ?? m02Client;
+  return client.listPublicUnitCards(
+    {
+      page: context.page,
+      pageSize: context.pageSize,
+      sort: context.sort,
+      direction: context.direction,
+      search: context.search || undefined,
+    },
+    { signal: options?.signal },
+  );
+}
+
+/**
+ * Debounces the search query while the raw input stays immediate. A new
+ * keystroke cancels the previous timer, so obsolete requests never race the
+ * latest one; every settled search returns to the first page.
+ */
+export function scheduleCatalogSearch(
+  input: string,
+  settle: (next: { search: string; page: 1 }) => void,
+  timers: {
+    setTimeout: (handler: () => void, ms: number) => number;
+    clearTimeout: (handle: number) => void;
+  } = {
+    setTimeout: (handler, ms) => window.setTimeout(handler, ms),
+    clearTimeout: (handle) => window.clearTimeout(handle),
+  },
+): () => void {
+  const handle = timers.setTimeout(() => {
+    settle({ search: input, page: 1 });
+  }, CATALOG_SEARCH_DEBOUNCE_MS);
+  return () => timers.clearTimeout(handle);
+}
+
+/**
+ * Immediate search-input update: clearing the field clears the settled query
+ * without waiting for the debounce; any change resets pagination.
+ */
+export function catalogSearchInputChange(next: string): {
+  readonly input: string;
+  readonly settled: string | null;
+  readonly page: 1;
+} {
+  return {
+    input: next,
+    settled: next === '' ? '' : null,
+    page: 1,
+  };
+}
+
+function CatalogUnitTitleLink({
+  href,
+  profileSlug,
+  unitSlug,
+  className,
+  children,
+}: {
+  readonly href: string;
+  readonly profileSlug: string;
+  readonly unitSlug: string;
+  readonly className?: string;
+  readonly children: React.ReactNode;
+}) {
+  const queryKey = React.useMemo(
+    () => keys.publicUnit(profileSlug, unitSlug),
+    [profileSlug, unitSlug],
+  );
+  const fetcher = React.useCallback(
+    ({ signal }: { signal: AbortSignal }) =>
+      m02Client.getPublicUnit(unitSlug, { signal }),
+    [unitSlug],
+  );
+  const intent = useIntentPrefetch({
+    queryKey,
+    fetcher,
+    ttl: 'publishedContent',
+  });
+  return (
+    <Link href={href} className={className} {...intent}>
+      {children}
+    </Link>
+  );
 }
 
 export function LearningCatalog({
-  initialUnits,
+  initialCards,
 }: {
-  initialUnits?: UnitPublic[];
+  initialCards?: UnitCard[];
 }) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const searchInputId = React.useId();
-
-  const [search, setSearch] = React.useState('');
   const [selectedActivities, setSelectedActivities] = React.useState<
     ActivityType[]
   >([]);
   const [page, setPage] = React.useState(1);
-
-  const [units, setUnits] = React.useState<UnitPublic[]>(initialUnits ?? []);
-  const [totalItems, setTotalItems] = React.useState<number>(
-    initialUnits?.length ?? 0,
+  // Search keeps local immediate input state; queries observe the debounced
+  // value so fast typing cancels obsolete fetches instead of racing them.
+  const [searchInput, setSearchInput] = React.useState('');
+  const [search, setSearch] = React.useState('');
+  React.useEffect(
+    () =>
+      scheduleCatalogSearch(searchInput, ({ search: next, page: nextPage }) => {
+        setSearch(next);
+        setPage(nextPage);
+      }),
+    [searchInput],
   );
-  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>(
-    initialUnits ? 'ready' : 'loading',
+  const queryClient = useQueryClient();
+  const catalogContext = React.useMemo(
+    () => catalogQueryContext({ page, search }),
+    [page, search],
   );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-  const [projection, setProjection] = React.useState<{
+  const catalogQuery = useAuthorizedQuery<UnitCardPage>({
+    profileSlug: profile.slug,
+    role: 'student',
+    queryKey: keys.studentCatalogCards(profile.slug, catalogContext),
+    fetch: ({ signal }) => fetchCatalogCardPage(catalogContext, { signal }),
+    accessFor: (data) => catalogAccessRequest(data, catalogContext),
+    // The card page carries its own page-scoped revision; the fresh access
+    // snapshot must prove the same revision or the hook refetches once and
+    // then fails closed.
+    consistency: (data, snapshot) => catalogRevisionMatches(data, snapshot),
+    ttl: 'publishedContent',
+    enabled: profile.role === 'student',
+  });
+  // Server-rendered fixtures may fill SSR markup, but client revisits never
+  // trust initial props: cached data is shown only after fresh validation.
+  const allowInitial = typeof window === 'undefined';
+  const initialDisplayCards =
+    allowInitial && initialCards && initialCards.length > 0
+      ? initialCards
+      : undefined;
+  const cards = React.useMemo<UnitCard[]>(
+    () =>
+      catalogQuery.status === 'error'
+        ? []
+        : (catalogQuery.data?.items ?? initialDisplayCards ?? []),
+    [catalogQuery.status, catalogQuery.data, initialDisplayCards],
+  );
+  const totalItems =
+    catalogQuery.status === 'error'
+      ? 0
+      : catalogQuery.data
+        ? Number(catalogQuery.data.pagination.total)
+        : (initialDisplayCards?.length ?? 0);
+  // Warm revisit: the cached envelope yields the slugs and collection
+  // revision for the projection key without displaying any cached catalog
+  // data. The projection's own access check still runs before it renders.
+  const catalogKey = keys.studentCatalogCards(profile.slug, catalogContext);
+  const cachedCatalogEnvelope =
+    queryClient.getQueryData<AuthorizedQueryEnvelope<UnitCardPage>>(catalogKey);
+  const projectionInput = catalogProjectionInput(
+    {
+      catalogError: catalogQuery.status === 'error',
+      data: catalogQuery.data,
+      cachedEnvelope: cachedCatalogEnvelope,
+      initialCards: initialDisplayCards,
+    },
+    profile.role,
+  );
+  const projectionQuery = useAuthorizedQuery<StudentLearningProjection>({
+    profileSlug: profile.slug,
+    role: 'student',
+    queryKey: keys.studentDashboardProjection(
+      profile.slug,
+      projectionInput.slugs,
+      projectionInput.revision,
+    ),
+    fetch: ({ signal }) =>
+      loadStudentLearningProjection(projectionInput.slugs, { signal }),
+    access: {},
+    ttl: 'personalProjection',
+    enabled: projectionInput.enabled,
+  });
+  const projection: {
     state: 'loading' | 'ready' | 'error';
     data: StudentLearningProjection | null;
-  }>({ state: 'loading', data: null });
-
-  React.useEffect(() => {
-    const slugs = units.map((unit) => unit.slug);
-    if (slugs.length === 0) return;
-    let cancelled = false;
-    async function loadProjection() {
-      try {
-        const data = await loadStudentLearningProjection(slugs);
-        if (cancelled) return;
-        setProjection({ state: 'ready', data });
-      } catch {
-        if (cancelled) return;
-        setProjection({ state: 'error', data: null });
-      }
-    }
-    void loadProjection();
-    return () => {
-      cancelled = true;
-    };
-  }, [units]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const list = await m02Client.listPublicUnits({
-          page,
-          pageSize: PAGE_SIZE,
-          sort: 'title',
-          direction: 'asc',
-          search: search.trim() || undefined,
-        });
-        const details = await Promise.all(
-          list.items.map((item) => m02Client.getPublicUnit(item.slug)),
-        );
-        if (cancelled) return;
-        setUnits(details);
-        setTotalItems(Number(list.pagination.total));
-        setStatus('ready');
-      } catch {
-        if (cancelled) return;
-        setStatus('error');
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [page, search, reloadNonce]);
-
+  } =
+    projectionQuery.status === 'error'
+      ? { state: 'error', data: null }
+      : projectionQuery.status === 'ready'
+        ? { state: 'ready', data: projectionQuery.data }
+        : { state: 'loading', data: null };
+  const status: 'loading' | 'ready' | 'error' =
+    catalogQuery.status === 'loading'
+      ? initialDisplayCards
+        ? 'ready'
+        : 'loading'
+      : catalogQuery.status === 'error'
+        ? 'error'
+        : 'ready';
+  const refreshError =
+    catalogQuery.status === 'ready' ? catalogQuery.refreshError : null;
   const unitSessionStats = projection.data?.unitAttemptSummaries ?? {};
   const unitProgressMap = projection.data?.progressByUnit ?? {};
 
   const isAllActivities = selectedActivities.length === 0;
 
-  const filteredUnits = React.useMemo(() => {
-    if (isAllActivities) return units;
-    return units.filter((unit) =>
-      availableActivitiesForUnit(unit).some((type) =>
+  const filteredCards = React.useMemo(() => {
+    if (isAllActivities) return cards;
+    return cards.filter((card) =>
+      orderAvailableActivities(card.availableActivities).some((type) =>
         selectedActivities.includes(type),
       ),
     );
-  }, [isAllActivities, selectedActivities, units]);
+  }, [isAllActivities, selectedActivities, cards]);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -192,11 +400,15 @@ export function LearningCatalog({
   const hasActiveFilters = search.trim().length > 0 || !isAllActivities;
   const displayedUnitCount = isAllActivities
     ? totalItems
-    : filteredUnits.length;
+    : filteredCards.length;
 
   const handleSearchChange = (next: string) => {
-    setSearch(next);
-    setPage(1);
+    const change = catalogSearchInputChange(next);
+    setSearchInput(change.input);
+    if (change.settled !== null) {
+      setSearch(change.settled);
+    }
+    setPage(change.page);
   };
 
   const handleSelectAllActivities = () => {
@@ -217,6 +429,7 @@ export function LearningCatalog({
 
   const handleResetFilters = () => {
     setSearch('');
+    setSearchInput('');
     setSelectedActivities([]);
     setPage(1);
   };
@@ -273,12 +486,12 @@ export function LearningCatalog({
           <Input
             id={searchInputId}
             type="search"
-            value={search}
+            value={searchInput}
             onChange={(event) => handleSearchChange(event.target.value)}
             placeholder={copy.learning.searchPlaceholder}
-            className={cn('pl-10', search.length > 0 && 'pr-10')}
+            className={cn('pl-10', searchInput.length > 0 && 'pr-10')}
           />
-          {search.length > 0 ? (
+          {searchInput.length > 0 ? (
             <button
               type="button"
               onClick={() => handleSearchChange('')}
@@ -379,13 +592,30 @@ export function LearningCatalog({
         </div>
       </div>
 
+      {refreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <span>{copy.learning.errorDescription}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => catalogQuery.refetch()}
+          >
+            {getUiCopy(locale).actions.retry}
+          </Button>
+        </div>
+      ) : null}
+
       {status === 'loading' ? (
         <LoadingState label={copy.learning.title} />
       ) : status === 'error' ? (
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void catalogQuery.refetch()}
         />
       ) : totalItems === 0 && !search.trim() && isAllActivities ? (
         <EmptyState
@@ -420,7 +650,7 @@ export function LearningCatalog({
             }
           />
 
-          {filteredUnits.length === 0 ? (
+          {filteredCards.length === 0 ? (
             <EmptyState
               title={copy.learning.emptyTitle}
               description={copy.learning.emptyFilteredDescription}
@@ -437,17 +667,17 @@ export function LearningCatalog({
           ) : (
             <div className="space-y-5">
               <div className="grid gap-5 lg:grid-cols-2">
-                {filteredUnits.map((publicUnit, index) => {
+                {filteredCards.map((card, index) => {
                   const unitHref = localeHref(
-                    `/app/learning/${publicUnit.slug}`,
+                    `/app/learning/${card.slug}`,
                     locale,
                   );
                   const { isSynthetic, cleanTitle } = splitSyntheticTitle(
-                    publicUnit.title,
+                    card.title,
                   );
                   const unitNumber = (safePage - 1) * PAGE_SIZE + index + 1;
-                  const unitStats = unitSessionStats[publicUnit.slug];
-                  const unitProgress = unitProgressMap[publicUnit.slug];
+                  const unitStats = unitSessionStats[card.slug];
+                  const unitProgress = unitProgressMap[card.slug];
                   const {
                     hasReadyProgress,
                     unitTotal,
@@ -456,16 +686,17 @@ export function LearningCatalog({
                     isUnitInProgress,
                     unitPercent,
                   } = deriveUnitProgressStatus(unitProgress);
-                  const availableActivities =
-                    availableActivitiesForUnit(publicUnit);
-                  const publishedScenarioCount = publicUnit.scenarios.length;
-                  const visibleObjectives = publicUnit.objectives.slice(
+                  const availableActivities = orderAvailableActivities(
+                    card.availableActivities,
+                  );
+                  const publishedScenarioCount = card.scenarioCount;
+                  const visibleObjectives = card.objectives.slice(
                     0,
                     MAX_CARD_OBJECTIVES,
                   );
                   const hiddenObjectiveCount = Math.max(
                     0,
-                    publicUnit.objectives.length - MAX_CARD_OBJECTIVES,
+                    card.objectiveCount - visibleObjectives.length,
                   );
                   const ctaLabel = isUnitCompleted
                     ? copy.learning.reviewUnitAction
@@ -475,7 +706,7 @@ export function LearningCatalog({
 
                   return (
                     <Card
-                      key={publicUnit.slug}
+                      key={card.slug}
                       className="group relative flex h-full flex-col justify-between overflow-hidden transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-[var(--shadow-raised)] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring"
                     >
                       <CardHeader className="space-y-2 pb-3">
@@ -506,16 +737,18 @@ export function LearningCatalog({
                           </div>
                         </div>
                         <CardTitle className="text-lg leading-snug tracking-tight">
-                          <Link
+                          <CatalogUnitTitleLink
                             href={unitHref}
+                            profileSlug={profile.slug}
+                            unitSlug={card.slug}
                             className="transition-colors duration-150 after:absolute after:inset-0 group-hover:text-primary focus-visible:outline-none"
                           >
                             {cleanTitle}
-                          </Link>
+                          </CatalogUnitTitleLink>
                         </CardTitle>
-                        {publicUnit.summary ? (
+                        {card.summary ? (
                           <CardDescription className="line-clamp-2">
-                            {publicUnit.summary}
+                            {card.summary}
                           </CardDescription>
                         ) : null}
                       </CardHeader>
@@ -534,7 +767,7 @@ export function LearningCatalog({
                             </h4>
                             <span className="text-xs text-muted-foreground tabular-nums">
                               {copy.learning.objectivesCount(
-                                publicUnit.objectives.length,
+                                card.objectiveCount,
                               )}
                             </span>
                           </div>

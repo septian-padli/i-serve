@@ -201,23 +201,23 @@ test.describe.serial('UI refinement contracts', () => {
     ).toBeVisible();
 
     await page
-      .getByRole('button', { name: 'Exit practice', exact: true })
+      .getByRole('button', { name: 'Cancel session', exact: true })
       .click();
-    const exitDialog = page.getByRole('dialog');
+    const cancelDialog = page.getByRole('dialog');
     await expect(
-      exitDialog.getByRole('heading', {
-        name: 'Leave current practice session?',
+      cancelDialog.getByRole('heading', {
+        name: 'Cancel active practice session?',
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      exitDialog.getByRole('button', {
-        name: 'Stay in session',
+      cancelDialog.getByRole('button', {
+        name: 'Keep practicing',
         exact: true,
       }),
     ).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(exitDialog).toBeHidden();
+    await expect(cancelDialog).toBeHidden();
     await expect(page).toHaveURL(/\/activity(\?|$)/);
     await expect(
       page.getByRole('button', { name: 'Start recording', exact: true }),

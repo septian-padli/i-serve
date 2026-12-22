@@ -19,6 +19,11 @@ import {
 } from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
 import { Toaster } from '@/components/ui/sonner';
+import {
+  CACHE_CLEAR_EVENT,
+  ProtectedQueryProvider,
+  SESSION_SYNC_KEY,
+} from '@/lib/query/protected-query-provider';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -193,6 +198,15 @@ function ProtectedDashboardSession({
         body: '{}',
       });
       if (!response.ok) throw new Error('Sign-out failed');
+      try {
+        window.localStorage.setItem(
+          SESSION_SYNC_KEY,
+          JSON.stringify({ type: 'logout', at: Date.now() }),
+        );
+      } catch {
+        // Storage may be unavailable; server validation still applies.
+      }
+      window.dispatchEvent(new CustomEvent(CACHE_CLEAR_EVENT));
       window.location.assign(localeHref('/login', locale));
     } catch {
       toast.error(
@@ -263,27 +277,29 @@ function ProtectedDashboardSession({
   return (
     <ProtectedDashboardViewContext.Provider value={Dashboard}>
       <ProtectedSessionContext.Provider value={session}>
-        <div data-appearance={appearance} className="contents">
-          {focused ? (
-            <>
-              <DocumentLanguage locale={locale} />
-              {children}
-            </>
-          ) : (
-            <Shell
-              locale={locale}
-              identity={identity}
-              availableRoutes={availableRoutes}
-              localeHrefBuilder={localeHrefBuilder}
-              onSignOut={signOut}
-              signOutLoading={pending}
-            >
-              <DocumentLanguage locale={locale} />
-              {children}
-            </Shell>
-          )}
-          <Toaster />
-        </div>
+        <ProtectedQueryProvider>
+          <div data-appearance={appearance} className="contents">
+            {focused ? (
+              <>
+                <DocumentLanguage locale={locale} />
+                {children}
+              </>
+            ) : (
+              <Shell
+                locale={locale}
+                identity={identity}
+                availableRoutes={availableRoutes}
+                localeHrefBuilder={localeHrefBuilder}
+                onSignOut={signOut}
+                signOutLoading={pending}
+              >
+                <DocumentLanguage locale={locale} />
+                {children}
+              </Shell>
+            )}
+            <Toaster />
+          </div>
+        </ProtectedQueryProvider>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>
   );

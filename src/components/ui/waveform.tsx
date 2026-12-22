@@ -90,7 +90,10 @@ export function Waveform({
 
     const render = () => {
       const rect = container.getBoundingClientRect();
-      const width = Math.max(1, Math.round(container.clientWidth || rect.width));
+      const width = Math.max(
+        1,
+        Math.round(container.clientWidth || rect.width),
+      );
       const dpr = window.devicePixelRatio || 1;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
@@ -117,7 +120,12 @@ export function Waveform({
         const sampleIndex = Math.floor((i / barCount) * data.length);
         const sample = Math.max(
           0.12,
-          Math.min(1, data[sampleIndex] ?? DEFAULT_STATIC_BARS[i % DEFAULT_STATIC_BARS.length] ?? 0.3),
+          Math.min(
+            1,
+            data[sampleIndex] ??
+              DEFAULT_STATIC_BARS[i % DEFAULT_STATIC_BARS.length] ??
+              0.3,
+          ),
         );
         const barHeight = Math.max(minBarHeight, sample * (height * 0.86));
         const x = startX + i * step;
@@ -142,13 +150,25 @@ export function Waveform({
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(render) : null;
     observer?.observe(container);
     return () => observer?.disconnect();
-  }, [barColor, barGap, barRadius, barWidth, clampedProgress, data, fadeEdges, height]);
+  }, [
+    barColor,
+    barGap,
+    barRadius,
+    barWidth,
+    clampedProgress,
+    data,
+    fadeEdges,
+    height,
+  ]);
 
   const handlePointer = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!interactive || !onSeek) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
-    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const ratio = Math.max(
+      0,
+      Math.min(1, (event.clientX - rect.left) / rect.width),
+    );
     onSeek(ratio);
   };
 
@@ -170,8 +190,7 @@ export function Waveform({
   );
 }
 
-export interface ScrollingWaveformProps
-  extends React.HTMLAttributes<HTMLDivElement> {
+export interface ScrollingWaveformProps extends React.HTMLAttributes<HTMLDivElement> {
   active?: boolean;
   speed?: number;
   barWidth?: number;
@@ -222,7 +241,10 @@ export function ScrollingWaveform({
       }
 
       const rect = container.getBoundingClientRect();
-      const width = Math.max(1, Math.round(container.clientWidth || rect.width));
+      const width = Math.max(
+        1,
+        Math.round(container.clientWidth || rect.width),
+      );
       const dpr = window.devicePixelRatio || 1;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
@@ -358,8 +380,7 @@ function getOrCreateMediaElementAnalyser(
   }
 }
 
-export interface LiveWaveformProps
-  extends React.HTMLAttributes<HTMLDivElement> {
+export interface LiveWaveformProps extends React.HTMLAttributes<HTMLDivElement> {
   active?: boolean;
   mode?: 'scrolling' | 'static';
   stream?: MediaStream | null;
@@ -423,9 +444,7 @@ export function LiveWaveform({
         analyser.smoothingTimeConstant = 0.78;
         streamSource = audioContext.createMediaStreamSource(stream);
         streamSource.connect(analyser);
-        dataArray = new Uint8Array(
-          new ArrayBuffer(analyser.frequencyBinCount),
-        );
+        dataArray = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
       } catch {
         audioContext = null;
         ownsAudioContext = false;
@@ -449,7 +468,10 @@ export function LiveWaveform({
 
     const draw = () => {
       const rect = container.getBoundingClientRect();
-      const width = Math.max(1, Math.round(container.clientWidth || rect.width));
+      const width = Math.max(
+        1,
+        Math.round(container.clientWidth || rect.width),
+      );
       const dpr = window.devicePixelRatio || 1;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
@@ -488,9 +510,10 @@ export function LiveWaveform({
 
         const halfCount = Math.ceil(barCount / 2);
         // Focus on the speech/voice frequency range (~first 60% of FFT bins).
-        const usableBins = hasLiveSignal && dataArray
-          ? Math.max(1, Math.floor(dataArray.length * 0.6))
-          : 1;
+        const usableBins =
+          hasLiveSignal && dataArray
+            ? Math.max(1, Math.floor(dataArray.length * 0.6))
+            : 1;
 
         let anyNonZero = false;
         for (let i = 0; i < barCount; i++) {
@@ -501,7 +524,12 @@ export function LiveWaveform({
             const binStart = Math.floor(normalizedDist * usableBins);
             const binEnd = Math.min(
               usableBins,
-              Math.max(binStart + 1, Math.floor(((distFromCenter + 1) / Math.max(1, halfCount)) * usableBins)),
+              Math.max(
+                binStart + 1,
+                Math.floor(
+                  ((distFromCenter + 1) / Math.max(1, halfCount)) * usableBins,
+                ),
+              ),
             );
             let sum = 0;
             for (let b = binStart; b < binEnd; b++) {
@@ -550,7 +578,10 @@ export function LiveWaveform({
         let sum = 0;
         for (let i = 0; i < dataArray.length; i++) sum += dataArray[i] ?? 0;
         const raw = sum / Math.max(1, dataArray.length) / 255;
-        const gated = raw < 0.03 ? 0 : Math.min(1, ((raw - 0.03) / 0.97) * sensitivity * 1.4);
+        const gated =
+          raw < 0.03
+            ? 0
+            : Math.min(1, ((raw - 0.03) / 0.97) * sensitivity * 1.4);
         historyRef.current.push(gated);
         if (historyRef.current.length > barCount) {
           historyRef.current = historyRef.current.slice(-barCount);
@@ -564,7 +595,8 @@ export function LiveWaveform({
       for (let i = 0; i < barCount; i++) {
         const ratio = i / Math.max(1, barCount - 1);
         const histIdx = i - (barCount - history.length);
-        const value = hasLiveSignal && histIdx >= 0 ? (history[histIdx] ?? 0) : 0;
+        const value =
+          hasLiveSignal && histIdx >= 0 ? (history[histIdx] ?? 0) : 0;
         const barHeight = Math.max(flatBarHeight, value * (height * 0.88));
         const x = startX + i * step;
         const y = centerY - barHeight / 2;

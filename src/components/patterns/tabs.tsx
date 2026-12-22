@@ -27,10 +27,8 @@ export interface TabsProps {
 }
 
 const TAB_INDICATOR_TONE_CLASSES: Record<TabsTone, string> = {
-  default:
-    'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
-  secondary:
-    'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
+  default: 'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
+  secondary: 'border-transparent bg-secondary shadow-[var(--shadow-surface)]',
   lavender:
     'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation)] shadow-[var(--shadow-surface)]',
   mint: 'border-[var(--activity-ai-line)] bg-[var(--activity-ai)] shadow-[var(--shadow-surface)]',

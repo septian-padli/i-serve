@@ -1,0 +1,1180 @@
+{
+  "generatedAt": "2026-12-21T02:53:08.205627+00:00",
+  "snapshotBefore": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+  "snapshotAfter": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+  "method": "30 paired repetitions per journey; contentReadyMs and settledMs summed per repetition before percentile",
+  "journeys": {
+    "student_practice_reuse": {
+      "before": {
+        "rawCsv": "docs/chore/caching-refinement/fix-final/benchmark/fix11-backnav-student-practice-before.csv",
+        "samples": 30,
+        "failures": 0,
+        "contentReadyMs": {
+          "p50": 2777.29,
+          "p95": 3557.47,
+          "mean": 2822.8
+        },
+        "settledMs": {
+          "p50": 4998.82,
+          "p95": 5792.41,
+          "mean": 5045.47
+        },
+        "totalRequestsMean": 95.0,
+        "totalBytesMean": 1312572.73,
+        "repetitions": [
+          {
+            "repetition": 1,
+            "contentReadyMs": 2922.37,
+            "settledMs": 5082.5,
+            "totalRequests": 95,
+            "totalBytes": 1312581,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 2,
+            "contentReadyMs": 2400.6,
+            "settledMs": 4672.24,
+            "totalRequests": 95,
+            "totalBytes": 1312571,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 3,
+            "contentReadyMs": 3490.51,
+            "settledMs": 5763.04,
+            "totalRequests": 95,
+            "totalBytes": 1312568,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 4,
+            "contentReadyMs": 2314.01,
+            "settledMs": 4553.11,
+            "totalRequests": 95,
+            "totalBytes": 1312566,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 5,
+            "contentReadyMs": 2876.35,
+            "settledMs": 5084.27,
+            "totalRequests": 95,
+            "totalBytes": 1312567,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 6,
+            "contentReadyMs": 3178.54,
+            "settledMs": 5367.02,
+            "totalRequests": 95,
+            "totalBytes": 1312576,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 7,
+            "contentReadyMs": 3849.94,
+            "settledMs": 6093.23,
+            "totalRequests": 95,
+            "totalBytes": 1312578,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 8,
+            "contentReadyMs": 3530.82,
+            "settledMs": 5792.41,
+            "totalRequests": 95,
+            "totalBytes": 1312571,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 9,
+            "contentReadyMs": 2775.44,
+            "settledMs": 4998.82,
+            "totalRequests": 95,
+            "totalBytes": 1312574,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 10,
+            "contentReadyMs": 2735.45,
+            "settledMs": 4901.54,
+            "totalRequests": 95,
+            "totalBytes": 1312569,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 11,
+            "contentReadyMs": 3080.1,
+            "settledMs": 5304.42,
+            "totalRequests": 95,
+            "totalBytes": 1312589,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 12,
+            "contentReadyMs": 2768.77,
+            "settledMs": 4977.44,
+            "totalRequests": 95,
+            "totalBytes": 1312567,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 13,
+            "contentReadyMs": 1798.34,
+            "settledMs": 3973.16,
+            "totalRequests": 95,
+            "totalBytes": 1312573,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 14,
+            "contentReadyMs": 2200.18,
+            "settledMs": 4436.6,
+            "totalRequests": 95,
+            "totalBytes": 1312580,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 15,
+            "contentReadyMs": 2630.71,
+            "settledMs": 4856.76,
+            "totalRequests": 95,
+            "totalBytes": 1312573,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 16,
+            "contentReadyMs": 2287.58,
+            "settledMs": 4534.21,
+            "totalRequests": 95,
+            "totalBytes": 1312578,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 17,
+            "contentReadyMs": 3557.47,
+            "settledMs": 5734.01,
+            "totalRequests": 95,
+            "totalBytes": 1312568,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 18,
+            "contentReadyMs": 2569.29,
+            "settledMs": 4843.73,
+            "totalRequests": 95,
+            "totalBytes": 1312574,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 19,
+            "contentReadyMs": 2666.03,
+            "settledMs": 4864.69,
+            "totalRequests": 95,
+            "totalBytes": 1312569,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 20,
+            "contentReadyMs": 2777.29,
+            "settledMs": 4984.03,
+            "totalRequests": 95,
+            "totalBytes": 1312571,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 21,
+            "contentReadyMs": 3461.42,
+            "settledMs": 5696.44,
+            "totalRequests": 95,
+            "totalBytes": 1312576,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 22,
+            "contentReadyMs": 3542.41,
+            "settledMs": 5737.03,
+            "totalRequests": 95,
+            "totalBytes": 1312566,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 23,
+            "contentReadyMs": 2792.25,
+            "settledMs": 5100.18,
+            "totalRequests": 95,
+            "totalBytes": 1312569,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 24,
+            "contentReadyMs": 3483.63,
+            "settledMs": 5684.92,
+            "totalRequests": 95,
+            "totalBytes": 1312577,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 25,
+            "contentReadyMs": 1792.12,
+            "settledMs": 3972.12,
+            "totalRequests": 95,
+            "totalBytes": 1312577,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 26,
+            "contentReadyMs": 3048.66,
+            "settledMs": 5268.57,
+            "totalRequests": 95,
+            "totalBytes": 1312565,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 27,
+            "contentReadyMs": 2694.33,
+            "settledMs": 4868.72,
+            "totalRequests": 95,
+            "totalBytes": 1312565,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 28,
+            "contentReadyMs": 1756.79,
+            "settledMs": 3998.48,
+            "totalRequests": 95,
+            "totalBytes": 1312573,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 29,
+            "contentReadyMs": 2821.8,
+            "settledMs": 5128.5,
+            "totalRequests": 95,
+            "totalBytes": 1312571,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 30,
+            "contentReadyMs": 2880.73,
+            "settledMs": 5091.85,
+            "totalRequests": 95,
+            "totalBytes": 1312580,
+            "failed": 0,
+            "steps": 10
+          }
+        ]
+      },
+      "after": {
+        "rawCsv": "docs/chore/caching-refinement/fix-final/benchmark/fix11-backnav-student-practice-after.csv",
+        "samples": 30,
+        "failures": 0,
+        "contentReadyMs": {
+          "p50": 2772.28,
+          "p95": 3935.94,
+          "mean": 2893.41
+        },
+        "settledMs": {
+          "p50": 5004.39,
+          "p95": 6253.67,
+          "mean": 5113.54
+        },
+        "totalRequestsMean": 94.97,
+        "totalBytesMean": 1314276.6,
+        "repetitions": [
+          {
+            "repetition": 1,
+            "contentReadyMs": 3629.8,
+            "settledMs": 5876.05,
+            "totalRequests": 95,
+            "totalBytes": 1314286,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 2,
+            "contentReadyMs": 2300.65,
+            "settledMs": 4577.46,
+            "totalRequests": 95,
+            "totalBytes": 1314290,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 3,
+            "contentReadyMs": 2694.03,
+            "settledMs": 4901.15,
+            "totalRequests": 95,
+            "totalBytes": 1314283,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 4,
+            "contentReadyMs": 2787.66,
+            "settledMs": 5007.06,
+            "totalRequests": 95,
+            "totalBytes": 1314300,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 5,
+            "contentReadyMs": 2699.03,
+            "settledMs": 4893.21,
+            "totalRequests": 95,
+            "totalBytes": 1314289,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 6,
+            "contentReadyMs": 2572.07,
+            "settledMs": 4834.81,
+            "totalRequests": 95,
+            "totalBytes": 1314296,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 7,
+            "contentReadyMs": 3935.94,
+            "settledMs": 6253.67,
+            "totalRequests": 95,
+            "totalBytes": 1314285,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 8,
+            "contentReadyMs": 3040.12,
+            "settledMs": 5222.75,
+            "totalRequests": 95,
+            "totalBytes": 1314295,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 9,
+            "contentReadyMs": 2807.49,
+            "settledMs": 4981.96,
+            "totalRequests": 95,
+            "totalBytes": 1314292,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 10,
+            "contentReadyMs": 4282.61,
+            "settledMs": 6495.67,
+            "totalRequests": 95,
+            "totalBytes": 1314292,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 11,
+            "contentReadyMs": 3626.87,
+            "settledMs": 5863.44,
+            "totalRequests": 95,
+            "totalBytes": 1314294,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 12,
+            "contentReadyMs": 3465.68,
+            "settledMs": 5762.01,
+            "totalRequests": 95,
+            "totalBytes": 1314283,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 13,
+            "contentReadyMs": 2589.46,
+            "settledMs": 4791.35,
+            "totalRequests": 95,
+            "totalBytes": 1314294,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 14,
+            "contentReadyMs": 2813.56,
+            "settledMs": 5025.97,
+            "totalRequests": 95,
+            "totalBytes": 1314295,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 15,
+            "contentReadyMs": 3013.95,
+            "settledMs": 5253.92,
+            "totalRequests": 95,
+            "totalBytes": 1314292,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 16,
+            "contentReadyMs": 3098.62,
+            "settledMs": 5292.75,
+            "totalRequests": 95,
+            "totalBytes": 1314288,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 17,
+            "contentReadyMs": 2239.38,
+            "settledMs": 4469.69,
+            "totalRequests": 95,
+            "totalBytes": 1314289,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 18,
+            "contentReadyMs": 1785.41,
+            "settledMs": 4052.37,
+            "totalRequests": 95,
+            "totalBytes": 1314303,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 19,
+            "contentReadyMs": 2589.75,
+            "settledMs": 4730.93,
+            "totalRequests": 95,
+            "totalBytes": 1314296,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 20,
+            "contentReadyMs": 2772.28,
+            "settledMs": 4983.48,
+            "totalRequests": 95,
+            "totalBytes": 1314291,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 21,
+            "contentReadyMs": 2753.46,
+            "settledMs": 4919.25,
+            "totalRequests": 95,
+            "totalBytes": 1314292,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 22,
+            "contentReadyMs": 3069.35,
+            "settledMs": 5236.34,
+            "totalRequests": 95,
+            "totalBytes": 1314289,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 23,
+            "contentReadyMs": 3429.82,
+            "settledMs": 5662.49,
+            "totalRequests": 94,
+            "totalBytes": 1313825,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 24,
+            "contentReadyMs": 3081.5,
+            "settledMs": 5263.77,
+            "totalRequests": 95,
+            "totalBytes": 1314292,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 25,
+            "contentReadyMs": 2150.33,
+            "settledMs": 4389.24,
+            "totalRequests": 95,
+            "totalBytes": 1314298,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 26,
+            "contentReadyMs": 3064.22,
+            "settledMs": 5213.78,
+            "totalRequests": 95,
+            "totalBytes": 1314299,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 27,
+            "contentReadyMs": 2277.58,
+            "settledMs": 4475.3,
+            "totalRequests": 95,
+            "totalBytes": 1314296,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 28,
+            "contentReadyMs": 2765.4,
+            "settledMs": 5055.93,
+            "totalRequests": 95,
+            "totalBytes": 1314295,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 29,
+            "contentReadyMs": 2724.01,
+            "settledMs": 4916.03,
+            "totalRequests": 95,
+            "totalBytes": 1314294,
+            "failed": 0,
+            "steps": 10
+          },
+          {
+            "repetition": 30,
+            "contentReadyMs": 2742.28,
+            "settledMs": 5004.39,
+            "totalRequests": 95,
+            "totalBytes": 1314285,
+            "failed": 0,
+            "steps": 10
+          }
+        ]
+      },
+      "deltaPct": {
+        "contentReadyMsP50": -0.18,
+        "contentReadyMsP95": 10.64,
+        "settledMsP50": 0.11,
+        "settledMsP95": 7.96
+      }
+    },
+    "lecturer_results_flow": {
+      "before": {
+        "rawCsv": "docs/chore/caching-refinement/fix-final/benchmark/fix11-backnav-lecturer-results-before.csv",
+        "samples": 30,
+        "failures": 0,
+        "contentReadyMs": {
+          "p50": 858.25,
+          "p95": 937.1,
+          "mean": 866.94
+        },
+        "settledMs": {
+          "p50": 2210.8,
+          "p95": 2314.45,
+          "mean": 2209.48
+        },
+        "totalRequestsMean": 76.37,
+        "totalBytesMean": 750755.37,
+        "repetitions": [
+          {
+            "repetition": 1,
+            "contentReadyMs": 844.49,
+            "settledMs": 2166.31,
+            "totalRequests": 75,
+            "totalBytes": 749152,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 2,
+            "contentReadyMs": 918.62,
+            "settledMs": 2241.59,
+            "totalRequests": 75,
+            "totalBytes": 749149,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 3,
+            "contentReadyMs": 915.67,
+            "settledMs": 2243.78,
+            "totalRequests": 75,
+            "totalBytes": 749160,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 4,
+            "contentReadyMs": 840.2,
+            "settledMs": 2170.15,
+            "totalRequests": 77,
+            "totalBytes": 751485,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 5,
+            "contentReadyMs": 858.54,
+            "settledMs": 2145.53,
+            "totalRequests": 75,
+            "totalBytes": 749151,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 6,
+            "contentReadyMs": 854.72,
+            "settledMs": 2173.25,
+            "totalRequests": 77,
+            "totalBytes": 751487,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 7,
+            "contentReadyMs": 858.25,
+            "settledMs": 2220.85,
+            "totalRequests": 75,
+            "totalBytes": 749162,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 8,
+            "contentReadyMs": 877.13,
+            "settledMs": 2219.64,
+            "totalRequests": 77,
+            "totalBytes": 751493,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 9,
+            "contentReadyMs": 867.99,
+            "settledMs": 2270.15,
+            "totalRequests": 75,
+            "totalBytes": 749161,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 10,
+            "contentReadyMs": 839.8,
+            "settledMs": 2184.24,
+            "totalRequests": 77,
+            "totalBytes": 751500,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 11,
+            "contentReadyMs": 845.66,
+            "settledMs": 2231.94,
+            "totalRequests": 75,
+            "totalBytes": 749160,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 12,
+            "contentReadyMs": 865.86,
+            "settledMs": 2228.48,
+            "totalRequests": 77,
+            "totalBytes": 751500,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 13,
+            "contentReadyMs": 908.92,
+            "settledMs": 2226.59,
+            "totalRequests": 75,
+            "totalBytes": 749162,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 14,
+            "contentReadyMs": 871.25,
+            "settledMs": 2207.28,
+            "totalRequests": 77,
+            "totalBytes": 751495,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 15,
+            "contentReadyMs": 857.22,
+            "settledMs": 2211.48,
+            "totalRequests": 77,
+            "totalBytes": 751493,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 16,
+            "contentReadyMs": 899.08,
+            "settledMs": 2197.33,
+            "totalRequests": 77,
+            "totalBytes": 751484,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 17,
+            "contentReadyMs": 911.07,
+            "settledMs": 2216.98,
+            "totalRequests": 77,
+            "totalBytes": 751485,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 18,
+            "contentReadyMs": 869.35,
+            "settledMs": 2222.66,
+            "totalRequests": 77,
+            "totalBytes": 751496,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 19,
+            "contentReadyMs": 822.44,
+            "settledMs": 2146.01,
+            "totalRequests": 75,
+            "totalBytes": 749163,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 20,
+            "contentReadyMs": 808.6,
+            "settledMs": 2200.89,
+            "totalRequests": 79,
+            "totalBytes": 753861,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 21,
+            "contentReadyMs": 865.98,
+            "settledMs": 2239.18,
+            "totalRequests": 75,
+            "totalBytes": 749154,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 22,
+            "contentReadyMs": 806.52,
+            "settledMs": 2130.79,
+            "totalRequests": 75,
+            "totalBytes": 749162,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 23,
+            "contentReadyMs": 846.61,
+            "settledMs": 2204.6,
+            "totalRequests": 77,
+            "totalBytes": 751490,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 24,
+            "contentReadyMs": 937.1,
+            "settledMs": 2349.0,
+            "totalRequests": 77,
+            "totalBytes": 751495,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 25,
+            "contentReadyMs": 849.74,
+            "settledMs": 2165.67,
+            "totalRequests": 75,
+            "totalBytes": 749157,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 26,
+            "contentReadyMs": 861.52,
+            "settledMs": 2210.8,
+            "totalRequests": 75,
+            "totalBytes": 749147,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 27,
+            "contentReadyMs": 995.31,
+            "settledMs": 2314.45,
+            "totalRequests": 81,
+            "totalBytes": 756190,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 28,
+            "contentReadyMs": 849.84,
+            "settledMs": 2234.12,
+            "totalRequests": 76,
+            "totalBytes": 750319,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 29,
+            "contentReadyMs": 829.7,
+            "settledMs": 2176.07,
+            "totalRequests": 81,
+            "totalBytes": 756187,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 30,
+            "contentReadyMs": 831.11,
+            "settledMs": 2134.54,
+            "totalRequests": 75,
+            "totalBytes": 749161,
+            "failed": 0,
+            "steps": 6
+          }
+        ]
+      },
+      "after": {
+        "rawCsv": "docs/chore/caching-refinement/fix-final/benchmark/fix11-backnav-lecturer-results-after.csv",
+        "samples": 30,
+        "failures": 0,
+        "contentReadyMs": {
+          "p50": 855.23,
+          "p95": 947.59,
+          "mean": 860.68
+        },
+        "settledMs": {
+          "p50": 2197.27,
+          "p95": 2268.9,
+          "mean": 2199.78
+        },
+        "totalRequestsMean": 63.27,
+        "totalBytesMean": 737217.7,
+        "repetitions": [
+          {
+            "repetition": 1,
+            "contentReadyMs": 947.59,
+            "settledMs": 2223.86,
+            "totalRequests": 62,
+            "totalBytes": 735732,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 2,
+            "contentReadyMs": 898.93,
+            "settledMs": 2235.77,
+            "totalRequests": 62,
+            "totalBytes": 735740,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 3,
+            "contentReadyMs": 830.88,
+            "settledMs": 2161.0,
+            "totalRequests": 64,
+            "totalBytes": 738074,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 4,
+            "contentReadyMs": 854.48,
+            "settledMs": 2152.89,
+            "totalRequests": 62,
+            "totalBytes": 735736,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 5,
+            "contentReadyMs": 855.35,
+            "settledMs": 2185.1,
+            "totalRequests": 64,
+            "totalBytes": 738065,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 6,
+            "contentReadyMs": 899.14,
+            "settledMs": 2266.46,
+            "totalRequests": 62,
+            "totalBytes": 735733,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 7,
+            "contentReadyMs": 824.47,
+            "settledMs": 2209.56,
+            "totalRequests": 64,
+            "totalBytes": 738073,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 8,
+            "contentReadyMs": 857.07,
+            "settledMs": 2168.23,
+            "totalRequests": 62,
+            "totalBytes": 735742,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 9,
+            "contentReadyMs": 951.66,
+            "settledMs": 2236.78,
+            "totalRequests": 64,
+            "totalBytes": 738072,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 10,
+            "contentReadyMs": 843.59,
+            "settledMs": 2236.35,
+            "totalRequests": 62,
+            "totalBytes": 735735,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 11,
+            "contentReadyMs": 884.59,
+            "settledMs": 2187.8,
+            "totalRequests": 64,
+            "totalBytes": 738072,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 12,
+            "contentReadyMs": 855.39,
+            "settledMs": 2260.17,
+            "totalRequests": 66,
+            "totalBytes": 740425,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 13,
+            "contentReadyMs": 828.11,
+            "settledMs": 2162.97,
+            "totalRequests": 62,
+            "totalBytes": 735734,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 14,
+            "contentReadyMs": 931.34,
+            "settledMs": 2244.35,
+            "totalRequests": 62,
+            "totalBytes": 735741,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 15,
+            "contentReadyMs": 838.94,
+            "settledMs": 2158.26,
+            "totalRequests": 62,
+            "totalBytes": 735739,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 16,
+            "contentReadyMs": 877.99,
+            "settledMs": 2205.67,
+            "totalRequests": 62,
+            "totalBytes": 735737,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 17,
+            "contentReadyMs": 854.11,
+            "settledMs": 2191.64,
+            "totalRequests": 62,
+            "totalBytes": 735732,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 18,
+            "contentReadyMs": 833.68,
+            "settledMs": 2197.27,
+            "totalRequests": 62,
+            "totalBytes": 735735,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 19,
+            "contentReadyMs": 855.23,
+            "settledMs": 2169.32,
+            "totalRequests": 64,
+            "totalBytes": 738069,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 20,
+            "contentReadyMs": 851.0,
+            "settledMs": 2181.26,
+            "totalRequests": 64,
+            "totalBytes": 738071,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 21,
+            "contentReadyMs": 852.14,
+            "settledMs": 2182.25,
+            "totalRequests": 64,
+            "totalBytes": 738070,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 22,
+            "contentReadyMs": 618.11,
+            "settledMs": 1924.24,
+            "totalRequests": 62,
+            "totalBytes": 735736,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 23,
+            "contentReadyMs": 835.45,
+            "settledMs": 2175.51,
+            "totalRequests": 64,
+            "totalBytes": 738068,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 24,
+            "contentReadyMs": 854.84,
+            "settledMs": 2191.45,
+            "totalRequests": 64,
+            "totalBytes": 738074,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 25,
+            "contentReadyMs": 904.69,
+            "settledMs": 2268.9,
+            "totalRequests": 66,
+            "totalBytes": 740435,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 26,
+            "contentReadyMs": 843.5,
+            "settledMs": 2242.64,
+            "totalRequests": 62,
+            "totalBytes": 735736,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 27,
+            "contentReadyMs": 857.48,
+            "settledMs": 2233.41,
+            "totalRequests": 62,
+            "totalBytes": 735742,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 28,
+            "contentReadyMs": 888.87,
+            "settledMs": 2227.59,
+            "totalRequests": 66,
+            "totalBytes": 740419,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 29,
+            "contentReadyMs": 909.25,
+            "settledMs": 2273.61,
+            "totalRequests": 66,
+            "totalBytes": 740426,
+            "failed": 0,
+            "steps": 6
+          },
+          {
+            "repetition": 30,
+            "contentReadyMs": 882.61,
+            "settledMs": 2239.21,
+            "totalRequests": 64,
+            "totalBytes": 738068,
+            "failed": 0,
+            "steps": 6
+          }
+        ]
+      },
+      "deltaPct": {
+        "contentReadyMsP50": -0.35,
+        "contentReadyMsP95": 1.12,
+        "settledMsP50": -0.61,
+        "settledMsP95": -1.97
+      }
+    }
+  }
+}

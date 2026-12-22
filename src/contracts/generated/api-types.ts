@@ -28,6 +28,26 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Validate fresh account scope and requested resource access revisions
+         * @description Minimal read-only fresh validation for cached restricted views. Validates active session, account status and role through the existing guard, then returns availability and opaque revision tokens only for identifiers explicitly requested by the caller. Returns no titles, content, counts or existence signal beyond the requested identifiers; unknown and unauthorized identifiers share the same denial shape.
+         */
+        get: operations["getAccessSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -345,7 +365,7 @@ export interface paths {
         };
         /**
          * List available published units
-         * @description Only published units with valid available scenarios; never include draft versions or private configuration.
+         * @description Only published units with valid available scenarios; never include draft versions or private configuration. With `view=card`, returns lightweight card summaries plus a page-scoped collection revision for the requested page/search/sort context; the default response shape is unchanged.
          */
         get: operations["listLearningUnits"];
         put?: never;
@@ -2354,6 +2374,23 @@ export interface components {
             title: string;
             summary: string | null;
         };
+        /** UnitCard */
+        UnitCard: {
+            slug: components["schemas"]["ContentSlug"];
+            title: string;
+            summary: string | null;
+            objectives: components["schemas"]["Objective"][];
+            objectiveCount: number;
+            scenarioCount: number;
+            availableActivities: components["schemas"]["ActivityType"][];
+            version: number;
+        };
+        /** UnitCardPage */
+        UnitCardPage: {
+            items: components["schemas"]["UnitCard"][];
+            pagination: components["schemas"]["OffsetMeta"];
+            revision: string;
+        };
         /** ScenarioPublicSummary */
         ScenarioPublicSummary: {
             slug: string;
@@ -2396,6 +2433,8 @@ export interface components {
             draft: components["schemas"]["UnitVersion"] | null;
             /** Format: date-time */
             updatedAt: string;
+            scenarioCount?: number | null;
+            sourceSessionCount?: number | null;
         };
         /** UnitManagementPage */
         UnitManagementPage: {
@@ -3612,6 +3651,38 @@ export interface components {
                 id: components["schemas"]["BannerLocalizedText"];
             };
         };
+        /** AccessSnapshot */
+        AccessSnapshot: {
+            scope: {
+                profileSlug: components["schemas"]["UserSlug"];
+                /** @enum {string} */
+                role: "student" | "lecturer";
+            };
+            units: {
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            scenarios: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            banners: {
+                id: components["schemas"]["UuidV7"];
+                available: boolean;
+            }[];
+            results: {
+                sessionSlug: components["schemas"]["SessionSlug"];
+                available: boolean;
+                finalized: boolean;
+                revision: string | null;
+            }[];
+            catalog?: {
+                revision: string;
+            };
+        };
     };
     responses: {
         /** @description RFC 9457 problem response (application-specific extensions). */
@@ -3725,6 +3796,53 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccessSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated up to 20 unit slugs to validate. */
+                unitSlugs?: string;
+                /** @description Comma-separated up to 20 unitSlug/scenarioSlug references. */
+                scenarioRefs?: string;
+                /** @description Comma-separated up to 20 banner UUIDv7 identifiers. */
+                bannerIds?: string;
+                /** @description Comma-separated up to 20 session slugs. */
+                resultSlugs?: string;
+                /** @description URL-encoded catalog list context (page, pageSize, sort, direction, search). When present, the snapshot returns a page-scoped catalog revision bound to that context. */
+                catalog?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSnapshot"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Invalid or excessive access validation identifiers */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };
@@ -4430,6 +4548,8 @@ export interface operations {
                 sort?: "title" | "slug";
                 direction?: "asc" | "desc";
                 search?: string;
+                /** @description When `card`, items use the lightweight UnitCard summary and the response carries a page-scoped revision for the exact page/search/sort/direction context. Omitted preserves the PublicUnitPage shape. */
+                view?: "card";
             };
             header?: never;
             path?: never;
@@ -4445,7 +4565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUnitPage"];
+                    "application/json": components["schemas"]["PublicUnitPage"] | components["schemas"]["UnitCardPage"];
                 };
             };
             /** @description Malformed request / invalid cursor */
@@ -4556,6 +4676,8 @@ export interface operations {
                 direction?: "asc" | "desc";
                 status?: "draft" | "published";
                 search?: string;
+                /** @description Optional bounded row summary projection for the active page. */
+                include?: "summary";
             };
             header?: never;
             path?: never;

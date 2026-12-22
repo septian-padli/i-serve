@@ -3,6 +3,14 @@
 import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from './data-table-types';
+import {
+  DataTableUrlStateTracker,
+  applyFilterParam,
+  applyPageParam,
+  applyPageSizeParam,
+  applyResetParams,
+  applySortingParams,
+} from './data-table-url-state-tracker';
 
 export interface UseDataTableUrlStateOptions {
   /** Prefix all managed query parameters, e.g. `users` -> `users_page`. */
@@ -38,6 +46,24 @@ export function useDataTableUrlState(
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [tracker] = React.useState(() => new DataTableUrlStateTracker());
+  const [, bumpRevision] = React.useReducer(
+    (revision: number) => revision + 1,
+    0,
+  );
+  const committedSearch = searchParams.toString();
+  const latestLocationRef = React.useRef({
+    pathname,
+    search: committedSearch,
+  });
+  const effectiveSearch = tracker.resolve(
+    { pathname, search: committedSearch },
+    false,
+  );
+  const effectiveParams = React.useMemo(
+    () => new URLSearchParams(effectiveSearch),
+    [effectiveSearch],
+  );
   const {
     namespace,
     defaultPageSize = DEFAULT_PAGE_SIZE,
@@ -55,11 +81,11 @@ export function useDataTableUrlState(
     [filterDefaults],
   );
 
-  const rawSearch = (searchParams.get(key('search')) ?? '').trim();
-  const rawSort = searchParams.get(key('sort')) ?? undefined;
-  const rawDirection = searchParams.get(key('direction')) ?? undefined;
-  const rawPage = searchParams.get(key('page'));
-  const rawPageSize = searchParams.get(key('pageSize'));
+  const rawSearch = (effectiveParams.get(key('search')) ?? '').trim();
+  const rawSort = effectiveParams.get(key('sort')) ?? undefined;
+  const rawDirection = effectiveParams.get(key('direction')) ?? undefined;
+  const rawPage = effectiveParams.get(key('page'));
+  const rawPageSize = effectiveParams.get(key('pageSize'));
 
   const sort =
     rawSort && (!allowedSorts || allowedSorts.includes(rawSort))
@@ -83,21 +109,27 @@ export function useDataTableUrlState(
     const next: Record<string, string> = {};
     for (const filterKey of filterKeys) {
       next[filterKey] =
-        searchParams.get(`${prefix}${filterKey}`) ??
+        effectiveParams.get(`${prefix}${filterKey}`) ??
         filterDefaults[filterKey] ??
         '';
     }
     return next;
-  }, [filterDefaults, filterKeys, prefix, searchParams]);
+  }, [effectiveParams, filterDefaults, filterKeys, prefix]);
+
+  React.useEffect(() => {
+    const location = { pathname, search: committedSearch };
+    latestLocationRef.current = location;
+    tracker.resolve(location, true);
+  }, [committedSearch, pathname, tracker]);
 
   const replaceParams = React.useCallback(
     (mutate: (params: URLSearchParams) => void) => {
-      const next = new URLSearchParams(searchParams.toString());
-      mutate(next);
-      const qs = next.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      const href = tracker.mutate(latestLocationRef.current, mutate);
+      if (!href) return;
+      router.replace(href, { scroll: false });
+      bumpRevision();
     },
-    [pathname, router, searchParams],
+    [bumpRevision, router, tracker],
   );
 
   const clearPage = (params: URLSearchParams) => {
@@ -116,6 +148,22 @@ export function useDataTableUrlState(
   }, [rawSearch]);
 
   React.useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      clearTimeout(timerRef.current ?? undefined);
+      const restored =
+        new URLSearchParams(window.location.search)
+          .get(`${prefix}search`)
+          ?.trim() ?? '';
+      appliedSearchRef.current = restored;
+      setSearchInputValue(restored);
+      if (tracker.clearPending()) bumpRevision();
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [bumpRevision, prefix, tracker]);
 
   const applySearch = React.useCallback(
     (value: string) => {
@@ -148,9 +196,7 @@ export function useDataTableUrlState(
   const setFilter = React.useCallback(
     (name: string, value: string) => {
       replaceParams((params) => {
-        const paramKey = key(name);
-        if (value === (filterDefaults[name] ?? '')) params.delete(paramKey);
-        else params.set(paramKey, value);
+        applyFilterParam(params, key(name), value, filterDefaults[name] ?? '');
         clearPage(params);
       });
     },
@@ -162,9 +208,12 @@ export function useDataTableUrlState(
     (values: Record<string, string>) => {
       replaceParams((params) => {
         for (const [name, value] of Object.entries(values)) {
-          const paramKey = key(name);
-          if (value === (filterDefaults[name] ?? '')) params.delete(paramKey);
-          else params.set(paramKey, value);
+          applyFilterParam(
+            params,
+            key(name),
+            value,
+            filterDefaults[name] ?? '',
+          );
         }
         clearPage(params);
       });
@@ -176,21 +225,12 @@ export function useDataTableUrlState(
   const setSorting = React.useCallback(
     (next: { sort?: string; direction?: 'asc' | 'desc' }) => {
       replaceParams((params) => {
-        const nextSort = next.sort ?? defaultSort?.sort;
-        const nextDirection = next.direction ?? defaultSort?.direction;
-        if (nextSort && nextSort !== defaultSort?.sort) {
-          params.set(key('sort'), nextSort);
-        } else {
-          params.delete(key('sort'));
-        }
-        if (
-          nextDirection &&
-          nextDirection !== (defaultSort?.direction ?? 'asc')
-        ) {
-          params.set(key('direction'), nextDirection);
-        } else {
-          params.delete(key('direction'));
-        }
+        applySortingParams(
+          params,
+          { sort: key('sort'), direction: key('direction') },
+          next,
+          defaultSort,
+        );
         clearPage(params);
       });
     },
@@ -200,10 +240,8 @@ export function useDataTableUrlState(
 
   const setPage = React.useCallback(
     (nextPage: number) => {
-      const safePage = Math.max(1, Math.floor(nextPage));
       replaceParams((params) => {
-        if (safePage === 1) params.delete(key('page'));
-        else params.set(key('page'), String(safePage));
+        applyPageParam(params, key('page'), nextPage);
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,8 +254,7 @@ export function useDataTableUrlState(
         ? nextSize
         : defaultPageSize;
       replaceParams((params) => {
-        if (safeSize === defaultPageSize) params.delete(key('pageSize'));
-        else params.set(key('pageSize'), String(safeSize));
+        applyPageSizeParam(params, key('pageSize'), safeSize, defaultPageSize);
         clearPage(params);
       });
     },
@@ -230,14 +267,7 @@ export function useDataTableUrlState(
     appliedSearchRef.current = '';
     setSearchInputValue('');
     replaceParams((params) => {
-      params.delete(`${prefix}search`);
-      params.delete(`${prefix}sort`);
-      params.delete(`${prefix}direction`);
-      params.delete(`${prefix}page`);
-      params.delete(`${prefix}pageSize`);
-      for (const filterKey of filterKeys) {
-        params.delete(`${prefix}${filterKey}`);
-      }
+      applyResetParams(params, prefix, filterKeys);
     });
   }, [filterKeys, prefix, replaceParams]);
 

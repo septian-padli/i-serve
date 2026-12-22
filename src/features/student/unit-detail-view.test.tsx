@@ -13,8 +13,6 @@ import {
   UnitDetailView,
   resolveUnitDetailLatestAttemptDisplay,
   resolveUnitDetailLatestAttemptState,
-  resolveUnitDetailProjection,
-  type UnitDetailProjectionSnapshot,
 } from './unit-detail-view';
 
 const PROFILE: Profile = {
@@ -58,33 +56,6 @@ const UNIT: UnitPublic = {
 };
 
 describe('Unit Detail projection state resolution', () => {
-  const readySnapshot: UnitDetailProjectionSnapshot = {
-    unitSlug: 'unit-a',
-    reloadNonce: 0,
-    state: 'ready',
-    data: {
-      progressByUnit: {},
-      unitAttemptSummaries: {},
-      activities: [],
-      truncated: false,
-    },
-  };
-
-  test('uses data only when the snapshot matches the current unit and reload', () => {
-    expect(resolveUnitDetailProjection(readySnapshot, 'unit-a', 0)).toEqual({
-      state: 'ready',
-      data: readySnapshot.data,
-    });
-    expect(resolveUnitDetailProjection(readySnapshot, 'unit-b', 0)).toEqual({
-      state: 'loading',
-      data: null,
-    });
-    expect(resolveUnitDetailProjection(readySnapshot, 'unit-a', 1)).toEqual({
-      state: 'loading',
-      data: null,
-    });
-  });
-
   test('distinguishes loading, failure, truncated and confirmed absence', () => {
     expect(
       resolveUnitDetailLatestAttemptState({

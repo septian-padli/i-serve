@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-21T03:39:30.108114+00:00",
+  "baselineRef": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+  "candidateRef": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+  "protocol": {
+    "repetitions": 30,
+    "extraColdRepetitions": 0,
+    "targetedRepetitions": 10,
+    "serial": true,
+    "condition": "journey-only isolated production rerun",
+    "runs": [
+      {
+        "snapshot": "before",
+        "journey": "student_practice_reuse",
+        "rows": 300,
+        "failedRows": 0
+      },
+      {
+        "snapshot": "before",
+        "journey": "lecturer_results_flow",
+        "rows": 180,
+        "failedRows": 0
+      },
+      {
+        "snapshot": "after",
+        "journey": "student_practice_reuse",
+        "rows": 300,
+        "failedRows": 0
+      },
+      {
+        "snapshot": "after",
+        "journey": "lecturer_results_flow",
+        "rows": 180,
+        "failedRows": 0
+      }
+    ]
+  },
+  "env": {
+    "DATABASE_URL": "isolated ephemeral r04 Postgres database",
+    "BETTER_AUTH_URL": "http://localhost:3000",
+    "worktreeRoot": ".tmp/fix-final-worktrees",
+    "tempRoot": ".tmp/fix-final-temp"
+  }
+}

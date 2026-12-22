@@ -1,0 +1,158 @@
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer] 
+
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer]       at get (node:assert:70:30)
+[WebServer]       at node:assert (node:assert:588:29)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/sonic-boom/index.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/tools.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/levels.js:12:15)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/proto.js:39:3)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/pino.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2392)
+[WebServer]       at externalRequire (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:867:15)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2366)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:11219)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:482:49631)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_1cexgfaro_78_._.js:1:6621)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at commonJsRequire (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:500:12)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:18:54.393Z WARN [Better Auth]: Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+
+[WebServer] 2026-12-20T19:18:54.474Z WARN [Better Auth]: User not found
+
+[WebServer] 2026-12-20T19:18:54.561Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:18:54.946Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:18:55.089Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+
+Running 30 tests using 1 worker
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[1/30] [chromium] › e2e/auth-guards.spec.ts:52:3 › authentication and authorization boundary › anonymous visitors are redirected before any protected content renders
+[2/30] [chromium] › e2e/auth-guards.spec.ts:74:3 › authentication and authorization boundary › a real Student registration yields a real session and Student content
+[WebServer] 2026-12-20T19:19:08.531Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[3/30] [chromium] › e2e/auth-guards.spec.ts:84:3 › authentication and authorization boundary › a signed-in Student sees the dashboard entry and loses the auth screens
+[4/30] [chromium] › e2e/auth-guards.spec.ts:109:3 › authentication and authorization boundary › Student sessions are denied every Lecturer route, including deep routes
+[5/30] [chromium] › e2e/auth-guards.spec.ts:132:3 › authentication and authorization boundary › the real Lecturer session is denied every Student route
+[6/30] [chromium] › e2e/auth-guards.spec.ts:156:3 › authentication and authorization boundary › a signed-in Lecturer sees the Lecturer dashboard entry and cannot open auth screens
+[7/30] [chromium] › e2e/auth-guards.spec.ts:175:3 › authentication and authorization boundary › an inactive Student is denied even with a valid session and recovers when reactivated
+[8/30] [chromium] › e2e/auth-guards.spec.ts:197:3 › authentication and authorization boundary › a valid auth identity without an application profile fails closed
+[WebServer] 2026-12-20T19:19:24.781Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[9/30] [chromium] › e2e/r01-access-api.spec.ts:7:3 › R01 fresh access validation API › rejects unauthenticated access validation requests
+[10/30] [chromium] › e2e/r01-access-api.spec.ts:16:3 › R01 fresh access validation API › validates scope and returns opaque unit/result availability only
+[11/30] [chromium] › e2e/r01-caching.spec.ts:55:3 › R01 cached reads and fresh authorization › warm student navigation reuses data and runs mandatory access validation
+[12/30] [chromium] › e2e/r01-caching.spec.ts:104:3 › R01 cached reads and fresh authorization › validation failure hides cached restricted content and recovers without data refetch
+[13/30] [chromium] › e2e/r01-caching.spec.ts:143:3 › R01 cached reads and fresh authorization › logout and account switch never leak the previous account cache
+[14/30] [chromium] › e2e/r01-caching.spec.ts:172:3 › R01 cached reads and fresh authorization › lecturer availability change invalidates the warm student unit revision
+[15/30] [chromium] › e2e/r02-catalog.spec.ts:164:3 › R02 catalog card projection › cold catalog renders six meaningful cards from the card endpoint only
+[16/30] [chromium] › e2e/r02-catalog.spec.ts:199:3 › R02 catalog card projection › first unit opens detail once, then back and revisit reuse it
+[17/30] [chromium] › e2e/r02-catalog.spec.ts:258:3 › R02 catalog card projection › warm fresh catalog issues zero data GETs after fresh access validation
+[18/30] [chromium] › e2e/r02-catalog.spec.ts:282:3 › R02 catalog search and filters › fast typing debounces, cancels stale requests and resets the page
+[19/30] [chromium] › e2e/r02-catalog.spec.ts:306:3 › R02 catalog search and filters › empty search, clear, activity filter and pagination stay consistent
+[20/30] [chromium] › e2e/r02-catalog.spec.ts:347:3 › R02 catalog projection and security states › projection failure keeps cards usable and recovers on revisit
+[21/30] [chromium] › e2e/r02-catalog.spec.ts:365:3 › R02 catalog projection and security states › no restricted content flashes while access validation is delayed
+[22/30] [chromium] › e2e/r02-catalog.spec.ts:390:3 › R02 catalog projection and security states › validation failure hides cached cards and retry recovers without a data GET
+[23/30] [chromium] › e2e/r02-catalog.spec.ts:415:3 › R02 catalog projection and security states › card and access endpoints keep their authorization boundaries
+[24/30] [chromium] › e2e/r02-catalog.spec.ts:455:3 › R02 catalog projection and security states › unauthenticated visitor never reaches the catalog
+[25/30] [chromium] › e2e/r02-catalog.spec.ts:462:3 › R02 catalog projection and security states › account switch never leaks the previous catalog cache
+[26/30] [chromium] › e2e/r02-catalog.spec.ts:480:3 › R02 catalog projection and security states › logout in one tab ends the catalog session in another tab
+[27/30] [chromium] › e2e/r02-catalog.spec.ts:498:3 › R02 collection mutation in the browser › warm catalog refreshes on a real mutation and not when unchanged
+[28/30] [chromium] › e2e/r02-catalog.spec.ts:572:3 › R02 network resilience › API offline fails closed and reconnect recovers
+[29/30] [chromium] › e2e/r02-catalog.spec.ts:595:3 › R02 network resilience › a late response never overwrites a newer search
+[30/30] [chromium] › e2e/r02-catalog.spec.ts:625:3 › R02 network resilience › progress TTL (20s) and published content TTL (180s) expire separately
+  30 passed (2.6m)

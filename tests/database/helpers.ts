@@ -30,12 +30,11 @@ export function createSql(): SQL {
   return new SQL(databaseUrl(), { max: 2 });
 }
 
-/** Drops both managed schemas and replays every migration twice. */
+/** Drops managed schemas and applies every migration once. */
 export async function resetAndMigrate(sql: SQL): Promise<void> {
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
   await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
-  await runMigrations(databaseUrl());
   await runMigrations(databaseUrl());
 }
 

@@ -705,29 +705,32 @@ export function signScopedAudioAccessToken(params: {
   assetId: string;
   studentId: string;
   expiresMs: number;
+  policyScope?: string;
 }): string {
   const secret =
     process.env.BETTER_AUTH_SECRET || 'local-dev-audio-access-secret-key';
-  return createHmac('sha256', secret)
-    .update(
-      `audio:v1:${params.assetId}:${params.studentId}:${params.expiresMs}`,
-    )
-    .digest('base64url');
+  const payload = params.policyScope
+    ? `audio:v2:${params.assetId}:${params.studentId}:${params.expiresMs}:${params.policyScope}`
+    : `audio:v1:${params.assetId}:${params.studentId}:${params.expiresMs}`;
+  return createHmac('sha256', secret).update(payload).digest('base64url');
 }
-
 function verifyScopedAudioAccessToken(params: {
   assetId: string;
   studentId: string;
   expiresMs: number;
   sig: string;
+  policyScope?: string | null;
 }): boolean {
   if (!Number.isFinite(params.expiresMs) || params.expiresMs <= Date.now()) {
     return false;
   }
+  const policyScope = params.policyScope ?? undefined;
+  if (policyScope !== undefined && policyScope.length === 0) return false;
   const expected = signScopedAudioAccessToken({
     assetId: params.assetId,
     studentId: params.studentId,
     expiresMs: params.expiresMs,
+    ...(policyScope ? { policyScope } : {}),
   });
   const a = Buffer.from(expected);
   const b = Buffer.from(params.sig);
@@ -742,6 +745,7 @@ export async function loadMockAssetContent(
     studentId: string;
     expires: string | null;
     sig: string | null;
+    policyScope?: string | null;
   },
 ): Promise<
   | { ok: true; bytes: Uint8Array; contentType: string }
@@ -783,6 +787,7 @@ export async function loadMockAssetContent(
       studentId: scopedAccess.studentId,
       expiresMs: Number(scopedAccess.expires),
       sig: scopedAccess.sig,
+      policyScope: scopedAccess.policyScope,
     });
   }
   if (!allowed) {

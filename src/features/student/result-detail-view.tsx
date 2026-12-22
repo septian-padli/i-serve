@@ -48,6 +48,23 @@ import {
   formatStudentDateTime,
   interactionStatusBadgeKind,
 } from './student-helpers';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchAccessSnapshot } from '@/lib/query/access-client';
+import { useAccessValidationContext } from '@/lib/query/access-validation-context';
+import {
+  SESSION_INVALIDATED_EVENT,
+  isSessionInvalidatingFailure,
+} from '@/lib/query/cache-security';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { notifyStudentSessionMutation } from './student-cache';
+import {
+  clearResultSummary,
+  isFinalizedResultCacheable,
+  readValidatedResultSummary,
+  resultSummaryAccessRequest,
+  writeValidatedResultSummary,
+  type SafeFinalizedResultSummary,
+} from './result-summary-cache';
 
 type VocabStatus =
   'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
@@ -68,32 +85,108 @@ export function ResultDetailView({
   sessionSlug: string;
   initialDetail?: ResultDetail | null;
 }) {
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
+  const queryClient = useQueryClient();
 
+  const allowInitial = typeof window === 'undefined';
   const [detail, setDetail] = React.useState<ResultDetail | null>(
-    initialDetail ?? null,
+    allowInitial ? (initialDetail ?? null) : null,
   );
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
   >(
-    initialDetail === undefined
+    !allowInitial
       ? 'loading'
-      : initialDetail === null
-        ? 'not_found'
-        : 'ready',
+      : initialDetail === undefined
+        ? 'loading'
+        : initialDetail === null
+          ? 'not_found'
+          : 'ready',
   );
+  const [cachedSummary, setCachedSummary] =
+    React.useState<SafeFinalizedResultSummary | null>(null);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
+  const accessContext = useAccessValidationContext(reloadNonce);
+
+  // Keep only an allowlisted finalized summary in the shared cache; every
+  // other terminal (or non-terminal) shape clears any earlier copy.
+  React.useEffect(() => {
+    if (!detail) return;
+    if (!isFinalizedResultCacheable(detail)) {
+      clearResultSummary(queryClient, profile.slug, sessionSlug);
+      return;
+    }
+    let cancelled = false;
+    const request = resultSummaryAccessRequest(sessionSlug);
+    void fetchAccessSnapshot(request, { context: accessContext })
+      .then((snapshot) => {
+        if (cancelled) return;
+        writeValidatedResultSummary(
+          queryClient,
+          profile.slug,
+          sessionSlug,
+          detail,
+          snapshot,
+          Date.now(),
+        );
+      })
+      .catch(() => {
+        // Offline: keep nothing new; a revisit revalidates before display.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, queryClient, profile.slug, sessionSlug, accessContext]);
 
   React.useEffect(() => {
-    if (initialDetail !== undefined) return;
     let cancelled = false;
-    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribePoll: (() => void) | null = null;
 
     async function load() {
-      setLoadState('loading');
+      // A supplied initialDetail is a render placeholder, never authority:
+      // the same fresh access gate runs before anything is kept on screen.
+      setLoadState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
       try {
+        const request = resultSummaryAccessRequest(sessionSlug);
+        const snapshot = await fetchAccessSnapshot(request, {
+          context: accessContext,
+        });
+        if (cancelled) return;
+        if (
+          snapshot.scope.profileSlug !== profile.slug ||
+          snapshot.scope.role !== 'student'
+        ) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setDetail(null);
+          setLoadState('error');
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+          return;
+        }
+        const access = snapshot.results.find(
+          (entry) => entry.sessionSlug === sessionSlug,
+        );
+        if (access?.available !== true) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setCachedSummary(null);
+          setDetail(null);
+          setLoadState('not_found');
+          return;
+        }
+        setCachedSummary(
+          readValidatedResultSummary(
+            queryClient,
+            profile.slug,
+            sessionSlug,
+            snapshot,
+            Date.now(),
+          ),
+        );
         const fetched = await m03Client.getResult(sessionSlug);
         if (cancelled) return;
         setDetail(fetched);
@@ -106,41 +199,52 @@ export function ResultDetailView({
             fetched.assessment.status === 'processing');
 
         if (isPending) {
-          const schedulePoll = (delayMs: number) => {
-            pollTimer = setTimeout(async () => {
+          const unsubscribe = subscribeAssessmentPolling({
+            scope: { profileSlug: profile.slug, role: 'student' },
+            sessionSlug,
+            initialDelayMs: fetched.session.status.pollAfterMs ?? 1200,
+            fetchStatus: (signal) =>
+              m03Client.getSessionStatus(sessionSlug, { signal }),
+            onTerminal: () => {
               if (cancelled) return;
-              try {
-                const { data: status } =
-                  await m03Client.getSessionStatus(sessionSlug);
-                if (cancelled) return;
-                if (
-                  status.assessmentStatus === 'completed' ||
-                  status.assessmentStatus === 'withheld' ||
-                  status.assessmentStatus === 'failed'
-                ) {
-                  const updated = await m03Client.getResult(sessionSlug);
+              notifyStudentSessionMutation(
+                queryClient,
+                profile.slug,
+                sessionSlug,
+              );
+              void m03Client
+                .getResult(sessionSlug)
+                .then((updated) => {
                   if (!cancelled) setDetail(updated);
-                  return;
-                }
-                if (status.pollAfterMs !== null) {
-                  schedulePoll(status.pollAfterMs);
-                }
-              } catch {
-                schedulePoll(2000);
-              }
-            }, delayMs);
-          };
-          schedulePoll(fetched.session.status.pollAfterMs ?? 1200);
+                })
+                .catch(() => {
+                  // Keep the last validated result if refresh fails.
+                });
+            },
+          });
+          unsubscribePoll = unsubscribe;
+          if (cancelled) unsubscribe();
         }
       } catch (err) {
         if (cancelled) return;
-        if (
+        if (isSessionInvalidatingFailure(err)) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
+          setDetail(null);
+          setLoadState('error');
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_INVALIDATED_EVENT));
+          }
+        } else if (
           err instanceof ApiProblemError &&
           (err.status === 404 || err.status === 400)
         ) {
+          clearResultSummary(queryClient, profile.slug, sessionSlug);
           setDetail(null);
           setLoadState('not_found');
         } else {
+          setDetail(null);
           setLoadState('error');
         }
       }
@@ -149,15 +253,27 @@ export function ResultDetailView({
     void load();
     return () => {
       cancelled = true;
-      if (pollTimer !== null) clearTimeout(pollTimer);
+      unsubscribePoll?.();
+      unsubscribePoll = null;
     };
-  }, [sessionSlug, reloadNonce, initialDetail]);
+  }, [
+    sessionSlug,
+    reloadNonce,
+    initialDetail,
+    profile.slug,
+    queryClient,
+    accessContext,
+  ]);
 
   if (loadState === 'loading') {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={copy.resultDetail.titleFallback}
+          title={
+            cachedSummary?.sessionSlug === sessionSlug
+              ? cachedSummary.scenarioTitle
+              : copy.resultDetail.titleFallback
+          }
           breadcrumbs={[
             { label: copy.nav.home, href: localeHref('/app', locale) },
             {

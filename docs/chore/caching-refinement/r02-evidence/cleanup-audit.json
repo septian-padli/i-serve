@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-20T15:12:00Z",
+  "candidateSha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+  "removed": {
+    "worktrees": [".tmp/r02-worktrees/before", ".tmp/r02-worktrees/after", ".tmp/r02-worktrees/api", ".tmp/r02-worktrees/ui", ".tmp/r02-worktrees/qa"],
+    "branches": ["r02/catalog-api", "r02/catalog-ui", "r02/catalog-qa"],
+    "postgresContainer": "iserve-r02-postgres",
+    "tempDirs": [".tmp/r02-briefs", ".tmp/r02-temp", ".tmp/r02-worker-logs", ".tmp/r02-worktrees"]
+  },
+  "preserved": ["task.md (user instruction file)", "historical R0/R01/R01.1 evidence and harness files", "owner make dev process group and dev databases"],
+  "ownerDevRestore": {
+    "processGroup": 19650,
+    "aliveProcesses": 13,
+    "expectedProcesses": 13,
+    "ports": [3002, 3003],
+    "health": 200
+  },
+  "remainingResources": {
+    "gitWorktrees": 2,
+    "r02Branches": 0,
+    "r02Containers": 0,
+    "r02TempDirectory": false
+  }
+}
