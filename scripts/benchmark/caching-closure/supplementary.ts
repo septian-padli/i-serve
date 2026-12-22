@@ -22,13 +22,26 @@ const finiteNumber = (value: unknown): value is number =>
  * Additive individual checks for aggregate-only R04 hard gates that the frozen
  * `fh06.1-v1` contract does not encode separately. Existing contract checks
  * stay unchanged; this gate only applies when the bound aggregate exposes the
- * `r04HardGates` object.
+ * `r04HardGates` object. Malformed or incomplete gate data fails closed.
  */
 export function evaluateSupplementaryHardGates(
   artifact: unknown,
 ): SupplementaryPerformanceResult {
-  if (!isRecord(artifact) || !isRecord(artifact.r04HardGates)) {
+  if (!isRecord(artifact) || !Object.hasOwn(artifact, 'r04HardGates')) {
     return { status: 'NOT_APPLICABLE', checks: [], issues: [] };
+  }
+  if (!isRecord(artifact.r04HardGates)) {
+    return {
+      status: 'FAIL',
+      checks: [
+        {
+          id: 'supplementary_r04_hard_gates_shape',
+          status: 'FAIL',
+          detail: 'r04HardGates must be an object',
+        },
+      ],
+      issues: ['r04HardGates must be an object'],
+    };
   }
   const gates = artifact.r04HardGates;
   const checks: SupplementaryCheck[] = [];
@@ -75,17 +88,20 @@ export function evaluateSupplementaryHardGates(
   } else {
     const afterMean = coldData.afterMean;
     const afterMax = coldData.afterMax;
+    const cohort50AfterMax = coldData.cohort50AfterMax;
     const afterFailed = coldData.afterFailed;
     const pass =
       finiteNumber(afterMean) &&
       afterMean <= 2 &&
       finiteNumber(afterMax) &&
       afterMax <= 2 &&
+      finiteNumber(cohort50AfterMax) &&
+      cohort50AfterMax <= 2 &&
       finiteNumber(afterFailed) &&
       afterFailed === 0;
     const detail = pass
-      ? `afterMean=${afterMean}, afterMax=${afterMax}, afterFailed=${afterFailed}`
-      : `expected <=2 cold data GETs and zero failures (mean=${String(afterMean)}, max=${String(afterMax)}, failed=${String(afterFailed)})`;
+      ? `afterMean=${afterMean}, afterMax=${afterMax}, cohort50AfterMax=${cohort50AfterMax}, afterFailed=${afterFailed}`
+      : `expected <=2 cold data GETs (mean=${String(afterMean)}, max=${String(afterMax)}, cohort50Max=${String(cohort50AfterMax)}, failed=${String(afterFailed)})`;
     if (!pass) issues.push(detail);
     checks.push({
       id: 'supplementary_cold_data_get',
@@ -103,12 +119,24 @@ export function evaluateSupplementaryHardGates(
       detail: 'missing metric',
     });
   } else {
+    const coldBeforeMean = authorization.coldBeforeMean;
+    const coldAfterMean = authorization.coldAfterMean;
+    const warmBeforeMean = authorization.warmBeforeMean;
+    const warmAfterMean = authorization.warmAfterMean;
     const coldPass = authorization.coldPass;
     const warmPass = authorization.warmPass;
-    const pass = coldPass === true && warmPass === true;
+    const pass =
+      finiteNumber(coldBeforeMean) &&
+      finiteNumber(coldAfterMean) &&
+      coldAfterMean <= coldBeforeMean &&
+      finiteNumber(warmBeforeMean) &&
+      finiteNumber(warmAfterMean) &&
+      warmAfterMean <= warmBeforeMean &&
+      coldPass === true &&
+      warmPass === true;
     const detail = pass
-      ? `coldPass=${String(coldPass)}, warmPass=${String(warmPass)}`
-      : `authorization GET increased or unverified (coldPass=${String(coldPass)}, warmPass=${String(warmPass)})`;
+      ? `cold ${coldBeforeMean}->${coldAfterMean}, warm ${warmBeforeMean}->${warmAfterMean}`
+      : `authorization GET increased or unverified (cold=${String(coldBeforeMean)}->${String(coldAfterMean)} pass=${String(coldPass)}, warm=${String(warmBeforeMean)}->${String(warmAfterMean)} pass=${String(warmPass)})`;
     if (!pass) issues.push(detail);
     checks.push({
       id: 'supplementary_authorization_get',

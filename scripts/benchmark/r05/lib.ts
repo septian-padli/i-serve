@@ -25,15 +25,25 @@ export const R05_WORKTREE_ROOT = path.join(
   'r05-worktrees',
 );
 export const R05_TEMP_ROOT = path.join(R05_MAIN_ROOT, '.tmp', 'r05-temp');
-export const R05_EVIDENCE_DEFAULT = process.env.R05_EVIDENCE_DIR
-  ? path.resolve(R05_MAIN_ROOT, process.env.R05_EVIDENCE_DIR)
-  : path.join(
-      R05_MAIN_ROOT,
-      'docs',
-      'chore',
-      'caching-refinement',
-      'r05-evidence',
+const R05_HISTORICAL_EVIDENCE_DIR = path.join(
+  R05_MAIN_ROOT,
+  'docs',
+  'chore',
+  'caching-refinement',
+  'r05-evidence',
+);
+export const R05_EVIDENCE_DEFAULT = (() => {
+  const override = process.env.R05_EVIDENCE_DIR;
+  if (!override) return R05_HISTORICAL_EVIDENCE_DIR;
+  const resolved = path.resolve(R05_MAIN_ROOT, override);
+  const prefix = `${R05_HISTORICAL_EVIDENCE_DIR}${path.sep}`;
+  if (resolved === R05_HISTORICAL_EVIDENCE_DIR || resolved.startsWith(prefix)) {
+    throw new Error(
+      'R05_EVIDENCE_DIR must not point inside the preserved historical r05-evidence directory',
     );
+  }
+  return resolved;
+})();
 export const R05_DB_PORT = 5550;
 export const R05_DB_USER = 'iserve';
 export const R05_BASE_PORT = 3280;
