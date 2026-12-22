@@ -454,6 +454,38 @@ describe('AccessBatchCoordinator', () => {
     expect(coordinator.activeBatchCount).toBe(0);
   });
 
+  test('a fresh subscriber does not inherit an aborted chunk while its transport settles', async () => {
+    const started = deferred<void>();
+    const response = deferred<unknown>();
+    let calls = 0;
+    const coordinator = new AccessBatchCoordinator({
+      transport: async (query) => {
+        calls += 1;
+        if (calls === 1) {
+          started.resolve();
+          return response.promise;
+        }
+        return snapshotForQuery(query);
+      },
+    });
+    const controller = new AbortController();
+    const first = coordinator.fetch(
+      { unitSlugs: ['unit-a'] },
+      { context, signal: controller.signal },
+    );
+    await started.promise;
+    controller.abort();
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    const second = await coordinator.fetch(
+      { unitSlugs: ['unit-b'] },
+      { context },
+    );
+    expect(calls).toBe(2);
+    expect(second.units.map((entry) => entry.slug)).toEqual(['unit-b']);
+    response.resolve(snapshotForQuery('?unitSlugs=unit-a'));
+    await flushMicrotasks();
+    expect(coordinator.activeBatchCount).toBe(0);
+  });
   test('aborting all subscribers aborts the underlying chunk and cleans up', async () => {
     const started = deferred<void>();
     let transportSignal: AbortSignal | undefined;
