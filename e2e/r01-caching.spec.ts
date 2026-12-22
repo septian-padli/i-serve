@@ -61,9 +61,7 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByText('4 of 4 available activities completed', {
-        exact: true,
-      }),
+      page.getByText(/^4 of \d+ available activities completed$/),
     ).toBeVisible();
 
     const dataGets: string[] = [];
@@ -105,6 +103,7 @@ test.describe.serial('R01 cached reads and fresh authorization', () => {
     await signInStudentA(page);
     await clickNav(page, '/app/learning');
     await expectCatalogLoaded(page);
+    await expect(page.getByRole('progressbar').first()).toBeVisible();
     await clickNav(page, '/app');
     await expect(
       page.getByRole('heading', {

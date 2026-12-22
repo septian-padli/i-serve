@@ -4,7 +4,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 import { readDashboardFixtures } from './support/dashboard-fixtures';
 import {
   createFixtureBanner,
@@ -573,7 +578,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);
 
     // Student role cannot read lecturer results through the API or UI.
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await ensureStudentA(page);
     const forbidden = await page.request.get('/api/v1/results');
     expect(forbidden.status()).toBe(403);

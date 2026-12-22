@@ -266,6 +266,16 @@ test.describe.serial('navigation, locale and page composition', () => {
       .getByRole('navigation', { name: 'Lecturer routes' })
       .getByRole('link', { name: 'Learning', exact: true })
       .click();
+    const discardDialog = page.getByRole('dialog');
+    await expect(
+      discardDialog.getByRole('heading', {
+        name: 'Discard unsaved changes?',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await discardDialog
+      .getByRole('button', { name: 'Discard and leave', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
     const row = page.getByRole('row', { name: new RegExp(slug) });
     await expect(row).toBeVisible();
