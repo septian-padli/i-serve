@@ -58,6 +58,7 @@ interface EvidenceIntegrityInput {
     pointer: string;
     expectedSha: string;
   }>;
+  malformed: string[];
 }
 
 interface CurrentCandidateInput {
@@ -427,49 +428,81 @@ function parseManifest(raw: unknown): Manifest {
     : null;
   let integrity: EvidenceIntegrityInput | null = null;
   if (integrityRaw !== null) {
+    const malformed: string[] = [];
+    const arrayOrMalformed = (value: unknown, name: string): unknown[] => {
+      if (value === undefined) return [];
+      if (!Array.isArray(value)) {
+        malformed.push(`${name} must be an array`);
+        return [];
+      }
+      return value;
+    };
+    if (
+      integrityRaw.checksumManifests !== undefined &&
+      !Array.isArray(integrityRaw.checksumManifests)
+    ) {
+      malformed.push('checksumManifests must be an array');
+    }
     const checksumManifestsRaw = Array.isArray(integrityRaw.checksumManifests)
       ? integrityRaw.checksumManifests
       : integrityRaw.checksumManifest !== undefined
         ? [integrityRaw.checksumManifest]
         : [];
-    const artifactsRaw = Array.isArray(integrityRaw.artifacts)
-      ? integrityRaw.artifacts
-      : [];
-    const shaBindingsRaw = Array.isArray(integrityRaw.shaBindings)
-      ? integrityRaw.shaBindings
-      : [];
+    const artifactsRaw = arrayOrMalformed(integrityRaw.artifacts, 'artifacts');
+    const shaBindingsRaw = arrayOrMalformed(
+      integrityRaw.shaBindings,
+      'shaBindings',
+    );
+    const checksumManifests: EvidenceIntegrityInput['checksumManifests'] = [];
+    checksumManifestsRaw.forEach((entry, index) => {
+      if (!isRecord(entry) || asString(entry.path) === null) {
+        malformed.push(`checksumManifests[${index}] requires a string path`);
+        return;
+      }
+      checksumManifests.push({
+        path: asString(entry.path)!,
+        baseDir: asString(entry.baseDir),
+      });
+    });
+    const artifacts: EvidenceIntegrityInput['artifacts'] = [];
+    artifactsRaw.forEach((entry, index) => {
+      if (!isRecord(entry) || asString(entry.path) === null) {
+        malformed.push(`artifacts[${index}] requires a string path`);
+        return;
+      }
+      artifacts.push({
+        path: asString(entry.path)!,
+        expectedSha256:
+          typeof entry.expectedSha256 === 'string'
+            ? entry.expectedSha256
+            : null,
+      });
+    });
+    const shaBindings: EvidenceIntegrityInput['shaBindings'] = [];
+    shaBindingsRaw.forEach((entry, index) => {
+      if (
+        !isRecord(entry) ||
+        asString(entry.evidencePath) === null ||
+        asString(entry.pointer) === null ||
+        asString(entry.expectedSha) === null
+      ) {
+        malformed.push(
+          `shaBindings[${index}] requires evidencePath, pointer, and expectedSha`,
+        );
+        return;
+      }
+      shaBindings.push({
+        evidencePath: asString(entry.evidencePath)!,
+        pointer: asString(entry.pointer)!,
+        expectedSha: asString(entry.expectedSha)!,
+      });
+    });
     integrity = {
       required: asBoolean(integrityRaw.required) ?? true,
-      checksumManifests: checksumManifestsRaw.flatMap((entry) => {
-        if (!isRecord(entry)) return [];
-        const manifestPath = asString(entry.path);
-        if (manifestPath === null) return [];
-        return [{ path: manifestPath, baseDir: asString(entry.baseDir) }];
-      }),
-      artifacts: artifactsRaw.flatMap((entry) => {
-        if (!isRecord(entry)) return [];
-        const artifactPath = asString(entry.path);
-        if (artifactPath === null) return [];
-        return [
-          {
-            path: artifactPath,
-            expectedSha256:
-              typeof entry.expectedSha256 === 'string'
-                ? entry.expectedSha256
-                : null,
-          },
-        ];
-      }),
-      shaBindings: shaBindingsRaw.flatMap((entry) => {
-        if (!isRecord(entry)) return [];
-        const evidencePath = asString(entry.evidencePath);
-        const pointer = asString(entry.pointer);
-        const expectedSha = asString(entry.expectedSha);
-        if (evidencePath === null || pointer === null || expectedSha === null) {
-          return [];
-        }
-        return [{ evidencePath, pointer, expectedSha }];
-      }),
+      checksumManifests,
+      artifacts,
+      shaBindings,
+      malformed,
     };
   }
 
@@ -504,10 +537,10 @@ function validateScope(
   if (!isRecord(expected)) {
     return { ok: false, detail: 'target scope is missing' };
   }
-  if (
-    actual !== undefined &&
-    canonicalJson(expected) !== canonicalJson(actual)
-  ) {
+  if (!isRecord(actual)) {
+    return { ok: false, detail: 'baseline/candidate scope is missing' };
+  }
+  if (canonicalJson(expected) !== canonicalJson(actual)) {
     return {
       ok: false,
       detail: 'baseline/candidate scope differs from target scope',
@@ -523,6 +556,7 @@ function readMetric(
   id: string,
   side: 'baseline' | 'candidate',
   requireShaBinding: boolean,
+  bindings: ReadonlySet<string>,
 ): { value: number | null; sha: string | null; reasons: string[] } {
   const reasons: string[] = [];
   let sha: string | null = null;
@@ -532,11 +566,22 @@ function readMetric(
       issues.push({
         kind: 'sha-binding',
         path: ref.evidencePath,
-        detail: `${id} ${side} sha is missing or not a 40-hex commit`,
+        detail: `${id} ${side} sha is missing or not a valid commit SHA`,
       });
     }
   } else {
     sha = ref.sha;
+    if (
+      requireShaBinding &&
+      !bindings.has(`${ref.evidencePath}\u0000${ref.sha}`)
+    ) {
+      reasons.push('sha-binding-uncovered');
+      issues.push({
+        kind: 'sha-binding',
+        path: ref.evidencePath,
+        detail: `${id} ${side} sha ${ref.sha} has no matching manifest shaBinding`,
+      });
+    }
   }
   if (ref.evidencePath === '' || ref.pointer === '') {
     reasons.push('missing-evidence-reference');
@@ -584,6 +629,7 @@ function evaluateHistoricalTargets(
   loader: EvidenceLoader,
   issues: EvidenceIssue[],
   requireShaBinding: boolean,
+  bindings: ReadonlySet<string>,
 ): EvaluationResult['historicalOptimization'] {
   const metrics: HistoricalMetricResult[] = [];
   let pass = 0;
@@ -600,6 +646,7 @@ function evaluateHistoricalTargets(
       target.id,
       'baseline',
       requireShaBinding,
+      bindings,
     );
     const candidate = readMetric(
       loader,
@@ -608,6 +655,7 @@ function evaluateHistoricalTargets(
       target.id,
       'candidate',
       requireShaBinding,
+      bindings,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
     if (reasons.length > 0) {
@@ -653,8 +701,16 @@ function evaluateHistoricalTargets(
       verdict = 'UNRESOLVED';
     } else if (baselineValue === 0 || reduction === null) {
       verdict = 'UNRESOLVED';
-    } else if (target.thresholdMinReduction === null) {
-      reasons.push('threshold-missing');
+    } else if (
+      target.thresholdMinReduction === null ||
+      target.thresholdMinReduction < 0 ||
+      target.thresholdMinReduction > 1
+    ) {
+      reasons.push(
+        target.thresholdMinReduction === null
+          ? 'threshold-missing'
+          : 'threshold-out-of-range',
+      );
       verdict = 'UNRESOLVED';
     } else if (
       target.comparability === null ||
@@ -732,6 +788,7 @@ function evaluateRegressions(
   loader: EvidenceLoader,
   issues: EvidenceIssue[],
   requireShaBinding: boolean,
+  bindings: ReadonlySet<string>,
 ): EvaluationResult['performanceRegression'] {
   const metrics: RegressionMetricResult[] = [];
   let pass = 0;
@@ -747,6 +804,7 @@ function evaluateRegressions(
       check.id,
       'baseline',
       requireShaBinding,
+      bindings,
     );
     const candidate = readMetric(
       loader,
@@ -755,6 +813,7 @@ function evaluateRegressions(
       check.id,
       'candidate',
       requireShaBinding,
+      bindings,
     );
     reasons.push(...baseline.reasons, ...candidate.reasons);
     const scopeExpected = validateScope(check.scope, check.baseline.scope);
@@ -863,6 +922,18 @@ function evaluateIntegrity(
       detail: 'evidence integrity is required but no checks are configured',
     });
   }
+  for (const malformed of integrity.malformed) {
+    allIssues.push({
+      kind: 'integrity-entry-malformed',
+      detail: malformed,
+    });
+    checks.push({
+      kind: 'integrity-entry',
+      path: '(manifest)',
+      status: 'FAIL',
+      detail: malformed,
+    });
+  }
   for (const manifestEntry of integrity.checksumManifests) {
     const full = safeResolve(root, manifestEntry.path);
     if (full === null || !existsSync(full)) {
@@ -880,9 +951,25 @@ function evaluateIntegrity(
       });
       continue;
     }
-    const lines = readFileSync(full, 'utf8')
-      .split(/\r?\n/)
-      .filter((line) => line.length > 0);
+    let manifestText: string;
+    try {
+      manifestText = readFileSync(full, 'utf8');
+    } catch (error) {
+      const detail = `checksum manifest unreadable: ${error instanceof Error ? error.message : String(error)}`;
+      allIssues.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        detail,
+      });
+      checks.push({
+        kind: 'checksum-manifest',
+        path: manifestEntry.path,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const lines = manifestText.split(/\r?\n/).filter((line) => line.length > 0);
     if (lines.length === 0) {
       allIssues.push({
         kind: 'checksum-manifest',
@@ -924,7 +1011,19 @@ function evaluateIntegrity(
         });
         continue;
       }
-      const actual = sha256(readFileSync(artifactFull));
+      let artifactBytes: Buffer;
+      try {
+        artifactBytes = readFileSync(artifactFull);
+      } catch (error) {
+        failed += 1;
+        allIssues.push({
+          kind: 'artifact-unreadable',
+          path: artifactPath,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
+      const actual = sha256(artifactBytes);
       if (actual !== expectedHash) {
         failed += 1;
         allIssues.push({
@@ -996,7 +1095,25 @@ function evaluateIntegrity(
       });
       continue;
     }
-    const actual = sha256(readFileSync(full));
+    let artifactBytes: Buffer;
+    try {
+      artifactBytes = readFileSync(full);
+    } catch (error) {
+      const detail = `artifact unreadable: ${error instanceof Error ? error.message : String(error)}`;
+      allIssues.push({
+        kind: 'artifact-unreadable',
+        path: artifact.path,
+        detail,
+      });
+      checks.push({
+        kind: 'artifact',
+        path: artifact.path,
+        status: 'FAIL',
+        detail,
+      });
+      continue;
+    }
+    const actual = sha256(artifactBytes);
     const ok = actual === artifact.expectedSha256;
     if (!ok) {
       allIssues.push({
@@ -1083,6 +1200,7 @@ function evaluateIntegrity(
 
 function evaluateCurrentCandidate(
   candidate: CurrentCandidateInput | null,
+  worktreeHead: string | null,
 ): EvaluationResult['currentCandidateApplicability'] {
   if (candidate === null) {
     return {
@@ -1097,6 +1215,11 @@ function evaluateCurrentCandidate(
   const reasons: string[] = [];
   if (candidate.sha === null || !COMMIT_SHA.test(candidate.sha)) {
     reasons.push('current candidate SHA missing or invalid');
+  }
+  if (worktreeHead === null || !COMMIT_SHA.test(worktreeHead)) {
+    reasons.push('manifest worktreeHead missing or invalid');
+  } else if (candidate.sha !== null && candidate.sha !== worktreeHead) {
+    reasons.push('current candidate SHA differs from manifest worktreeHead');
   }
   if (!candidate.measured) {
     reasons.push('current candidate has not been measured');
@@ -1150,11 +1273,18 @@ export function evaluateManifest(
   const requireShaBinding = manifest.integrity
     ? manifest.integrity.required
     : false;
+  const bindings = new Set<string>();
+  if (manifest.integrity) {
+    for (const binding of manifest.integrity.shaBindings) {
+      bindings.add(`${binding.evidencePath}\u0000${binding.expectedSha}`);
+    }
+  }
   const historicalOptimization = evaluateHistoricalTargets(
     manifest,
     loader,
     issues,
     requireShaBinding,
+    bindings,
   );
   const historicalIntegrityIssues = issues.splice(0, issues.length);
   const performanceRegression = evaluateRegressions(
@@ -1162,6 +1292,7 @@ export function evaluateManifest(
     loader,
     issues,
     requireShaBinding,
+    bindings,
   );
   const regressionIntegrityIssues = issues.splice(0, issues.length);
   const combinedIssues = [
@@ -1174,8 +1305,15 @@ export function evaluateManifest(
     root,
     combinedIssues,
   );
+  const provenanceRecord = isRecord(manifest.provenance)
+    ? manifest.provenance
+    : null;
+  const worktreeHead = provenanceRecord
+    ? asString(provenanceRecord.worktreeHead)
+    : null;
   const currentCandidateApplicability = evaluateCurrentCandidate(
     manifest.currentCandidate,
+    worktreeHead,
   );
 
   const hasFail =

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { evaluateManifest } from './evaluate';
@@ -59,7 +59,10 @@ function ref(valuePointer: string, overrides: Record<string, unknown> = {}) {
 function baseManifest(overrides: Record<string, unknown> = {}) {
   return {
     schemaVersion: 1,
-    provenance: { generatedAt: '2026-12-22T00:00:00.000Z' },
+    provenance: {
+      generatedAt: '2026-12-22T00:00:00.000Z',
+      worktreeHead: SHA_A,
+    },
     historicalTargets: [
       {
         id: 'warm_catalog_access_get',
@@ -84,6 +87,13 @@ function baseManifest(overrides: Record<string, unknown> = {}) {
     evidenceIntegrity: {
       required: true,
       checksumManifest: { path: 'checksums.txt' },
+      shaBindings: [
+        {
+          evidencePath: 'evidence.json',
+          pointer: '/meta/sha',
+          expectedSha: SHA_A,
+        },
+      ],
     },
     currentCandidate: {
       sha: SHA_A,
@@ -256,6 +266,28 @@ describe('caching-closure semantic gate evaluator', () => {
       );
       expect(result.strictVerdict).not.toBe('PASS');
     });
+    withFixture((dir) => {
+      const manifest = baseManifest({
+        historicalTargets: [
+          {
+            id: 'scope_missing',
+            thresholdMinReduction: 0.5,
+            comparability: 'COMPARABLE',
+            scope: SCOPE,
+            baseline: ref('/metrics/baseline'),
+            candidate: ref('/metrics/candidate', { scope: undefined }),
+          },
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.historicalOptimization.metrics[0]!.verdict).toBe(
+        'UNRESOLVED',
+      );
+      expect(result.historicalOptimization.metrics[0]!.reasons).toContain(
+        'scope-mismatch',
+      );
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
   });
   test('7. invalid or missing SHA binding', () => {
     withFixture((dir) => {
@@ -281,6 +313,29 @@ describe('caching-closure semantic gate evaluator', () => {
       expect(result.historicalOptimization.metrics[0]!.verdict).toBe(
         'UNRESOLVED',
       );
+      expect(result.strictVerdict).not.toBe('PASS');
+    });
+    withFixture((dir) => {
+      const manifest = baseManifest({
+        historicalTargets: [
+          {
+            id: 'unbound_sha',
+            thresholdMinReduction: 0.5,
+            comparability: 'COMPARABLE',
+            scope: SCOPE,
+            baseline: ref('/metrics/baseline', { sha: SHA_B }),
+            candidate: ref('/metrics/candidate'),
+          },
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      expect(result.historicalOptimization.metrics[0]!.verdict).toBe(
+        'UNRESOLVED',
+      );
+      expect(result.historicalOptimization.metrics[0]!.reasons).toContain(
+        'sha-binding-uncovered',
+      );
+      expect(result.evidenceIntegrity.status).toBe('FAIL');
       expect(result.strictVerdict).not.toBe('PASS');
     });
   });
@@ -332,6 +387,43 @@ describe('caching-closure semantic gate evaluator', () => {
       expect(
         badArtifact.evidenceIntegrity.issues.some(
           (issue) => issue.kind === 'artifact-checksum',
+        ),
+      ).toBe(true);
+
+      const malformedEntry = evaluateManifest(
+        baseManifest({
+          evidenceIntegrity: {
+            required: true,
+            checksumManifest: { path: 'checksums.txt' },
+            shaBindings: [{ evidencePath: 'evidence.json' }],
+          },
+        }),
+        { root: dir },
+      );
+      expect(malformedEntry.evidenceIntegrity.status).toBe('FAIL');
+      expect(
+        malformedEntry.evidenceIntegrity.issues.some(
+          (issue) => issue.kind === 'integrity-entry-malformed',
+        ),
+      ).toBe(true);
+
+      mkdirSync(path.join(dir, 'artifact-dir'));
+      const unreadable = evaluateManifest(
+        baseManifest({
+          evidenceIntegrity: {
+            required: true,
+            checksumManifest: { path: 'checksums.txt' },
+            artifacts: [
+              { path: 'artifact-dir', expectedSha256: '0'.repeat(64) },
+            ],
+          },
+        }),
+        { root: dir },
+      );
+      expect(unreadable.evidenceIntegrity.status).toBe('FAIL');
+      expect(
+        unreadable.evidenceIntegrity.issues.some(
+          (issue) => issue.kind === 'artifact-unreadable',
         ),
       ).toBe(true);
     });
@@ -450,6 +542,27 @@ describe('caching-closure semantic gate evaluator', () => {
         'FAIL',
       );
       expect(result.strictVerdict).toBe('FAIL');
+    });
+  });
+  test('negative or out-of-range threshold is rejected', () => {
+    withFixture((dir) => {
+      const manifest = baseManifest({
+        historicalTargets: [
+          {
+            id: 'negative_threshold',
+            thresholdMinReduction: -0.1,
+            comparability: 'COMPARABLE',
+            scope: SCOPE,
+            baseline: ref('/metrics/regressionBase'),
+            candidate: ref('/metrics/regressionCandidate'),
+          },
+        ],
+      });
+      const result = evaluateManifest(manifest, { root: dir });
+      const metric = result.historicalOptimization.metrics[0]!;
+      expect(metric.verdict).toBe('UNRESOLVED');
+      expect(metric.reasons).toContain('threshold-out-of-range');
+      expect(result.strictVerdict).not.toBe('PASS');
     });
   });
   test('missing regression policy reports UNRESOLVED instead of PASS', () => {
