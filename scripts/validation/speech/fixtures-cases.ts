@@ -277,6 +277,36 @@ export const RESPONSE_FIXTURES: readonly ResponseCase[] = [
     expectedFailureCode: 'SPEECH_PROVIDER_MALFORMED_RESPONSE',
   },
   {
+    id: 'malformed-metric-types',
+    label: 'Malformed metric field types (strings, objects, booleans, negative)',
+    status: 200,
+    body: () =>
+      JSON.stringify({
+        RecognitionStatus: 'Success',
+        Duration: 1_000_000,
+        NBest: [
+          {
+            PronunciationAssessment: {
+              AccuracyScore: '88.5',
+              FluencyScore: { value: 90 },
+              CompletenessScore: true,
+              ProsodyScore: -1,
+              PronScore: [],
+            },
+            Words: [
+              {
+                Word: 'welcome',
+                AccuracyScore: 'NaN',
+                Phonemes: [{ Phoneme: 'w', AccuracyScore: {} }],
+              },
+            ],
+          },
+        ],
+      }),
+    expectedStatus: 'insufficient',
+    expectedFailureCode: 'INSUFFICIENT_SPEECH',
+  },
+  {
     id: 'out-of-range-metric',
     label: 'Out-of-range numeric metric (140)',
     status: 200,

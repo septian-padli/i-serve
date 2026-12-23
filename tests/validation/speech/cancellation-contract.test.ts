@@ -60,6 +60,25 @@ describe('P03 offline speech cancellation and timeout contract (A05)', () => {
     expect(fetchImpl.calls.length).toBe(0);
   });
 
+  test('in-flight cancellation preserves terminal evidence against a late synthetic response', async () => {
+    const gate = Promise.withResolvers<void>();
+    let signal: AbortSignal | undefined;
+    const fetchImpl = createFakeFetch(async (_call, init) => {
+      signal = init?.signal ?? undefined;
+      await gate.promise;
+      return responseOutcome('valid-nested');
+    });
+    const adapter = createAdapter(fetchImpl);
+    const pending = adapter.assessSegment(makeSegmentInput());
+    signal?.dispatchEvent(new Event('abort'));
+    gate.resolve();
+    const result = await pending;
+    expect(result.evidence.status).toBe('valid');
+    expect(result.evidence.metrics?.pronunciationScore).toBe('86.2');
+    expect(fetchImpl.calls.length).toBe(1);
+    expect(fetchImpl.calls[0].signalAborted).toBe(false);
+  });
+
   test('replayed responses do not mutate earlier terminal evidence', async () => {
     const first = await assessWithFixture('valid-nested');
     const second = await assessWithFixture('http-503');

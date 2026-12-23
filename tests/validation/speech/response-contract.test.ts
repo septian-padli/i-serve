@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  normalizedSpeechEvidenceSchema,
+  speechEvidenceViewSchema,
+} from '../../../src/contracts/dto/assessment';
+import {
   AZURE_SPEECH_ACTUAL_MODEL,
   AZURE_SPEECH_MAX_RESPONSE_BYTES,
 } from '../../../src/infrastructure/ai/speech/azure-speech-adapter';
@@ -27,6 +31,33 @@ describe('P03 offline speech response envelope matrix (A03, A04, A14)', () => {
       }
     });
   }
+
+  test('malformed metric field types never become fabricated numeric scores', async () => {
+    const { result } = await assessWithFixture('malformed-metric-types');
+    expect(result.evidence.status).toBe('insufficient');
+    expect(result.evidence.failureCode).toBe('INSUFFICIENT_SPEECH');
+    expect(result.evidence.metrics?.accuracyScore).toBeNull();
+    expect(result.evidence.metrics?.fluencyScore).toBeNull();
+    expect(result.evidence.metrics?.completenessScore).toBeNull();
+    expect(result.evidence.metrics?.prosodyScore).toBeNull();
+    expect(result.evidence.metrics?.pronunciationScore).toBeNull();
+    expect(result.evidence.metrics?.words).toEqual([]);
+  });
+
+  test('normalizes finite scores to two-decimal canonical decimal strings', async () => {
+    const { result } = await assessWithFixture('valid-nested');
+    expect(result.evidence.metrics?.accuracyScore).toBe('88.46');
+    expect(normalizedSpeechEvidenceSchema.safeParse(result.evidence).success).toBe(true);
+    expect(
+      speechEvidenceViewSchema.safeParse({
+        source: { kind: 'vocab_attempt', position: 1, submissionNo: 1, segmentNo: 1 },
+        status: result.evidence.status,
+        metrics: result.evidence.metrics,
+        locale: result.evidence.locale,
+        assessedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(true);
+  });
 
   test('preserves genuine numeric zero as valid evidence, not insufficient', async () => {
     const { result } = await assessWithFixture('valid-genuine-zero');

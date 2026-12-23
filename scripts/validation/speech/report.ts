@@ -1,8 +1,27 @@
 export type VerificationStatus =
   | 'PASS_OFFLINE'
-  | 'BLOCKED_ENVIRONMENT'
+  | 'FIXED_AND_VERIFIED_OFFLINE'
+  | 'ALREADY_SATISFIED'
+  | 'PARTIALLY_VERIFIED_OFFLINE'
+  | 'PREPARED_NOT_EXECUTED'
   | 'BLOCKED_EXTERNAL_DECISION'
-  | 'PARTIALLY_VERIFIED_OFFLINE';
+  | 'BLOCKED_ENVIRONMENT'
+  | 'NOT_APPLICABLE'
+  | 'NOT_RUN'
+  | 'FAIL';
+
+export const ALL_STATUSES: readonly VerificationStatus[] = [
+  'PASS_OFFLINE',
+  'FIXED_AND_VERIFIED_OFFLINE',
+  'ALREADY_SATISFIED',
+  'PARTIALLY_VERIFIED_OFFLINE',
+  'PREPARED_NOT_EXECUTED',
+  'BLOCKED_EXTERNAL_DECISION',
+  'BLOCKED_ENVIRONMENT',
+  'NOT_APPLICABLE',
+  'NOT_RUN',
+  'FAIL',
+];
 
 export interface CheckResult {
   id: string;
@@ -31,12 +50,9 @@ const PUBLIC_STATEMENTS = [
 ] as const;
 
 function summarize(checks: readonly CheckResult[]): Record<VerificationStatus, number> {
-  const summary: Record<VerificationStatus, number> = {
-    PASS_OFFLINE: 0,
-    BLOCKED_ENVIRONMENT: 0,
-    BLOCKED_EXTERNAL_DECISION: 0,
-    PARTIALLY_VERIFIED_OFFLINE: 0,
-  };
+  const summary = Object.fromEntries(
+    ALL_STATUSES.map((status) => [status, 0]),
+  ) as Record<VerificationStatus, number>;
   for (const check of checks) summary[check.status] += 1;
   return summary;
 }
@@ -49,9 +65,10 @@ export function buildReport(checks: readonly CheckResult[]): SpeechValidationRep
     checks,
     summary: summarize(checks),
     limitations: [
-      'Real Azure pronunciation score distribution, locale and voice accuracy remain unverified (BLOCKED_ENVIRONMENT).',
-      'Academic approval of speech evidence sufficiency, rubric integration and Vocab thresholds remains OPEN/BLOCKED (O-03, O-06, O-11/O-12).',
-      'Transcript persistence, consent, retention/deletion and final dataset columns remain OPEN (O-07/O-08).',
+      'A12: adapter-level replay immutability is verified offline; Vocab retry thresholds, max attempts and aggregation remain researcher BLOCKED (O-06), so retry-policy execution is PREPARED_NOT_EXECUTED.',
+      'A19: future real-provider validation matrix is documented but not executed (PREPARED_NOT_EXECUTED).',
+      'A20: Azure resource, region, locale, credentials, privacy/consent/retention decisions, rubric/CEFR calibration, Vocab thresholds and real pronunciation accuracy remain BLOCKED_ENVIRONMENT / OPEN (O-03, O-06, O-07/O-08, O-11/O-12).',
+      'Synthetic checks do not prove real Azure pronunciation accuracy or academic validity.',
       'M0 must register tests/validation/speech/*.test.ts in scripts/test/fast-suite.ts; this harness does not edit shared files.',
     ],
   };

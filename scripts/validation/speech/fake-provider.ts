@@ -27,7 +27,9 @@ export interface FakeFetch {
 }
 
 export function createFakeFetch(
-  outcome: FetchOutcome | ((call: number) => FetchOutcome),
+  outcome:
+    | FetchOutcome
+    | ((call: number, init?: RequestInit) => FetchOutcome | Promise<FetchOutcome>),
 ): FakeFetch {
   const calls: FakeFetchRecord[] = [];
   const fake = (async (
@@ -58,7 +60,9 @@ export function createFakeFetch(
       signalAborted: Boolean(init?.signal?.aborted),
     });
     const resolved =
-      typeof outcome === 'function' ? outcome(calls.length - 1) : outcome;
+      typeof outcome === 'function'
+        ? await outcome(calls.length - 1, init)
+        : outcome;
     if (resolved.kind === 'throw') {
       const error = new Error(resolved.message);
       error.name = resolved.name;
