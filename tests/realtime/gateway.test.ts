@@ -194,16 +194,23 @@ class ManualLiveAdapter implements LiveAdapter {
   }
 }
 
-function sendStudentAudio(client: TestWsClient, audioSequence: bigint): void {
+function sendStudentAudioPayload(
+  client: TestWsClient,
+  audioSequence: bigint,
+  payload: Uint8Array,
+): void {
   client.socket.send(
     encodeBinaryAudioFrame({
       audioSequence,
       playbackGeneration: 0n,
       captureOffsetMs: 0n,
-      payload: new Uint8Array([1, 2, 3, 4]),
+      payload,
     }),
     { binary: true },
   );
+}
+function sendStudentAudio(client: TestWsClient, audioSequence: bigint): void {
+  sendStudentAudioPayload(client, audioSequence, new Uint8Array([1, 2, 3, 4]));
 }
 
 function sendFinish(
@@ -1206,7 +1213,120 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
       await gateway.close();
     }
   });
+  test('digital silence alone cannot establish learner interaction evidence for a simulation operation', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      simulationFacts: {
+        orderItem: { description: 'Main item', value: 'Chicken' },
+      },
+      simulationEvents: [
+        {
+          key: 'order_confirmed',
+          trigger: 'Waiter confirms the order',
+          outcomes: [
+            {
+              key: 'confirmed',
+              description: 'Order confirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        {
+          objectiveKey: 'verify_order',
+          rule: 'Verify order',
+          required: true,
+          verifiedFactKeys: ['orderItem'],
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      const [sessionRow] = await sql`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      const callbacks = liveAdapter.callbackSets[0]!;
+      // Multiple exact-zero frames are accepted as transport audio but never
+      // count as learner interaction evidence.
+      for (const sequence of [1n, 2n, 3n]) {
+        sendStudentAudioPayload(client, sequence, new Uint8Array(320));
+        await client.waitForEvent(
+          (e) =>
+            e.type === 'audio_ack' &&
+            e.payload.lastAcceptedAudioSequence === sequence.toString(),
+        );
+      }
+      callbacks.onSimulationEvent?.(
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { providerMessageId: 1 },
+      );
+      await Bun.sleep(40);
+      const [afterSilence] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterSilence.objective_outcomes).toBeNull();
 
+      // A single non-silent frame authorizes the same operation, and earlier
+      // provider-message evidence can then satisfy the objective.
+      sendStudentAudio(client, 4n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '4',
+      );
+      callbacks.onSimulationEvent?.(
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { providerMessageId: 2 },
+      );
+      await Bun.sleep(40);
+      const [afterAudible] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterAudible.objective_outcomes).toEqual({
+        objectives: [{ key: 'verify_order', status: 'pending' }],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      });
+      callbacks.onObjectiveSignal(
+        {
+          objectiveKey: 'verify_order',
+          status: 'met',
+          evidence: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+        },
+        { providerMessageId: 3 },
+      );
+      await Bun.sleep(40);
+      const [afterProgress] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterProgress.objective_outcomes).toEqual({
+        objectives: [{ key: 'verify_order', status: 'met' }],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      });
+    } finally {
+      await gateway.close();
+    }
+  });
   test('order invalidation during pending automatic closure cancels finish and reconfirmation restores it', async () => {
     const fixture = await createPublishedConversationFixture(sql, {
       synthetic: true,

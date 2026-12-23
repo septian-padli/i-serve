@@ -28,6 +28,7 @@ import type {
   ObjectiveSignal,
   SimulationEventReport,
 } from '../infrastructure/ai/live/objective-tool';
+import { containsNonSilentPcm } from '../infrastructure/ai/live/pcm';
 import type { TicketStore } from '../features/conversation/ticket-service';
 import type {
   LiveAdapter,
@@ -636,7 +637,10 @@ export class ConversationSessionRuntime {
       },
     );
 
-    this.simulationInteractionObserved = true;
+    // Exact digital silence is not learner speech; quiet nonzero audio counts.
+    if (containsNonSilentPcm(frame.payload)) {
+      this.simulationInteractionObserved = true;
+    }
     await this.liveHandle.sendAudio(frame.payload);
 
     this.sendEvent({

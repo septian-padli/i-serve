@@ -943,6 +943,52 @@ describe('academic scenario objective configurations (offline)', () => {
     expect(refused.snapshot(false, false).allRequiredMet).toBe(false);
   });
 
+  test('unapproved alternative resolutions preserve incomplete achieved state without fabricated outcomes (decision 2A)', () => {
+    const allergyConfig = activatedConfig(
+      scenarioConversation(UNIT_TWO, 'guest-allergy-order-changes'),
+    );
+    const allergy = new ConversationObjectiveEvaluator(allergyConfig, null);
+    expect(signal(allergy, 'clarify-allergy-severity', 'met').accepted).toBe(
+      true,
+    );
+    expect(
+      record(allergy, 'kitchen-verification-fish', 'fish-not-recommended')
+        .accepted,
+    ).toBe(true);
+    // Guest may decline or choose an unapproved alternative when safety cannot
+    // be established; no order confirmation, ticket or consultation is invented.
+    expect(
+      signal(allergy, 'verify-preparation', 'met', [
+        {
+          eventKey: 'kitchen-verification-fish',
+          outcomeKey: 'fish-not-recommended',
+        },
+      ]).accepted,
+    ).toBe(false);
+    expect(signal(allergy, 'escalate-and-confirm', 'met').accepted).toBe(false);
+    expect(signal(allergy, 'close-professionally', 'met').accepted).toBe(true);
+    const allergySnapshot = allergy.snapshot(false, false);
+    expect(allergySnapshot.closingMet).toBe(true);
+    expect(allergySnapshot.allRequiredMet).toBe(false);
+    expect(allergySnapshot.persistedOutcomes.events).toEqual([
+      {
+        eventKey: 'kitchen-verification-fish',
+        outcomeKey: 'fish-not-recommended',
+      },
+    ]);
+
+    const scheduleConfig = activatedConfig(
+      scenarioConversation(UNIT_FIVE, 'wrong-order-tight-schedule'),
+    );
+    const schedule = new ConversationObjectiveEvaluator(scheduleConfig, null);
+    expect(signal(schedule, 'listen-and-clarify', 'met').accepted).toBe(true);
+    // Unmapped quick resolutions such as salad/soup remain rejected unless an
+    // approved sealed simulation outcome is configured.
+    expect(
+      record(schedule, 'quick-salad-resolution', 'salad-served').accepted,
+    ).toBe(false);
+    expect(schedule.snapshot(false, false).allRequiredMet).toBe(false);
+  });
   test('U5-C1 resolution with supervisor authorisation, notification and follow-up', () => {
     const config = activatedConfig(
       scenarioConversation(UNIT_FIVE, 'wrong-order-tight-schedule'),

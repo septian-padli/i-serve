@@ -4,6 +4,7 @@ import type {
   ObjectiveSignalStatus,
   SimulationEventReport,
 } from './objective-tool';
+import { containsNonSilentPcm } from './pcm';
 import type {
   LiveAdapter,
   LiveSessionCallbacks,
@@ -29,6 +30,11 @@ export interface MockLiveScriptOptions {
   chunkDelayMs?: number;
   /** Number of Student input audio frames before triggering a reply turn. */
   framesPerStudentTurn?: number;
+  /**
+   * Mock VAD endpointing: exact digital silence resets partially accumulated
+   * input frames, so one continuous speech burst produces one student turn.
+   */
+  resetTurnCounterOnSilence?: boolean;
   /** Optional objective key to signal as 'met' on Student turn N. */
   meetObjectiveOnTurn?: {
     turn: number;
@@ -237,7 +243,13 @@ export class MockLiveAdapter implements LiveAdapter {
           callbacks.onInterrupted();
         }
 
-        bufferedFrames += 1;
+        // Deterministic mock VAD: exact digital silence is not speech and does
+        // not advance synthetic student turns; captured frames are still recorded.
+        if (containsNonSilentPcm(pcmInput)) {
+          bufferedFrames += 1;
+        } else if (this.options.resetTurnCounterOnSilence) {
+          bufferedFrames = 0;
+        }
         if (bufferedFrames >= framesPerTurn) {
           bufferedFrames = 0;
           studentTurnCount += 1;

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
+import { containsNonSilentPcm } from '../../src/infrastructure/ai/live/pcm';
 import type {
   LiveSessionCallbacks,
   LiveSessionConfig,
@@ -136,6 +137,50 @@ describe('MockLiveAdapter WAV audio streaming', () => {
     expect(chunks[2]!.every((b) => b === 3)).toBe(true);
   });
 
+  test('containsNonSilentPcm handles empty, trailing, and offset views', () => {
+    expect(containsNonSilentPcm(new Uint8Array())).toBe(false);
+    expect(containsNonSilentPcm(new Uint8Array(320))).toBe(false);
+    expect(containsNonSilentPcm(new Uint8Array([0, 0, 0, 1]))).toBe(true);
+    const bytes = new Uint8Array([0, 0, 9, 0, 0]);
+    expect(containsNonSilentPcm(bytes.subarray(0, 2))).toBe(false);
+    expect(containsNonSilentPcm(bytes.subarray(3))).toBe(false);
+    expect(containsNonSilentPcm(bytes.subarray(2, 3))).toBe(true);
+  });
+  test('resetTurnCounterOnSilence keeps one continuous speech burst as one turn', async () => {
+    const adapter = new MockLiveAdapter({
+      framesPerStudentTurn: 2,
+      resetTurnCounterOnSilence: true,
+    });
+    const { events, callbacks, turnCompletePromise } = makeRecorder();
+    const handle = await adapter.connect(BASE_CONFIG, callbacks);
+    const audible = new Uint8Array(320).fill(7);
+    const silent = new Uint8Array(320);
+    await handle.sendAudio(audible);
+    await Bun.sleep(10);
+    expect(events).toEqual([]);
+    await handle.sendAudio(silent);
+    await handle.sendAudio(audible);
+    await Bun.sleep(10);
+    expect(events).toEqual([]);
+    await handle.sendAudio(audible);
+    await turnCompletePromise;
+    await handle.sendAudio(audible);
+    await Bun.sleep(10);
+    expect(events).toEqual(['turn_start', 'turn_complete']);
+    await handle.close();
+  });
+  test('ignores exact digital silence for synthetic student turns but accepts nonzero audio frames', async () => {
+    const adapter = new MockLiveAdapter({ framesPerStudentTurn: 1 });
+    const { events, callbacks, turnCompletePromise } = makeRecorder();
+    const handle = await adapter.connect(BASE_CONFIG, callbacks);
+    await handle.sendAudio(new Uint8Array(320));
+    await Bun.sleep(20);
+    expect(events).toEqual([]);
+    await handle.sendAudio(new Uint8Array(320).fill(7));
+    await turnCompletePromise;
+    await handle.close();
+    expect(events).toEqual(['turn_start', 'turn_complete']);
+  });
   test('with nonexistent audioWavPath falls back gracefully to synthetic chunks', async () => {
     const adapter = new MockLiveAdapter({
       audioWavPath: resolve(
