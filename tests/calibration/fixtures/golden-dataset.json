@@ -1,0 +1,654 @@
+{
+  "formatVersion": "1.0.0",
+  "rubricVersion": "iserve-cefr-speaking-1.0",
+  "datasetKind": "synthetic-golden",
+  "datasetId": "synthetic-golden-v1",
+  "cases": [
+    {
+      "caseRef": "SYN-GOLDEN-EXAMPLE",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Rubric worked example [4,3,4,3,4,4] (S=60.8333..., M=3.65, B2)",
+      "category": "golden-example",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 3,
+        "pronunciation": 4,
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "60.833333333333",
+        "weightedMean": "3.65",
+        "band": "B2",
+        "exactRational": {
+          "finalScore": {
+            "num": "365",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "73",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-MIN",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Minimum fully rated score: all dimensions A1=1 (16.67/100, not zero)",
+      "category": "minimum",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 1,
+        "vocabulary": 1,
+        "interaction": 1
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "16.666666666667",
+        "weightedMean": "1",
+        "band": "A1",
+        "exactRational": {
+          "finalScore": {
+            "num": "50",
+            "den": "3"
+          },
+          "weightedMean": {
+            "num": "1",
+            "den": "1"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-MAX",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Maximum fully rated score: all dimensions C2=6 (100/100)",
+      "category": "maximum",
+      "ratings": {
+        "coherence": 6,
+        "fluency": 6,
+        "pronunciation": 6,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "100",
+        "weightedMean": "6",
+        "band": "C2",
+        "exactRational": {
+          "finalScore": {
+            "num": "100",
+            "den": "1"
+          },
+          "weightedMean": {
+            "num": "6",
+            "den": "1"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-A1-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below A1/A2 boundary (M=1.45)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 1,
+        "vocabulary": 4,
+        "interaction": 1
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "24.166666666667",
+        "weightedMean": "1.45",
+        "band": "A1",
+        "exactRational": {
+          "finalScore": {
+            "num": "145",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "29",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-A2-AT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exactly at A2 lower boundary (M=1.5)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 1,
+        "vocabulary": 3,
+        "interaction": 2
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "25",
+        "weightedMean": "1.5",
+        "band": "A2",
+        "exactRational": {
+          "finalScore": {
+            "num": "25",
+            "den": "1"
+          },
+          "weightedMean": {
+            "num": "3",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-A2-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below A2/B1 boundary (M=2.45)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 1,
+        "vocabulary": 4,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "40.833333333333",
+        "weightedMean": "2.45",
+        "band": "A2",
+        "exactRational": {
+          "finalScore": {
+            "num": "245",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "49",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-B1-AT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exactly at B1 lower boundary (M=2.5)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 2,
+        "vocabulary": 6,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "41.666666666667",
+        "weightedMean": "2.5",
+        "band": "B1",
+        "exactRational": {
+          "finalScore": {
+            "num": "125",
+            "den": "3"
+          },
+          "weightedMean": {
+            "num": "5",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-B1-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below B1/B2 boundary (M=3.45)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 2,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 5
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "57.5",
+        "weightedMean": "3.45",
+        "band": "B1",
+        "exactRational": {
+          "finalScore": {
+            "num": "115",
+            "den": "2"
+          },
+          "weightedMean": {
+            "num": "69",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-B2-AT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exactly at B2 lower boundary (M=3.5)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "58.333333333333",
+        "weightedMean": "3.5",
+        "band": "B2",
+        "exactRational": {
+          "finalScore": {
+            "num": "175",
+            "den": "3"
+          },
+          "weightedMean": {
+            "num": "7",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-B2-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below B2/C1 boundary (M=4.45)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 2,
+        "pronunciation": 6,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "74.166666666667",
+        "weightedMean": "4.45",
+        "band": "B2",
+        "exactRational": {
+          "finalScore": {
+            "num": "445",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "89",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-C1-AT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exactly at C1 lower boundary (M=4.5)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 3,
+        "pronunciation": 5,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "75",
+        "weightedMean": "4.5",
+        "band": "C1",
+        "exactRational": {
+          "finalScore": {
+            "num": "75",
+            "den": "1"
+          },
+          "weightedMean": {
+            "num": "9",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-C1-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below C1/C2 boundary (M=5.25)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 5,
+        "fluency": 4,
+        "pronunciation": 6,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 5
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "87.5",
+        "weightedMean": "5.25",
+        "band": "C1",
+        "exactRational": {
+          "finalScore": {
+            "num": "175",
+            "den": "2"
+          },
+          "weightedMean": {
+            "num": "21",
+            "den": "4"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-C2-AT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exactly at C2 lower boundary (M=5.5)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 5,
+        "pronunciation": 6,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "91.666666666667",
+        "weightedMean": "5.5",
+        "band": "C2",
+        "exactRational": {
+          "finalScore": {
+            "num": "275",
+            "den": "3"
+          },
+          "weightedMean": {
+            "num": "11",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-C2-BELOW",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Just below C2 upper boundary (M=5.4)",
+      "category": "boundary",
+      "ratings": {
+        "coherence": 6,
+        "fluency": 5,
+        "pronunciation": 6,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "90",
+        "weightedMean": "5.4",
+        "band": "C1",
+        "exactRational": {
+          "finalScore": {
+            "num": "90",
+            "den": "1"
+          },
+          "weightedMean": {
+            "num": "27",
+            "den": "5"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-PRECISION-1",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Repeating decimal S=365/6; display rounds to 60.83",
+      "category": "precision",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 3,
+        "pronunciation": 4,
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "60.833333333333",
+        "weightedMean": "3.65",
+        "band": "B2",
+        "exactRational": {
+          "finalScore": {
+            "num": "365",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "73",
+            "den": "20"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-PRECISION-2",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Repeating decimal S=50/3; display rounds to 16.67",
+      "category": "precision",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 1,
+        "pronunciation": 1,
+        "grammar": 1,
+        "vocabulary": 1,
+        "interaction": 1
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "16.666666666667",
+        "weightedMean": "1",
+        "band": "A1",
+        "exactRational": {
+          "finalScore": {
+            "num": "50",
+            "den": "3"
+          },
+          "weightedMean": {
+            "num": "1",
+            "den": "1"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-PRECISION-3",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Exact M=4.5 classifies C1; unrounded classification",
+      "category": "precision",
+      "ratings": {
+        "coherence": 1,
+        "fluency": 3,
+        "pronunciation": 5,
+        "grammar": 6,
+        "vocabulary": 6,
+        "interaction": 6
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "75",
+        "weightedMean": "4.5",
+        "band": "C1",
+        "exactRational": {
+          "finalScore": {
+            "num": "75",
+            "den": "1"
+          },
+          "weightedMean": {
+            "num": "9",
+            "den": "2"
+          }
+        }
+      }
+    },
+    {
+      "caseRef": "SYN-NE-PRON",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Pronunciation NE withholds aggregate score and band",
+      "category": "withheld",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 3,
+        "pronunciation": "NE",
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "withheld",
+        "finalScore": null,
+        "weightedMean": null,
+        "band": null,
+        "exactRational": null
+      }
+    },
+    {
+      "caseRef": "SYN-NE-FLUENCY",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Fluency NE withholds aggregate score and band",
+      "category": "withheld",
+      "ratings": {
+        "coherence": 4,
+        "fluency": "NE",
+        "pronunciation": 4,
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "withheld",
+        "finalScore": null,
+        "weightedMean": null,
+        "band": null,
+        "exactRational": null
+      }
+    },
+    {
+      "caseRef": "SYN-NE-ALL",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "All dimensions NE withholds without imputation",
+      "category": "withheld",
+      "ratings": {
+        "coherence": "NE",
+        "fluency": "NE",
+        "pronunciation": "NE",
+        "grammar": "NE",
+        "vocabulary": "NE",
+        "interaction": "NE"
+      },
+      "expected": {
+        "status": "withheld",
+        "finalScore": null,
+        "weightedMean": null,
+        "band": null,
+        "exactRational": null
+      }
+    },
+    {
+      "caseRef": "SYN-AUDIO-MISSING",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Missing usable pronunciation audio -> NE -> withheld",
+      "category": "pronunciation-audio",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 3,
+        "pronunciation": "NE",
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "withheld",
+        "finalScore": null,
+        "weightedMean": null,
+        "band": null,
+        "exactRational": null
+      }
+    },
+    {
+      "caseRef": "SYN-AUDIO-PRESENT",
+      "activity": "conversation",
+      "rubricVersion": "iserve-cefr-speaking-1.0",
+      "description": "Usable pronunciation audio -> rated pronunciation",
+      "category": "pronunciation-audio",
+      "ratings": {
+        "coherence": 4,
+        "fluency": 3,
+        "pronunciation": 4,
+        "grammar": 3,
+        "vocabulary": 4,
+        "interaction": 4
+      },
+      "expected": {
+        "status": "completed",
+        "finalScore": "60.833333333333",
+        "weightedMean": "3.65",
+        "band": "B2",
+        "exactRational": {
+          "finalScore": {
+            "num": "365",
+            "den": "6"
+          },
+          "weightedMean": {
+            "num": "73",
+            "den": "20"
+          }
+        }
+      }
+    }
+  ]
+}
