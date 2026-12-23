@@ -140,6 +140,9 @@ describe('R21-05 assessed_at transaction-start ordering', () => {
     const tx = new SQL(testUrl, { max: 1 });
     await tx`BEGIN`;
     try {
+      // Deliberately bypass the shared ordering lock to reproduce the
+      // historical assessed_at-behind-calculated_at defect: the statistics
+      // snapshot is taken while this terminal write is uncommitted.
       // Simulate an assessed_at stamped at transaction start (now()) that is
       // strictly behind the later statistics statement_timestamp() by using
       // an explicit 2-second-back stamp, avoiding a wall-clock sleep.

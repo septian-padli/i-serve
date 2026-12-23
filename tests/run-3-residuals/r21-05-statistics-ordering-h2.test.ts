@@ -8,7 +8,10 @@ import {
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { MemoryEvidenceStore } from '../../src/infrastructure/evidence/memory-evidence-store';
-import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
+import {
+  recomputeStatisticsForSession,
+  STATISTICS_ORDERING_LOCK_KEY,
+} from '../../src/features/statistics/statistics-service';
 import {
   processAssessConversationJob,
   type AssessConversationDependencies,
@@ -211,8 +214,10 @@ describe('RUN 3.1 H2 — R3.1-02 R21-05 statistics ordering correction', () => {
     const pending = await createPendingAssessment();
     const barrier = createBarrier();
 
-    // Connection 1 starts a long transaction and assigns a sequence revision
-    // to a terminal write, then pauses before COMMIT.
+    // Connection 1 is a raw writer without the shared lock: it allocates a
+    // low revision and holds an uncommitted terminal result with assessed_at
+    // behind the statistics timestamp. Connection 2 is a statistics recompute
+    // that acquires the shared lock and snapshots while R1 is uncommitted.
     const writer = (async () => {
       await assessmentSql`BEGIN`;
       await assessmentSql`
@@ -231,8 +236,8 @@ describe('RUN 3.1 H2 — R3.1-02 R21-05 statistics ordering correction', () => {
 
     try {
       await barrier.waitForArrival();
-      // Connection 2 computes statistics while connection 1 holds the row
-      // uncommitted. The snapshot sees no terminal result and revision 0.
+      // Unlocked writer holds revision R1 uncommitted; locked recompute takes
+      // its snapshot with no terminal result visible (applied_revision 0).
       expect(
         await recomputeStatisticsForSession(statsDb.db, pending.sessionId),
       ).toBe(true);
@@ -288,37 +293,62 @@ describe('RUN 3.1 H2 — R3.1-02 R21-05 statistics ordering correction', () => {
     const first = await createPendingAssessment();
     const second = await createPendingAssessment();
     const barrier = createBarrier();
-    let arrived = 0;
 
-    const commitResult = async (sessionId: string, conn: SQL) => {
-      await conn`BEGIN`;
-      await conn`
-        UPDATE app.assessment_results
-           SET status = 'completed',
-               final_score = 80,
-               weighted_mean = 80,
-               cefr_level = 'B2',
-               feedback_status = 'not_applicable',
-               assessed_at = now(),
-               feedback_at = now(),
-               statistics_revision = nextval('app.assessment_statistics_revision_seq'),
-               statistics_revision_at = statement_timestamp()
-         WHERE session_id = ${sessionId}
-      `;
-      arrived += 1;
-      if (arrived === 2) barrier.arrive();
-      else await barrier.waitForArrival();
-      await conn`COMMIT`;
-    };
-
+    // connA holds the shared ordering lock; connB blocks on it. Revisions
+    // are allocated and committed in lock order, never out of commit order.
     const connA = new SQL(testUrl, { max: 1 });
     const connB = new SQL(testUrl, { max: 1 });
-    await Promise.all([
-      commitResult(first.sessionId, connA),
-      commitResult(second.sessionId, connB),
-    ]).finally(async () => {
-      await Promise.all([connA.close(), connB.close()]);
-    });
+    const startedB = connB`BEGIN`.then(
+      () =>
+        connB`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
+    // Wait until connB is actually blocked on the advisory lock.
+    const lockDeadline = Date.now() + BARRIER_TIMEOUT_MS;
+    for (;;) {
+      const [row] = (await statsSql`
+        SELECT count(*)::int AS blocked
+          FROM pg_stat_activity
+         WHERE datname = current_database()
+           AND wait_event_type = 'Lock'
+           AND wait_event = 'advisory'
+      `) as Array<{ blocked: number }>;
+      if (row.blocked >= 1) break;
+      if (Date.now() > lockDeadline) {
+        throw new Error('Advisory lock contention barrier timed out');
+      }
+      await Bun.sleep(5);
+    }
+    barrier.arrive();
+    await connA`
+      UPDATE app.assessment_results
+         SET status = 'completed',
+             final_score = 80,
+             weighted_mean = 80,
+             cefr_level = 'B2',
+             feedback_status = 'not_applicable',
+             assessed_at = now(),
+             feedback_at = now(),
+             statistics_revision = nextval('app.assessment_statistics_revision_seq'),
+             statistics_revision_at = statement_timestamp()
+       WHERE session_id = ${first.sessionId}
+    `;
+    await connA`COMMIT`;
+    await startedB;
+    await connB`
+      UPDATE app.assessment_results
+         SET status = 'completed',
+             final_score = 80,
+             weighted_mean = 80,
+             cefr_level = 'B2',
+             feedback_status = 'not_applicable',
+             assessed_at = now(),
+             feedback_at = now(),
+             statistics_revision = nextval('app.assessment_statistics_revision_seq'),
+             statistics_revision_at = statement_timestamp()
+       WHERE session_id = ${second.sessionId}
+    `;
+    await connB`COMMIT`;
+    await Promise.all([connA.close(), connB.close()]);
 
     expect(
       await recomputeStatisticsForSession(statsDb.db, first.sessionId),

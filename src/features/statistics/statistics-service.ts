@@ -37,14 +37,23 @@ const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
 
 /**
- * Commit-ordered invalidation token for terminal assessment writes. The
- * sequence is non-transactional, so its value can be observed before commit,
- * but a statistics snapshot only counts committed rows visible to its MVCC
- * snapshot. Recording the highest visible revision in the same snapshot as
- * the source rows guarantees stale snapshots never appear fresh.
+ * Shared transaction-scoped advisory lock key serializing terminal assessment
+ * commits with statistics snapshots. `nextval` allocates sequence values before
+ * commit, so without this lock an earlier-allocated revision can commit after a
+ * later-allocated one and be permanently skipped by reconciliation.
  *
- * Spread this into every Drizzle `.set()` that writes a terminal
- * `assessment_results` row.
+ * Both the terminal assessment write transaction and the statistics recompute
+ * transaction acquire `pg_advisory_xact_lock(STATISTICS_ORDERING_LOCK_KEY)`
+ * before reading/allocating revisions and hold it until commit. Keep every
+ * critical section DB-only and short; never hold this lock across provider
+ * calls or long-running work.
+ */
+export const STATISTICS_ORDERING_LOCK_KEY = 7_319_482_611;
+
+/**
+ * Invalidation token for terminal assessment writes. Must be used inside a
+ * transaction holding `STATISTICS_ORDERING_LOCK_KEY`, and spread into every
+ * Drizzle `.set()` that writes a terminal `assessment_results` row.
  */
 export const terminalAssessmentStatisticsRevision = {
   statisticsRevision: sql`nextval('app.assessment_statistics_revision_seq')`,
@@ -286,7 +295,7 @@ type AggregateBuckets = Record<AggregateGrain, SessionAggregateSource[]>;
 // PostgreSQL bounds transfer to distinct status/rubric combinations instead of
 // returning every matching practice session to the worker.
 async function queryGroupedAggregateSources(
-  db: AppDb,
+  db: Pick<AppDb, 'execute'>,
   target: {
     studentId: string;
     activityType: SessionAggregateSource['activityType'];
@@ -553,119 +562,127 @@ export async function recomputeStatisticsForSession(
 
   if (!target) return false;
 
-  const { buckets, calculatedAt, appliedRevision } =
-    await queryGroupedAggregateSources(db, {
-      studentId: target.studentId,
-      activityType:
-        target.activityType as SessionAggregateSource['activityType'],
-      unitId: target.unitId,
-      scenarioId: target.scenarioId,
-    });
+  // Serialize the snapshot + aggregate writes against terminal assessment
+  // commits so allocated revisions become visible in commit order.
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
 
-  const sStats = computeAggregateFromRows(buckets.student);
-  const suStats = computeAggregateFromRows(buckets.student_unit);
-  const saStats = computeAggregateFromRows(buckets.student_activity);
-  const uStats = computeAggregateFromRows(buckets.unit);
-  const scStats = computeAggregateFromRows(buckets.scenario);
-  const aStats = computeAggregateFromRows(buckets.activity);
+    const { buckets, calculatedAt, appliedRevision } =
+      await queryGroupedAggregateSources(tx, {
+        studentId: target.studentId,
+        activityType:
+          target.activityType as SessionAggregateSource['activityType'],
+        unitId: target.unitId,
+        scenarioId: target.scenarioId,
+      });
 
-  const upsert = (
-    grain: string,
-    stats: ComputedGrainStats,
-    columns:
-      | 'student_id'
-      | 'student_unit'
-      | 'student_activity'
-      | 'unit'
-      | 'scenario'
-      | 'activity',
-    keyValues: ReturnType<typeof sql>,
-    conflictColumns: string,
-  ) => sql`
-    ${sql.raw(grain)} AS (
-      INSERT INTO app.${sql.raw(grain)} (
-        ${sql.raw(columns === 'student_id' ? 'student_id' : columns === 'student_unit' ? 'student_id, unit_id' : columns === 'student_activity' ? 'student_id, activity_type' : columns === 'unit' ? 'unit_id' : columns === 'scenario' ? 'scenario_id' : 'activity_type')},
-        definition_version,
-        source_session_count,
-        scored_session_count,
-        status_counts,
-        activity_breakdown,
-        score_series,
-        metric_details,
-        calculated_at,
-        applied_revision
-      )
-      VALUES (
-        ${keyValues},
-        ${DEFINITION_VERSION},
-        ${stats.sourceSessionCount},
-        ${stats.scoredSessionCount},
-        (${JSON.stringify(stats.statusCounts)}::text)::jsonb,
-        (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
-        (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
-        '{}'::jsonb,
-        ${calculatedAt},
-        ${appliedRevision}
-      )
-      ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
-        definition_version = EXCLUDED.definition_version,
-        source_session_count = EXCLUDED.source_session_count,
-        scored_session_count = EXCLUDED.scored_session_count,
-        status_counts = EXCLUDED.status_counts,
-        activity_breakdown = EXCLUDED.activity_breakdown,
-        score_series = EXCLUDED.score_series,
-        metric_details = EXCLUDED.metric_details,
-        calculated_at = EXCLUDED.calculated_at,
-        applied_revision = EXCLUDED.applied_revision
-      RETURNING 1
-    )`;
-  await db.execute(sql`
-    WITH
-      ${upsert(
-        'student_statistics',
-        sStats,
-        'student_id',
-        sql`${target.studentId}::uuid`,
-        'student_id',
-      )},
-      ${upsert(
-        'student_unit_statistics',
-        suStats,
-        'student_unit',
-        sql`${target.studentId}::uuid, ${target.unitId}::uuid`,
-        'student_id, unit_id',
-      )},
-      ${upsert(
-        'student_activity_statistics',
-        saStats,
-        'student_activity',
-        sql`${target.studentId}::uuid, ${target.activityType}`,
-        'student_id, activity_type',
-      )},
-      ${upsert(
-        'unit_statistics',
-        uStats,
-        'unit',
-        sql`${target.unitId}::uuid`,
-        'unit_id',
-      )},
-      ${upsert(
-        'scenario_statistics',
-        scStats,
-        'scenario',
-        sql`${target.scenarioId}::uuid`,
-        'scenario_id',
-      )},
-      ${upsert(
-        'activity_statistics',
-        aStats,
-        'activity',
-        sql`${target.activityType}`,
-        'activity_type',
-      )}
-    SELECT 1
-  `);
-  return true;
+    const sStats = computeAggregateFromRows(buckets.student);
+    const suStats = computeAggregateFromRows(buckets.student_unit);
+    const saStats = computeAggregateFromRows(buckets.student_activity);
+    const uStats = computeAggregateFromRows(buckets.unit);
+    const scStats = computeAggregateFromRows(buckets.scenario);
+    const aStats = computeAggregateFromRows(buckets.activity);
+
+    const upsert = (
+      grain: string,
+      stats: ComputedGrainStats,
+      columns:
+        | 'student_id'
+        | 'student_unit'
+        | 'student_activity'
+        | 'unit'
+        | 'scenario'
+        | 'activity',
+      keyValues: ReturnType<typeof sql>,
+      conflictColumns: string,
+    ) => sql`
+      ${sql.raw(grain)} AS (
+        INSERT INTO app.${sql.raw(grain)} (
+          ${sql.raw(columns === 'student_id' ? 'student_id' : columns === 'student_unit' ? 'student_id, unit_id' : columns === 'student_activity' ? 'student_id, activity_type' : columns === 'unit' ? 'unit_id' : columns === 'scenario' ? 'scenario_id' : 'activity_type')},
+          definition_version,
+          source_session_count,
+          scored_session_count,
+          status_counts,
+          activity_breakdown,
+          score_series,
+          metric_details,
+          calculated_at,
+          applied_revision
+        )
+        VALUES (
+          ${keyValues},
+          ${DEFINITION_VERSION},
+          ${stats.sourceSessionCount},
+          ${stats.scoredSessionCount},
+          (${JSON.stringify(stats.statusCounts)}::text)::jsonb,
+          (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
+          (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
+          '{}'::jsonb,
+          ${calculatedAt},
+          ${appliedRevision}
+        )
+        ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
+          definition_version = EXCLUDED.definition_version,
+          source_session_count = EXCLUDED.source_session_count,
+          scored_session_count = EXCLUDED.scored_session_count,
+          status_counts = EXCLUDED.status_counts,
+          activity_breakdown = EXCLUDED.activity_breakdown,
+          score_series = EXCLUDED.score_series,
+          metric_details = EXCLUDED.metric_details,
+          calculated_at = EXCLUDED.calculated_at,
+          applied_revision = EXCLUDED.applied_revision
+        RETURNING 1
+      )`;
+    await tx.execute(sql`
+      WITH
+        ${upsert(
+          'student_statistics',
+          sStats,
+          'student_id',
+          sql`${target.studentId}::uuid`,
+          'student_id',
+        )},
+        ${upsert(
+          'student_unit_statistics',
+          suStats,
+          'student_unit',
+          sql`${target.studentId}::uuid, ${target.unitId}::uuid`,
+          'student_id, unit_id',
+        )},
+        ${upsert(
+          'student_activity_statistics',
+          saStats,
+          'student_activity',
+          sql`${target.studentId}::uuid, ${target.activityType}`,
+          'student_id, activity_type',
+        )},
+        ${upsert(
+          'unit_statistics',
+          uStats,
+          'unit',
+          sql`${target.unitId}::uuid`,
+          'unit_id',
+        )},
+        ${upsert(
+          'scenario_statistics',
+          scStats,
+          'scenario',
+          sql`${target.scenarioId}::uuid`,
+          'scenario_id',
+        )},
+        ${upsert(
+          'activity_statistics',
+          aStats,
+          'activity',
+          sql`${target.activityType}`,
+          'activity_type',
+        )}
+      SELECT 1
+    `);
+    return true;
+  });
 }
 
 export function projectRowToStatisticsView(

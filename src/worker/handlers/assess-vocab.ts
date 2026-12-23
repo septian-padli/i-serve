@@ -19,7 +19,10 @@ import {
 } from '../../infrastructure/database/client';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
-import { terminalAssessmentStatisticsRevision } from '../../features/statistics/statistics-service';
+import {
+  STATISTICS_ORDERING_LOCK_KEY,
+  terminalAssessmentStatisticsRevision,
+} from '../../features/statistics/statistics-service';
 
 type AppDb = DatabaseClient['db'];
 
@@ -421,6 +424,9 @@ export async function processAssessVocabJob(
 
   const now = new Date();
   const committed = await deps.db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
