@@ -32,19 +32,18 @@ const serverEnv = {
   ISERVE_E2E_SPEECH_FIXTURES: 'true',
   ENABLE_QUEUE_DISPATCH: 'false',
   /**
-   * Registration now fails closed with 503 when no mail can be sent. Provide a
-   * syntactically complete but unreachable relay so sign-up and resend stay
-   * attemptable without delivering mail from the E2E run. Every E2E address is
-   * synthetic (`@example.test`), so an accidental send would reach no inbox.
-   * Real values from the developer shell are kept when present.
+   * The browser suite always forces loopback SMTP configuration. The
+   * start-e2e-production wrapper replaces this placeholder with its local
+   * capture stub; if it is bypassed, port 1 refuses locally and nothing leaves
+   * the host. Ambient developer SMTP values are never inherited.
    */
-  SMTP_HOST: process.env.SMTP_HOST || '127.0.0.1',
-  SMTP_PORT: process.env.SMTP_PORT || '1',
-  SMTP_SECURE: process.env.SMTP_SECURE || 'false',
-  SMTP_USER: process.env.SMTP_USER || 'e2e',
-  SMTP_PASSWORD: process.env.SMTP_PASSWORD || 'e2e',
-  EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'i-serve e2e',
-  EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || 'noreply@example.test',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: '1',
+  SMTP_SECURE: 'false',
+  SMTP_USER: 'e2e',
+  SMTP_PASSWORD: 'e2e',
+  EMAIL_FROM_NAME: 'i-serve e2e',
+  EMAIL_FROM_ADDRESS: 'noreply@example.test',
   /**
    * The E2E server runs with NODE_ENV=production but only exercises synthetic
    * fixtures. Opt into mock AI explicitly here so A01's production guard does
@@ -66,6 +65,69 @@ const serverEnv = {
   AZURE_SPEECH_KEY: '',
   AZURE_SPEECH_REGION: '',
   AZURE_SPEECH_ENDPOINT: '',
+  // Deterministic synthetic provider script for P01.1 browser checks. The
+  // manual E2E journeys stop before turn 7; the automatic journey runs through
+  // invalidation, re-confirmation, closing and real runtime completion.
+  ISE_MOCK_LIVE_SCRIPT_JSON: JSON.stringify({
+    chunksPerResponse: 2,
+    chunkBytes: 320,
+    chunkDelayMs: 5,
+    framesPerStudentTurn: 2,
+    resetTurnCounterOnSilence: true,
+    simulationEventsOnTurn: [
+      {
+        turn: 1,
+        eventKey: 'reservation_confirmed',
+        outcomeKey: 'details_confirmed',
+      },
+      {
+        turn: 3,
+        eventKey: 'reservation_changed',
+        outcomeKey: 'details_changed',
+      },
+      {
+        turn: 5,
+        eventKey: 'reservation_reconfirmed',
+        outcomeKey: 'details_reconfirmed',
+      },
+    ],
+    objectiveSignalsOnTurn: [
+      {
+        turn: 2,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_confirmed',
+            outcomeKey: 'details_confirmed',
+          },
+        ],
+      },
+      {
+        turn: 4,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_confirmed',
+            outcomeKey: 'details_confirmed',
+          },
+        ],
+      },
+      {
+        turn: 6,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_reconfirmed',
+            outcomeKey: 'details_reconfirmed',
+          },
+        ],
+      },
+      { turn: 7, objectiveKey: 'close-call', status: 'met' },
+    ],
+  }),
 };
 
 /**
@@ -120,7 +182,7 @@ export default defineConfig({
         {
           command:
             process.env.E2E_WEB_SERVER_COMMAND ??
-            `bun scripts/test/start-production.ts --hostname 127.0.0.1 --port ${PORT}`,
+            `bun scripts/test/start-e2e-production.ts --hostname 127.0.0.1 --port ${PORT}`,
           url: `${BASE_URL}/api/health`,
           reuseExistingServer: false,
           gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },

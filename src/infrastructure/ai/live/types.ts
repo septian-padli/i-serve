@@ -1,4 +1,11 @@
 import type { AudioFormat } from '../../../contracts/dto';
+import type { ObjectiveSignal, SimulationEventReport } from './objective-tool';
+export type {
+  ObjectiveEvidenceRef,
+  ObjectiveSignal,
+  ObjectiveSignalStatus,
+  SimulationEventReport,
+} from './objective-tool';
 
 export interface LiveSessionConfig {
   sessionId: string;
@@ -10,6 +17,11 @@ export interface LiveSessionConfig {
   resumptionHandle?: string | null;
 }
 
+export interface ProviderMessageMeta {
+  /** Monotonic id for one provider tool-call message. */
+  providerMessageId: number;
+}
+
 export interface LiveSessionCallbacks {
   onTurnStart: () => void;
   onAudioChunk: (pcmOutput: Uint8Array) => void;
@@ -17,10 +29,14 @@ export interface LiveSessionCallbacks {
   onInterrupted: () => void;
   onInputTranscript: (text: string, final: boolean) => void;
   onOutputTranscript: (text: string, final: boolean) => void;
-  onObjectiveSignal: (signal: {
-    objectiveKey: string;
-    status: 'met' | 'unknown';
-  }) => void;
+  onSimulationEvent?: (
+    event: SimulationEventReport,
+    meta?: ProviderMessageMeta,
+  ) => void | Promise<void>;
+  onObjectiveSignal: (
+    signal: ObjectiveSignal,
+    meta?: ProviderMessageMeta,
+  ) => void | Promise<void>;
   onResumptionUpdate: (update: {
     newHandle: string;
     resumable: boolean;

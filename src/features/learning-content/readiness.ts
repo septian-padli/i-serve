@@ -23,6 +23,7 @@ import {
   loadQuestionPool,
 } from './question-eligibility';
 import { findUnreadyLinkedAssetIds } from './rich-text';
+import { verifiedFactDependencyIssues } from './verified-fact-dependencies';
 import type { ActivityType } from './synthetic-ai-config';
 import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 
@@ -150,6 +151,13 @@ export async function evaluateActivityConfigReadiness(
           message: 'Add at least one objective rule or simulation fact',
         });
       }
+      issues.push(
+        ...verifiedFactDependencyIssues({
+          simulationFacts: conv.simulationFacts,
+          simulationEvents: conv.simulationEvents,
+          objectiveRules: conv.objectiveRules,
+        }),
+      );
     }
   } else if (activityType === 'activity') {
     const [spoken] = await db

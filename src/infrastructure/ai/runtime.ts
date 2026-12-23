@@ -6,7 +6,10 @@ import { TtsConfigurationError, type TtsGeneratorPort } from './tts/types';
 import { GeminiEvaluatorAdapter } from './evaluator/gemini-evaluator-adapter';
 import { MockGeminiEvaluatorAdapter } from './evaluator/mock-gemini-evaluator-adapter';
 import { GeminiLiveAdapter } from './live/gemini-live-adapter';
-import { MockLiveAdapter } from './live/mock-live-adapter';
+import {
+  MockLiveAdapter,
+  type MockLiveScriptOptions,
+} from './live/mock-live-adapter';
 import { AzureSpeechAdapter } from './speech/azure-speech-adapter';
 import { MockAzureSpeechAdapter } from './speech/mock-azure-speech-adapter';
 import { GeminiTtsGenerator } from './tts/gemini-tts-generator';
@@ -30,11 +33,27 @@ export interface AiAdapters {
   tts: TtsGeneratorPort;
 }
 
+function createMockLiveAdapter(): LiveAdapter {
+  const raw = process.env.ISE_MOCK_LIVE_SCRIPT_JSON?.trim();
+  if (!raw) return new MockLiveAdapter();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('script must be a JSON object');
+    }
+    return new MockLiveAdapter(parsed as MockLiveScriptOptions);
+  } catch {
+    throw new AiConfigurationError(
+      'Invalid ISE_MOCK_LIVE_SCRIPT_JSON mock live script',
+    );
+  }
+}
+
 function createLiveAdapter(
   configuration: GeminiCapabilityConfiguration,
 ): LiveAdapter {
   if (configuration.mode === 'mock') {
-    return new MockLiveAdapter();
+    return createMockLiveAdapter();
   }
   if (configuration.apiKey === null || configuration.model === '') {
     throw new AiConfigurationError(

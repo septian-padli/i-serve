@@ -55,6 +55,15 @@ export async function createPublishedConversationFixture(
     initiator?: 'ai' | 'student';
     inactivityLimitMs?: number | null;
     maxDurationMs?: number | null;
+    simulationFacts?: Record<string, unknown>;
+    simulationEvents?: unknown[];
+    objectiveRules?: Array<{
+      objectiveKey: string;
+      rule: string;
+      required: boolean;
+      closing?: boolean;
+      verifiedFactKeys?: string[];
+    }>;
   } = {},
 ): Promise<SealedConversationFixture> {
   const synthetic = options.synthetic ?? true;
@@ -63,6 +72,11 @@ export async function createPublishedConversationFixture(
   const initiator = options.initiator ?? 'ai';
   const inactivityLimitMs = options.inactivityLimitMs ?? null;
   const maxDurationMs = options.maxDurationMs ?? null;
+  const simulationFacts = options.simulationFacts ?? { tableAvailable: true };
+  const simulationEvents = options.simulationEvents ?? [];
+  const objectiveRules = options.objectiveRules ?? [
+    { objectiveKey: 'greet', rule: 'Greet guest', required: true },
+  ];
   const suffix = randomSuffix();
 
   const unitSlug = synthetic
@@ -212,10 +226,10 @@ export async function createPublishedConversationFixture(
       'Synthetic communicative goal.',
       ${[{ speaker: 'guest', text: 'PRIVATE_REFERENCE_DIALOGUE' }]}::jsonb,
       ${[{ key: 'rule-1', text: 'Be polite.' }]}::jsonb,
-      ${{ tableAvailable: true }}::jsonb,
+      ${simulationFacts}::jsonb,
+      ${simulationEvents}::jsonb,
       ${[]}::jsonb,
-      ${[]}::jsonb,
-      ${[{ objectiveKey: 'greet', rule: 'Greet guest', required: true }]}::jsonb,
+      ${objectiveRules}::jsonb,
       ${inactivityLimitMs},
       ${maxDurationMs}
     )

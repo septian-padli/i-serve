@@ -13,6 +13,7 @@ import {
   type SimulationEvent,
   type VocabConfig,
 } from '../../contracts/dto';
+import { verifiedFactDependencyIssues } from './verified-fact-dependencies';
 import {
   and,
   asc,
@@ -143,21 +144,37 @@ function normalizeObjectiveRules(
     .filter((item): item is Record<string, unknown> =>
       Boolean(item && typeof item === 'object'),
     )
-    .map((item) => ({
-      objectiveKey:
-        typeof item.objectiveKey === 'string' && item.objectiveKey.length > 0
-          ? item.objectiveKey
-          : typeof item.key === 'string' && item.key.length > 0
-            ? item.key
-            : 'objective',
-      rule:
-        typeof item.rule === 'string' && item.rule.length > 0
-          ? item.rule
-          : typeof item.evidence === 'string' && item.evidence.length > 0
-            ? item.evidence
-            : 'Complete objective',
-      required: typeof item.required === 'boolean' ? item.required : true,
-    }));
+    .map((item) => {
+      const verifiedFactKeys = Array.isArray(item.verifiedFactKeys)
+        ? [
+            ...new Set(
+              item.verifiedFactKeys.filter(
+                (key): key is string =>
+                  typeof key === 'string' && key.length > 0,
+              ),
+            ),
+          ]
+        : undefined;
+      return {
+        objectiveKey:
+          typeof item.objectiveKey === 'string' && item.objectiveKey.length > 0
+            ? item.objectiveKey
+            : typeof item.key === 'string' && item.key.length > 0
+              ? item.key
+              : 'objective',
+        rule:
+          typeof item.rule === 'string' && item.rule.length > 0
+            ? item.rule
+            : typeof item.evidence === 'string' && item.evidence.length > 0
+              ? item.evidence
+              : 'Complete objective',
+        required: typeof item.required === 'boolean' ? item.required : true,
+        ...(item.closing === true ? { closing: true } : {}),
+        ...(verifiedFactKeys && verifiedFactKeys.length > 0
+          ? { verifiedFactKeys }
+          : {}),
+      };
+    });
 }
 
 async function loadVersionConfigWrite(
@@ -857,6 +874,30 @@ export async function putActivityConfig(
         ],
       },
     };
+  }
+  if (parsed.data.activityType === 'conversation') {
+    const config = parsed.data.configuration;
+    const dependencyIssues = verifiedFactDependencyIssues({
+      simulationFacts: config.simulationFacts,
+      simulationEvents: config.simulationEvents,
+      objectiveRules: config.objectiveRules,
+    });
+    if (dependencyIssues.length > 0) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail:
+            'Conversation objective verification dependencies are invalid',
+          issues: dependencyIssues.map((issue) => ({
+            path: issue.path,
+            code: issue.code,
+            message: issue.message,
+          })),
+        },
+      };
+    }
   }
   if (parsed.data.activityType === 'vocab_focus') {
     const minimumScore = parsed.data.configuration.minimumScore;

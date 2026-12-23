@@ -32,6 +32,8 @@ export interface ConversationGatewayOptions {
   authRecheckIntervalMs?: number;
   evidenceTtlMs?: number;
   enableTranscriptDelta?: boolean;
+  objectiveCompletionDeadlineMs?: number;
+  playbackCompletionTimeoutMs?: number;
   onAssessmentDispatch?: (sessionId: string) => Promise<void>;
 }
 
@@ -110,6 +112,12 @@ export async function createConversationGateway(
       authRecheckIntervalMs,
       evidenceTtlMs,
       enableTranscriptDelta,
+      objectiveCompletionDeadlineMs: options.objectiveCompletionDeadlineMs,
+      playbackCompletionTimeoutMs: options.playbackCompletionTimeoutMs,
+      beforeActivate: async () => {
+        const previous = activeBySessionId.get(context.sessionId);
+        if (previous) await previous.supersede();
+      },
       onAssessmentDispatch: options.onAssessmentDispatch,
       onSessionReady: (sessionId, activeRuntime) => {
         const previous = activeBySessionId.get(sessionId);

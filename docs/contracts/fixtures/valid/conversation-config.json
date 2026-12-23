@@ -40,11 +40,15 @@
         {
           "key": "check",
           "trigger": "request verification",
+          "requiresFactKeys": [],
           "outcomes": [
             {
               "key": "verified",
               "description": "Synthetic response",
               "factKeys": [
+                "availability"
+              ],
+              "invalidatesFactKeys": [
                 "availability"
               ]
             }
@@ -62,7 +66,10 @@
         {
           "objectiveKey": "confirm",
           "rule": "Confirm changes",
-          "required": true
+          "required": true,
+          "verifiedFactKeys": [
+            "availability"
+          ]
         }
       ],
       "expectedOutcome": {
