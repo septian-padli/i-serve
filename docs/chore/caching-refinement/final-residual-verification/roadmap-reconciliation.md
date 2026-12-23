@@ -39,3 +39,16 @@
 - FH-19: evidence supports **READY_FOR_OWNER_ACCEPTANCE**; S5/S6 independent reviews completed and archived (`PASS_WITH_RESIDUALS`); owner acceptance itself is **PENDING**.
 - FH-20: closure package is **READY_FOR_CLOSURE_DECISION** subject to owner decision; residual items and deferred scope are explicitly retained; no unconditional closure claimed.
 - Decision 6C supersedes the prior 6A/6B open choice; not requested again.
+
+## Post-campaign owner closure addendum (2026-12-23)
+
+Owner decision 6C accepted the Final Performance Acceptance and closed Residual
+Verification 6C **with documented residuals**. FH-19/FH-20: COMPLETED. Caching
+Refinement, applicable Test Optimization, and Final Hardening: CLOSED.
+DEF-01–08 and TEST-01–02: DEFERRED. See
+`../final-acceptance-closure/closure.md`.
+
+Statistical-interpretation correction: `p = 0.593` is the block-permutation
+p-value for warm catalog journey **p50** (not catalog p95); `p = 0.629` is for
+warm practice journey p50. No statistical equivalence is claimed. Historical
+findings, residuals, and raw evidence remain unchanged.

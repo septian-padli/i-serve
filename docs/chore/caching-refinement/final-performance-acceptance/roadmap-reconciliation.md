@@ -26,3 +26,17 @@ Caching R0–R08, FIX-01–12, Test Optimization R01–R09, FH-01–17, F2–F10
 - Material blockers to current HEAD technical eligibility: none identified; S5 and S6 independent reviews completed with no material blocker.
 - Non-material / documented: host shared-workstation scheduling variance (exact Chromium ~300 ms gap trigger not isolated); targeted R05 scale-6 only (scale-100/1000 recompute not rerun on HEAD; `logs/r05-recompute-before.log` records the failed scale-1000 attempt); counterbalanced step p95 +163.48% tail and practice journey p95 +25.67% (n=16) recorded as observations outside declared decision metrics; F3 late-mount DOM coverage remains code-audited/unit-covered; historical F1 B-vs-C INVESTIGATE preserved; historical R05 aggregate UNVERIFIED under D02; baseline B build type-workaround documented; PR #88 counts remain REPORTED (fresh runs match); E2E audio flake history retired by clean 158/158 run; parallel E2E/scheduler scaling deferred.
 - Aggregate `r04HardGates.coldTotalSql` (31→31, pass:false against old >=50% reduction) is a historical-target hard gate disclosed under D01/F6, not a current-candidate regression; strict evaluator uses historical `cold_catalog_sql` (67→31 PASS under D01) and D02 non-increase policy (31→31 PASS). Owner decision 6 is defined in the campaign prompt, not in repo `docs/DECISIONS.md`.
+
+## Post-campaign owner closure addendum (2026-12-23)
+
+Owner decision 6C accepted the Final Performance Acceptance based on this campaign.
+FH-19 and FH-20 are COMPLETED; Caching Refinement, applicable Test Optimization,
+and Final Hardening are CLOSED. Residual Verification 6C is CLOSED WITH DOCUMENTED
+RESIDUALS. DEF-01–08 and TEST-01–02 remain DEFERRED. See
+`../final-acceptance-closure/closure.md`.
+
+Statistical-interpretation correction: the confirmation block-permutation
+`p = 0.593` refers to warm catalog journey **p50**, not catalog p95; `p = 0.629`
+refers to warm practice journey p50. Neither value establishes statistical
+equivalence. Host-noise, latency-tail, coverage, skip, and warning limitations
+remain documented. Historical findings and raw evidence are unchanged.
