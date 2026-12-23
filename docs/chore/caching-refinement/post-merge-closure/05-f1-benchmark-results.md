@@ -63,11 +63,17 @@ warm main journeys (B→C):
 
 Slow-step (`>700 ms`) repetition counts for warm main journeys: catalog **5→10**, practice **5→5**.
 Catalog cold slow reps 25→26. Client JS chunk total differs by +1.8 KB (4,187,853→4,189,676 bytes;
-~0.04%); app/Postgres CPU in aggregate 14.46%/3.85% before vs 14.11%/3.88% after. No server SQL or
-authorization regression is present. The F1 p50/p95 exceedance is therefore consistent with the
-known bimodal/latency-sensitive journey total and host/browser noise, but it is **not** waived:
-the registered protocol requires owner disposition or a corrected candidate, and no favorable
-rerun was performed.
+~0.04%), recorded in private `bundle-size-comparison.txt`; app/Postgres CPU in aggregate
+14.46%/3.85% before vs 14.11%/3.88% after. No server SQL or authorization regression is present.
+
+Tail/bimodality alone does **not** fully explain the result (reviewer B independent check): 24/30
+pair-index warm catalog repetitions were slower (sign test p=0.00143); bootstrap 95% CI for p50
+delta is ≈76–393 ms; permutation p≈0.01; excluding every >700 ms step still leaves +10.01% p50 and
++29.55% p95; catalog-step median is 93.8→117.7 ms with both C halves around 117–118 ms vs B ~94 ms.
+The fixed B-then-C measurement order is a time/host confound, so neither a product regression nor
+pure noise is proven. Under the registered protocol the two mandatory `INVESTIGATE` checks remain
+blocking: owner disposition or a corrected candidate is required, and no favorable rerun was
+performed.
 
 ## Historical attempt-2 comparison
 Attempt 2 on F (valid run) previously showed catalog warm p95 +53.04% and practice warm p50

@@ -5,9 +5,10 @@
 (SHA-256 `757d71830d9d550d9cc3483616032cdf1ff6917332de2de90c878136f5c11e6a`)
 
 ## Directory contents
-- `gates/` — G01–G18 logs including initial audio failure, targeted reproduction/fix, full
-  cross-browser rerun, build/artifacts, unit/integration, Garage, storage smoke, G17 evidence run
-  and G18 check.
+- `gates/` — G01–G19 logs including initial audio failure, intermediate targeted webkit-timeout
+  attempts, final targeted audio, full cross-browser rerun, build/artifacts, unit/integration,
+  Garage, storage smoke, G17 evidence run, G18 check and G19 cleanup/health; explicit
+  command/exit manifest at `gates/gate-results.json`.
 - `build-r04.log`, `build-before.log`, `build-after.log` inside benchmark subdirs — snapshot build
   IDs and artifact checks.
 - `benchmark-r04/` — fresh isolated R04 run:
@@ -16,7 +17,7 @@
     `environment.json`, `fixture-manifest-{before,after}.json`, `fixture-parity.json`,
     `targeted-scenarios-after.json`, `source-integrity.json`, `aggregate.json`,
     `benchmark-inputs-C.json`, `evaluation-C.json`, `evaluation-C.txt`,
-    `baseline-type-workaround.patch`, setup/build/aggregate logs.
+    `baseline-type-workaround.patch`, `bundle-size-comparison.txt`, setup/build/aggregate logs.
 - `benchmark-r05/` — fresh isolated R05 run:
   - `raw-observations-{before,after}.csv` (1,175 rows each), `raw-system-*.csv`,
     `endpoint-totals-*.csv`, `measurement-run-*.json`, `measurement-execution.json`,
@@ -25,9 +26,10 @@
     `scale-fixture-{before,after}-{100,1000}.json`, `source-integrity.json`,
     `targeted-scenarios-after.json`, setup/seed/db-flow/plans/recompute/aggregate logs.
 - `unit-evidence/` — G17 baseline B vs candidate `819db62` unit snapshots, comparison and manifest.
-- `reviews/` — run2 worker W01/W02/W03 read-only reports, and fresh independent reviewer outputs
-  (Reviewer A/B/C) when completed.
-- `SHA256SUMS` — generated checksums for private evidence at close.
+- `reviews/` — run2 worker W01/W02/W03 read-only reports (`w01.txt`–`w03.txt`) and fresh
+  independent reviewer outputs (`run2-reviewer-A.txt`, `run2-reviewer-B.txt`,
+  `run2-reviewer-C.txt`).
+- `SHA256SUMS` — generated SHA-256 checksums for private evidence at close.
 
 ## Reproducing key checks
 ```bash

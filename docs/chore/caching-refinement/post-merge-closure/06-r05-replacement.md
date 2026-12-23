@@ -25,7 +25,8 @@ scale 1000 (1002/3000); scale fixture checksums identical for before/after at si
 | Target | Baseline → C | Status |
 |---|---:|---|
 | Dashboard SQL calls | 19 → **17** (all scales 6/100/1000) | PASS |
-| Results page/deep/filtered SQL calls | 5 → **4** (all scales) | PASS |
+| Results page/filtered SQL calls | 5 → **4** (all scales 6/100/1000) | PASS |
+| Results deep SQL calls | 5 → 5 at scale 6; 5 → **4** at scales 100/1000 | PASS at target scales |
 | Results empty-deep SQL calls | 5 → 5 (documented fallback retained) | PASS |
 | Recompute SQL calls | 13 → **3** | PASS |
 | Recompute rows touched | 2397 → **290** (−87.9%) | PASS |
@@ -50,10 +51,21 @@ scale 1000 (1002/3000); scale fixture checksums identical for before/after at si
 | student_statistics | 4.07→3.86 (−5.2%) | 5.97→6.78 (+13.5%) | 424.8→448.2 | equal |
 
 Scale 100: affected p50 improved for dashboard/results page/deep/filtered/empty-deep; results page
-p95 was noisy (+154.6%, p50 −33.2%). Scale 6: affected p50 improved 24–43%. Export checksum differs
-as documented (randomized pseudonym), and unit-management checksum differs at scales 100/1000 as
-documented (time-variant/untouched route). No deterministic SQL/buffer regression is present; p95
-variability is retained as a diagnostic observation, not silently waived.
+p95 was noisy (+154.6%, p50 −33.2%). Scale 6: affected p50 improved 24–43% (with results deep SQL
+5→5 at that scale). Export checksum differs as documented (randomized pseudonym), and
+unit-management checksum differs at scales 100/1000 as documented (time-variant/untouched route).
+
+R05 aggregate `r05LatencyWatch` flagged three step p95 rows in this run (p95 >15% diagnostic flag):
+catalog cold `unit_detail` p50 148.73→153.37 ms (+3.12%), p95 205.34→236.16 ms (+15.01%);
+catalog warm `unit_detail` p50 92.41→101.33 ms (+9.65%), p95 164.23→231.36 ms (+40.88%);
+practice cold `unit_detail` p50 175.26→190.13 ms (+8.48%), p95 219.04→310.11 ms (+41.58%).
+SQL/access counts did not regress: warm catalog SQL 39→39 and access 5→5; practice cold SQL
+99→94 and access 8→7. These are retained as latency-noise diagnostics, not waived or replaced by
+a rerun.
+The R05 aggregate's inherited `hardGates` include two FAILs (warm catalog/practice access+SQL vs
+baseline) and `r05HardGates.coldTotalSql` 31→31 (pass=false); these are the known inherited
+R02/R04 baseline optimization targets already disclosed in final closure D01/F6, not new C
+regressions. The R05-specific SQL reductions above are the current replacement objectives.
 
 ## EXPLAIN (ANALYZE, BUFFERS) highlights
 - Dashboard status plan: 167 shared hit blocks before and after; trend 103→100 blocks.
@@ -66,7 +78,8 @@ variability is retained as a diagnostic observation, not silently waived.
   `next-env.d.ts`; lockfile SHA-256 identical across baseline/C.
 - `verify-integrity.ts` reports `INVESTIGATE TRACKED DIFF` **only** because the legacy
   `historical-integrity.json` manifest is absent in the harness directory; `snapshots` are clean,
-  historical R05 evidence was never modified, and independent SHA-256 checksums are recorded.
+  historical R05 evidence was never modified (git-clean), and private run2 evidence has a
+  `SHA256SUMS` manifest at close.
 - `summary-scale-bench.ts` / `profile-plans.ts` still use stale unlabeled scale database names and
   were not part of the historical R05 closure evidence path; `db-flow-bench`, `recompute-bench`,
   `capture-plans`, and `seed-scale` provide the replacement measurements above.

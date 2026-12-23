@@ -15,15 +15,18 @@ The requested implementation and both previously missing performance campaigns w
   parity and 1,655 valid rows per side. Evaluator strict verdict is **UNRESOLVED** with exactly two
   mandatory `INVESTIGATE` checks: warm catalog content-ready p50 `438.63→584.82 ms (+33.33%)` and
   p95 `1250.99→2024.61 ms (+61.84%)`. All 14 other mandatory regressions PASS; supplementary 3/3
-  PASS; evidence integrity PASS; current candidate applicability APPLICABLE. Per-step analysis
-  shows stable practice warm metrics, unchanged SQL/access/request counts, tiny JS delta (+1.8 KB)
-  and increased slow-step alignment (catalog warm slow reps 5→10), consistent with bimodal/noisy
-  measurement rather than a proven server regression. Protocol forbids self-waiver and forbids
-  favorable rerun; owner disposition or a corrected candidate is required.
+  PASS; evidence integrity PASS; current candidate applicability APPLICABLE. Practice warm metrics
+  stayed stable and SQL/access/request composition was unchanged, but 24/30 paired repetitions
+  were slower (sign p=0.00143) and excluding all >700 ms steps still left +10.01% p50/+29.55% p95;
+  tail/bimodal alignment alone does not explain the shift, and fixed B→C order is a time/host
+  confound. Neither a product regression nor pure noise is proven. Protocol forbids self-waiver and
+  forbids favorable rerun; owner disposition or a corrected candidate is required.
 - R05 actual isolated replacement campaign completed on baseline `f4e7c91` vs C: deterministic
-  objectives satisfy (dashboard SQL 19→17, results 5→4, recompute 13→3; rows 2397→290; blocks
-  8321→323; semantic checksums identical; 36/36 flows HTTP 200, 31/31 targeted probes). Latency
-  p95 noise and missing legacy historical-integrity manifest are retained as explicit residuals.
+  objectives satisfy (dashboard SQL 19→17; results page/filtered 5→4 all scales; deep 5→5 scale 6
+  and 5→4 at 100/1000; recompute 13→3; rows 2397→290; blocks 8321→323; semantic checksums
+  identical; 36/36 flows HTTP 200, 31/31 targeted probes). Latency p95 noise, three latency-watch
+  `unit_detail` rows, inherited D01/F6 aggregate hardGate FAILs, and missing legacy
+  historical-integrity manifest as a harness artifact are retained as explicit residuals.
 - Historical D01/D02 decisions, attempt-2 F adjudication and historical evidence remain preserved.
 
 ## GO / NO-GO

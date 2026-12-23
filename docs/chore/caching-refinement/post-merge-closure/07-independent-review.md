@@ -48,7 +48,19 @@ No unresolved material finding remains in Reviewer B's findings. F1/F4 measureme
 marked not executed.
 
 ## Reviewer C — Testing infrastructure and integration
-
 Two attempts with the required model did not complete (first 600s batch timed out; focused retry
 240s SIGTERM). No fabricated verdict. Static orchestrator re-check covers updated E2E execution,
 T1 healthy/no-lease state, TEST-03 command classification, and post-merge Git divergence below.
+
+## Run 2 independent reviewers (fresh, read-only, model `9router/opg/subq-savant-1.4-free`)
+All three completed on the measured candidate C / validated source `819db62` with private evidence
+and updated closure docs. Raw outputs: `$HOME/i-serve-evidence/post-merge-closure-20261223-run2/reviews/run2-reviewer-{A,B,C}.txt`.
+
+| Reviewer | Scope | Verdict | Material findings |
+|---|---|---|---|
+| A | Application correctness, cache/session security, audio, regression coverage | **APPROVE_WITH_NON_BLOCKING_OBSERVATIONS** | No application defect. Noted near-end readiness race (fixed by `<0.18 s` poll bound), intermediate webkit timeout must be called recurrence (documented), cleanup/SHA claims premature (completed at close), equivalence statement precise correction, failed targeted audio attempts must be listed (documented). |
+| B | F1 raw results, adjudication, statistics, cohort, evidence binding, strict contract | **APPROVE_WITH_NON_BLOCKING_OBSERVATIONS** | Strict `UNRESOLVED`/owner decision correct; independent raw recompute 48/48 matched. Noted tail alignment does not fully explain p50 (24/30 slower, sign p=0.00143; +10.01% p50 excluding slow steps; sequential-order confound) — docs corrected; stale manifest rationale corrected and evaluator replayed; protocol header updated; bundle-size evidence recorded; checksum file generated. |
+| C | R05 DB measurement, scheduler, gates, evidence reuse, build fingerprint; prior incomplete C scope | **APPROVE_WITH_NON_BLOCKING_OBSERVATIONS** | Verified R05 metrics, 36/36 flows, 31/31 targeted, G01–G18 numbers and clean snapshots. Noted equivalence wording, scale-6 deep SQL is 5→5 (corrected), inherited aggregate FAILs should be labeled (documented), three latency-watch rows should be listed (documented), checksum manifest missing (generated at close), gate log self-containment (command/exit manifest generated). |
+
+All findings were non-blocking and addressed before final commit/push; no reviewer approved an F1
+waiver or claimed production readiness.

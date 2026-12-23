@@ -343,7 +343,10 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
         restrictedSection.locator('audio').evaluate((el) => {
           const audio = el as HTMLAudioElement;
           return (
-            !audio.paused && audio.readyState >= 3 && audio.currentTime > 0.02
+            !audio.paused &&
+            audio.readyState >= 3 &&
+            audio.currentTime > 0.02 &&
+            audio.currentTime < 0.18
           );
         }),
       )

@@ -1,7 +1,7 @@
 # F1 Controlled Performance Confirmation Protocol (Pre-Registration)
 
 **Registered:** 2026-12-23 WIB, before any new measurement.
-**Status:** PROTOCOL REGISTERED; PRE-EXECUTION AMENDMENT 1 RECORDED 2026-12-23 07:58 WIB; CAMPAIGN NOT YET EXECUTED.
+**Status:** PROTOCOL REGISTERED; PRE-EXECUTION AMENDMENT 1 RECORDED 2026-12-23 07:58 WIB; CAMPAIGN EXECUTED 2026-12-23 (results in `05-f1-benchmark-results.md`; no rule changed after execution).
 
 ## Identity
 
@@ -43,8 +43,9 @@ step while per-step medians remain stable?
 
 ## Execution status
 
-Not executed. Candidate C changes runtime/session code relative to F, so a new paired run is required
-to claim strict performance acceptance on C. Attempt-3 F evidence cannot be re-bound to C.
+Executed on 2026-12-23; see the execution record below and `05-f1-benchmark-results.md`. Candidate C
+changes runtime/session code relative to F, so a new paired run was required; attempt-3 F evidence
+was not re-bound to C.
 
 
 ## Pre-execution amendment 1 (2026-12-23 07:58 WIB)

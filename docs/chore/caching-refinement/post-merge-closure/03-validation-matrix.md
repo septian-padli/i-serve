@@ -1,7 +1,7 @@
 # Validation Matrix — Run 2
 **Measured application candidate C:** `cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d`
 **Validated source HEAD before final docs commit:** `819db6281375cc83244d4aeb84a0488a8d64848d3d8dc1f31ead29977412ab5f`
-**Application/measurement equivalence C→HEAD:** `git diff cae39ad..HEAD -- src scripts package.json bun.lock` empty; later commits changed tests/docs only.
+**Application/measurement equivalence C→HEAD:** no runtime application or dependency change; later commits changed tests/docs only (`src/lib/query/foundation.test.ts` Prettier-only, `e2e/audio-player.spec.ts` E2E readiness, docs). `git diff cae39ad..819db62 -- src` shows only that test-format change; `scripts/package/lock` empty.
 **Validation environment:** t1/t2 ready, no leases; scheduler default concurrency 2; one serialized browser E2E lane.
 **Evidence root:** `$HOME/i-serve-evidence/post-merge-closure-20261223-run2/` (logs under `gates/`).
 
@@ -21,15 +21,16 @@
 | G10 | `bun test tests/test-env/scheduler-{admission,inventory,orchestrate,plan}.test.ts` | 0 | 63 pass / 0 fail / 4091 expect / 4 files |
 | G11 | `bun run build` | 0 | PASS; key `11db4f55fa09`, BUILD_ID `J73EOfUmSpEg_oBJc9l0t`, 8 artifacts pass |
 | G12 | `bun run test:artifacts` | 0 | 8/8 checks pass |
-| G13 | `ISE_TEST_ENV=t1 E2E_REQUIRE_CROSS_BROWSER=1 bun run test:e2e` | 0 (final) | First run: 155 pass / 1 fail (`audio-player` restricted status stuck `buffering`, 10 s poll). Fixed race by waiting for decoded playback; targeted `test:auto` audio PASS (22.5 s); full rerun **156 pass / 0 fail / 0 skipped**, 7.9 min |
+| G13 | `ISE_TEST_ENV=t1 E2E_REQUIRE_CROSS_BROWSER=1 bun run test:e2e` | 0 (final) | First full run: 155 pass / 1 fail (`audio-player` restricted status stuck `buffering`, 10 s poll). After fix, two intermediate targeted `test:auto` audio attempts failed on webkit timeouts while test variants were corrected; final targeted `test:auto` audio PASS (29.6 s after tightening poll window); full rerun **156 pass / 0 fail / 0 skipped**, 7.9 min. Failed attempts preserved in `gates/` and `.tmp/e2e-runs/` (not committed) |
 | G14 | `ISE_TEST_ENV=t1 bun run test:unit -- tests/garage tests/verification` | 0 | 19 pass / 0 fail / 86 expect / 4 files |
 | G15 | `bun run test:env:storage-smoke t1` | 0 | round-trip object key OK |
 | G16 | `bun run test:env:storage-smoke t2` | 0 | round-trip object key OK |
 | G17 | `S3_ACCESS_MODE=presigned env -u ISE_TEST_ENV TEST_DATABASE_URL=… bun run test:evidence -- run --baseline bb7e2df --candidate 819db62 --out $EVID` | 0 | baseline **2068 pass / 4 skip / 0 fail**; candidate **2138 pass / 4 skip / 0 fail**; new failures 0; verdict PASS (274 s) |
 | G18 | `bun run test:evidence -- check --dir $EVID --baseline bb7e2df --candidate 819db62` | 0 | PASS; newFailures=0 |
-| G19 | t1/t2 status, doctor, lease and cleanup verification | 0 | Verified at run close: both slots ready, no leases, no benchmark containers/processes; see `10-final-verdict.md` |
+| G19 | t1/t2 status, doctor, lease and cleanup verification | 0 | Verified at run close: both slots ready, no leases, no benchmark containers/processes; log `gates/G19-cleanup.log`, machine-readable `gates/gate-results.json`; see `10-final-verdict.md` |
 
 ## F1 — actual paired R04 B→C measurement
+Gate command/exit manifest for this run: `$HOME/i-serve-evidence/post-merge-closure-20261223-run2/gates/gate-results.json`.
 | Item | Value |
 |---|---|
 | Baseline / candidate | B `bb7e2df…` / C `cae39ad…` |
