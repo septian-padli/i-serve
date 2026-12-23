@@ -227,6 +227,8 @@ paths:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1me~1dashboard
   /api/v1/statistics/dashboard:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1statistics~1dashboard
+  /api/v1/privacy/consent:
+    $ref: ./contracts/paths/privacy.yaml#/paths/~1api~1v1~1privacy~1consent
   /api/health:
     $ref: ./contracts/paths/health.yaml#/paths/~1api~1health
   /api/health/ready:
