@@ -165,8 +165,8 @@ describe('P04 Boolean answer-key parsing', () => {
     );
     expect(keys).toHaveLength(20);
     let normalized = 0;
-    let rejected = 0;
-    let unresolved = 0;
+    const rejected = 0;
+    const unresolved = 0;
     for (const [id, primary] of keys) {
       const fixture = fixtureQuestions.get(id);
       expect(fixture, id).toBeDefined();

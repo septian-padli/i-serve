@@ -1,7 +1,7 @@
 # RUN 3.1 H1 — Server-Owned Synthetic Provenance
 
 > Status: READY (offline verification only; no real AI provider, external network or participant data).
-> Model: `9router/opg/hy4-flash` | Branch: `conv-r31-synthetic` | Migration: `drizzle/0017_synthetic_provenance.sql`.
+> Model: `9router/opg/hy4-flash` | Branch: `conv-r31-synthetic` | Migration: `drizzle/0018_synthetic_provenance.sql` (renumbered from H1 0017 during integration behind H2 0017).
 
 ## 1. Provenance model
 
@@ -32,11 +32,13 @@ A unique constraint covers the six version columns. Foreign keys bind each colum
 
 ## 2. Migration and backfill
 
-`drizzle/0017_synthetic_provenance.sql` is additive: one new table, constraints, index, trigger, and a strictly bounded backfill (`registration_source = 'migration_verified_bundle'`). It never reads `learning_unit_versions.title`, `rubric_versions.label`, or `ai_configuration_versions.capabilities`.
+`drizzle/0018_synthetic_provenance.sql` (renumbered on integration) is additive: one new table, constraints, index, trigger, and a strictly bounded backfill (`registration_source = 'migration_verified_bundle'`). It never reads `learning_unit_versions.title`, `rubric_versions.label`, or `ai_configuration_versions.capabilities`.
 
-Backfill requires **cryptographic and structural** evidence: a published sealed configuration version with a sealed AI bundle whose `configuration_key` is `synthetic-default-<activity_type>-bundle`, matching rubric key and `source_reference = 'synthetic-default-m02'`, `source_revision = 'synthetic-m02-default'`, and `config_digest = sha256('synthetic:' || activity_type || ':v1:' || rubric_version_id)`. No existing `sessions` or `assessment_results` rows are mutated.
+Backfill requires **cryptographic and structural** evidence: a published sealed configuration version with a sealed AI bundle whose `configuration_key` is `synthetic-default-<activity_type>-bundle`, matching rubric key and `source_reference = 'synthetic-default-m02'`, `source_revision = 'synthetic-m02-default'`, and `config_digest = sha256('synthetic:' || activity_type || ':v1:' || rubric_version_id)` computed with PostgreSQL 18 core `sha256(convert_to(..., 'UTF8'))` (no `pgcrypto` dependency). No existing `sessions` or `assessment_results` rows are mutated.
 
-Historical fixtures that do not match that exact synthetic digest cannot be inferred from display labels; they must be explicitly re-registered via `registerSyntheticProvenance()` in a trusted seed/test helper. Legacy ambiguous real sessions gain no synthetic privileges.
+Historical fixtures that do not match that exact synthetic digest cannot be inferred from display labels; they must be explicitly re-registered via `registerSyntheticProvenance()` in a trusted seed/test helper. Legacy ambiguous real sessions gain no synthetic privileges. The `uuidv7()` and core `sha256` backfill was verified on PostgreSQL 18.3; no owner development or production database was migrated.
+
+Test and E2E seed fixtures register trusted provenance through server-side seed helpers (`scripts/database/seed.ts`, `e2e/support/seed-practice.ts`); the E2E dashboard fixture also registers provenance for the newly published unit/scenario version tuple after its historical unit-version bump.
 
 ## 3. Limitations
 

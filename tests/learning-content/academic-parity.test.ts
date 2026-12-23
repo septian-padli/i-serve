@@ -607,8 +607,8 @@ describe('P08 primary DOCX extraction reconciliation', () => {
     expect(trueFalse).toHaveLength(20);
 
     let normalized = 0;
-    let rejected = 0;
-    let unresolved = 0;
+    const rejected = 0;
+    const unresolved = 0;
     for (const source of trueFalse) {
       const fixture = fixtureQuestions.get(source.id)!;
       expect(fixture.questionType, source.id).toBe('true_false');
