@@ -970,6 +970,11 @@ export async function authorizeReferenceAudioPlayback(
 
       const [vocabConfig] = await tx
         .select({
+          itemCount: vocabConfigurations.itemCount,
+          minimumScore: vocabConfigurations.minimumScore,
+          maxAcademicAttempts: vocabConfigurations.maxAcademicAttempts,
+          selectionPolicy: vocabConfigurations.selectionPolicy,
+          progressionPolicy: vocabConfigurations.progressionPolicy,
           referenceAudioEnabled: vocabConfigurations.referenceAudioEnabled,
           referenceAudioReplayLimit:
             vocabConfigurations.referenceAudioReplayLimit,
@@ -986,8 +991,6 @@ export async function authorizeReferenceAudioPlayback(
       if (!policyValidation.ok) {
         return { ok: false, failure: policyValidation.failure };
       }
-      const policy = policyValidation.policy;
-
       if (vocabConfig?.referenceAudioEnabled !== true) {
         return {
           ok: false,
@@ -1475,7 +1478,7 @@ export async function submitVocabAttempt(
       // attempt cap (existing behavior).
       const retryThreshold = policy ? Number(policy.retryThreshold) : -1;
       const maxAcademicAttempts = vocabConfig.maxAcademicAttempts;
-      const [slotLock] = await tx.execute<{ locked: number }>(
+      await tx.execute<{ locked: number }>(
         sql`SELECT 1 AS locked FROM app.vocab_session_items WHERE id = ${slot.itemId}::uuid FOR UPDATE`,
       );
 

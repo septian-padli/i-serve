@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { NormalizedSpeechEvidence } from '../../src/contracts/dto';
 import {
   VOCAB_AGGREGATION_MODES,
   VOCAB_POLICY_VERSION,
@@ -94,12 +95,17 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
       audioDurationMs: 400,
       metrics: null,
     };
+    const evidence = (
+      overrides: Record<string, unknown>,
+    ): NormalizedSpeechEvidence =>
+      ({ ...base, ...overrides }) as unknown as NormalizedSpeechEvidence;
     expect(
-      decideVocabAssessment({
-        ...base,
-        status: 'technical_failed',
-        failureCode: 'PROVIDER_TIMEOUT',
-      }),
+      decideVocabAssessment(
+        evidence({
+          status: 'technical_failed',
+          failureCode: 'PROVIDER_TIMEOUT',
+        }),
+      ),
     ).toEqual({
       kind: 'technical_failed',
       failureCode: 'PROVIDER_TIMEOUT',
@@ -107,11 +113,12 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
       score: null,
     });
     expect(
-      decideVocabAssessment({
-        ...base,
-        status: 'insufficient',
-        failureCode: 'NO_SPEECH_DETECTED',
-      }),
+      decideVocabAssessment(
+        evidence({
+          status: 'insufficient',
+          failureCode: 'NO_SPEECH_DETECTED',
+        }),
+      ),
     ).toEqual({
       kind: 'insufficient',
       failureCode: 'NO_SPEECH_DETECTED',
@@ -119,18 +126,24 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
       score: null,
     });
     expect(
-      decideVocabAssessment({
-        ...base,
-        status: 'succeeded',
-        metrics: { pronunciationScore: null },
-      }).kind,
+      decideVocabAssessment(
+        evidence({ status: 'valid', metrics: { pronunciationScore: null } }),
+      ).kind,
     ).toBe('insufficient');
     expect(
-      decideVocabAssessment({
-        ...base,
-        status: 'succeeded',
-        metrics: { pronunciationScore: 87.5 },
-      }),
+      decideVocabAssessment(
+        evidence({
+          status: 'valid',
+          metrics: {
+            accuracyScore: null,
+            fluencyScore: null,
+            completenessScore: null,
+            prosodyScore: null,
+            pronunciationScore: '87.5',
+            words: [],
+          },
+        }),
+      ),
     ).toEqual({ kind: 'assessed', failureCode: null, score: 87.5 });
   });
 });

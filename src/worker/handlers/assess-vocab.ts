@@ -68,14 +68,7 @@ interface ClaimedVocabContext {
   processingRevision: number;
   aiConfigurationVersionId: string;
   synthetic: boolean;
-}
-
-function formatDecimalScore(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return '0';
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded)
-    ? String(rounded)
-    : rounded.toFixed(2).replace(/\.?0+$/, '');
+  policy: VocabAssessmentPolicy | null;
 }
 
 async function defaultVocabFeedbackGenerator(input: {

@@ -327,7 +327,6 @@ async function markActivityAssessmentWithheld(
   if (result.kind !== 'withheld') {
     throw new Error('Expected withheld mixed-answer result');
   }
-  const reason = result.reason;
   return db.transaction(async (tx) => {
     const locked = await tx.execute<{
       assessed_at: Date | null;
@@ -944,7 +943,12 @@ export async function processAssessActivityJob(
       if (!committed) {
         return { outcome: 'already_terminal', status: null };
       }
-      shouldPurgeEvidence = false;
+      shouldPurgeEvidence = true;
+      if (deps.boss) {
+        await enqueueRecomputeStatistics(deps.boss, {
+          sessionId: claimed.sessionId,
+        });
+      }
       logger.info(
         { policyId: finalResult.scoreDetails.policyId },
         'Synthetic-only provisional mixed-answer assessment committed',
