@@ -5,8 +5,8 @@ import { defineConfig } from '@playwright/test';
  * application server, database, realtime gateway or external network.
  */
 export default defineConfig({
-  testDir: '../../e2e',
-  testMatch: 'run-5-device-compat.spec.ts',
+  testDir: '../verification',
+  testMatch: 'run-5-device-compat.pw.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

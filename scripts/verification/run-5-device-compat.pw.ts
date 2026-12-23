@@ -18,7 +18,7 @@ import {
  * This suite runs against a self-contained offline HTML/audio harness served
  * through Playwright route interception. It verifies decode, byte-range,
  * MediaError handling and layout on emulated engines; it is NOT physical
- * device validation (see docs/physical-device-checklist.md).
+ * device validation (see docs/feature/operational-readiness/run-5/physical-device-checklist.md).
  */
 const HARNESS_PATH = '/__qa_run5_media_matrix';
 const BASE_URL = 'http://127.0.0.1:3100';

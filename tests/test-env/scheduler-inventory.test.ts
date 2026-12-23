@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(221);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(221);
-    expect(MANIFEST).toHaveLength(249);
+    expect(MANIFEST).toHaveLength(248);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -281,7 +281,6 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'e2e/fh13-banner-refresh.spec.ts',
         'e2e/fh14-session-isolation.spec.ts',
         'e2e/run-3-1-browser.spec.ts',
-        'e2e/run-5-device-compat.spec.ts',
         'tests/activity/p04-mixed-answer-assessment.test.ts',
         'tests/activity/p12-contextual-selection.test.ts',
         'tests/activity/p12-hardening.test.ts',
@@ -311,7 +310,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(249);
+    expect(reconciliation.discovered).toHaveLength(248);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -324,7 +323,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('14 full E2E profiles and 3 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
-    expect(e2eEntries).toHaveLength(30);
+    expect(e2eEntries).toHaveLength(29);
     const full = e2eEntries.filter(
       (entry) => entry.fixtureProfile === 'e2e_full',
     );

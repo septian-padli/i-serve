@@ -211,7 +211,6 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/remediation.spec.ts', 'e2e_browser,dashboard'],
   ['e2e/route-matrix.spec.ts', 'e2e_browser'],
   ['e2e/run-3-1-browser.spec.ts', 'e2e_browser,dashboard'],
-  ['e2e/run-5-device-compat.spec.ts', 'e2e_browser'],
   ['e2e/sign-in-methods.spec.ts', 'e2e_full'],
   ['e2e/student-auth.spec.ts', 'e2e_full'],
   ['e2e/student-journeys.spec.ts', 'e2e_realtime'],
