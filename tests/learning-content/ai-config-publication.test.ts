@@ -284,6 +284,48 @@ describe('P07 AI configuration publication binding', () => {
     expect(pointer.published_version_id).toBeNull();
   });
 
+  test('ignores an unsealed unit draft title when classifying synthetic content', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Conversation Unit',
+    });
+    const [unit] = (await sql`
+      SELECT id FROM app.learning_units WHERE slug = ${draft.unitSlug}
+    `) as Array<{ id: string }>;
+    await sql`
+      INSERT INTO app.learning_unit_versions
+        (unit_id, version_no, sealed_at, title, summary, objectives, materials)
+      VALUES (
+        ${unit.id}, 2, NULL, '[SYNTHETIC] Draft Spoof',
+        'Unsealed draft must not control publication classification.',
+        ${[{ key: 'u1', text: 'Describe dishes.' }]}::jsonb,
+        ${{ schemaVersion: 1, type: 'doc', content: [] }}::jsonb
+      )
+    `;
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(false);
+    if (published.ok) return;
+    expect(published.failure.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
+
   test('rejects non-synthetic content explicitly bound to a synthetic bundle', async () => {
     const bundle = await insertAiBundle({
       configurationKey: `synthetic-default-conversation-${randomSuffix()}`,

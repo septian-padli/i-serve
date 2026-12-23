@@ -1615,8 +1615,15 @@ export async function publishActivityConfig(
         learningUnitVersions,
         eq(learningUnitVersions.unitId, learningUnits.id),
       )
-      .where(eq(scenarios.id, loaded.ids.scenarioId))
-      .orderBy(desc(learningUnitVersions.versionNo))
+      .where(
+        and(
+          eq(scenarios.id, loaded.ids.scenarioId),
+          isNotNull(learningUnitVersions.sealedAt),
+        ),
+      )
+      .orderBy(
+        sql`(${learningUnitVersions.id} = ${learningUnits.publishedVersionId}) DESC, ${learningUnitVersions.versionNo} DESC`,
+      )
       .limit(1);
     const syntheticContent = (contentLabel?.title ?? '').startsWith(
       '[SYNTHETIC]',

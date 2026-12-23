@@ -9,6 +9,7 @@ import {
   createDatabaseClient,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
+import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
 import { createQueueBoss } from '../../src/infrastructure/queue/boss';
 import { createConversationWorker } from '../../src/worker';
 import { processAssessConversationJob } from '../../src/worker/handlers/assess-conversation';
@@ -311,6 +312,51 @@ describe('P14 conversation worker recovery', () => {
     expect(pending.store.hasSession(pending.sessionId)).toBe(true);
   }, 30_000);
 
+  test('reassesses a cached valid speech row that lacks pronunciation evidence', async () => {
+    const pending = await createPendingAssessment();
+    await sql`
+      INSERT INTO app.speech_assessments
+        (conversation_session_id, ai_configuration_version_id, segment_no,
+         request_key, status, provider, actual_model, locale, assessment_mode,
+         segment_start_ms, segment_end_ms)
+      VALUES (
+        ${pending.sessionId}, ${pending.fixture.aiConfigurationVersionId},
+        1, ${`cached-${crypto.randomUUID()}`}, 'valid', 'azure',
+        'cached-model', 'en-US', 'unscripted', 0, 100
+      )
+    `;
+    const speech = new MockAzureSpeechAdapter({ defaultMode: 'valid' });
+    const outcome = await processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: pending.store,
+        speechAdapter: speech,
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+      },
+      { sessionId: pending.sessionId },
+    );
+    expect(outcome.outcome).toBe('completed');
+    expect(speech.recordedCalls).toHaveLength(1);
+    const rows = (await sql`
+      SELECT status, pronunciation_score
+        FROM app.speech_assessments
+       WHERE conversation_session_id = ${pending.sessionId}
+       ORDER BY assessed_at ASC
+    `) as Array<{
+      status: string;
+      pronunciation_score: string | null;
+    }>;
+    expect(
+      rows.some(
+        (row) => row.status === 'valid' && row.pronunciation_score !== null,
+      ),
+    ).toBe(true);
+    expect(rows.some((row) => row.status === 'insufficient')).toBe(true);
+    await recomputeStatisticsForSession(dbClient.db, pending.sessionId);
+  }, 30_000);
+
   test('a statistics enqueue failure after commit keeps the result and reconciliation recovers statistics', async () => {
     const pending = await createPendingAssessment();
     const failingBoss = {
@@ -357,7 +403,9 @@ describe('P14 conversation worker recovery', () => {
         defaultStep: { mode: 'worked_example' },
       }),
       pollingIntervalSeconds: 0.5,
-      onStatisticsRecomputed: (sessionId) => statsDone.resolve(sessionId),
+      onStatisticsRecomputed: (sessionId) => {
+        if (sessionId === pending.sessionId) statsDone.resolve(sessionId);
+      },
     });
     await worker.start();
     try {

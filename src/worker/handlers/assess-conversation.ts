@@ -353,7 +353,7 @@ async function assessSpeechSegments(
       )
       .limit(1);
 
-    if (existingValid) {
+    if (existingValid && existingValid.pronunciationScore !== null) {
       results.push({
         sessionId: claimed.sessionId,
         aiConfigurationVersionId: existingValid.aiConfigurationVersionId,
@@ -383,6 +383,18 @@ async function assessSpeechSegments(
         failureCode: null,
       });
       continue;
+    }
+    if (existingValid) {
+      // A cached valid row with no pronunciation score cannot support the
+      // pronunciation criterion; release the partial-valid slot so a fresh
+      // provider assessment can supply the missing evidence.
+      await deps.db
+        .update(speechAssessments)
+        .set({
+          status: 'insufficient',
+          failureCode: 'INSUFFICIENT_SPEECH',
+        })
+        .where(eq(speechAssessments.id, existingValid.id));
     }
 
     const requestKey = `speech:${claimed.sessionId}:rev:${claimed.processingRevision}:seg:${segment.segmentNo}`;
@@ -667,10 +679,11 @@ export async function processAssessConversationJob(
     sessionId: payload.sessionId,
   });
 
+  const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
   const claim = await claimAssessmentJob(
     deps.db,
     payload.sessionId,
-    deps.staleClaimMs,
+    staleClaimMs,
   );
   if (claim.kind === 'skip') {
     return { outcome: claim.outcome, status: claim.status };
@@ -678,6 +691,21 @@ export async function processAssessConversationJob(
 
   const claimed = claim.context;
   let shouldPurgeEvidence = false;
+  const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
+  const claimHeartbeat = setInterval(() => {
+    void deps.db
+      .execute(
+        sql`
+        UPDATE app.assessment_results
+           SET updated_at = now()
+         WHERE id = ${claimed.resultId}
+           AND processing_revision = ${claimed.processingRevision}
+           AND assessed_at IS NULL
+      `,
+      )
+      .catch(() => undefined);
+  }, claimHeartbeatMs);
+  claimHeartbeat.unref?.();
 
   try {
     const evidence = await deps.evidenceStore.loadSessionEvidence(
@@ -857,6 +885,7 @@ export async function processAssessConversationJob(
       cefrLevel: scoreOutcome.cefrLevel,
     };
   } finally {
+    clearInterval(claimHeartbeat);
     if (shouldPurgeEvidence) {
       await purgeSessionEvidence(
         deps.db,
