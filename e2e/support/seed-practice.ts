@@ -85,20 +85,18 @@ async function ensureSyntheticRubric(
   `;
   if (existing.length > 0) {
     const rubricId = existing[0]!.id as string;
-    if (activityType !== 'vocab_focus') {
-      const [count] = (await db`
-        SELECT count(*)::int AS count
-          FROM app.rubric_criteria
-         WHERE rubric_version_id = ${rubricId}
-      `) as Array<{ count: number }>;
-      if (count?.count === 0) {
-        if (existing[0]!.sealed_at) {
-          throw new Error(
-            `E2E synthetic ${activityType} rubric is sealed without criteria; recreate the disposable E2E database`,
-          );
-        }
-        await insertSyntheticRubricCriteria(db, rubricId);
+    const [count] = (await db`
+      SELECT count(*)::int AS count
+        FROM app.rubric_criteria
+       WHERE rubric_version_id = ${rubricId}
+    `) as Array<{ count: number }>;
+    if (count?.count === 0) {
+      if (existing[0]!.sealed_at) {
+        throw new Error(
+          `E2E synthetic ${activityType} rubric is sealed without criteria; recreate the disposable E2E database`,
+        );
       }
+      await insertSyntheticRubricCriteria(db, rubricId);
     }
     if (!existing[0]!.sealed_at) {
       await db`
@@ -127,9 +125,7 @@ async function ensureSyntheticRubric(
     RETURNING id
   `;
   const rubricId = rubric!.id as string;
-  if (activityType !== 'vocab_focus') {
-    await insertSyntheticRubricCriteria(db, rubricId);
-  }
+  await insertSyntheticRubricCriteria(db, rubricId);
   await db`
     UPDATE app.rubric_versions
        SET sealed_at = now()
