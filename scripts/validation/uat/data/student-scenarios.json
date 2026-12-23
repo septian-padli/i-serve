@@ -5,7 +5,7 @@
   "scenarios": [
     {
       "id": "UAT-ST-01",
-      "acceptanceIds": ["P24-A03", "P24-A04"],
+      "acceptanceIds": ["P24-A04"],
       "roadmapIds": ["P01", "P18"],
       "role": "Student (Mahasiswa)",
       "objective": "Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran.",

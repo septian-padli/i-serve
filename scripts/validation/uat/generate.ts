@@ -80,7 +80,7 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
     '# Run 6B UAT Operator Handoff',
     '',
     '> Status: `PREPARATION_ONLY_NO_PARTICIPANT_UAT` | Run 6A generated offline.',
-    '> Run 6B prereqs are owned and compiled by M0 into `docs/feature/release-validation/run-6b/uat/run-6b-prerequisites.md`; this document is the H4 source input.',
+    '> Run 6B prereqs are owned and compiled by M0 into `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact, not present in Run 6A); this document is the H4 source input.',
     '',
     '## Mandatory prerequisites before any live UAT',
     '',
@@ -105,7 +105,7 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
     '- Run 6B environment, approved device/browser matrix, provider quota and budget remain OPEN (UAT-RS-06, UAT-RS-09).',
   );
   lines.push(
-    '- Voice recording persistence and transcript persistence remain disabled pending O-12 approval (UAT-RS-04).',
+    '- Voice recording persistence and transcript persistence remain disabled pending O-12 approval (`docs/REQUIREMENTS.md` §8 and BR-006; UAT-RS-04).',
   );
   lines.push(
     '- No Docker, database, external network, provider call or browser was used in Run 6A.',

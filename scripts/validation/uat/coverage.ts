@@ -1,9 +1,25 @@
-export const P24_ACCEPTANCE_IDS = Object.freeze(
-  Array.from(
-    { length: 20 },
-    (_, i) => `P24-A${String(i + 1).padStart(2, '0')}`,
-  ),
-);
+export const P24_ACCEPTANCE_IDS = Object.freeze([
+  'P24-A01',
+  'P24-A02',
+  'P24-A03',
+  'P24-A04',
+  'P24-A05',
+  'P24-A06',
+  'P24-A07',
+  'P24-A08',
+  'P24-A09',
+  'P24-A10',
+  'P24-A11',
+  'P24-A12',
+  'P24-A13',
+  'P24-A14',
+  'P24-A15',
+  'P24-A16',
+  'P24-A17',
+  'P24-A18',
+  'P24-A19',
+  'P24-A20',
+] as const);
 export type P24CoverageRow = {
   readonly id: string;
   readonly area: string;
@@ -23,7 +39,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'UAT scope and entry criteria',
     acceptanceCriteria:
       'uat-plan.md states synthetic-only preparation, A01-A20 matrix, scope, open gates and Run 6B handoff',
-    evidence: 'uat-plan.md; uat-acceptance-matrix.csv',
+    evidence: 'uat-plan.md; uat-acceptance-matrix.csv; UAT-RS-04; UAT-RS-06',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-04', 'UAT-RS-06'],
@@ -36,10 +52,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Versioned environment and release-candidate identification',
     acceptanceCriteria:
       'Operator records build/version ID, environment identity and release candidate before Run 6B',
-    evidence: 'uat-plan.md §4; uat-operator.md; validate-package.ts',
+    evidence: 'uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06',
     audience: 'ISOLATION',
     scenarioIds: [],
-    prerequisiteIds: ['UAT-RS-06'],
+    prerequisiteIds: ['UAT-RS-04', 'UAT-RS-06'],
     status: 'PROPOSED',
     owner: 'Technical Operator',
   },
@@ -50,7 +66,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Synthetic accounts provisioned; no real participant identity or public Lecturer escalation',
     evidence:
-      'uat-plan.md §5; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05',
+      'uat-plan.md §5; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06',
     audience: 'MIXED',
     scenarioIds: ['UAT-ST-01', 'UAT-LC-01', 'UAT-LC-05'],
     prerequisiteIds: ['UAT-RS-06'],
@@ -64,9 +80,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Student invitation, verification, login, logout and password recovery',
     acceptanceCriteria:
       'Synthetic Student completes invite/verify/login/logout/recovery without role escalation',
-    evidence: 'UAT-ST-01; uat-student.md',
+    evidence: 'UAT-ST-01; uat-student.md; UAT-RS-06',
     audience: 'MIXED',
-    scenarioIds: ['UAT-ST-01', 'UAT-LC-01'],
+    scenarioIds: ['UAT-ST-01'],
     prerequisiteIds: ['UAT-RS-06'],
     status: 'PROPOSED',
     owner: 'Technical Operator',
@@ -77,7 +93,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Published Unit -> Scenario -> optional activities visibility',
     acceptanceCriteria:
       'Draft/invalid content absent from Student catalog; published content opens with valid readiness',
-    evidence: 'UAT-ST-02; uat-student.md',
+    evidence: 'UAT-ST-02; uat-student.md; UAT-RS-08',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-02'],
     prerequisiteIds: ['UAT-RS-08'],
@@ -91,7 +107,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Briefing, microphone readiness, live conversation, objective lifecycle and post-session assessment',
     acceptanceCriteria:
       'Terminal outcome recorded once; withheld/pending stays non-scored while approvals are open',
-    evidence: 'UAT-ST-03; uat-student.md',
+    evidence: 'UAT-ST-03; uat-student.md; UAT-RS-01; UAT-RS-04',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-03'],
     prerequisiteIds: ['UAT-RS-01', 'UAT-RS-04'],
@@ -104,7 +120,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Eligible alternative resolution and manual finish semantics',
     acceptanceCriteria:
       'Eligible resolutions recorded once; cancelled session does not unlock downstream activity',
-    evidence: 'UAT-ST-04; uat-student.md',
+    evidence: 'UAT-ST-04; uat-student.md; UAT-RS-03',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-04'],
     prerequisiteIds: ['UAT-RS-03'],
@@ -117,7 +133,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Permission denial, recovery and barge-in handling',
     acceptanceCriteria:
       'Denied permission gives recovery guidance; no fabricated score from failed audio',
-    evidence: 'UAT-ST-05; uat-student.md',
+    evidence: 'UAT-ST-05; uat-student.md; UAT-RS-09',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-05'],
     prerequisiteIds: ['UAT-RS-09'],
@@ -131,7 +147,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Session reconnect, inactivity/duration timeout and pending assessment recovery',
     acceptanceCriteria:
       'Reconnect restores state without duplicate progress; timeout terminates once without fabricated score',
-    evidence: 'UAT-ST-06; uat-student.md',
+    evidence: 'UAT-ST-06; uat-student.md; UAT-RS-06; UAT-RS-07',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-06'],
     prerequisiteIds: ['UAT-RS-06', 'UAT-RS-07'],
@@ -145,7 +161,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Five unique eligible questions, mixed Boolean/audio answers, post-completion assessment',
     acceptanceCriteria:
       'False correct not missing; incorrect false not speech penalty; withheld when formula unapproved',
-    evidence: 'UAT-ST-07; uat-student.md',
+    evidence: 'UAT-ST-07; uat-student.md; UAT-RS-01; UAT-RS-02',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-07'],
     prerequisiteIds: ['UAT-RS-01', 'UAT-RS-02'],
@@ -154,12 +170,12 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
   },
   {
     id: 'P24-A11',
-    area: 'Contextual eligibility and insufficient-question handling',
+    area: 'Contextual eligibility and insufficient-question handling subject to approved mappings',
     requirement:
       'Server-side evidence-derived eligibility and explicit insufficient-candidate state',
     acceptanceCriteria:
       'Invalidated facts excluded; client claims rejected; no partial package when fewer than five eligible',
-    evidence: 'UAT-ST-08; uat-student.md',
+    evidence: 'UAT-ST-08; uat-student.md; UAT-RS-03',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-08'],
     prerequisiteIds: ['UAT-RS-03'],
@@ -173,7 +189,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Reference-text pronunciation, approved retry rules, independent session score',
     acceptanceCriteria:
       'Invalid/silent audio never scored as academic zero; unrelated activity scores unchanged',
-    evidence: 'UAT-ST-09; uat-student.md',
+    evidence: 'UAT-ST-09; uat-student.md; UAT-RS-01; UAT-RS-02',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-09'],
     prerequisiteIds: ['UAT-RS-01', 'UAT-RS-02'],
@@ -187,10 +203,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'History list, per-activity detail, withheld/pending/failed/cancelled states, cross-account isolation',
     acceptanceCriteria:
       'No combined score; own results only; version and status visible',
-    evidence: 'UAT-ST-10; uat-student.md',
+    evidence: 'UAT-ST-10; uat-student.md; UAT-RS-01; UAT-RS-04',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-10'],
-    prerequisiteIds: [],
+    prerequisiteIds: ['UAT-RS-01', 'UAT-RS-04'],
     status: 'PROPOSED',
     owner: 'Researcher / Technical Operator',
   },
@@ -201,7 +217,8 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Dashboard, unit/scenario statistics, user history and authorized session result detail',
     acceptanceCriteria:
       'Only assigned/owned records visible; cross-student or Student-role access denied; no combined scores',
-    evidence: 'UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md',
+    evidence:
+      'UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md; UAT-RS-06',
     audience: 'LECTURER',
     scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04'],
     prerequisiteIds: ['UAT-RS-06'],
@@ -215,15 +232,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Export authorization, de-identification, voice/transcript prohibition and stop conditions',
     acceptanceCriteria:
       'Unauthorized export denied; no voice recording or transcript persistence; privacy gate stays OPEN',
-    evidence: 'UAT-LC-05; UAT-ST-11; uat-researcher.md; uat-operator.md',
+    evidence:
+      'UAT-LC-05; UAT-ST-11; uat-researcher.md; uat-operator.md; UAT-RS-04; UAT-RS-05; UAT-RS-09',
     audience: 'MIXED',
-    scenarioIds: [
-      'UAT-LC-02',
-      'UAT-LC-03',
-      'UAT-LC-04',
-      'UAT-LC-05',
-      'UAT-ST-11',
-    ],
+    scenarioIds: ['UAT-LC-05', 'UAT-ST-11'],
     prerequisiteIds: ['UAT-RS-04', 'UAT-RS-05', 'UAT-RS-09'],
     status: 'PROPOSED',
     owner: 'Researcher / Ethics-Privacy owner',
@@ -234,10 +246,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Bilingual UI consistency with English exercise content',
     acceptanceCriteria:
       'Locale switch updates UI labels/messages; reference text and questions stay English at 320px and 200% zoom',
-    evidence: 'UAT-ST-11; uat-student.md',
+    evidence: 'UAT-ST-11; uat-student.md; UAT-RS-09',
     audience: 'STUDENT',
     scenarioIds: ['UAT-ST-11'],
-    prerequisiteIds: [],
+    prerequisiteIds: ['UAT-RS-09'],
     status: 'PROPOSED',
     owner: 'Technical Operator',
   },
@@ -248,9 +260,11 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Prepared physical-device and browser checklist (not executed offline)',
     acceptanceCriteria:
       'Device/browser matrix recorded PREPARED_NOT_EXECUTED; no claimed device validation',
-    evidence: 'uat-operator.md; uat-plan.md; validate-package.ts',
+    evidence:
+      'uat-operator.md; uat-plan.md; validate-package.ts; UAT-RS-01; UAT-RS-02; UAT-RS-05; UAT-RS-06; UAT-RS-08; UAT-RS-09',
     audience: 'MIXED',
     scenarioIds: [
+      'UAT-ST-11',
       'UAT-LC-01',
       'UAT-LC-02',
       'UAT-LC-03',
@@ -261,6 +275,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'UAT-RS-01',
       'UAT-RS-02',
       'UAT-RS-05',
+      'UAT-RS-06',
       'UAT-RS-08',
       'UAT-RS-09',
     ],
@@ -275,7 +290,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Release-blocking vs non-blocking rules, blank evidence fields and escalation path defined',
     evidence:
-      'uat-operator.md; uat-researcher.md; uat-plan.md; uat-scenarios.csv',
+      'uat-operator.md; uat-researcher.md; uat-plan.md; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: [
@@ -284,6 +299,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'UAT-RS-03',
       'UAT-RS-04',
       'UAT-RS-05',
+      'UAT-RS-07',
       'UAT-RS-08',
     ],
     status: 'PROPOSED',
@@ -297,7 +313,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Scenario CSV and journey templates have blank actual/evidence/result; no fabricated feedback or signature',
     evidence:
-      'uat-scenarios.csv; uat-journeys.md; uat-operator.md; validate-package.ts',
+      'uat-scenarios.csv; uat-journeys.md; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: [
@@ -317,10 +333,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status',
     acceptanceCriteria:
       'uat-acceptance-matrix.csv tracks P01..P24 with status and evidence; validator enforces full coverage',
-    evidence: 'uat-acceptance-matrix.csv; validate-package.ts; coverage.ts',
+    evidence: 'uat-acceptance-matrix.csv; uat-roadmap-traceability.csv; validate-package.ts; coverage.ts; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
-    prerequisiteIds: [],
+    prerequisiteIds: ['UAT-RS-08'],
     status: 'PROPOSED',
     owner: 'H4 / M0',
   },

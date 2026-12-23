@@ -34,6 +34,37 @@ describe('J6-15..J6-20 offline journey matrix', () => {
     expect(audiences).toEqual({ STUDENT: true, LECTURER: true, MIXED: true });
   });
 
+  test('references only defined P24 acceptance and scenario ids', () => {
+    const definedScenarios = new Set([
+      'UAT-ST-01',
+      'UAT-ST-02',
+      'UAT-ST-03',
+      'UAT-ST-04',
+      'UAT-ST-05',
+      'UAT-ST-06',
+      'UAT-ST-07',
+      'UAT-ST-08',
+      'UAT-ST-09',
+      'UAT-ST-10',
+      'UAT-ST-11',
+      'UAT-LC-01',
+      'UAT-LC-02',
+      'UAT-LC-03',
+      'UAT-LC-04',
+      'UAT-LC-05',
+    ]);
+    const definedAcceptance = new Set(
+      Array.from({ length: 20 }, (_, i) =>
+        `P24-A${String(i + 1).padStart(2, '0')}`,
+      ),
+    );
+    for (const journey of J6_15_TO_J6_20) {
+      for (const id of journey.acceptanceIds)
+        expect(definedAcceptance.has(id)).toBe(true);
+      for (const id of journey.scenarioIds)
+        expect(definedScenarios.has(id)).toBe(true);
+    }
+  });
   test('covers every participant-facing P24 acceptance criterion via journeys', () => {
     const covered: Record<string, true> = {};
     for (const journey of J6_15_TO_J6_20) {

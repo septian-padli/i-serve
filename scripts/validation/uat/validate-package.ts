@@ -1,4 +1,8 @@
-import { P24_UAT_COVERAGE, type P24CoverageRow } from './coverage';
+import {
+  P24_ACCEPTANCE_IDS,
+  P24_UAT_COVERAGE,
+  type P24CoverageRow,
+} from './coverage';
 
 export type ValidationResult = {
   readonly ok: boolean;
@@ -58,12 +62,7 @@ export type UatBundle = {
   };
 };
 
-const ACCEPTANCE_IDS = Object.freeze(
-  Array.from(
-    { length: 20 },
-    (_, i) => `P24-A${String(i + 1).padStart(2, '0')}`,
-  ),
-);
+const ACCEPTANCE_IDS = P24_ACCEPTANCE_IDS;
 const ROADMAP_IDS = Object.freeze(
   Array.from({ length: 24 }, (_, i) => `P${String(i + 1).padStart(2, '0')}`),
 );
@@ -96,7 +95,6 @@ const BLANK_UNTIL_UAT_FIELDS = [
 const PLAN_LEVEL_ACCEPTANCE_IDS: Record<string, true> = {
   'P24-A01': true,
   'P24-A02': true,
-  'P24-A17': true,
   'P24-A18': true,
   'P24-A19': true,
   'P24-A20': true,
@@ -110,7 +108,13 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   const roadmapById: Record<string, string[]> = {};
   for (const id of ACCEPTANCE_IDS) acceptanceById[id] = [];
   for (const id of ROADMAP_IDS) roadmapById[id] = [];
-  for (const row of P24_UAT_COVERAGE) coverageById[row.id] = row;
+  for (const row of P24_UAT_COVERAGE) {
+    if (coverageById[row.id]) errors.push(`duplicate coverage row: ${row.id}`);
+    coverageById[row.id] = row;
+  }
+  for (const id of ACCEPTANCE_IDS) {
+    if (!coverageById[id]) errors.push(`missing coverage row: ${id}`);
+  }
 
   const scenarios: Scenario[] = [
     ...bundle.student.scenarios,

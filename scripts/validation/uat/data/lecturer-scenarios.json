@@ -5,7 +5,7 @@
   "scenarios": [
     {
       "id": "UAT-LC-01",
-      "acceptanceIds": ["P24-A04"],
+      "acceptanceIds": ["P24-A03"],
       "roadmapIds": ["P01", "P16"],
       "role": "Lecturer (Dosen)",
       "objective": "Verifikasi login, akses /admin, pembuatan dan penerbitan Unit, Skenario, serta aktivitas dengan kontrol konten siap/draft/invalid.",
@@ -57,7 +57,7 @@
     },
     {
       "id": "UAT-LC-03",
-      "acceptanceIds": ["P24-A15"],
+      "acceptanceIds": ["P24-A14"],
       "roadmapIds": ["P10", "P11", "P16"],
       "role": "Lecturer (Dosen)",
       "objective": "Verifikasi pengelolaan bank soal Catch the Point, kunci jawaban, pool teks Language Boost, dan unggahan aset audio/gambar.",
@@ -83,7 +83,7 @@
     },
     {
       "id": "UAT-LC-04",
-      "acceptanceIds": ["P24-A17"],
+      "acceptanceIds": ["P24-A14"],
       "roadmapIds": ["P06", "P15", "P16"],
       "role": "Lecturer (Dosen)",
       "objective": "Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun.",
@@ -109,7 +109,7 @@
     },
     {
       "id": "UAT-LC-05",
-      "acceptanceIds": ["P24-A17"],
+      "acceptanceIds": ["P24-A03"],
       "roadmapIds": ["P10", "P11", "P15"],
       "role": "Lecturer (Dosen)",
       "objective": "Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif.",

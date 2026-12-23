@@ -4,11 +4,11 @@
 
 | ID | Audience | Acceptance IDs | Scenario IDs | Status |
 | --- | --- | --- | --- | --- |
-| J6-15 | MIXED | P24-A03, P24-A04, P24-A05, P24-A14 | UAT-ST-01, UAT-ST-02, UAT-LC-01 | NOT_RUN_OFFLINE |
+| J6-15 | MIXED | P24-A03, P24-A04, P24-A05 | UAT-ST-01, UAT-ST-02, UAT-LC-01 | NOT_RUN_OFFLINE |
 | J6-16 | STUDENT | P24-A06, P24-A07, P24-A08, P24-A09 | UAT-ST-03, UAT-ST-04, UAT-ST-05, UAT-ST-06 | NOT_RUN_OFFLINE |
 | J6-17 | STUDENT | P24-A10, P24-A11 | UAT-ST-07, UAT-ST-08 | NOT_RUN_OFFLINE |
 | J6-18 | STUDENT | P24-A12, P24-A13 | UAT-ST-09, UAT-ST-10 | NOT_RUN_OFFLINE |
-| J6-19 | LECTURER | P24-A15, P24-A17 | UAT-LC-02, UAT-LC-03, UAT-LC-04, UAT-LC-05 | NOT_RUN_OFFLINE |
+| J6-19 | LECTURER | P24-A03, P24-A14, P24-A15 | UAT-LC-02, UAT-LC-03, UAT-LC-04, UAT-LC-05 | NOT_RUN_OFFLINE |
 | J6-20 | MIXED | P24-A16, P24-A17 | UAT-ST-11, UAT-LC-02 | NOT_RUN_OFFLINE |
 
 ## Journey detail
@@ -16,7 +16,7 @@
 ### J6-15 — Akun sintetis, peran, dan penemuan konten
 
 - **Audience:** MIXED
-- **Acceptance IDs:** P24-A03, P24-A04, P24-A05, P24-A14
+- **Acceptance IDs:** P24-A03, P24-A04, P24-A05
 - **Linked scenarios:** UAT-ST-01, UAT-ST-02, UAT-LC-01
 - **Status:** NOT_RUN_OFFLINE
 - **Steps:**
@@ -72,7 +72,7 @@
 ### J6-19 — Kesiapan akademik, konfigurasi tersegel, bank konten, dan aset
 
 - **Audience:** LECTURER
-- **Acceptance IDs:** P24-A15, P24-A17
+- **Acceptance IDs:** P24-A03, P24-A14, P24-A15
 - **Linked scenarios:** UAT-LC-02, UAT-LC-03, UAT-LC-04, UAT-LC-05
 - **Status:** NOT_RUN_OFFLINE
 - **Steps:**
@@ -92,7 +92,7 @@
 - **Steps:**
   1. Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.
   1. Verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.
-  1. Serahkan paket ke M0 untuk kompilasi run-6b-prerequisites.md.
-- **Expected result:** UI mengikuti locale tanpa mengubah latihan; tampilan terbaca; gerbang akademik/privasi tetapOPEN/BLOCKED sampai disetujui pemilik.
+  1. Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact).
+- **Expected result:** UI mengikuti locale tanpa mengubah latihan; tampilan terbaca; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.
 - **Evidence to capture in Run 6B:** Tangkapan layar sintetis pada ukuran disetujui, matriks prasyarat bertanda OPEN/BLOCKED, tanpa tanda tangan rekaan.
 - **Participant limitation:** Synthetic UI content only; no participant feedback or signoff simulated.

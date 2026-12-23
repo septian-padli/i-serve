@@ -25,7 +25,7 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     id: 'J6-15',
     title: 'Akun sintetis, peran, dan penemuan konten',
     audience: 'MIXED',
-    acceptanceIds: ['P24-A03', 'P24-A04', 'P24-A05', 'P24-A14'],
+    acceptanceIds: ['P24-A03', 'P24-A04', 'P24-A05'],
     scenarioIds: ['UAT-ST-01', 'UAT-ST-02', 'UAT-LC-01'],
     steps: [
       'Operator menyiapkan akun Student dan Lecturer sintetis.',
@@ -102,7 +102,7 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     id: 'J6-19',
     title: 'Kesiapan akademik, konfigurasi tersegel, bank konten, dan aset',
     audience: 'LECTURER',
-    acceptanceIds: ['P24-A15', 'P24-A17'],
+    acceptanceIds: ['P24-A03', 'P24-A14', 'P24-A15'],
     scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04', 'UAT-LC-05'],
     steps: [
       'Periksa /admin/learning/readiness, publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.',
@@ -126,10 +126,10 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     steps: [
       'Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.',
       'Verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.',
-      'Serahkan paket ke M0 untuk kompilasi run-6b-prerequisites.md.',
+      'Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact).',
     ],
     expectedResult:
-      'UI mengikuti locale tanpa mengubah latihan; tampilan terbaca; gerbang akademik/privasi tetapOPEN/BLOCKED sampai disetujui pemilik.',
+      'UI mengikuti locale tanpa mengubah latihan; tampilan terbaca; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.',
     evidence:
       'Tangkapan layar sintetis pada ukuran disetujui, matriks prasyarat bertanda OPEN/BLOCKED, tanpa tanda tangan rekaan.',
     participantLimitation:

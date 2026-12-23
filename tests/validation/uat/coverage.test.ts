@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { P24_UAT_COVERAGE } from '../../../scripts/validation/uat/coverage';
+import {
+  P24_ACCEPTANCE_IDS,
+  P24_UAT_COVERAGE,
+} from '../../../scripts/validation/uat/coverage';
 import { P01_TO_P24_TRACEABILITY } from '../../../scripts/validation/uat/roadmap-trace';
 describe('P24 A01-A20 UAT coverage', () => {
   test('defines exactly twenty acceptance criteria with required fields', () => {
@@ -14,6 +17,31 @@ describe('P24 A01-A20 UAT coverage', () => {
       expect(row.status).toBe('PROPOSED');
       expect(row.owner).toBeTruthy();
     }
+  });
+  test('uses exact Run 6A brief definitions for A01-A20', () => {
+    expect(P24_ACCEPTANCE_IDS).toHaveLength(20);
+    expect(P24_UAT_COVERAGE.map((r) => r.area)).toEqual([
+      'UAT scope and entry criteria',
+      'Versioned environment and release-candidate identification',
+      'Artificial test account requirements',
+      'Student invitation and authentication journey',
+      'Learning catalog and scenario discovery',
+      'Meet the Guest normal completion',
+      'Meet the Guest alternative resolution and manual completion',
+      'Microphone denial, recovery and interruption',
+      'Conversation reconnect and timeout',
+      'Catch the Point mixed-answer journey',
+      'Contextual eligibility and insufficient-question handling subject to approved mappings',
+      'Language Boost item attempts, retry and result handling',
+      'Student results, history and withheld states',
+      'Lecturer monitoring and authorized result inspection',
+      'Research export authorization and privacy boundaries',
+      'Indonesian and English UX',
+      'Mobile and desktop physical-device checklist',
+      'Incident reporting, defect severity and retest procedure',
+      'UAT evidence collection and sign-off templates',
+      'Traceability matrix covering P01-P24',
+    ]);
   });
   test('maps acceptance criteria to required scenario and prerequisite ids', () => {
     const audienceIsolation = P24_UAT_COVERAGE.filter(
@@ -34,6 +62,7 @@ describe('P24 A01-A20 UAT coverage', () => {
       'P24-A20',
     ]);
     for (const row of P24_UAT_COVERAGE) {
+      expect(row.prerequisiteIds.length).toBeGreaterThan(0);
       if (planLevel.has(row.id)) continue;
       expect(row.scenarioIds.length).toBeGreaterThan(0);
     }

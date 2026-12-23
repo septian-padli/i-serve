@@ -6,7 +6,7 @@
   "prerequisites": [
     {
       "id": "UAT-RS-01",
-      "acceptanceIds": ["P24-A18"],
+      "acceptanceIds": ["P24-A06", "P24-A10", "P24-A12", "P24-A13"],
       "roadmapIds": ["P15"],
       "title": "Persetujuan rubric dan formula penilaian",
       "owner": "Researcher",
@@ -17,7 +17,7 @@
     },
     {
       "id": "UAT-RS-02",
-      "acceptanceIds": ["P24-A18"],
+      "acceptanceIds": ["P24-A10", "P24-A12"],
       "roadmapIds": ["P04", "P05", "P16"],
       "title": "Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost",
       "owner": "Researcher",
@@ -28,7 +28,7 @@
     },
     {
       "id": "UAT-RS-03",
-      "acceptanceIds": ["P24-A18"],
+      "acceptanceIds": ["P24-A07", "P24-A11"],
       "roadmapIds": ["P12", "P16"],
       "title": "Persetujuan pemetaan eligibilitas kontekstual P12",
       "owner": "Researcher",
@@ -39,18 +39,18 @@
     },
     {
       "id": "UAT-RS-04",
-      "acceptanceIds": ["P24-A18", "P24-A19"],
+      "acceptanceIds": ["P24-A01", "P24-A02", "P24-A06", "P24-A13", "P24-A15", "P24-A18", "P24-A19"],
       "roadmapIds": ["P17", "P20"],
       "title": "Persetujuan privasi, rekaman suara, dan consent peserta",
       "owner": "Researcher + Ethics/Privacy owner",
       "status": "BLOCKED_EXTERNAL_DECISION",
-      "evidenceOrDecision": "O-12; docs/PRIVACY.md; voice recording persistence dan transcript persistence dinonaktifkan",
+      "evidenceOrDecision": "O-12 (docs/REQUIREMENTS.md §8 dan BR-006); voice recording persistence dan transcript persistence dinonaktifkan; dokumen privasi khusus bukan artifact repo ini",
       "impact": "Menjadi gerbang keras sebelum UAT nyata dengan peserta: tanpa persetujuan, hanya akun sintetis yang boleh digunakan dan tidak ada pemrosesan peserta nyata.",
       "activationCondition": "Persetujuan tertulis untuk consent, retensi/evakuasi data, dan batas pemrosesan suara."
     },
     {
       "id": "UAT-RS-05",
-      "acceptanceIds": ["P24-A18"],
+      "acceptanceIds": ["P24-A15", "P24-A18"],
       "roadmapIds": ["P15", "P17"],
       "title": "Persetujuan kalibrasi manusia dan toleransi penyedia",
       "owner": "Researcher",
@@ -61,7 +61,7 @@
     },
     {
       "id": "UAT-RS-06",
-      "acceptanceIds": ["P24-A19"],
+      "acceptanceIds": ["P24-A01", "P24-A02", "P24-A03", "P24-A04", "P24-A09", "P24-A14", "P24-A17", "P24-A19"],
       "roadmapIds": ["P19", "P20"],
       "title": "Lingkungan UAT, perangkat, anggaran, dan penyedia AI",
       "owner": "Technical Operator + Project Lead",
@@ -72,18 +72,18 @@
     },
     {
       "id": "UAT-RS-07",
-      "acceptanceIds": ["P24-A19"],
+      "acceptanceIds": ["P24-A09", "P24-A18", "P24-A19"],
       "roadmapIds": ["P20", "P22", "P23"],
       "title": "Rollback, monitoring, dan stop conditions",
       "owner": "Technical Operator + Researcher",
       "status": "OPEN",
-      "evidenceOrDecision": "docs/DEPLOYMENT.md; docs/OBSERVABILITY.md; docs/feature/conversation/run-3/migration-rollback.md",
+      "evidenceOrDecision": "docs/DEPLOYMENT.md; docs/TEST_STRATEGY.md; docs/feature/conversation/run-3/migration-rollback.md",
       "impact": "Diperlukan sebelum sesi UAT nyata dimulai agar kegagalan dapat dihentikan dan dipulihkan tanpa kehilangan integritas data.",
       "activationCondition": "Operator menetapkan prosedur rollback, monitoring, kriteria penghentian, dan jalur eskalasi defect."
     },
     {
       "id": "UAT-RS-08",
-      "acceptanceIds": ["P24-A18", "P24-A19"],
+      "acceptanceIds": ["P24-A05", "P24-A17", "P24-A18", "P24-A19", "P24-A20"],
       "roadmapIds": ["P15", "P21", "P22"],
       "title": "Kesiapan konten akademik Unit 2 dan Unit 5",
       "owner": "Lecturer + Researcher",
@@ -94,7 +94,7 @@
     },
     {
       "id": "UAT-RS-09",
-      "acceptanceIds": ["P24-A19"],
+      "acceptanceIds": ["P24-A08", "P24-A15", "P24-A16", "P24-A17", "P24-A19"],
       "roadmapIds": ["P19", "P20"],
       "title": "Matriks perangkat, browser, dan kuota uji",
       "owner": "Technical Operator",

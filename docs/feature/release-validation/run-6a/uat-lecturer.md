@@ -5,18 +5,18 @@
 
 | ID | Audiens | Peran | P24 / Roadmap | Tujuan | Status |
 | --- | --- | --- | --- | --- | --- |
-| UAT-LC-01 | Lecturer | Lecturer (Dosen) | P24-A04 / P01, P16 | Verifikasi login, akses /admin, pembuatan dan penerbitan Unit, Skenario, serta aktivitas dengan kontrol konten siap/draft/invalid. | PROPOSED |
+| UAT-LC-01 | Lecturer | Lecturer (Dosen) | P24-A03 / P01, P16 | Verifikasi login, akses /admin, pembuatan dan penerbitan Unit, Skenario, serta aktivitas dengan kontrol konten siap/draft/invalid. | PROPOSED |
 | UAT-LC-02 | Lecturer | Lecturer (Dosen) | P24-A14 / P07, P08, P16 | Verifikasi kebijakan kesiapan akademik, penolakan konten real dengan konfigurasi synthetic, dan penyegelan konfigurasi versi persis satu kali. | PROPOSED |
-| UAT-LC-03 | Lecturer | Lecturer (Dosen) | P24-A15 / P10, P11, P16 | Verifikasi pengelolaan bank soal Catch the Point, kunci jawaban, pool teks Language Boost, dan unggahan aset audio/gambar. | PROPOSED |
-| UAT-LC-04 | Lecturer | Lecturer (Dosen) | P24-A17 / P06, P15, P16 | Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun. | PROPOSED |
-| UAT-LC-05 | Lecturer | Lecturer (Dosen) | P24-A17 / P10, P11, P15 | Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif. | PROPOSED |
+| UAT-LC-03 | Lecturer | Lecturer (Dosen) | P24-A14 / P10, P11, P16 | Verifikasi pengelolaan bank soal Catch the Point, kunci jawaban, pool teks Language Boost, dan unggahan aset audio/gambar. | PROPOSED |
+| UAT-LC-04 | Lecturer | Lecturer (Dosen) | P24-A14 / P06, P15, P16 | Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun. | PROPOSED |
+| UAT-LC-05 | Lecturer | Lecturer (Dosen) | P24-A03 / P10, P11, P15 | Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif. | PROPOSED |
 
 ## Detail skenario
 
 ### UAT-LC-01 — Verifikasi login, akses /admin, pembuatan dan penerbitan Unit, Skenario, serta aktivitas dengan kontrol konten siap/draft/invalid.
 
 - **Peran:** Lecturer (Dosen)
-- **Cakupan:** P24-A04 (P01, P16)
+- **Cakupan:** P24-A03 (P01, P16)
 - **Prasyarat:** Akun Lecturer sintetis disetujui operator; akun Student sintetis tersedia untuk penyemakan katalog; tidak ada data peserta nyata.
 - **Lingkungan:** Environment UAT dengan penyimpanan aset mock disetujui bila O-11 masih terbuka.
 - **Data uji:** [UAT SYNTHETIC] Unit dan Skenario berakhiran <run_id>; satu aktivitas sengaja tidak lengkap.
@@ -58,7 +58,7 @@
 ### UAT-LC-03 — Verifikasi pengelolaan bank soal Catch the Point, kunci jawaban, pool teks Language Boost, dan unggahan aset audio/gambar.
 
 - **Peran:** Lecturer (Dosen)
-- **Cakupan:** P24-A15 (P10, P11, P16)
+- **Cakupan:** P24-A14 (P10, P11, P16)
 - **Prasyarat:** Unit dan Skenario aktif; izin unggah aset mock tersedia; kunci Boolean kanonik disetujui bila konten real diuji.
 - **Lingkungan:** Environment UAT dengan LocalMockAssetStorage/MockTtsGenerator bila O-11 masih terbuka.
 - **Data uji:** Synthetic question pool minimal 5 eligible; 13 kunci penjelasan uji negatif; 3 referensi vocab; berkas audio sintetis.
@@ -79,7 +79,7 @@
 ### UAT-LC-04 — Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun.
 
 - **Peran:** Lecturer (Dosen)
-- **Cakupan:** P24-A17 (P06, P15, P16)
+- **Cakupan:** P24-A14 (P06, P15, P16)
 - **Prasyarat:** Beberapa sesi Student sintetis dengan status berbeda; data statistik tersedia di /admin.
 - **Lingkungan:** Environment UAT dengan akun Student dan Lecturer sintetis terpisah.
 - **Data uji:** Synthetic students A dan B; sesi selesai, withheld, failed, dan cancelled.
@@ -100,7 +100,7 @@
 ### UAT-LC-05 — Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif.
 
 - **Peran:** Lecturer (Dosen)
-- **Cakupan:** P24-A17 (P10, P11, P15)
+- **Cakupan:** P24-A03 (P10, P11, P15)
 - **Prasyarat:** Dua akun Student sintetis aktif dengan sesi uji minimal.
 - **Lingkungan:** Environment UAT dengan endpoint /admin/users dan /admin/users/[userSlug].
 - **Data uji:** Synthetic student suspend-target@example.test; bukan akun peserta nyata.

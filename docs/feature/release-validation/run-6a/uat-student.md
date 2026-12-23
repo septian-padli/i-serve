@@ -5,7 +5,7 @@
 
 | ID | Audiens | Peran | P24 / Roadmap | Tujuan | Status |
 | --- | --- | --- | --- | --- | --- |
-| UAT-ST-01 | Student | Student (Mahasiswa) | P24-A03, P24-A04 / P01, P18 | Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran. | PROPOSED |
+| UAT-ST-01 | Student | Student (Mahasiswa) | P24-A04 / P01, P18 | Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran. | PROPOSED |
 | UAT-ST-02 | Student | Student (Mahasiswa) | P24-A05 / P02, P08, P16 | Verifikasi penemuan unit, materi, skenario, dan aktivitas yang dipublikasikan serta tersedia. | PROPOSED |
 | UAT-ST-03 | Student | Student (Mahasiswa) | P24-A06 / P01, P03, P09 | Verifikasi penyelesaian normal Meet the Guest dari briefing hingga penilaian pasca-sesi. | PROPOSED |
 | UAT-ST-04 | Student | Student (Mahasiswa) | P24-A07 / P01, P03, P12 | Verifikasi resolusi alternatif yang sah dan penyelesaian manual Meet the Guest serta dampaknya pada eligibilitas kontekstual. | PROPOSED |
@@ -22,7 +22,7 @@
 ### UAT-ST-01 — Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran.
 
 - **Peran:** Student (Mahasiswa)
-- **Cakupan:** P24-A03, P24-A04 (P01, P18)
+- **Cakupan:** P24-A04 (P01, P18)
 - **Prasyarat:** Akun sintetis disediakan operator; email verifikasi dapat diakses di kotak uji; tidak ada data peserta nyata.
 - **Lingkungan:** Run 6B staging atau environment UAT yang disetujui; mode AI mock untuk pra-pemeriksaan, penyedia disetujui untuk UAT nyata bila diizinkan.
 - **Data uji:** Synthetic account uat.student.<run>@example.test; kata sandi uji; akun Lecturer sintetis untuk undangan.

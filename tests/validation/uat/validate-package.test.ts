@@ -95,12 +95,12 @@ describe('UAT package validator', () => {
   });
 
   test('rejects missing A01-A20 coverage', async () => {
-    const student = await load('student');
-    student.scenarios = student.scenarios.filter((s) => s.id !== 'UAT-ST-11');
+    const researcher = await loadResearcher();
+    researcher.prerequisites = [];
     const result = validateUatPackage({
-      student,
+      student: await load('student'),
       lecturer: await load('lecturer'),
-      researcher: await loadResearcher(),
+      researcher,
     });
     expect(result.ok).toBe(false);
     expect(
@@ -108,9 +108,9 @@ describe('UAT package validator', () => {
     ).toBe(true);
   });
 
-  test('rejects duplicate acceptance id across scenarios', async () => {
+  test('rejects acceptance id absent from coverage scenarioIds', async () => {
     const lecturer = await load('lecturer');
-    lecturer.scenarios[1].acceptanceIds = ['P24-A04'];
+    lecturer.scenarios[1].acceptanceIds = ['P24-A03'];
     const result = validateUatPackage({
       student: await load('student'),
       lecturer,
@@ -119,11 +119,8 @@ describe('UAT package validator', () => {
     expect(result.ok).toBe(false);
     expect(
       result.errors.some((e) =>
-        e.includes('uncovered acceptance ids: P24-A14'),
+        e.includes('UAT-LC-02 claims P24-A03 absent from coverage scenarioIds'),
       ),
-    ).toBe(true);
-    expect(
-      result.errors.some((e) => e.includes('absent from coverage scenarioIds')),
     ).toBe(true);
   });
 
