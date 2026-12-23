@@ -888,6 +888,7 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       scoreMax: '10',
       approvedAt: new Date().toISOString(),
       approvalReference: `test-approval-${suffix}`,
+      synthetic: false,
     });
     const fixtureF = await createPublishedActivityFixture(sql, {
       ...fixtureOptions,

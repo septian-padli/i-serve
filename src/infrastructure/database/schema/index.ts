@@ -8,3 +8,4 @@ export * from './sessions';
 export * from './assessment';
 export * from './statistics';
 export * from './operations';
+export * from './provenance';

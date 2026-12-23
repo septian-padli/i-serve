@@ -63,6 +63,7 @@ import {
   assertConversationCreationAllowed,
   type DomainFailure,
 } from '../conversation/policy-gate';
+import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
 import {
   createSessionSlug,
   requireIfMatch,
@@ -757,9 +758,16 @@ export async function createVocabSession(
         };
       }
 
+      const provenance = await resolveSyntheticProvenance(tx, {
+        activityType: 'vocab_focus',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubric.id,
+      });
       const policyCheck = assertConversationCreationAllowed({
-        unitTitle: unitVersion.title,
-        rubricSourceReference: rubric.sourceReference,
+        provenance,
         rubricApprovedAt: rubric.approvedAt,
       });
       if (!policyCheck.ok) {

@@ -1,7 +1,4 @@
-import {
-  isSyntheticFixture,
-  type PolicyCheckInput,
-} from '../conversation/policy-gate';
+import type { PolicyCheckInput } from '../conversation/policy-gate';
 import {
   formatRationalDecimal,
   normalizeRational,
@@ -261,8 +258,10 @@ function computeComprehension(
 export function evaluateMixedAnswerAssessment(
   input: MixedAnswerInput,
 ): MixedAnswerResult {
-  const authoredSynthetic = isSyntheticFixture(input.policyCheck);
-  const synthetic = input.synthetic && authoredSynthetic;
+  const synthetic =
+    input.synthetic &&
+    input.policyCheck.provenance.status === 'authorized' &&
+    input.policyCheck.provenance.synthetic;
   const acceptedBooleanSlots = input.slots.filter(
     (slot) => slot.status === 'accepted' && slot.answerType === 'boolean',
   ).length;

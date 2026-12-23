@@ -11,6 +11,7 @@ import {
   computeConversationScore,
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
+import { resolveSyntheticProvenance } from '../../features/conversation/synthetic-provenance';
 import {
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
@@ -90,10 +91,12 @@ interface ClaimedActivityContext {
   processingRevision: number;
   rubricVersionId: string;
   aiConfigurationVersionId: string;
+  unitVersionId: string;
+  scenarioVersionId: string;
+  configurationVersionId: string;
   scenarioTitle: string;
   scenarioContext: Record<string, unknown>;
   unitTitle: string;
-  rubricSourceReference: string | null;
   rubricApprovedAt: Date | null;
   synthetic: boolean;
   interactionStatus: string;
@@ -123,6 +126,7 @@ async function claimActivityAssessmentJob(
       interaction_status: string;
       scenario_version_id: string;
       unit_version_id: string;
+      activity_configuration_version_id: string;
       ai_configuration_version_id: string;
       end_reason: string | null;
       synthetic: boolean;
@@ -139,6 +143,7 @@ async function claimActivityAssessmentJob(
              ps.synthetic,
              ps.unit_version_id,
              ps.scenario_version_id,
+             ps.activity_configuration_version_id,
              ps.ai_configuration_version_id,
              ar.id AS result_id,
              ar.rubric_version_id,
@@ -205,7 +210,6 @@ async function claimActivityAssessmentJob(
 
     const [rubricVersion] = await tx
       .select({
-        sourceReference: rubricVersions.sourceReference,
         approvedAt: rubricVersions.approvedAt,
       })
       .from(rubricVersions)
@@ -285,13 +289,15 @@ async function claimActivityAssessmentJob(
         processingRevision: nextRevision,
         rubricVersionId: row.rubric_version_id,
         aiConfigurationVersionId: row.ai_configuration_version_id,
+        unitVersionId: row.unit_version_id,
+        scenarioVersionId: row.scenario_version_id,
+        configurationVersionId: row.activity_configuration_version_id,
         scenarioTitle: scenarioVersion?.title ?? '',
         scenarioContext: (scenarioVersion?.context ?? {}) as Record<
           string,
           unknown
         >,
         unitTitle: unitVersion?.title ?? '',
-        rubricSourceReference: rubricVersion?.sourceReference ?? null,
         rubricApprovedAt: rubricVersion?.approvedAt ?? null,
         synthetic: row.synthetic,
         interactionStatus: row.interaction_status,
@@ -859,13 +865,17 @@ export async function processAssessActivityJob(
           await assessActivityAnswers(deps, claimed, evidence);
         }
       }
+      const provenance = await resolveSyntheticProvenance(deps.db, {
+        activityType: 'activity',
+        unitVersionId: claimed.unitVersionId,
+        scenarioVersionId: claimed.scenarioVersionId,
+        configurationVersionId: claimed.configurationVersionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        rubricVersionId: claimed.rubricVersionId,
+      });
       const finalResult = evaluateMixedAnswerAssessment({
         synthetic: claimed.synthetic,
-        policyCheck: {
-          unitTitle: claimed.unitTitle,
-          rubricSourceReference: claimed.rubricSourceReference,
-          rubricApprovedAt: claimed.rubricApprovedAt,
-        },
+        policyCheck: { provenance, rubricApprovedAt: claimed.rubricApprovedAt },
         interactionStatus: claimed.interactionStatus,
         endReason: claimed.endReason,
         slots: slotInputs,

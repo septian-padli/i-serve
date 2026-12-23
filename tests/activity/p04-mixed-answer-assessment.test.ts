@@ -8,9 +8,17 @@ import {
   type ComprehensionSlotInput,
 } from '../../src/features/activity/mixed-answer-assessment';
 
-const POLICY_CHECK = {
-  unitTitle: '[SYNTHETIC] Unit',
-  rubricSourceReference: 'synthetic-activity-fixture',
+const POLICY_CHECK: {
+  provenance:
+    | { status: 'authorized'; synthetic: true; rowId: string }
+    | { status: 'unknown' | 'contradictory'; synthetic: false };
+  rubricApprovedAt: Date | null;
+} = {
+  provenance: {
+    status: 'authorized',
+    synthetic: true,
+    rowId: 'provenance-test-row',
+  },
   rubricApprovedAt: null,
 };
 
@@ -212,8 +220,7 @@ describe('P04 mixed-answer assessment policy', () => {
       ...BASE_INPUT,
       synthetic: true,
       policyCheck: {
-        unitTitle: 'Real Unit',
-        rubricSourceReference: 'researcher-approved-rubric',
+        provenance: { status: 'unknown' as const, synthetic: false },
         rubricApprovedAt: new Date('2026-01-01'),
       },
       slots: [

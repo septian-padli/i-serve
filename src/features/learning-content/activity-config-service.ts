@@ -29,10 +29,12 @@ import {
   activityConfigurations,
   activityConfigurationVersions,
   activityQuestions,
+  aiConfigurationVersions,
   conversationConfigurations,
   learningUnits,
   practiceSessions,
   scenarios,
+  scenarioVersions,
   spokenActivityConfigurations,
   vocabConfigurations,
   vocabReferences,
@@ -47,8 +49,8 @@ import {
   evaluateActivityPublicationReadiness,
   validateAiConfigurationBinding,
 } from './readiness';
+import { carrySyntheticProvenanceOnPublish } from '../conversation/synthetic-provenance';
 import {
-  resolveOrEnsureSyntheticAiConfig,
   type ActivityType,
 } from './synthetic-ai-config';
 
@@ -1535,32 +1537,7 @@ export async function publishActivityConfig(
       };
     }
 
-    let aiConfigId = loaded.aggregate.draft.aiConfigurationVersionId;
-    if (readiness.needsSyntheticDefault) {
-      aiConfigId = await resolveOrEnsureSyntheticAiConfig(tx, activityType);
-      const binding = await validateAiConfigurationBinding(
-        tx,
-        activityType,
-        aiConfigId,
-      );
-      if (!binding.ok) {
-        return {
-          ok: false,
-          failure: {
-            status: 409,
-            code: 'READINESS_FAILED',
-            detail: `${activityType} draft is not ready for publication`,
-            issues: [
-              {
-                code: 'AI_CONFIGURATION_INVALID',
-                path: 'configuration.aiConfigurationVersionId',
-                message: binding.message,
-              },
-            ],
-          },
-        };
-      }
-    }
+    const aiConfigId = loaded.aggregate.draft.aiConfigurationVersionId;
     if (!aiConfigId) {
       return {
         ok: false,
@@ -1587,11 +1564,83 @@ export async function publishActivityConfig(
       })
       .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id));
 
+    const [unitParent] = await tx
+      .select({ publishedVersionId: learningUnits.publishedVersionId })
+      .from(scenarios)
+      .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+      .where(eq(scenarios.id, loaded.ids.scenarioId))
+      .limit(1);
+    const [scenarioVersion] = await tx
+      .select({ id: scenarioVersions.id, sealedAt: scenarioVersions.sealedAt })
+      .from(scenarioVersions)
+      .where(eq(scenarioVersions.scenarioId, loaded.ids.scenarioId))
+      .orderBy(desc(scenarioVersions.versionNo))
+      .limit(1);
+    const [draftVersion] = await tx
+      .select({
+        rubricVersionId: aiConfigurationVersions.rubricVersionId,
+      })
+      .from(activityConfigurationVersions)
+      .innerJoin(
+        aiConfigurationVersions,
+        eq(aiConfigurationVersions.id, aiConfigId),
+      )
+      .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id))
+      .limit(1);
+    const previousPublishedId = loaded.aggregate.config.publishedVersionId;
+    if (
+      unitParent?.publishedVersionId &&
+      scenarioVersion?.sealedAt &&
+      draftVersion?.rubricVersionId &&
+      previousPublishedId
+    ) {
+      const [previousPublished] = await tx
+        .select({
+          aiConfigurationVersionId:
+            activityConfigurationVersions.aiConfigurationVersionId,
+        })
+        .from(activityConfigurationVersions)
+        .where(eq(activityConfigurationVersions.id, previousPublishedId))
+        .limit(1);
+      if (previousPublished?.aiConfigurationVersionId) {
+        const [previousBundle] = await tx
+          .select({ rubricVersionId: aiConfigurationVersions.rubricVersionId })
+          .from(aiConfigurationVersions)
+          .where(
+            eq(
+              aiConfigurationVersions.id,
+              previousPublished.aiConfigurationVersionId,
+            ),
+          )
+          .limit(1);
+        if (previousBundle?.rubricVersionId) {
+          await carrySyntheticProvenanceOnPublish(tx, {
+            previous: {
+              activityType,
+              unitVersionId: unitParent.publishedVersionId,
+              scenarioVersionId: scenarioVersion.id,
+              configurationVersionId: previousPublishedId,
+              aiConfigurationVersionId:
+                previousPublished.aiConfigurationVersionId,
+              rubricVersionId: previousBundle.rubricVersionId,
+            },
+            next: {
+              activityType,
+              unitVersionId: unitParent.publishedVersionId,
+              scenarioVersionId: scenarioVersion.id,
+              configurationVersionId: loaded.aggregate.draft.id,
+              aiConfigurationVersionId: aiConfigId,
+              rubricVersionId: draftVersion.rubricVersionId,
+            },
+          });
+        }
+      }
+    }
+
     await tx
       .update(activityConfigurations)
       .set({ publishedVersionId: loaded.aggregate.draft.id })
       .where(eq(activityConfigurations.id, loaded.aggregate.config.id));
-
     const updated = await loadActivityConfigAggregate(
       tx,
       unitSlug,

@@ -1,4 +1,6 @@
 import type { SQL } from 'bun';
+import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
+import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { randomSuffix } from '../../database/helpers';
 
 export const SUPPLIED_CEFR_CRITERIA = [
@@ -246,6 +248,17 @@ export async function createPublishedConversationFixture(
            enabled = ${enabled}
      WHERE id = ${activity.id}
   `;
+  if (synthetic) {
+    await registerSyntheticProvenance(createDatabaseFacade(sql), {
+      activityType: 'conversation',
+      unitVersionId: unitVersion.id,
+      scenarioVersionId: scenarioVersion.id,
+      configurationVersionId: configVersion.id,
+      aiConfigurationVersionId: aiBundle.id,
+      rubricVersionId: rubric.id,
+      registeredBy: 'server:test-fixture',
+    });
+  }
 
   return {
     unitId: unit.id,
