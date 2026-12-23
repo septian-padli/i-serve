@@ -173,12 +173,15 @@ const scenarioManagement = {
 const simulationEvent = {
   key: 'out-of-stock',
   trigger: 'guest_orders_soup',
+  requiresEventKeys: [],
+  requiresFactKeys: ['soup'],
   outcomes: [
     {
       key: 'suggest-alt',
       description: 'Suggest salad',
       factKeys: ['soup'],
       invalidatesFactKeys: ['soup'],
+      requiresFactKeys: [],
     },
   ],
 };
@@ -209,6 +212,7 @@ const conversationConfig = {
       objectiveKey: 'greet',
       rule: 'Say hello',
       required: true,
+      closing: true,
       verifiedFactKeys: ['soup'],
     },
   ],

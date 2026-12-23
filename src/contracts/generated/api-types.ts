@@ -2291,11 +2291,15 @@ export interface components {
         SimulationEvent: {
             key: string;
             trigger: string;
+            requiresEventKeys?: string[];
+            requiresFactKeys?: string[];
             outcomes: {
                 key: string;
                 description: string;
                 factKeys: string[];
                 invalidatesFactKeys?: string[];
+                requiresEventKeys?: string[];
+                requiresFactKeys?: string[];
             }[];
         };
         /** ScenarioContext */
@@ -2521,6 +2525,7 @@ export interface components {
                 objectiveKey: string;
                 rule: string;
                 required: boolean;
+                closing?: boolean;
                 verifiedFactKeys?: string[];
             }[];
             expectedOutcome: {

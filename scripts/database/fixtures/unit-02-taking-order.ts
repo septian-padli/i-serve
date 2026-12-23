@@ -684,6 +684,10 @@ export const UNIT_TWO: SeedUnit = {
             key: 'final-order-recap',
             trigger:
               'The waiter reads back the final order, the mineral water change and the serving sequence after the kitchen vegetable confirmation',
+            requiresEventKeys: [
+              'kitchen-verification-chicken',
+              'kitchen-verification-vegetables',
+            ],
             outcomes: [
               {
                 key: 'recap-confirmed',
@@ -768,6 +772,12 @@ export const UNIT_TWO: SeedUnit = {
               'beverage_availability',
               'serving_sequence',
             ],
+          },
+          {
+            objectiveKey: 'close-professionally',
+            rule: 'The waiter thanks the guest and closes the interaction naturally after confirming the order.',
+            required: true,
+            closing: true,
           },
         ],
         expectedOutcome: {
@@ -1650,6 +1660,10 @@ export const UNIT_TWO: SeedUnit = {
             key: 'final-order-recap',
             trigger:
               'The waiter recaps the final order including the drink changes, soup cancellation, served-together constraint and allergy ticket marking',
+            requiresEventKeys: [
+              'kitchen-verification-mains',
+              'chef-or-supervisor-consultation',
+            ],
             outcomes: [
               {
                 key: 'allergy-and-changes-confirmed',
@@ -1748,6 +1762,12 @@ export const UNIT_TWO: SeedUnit = {
               'time_constraint',
               'allergy_ticket_marked',
             ],
+          },
+          {
+            objectiveKey: 'close-professionally',
+            rule: 'The waiter thanks the guest and closes the interaction naturally after confirming the order.',
+            required: true,
+            closing: true,
           },
         ],
         expectedOutcome: {

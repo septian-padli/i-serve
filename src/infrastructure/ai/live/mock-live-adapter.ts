@@ -176,6 +176,7 @@ export class MockLiveAdapter implements LiveAdapter {
     let activeTurnPlaying = false;
     let bufferedFrames = 0;
     let studentTurnCount = 0;
+    let providerMessageSequence = 0;
     let emitChain = Promise.resolve();
 
     const emitGuestTurn = (text: string) => {
@@ -240,6 +241,8 @@ export class MockLiveAdapter implements LiveAdapter {
         if (bufferedFrames >= framesPerTurn) {
           bufferedFrames = 0;
           studentTurnCount += 1;
+          const providerMessageId = (providerMessageSequence += 1);
+          const meta = { providerMessageId };
 
           callbacks.onInputTranscript(
             `[SYNTHETIC STUDENT TURN ${studentTurnCount}] Good evening, I have a reservation.`,
@@ -265,10 +268,13 @@ export class MockLiveAdapter implements LiveAdapter {
 
           for (const event of this.options.simulationEventsOnTurn ?? []) {
             if (event.turn === studentTurnCount) {
-              callbacks.onSimulationEvent?.({
-                eventKey: event.eventKey,
-                outcomeKey: event.outcomeKey,
-              });
+              callbacks.onSimulationEvent?.(
+                {
+                  eventKey: event.eventKey,
+                  outcomeKey: event.outcomeKey,
+                },
+                meta,
+              );
             }
           }
           const signals: MockObjectiveSignalSpec[] = [];
@@ -287,16 +293,16 @@ export class MockLiveAdapter implements LiveAdapter {
             if (spec.turn === studentTurnCount) signals.push(spec);
           }
           for (const spec of signals) {
-            for (const ref of spec.evidence ?? []) {
-              callbacks.onSimulationEvent?.(ref);
-            }
-            callbacks.onObjectiveSignal({
-              objectiveKey: spec.objectiveKey,
-              status: spec.status ?? 'met',
-              ...(spec.evidence !== undefined
-                ? { evidence: spec.evidence }
-                : {}),
-            });
+            callbacks.onObjectiveSignal(
+              {
+                objectiveKey: spec.objectiveKey,
+                status: spec.status ?? 'met',
+                ...(spec.evidence !== undefined
+                  ? { evidence: spec.evidence }
+                  : {}),
+              },
+              meta,
+            );
           }
 
           emitGuestTurn(

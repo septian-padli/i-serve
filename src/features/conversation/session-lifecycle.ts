@@ -974,11 +974,15 @@ export interface ActivatedConversationContext {
     simulationEvents: Array<{
       key: string;
       trigger: string;
+      requiresEventKeys?: string[];
+      requiresFactKeys?: string[];
       outcomes: Array<{
         key: string;
         description: string;
         factKeys: string[];
         invalidatesFactKeys?: string[];
+        requiresEventKeys?: string[];
+        requiresFactKeys?: string[];
       }>;
     }>;
     adaptivePrompts: Array<{
@@ -991,12 +995,14 @@ export interface ActivatedConversationContext {
       key?: string;
       rule?: string;
       required?: boolean;
+      closing?: boolean;
       verifiedFactKeys?: string[];
     }>;
     inactivityLimitMs: number | null;
     maxDurationMs: number | null;
   };
   objectiveOutcomes: Record<string, unknown> | null;
+  objectiveSchemaVersion: number;
 }
 
 export async function activateConversationSession(
@@ -1164,6 +1170,7 @@ export async function activateConversationSession(
     const [convSession] = await tx
       .select({
         objectiveOutcomes: conversationSessions.objectiveOutcomes,
+        objectiveSchemaVersion: conversationSessions.objectiveSchemaVersion,
       })
       .from(conversationSessions)
       .where(eq(conversationSessions.sessionId, current.id))
@@ -1230,11 +1237,15 @@ export async function activateConversationSession(
           simulationEvents: (convConfig.simulationEvents ?? []) as Array<{
             key: string;
             trigger: string;
+            requiresEventKeys?: string[];
+            requiresFactKeys?: string[];
             outcomes: Array<{
               key: string;
               description: string;
               factKeys: string[];
               invalidatesFactKeys?: string[];
+              requiresEventKeys?: string[];
+              requiresFactKeys?: string[];
             }>;
           }>,
           adaptivePrompts: (convConfig.adaptivePrompts ?? []) as Array<{
@@ -1247,6 +1258,7 @@ export async function activateConversationSession(
             key?: string;
             rule?: string;
             required?: boolean;
+            closing?: boolean;
             verifiedFactKeys?: string[];
           }>,
           inactivityLimitMs: convConfig.inactivityLimitMs,
@@ -1256,6 +1268,7 @@ export async function activateConversationSession(
           string,
           unknown
         > | null,
+        objectiveSchemaVersion: convSession.objectiveSchemaVersion ?? 1,
       },
     };
   });
@@ -1363,6 +1376,7 @@ export type ObjectiveStatePersistResult = 'updated' | 'conflict' | 'inactive';
 export interface LoadedConversationObjectiveState {
   interactionStatus: string;
   objectiveOutcomes: Record<string, unknown> | null;
+  objectiveSchemaVersion: number;
 }
 
 export async function loadConversationObjectiveState(
@@ -1372,8 +1386,10 @@ export async function loadConversationObjectiveState(
   const [row] = await db.execute<{
     interaction_status: string;
     objective_outcomes: unknown;
+    objective_schema_version: number;
   }>(sql`
-    SELECT ps.interaction_status, cs.objective_outcomes
+    SELECT ps.interaction_status, cs.objective_outcomes,
+           cs.objective_schema_version
       FROM app.practice_sessions ps
       JOIN app.conversation_sessions cs ON cs.session_id = ps.id
      WHERE ps.id = ${sessionId}
@@ -1387,6 +1403,7 @@ export async function loadConversationObjectiveState(
       raw && typeof raw === 'object' && !Array.isArray(raw)
         ? (raw as Record<string, unknown>)
         : null,
+    objectiveSchemaVersion: Number(row.objective_schema_version ?? 1),
   };
 }
 /**

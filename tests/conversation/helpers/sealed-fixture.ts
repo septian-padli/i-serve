@@ -61,6 +61,7 @@ export async function createPublishedConversationFixture(
       objectiveKey: string;
       rule: string;
       required: boolean;
+      closing?: boolean;
       verifiedFactKeys?: string[];
     }>;
   } = {},

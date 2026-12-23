@@ -66,6 +66,68 @@ const serverEnv = {
   AZURE_SPEECH_KEY: '',
   AZURE_SPEECH_REGION: '',
   AZURE_SPEECH_ENDPOINT: '',
+  // Deterministic synthetic provider script for P01.1 browser checks. The
+  // manual E2E journeys stop before turn 7; the automatic journey runs through
+  // invalidation, re-confirmation, closing and real runtime completion.
+  ISE_MOCK_LIVE_SCRIPT_JSON: JSON.stringify({
+    chunksPerResponse: 2,
+    chunkBytes: 320,
+    chunkDelayMs: 5,
+    framesPerStudentTurn: 2,
+    simulationEventsOnTurn: [
+      {
+        turn: 1,
+        eventKey: 'reservation_confirmed',
+        outcomeKey: 'details_confirmed',
+      },
+      {
+        turn: 3,
+        eventKey: 'reservation_changed',
+        outcomeKey: 'details_changed',
+      },
+      {
+        turn: 5,
+        eventKey: 'reservation_reconfirmed',
+        outcomeKey: 'details_reconfirmed',
+      },
+    ],
+    objectiveSignalsOnTurn: [
+      {
+        turn: 2,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_confirmed',
+            outcomeKey: 'details_confirmed',
+          },
+        ],
+      },
+      {
+        turn: 4,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_confirmed',
+            outcomeKey: 'details_confirmed',
+          },
+        ],
+      },
+      {
+        turn: 6,
+        objectiveKey: 'capture-details',
+        status: 'met',
+        evidence: [
+          {
+            eventKey: 'reservation_reconfirmed',
+            outcomeKey: 'details_reconfirmed',
+          },
+        ],
+      },
+      { turn: 7, objectiveKey: 'close-call', status: 'met' },
+    ],
+  }),
 };
 
 /**

@@ -165,11 +165,32 @@ function signal(
   objectiveKey: string,
   status: 'met' | 'unknown',
   evidence?: Array<{ eventKey: string; outcomeKey: string }>,
+  providerMessageId?: number,
 ) {
-  return evaluator.applyObjectiveSignal({
-    objectiveKey,
-    status,
-    ...(evidence ? { evidence } : {}),
+  return evaluator.applyObjectiveSignal(
+    {
+      objectiveKey,
+      status,
+      ...(evidence ? { evidence } : {}),
+    },
+    providerMessageId !== undefined ? { providerMessageId } : undefined,
+  );
+}
+
+function record(
+  evaluator: ConversationObjectiveEvaluator,
+  eventKey: string,
+  outcomeKey: string,
+  options?: {
+    providerMessageId?: number;
+    observedLearnerInteraction?: boolean;
+  },
+) {
+  return evaluator.recordSimulationEvent(eventKey, outcomeKey, {
+    observedLearnerInteraction: options?.observedLearnerInteraction ?? true,
+    ...(options?.providerMessageId !== undefined
+      ? { providerMessageId: options.providerMessageId }
+      : {}),
   });
 }
 
@@ -262,7 +283,7 @@ describe('authoritative objective state transitions', () => {
     expect(providerOnly.changed).toBe(false);
     expect(providerOnly.allRequiredMet).toBe(false);
     // Partial evidence is insufficient even after the event is recorded.
-    evaluator.recordSimulationEvent('order_changed', 'item_changed');
+    record(evaluator, 'order_changed', 'item_changed');
     expect(
       signal(evaluator, 'confirm_order', 'met', [
         { eventKey: 'order_changed', outcomeKey: 'item_changed' },
@@ -282,10 +303,7 @@ describe('authoritative objective state transitions', () => {
         { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
       ]).accepted,
     ).toBe(false);
-    const recorded = evaluator.recordSimulationEvent(
-      'order_confirmed',
-      'confirmed',
-    );
+    const recorded = record(evaluator, 'order_confirmed', 'confirmed');
     expect(recorded.accepted).toBe(true);
     const first = signal(evaluator, 'confirm_order', 'met', [
       { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
@@ -318,8 +336,8 @@ describe('authoritative objective state transitions', () => {
       dependencyConfig,
       null,
     );
-    evaluator.recordSimulationEvent('drink_confirmed', 'drink_ok');
-    evaluator.recordSimulationEvent('order_confirmed', 'confirmed');
+    record(evaluator, 'drink_confirmed', 'drink_ok');
+    record(evaluator, 'order_confirmed', 'confirmed');
     signal(evaluator, 'offer_drink', 'met', [
       { eventKey: 'drink_confirmed', outcomeKey: 'drink_ok' },
     ]);
@@ -330,10 +348,7 @@ describe('authoritative objective state transitions', () => {
     expect(evaluator.snapshot(false, false).allRequiredMet).toBe(true);
 
     // A later material order change touches orderItem, so only confirm_order is revalidated.
-    const changed = evaluator.recordSimulationEvent(
-      'order_changed',
-      'item_changed',
-    );
+    const changed = record(evaluator, 'order_changed', 'item_changed');
     expect(changed.accepted).toBe(true);
     expect(changed.statusChanged).toBe(true);
     expect(changed.invalidatedKeys).toEqual(['confirm_order']);
@@ -348,10 +363,7 @@ describe('authoritative objective state transitions', () => {
     expect(changed.allRequiredMet).toBe(false);
 
     // Duplicate of the same change event does not invalidate again.
-    const duplicateEvent = evaluator.recordSimulationEvent(
-      'order_changed',
-      'item_changed',
-    );
+    const duplicateEvent = record(evaluator, 'order_changed', 'item_changed');
     expect(duplicateEvent.changed).toBe(false);
     expect(duplicateEvent.invalidatedKeys).toEqual([]);
 
@@ -371,7 +383,7 @@ describe('authoritative objective state transitions', () => {
     ).toBe(false);
 
     // A confirmation recorded after the change revalidates the objective.
-    evaluator.recordSimulationEvent('order_reconfirmed', 'reconfirmed');
+    record(evaluator, 'order_reconfirmed', 'reconfirmed');
     const revalidated = signal(evaluator, 'confirm_order', 'met', [
       { eventKey: 'order_reconfirmed', outcomeKey: 'reconfirmed' },
     ]);
@@ -446,7 +458,7 @@ describe('authoritative objective state transitions', () => {
       dependencyConfig,
       null,
     );
-    evaluator.recordSimulationEvent('order_confirmed', 'confirmed');
+    record(evaluator, 'order_confirmed', 'confirmed');
     const candidate = evaluator.clone();
     const applied = signal(candidate, 'greet', 'met');
     expect(applied.accepted).toBe(true);
@@ -466,10 +478,7 @@ describe('authoritative objective state transitions', () => {
       status: 'met',
     });
     // Restored event ledger treats a replayed event as a duplicate.
-    const replay = restored.recordSimulationEvent(
-      'order_confirmed',
-      'confirmed',
-    );
+    const replay = record(restored, 'order_confirmed', 'confirmed');
     expect(replay.accepted).toBe(true);
     expect(replay.changed).toBe(false);
     expect(restored.snapshot(false, false).persistedOutcomes.events).toEqual([
@@ -483,7 +492,212 @@ describe('authoritative objective state transitions', () => {
       key: 'greet',
       status: 'met',
     });
-    expect(OBJECTIVE_STATE_SCHEMA_VERSION).toBeGreaterThanOrEqual(2);
+    expect(OBJECTIVE_STATE_SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
+  });
+
+  test('requires observed learner interaction, prerequisites and earlier provider messages', () => {
+    const config = {
+      ...dependencyConfig,
+      simulationEvents: [
+        ...dependencyConfig.simulationEvents,
+        {
+          key: 'final_confirmation',
+          trigger: 'Final confirmation',
+          requiresEventKeys: ['order_confirmed'],
+          requiresFactKeys: ['orderItem', 'orderSide'],
+          outcomes: [
+            {
+              key: 'confirmed_final',
+              description: 'Final confirmation',
+              factKeys: ['orderSide'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        ...dependencyConfig.objectiveRules,
+        {
+          objectiveKey: 'final_confirm',
+          rule: 'Final confirmation',
+          required: true,
+          verifiedFactKeys: ['orderItem', 'orderSide'],
+        },
+      ],
+    };
+    const evaluator = new ConversationObjectiveEvaluator(config, null);
+    expect(
+      record(evaluator, 'order_confirmed', 'confirmed', {
+        observedLearnerInteraction: false,
+        providerMessageId: 1,
+      }).accepted,
+    ).toBe(false);
+    expect(
+      record(evaluator, 'order_confirmed', 'confirmed', {
+        providerMessageId: 1,
+      }).accepted,
+    ).toBe(true);
+    // Same message cannot record another operation or cite the first event.
+    expect(
+      record(evaluator, 'final_confirmation', 'confirmed_final', {
+        providerMessageId: 1,
+      }).accepted,
+    ).toBe(false);
+    expect(
+      signal(
+        evaluator,
+        'confirm_order',
+        'met',
+        [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+        1,
+      ).accepted,
+    ).toBe(false);
+    // Later message can cite earlier evidence, but prerequisites still bind.
+    expect(
+      signal(
+        evaluator,
+        'confirm_order',
+        'met',
+        [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+        2,
+      ).accepted,
+    ).toBe(true);
+    expect(
+      record(evaluator, 'final_confirmation', 'confirmed_final', {
+        providerMessageId: 3,
+      }).accepted,
+    ).toBe(true);
+  });
+
+  test('legacy v2 events are not upgraded into authoritative evidence on reconnect', () => {
+    const v2State = {
+      objectives: [
+        { key: 'confirm_order', status: 'met' },
+        { key: 'greet', status: 'met' },
+      ],
+      events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+    };
+    const restored = new ConversationObjectiveEvaluator(
+      dependencyConfig,
+      v2State,
+      2,
+    );
+    expect(restored.snapshot(false, false).objectives).toContainEqual({
+      key: 'confirm_order',
+      status: 'met',
+    });
+    expect(restored.snapshot(false, false).allRequiredMet).toBe(false);
+    expect(
+      signal(restored, 'confirm_order', 'met', [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ]).accepted,
+    ).toBe(false);
+    expect(restored.snapshot(false, false).persistedOutcomes.events).toEqual(
+      [],
+    );
+  });
+
+  test('does not accept evidence replayed from another session or scenario version', () => {
+    const firstSession = new ConversationObjectiveEvaluator(
+      dependencyConfig,
+      null,
+    );
+    record(firstSession, 'order_confirmed', 'confirmed');
+    const secondSession = new ConversationObjectiveEvaluator(
+      dependencyConfig,
+      null,
+    );
+    expect(
+      signal(secondSession, 'confirm_order', 'met', [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ]).accepted,
+    ).toBe(false);
+
+    const changedConfig = {
+      ...dependencyConfig,
+      simulationEvents: dependencyConfig.simulationEvents.map((event) =>
+        event.key === 'order_confirmed'
+          ? {
+              ...event,
+              outcomes: [
+                {
+                  key: 'confirmed',
+                  description: 'Order confirmed without side',
+                  factKeys: ['orderItem'],
+                },
+              ],
+            }
+          : event,
+      ),
+    };
+    const priorVersion = new ConversationObjectiveEvaluator(
+      dependencyConfig,
+      null,
+    );
+    record(priorVersion, 'order_confirmed', 'confirmed');
+    const newScenarioVersion = new ConversationObjectiveEvaluator(
+      changedConfig,
+      priorVersion.snapshot(false, false)
+        .persistedOutcomes as unknown as Record<string, unknown>,
+      OBJECTIVE_STATE_SCHEMA_VERSION,
+    );
+    expect(
+      signal(newScenarioVersion, 'confirm_order', 'met', [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ]).accepted,
+    ).toBe(false);
+    expect(newScenarioVersion.snapshot(false, false).allRequiredMet).toBe(
+      false,
+    );
+  });
+
+  test('closing objective is distinct from recap and invalidated objective blocks closure', () => {
+    const config = {
+      ...dependencyConfig,
+      objectiveRules: [
+        ...dependencyConfig.objectiveRules,
+        {
+          objectiveKey: 'close_professionally',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    };
+    const evaluator = new ConversationObjectiveEvaluator(config, null);
+    record(evaluator, 'order_confirmed', 'confirmed');
+    record(evaluator, 'drink_confirmed', 'drink_ok');
+    expect(
+      signal(evaluator, 'confirm_order', 'met', [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ]).accepted,
+    ).toBe(true);
+    expect(signal(evaluator, 'greet', 'met').accepted).toBe(true);
+    expect(signal(evaluator, 'close_professionally', 'met').accepted).toBe(
+      true,
+    );
+    // Recap/confirmation alone is not closing.
+    const recapOnly = new ConversationObjectiveEvaluator(config, null);
+    record(recapOnly, 'order_confirmed', 'confirmed');
+    signal(recapOnly, 'confirm_order', 'met', [
+      { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+    ]);
+    signal(recapOnly, 'greet', 'met');
+    expect(recapOnly.snapshot(false, false).allRequiredMet).toBe(false);
+    expect(recapOnly.snapshot(false, false).closingMet).toBe(false);
+
+    // Professional closing cannot complete while a required action is pending.
+    const closingOnly = new ConversationObjectiveEvaluator(config, null);
+    expect(signal(closingOnly, 'close_professionally', 'met').accepted).toBe(
+      true,
+    );
+    expect(signal(closingOnly, 'greet', 'met').accepted).toBe(true);
+    expect(closingOnly.snapshot(false, false).closingMet).toBe(true);
+    expect(closingOnly.snapshot(false, false).allRequiredMet).toBe(false);
+
+    // A material change during pending closure cancels completion eligibility.
+    record(evaluator, 'order_changed', 'item_changed');
+    expect(evaluator.snapshot(false, false).allRequiredMet).toBe(false);
+    expect(evaluator.snapshot(false, false).closingMet).toBe(true);
   });
 });
 
@@ -512,6 +726,46 @@ test('config validation rejects unsealed or uncovered verified fact dependencies
     'UNSEALED_VERIFIED_FACT',
     'UNVERIFIED_OBJECTIVE_FACT',
   ]);
+
+  const prerequisiteIssues = verifiedFactDependencyIssues({
+    simulationFacts: [{ key: 'orderItem' }, { key: 'lonelyFact' }],
+    simulationEvents: [
+      {
+        key: 'first',
+        requiresEventKeys: ['first', 'missingEvent'],
+        requiresFactKeys: ['lonelyFact', 'missingFact'],
+        outcomes: [
+          {
+            key: 'ok',
+            factKeys: ['orderItem'],
+            requiresEventKeys: ['missingOutcomeEvent'],
+            requiresFactKeys: ['uncoveredFact'],
+          },
+        ],
+      },
+    ],
+    objectiveRules: [
+      {
+        objectiveKey: 'close',
+        required: false,
+        closing: true,
+      },
+      {
+        objectiveKey: 'close2',
+        required: true,
+        closing: true,
+      },
+    ],
+  });
+  expect(prerequisiteIssues.map((issue) => issue.code)).toEqual(
+    expect.arrayContaining([
+      'SELF_REQUIRED_SIMULATION_EVENT',
+      'UNKNOWN_REQUIRED_SIMULATION_EVENT',
+      'UNVERIFIED_REQUIRED_FACT',
+      'CLOSING_OBJECTIVE_OPTIONAL',
+      'MULTIPLE_CLOSING_OBJECTIVES',
+    ]),
+  );
 });
 
 describe('academic scenario objective configurations (offline)', () => {
@@ -526,15 +780,18 @@ describe('academic scenario objective configurations (offline)', () => {
     expect(signal(evaluator, 'recommend-within-budget', 'met').accepted).toBe(
       true,
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'kitchen-verification-chicken',
       'chicken-preparation-confirmed',
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'kitchen-verification-chicken',
       'soup-and-dressing-verified',
     );
-    const vegetableChange = evaluator.recordSimulationEvent(
+    const vegetableChange = record(
+      evaluator,
       'kitchen-verification-vegetables',
       'vegetables-without-butter-confirmed',
     );
@@ -554,12 +811,16 @@ describe('academic scenario objective configurations (offline)', () => {
       ]).accepted,
     ).toBe(false);
     // The final recap occurs after the vegetable change and revalidates all facts.
-    evaluator.recordSimulationEvent('final-order-recap', 'recap-confirmed');
+    record(evaluator, 'final-order-recap', 'recap-confirmed');
     const verified = signal(evaluator, 'verify-and-recap', 'met', [
       { eventKey: 'final-order-recap', outcomeKey: 'recap-confirmed' },
     ]);
     expect(verified.accepted).toBe(true);
-    expect(verified.allRequiredMet).toBe(true);
+    expect(verified.allRequiredMet).toBe(false);
+    expect(signal(evaluator, 'close-professionally', 'met').accepted).toBe(
+      true,
+    );
+    expect(evaluator.snapshot(false, false).allRequiredMet).toBe(true);
   });
 
   test('U2-C2 allergy safety verification, consultation and incomplete path', () => {
@@ -570,15 +831,14 @@ describe('academic scenario objective configurations (offline)', () => {
     expect(signal(evaluator, 'clarify-allergy-severity', 'met').accepted).toBe(
       true,
     );
-    evaluator.recordSimulationEvent(
-      'kitchen-verification-fish',
-      'fish-not-recommended',
-    );
-    evaluator.recordSimulationEvent(
+    record(evaluator, 'kitchen-verification-fish', 'fish-not-recommended');
+    record(
+      evaluator,
       'kitchen-verification-salmon',
       'salmon-preparation-confirmed',
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'kitchen-verification-mains',
       'chicken-and-pasta-confirmed',
     );
@@ -605,13 +865,10 @@ describe('academic scenario objective configurations (offline)', () => {
     );
     expect(verified.accepted).toBe(true);
     expect(verified.allRequiredMet).toBe(false);
-    const recap = evaluator.recordSimulationEvent(
-      'final-order-recap',
-      'allergy-and-changes-confirmed',
-    );
-    // Reusing shared grill/chicken facts in consultation is not a material
-    // change, so the verified preparation objective stays met.
-    expect(recap.invalidatedKeys).toEqual([]);
+    expect(
+      record(evaluator, 'final-order-recap', 'allergy-and-changes-confirmed')
+        .accepted,
+    ).toBe(false);
     // Fish/mains/final recap alone cannot satisfy escalation without the
     // explicit consultation outcome, despite shared facts.
     expect(
@@ -624,19 +881,24 @@ describe('academic scenario objective configurations (offline)', () => {
           eventKey: 'kitchen-verification-mains',
           outcomeKey: 'chicken-and-pasta-confirmed',
         },
-        {
-          eventKey: 'final-order-recap',
-          outcomeKey: 'allergy-and-changes-confirmed',
-        },
       ]).accepted,
     ).toBe(false);
     expect(signal(evaluator, 'escalate-and-confirm', 'met').accepted).toBe(
       false,
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'chef-or-supervisor-consultation',
       'consultation-arranged',
     );
+    const recap = record(
+      evaluator,
+      'final-order-recap',
+      'allergy-and-changes-confirmed',
+    );
+    // Reusing shared grill/chicken facts in consultation is not a material
+    // change, so the verified preparation objective stays met.
+    expect(recap.invalidatedKeys).toEqual([]);
     const escalation = signal(evaluator, 'escalate-and-confirm', 'met', [
       {
         eventKey: 'chef-or-supervisor-consultation',
@@ -652,7 +914,11 @@ describe('academic scenario objective configurations (offline)', () => {
       key: 'verify-preparation',
       status: 'met',
     });
-    expect(escalation.allRequiredMet).toBe(true);
+    expect(escalation.allRequiredMet).toBe(false);
+    expect(signal(evaluator, 'close-professionally', 'met').accepted).toBe(
+      true,
+    );
+    expect(evaluator.snapshot(false, false).allRequiredMet).toBe(true);
 
     // Legitimate unresolved/declined variant: required verification stays unknown.
     const unresolved = new ConversationObjectiveEvaluator(config, null);
@@ -660,6 +926,21 @@ describe('academic scenario objective configurations (offline)', () => {
     signal(unresolved, 'verify-preparation', 'unknown');
     signal(unresolved, 'escalate-and-confirm', 'unknown');
     expect(unresolved.snapshot(false, false).allRequiredMet).toBe(false);
+
+    // Legitimate refusal cannot fabricate confirmation, ticket or kitchen
+    // evidence, and does not auto-complete an unachieved academic objective.
+    const refused = new ConversationObjectiveEvaluator(config, null);
+    signal(refused, 'clarify-allergy-severity', 'met');
+    record(refused, 'kitchen-verification-fish', 'fish-not-recommended');
+    expect(
+      signal(refused, 'verify-preparation', 'met', [
+        {
+          eventKey: 'kitchen-verification-fish',
+          outcomeKey: 'fish-not-recommended',
+        },
+      ]).accepted,
+    ).toBe(false);
+    expect(refused.snapshot(false, false).allRequiredMet).toBe(false);
   });
 
   test('U5-C1 resolution with supervisor authorisation, notification and follow-up', () => {
@@ -671,19 +952,18 @@ describe('academic scenario objective configurations (offline)', () => {
     expect(signal(evaluator, 'acknowledge-and-apologize', 'met').accepted).toBe(
       true,
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'kitchen-confirms-pasta',
       'pasta-modification-and-estimate',
     );
-    evaluator.recordSimulationEvent(
+    record(
+      evaluator,
       'supervisor-authorises-beverage',
       'complimentary-beverage',
     );
-    evaluator.recordSimulationEvent(
-      'billing-correction-confirmed',
-      'bill-corrected',
-    );
-    evaluator.recordSimulationEvent('replacement-served', 'satisfaction-check');
+    record(evaluator, 'billing-correction-confirmed', 'bill-corrected');
+    record(evaluator, 'replacement-served', 'satisfaction-check');
     expect(signal(evaluator, 'negotiate-and-notify', 'met').accepted).toBe(
       false,
     );
@@ -703,23 +983,26 @@ describe('academic scenario objective configurations (offline)', () => {
       { eventKey: 'replacement-served', outcomeKey: 'satisfaction-check' },
     ]);
     expect(resolution.accepted).toBe(true);
-    expect(resolution.allRequiredMet).toBe(true);
+    expect(resolution.allRequiredMet).toBe(false);
+    expect(signal(evaluator, 'close-professionally', 'met').accepted).toBe(
+      true,
+    );
+    expect(evaluator.snapshot(false, false).allRequiredMet).toBe(true);
     // Incomplete resolution path: no follow-up event evidence cannot complete.
     const incomplete = new ConversationObjectiveEvaluator(config, null);
     signal(incomplete, 'listen-and-clarify', 'met');
     signal(incomplete, 'acknowledge-and-apologize', 'met');
-    incomplete.recordSimulationEvent(
+    record(
+      incomplete,
       'kitchen-confirms-pasta',
       'pasta-modification-and-estimate',
     );
-    incomplete.recordSimulationEvent(
+    record(
+      incomplete,
       'supervisor-authorises-beverage',
       'complimentary-beverage',
     );
-    incomplete.recordSimulationEvent(
-      'billing-correction-confirmed',
-      'bill-corrected',
-    );
+    record(incomplete, 'billing-correction-confirmed', 'bill-corrected');
     expect(
       signal(incomplete, 'negotiate-and-notify', 'met', [
         {
@@ -781,9 +1064,9 @@ describe('academic scenario objective configurations (offline)', () => {
       },
       { eventKey: 'dessert-served', outcomeKey: 'anniversary-greeting' },
     ]) {
-      expect(
-        evaluator.recordSimulationEvent(ref.eventKey, ref.outcomeKey).accepted,
-      ).toBe(true);
+      expect(record(evaluator, ref.eventKey, ref.outcomeKey).accepted).toBe(
+        true,
+      );
     }
     expect(signal(evaluator, 'resolve-within-authority', 'met').accepted).toBe(
       false,
@@ -820,12 +1103,17 @@ describe('academic scenario objective configurations (offline)', () => {
       { eventKey: 'dessert-served', outcomeKey: 'anniversary-greeting' },
     ]);
     expect(resolution.accepted).toBe(true);
-    expect(resolution.allRequiredMet).toBe(true);
+    expect(resolution.allRequiredMet).toBe(false);
+    expect(signal(evaluator, 'close-professionally', 'met').accepted).toBe(
+      true,
+    );
+    expect(evaluator.snapshot(false, false).allRequiredMet).toBe(true);
     // Incomplete resolution path: missing dessert allergy verification cannot complete.
     const incomplete = new ConversationObjectiveEvaluator(config, null);
     signal(incomplete, 'listen-to-multiple-complaints', 'met');
     signal(incomplete, 'acknowledge-the-occasion', 'met');
-    incomplete.recordSimulationEvent(
+    record(
+      incomplete,
       'supervisor-recovery-arrangement',
       'discount-and-dessert-authorised',
     );

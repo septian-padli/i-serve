@@ -171,6 +171,7 @@ export class GeminiLiveAdapter implements LiveAdapter {
         { id?: string; name: string; response: Record<string, unknown> }
       >();
       const cancelledToolCallIds = new Set<string>();
+      let providerMessageSequence = 0;
 
       const finishTurnIfActive = () => {
         if (turnActive) {
@@ -304,11 +305,11 @@ export class GeminiLiveAdapter implements LiveAdapter {
 
         const toolCall = asRecord(root.toolCall);
         if (toolCall && Array.isArray(toolCall.functionCalls)) {
-          const responses: Array<{
+          type ToolCallResponse = {
             id?: string;
             name: string;
             response: Record<string, unknown>;
-          }> = [];
+          };
           const rawCalls = toolCall.functionCalls.filter((rawCall) => {
             const call = asRecord(rawCall);
             return Boolean(call && typeof call.name === 'string' && call.name);
@@ -319,35 +320,43 @@ export class GeminiLiveAdapter implements LiveAdapter {
           const otherCalls = rawCalls.filter(
             (rawCall) => asRecord(rawCall)?.name !== SIMULATION_EVENT_TOOL_NAME,
           );
-          for (const rawCall of [...simulationCalls, ...otherCalls]) {
+          const providerMessageId = (providerMessageSequence += 1);
+          const meta = { providerMessageId };
+          const callIndex = new Map<unknown, number>();
+          rawCalls.forEach((rawCall, index) => callIndex.set(rawCall, index));
+          const responseByIndex = new Map<number, ToolCallResponse>();
+          // Objective calls are observed before simulation operations in the
+          // same provider message, so objective evidence cannot cite an event
+          // accepted from the same message.
+          for (const rawCall of [...otherCalls, ...simulationCalls]) {
             const call = asRecord(rawCall);
             if (!call || typeof call.name !== 'string' || !call.name) continue;
+            const index = callIndex.get(rawCall);
+            if (index === undefined) continue;
             const callId =
               typeof call.id === 'string' && call.id.length > 0
                 ? call.id
                 : undefined;
             if (callId && cancelledToolCallIds.has(callId)) continue;
             if (callId && toolCallResponses.has(callId)) {
-              responses.push(toolCallResponses.get(callId)!);
+              responseByIndex.set(index, toolCallResponses.get(callId)!);
               continue;
             }
-            let response: {
-              id?: string;
-              name: string;
-              response: Record<string, unknown>;
-            };
+            let response: ToolCallResponse;
             let accepted = false;
             if (call.name === OBJECTIVE_SIGNAL_TOOL_NAME) {
               const signal = parseObjectiveSignalArgs(call.args);
               if (signal) {
                 accepted = true;
-                invokeCallback(() => callbacks.onObjectiveSignal(signal));
+                invokeCallback(() => callbacks.onObjectiveSignal(signal, meta));
               }
             } else if (call.name === SIMULATION_EVENT_TOOL_NAME) {
               const event = parseSimulationEventArgs(call.args);
               if (event) {
                 accepted = true;
-                invokeCallback(() => callbacks.onSimulationEvent?.(event));
+                invokeCallback(() =>
+                  callbacks.onSimulationEvent?.(event, meta),
+                );
               }
             }
             if (accepted) {
@@ -372,16 +381,22 @@ export class GeminiLiveAdapter implements LiveAdapter {
               };
             }
             if (callId) toolCallResponses.set(callId, response);
-            responses.push(response);
+            responseByIndex.set(index, response);
           }
+          const orderedResponses = rawCalls
+            .map((_, index) => responseByIndex.get(index))
+            .filter(
+              (response): response is ToolCallResponse =>
+                response !== undefined,
+            );
           if (
-            responses.length > 0 &&
+            orderedResponses.length > 0 &&
             socket.readyState === socket.OPEN &&
             !closed
           ) {
             socket.send(
               JSON.stringify({
-                toolResponse: { functionResponses: responses },
+                toolResponse: { functionResponses: orderedResponses },
               }),
             );
           }

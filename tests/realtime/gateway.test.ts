@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { EventEmitter } from 'node:events';
 import { createConnection } from 'node:net';
 import { SQL } from 'bun';
 import { WebSocket, type RawData } from 'ws';
@@ -9,6 +10,10 @@ import {
   type ServerEvent,
 } from '../../src/contracts/dto';
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
+import {
+  GeminiLiveAdapter,
+  type GeminiLiveSocket,
+} from '../../src/infrastructure/ai/live/gemini-live-adapter';
 import type {
   LiveAdapter,
   LiveSessionCallbacks,
@@ -143,6 +148,30 @@ async function issueFreshTicket(cookie: string, sessionSlug: string) {
   );
   expect(ticketRes.status).toBe(200);
   return connectionTicketSchema.parse(await ticketRes.json());
+}
+
+class FakeGeminiSocket extends EventEmitter implements GeminiLiveSocket {
+  readonly OPEN = 1;
+  readyState = 0;
+  readonly sentMessages: string[] = [];
+
+  send(data: string): void {
+    this.sentMessages.push(data);
+  }
+
+  close(code?: number, reason?: string): void {
+    this.readyState = 3;
+    this.emit('close', code ?? 1000, Buffer.from(reason ?? ''));
+  }
+
+  simulateOpen(): void {
+    this.readyState = 1;
+    this.emit('open');
+  }
+
+  simulateMessage(payload: unknown): void {
+    this.emit('message', JSON.stringify(payload));
+  }
 }
 
 class ManualLiveAdapter implements LiveAdapter {
@@ -846,7 +875,7 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
         objectives: [{ key: 'greet', status: 'met' }],
         events: [],
       });
-      expect(convRow.objective_schema_version).toBe(2);
+      expect(convRow.objective_schema_version).toBe(3);
       const [assessmentRow] = await sql`
         SELECT status, feedback_status
           FROM app.assessment_results
@@ -1032,6 +1061,698 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
     }
   });
 
+  test('rejects self-attested same-message evidence and requires closing before automatic completion', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      simulationFacts: {
+        orderItem: { description: 'Main item', value: 'Chicken' },
+      },
+      simulationEvents: [
+        {
+          key: 'order_confirmed',
+          trigger: 'Waiter confirms the order',
+          outcomes: [
+            {
+              key: 'confirmed',
+              description: 'Order confirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        {
+          objectiveKey: 'verify_order',
+          rule: 'Verify order',
+          required: true,
+          verifiedFactKeys: ['orderItem'],
+        },
+        {
+          objectiveKey: 'close_call',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 100,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      const [sessionRow] = await sql`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      const callbacks = liveAdapter.callbackSets[0]!;
+      const evidence = [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ];
+
+      // No learner interaction: simulation operation rejected; objective
+      // reporting without recorded evidence rejected.
+      await Promise.all([
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'verify_order', status: 'met', evidence },
+          { providerMessageId: 1 },
+        ),
+        callbacks.onSimulationEvent?.(
+          { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+          { providerMessageId: 1 },
+        ),
+      ]);
+      const [beforeAudio] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(beforeAudio.objective_outcomes).toBeNull();
+
+      sendStudentAudio(client, 1n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '1',
+      );
+      // Same provider message: objective cannot cite the event submitted with
+      // it. The event is processed after the objective and recorded as an
+      // application operation.
+      await Promise.all([
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'verify_order', status: 'met', evidence },
+          { providerMessageId: 2 },
+        ),
+        callbacks.onSimulationEvent?.(
+          { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+          { providerMessageId: 2 },
+        ),
+      ]);
+      const [afterMessage] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterMessage.objective_outcomes).toEqual({
+        objectives: [
+          { key: 'verify_order', status: 'pending' },
+          { key: 'close_call', status: 'pending' },
+        ],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      });
+
+      // Earlier-message evidence can satisfy the verified objective, but
+      // completion stays blocked while the required closing objective is
+      // pending.
+      await Promise.all([
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'verify_order', status: 'met', evidence },
+          { providerMessageId: 3 },
+        ),
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'close_call', status: 'met' },
+          { providerMessageId: 3 },
+        ),
+      ]);
+      await Bun.sleep(40);
+      expect(client.events.some((e) => e.type === 'terminal')).toBe(false);
+
+      callbacks.onTurnStart();
+      callbacks.onTurnComplete();
+      const terminal = await client.waitForEvent((e) => e.type === 'terminal');
+      if (terminal.type === 'terminal') {
+        expect(terminal.payload.status.endReason).toBe('objectives_met');
+        expect(terminal.payload.status.interactionStatus).toBe('finished');
+      }
+      expect(await client.waitClose()).toBe(1000);
+      expect(dispatched).toHaveLength(1);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('order invalidation during pending automatic closure cancels finish and reconfirmation restores it', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      simulationFacts: {
+        orderItem: { description: 'Main item', value: 'Chicken' },
+      },
+      simulationEvents: [
+        {
+          key: 'order_confirmed',
+          trigger: 'Waiter confirms the order',
+          outcomes: [
+            {
+              key: 'confirmed',
+              description: 'Order confirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+        {
+          key: 'order_changed',
+          trigger: 'Guest changes the order',
+          outcomes: [
+            {
+              key: 'changed',
+              description: 'Order changed',
+              factKeys: ['orderItem'],
+              invalidatesFactKeys: ['orderItem'],
+            },
+          ],
+        },
+        {
+          key: 'order_reconfirmed',
+          trigger: 'Waiter reconfirms the changed order',
+          requiresEventKeys: ['order_changed'],
+          outcomes: [
+            {
+              key: 'reconfirmed',
+              description: 'Order reconfirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        {
+          objectiveKey: 'verify_order',
+          rule: 'Verify order',
+          required: true,
+          verifiedFactKeys: ['orderItem'],
+        },
+        {
+          objectiveKey: 'close_call',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 100,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      const callbacks = liveAdapter.callbackSets[0]!;
+      const confirmed = [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ];
+
+      sendStudentAudio(client, 1n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '1',
+      );
+      await callbacks.onSimulationEvent?.(
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { providerMessageId: 1 },
+      );
+      await Promise.all([
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'verify_order', status: 'met', evidence: confirmed },
+          { providerMessageId: 2 },
+        ),
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'close_call', status: 'met' },
+          { providerMessageId: 2 },
+        ),
+      ]);
+
+      // Material change before the closing turn cancels pending completion.
+      sendStudentAudio(client, 2n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '2',
+      );
+      await callbacks.onSimulationEvent?.(
+        { eventKey: 'order_changed', outcomeKey: 'changed' },
+        { providerMessageId: 3 },
+      );
+      callbacks.onTurnStart();
+      callbacks.onTurnComplete();
+      await Bun.sleep(60);
+      expect(client.events.some((e) => e.type === 'terminal')).toBe(false);
+
+      sendStudentAudio(client, 3n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '3',
+      );
+      await callbacks.onSimulationEvent?.(
+        { eventKey: 'order_reconfirmed', outcomeKey: 'reconfirmed' },
+        { providerMessageId: 4 },
+      );
+      await callbacks.onObjectiveSignal(
+        {
+          objectiveKey: 'verify_order',
+          status: 'met',
+          evidence: [
+            { eventKey: 'order_reconfirmed', outcomeKey: 'reconfirmed' },
+          ],
+        },
+        { providerMessageId: 5 },
+      );
+      callbacks.onTurnStart();
+      callbacks.onTurnComplete();
+      const terminal = await client.waitForEvent((e) => e.type === 'terminal');
+      if (terminal.type === 'terminal') {
+        expect(terminal.payload.status.endReason).toBe('objectives_met');
+      }
+      expect(await client.waitClose()).toBe(1000);
+      expect(dispatched).toHaveLength(1);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('production Gemini adapter fake transport rejects same-message self-attestation and completes through runtime and PostgreSQL', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      simulationFacts: {
+        orderItem: { description: 'Main item', value: 'Chicken' },
+      },
+      simulationEvents: [
+        {
+          key: 'order_confirmed',
+          trigger: 'Waiter confirms the order',
+          outcomes: [
+            {
+              key: 'confirmed',
+              description: 'Order confirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        {
+          objectiveKey: 'verify_order',
+          rule: 'Verify order',
+          required: true,
+          verifiedFactKeys: ['orderItem'],
+        },
+        {
+          objectiveKey: 'close_call',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    });
+    const fakeSocket = new FakeGeminiSocket();
+    const adapter = new GeminiLiveAdapter(
+      { apiKey: 'secret-live-key', model: 'gemini-live-model' },
+      {
+        createSocket: () => {
+          queueMicrotask(() => {
+            fakeSocket.simulateOpen();
+            fakeSocket.simulateMessage({ setupComplete: {} });
+          });
+          return fakeSocket;
+        },
+      },
+    );
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter: adapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 100,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      const [sessionRow] = await sql`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      sendStudentAudio(client, 1n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '1',
+      );
+
+      fakeSocket.simulateMessage({
+        toolCall: {
+          functionCalls: [
+            {
+              id: 'call-1',
+              name: 'report_objective_status',
+              args: {
+                objectiveKey: 'verify_order',
+                status: 'met',
+                evidence: [
+                  { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+                ],
+              },
+            },
+            {
+              id: 'call-2',
+              name: 'record_simulation_event',
+              args: { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+            },
+          ],
+        },
+      });
+      for (let i = 0; i < 40; i += 1) {
+        const [row] = await sql`
+          SELECT objective_outcomes FROM app.conversation_sessions
+           WHERE session_id = ${sessionRow.id}
+        `;
+        if (row.objective_outcomes) break;
+        await Bun.sleep(10);
+      }
+      const [afterSameMessage] = await sql`
+        SELECT objective_outcomes FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterSameMessage.objective_outcomes).toEqual({
+        objectives: [
+          { key: 'verify_order', status: 'pending' },
+          { key: 'close_call', status: 'pending' },
+        ],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      });
+      const toolResponse = fakeSocket.sentMessages
+        .map((message) => JSON.parse(message) as Record<string, unknown>)
+        .find((message) => 'toolResponse' in message);
+      expect(toolResponse).toBeDefined();
+
+      fakeSocket.simulateMessage({
+        toolCall: {
+          functionCalls: [
+            {
+              id: 'call-3',
+              name: 'report_objective_status',
+              args: {
+                objectiveKey: 'verify_order',
+                status: 'met',
+                evidence: [
+                  { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+                ],
+              },
+            },
+            {
+              id: 'call-4',
+              name: 'report_objective_status',
+              args: { objectiveKey: 'close_call', status: 'met' },
+            },
+          ],
+        },
+      });
+      for (let i = 0; i < 40; i += 1) {
+        const [row] = await sql`
+          SELECT objective_outcomes FROM app.conversation_sessions
+           WHERE session_id = ${sessionRow.id}
+        `;
+        if (
+          Array.isArray(
+            (row.objective_outcomes as { objectives?: unknown[] } | null)
+              ?.objectives,
+          ) &&
+          (
+            row.objective_outcomes as {
+              objectives: Array<{ key: string; status: string }>;
+            }
+          ).objectives.every((item) => item.status === 'met')
+        ) {
+          break;
+        }
+        await Bun.sleep(10);
+      }
+      const audio = Buffer.alloc(320, 1).toString('base64');
+      fakeSocket.simulateMessage({
+        serverContent: {
+          modelTurn: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'audio/pcm;rate=24000',
+                  data: audio,
+                },
+              },
+            ],
+          },
+          turnComplete: true,
+        },
+      });
+      await client.waitForBinaryCount(1);
+      const lastFrame = client.binaryFrames.at(-1)!;
+      client.socket.send(
+        JSON.stringify({
+          type: 'playback_ack',
+          sequence: '2',
+          payload: {
+            playbackGeneration: lastFrame.playbackGeneration.toString(),
+            lastPlayedAudioSequence: lastFrame.audioSequence.toString(),
+          },
+        }),
+      );
+      const terminal = await client.waitForEvent((e) => e.type === 'terminal');
+      if (terminal.type === 'terminal') {
+        expect(terminal.payload.status.endReason).toBe('objectives_met');
+      }
+      expect(await client.waitClose()).toBe(1000);
+      expect(dispatched).toHaveLength(1);
+      const [finalConv] = await sql`
+        SELECT objective_schema_version FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(finalConv.objective_schema_version).toBe(3);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('guest interruption cancels pending automatic closure and leaves manual finish available', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      objectiveRules: [
+        { objectiveKey: 'greet', rule: 'Greet guest', required: true },
+        {
+          objectiveKey: 'close_call',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 1000,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      const ready = await client.waitForEvent((e) => e.type === 'ready');
+      if (ready.type !== 'ready') throw new Error('Expected ready');
+      const callbacks = liveAdapter.callbackSets[0]!;
+      await Promise.all([
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'greet', status: 'met' },
+          { providerMessageId: 1 },
+        ),
+        callbacks.onObjectiveSignal(
+          { objectiveKey: 'close_call', status: 'met' },
+          { providerMessageId: 1 },
+        ),
+      ]);
+      callbacks.onTurnStart();
+      callbacks.onAudioChunk(new Uint8Array(320));
+      callbacks.onTurnComplete();
+      // Interrupt before playback acknowledgment; automatic closure must cancel.
+      callbacks.onInterrupted();
+      await Bun.sleep(80);
+      expect(client.events.some((e) => e.type === 'terminal')).toBe(false);
+
+      sendFinish(client, ready.payload.stateRevision, '2');
+      const terminal = await client.waitForEvent((e) => e.type === 'terminal');
+      if (terminal.type === 'terminal') {
+        expect(terminal.payload.status.endReason).toBe('manual_finish');
+      }
+      expect(await client.waitClose()).toBe(1000);
+      expect(dispatched).toHaveLength(1);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('reconnect during final playback restores durable completion and finishes once after acknowledgment', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      objectiveRules: [
+        { objectiveKey: 'greet', rule: 'Greet guest', required: true },
+        {
+          objectiveKey: 'close_call',
+          rule: 'Close professionally',
+          required: true,
+          closing: true,
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 1000,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client1 = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client1.waitOpen();
+      client1.sendHello(ticket.ticket);
+      await client1.waitForEvent((e) => e.type === 'ready');
+      const callbacks1 = liveAdapter.callbackSets[0]!;
+      await Promise.all([
+        callbacks1.onObjectiveSignal(
+          { objectiveKey: 'greet', status: 'met' },
+          { providerMessageId: 1 },
+        ),
+        callbacks1.onObjectiveSignal(
+          { objectiveKey: 'close_call', status: 'met' },
+          { providerMessageId: 1 },
+        ),
+      ]);
+      callbacks1.onTurnStart();
+      callbacks1.onAudioChunk(new Uint8Array(320));
+      callbacks1.onTurnComplete();
+      await client1.waitForBinaryCount(1);
+      client1.socket.close();
+      await client1.waitClose();
+      const [sessionRow] = await sql`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      let interrupted = '';
+      for (let i = 0; i < 40; i += 1) {
+        const [row] = await sql`
+          SELECT interaction_status FROM app.practice_sessions
+           WHERE id = ${sessionRow.id}
+        `;
+        interrupted = row.interaction_status;
+        if (interrupted === 'interrupted') break;
+        await Bun.sleep(20);
+      }
+      expect(interrupted).toBe('interrupted');
+
+      const resumeTicket = await issueFreshTicket(student1Cookie, sessionSlug);
+      const client2 = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client2.waitOpen();
+      client2.sendHello(resumeTicket.ticket);
+      const ready = await client2.waitForEvent((e) => e.type === 'ready');
+      if (ready.type === 'ready') expect(ready.payload.resumed).toBe(true);
+      const callbacks2 = liveAdapter.callbackSets[1]!;
+      callbacks2.onTurnStart();
+      callbacks2.onAudioChunk(new Uint8Array(320));
+      callbacks2.onTurnComplete();
+      await client2.waitForBinaryCount(1);
+      const lastFrame = client2.binaryFrames.at(-1)!;
+      client2.socket.send(
+        JSON.stringify({
+          type: 'playback_ack',
+          sequence: '2',
+          payload: {
+            playbackGeneration: lastFrame.playbackGeneration.toString(),
+            lastPlayedAudioSequence: lastFrame.audioSequence.toString(),
+          },
+        }),
+      );
+      const terminal = await client2.waitForEvent((e) => e.type === 'terminal');
+      if (terminal.type === 'terminal') {
+        expect(terminal.payload.status.endReason).toBe('objectives_met');
+      }
+      expect(await client2.waitClose()).toBe(1000);
+      expect(dispatched).toHaveLength(1);
+    } finally {
+      await gateway.close();
+    }
+  });
+
   test('persists dependency invalidation before progress and preserves incomplete manual finish state', async () => {
     const fixture = await createPublishedConversationFixture(sql, {
       synthetic: true,
@@ -1080,18 +1801,21 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
       chunkBytes: 160,
       chunkDelayMs: 1,
       framesPerStudentTurn: 2,
+      simulationEventsOnTurn: [
+        { turn: 1, eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { turn: 3, eventKey: 'order_changed', outcomeKey: 'changed' },
+      ],
       objectiveSignalsOnTurn: [
         {
-          turn: 1,
+          turn: 2,
           objectiveKey: 'verify_order',
           status: 'met',
           evidence: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
         },
         {
-          turn: 2,
+          turn: 4,
           objectiveKey: 'greet',
           status: 'met',
-          evidence: [{ eventKey: 'order_changed', outcomeKey: 'changed' }],
         },
       ],
     });
@@ -1120,6 +1844,25 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
       `;
       sendStudentAudio(client, 1n);
       sendStudentAudio(client, 2n);
+      await Bun.sleep(40);
+      expect(client.events.some((e) => e.type === 'objective_progress')).toBe(
+        false,
+      );
+      const [afterEvent] = await sql`
+        SELECT objective_outcomes
+          FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterEvent.objective_outcomes).toEqual({
+        objectives: [
+          { key: 'verify_order', status: 'pending' },
+          { key: 'greet', status: 'pending' },
+        ],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      });
+
+      sendStudentAudio(client, 3n);
+      sendStudentAudio(client, 4n);
       const firstProgress = await client.waitForEvent(
         (e) => e.type === 'objective_progress',
       );
@@ -1142,8 +1885,33 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
         events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
       });
 
-      sendStudentAudio(client, 3n);
-      sendStudentAudio(client, 4n);
+      sendStudentAudio(client, 5n);
+      sendStudentAudio(client, 6n);
+      const invalidation = await client.waitForEvent(
+        (e) =>
+          e.type === 'objective_progress' &&
+          e.payload.objectives.some(
+            (item) => item.key === 'verify_order' && item.status === 'pending',
+          ),
+      );
+      if (invalidation.type === 'objective_progress') {
+        expect(invalidation.payload.objectives).toEqual([
+          { key: 'verify_order', status: 'pending' },
+          { key: 'greet', status: 'pending' },
+        ]);
+      }
+      const [afterChange] = await sql`
+        SELECT objective_outcomes
+          FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterChange.objective_outcomes.events).toEqual([
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { eventKey: 'order_changed', outcomeKey: 'changed' },
+      ]);
+
+      sendStudentAudio(client, 7n);
+      sendStudentAudio(client, 8n);
       const secondProgress = await client.waitForEvent(
         (e) =>
           e.type === 'objective_progress' &&
@@ -1315,6 +2083,119 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
       );
       client2.socket.close();
       await client2.waitClose();
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('v2 objective snapshot remains readable but weak events cannot satisfy verified completion after reconnect', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+      simulationFacts: {
+        orderItem: { description: 'Main item', value: 'Chicken' },
+      },
+      simulationEvents: [
+        {
+          key: 'order_confirmed',
+          trigger: 'Waiter confirms the order',
+          outcomes: [
+            {
+              key: 'confirmed',
+              description: 'Order confirmed',
+              factKeys: ['orderItem'],
+            },
+          ],
+        },
+      ],
+      objectiveRules: [
+        {
+          objectiveKey: 'verify_order',
+          rule: 'Verify order',
+          required: true,
+          verifiedFactKeys: ['orderItem'],
+        },
+      ],
+    });
+    const liveAdapter = new ManualLiveAdapter();
+    const dispatched: string[] = [];
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+      objectiveCompletionDeadlineMs: 1000,
+      playbackCompletionTimeoutMs: 100,
+      onAssessmentDispatch: async (sessionId) => {
+        dispatched.push(sessionId);
+      },
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const [sessionRow] = await sql`
+        SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug}
+      `;
+      const v2State = {
+        objectives: [{ key: 'verify_order', status: 'met' }],
+        events: [{ eventKey: 'order_confirmed', outcomeKey: 'confirmed' }],
+      };
+      await sql`
+        UPDATE app.conversation_sessions
+           SET objective_outcomes = ${v2State}::jsonb,
+               objective_schema_version = 2
+         WHERE session_id = ${sessionRow.id}
+      `;
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      const callbacks = liveAdapter.callbackSets[0]!;
+      const evidence = [
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+      ];
+      await callbacks.onObjectiveSignal(
+        { objectiveKey: 'verify_order', status: 'met', evidence },
+        { providerMessageId: 1 },
+      );
+      await Bun.sleep(60);
+      expect(client.events.some((e) => e.type === 'terminal')).toBe(false);
+      expect(dispatched).toHaveLength(0);
+      const [afterLegacy] = await sql`
+        SELECT objective_outcomes, objective_schema_version
+          FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterLegacy.objective_schema_version).toBe(2);
+      expect(afterLegacy.objective_outcomes).toEqual(v2State);
+
+      // Fresh v3 application evidence can satisfy the objective.
+      sendStudentAudio(client, 1n);
+      await client.waitForEvent(
+        (e) =>
+          e.type === 'audio_ack' && e.payload.lastAcceptedAudioSequence === '1',
+      );
+      await callbacks.onSimulationEvent?.(
+        { eventKey: 'order_confirmed', outcomeKey: 'confirmed' },
+        { providerMessageId: 2 },
+      );
+      await callbacks.onObjectiveSignal(
+        { objectiveKey: 'verify_order', status: 'met', evidence },
+        { providerMessageId: 3 },
+      );
+      const [afterV3] = await sql`
+        SELECT objective_schema_version
+          FROM app.conversation_sessions
+         WHERE session_id = ${sessionRow.id}
+      `;
+      expect(afterV3.objective_schema_version).toBe(3);
+      client.socket.close();
+      await client.waitClose();
     } finally {
       await gateway.close();
     }
@@ -1651,7 +2532,7 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
       await sql`
         UPDATE app.conversation_sessions
            SET objective_outcomes = ${externalState}::jsonb,
-               objective_schema_version = 2
+               objective_schema_version = 3
          WHERE session_id = ${sessionRow.id}
       `;
       await liveAdapter.callbackSets[0]!.onObjectiveSignal({

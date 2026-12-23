@@ -13,29 +13,24 @@ const positiveIntStringSchema = z.string().regex(/^[1-9][0-9]*$/);
 export const SIMULATION_EVENT_SOURCE_ID =
   'urn:iserve:contract:1:SimulationEvent';
 
+const uniqueStringList = (field: string) =>
+  z.array(z.string().min(1)).superRefine((items, ctx) => {
+    if (new Set(items).size !== items.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${field} items must be unique`,
+      });
+    }
+  });
+
 export const simulationEventOutcomeSchema = z
   .strictObject({
     key: z.string().min(1),
     description: z.string().min(1),
-    factKeys: z.array(z.string().min(1)).superRefine((items, ctx) => {
-      if (new Set(items).size !== items.length) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'factKeys items must be unique',
-        });
-      }
-    }),
-    invalidatesFactKeys: z
-      .array(z.string().min(1))
-      .superRefine((items, ctx) => {
-        if (new Set(items).size !== items.length) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'invalidatesFactKeys items must be unique',
-          });
-        }
-      })
-      .optional(),
+    factKeys: uniqueStringList('factKeys'),
+    invalidatesFactKeys: uniqueStringList('invalidatesFactKeys').optional(),
+    requiresEventKeys: uniqueStringList('requiresEventKeys').optional(),
+    requiresFactKeys: uniqueStringList('requiresFactKeys').optional(),
   })
   .superRefine((outcome, ctx) => {
     if (!outcome.invalidatesFactKeys) return;
@@ -53,6 +48,8 @@ export const simulationEventOutcomeSchema = z
 export const simulationEventSchema = z.strictObject({
   key: z.string().min(1),
   trigger: z.string().min(1),
+  requiresEventKeys: uniqueStringList('requiresEventKeys').optional(),
+  requiresFactKeys: uniqueStringList('requiresFactKeys').optional(),
   outcomes: z.array(simulationEventOutcomeSchema).min(1),
 });
 
@@ -99,6 +96,7 @@ export const conversationConfigSchema = z.strictObject({
       objectiveKey: z.string().min(1),
       rule: z.string().min(1),
       required: z.boolean(),
+      closing: z.boolean().optional(),
       verifiedFactKeys: z
         .array(z.string().min(1))
         .superRefine((items, ctx) => {

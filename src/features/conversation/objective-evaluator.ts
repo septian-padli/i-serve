@@ -6,12 +6,13 @@ import type {
 import type { ActivatedConversationContext } from './session-lifecycle';
 
 export type ObjectiveStatus = 'pending' | 'met' | 'unknown';
-export const OBJECTIVE_STATE_SCHEMA_VERSION = 2;
+export const OBJECTIVE_STATE_SCHEMA_VERSION = 3;
 
 export interface ObjectiveEntry {
   key: string;
   status: ObjectiveStatus;
   required: boolean;
+  closing: boolean;
   verifiedFactKeys: string[];
 }
 
@@ -26,12 +27,43 @@ export interface ObjectiveEvaluationResult {
   statusChanged: boolean;
   objectives: Array<{ key: string; status: ObjectiveStatus }>;
   allRequiredMet: boolean;
+  closingMet: boolean;
   persistedOutcomes: PersistedObjectiveOutcomes;
   invalidatedKeys: string[];
 }
 
+export interface SimulationOperationContext {
+  /** True only after the server accepted learner audio on this connection. */
+  observedLearnerInteraction: boolean;
+  /** Provider tool-message id; prevents same-message event+objective proof. */
+  providerMessageId?: number;
+}
+
+export interface ObjectiveSignalContext {
+  providerMessageId?: number;
+}
+
 interface InternalObjectiveEntry extends ObjectiveEntry {
   hasUnsealedVerifiedFact: boolean;
+}
+
+interface AcceptedSimulationEvent {
+  ref: ObjectiveEvidenceRef;
+  providerMessageId?: number;
+  sequence: number;
+}
+
+interface EventOutcomeFacts {
+  factKeys: string[];
+  invalidatesFactKeys: string[];
+  requiresEventKeys: string[];
+  requiresFactKeys: string[];
+}
+
+interface SimulationEventDefinition {
+  requiresEventKeys: string[];
+  requiresFactKeys: string[];
+  outcomes: Map<string, EventOutcomeFacts>;
 }
 
 type ObjectiveConfig = ActivatedConversationContext['config'];
@@ -42,6 +74,14 @@ function isObjectiveStatus(value: unknown): value is ObjectiveStatus {
 
 function isSignalStatus(value: unknown): value is ObjectiveSignalStatus {
   return value === 'met' || value === 'unknown';
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (item): item is string => typeof item === 'string' && item.length > 0,
+      )
+    : [];
 }
 
 export function objectiveStateStorageKey(ref: ObjectiveEvidenceRef): string {
@@ -70,34 +110,29 @@ function parseStoredRefs(value: unknown): ObjectiveEvidenceRef[] {
 }
 
 /**
- * Server-owned validator for scenario simulation events and objective states.
- * Provider signals are treated as candidates only and validated strictly against
- * the sealed `objective_rules`, `simulation_events`, and `simulation_facts`.
- *
- * State changes are atomic from the caller's point of view: rejected signals
- * leave state untouched, and callers can clone a candidate evaluator, persist
- * its snapshot, then adopt the clone only after database confirmation.
+ * Server-owned validator for scenario simulation operations and objective
+ * states. Provider signals are candidates only. Simulation operations require
+ * server-observed learner interaction, sealed scenario prerequisites, one
+ * operation per provider message and a strict message boundary before any
+ * objective may cite their evidence.
  */
-interface EventOutcomeFacts {
-  factKeys: string[];
-  invalidatesFactKeys: string[];
-}
-
 export class ConversationObjectiveEvaluator {
   private readonly entries = new Map<string, InternalObjectiveEntry>();
-  private readonly eventOutcomeMap = new Map<
+  private readonly eventDefinitions = new Map<
     string,
-    Map<string, EventOutcomeFacts>
+    SimulationEventDefinition
   >();
   private readonly factKeys: Set<string>;
-  private readonly acceptedEvents = new Map<string, ObjectiveEvidenceRef>();
+  private readonly acceptedEvents = new Map<string, AcceptedSimulationEvent>();
   private readonly eventSequenceByKey = new Map<string, number>();
   private readonly latestChangeSequenceByFact = new Map<string, number>();
+  private readonly usedSimulationMessageIds = new Set<number>();
   private nextEventSequence = 0;
 
   constructor(
     config: ObjectiveConfig,
     initialOutcomes: Record<string, unknown> | null,
+    initialSchemaVersion: number = OBJECTIVE_STATE_SCHEMA_VERSION,
   ) {
     this.factKeys = new Set(Object.keys(config.simulationFacts ?? {}));
 
@@ -105,16 +140,12 @@ export class ConversationObjectiveEvaluator {
       const key = rule.objectiveKey ?? rule.key;
       if (typeof key !== 'string' || key.length === 0) continue;
       if (this.entries.has(key)) continue;
-      const verifiedFactKeys = Array.isArray(rule.verifiedFactKeys)
-        ? rule.verifiedFactKeys.filter(
-            (factKey): factKey is string =>
-              typeof factKey === 'string' && factKey.length > 0,
-          )
-        : [];
+      const verifiedFactKeys = stringList(rule.verifiedFactKeys);
       this.entries.set(key, {
         key,
         status: 'pending',
         required: rule.required === true,
+        closing: rule.closing === true,
         verifiedFactKeys,
         hasUnsealedVerifiedFact: verifiedFactKeys.some(
           (factKey) => !this.factKeys.has(factKey),
@@ -139,50 +170,63 @@ export class ConversationObjectiveEvaluator {
         ) {
           continue;
         }
-        const factKeys = outcome.factKeys.filter(
-          (factKey): factKey is string =>
-            typeof factKey === 'string' && factKey.length > 0,
-        );
-        const invalidatesFactKeys = Array.isArray(outcome.invalidatesFactKeys)
-          ? outcome.invalidatesFactKeys.filter(
-              (factKey): factKey is string =>
-                typeof factKey === 'string' && factKey.length > 0,
-            )
-          : [];
+        const factKeys = stringList(outcome.factKeys);
+        const invalidatesFactKeys = stringList(outcome.invalidatesFactKeys);
         outcomes.set(outcome.key, {
           factKeys,
           invalidatesFactKeys: invalidatesFactKeys.filter((factKey) =>
             factKeys.includes(factKey),
           ),
+          requiresEventKeys: stringList(outcome.requiresEventKeys),
+          requiresFactKeys: stringList(outcome.requiresFactKeys),
         });
       }
-      this.eventOutcomeMap.set(simEvent.key, outcomes);
+      this.eventDefinitions.set(simEvent.key, {
+        requiresEventKeys: stringList(simEvent.requiresEventKeys),
+        requiresFactKeys: stringList(simEvent.requiresFactKeys),
+        outcomes,
+      });
     }
 
-    this.loadInitialOutcomes(initialOutcomes);
+    this.loadInitialOutcomes(initialOutcomes, initialSchemaVersion);
+  }
+
+  private eventOutcome(
+    ref: ObjectiveEvidenceRef,
+  ): EventOutcomeFacts | undefined {
+    return this.eventDefinitions
+      .get(ref.eventKey)
+      ?.outcomes.get(ref.outcomeKey);
   }
 
   private eventOutcomeFacts(ref: ObjectiveEvidenceRef): string[] {
-    return (
-      this.eventOutcomeMap.get(ref.eventKey)?.get(ref.outcomeKey)?.factKeys ??
-      []
-    );
+    return this.eventOutcome(ref)?.factKeys ?? [];
   }
 
-  private recordAcceptedEvent(ref: ObjectiveEvidenceRef): number | null {
+  private recordAcceptedEvent(
+    ref: ObjectiveEvidenceRef,
+    providerMessageId?: number,
+  ): number | null {
     const key = objectiveStateStorageKey(ref);
     if (this.acceptedEvents.has(key)) return null;
     const sequence = (this.nextEventSequence += 1);
-    this.acceptedEvents.set(key, ref);
+    this.acceptedEvents.set(key, {
+      ref,
+      ...(providerMessageId !== undefined ? { providerMessageId } : {}),
+      sequence,
+    });
     this.eventSequenceByKey.set(key, sequence);
-    const outcome = this.eventOutcomeMap.get(ref.eventKey)?.get(ref.outcomeKey);
+    const outcome = this.eventOutcome(ref);
     for (const factKey of outcome?.invalidatesFactKeys ?? []) {
       this.latestChangeSequenceByFact.set(factKey, sequence);
     }
     return sequence;
   }
 
-  private loadInitialOutcomes(initialOutcomes: unknown): void {
+  private loadInitialOutcomes(
+    initialOutcomes: unknown,
+    schemaVersion: number,
+  ): void {
     if (
       !initialOutcomes ||
       typeof initialOutcomes !== 'object' ||
@@ -201,9 +245,13 @@ export class ConversationObjectiveEvaluator {
         const target = this.entries.get(entry.key);
         if (target) target.status = entry.status;
       }
-      for (const ref of parseStoredRefs(record.events)) {
-        if (this.validateSimulationEvent(ref.eventKey, ref.outcomeKey)) {
-          this.recordAcceptedEvent(ref);
+      // v1/v2 events were provider self-attested. Preserve displayed status
+      // history but never upgrade those events into authoritative evidence.
+      if (schemaVersion >= OBJECTIVE_STATE_SCHEMA_VERSION) {
+        for (const ref of parseStoredRefs(record.events)) {
+          if (this.validateSimulationEvent(ref.eventKey, ref.outcomeKey)) {
+            this.recordAcceptedEvent(ref);
+          }
         }
       }
       return;
@@ -228,35 +276,53 @@ export class ConversationObjectiveEvaluator {
           { ...entry, verifiedFactKeys: [...entry.verifiedFactKeys] },
         ]),
       ),
-      eventOutcomeMap: new Map(
-        [...this.eventOutcomeMap.entries()].map(([key, outcomes]) => [
+      eventDefinitions: new Map(
+        [...this.eventDefinitions.entries()].map(([key, definition]) => [
           key,
-          new Map(
-            [...outcomes.entries()].map(([outcomeKey, facts]) => [
-              outcomeKey,
-              {
-                factKeys: [...facts.factKeys],
-                invalidatesFactKeys: [...facts.invalidatesFactKeys],
-              },
-            ]),
-          ),
+          {
+            requiresEventKeys: [...definition.requiresEventKeys],
+            requiresFactKeys: [...definition.requiresFactKeys],
+            outcomes: new Map(
+              [...definition.outcomes.entries()].map(
+                ([outcomeKey, outcome]) => [
+                  outcomeKey,
+                  {
+                    factKeys: [...outcome.factKeys],
+                    invalidatesFactKeys: [...outcome.invalidatesFactKeys],
+                    requiresEventKeys: [...outcome.requiresEventKeys],
+                    requiresFactKeys: [...outcome.requiresFactKeys],
+                  },
+                ],
+              ),
+            ),
+          },
         ]),
       ),
       factKeys: new Set(this.factKeys),
       acceptedEvents: new Map(
-        [...this.acceptedEvents.entries()].map(([key, ref]) => [
+        [...this.acceptedEvents.entries()].map(([key, accepted]) => [
           key,
-          { ...ref },
+          {
+            ref: { ...accepted.ref },
+            sequence: accepted.sequence,
+            ...(accepted.providerMessageId !== undefined
+              ? { providerMessageId: accepted.providerMessageId }
+              : {}),
+          },
         ]),
       ),
       eventSequenceByKey: new Map(this.eventSequenceByKey),
       latestChangeSequenceByFact: new Map(this.latestChangeSequenceByFact),
+      usedSimulationMessageIds: new Set(this.usedSimulationMessageIds),
       nextEventSequence: this.nextEventSequence,
     });
     return copy;
   }
 
-  applyObjectiveSignal(signal: ObjectiveSignal): ObjectiveEvaluationResult {
+  applyObjectiveSignal(
+    signal: ObjectiveSignal,
+    context?: ObjectiveSignalContext,
+  ): ObjectiveEvaluationResult {
     if (
       !signal ||
       typeof signal !== 'object' ||
@@ -285,6 +351,19 @@ export class ConversationObjectiveEvaluator {
         ) {
           return this.snapshot(false, false);
         }
+        const accepted = this.acceptedEvents.get(objectiveStateStorageKey(ref));
+        if (!accepted) {
+          return this.snapshot(false, false);
+        }
+        // A provider message cannot cite evidence recorded in the same message
+        // (or a later out-of-order message). Persisted evidence has no message id.
+        if (
+          context?.providerMessageId !== undefined &&
+          accepted.providerMessageId !== undefined &&
+          accepted.providerMessageId >= context.providerMessageId
+        ) {
+          return this.snapshot(false, false);
+        }
         evidence.push({ eventKey: ref.eventKey, outcomeKey: ref.outcomeKey });
       }
     }
@@ -302,11 +381,6 @@ export class ConversationObjectiveEvaluator {
 
     if (entry.hasUnsealedVerifiedFact) {
       return this.snapshot(false, false);
-    }
-    for (const ref of evidence) {
-      if (!this.acceptedEvents.has(objectiveStateStorageKey(ref))) {
-        return this.snapshot(false, false);
-      }
     }
     if (entry.verifiedFactKeys.length > 0) {
       const evidenceSequences = new Map<string, number>();
@@ -337,6 +411,12 @@ export class ConversationObjectiveEvaluator {
           return this.snapshot(false, false);
         }
       }
+    } else if (evidence.length > 0) {
+      for (const ref of evidence) {
+        if (!this.acceptedEvents.has(objectiveStateStorageKey(ref))) {
+          return this.snapshot(false, false);
+        }
+      }
     }
 
     entry.status = 'met';
@@ -344,33 +424,100 @@ export class ConversationObjectiveEvaluator {
     return this.snapshot(true, statusChanged, statusChanged);
   }
 
+  private hasAcceptedEvent(eventKey: string): boolean {
+    for (const accepted of this.acceptedEvents.values()) {
+      if (accepted.ref.eventKey === eventKey) return true;
+    }
+    return false;
+  }
+
+  private factCoveringSequences(factKey: string): number[] {
+    const sequences: number[] = [];
+    for (const accepted of this.acceptedEvents.values()) {
+      if (this.eventOutcomeFacts(accepted.ref).includes(factKey)) {
+        sequences.push(accepted.sequence);
+      }
+    }
+    return sequences;
+  }
+
+  private factCurrentlyEstablished(factKey: string): boolean {
+    const sequences = this.factCoveringSequences(factKey);
+    if (sequences.length === 0) return false;
+    const latestChange = this.latestChangeSequenceByFact.get(factKey);
+    return (
+      latestChange === undefined ||
+      sequences.some((sequence) => sequence > latestChange)
+    );
+  }
+
+  private prerequisitesSatisfied(
+    eventKey: string,
+    outcome: EventOutcomeFacts,
+  ): boolean {
+    const definition = this.eventDefinitions.get(eventKey);
+    if (!definition) return false;
+    const requiredEventKeys = [
+      ...definition.requiresEventKeys,
+      ...outcome.requiresEventKeys,
+    ];
+    const requiredFactKeys = [
+      ...definition.requiresFactKeys,
+      ...outcome.requiresFactKeys,
+    ];
+    return (
+      requiredEventKeys.every((requiredKey) =>
+        this.hasAcceptedEvent(requiredKey),
+      ) &&
+      requiredFactKeys.every((factKey) =>
+        this.factCurrentlyEstablished(factKey),
+      )
+    );
+  }
+
   /**
-   * Records a candidate simulation event outcome after deterministic validation
-   * against sealed events/facts. Occurrences update the server ledger and may
-   * invalidate dependent `met` objectives before any objective signal can use them.
+   * Applies a provider-requested simulation operation only when the server can
+   * bind it to sealed configuration, current prerequisites and observed learner
+   * interaction. Accepted evidence is recorded as one server occurrence.
    */
   recordSimulationEvent(
     eventKey: string,
     outcomeKey: string,
+    context: SimulationOperationContext,
   ): ObjectiveEvaluationResult {
     if (!this.validateSimulationEvent(eventKey, outcomeKey)) {
       return this.snapshot(false, false);
     }
     const ref = { eventKey, outcomeKey };
-    const beforeStatuses = this.statusMap();
-    if (this.recordAcceptedEvent(ref) === null) {
+    const storageKey = objectiveStateStorageKey(ref);
+    if (this.acceptedEvents.has(storageKey)) {
       return this.snapshot(true, false, false);
     }
-    const invalidatesFactKeys =
-      this.eventOutcomeMap.get(eventKey)?.get(outcomeKey)
-        ?.invalidatesFactKeys ?? [];
+    if (!context?.observedLearnerInteraction) {
+      return this.snapshot(false, false);
+    }
+    const messageId = context.providerMessageId;
+    if (
+      messageId !== undefined &&
+      this.usedSimulationMessageIds.has(messageId)
+    ) {
+      return this.snapshot(false, false);
+    }
+    const outcome = this.eventOutcome(ref);
+    if (!outcome || !this.prerequisitesSatisfied(eventKey, outcome)) {
+      return this.snapshot(false, false);
+    }
+
+    const beforeStatuses = this.statusMap();
+    this.recordAcceptedEvent(ref, messageId);
+    if (messageId !== undefined) this.usedSimulationMessageIds.add(messageId);
     const invalidatedKeys: string[] = [];
     for (const other of this.entries.values()) {
       if (other.status !== 'met') continue;
       if (
-        invalidatesFactKeys.length > 0 &&
+        outcome.invalidatesFactKeys.length > 0 &&
         other.verifiedFactKeys.some((factKey) =>
-          invalidatesFactKeys.includes(factKey),
+          outcome.invalidatesFactKeys.includes(factKey),
         )
       ) {
         other.status = 'pending';
@@ -397,16 +544,40 @@ export class ConversationObjectiveEvaluator {
   }
 
   validateSimulationEvent(eventKey: string, outcomeKey: string): boolean {
-    const outcomes = this.eventOutcomeMap.get(eventKey);
-    if (!outcomes) return false;
-    const outcome = outcomes.get(outcomeKey);
+    const definition = this.eventDefinitions.get(eventKey);
+    if (!definition) return false;
+    const outcome = definition.outcomes.get(outcomeKey);
     if (!outcome) return false;
+    const prerequisiteEventKeys = [
+      ...definition.requiresEventKeys,
+      ...outcome.requiresEventKeys,
+    ];
+    const prerequisiteFactKeys = [
+      ...definition.requiresFactKeys,
+      ...outcome.requiresFactKeys,
+    ];
     return (
       outcome.factKeys.every((factKey) => this.factKeys.has(factKey)) &&
       outcome.invalidatesFactKeys.every((factKey) =>
         outcome.factKeys.includes(factKey),
-      )
+      ) &&
+      prerequisiteEventKeys.every(
+        (requiredKey) =>
+          requiredKey !== eventKey && this.eventDefinitions.has(requiredKey),
+      ) &&
+      prerequisiteFactKeys.every((factKey) => this.factKeys.has(factKey))
     );
+  }
+
+  private entryHasAuthoritativeCoverage(
+    entry: InternalObjectiveEntry,
+  ): boolean {
+    if (entry.status !== 'met') return false;
+    if (entry.verifiedFactKeys.length === 0) return true;
+    for (const factKey of entry.verifiedFactKeys) {
+      if (!this.factCurrentlyEstablished(factKey)) return false;
+    }
+    return true;
   }
 
   snapshot(
@@ -418,12 +589,15 @@ export class ConversationObjectiveEvaluator {
     const objectives: Array<{ key: string; status: ObjectiveStatus }> = [];
     let hasRequired = false;
     let allRequiredMet = true;
+    let closingMet = true;
 
     for (const entry of this.entries.values()) {
       objectives.push({ key: entry.key, status: entry.status });
+      const authoritativelyMet = this.entryHasAuthoritativeCoverage(entry);
+      if (entry.closing) closingMet = authoritativelyMet;
       if (entry.required) {
         hasRequired = true;
-        if (entry.status !== 'met') {
+        if (!authoritativelyMet) {
           allRequiredMet = false;
         }
       }
@@ -435,9 +609,12 @@ export class ConversationObjectiveEvaluator {
       statusChanged,
       objectives,
       allRequiredMet: hasRequired && allRequiredMet,
+      closingMet,
       persistedOutcomes: {
         objectives,
-        events: [...this.acceptedEvents.values()].map((ref) => ({ ...ref })),
+        events: [...this.acceptedEvents.values()].map((entry) => ({
+          ...entry.ref,
+        })),
       },
       invalidatedKeys,
     };

@@ -878,6 +878,7 @@ export const UNIT_FIVE: SeedUnit = {
           {
             key: 'replacement-served',
             trigger: 'Time transition: the replacement meal is delivered',
+            requiresEventKeys: ['kitchen-confirms-pasta'],
             outcomes: [
               {
                 key: 'satisfaction-check',
@@ -947,6 +948,12 @@ export const UNIT_FIVE: SeedUnit = {
               'billing_correction',
               'follow_up',
             ],
+          },
+          {
+            objectiveKey: 'close-professionally',
+            rule: 'The waiter thanks the guest and closes the recovery interaction naturally.',
+            required: true,
+            closing: true,
           },
         ],
         expectedOutcome: {
@@ -1890,6 +1897,7 @@ export const UNIT_FIVE: SeedUnit = {
             key: 'chef-consultation-dessert',
             trigger:
               'The waiter arranges chef consultation about an alternative dessert',
+            requiresEventKeys: ['allergen-verification-cake'],
             outcomes: [
               {
                 key: 'fruit-platter-precautions-explained',
@@ -1902,6 +1910,10 @@ export const UNIT_FIVE: SeedUnit = {
           {
             key: 'replacements-served',
             trigger: 'Time transition: both replacement dishes are served',
+            requiresEventKeys: [
+              'kitchen-consultation-timing',
+              'kitchen-confirms-modifications',
+            ],
             outcomes: [
               {
                 key: 'satisfaction-check',
@@ -1914,6 +1926,7 @@ export const UNIT_FIVE: SeedUnit = {
           {
             key: 'dessert-served',
             trigger: 'The complimentary anniversary fruit platter is served',
+            requiresEventKeys: ['chef-consultation-dessert'],
             outcomes: [
               {
                 key: 'anniversary-greeting',
@@ -1990,6 +2003,12 @@ export const UNIT_FIVE: SeedUnit = {
               'replacements_served_together',
               'dessert_served',
             ],
+          },
+          {
+            objectiveKey: 'close-professionally',
+            rule: 'The waiter thanks the guests and closes the recovery interaction naturally.',
+            required: true,
+            closing: true,
           },
         ],
         expectedOutcome: {

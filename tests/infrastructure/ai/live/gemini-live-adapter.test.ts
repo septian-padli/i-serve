@@ -273,10 +273,6 @@ describe('GeminiLiveAdapter', () => {
 
     expect(events).toEqual([
       {
-        type: 'simulationEvent',
-        value: { eventKey: 'kitchen', outcomeKey: 'confirmed' },
-      },
-      {
         type: 'objective',
         value: { objectiveKey: 'greet', status: 'met' },
       },
@@ -287,6 +283,10 @@ describe('GeminiLiveAdapter', () => {
           status: 'met',
           evidence: [{ eventKey: 'kitchen', outcomeKey: 'confirmed' }],
         },
+      },
+      {
+        type: 'simulationEvent',
+        value: { eventKey: 'kitchen', outcomeKey: 'confirmed' },
       },
     ]);
     const toolResponse = JSON.parse(fakeSocket.sentMessages[1]!) as {
@@ -299,12 +299,12 @@ describe('GeminiLiveAdapter', () => {
       };
     };
     expect(toolResponse.toolResponse.functionResponses).toHaveLength(6);
-    expect(toolResponse.toolResponse.functionResponses[0]).toEqual({
+    expect(toolResponse.toolResponse.functionResponses[1]).toEqual({
       id: 'call-0',
       name: 'record_simulation_event',
       response: { result: 'acknowledged' },
     });
-    expect(toolResponse.toolResponse.functionResponses[1]).toEqual({
+    expect(toolResponse.toolResponse.functionResponses[0]).toEqual({
       id: 'call-1',
       name: 'report_objective_status',
       response: { result: 'acknowledged' },

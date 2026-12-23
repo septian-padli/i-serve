@@ -246,6 +246,75 @@ test.describe('Student practice journeys', () => {
     ).toBeVisible();
   });
 
+  test('Meet the Guest completes automatically after invalidation, reconfirmation and closing', async ({
+    page,
+  }) => {
+    await ensureStudent(page);
+    // The browser fixture normally streams a fake microphone continuously. This
+    // deterministic journey uses the app's simulated-turn control instead so
+    // each synthetic provider turn is observable and reproducible.
+    await page.addInitScript(() => {
+      if (navigator.mediaDevices) {
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          configurable: true,
+          value: async () => {
+            throw new DOMException('offline synthetic test', 'NotAllowedError');
+          },
+        });
+      }
+    });
+    await page.goto(
+      '/app/learning/telephone-courtesy/reservation-call/conversation',
+    );
+    await page.getByRole('button', { name: 'Start conversation' }).click();
+    await expect(page).toHaveURL(
+      /\/app\/learning\/telephone-courtesy\/reservation-call\/conversation\/live(\?|$)/,
+    );
+    const listening = page.getByText('Listening for student', {
+      exact: true,
+    });
+    await expect(listening).toBeVisible();
+    const studentTurn = page.getByRole('button', { name: 'Student turn' });
+    const objectivesButton = (met: number) =>
+      page.getByRole('button', { name: `${met}/1 Objectives` });
+
+    // Turn 1 records an application simulation operation; turn 2 reports the
+    // verified objective. The closing objective is still pending, so the
+    // session must remain active (B03).
+    await studentTurn.click();
+    await expect(listening).toBeVisible();
+    await studentTurn.click();
+    await expect(objectivesButton(1)).toBeVisible();
+    await expect(
+      page.getByText('Post-session assessment pending', { exact: true }),
+    ).toHaveCount(0);
+
+    // Turn 3 material change invalidates the objective; turn 4 stale evidence
+    // is rejected and cannot restore progress (B09).
+    await studentTurn.click();
+    await expect(objectivesButton(0)).toBeVisible();
+    await studentTurn.click();
+    await expect(objectivesButton(0)).toBeVisible();
+
+    // Turn 5 records reconfirmation evidence; turn 6 re-validates; turn 7
+    // closes professionally and triggers automatic completion without Finish.
+    await studentTurn.click();
+    await studentTurn.click();
+    await expect(objectivesButton(1)).toBeVisible();
+    await studentTurn.click();
+    await expect(
+      page
+        .getByText('Post-session assessment pending', { exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Finish conversation' }),
+    ).toHaveCount(0);
+    const visibleText = await page.locator('body').innerText();
+    expect(visibleText).not.toContain('reservation_details');
+    expect(visibleText).not.toContain('details_reconfirmed');
+  });
+
   test('invalid, mismatched, draft and disabled slugs fail honestly without rendering practice', async ({
     page,
   }) => {

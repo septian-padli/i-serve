@@ -169,6 +169,7 @@ function normalizeObjectiveRules(
               ? item.evidence
               : 'Complete objective',
         required: typeof item.required === 'boolean' ? item.required : true,
+        ...(item.closing === true ? { closing: true } : {}),
         ...(verifiedFactKeys && verifiedFactKeys.length > 0
           ? { verifiedFactKeys }
           : {}),

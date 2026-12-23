@@ -32,6 +32,7 @@ import type { TicketStore } from '../features/conversation/ticket-service';
 import type {
   LiveAdapter,
   LiveSessionHandle,
+  ProviderMessageMeta,
 } from '../infrastructure/ai/live/types';
 import { requireRole } from '../infrastructure/auth/guard';
 import type { DatabaseClient } from '../infrastructure/database/client';
@@ -144,6 +145,7 @@ export class ConversationSessionRuntime {
   private objectiveDeadlineExpired = false;
   private objectiveDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
   private activeTurnOutputDurationMs = 0;
+  private simulationInteractionObserved = false;
   private playbackWait: {
     generation: string;
     targetSequence: bigint;
@@ -416,6 +418,7 @@ export class ConversationSessionRuntime {
     this.objectiveEvaluator = new ConversationObjectiveEvaluator(
       activated.context.config,
       activated.context.objectiveOutcomes,
+      activated.context.objectiveSchemaVersion,
     );
     this.lastPersistedObjectiveState = activated.context.objectiveOutcomes;
 
@@ -475,10 +478,11 @@ export class ConversationSessionRuntime {
             this.handleLiveInputTranscript(text, final),
           onOutputTranscript: (text, final) =>
             this.handleLiveOutputTranscript(text, final),
-          onSimulationEvent: (event) => this.enqueueLiveSimulationEvent(event),
-          onObjectiveSignal: (signal) => {
+          onSimulationEvent: (event, meta) =>
+            this.enqueueLiveSimulationEvent(event, meta),
+          onObjectiveSignal: (signal, meta) => {
             const arrivalTurn = this.completedGuestTurnCount;
-            return this.enqueueLiveObjectiveSignal(signal, arrivalTurn);
+            return this.enqueueLiveObjectiveSignal(signal, arrivalTurn, meta);
           },
           onResumptionUpdate: (update) => {
             if (update.resumable && update.newHandle && this.context) {
@@ -632,6 +636,7 @@ export class ConversationSessionRuntime {
       },
     );
 
+    this.simulationInteractionObserved = true;
     await this.liveHandle.sendAudio(frame.payload);
 
     this.sendEvent({
@@ -822,7 +827,11 @@ export class ConversationSessionRuntime {
     this.guestTurnActive = false;
     this.completedGuestTurnCount += 1;
     this.completedTurnPlayback = null;
-    this.resolvePlaybackWait();
+    if (this.objectiveCompletionPending) {
+      this.cancelObjectiveCompletion();
+    } else {
+      this.resolvePlaybackWait();
+    }
     this.markGuestTurnInterrupted();
     this.sendEvent({
       type: 'playback_stop',
@@ -942,18 +951,20 @@ export class ConversationSessionRuntime {
 
   private enqueueLiveSimulationEvent(
     event: SimulationEventReport,
+    meta?: ProviderMessageMeta,
   ): Promise<void> {
     return this.enqueueObjectiveWork(() =>
-      this.handleLiveSimulationEvent(event),
+      this.handleLiveSimulationEvent(event, meta),
     );
   }
 
   private enqueueLiveObjectiveSignal(
     signal: ObjectiveSignal,
     arrivalTurn: number,
+    meta?: ProviderMessageMeta,
   ): Promise<void> {
     return this.enqueueObjectiveWork(() =>
-      this.handleLiveObjectiveSignal(signal, arrivalTurn),
+      this.handleLiveObjectiveSignal(signal, arrivalTurn, meta),
     );
   }
 
@@ -997,6 +1008,7 @@ export class ConversationSessionRuntime {
         this.objectiveEvaluator = new ConversationObjectiveEvaluator(
           this.context.config,
           loaded.objectiveOutcomes,
+          loaded.objectiveSchemaVersion,
         );
         this.lastPersistedObjectiveState = loaded.objectiveOutcomes;
         this.logger.warn('Objective state conflict; reloaded durable state');
@@ -1012,6 +1024,7 @@ export class ConversationSessionRuntime {
 
   private async handleLiveSimulationEvent(
     event: SimulationEventReport,
+    meta?: ProviderMessageMeta,
   ): Promise<void> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (!this.objectiveEvaluator || !this.isActiveRuntime()) return;
@@ -1019,11 +1032,16 @@ export class ConversationSessionRuntime {
       const evaluation = candidate.recordSimulationEvent(
         event.eventKey,
         event.outcomeKey,
+        {
+          observedLearnerInteraction: this.simulationInteractionObserved,
+          ...(meta ? { providerMessageId: meta.providerMessageId } : {}),
+        },
       );
       if (!evaluation.accepted || !evaluation.changed) return;
       const result = await this.commitObjectiveCandidate(candidate, evaluation);
       if (result === 'reloaded') continue;
       if (result !== 'updated') return;
+      this.simulationInteractionObserved = false;
       if (evaluation.statusChanged) {
         this.sendEvent({
           type: 'objective_progress',
@@ -1041,11 +1059,14 @@ export class ConversationSessionRuntime {
   private async handleLiveObjectiveSignal(
     signal: ObjectiveSignal,
     arrivalTurn: number,
+    meta?: ProviderMessageMeta,
   ): Promise<void> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (!this.objectiveEvaluator || !this.isActiveRuntime()) return;
       const candidate = this.objectiveEvaluator.clone();
-      const evaluation = candidate.applyObjectiveSignal(signal);
+      const evaluation = candidate.applyObjectiveSignal(signal, {
+        ...(meta ? { providerMessageId: meta.providerMessageId } : {}),
+      });
       if (!evaluation.accepted) return;
       if (evaluation.changed) {
         const result = await this.commitObjectiveCandidate(
