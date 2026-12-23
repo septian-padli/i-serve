@@ -366,9 +366,10 @@ export async function satisfyCatchPrerequisite(
       activityType: 'conversation',
     },
   });
-  expect(created.ok(), `prerequisite create failed: ${await created.text()}`).toBe(
-    true,
-  );
+  expect(
+    created.ok(),
+    `prerequisite create failed: ${await created.text()}`,
+  ).toBe(true);
   const createdBody = (await created.json()) as {
     summary: { status: { sessionSlug: string } };
   };
@@ -378,12 +379,16 @@ export async function satisfyCatchPrerequisite(
   const etag = detail.headers()['etag'];
   expect(etag).toBeTruthy();
   const finished = await page.request.post(`/api/v1/sessions/${slug}/finish`, {
-    headers: { 'idempotency-key': `h5r-catch-pre-fin-${slug}`, 'if-match': etag! },
+    headers: {
+      'idempotency-key': `h5r-catch-pre-fin-${slug}`,
+      'if-match': etag!,
+    },
     data: {},
   });
-  expect(finished.ok(), `prerequisite finish failed: ${await finished.text()}`).toBe(
-    true,
-  );
+  expect(
+    finished.ok(),
+    `prerequisite finish failed: ${await finished.text()}`,
+  ).toBe(true);
   return slug;
 }
 
@@ -614,7 +619,9 @@ export async function readBooleanAnswers(slug: string): Promise<boolean[]> {
          AND aa.boolean_value IS NOT NULL
        ORDER BY asq.position
     `;
-    return rows.map((row) => Boolean(row.boolean_value));
+    return (rows as Array<{ boolean_value: boolean | null }>).map((row) =>
+      Boolean(row.boolean_value),
+    );
   });
 }
 
@@ -677,9 +684,7 @@ export async function readSessionStatus(slug: string): Promise<{
     return {
       interaction_status: String(rows[0]!.interaction_status),
       poll_after_ms:
-        rows[0]!.poll_after_ms === null
-          ? null
-          : Number(rows[0]!.poll_after_ms),
+        rows[0]!.poll_after_ms === null ? null : Number(rows[0]!.poll_after_ms),
     };
   });
 }

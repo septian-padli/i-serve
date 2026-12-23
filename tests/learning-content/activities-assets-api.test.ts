@@ -16,7 +16,7 @@ import {
 } from '../../src/contracts/dto';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
-import { createProfile } from '../database/helpers';
+import { createProfile, createSealedAiBundle } from '../database/helpers';
 import { closeAuth, getAuth } from '../../src/infrastructure/auth';
 
 const BASE_URL = 'http://localhost:3000';
@@ -467,6 +467,32 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(putAct.status).toBe(200);
     let actEtag = putAct.headers.get('etag')!;
+    const activityAi = await createSealedAiBundle(sql, 'activity');
+    await sql`
+      UPDATE app.activity_configuration_versions acv
+      SET ai_configuration_version_id = ${activityAi.aiConfigurationVersionId}
+      FROM app.activity_configurations ac, app.scenarios sc
+      WHERE acv.configuration_id = ac.id
+        AND ac.scenario_id = sc.id
+        AND sc.slug = 'order-taking'
+        AND ac.activity_type = 'activity'
+        AND acv.sealed_at IS NULL
+    `;
+    const refreshedAct = await activityTypeRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/activity`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'activity',
+        }),
+      },
+    );
+    expect(refreshedAct.status).toBe(200);
+    actEtag = refreshedAct.headers.get('etag')!;
 
     // Cannot enable unpublished activity -> 409
     const enableBeforePub = await activityAvailRoute.PATCH(
@@ -784,6 +810,32 @@ describe('M02 Activity Configs, Question Bank (FR-207), Vocab References & Asset
     );
     expect(putVocab.status).toBe(200);
     let vocabEtag = putVocab.headers.get('etag')!;
+    const vocabAi = await createSealedAiBundle(sql, 'vocab_focus');
+    await sql`
+      UPDATE app.activity_configuration_versions acv
+      SET ai_configuration_version_id = ${vocabAi.aiConfigurationVersionId}
+      FROM app.activity_configurations ac, app.scenarios sc
+      WHERE acv.configuration_id = ac.id
+        AND ac.scenario_id = sc.id
+        AND sc.slug = 'order-taking'
+        AND ac.activity_type = 'vocab_focus'
+        AND acv.sealed_at IS NULL
+    `;
+    const refreshedVocab = await activityTypeRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/menu-talk/scenarios/order-taking/activities/vocab_focus`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'menu-talk',
+          scenarioSlug: 'order-taking',
+          activityType: 'vocab_focus',
+        }),
+      },
+    );
+    expect(refreshedVocab.status).toBe(200);
+    vocabEtag = refreshedVocab.headers.get('etag')!;
 
     const createVocab = await vocabRefsRoute.POST(
       new Request(

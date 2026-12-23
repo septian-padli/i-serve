@@ -14,7 +14,9 @@ const LECTURER_RESULT_PATH = '/admin/results';
 
 async function assertNoLeakedResultDetails(page: Page): Promise<void> {
   const body = await page.locator('body').innerText();
-  expect(body).not.toMatch(/private answer|hidden guest fact|internal synthetic/i);
+  expect(body).not.toMatch(
+    /private answer|hidden guest fact|internal synthetic/i,
+  );
   expect(body).not.toContain('synthetic-e2e-default');
 }
 

@@ -50,9 +50,7 @@ import {
   validateAiConfigurationBinding,
 } from './readiness';
 import { carrySyntheticProvenanceOnPublish } from '../conversation/synthetic-provenance';
-import {
-  type ActivityType,
-} from './synthetic-ai-config';
+import { type ActivityType } from './synthetic-ai-config';
 
 export type DbExecutor = Pick<
   DatabaseClient['db'],

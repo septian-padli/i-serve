@@ -32,8 +32,7 @@ export type SyntheticProvenanceState =
   | { status: 'unknown'; synthetic: false }
   | { status: 'contradictory'; synthetic: false };
 
-export interface RegisterSyntheticProvenanceInput
-  extends SyntheticVersionTuple {
+export interface RegisterSyntheticProvenanceInput extends SyntheticVersionTuple {
   /** Trusted caller identity recorded for audit; never client-supplied. */
   registeredBy: string;
 }
@@ -107,13 +106,19 @@ export async function registerSyntheticProvenance(
 async function loadSealedTuple(
   db: DbExecutor,
   input: SyntheticVersionTuple,
-): Promise<{ ok: true; bundleDigest: string | null } | { ok: false; reason: string }> {
+): Promise<
+  { ok: true; bundleDigest: string | null } | { ok: false; reason: string }
+> {
   const [unit] = await db
-    .select({ id: learningUnitVersions.id, sealedAt: learningUnitVersions.sealedAt })
+    .select({
+      id: learningUnitVersions.id,
+      sealedAt: learningUnitVersions.sealedAt,
+    })
     .from(learningUnitVersions)
     .where(eq(learningUnitVersions.id, input.unitVersionId))
     .limit(1);
-  if (!unit?.sealedAt) return { ok: false, reason: 'Unit version is not sealed' };
+  if (!unit?.sealedAt)
+    return { ok: false, reason: 'Unit version is not sealed' };
 
   const [scenario] = await db
     .select({
@@ -137,8 +142,15 @@ async function loadSealedTuple(
     .from(learningUnits)
     .where(eq(learningUnits.publishedVersionId, unit.id))
     .limit(1);
-  if (!scenarioParent || !unitParent || scenarioParent.unitId !== unitParent.unitId) {
-    return { ok: false, reason: 'Scenario version does not belong to unit version' };
+  if (
+    !scenarioParent ||
+    !unitParent ||
+    scenarioParent.unitId !== unitParent.unitId
+  ) {
+    return {
+      ok: false,
+      reason: 'Scenario version does not belong to unit version',
+    };
   }
 
   const [config] = await db
@@ -153,10 +165,16 @@ async function loadSealedTuple(
     .where(eq(activityConfigurationVersions.id, input.configurationVersionId))
     .limit(1);
   if (!config?.sealedAt) {
-    return { ok: false, reason: 'Activity configuration version is not sealed' };
+    return {
+      ok: false,
+      reason: 'Activity configuration version is not sealed',
+    };
   }
   if (config.activityType !== input.activityType) {
-    return { ok: false, reason: 'Activity type mismatch on configuration version' };
+    return {
+      ok: false,
+      reason: 'Activity type mismatch on configuration version',
+    };
   }
   if (config.aiConfigurationVersionId !== input.aiConfigurationVersionId) {
     return {
@@ -183,7 +201,10 @@ async function loadSealedTuple(
     aiConfig.activityType !== input.activityType ||
     aiConfig.rubricVersionId !== input.rubricVersionId
   ) {
-    return { ok: false, reason: 'AI configuration bundle does not match rubric' };
+    return {
+      ok: false,
+      reason: 'AI configuration bundle does not match rubric',
+    };
   }
 
   const [rubric] = await db
@@ -191,7 +212,8 @@ async function loadSealedTuple(
     .from(rubricVersions)
     .where(eq(rubricVersions.id, input.rubricVersionId))
     .limit(1);
-  if (!rubric?.sealedAt) return { ok: false, reason: 'Rubric version is not sealed' };
+  if (!rubric?.sealedAt)
+    return { ok: false, reason: 'Rubric version is not sealed' };
 
   return { ok: true, bundleDigest: aiConfig.configDigest };
 }

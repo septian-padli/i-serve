@@ -161,7 +161,10 @@ export async function evaluateActivityPublicationReadiness(
     .limit(1);
   const [unitVersion] = unitParent?.publishedVersionId
     ? await db
-        .select({ id: learningUnitVersions.id, sealedAt: learningUnitVersions.sealedAt })
+        .select({
+          id: learningUnitVersions.id,
+          sealedAt: learningUnitVersions.sealedAt,
+        })
         .from(learningUnitVersions)
         .where(eq(learningUnitVersions.id, unitParent.publishedVersionId))
         .limit(1)
@@ -228,12 +231,14 @@ export async function evaluateActivityPublicationReadiness(
       .where(eq(activityConfigurationVersions.id, targetVersionId))
       .limit(1);
   }
-  const aiConfigurationVersionId = targetVersion?.aiConfigurationVersionId ?? null;
+  const aiConfigurationVersionId =
+    targetVersion?.aiConfigurationVersionId ?? null;
   if (!aiConfigurationVersionId) {
     issues.push({
       code: 'AI_CONFIGURATION_REQUIRED',
       path: 'configuration.aiConfigurationVersionId',
-      message: 'An explicit sealed AI configuration version is required before publication',
+      message:
+        'An explicit sealed AI configuration version is required before publication',
     });
   } else {
     const binding = await validateAiConfigurationBinding(
@@ -266,7 +271,8 @@ export async function evaluateActivityPublicationReadiness(
       aiConfigurationVersionId,
       rubricVersionId: targetVersion.rubricVersionId,
     });
-    syntheticContent = provenance.status === 'authorized' && provenance.synthetic;
+    syntheticContent =
+      provenance.status === 'authorized' && provenance.synthetic;
   }
 
   return {

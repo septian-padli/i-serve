@@ -23,7 +23,11 @@ export type PolicyCheckResult =
       synthetic: boolean;
       provenanceStatus: 'authorized' | 'unknown';
     }
-  | { ok: false; failure: DomainFailure; provenanceStatus: 'contradictory' | 'unknown' };
+  | {
+      ok: false;
+      failure: DomainFailure;
+      provenanceStatus: 'contradictory' | 'unknown';
+    };
 
 /**
  * Authorizes session creation from server-owned provenance only. Mutable

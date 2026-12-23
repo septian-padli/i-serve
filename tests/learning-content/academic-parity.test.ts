@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { parseBooleanReferenceAnswer } from '../../src/features/activity/mixed-answer-assessment';
+import {
+  parseBooleanReferenceAnswer,
+  type BooleanParseOutcome,
+} from '../../src/features/activity/mixed-answer-assessment';
 import {
   UNIT_FIVE,
   UNIT_FIVE_VOCABULARY,
@@ -611,13 +614,15 @@ describe('P08 primary DOCX extraction reconciliation', () => {
       expect(fixture.questionType, source.id).toBe('true_false');
       const canonical = source.answer.match(/^(True|False)\b/)?.[1] ?? null;
       expect(canonical, source.id).not.toBeNull();
-      const expectedOutcome = canonical === 'True'
-        ? { status: 'true', value: true }
-        : { status: 'false', value: false };
-      expect(parseBooleanReferenceAnswer(fixture.referenceAnswer), source.id).toEqual(
-        expectedOutcome,
-      );
-      expect(fixture.expectedPoints, source.id).toEqual([canonical]);
+      const expectedOutcome: BooleanParseOutcome =
+        canonical === 'True'
+          ? { status: 'true', value: true }
+          : { status: 'false', value: false };
+      expect(
+        parseBooleanReferenceAnswer(fixture.referenceAnswer),
+        source.id,
+      ).toEqual(expectedOutcome);
+      expect(fixture.expectedPoints, source.id).toEqual([canonical!]);
       const primary = source.id.startsWith('U2')
         ? primaryU2.answers.get(source.id)
         : primaryU5.answers.get(source.id);

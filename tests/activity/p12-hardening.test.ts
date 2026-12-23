@@ -329,6 +329,7 @@ afterAll(async () => {
   unregisterDraftContextualRuleSet(fixture.configurationVersionId);
   if (previousFlag === undefined) delete process.env[FLAG];
   else process.env[FLAG] = previousFlag;
+  process.env.DATABASE_URL = devUrl;
   await client?.close();
   await sql?.close();
 });

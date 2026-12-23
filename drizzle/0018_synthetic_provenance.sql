@@ -88,7 +88,7 @@ WHERE ac.published_version_id = acv.id
   AND rv.source_reference = 'synthetic-default-m02'
   AND aiv.source_revision = 'synthetic-m02-default'
   AND aiv.config_digest = encode(
-    digest('synthetic:' || acv.activity_type || ':v1:' || aiv.rubric_version_id::text, 'sha256'),
+    sha256(convert_to('synthetic:' || acv.activity_type || ':v1:' || aiv.rubric_version_id::text, 'UTF8')),
     'hex'
   )
 ON CONFLICT DO NOTHING;

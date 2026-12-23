@@ -63,7 +63,10 @@ export const syntheticProvenance = appSchema.table(
       'synthetic_provenance_activity_type_chk',
       oneOf(table.activityType, ACTIVITY_TYPES),
     ),
-    check('synthetic_provenance_unit_uuidv7_chk', isUuidV7(table.unitVersionId)),
+    check(
+      'synthetic_provenance_unit_uuidv7_chk',
+      isUuidV7(table.unitVersionId),
+    ),
     check(
       'synthetic_provenance_scenario_uuidv7_chk',
       isUuidV7(table.scenarioVersionId),
@@ -76,7 +79,10 @@ export const syntheticProvenance = appSchema.table(
       'synthetic_provenance_ai_config_uuidv7_chk',
       isUuidV7(table.aiConfigurationVersionId),
     ),
-    check('synthetic_provenance_rubric_uuidv7_chk', isUuidV7(table.rubricVersionId)),
+    check(
+      'synthetic_provenance_rubric_uuidv7_chk',
+      isUuidV7(table.rubricVersionId),
+    ),
     check(
       'synthetic_provenance_bundle_digest_chk',
       sql`${table.bundleDigest} IS NULL OR ${isHexDigest64(table.bundleDigest)}`,
@@ -88,7 +94,10 @@ export const syntheticProvenance = appSchema.table(
         'migration_verified_bundle',
       ]),
     ),
-    check('synthetic_provenance_registered_by_chk', nonEmptyText(table.registeredBy)),
+    check(
+      'synthetic_provenance_registered_by_chk',
+      nonEmptyText(table.registeredBy),
+    ),
     foreignKey({
       name: 'synthetic_provenance_unit_fk',
       columns: [table.unitVersionId],
@@ -116,7 +125,10 @@ export const syntheticProvenance = appSchema.table(
     foreignKey({
       name: 'synthetic_provenance_ai_config_fk',
       columns: [table.aiConfigurationVersionId, table.activityType],
-      foreignColumns: [aiConfigurationVersions.id, aiConfigurationVersions.activityType],
+      foreignColumns: [
+        aiConfigurationVersions.id,
+        aiConfigurationVersions.activityType,
+      ],
     })
       .onDelete('restrict')
       .onUpdate('restrict'),

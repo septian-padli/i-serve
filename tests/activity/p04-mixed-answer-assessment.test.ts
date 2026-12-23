@@ -8,6 +8,7 @@ import {
   MIXED_ANSWER_POLICY_ID,
   parseBooleanReferenceAnswer,
   WITHHELD_REASONS,
+  type BooleanParseOutcome,
   type ComprehensionSlotInput,
 } from '../../src/features/activity/mixed-answer-assessment';
 
@@ -78,7 +79,7 @@ describe('P04 Boolean answer-key parsing', () => {
       'False — 20% on the final food subtotal.',
       'True — confirmed by the guest.',
     ]) {
-      const expected = /^true\b/i.test(key)
+      const expected: BooleanParseOutcome = /^true\b/i.test(key)
         ? { status: 'true', value: true }
         : { status: 'false', value: false };
       expect(parseBooleanReferenceAnswer(key), key).toEqual(expected);
@@ -171,9 +172,10 @@ describe('P04 Boolean answer-key parsing', () => {
       expect(fixture, id).toBeDefined();
       expect(fixture!.questionType, id).toBe('true_false');
       const expected = fixture!.expectedPoints[0];
-      const outcome = expected === 'True'
-        ? { status: 'true', value: true }
-        : { status: 'false', value: false };
+      const outcome: BooleanParseOutcome =
+        expected === 'True'
+          ? { status: 'true', value: true }
+          : { status: 'false', value: false };
       expect(parseBooleanReferenceAnswer(fixture!.referenceAnswer), id).toEqual(
         outcome,
       );
@@ -310,7 +312,9 @@ describe('P04 mixed-answer assessment policy', () => {
       ],
     });
     expect(incorrect.kind).toBe('synthetic_provisional');
-    expect(incorrect.kind === 'synthetic_provisional' && incorrect.finalScore).toBe('0');
+    expect(
+      incorrect.kind === 'synthetic_provisional' && incorrect.finalScore,
+    ).toBe('0');
     expect(incorrect.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
       correct: 0,

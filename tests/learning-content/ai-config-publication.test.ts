@@ -369,7 +369,9 @@ describe('P07 AI configuration publication binding', () => {
        WHERE id = ${aiConfigId}
     `;
     expect(bundleRow.sealed_at).not.toBeNull();
-    expect(bundleRow.configuration_key).toStartWith('synthetic-default-conversation');
+    expect(bundleRow.configuration_key).toStartWith(
+      'synthetic-default-conversation',
+    );
     const [rubric] = await sql`
       SELECT source_reference, sealed_at
         FROM app.rubric_versions

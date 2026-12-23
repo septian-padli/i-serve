@@ -283,7 +283,9 @@ async function seedActivity(
     !parent?.unitVersionId ||
     !parent.scenarioVersionId
   ) {
-    throw new Error('Synthetic seed requires a sealed AI bundle and unit parent');
+    throw new Error(
+      'Synthetic seed requires a sealed AI bundle and unit parent',
+    );
   }
   const [version] = await tx
     .insert(activityConfigurationVersions)
