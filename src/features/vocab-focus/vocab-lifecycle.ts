@@ -55,6 +55,8 @@ import { selectVocabReferences } from './vocab-selection';
 import {
   assertVocabScoringAllowed,
   decideVocabAssessment,
+  formatVocabDecimal,
+  validateVocabAssessmentPolicy,
 } from './vocab-scoring';
 import {
   assertConversationCreationAllowed,
@@ -97,13 +99,7 @@ export type FinishVocabResult =
   | { ok: true; status: SessionStatus; etag: string }
   | { ok: false; failure: DomainFailure };
 
-function formatDecimalString(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return '0';
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded)
-    ? String(rounded)
-    : rounded.toFixed(2).replace(/\.?0+$/, '');
-}
+// Decimal formatting uses exact string normalization in vocab-scoring.ts.
 
 export function extractWordsFromMetricsDetails(
   metricsDetails: unknown,
@@ -125,8 +121,8 @@ function buildRuleBasedVocabFeedback(params: {
 }): string {
   const parts: string[] = [
     params.meetsThreshold
-      ? `Passed "${params.referenceText}" with score ${params.itemScore} (minimum ${formatDecimalString(params.minimumScore)}).`
-      : `Score ${params.itemScore} is below the minimum ${formatDecimalString(params.minimumScore)} for "${params.referenceText}".`,
+      ? `Passed "${params.referenceText}" with score ${params.itemScore} (minimum ${formatVocabDecimal(params.minimumScore)}).`
+      : `Score ${params.itemScore} is below the minimum ${formatVocabDecimal(params.minimumScore)} for "${params.referenceText}".`,
   ];
   const metricNotes: string[] = [];
   if (params.accuracyScore !== null) {
@@ -164,7 +160,7 @@ function toVocabAttemptDto(
       : null;
 
   const normalizedScore =
-    row.itemScore !== null ? formatDecimalString(Number(row.itemScore)) : null;
+    row.itemScore !== null ? formatVocabDecimal(Number(row.itemScore)) : null;
 
   return vocabAttemptSchema.parse({
     position,
@@ -427,7 +423,7 @@ export async function loadVocabSessionDetail(
       scenarioTitle: row.scenarioTitle,
       finalScore:
         row.assessmentStatus === 'completed' && row.finalScore !== null
-          ? formatDecimalString(Number(row.finalScore))
+          ? formatVocabDecimal(Number(row.finalScore))
           : null,
     },
     versions: {
@@ -674,6 +670,8 @@ export async function createVocabSession(
           itemCount: vocabConfigurations.itemCount,
           minimumScore: vocabConfigurations.minimumScore,
           maxAcademicAttempts: vocabConfigurations.maxAcademicAttempts,
+          selectionPolicy: vocabConfigurations.selectionPolicy,
+          progressionPolicy: vocabConfigurations.progressionPolicy,
           referenceAudioEnabled: vocabConfigurations.referenceAudioEnabled,
           referenceAudioReplayLimit:
             vocabConfigurations.referenceAudioReplayLimit,
@@ -774,6 +772,10 @@ export async function createVocabSession(
       });
       if (!scoringGate.ok) {
         return { kind: 'failure', failure: scoringGate.failure };
+      }
+      const policyValidation = validateVocabAssessmentPolicy(configVersion);
+      if (!policyValidation.ok) {
+        return { kind: 'failure', failure: policyValidation.failure };
       }
 
       if (configVersion.itemCount === null) {
@@ -980,6 +982,11 @@ export async function authorizeReferenceAudioPlayback(
           ),
         )
         .limit(1);
+      const policyValidation = validateVocabAssessmentPolicy(vocabConfig);
+      if (!policyValidation.ok) {
+        return { ok: false, failure: policyValidation.failure };
+      }
+      const policy = policyValidation.policy;
 
       if (vocabConfig?.referenceAudioEnabled !== true) {
         return {
@@ -1426,11 +1433,13 @@ export async function submitVocabAttempt(
       if (!scoringGate.ok) {
         return { ok: false, failure: scoringGate.failure };
       }
-
       const [vocabConfig] = await tx
         .select({
+          itemCount: vocabConfigurations.itemCount,
           minimumScore: vocabConfigurations.minimumScore,
           maxAcademicAttempts: vocabConfigurations.maxAcademicAttempts,
+          selectionPolicy: vocabConfigurations.selectionPolicy,
+          progressionPolicy: vocabConfigurations.progressionPolicy,
         })
         .from(vocabConfigurations)
         .where(
@@ -1440,7 +1449,11 @@ export async function submitVocabAttempt(
           ),
         )
         .limit(1);
-
+      const policyValidation = validateVocabAssessmentPolicy(vocabConfig);
+      if (!policyValidation.ok) {
+        return { ok: false, failure: policyValidation.failure };
+      }
+      const policy = policyValidation.policy;
       if (
         !vocabConfig ||
         vocabConfig.minimumScore === null ||
@@ -1458,7 +1471,13 @@ export async function submitVocabAttempt(
       }
 
       const minimumScore = Number(vocabConfig.minimumScore);
+      // Without an explicit synthetic policy, retries follow the configured
+      // attempt cap (existing behavior).
+      const retryThreshold = policy ? Number(policy.retryThreshold) : -1;
       const maxAcademicAttempts = vocabConfig.maxAcademicAttempts;
+      const [slotLock] = await tx.execute<{ locked: number }>(
+        sql`SELECT 1 AS locked FROM app.vocab_session_items WHERE id = ${slot.itemId}::uuid FOR UPDATE`,
+      );
 
       const priorAttempts = await tx
         .select({
@@ -1641,7 +1660,7 @@ export async function submitVocabAttempt(
           } else {
             const numericScore = decision.score;
             const nextAcademicNo = priorAcademicCount + 1;
-            const formattedScore = formatDecimalString(numericScore);
+            const formattedScore = formatVocabDecimal(numericScore);
             const meetsThreshold = numericScore >= minimumScore;
             const feedback =
               feedbackPrefix +
@@ -1679,9 +1698,10 @@ export async function submitVocabAttempt(
                   resolvedAt: assessedAt,
                 })
                 .where(eq(vocabSessionItems.id, slot.itemId));
-            } else if (nextAcademicNo >= maxAcademicAttempts) {
-              // Exhaustion records the final valid attempt without inventing
-              // an A09 best-attempt selection or marking the item passed.
+            } else if (
+              numericScore < retryThreshold ||
+              nextAcademicNo >= maxAcademicAttempts
+            ) {
               await tx
                 .update(vocabSessionItems)
                 .set({
