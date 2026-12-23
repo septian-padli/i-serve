@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { parseBooleanReferenceAnswer } from '../../src/features/activity/mixed-answer-assessment';
 import {
   UNIT_FIVE,
   UNIT_FIVE_VOCABULARY,
@@ -574,6 +575,63 @@ describe('P08 primary DOCX extraction reconciliation', () => {
         meaningInIndonesian: entry.meaningInIndonesian,
       })),
     );
+  });
+
+  test('normalizes all twenty locally available true/false keys with item-level parity', () => {
+    const fixtureQuestions = new Map(
+      [...UNIT_TWO.scenarios, ...UNIT_FIVE.scenarios].flatMap((scenario) =>
+        (scenario.activity?.questions ?? []).map((question) => [
+          question.sourceKey,
+          question,
+        ]),
+      ),
+    );
+    const sourceQuestions = [
+      ...parseCatchSource(
+        'docs/academic/catch-the-point-unit-2-taking-order.md',
+        'U2',
+      ),
+      ...parseCatchSource(
+        'docs/academic/catch-the-point-unit-5-handling-complaint.md',
+        'U5',
+      ),
+    ];
+    const primaryU2 = parsePrimaryU2Catch();
+    const primaryU5 = parsePrimaryU5Catch();
+    const trueFalse = sourceQuestions.filter(
+      (source) => source.type === 'True/False',
+    );
+    expect(trueFalse).toHaveLength(20);
+
+    let normalized = 0;
+    let rejected = 0;
+    let unresolved = 0;
+    for (const source of trueFalse) {
+      const fixture = fixtureQuestions.get(source.id)!;
+      expect(fixture.questionType, source.id).toBe('true_false');
+      const canonical = source.answer.match(/^(True|False)\b/)?.[1] ?? null;
+      expect(canonical, source.id).not.toBeNull();
+      const expectedOutcome = canonical === 'True'
+        ? { status: 'true', value: true }
+        : { status: 'false', value: false };
+      expect(parseBooleanReferenceAnswer(fixture.referenceAnswer), source.id).toEqual(
+        expectedOutcome,
+      );
+      expect(fixture.expectedPoints, source.id).toEqual([canonical]);
+      const primary = source.id.startsWith('U2')
+        ? primaryU2.answers.get(source.id)
+        : primaryU5.answers.get(source.id);
+      expect(primary, source.id).toBeDefined();
+      expect(parseBooleanReferenceAnswer(primary!), source.id).toEqual(
+        expectedOutcome,
+      );
+      normalized += 1;
+    }
+    expect({ normalized, rejected, unresolved }).toEqual({
+      normalized: 20,
+      rejected: 0,
+      unresolved: 0,
+    });
   });
 
   test('reconciles primary rubric weights and worked example through scoring', () => {

@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { UNIT_TWO } from '../../scripts/database/fixtures/unit-02-taking-order';
+import { UNIT_FIVE } from '../../scripts/database/fixtures/unit-05-handling-complaint';
 import {
   evaluateMixedAnswerAssessment,
   MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
@@ -40,7 +43,7 @@ const BASE_INPUT = {
 };
 
 describe('P04 Boolean answer-key parsing', () => {
-  test('accepts only exact case-insensitive true/false forms', () => {
+  test('accepts allowlisted canonical true/false forms', () => {
     expect(parseBooleanReferenceAnswer('True')).toEqual({
       status: 'true',
       value: true,
@@ -59,6 +62,21 @@ describe('P04 Boolean answer-key parsing', () => {
     });
   });
 
+  test('accepts evidenced canonical explanatory em-dash suffix without semantic guessing', () => {
+    for (const key of [
+      'False — she prefers light food',
+      'False — she prefers something light and cannot tolerate spicy food.',
+      'False — 35 minutes.',
+      'False — 20% on the final food subtotal.',
+      'True — confirmed by the guest.',
+    ]) {
+      const expected = /^true\b/i.test(key)
+        ? { status: 'true', value: true }
+        : { status: 'false', value: false };
+      expect(parseBooleanReferenceAnswer(key), key).toEqual(expected);
+    }
+  });
+
   test('distinguishes missing and invalid keys', () => {
     expect(parseBooleanReferenceAnswer(null)).toEqual({ status: 'missing' });
     expect(parseBooleanReferenceAnswer(undefined)).toEqual({
@@ -66,14 +84,98 @@ describe('P04 Boolean answer-key parsing', () => {
     });
     expect(parseBooleanReferenceAnswer('')).toEqual({ status: 'invalid' });
     expect(parseBooleanReferenceAnswer('maybe')).toEqual({ status: 'invalid' });
-    expect(
-      parseBooleanReferenceAnswer('False — she prefers light food'),
-    ).toEqual({
-      status: 'invalid',
-    });
     expect(parseBooleanReferenceAnswer('1')).toEqual({ status: 'invalid' });
     expect(parseBooleanReferenceAnswer('true; false')).toEqual({
       status: 'invalid',
+    });
+  });
+
+  test('rejects unsupported separators, conflicting values, ambiguous text and substring traps', () => {
+    for (const key of [
+      'False - she prefers light food',
+      'False -- she prefers light food',
+      'False – she prefers light food',
+      'False: she prefers light food',
+      'False (she prefers light food)',
+      'False — true',
+      'True — false because of an error',
+      'True False',
+      'not true',
+      'untrue',
+      'falsehood',
+      'truly',
+      'False — ',
+      'true..',
+      'True\nFalse',
+    ]) {
+      expect(parseBooleanReferenceAnswer(key), key).toEqual({
+        status: 'invalid',
+      });
+    }
+  });
+
+  test('inventory and item-level parity over all twenty local true/false keys', () => {
+    const u2Lines = readFileSync(
+      'docs/materi_client/Catch the Point_UNIT 2 TAKING ORDER.docx.md',
+      'utf8',
+    ).split('\n');
+    const u5Lines = readFileSync(
+      'docs/materi_client/Catch the Point_UNIT 5 HANDLING COMPLAINT.docx.md',
+      'utf8',
+    ).split('\n');
+    const primaryAnswers = new Map<string, string>();
+    let conversation = 0;
+    for (const line of u2Lines) {
+      const heading = line.match(
+        /^# \*\*Answer key \\\| Conversation (\d)\*\*/,
+      );
+      if (heading) {
+        conversation = Number(heading[1]);
+        continue;
+      }
+      if (/^# \*\*/.test(line) && !heading) conversation = 0;
+      const item = line.match(/^\*\*(\d{2})\\\.\*\* (.*)$/);
+      if (conversation && item && Number(item[1]) <= 5) {
+        primaryAnswers.set(`U2-C${conversation}-${item[1]}`, item[2]!.trim());
+      }
+    }
+    for (const line of u5Lines) {
+      const row = line.match(/^\| (C[12]-0[1-5]) \| (.*?) \|$/);
+      if (row) primaryAnswers.set(`U5-${row[1]}`, row[2]!.trim());
+    }
+    const fixtureQuestions = new Map(
+      [...UNIT_TWO.scenarios, ...UNIT_FIVE.scenarios].flatMap((scenario) =>
+        (scenario.activity?.questions ?? []).map((question) => [
+          question.sourceKey,
+          question,
+        ]),
+      ),
+    );
+    const keys = [...primaryAnswers.entries()].sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    expect(keys).toHaveLength(20);
+    let normalized = 0;
+    let rejected = 0;
+    let unresolved = 0;
+    for (const [id, primary] of keys) {
+      const fixture = fixtureQuestions.get(id);
+      expect(fixture, id).toBeDefined();
+      expect(fixture!.questionType, id).toBe('true_false');
+      const expected = fixture!.expectedPoints[0];
+      const outcome = expected === 'True'
+        ? { status: 'true', value: true }
+        : { status: 'false', value: false };
+      expect(parseBooleanReferenceAnswer(fixture!.referenceAnswer), id).toEqual(
+        outcome,
+      );
+      expect(parseBooleanReferenceAnswer(primary), id).toEqual(outcome);
+      normalized += 1;
+    }
+    expect({ normalized, rejected, unresolved }).toEqual({
+      normalized: 20,
+      rejected: 0,
+      unresolved: 0,
     });
   });
 });
@@ -137,7 +239,7 @@ describe('P04 mixed-answer assessment policy', () => {
   });
 
   test('invalid and missing keys never yield a score', () => {
-    for (const key of [null, 'False — because', 'yes']) {
+    for (const key of [null, 'False — true', 'yes']) {
       const result = evaluateMixedAnswerAssessment({
         ...BASE_INPUT,
         slots: [
@@ -157,6 +259,56 @@ describe('P04 mixed-answer assessment policy', () => {
         result.scoreDetails.comprehension.maxComprehensionPoints,
       ).toBeNull();
     }
+  });
+
+  test('allowlisted explanatory key scores comprehension and keeps genuine incorrect incorrect', () => {
+    const correct = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      slots: [
+        slot(1, {
+          referenceAnswer:
+            'False — she prefers something light and cannot tolerate spicy food.',
+          booleanValue: false,
+        }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(correct.kind).toBe('synthetic_provisional');
+    expect(correct.scoreDetails.comprehension).toMatchObject({
+      status: 'scored',
+      answered: 1,
+      correct: 1,
+      earnedPoints: 1,
+      maxComprehensionPoints: 1,
+    });
+    expect(correct.scoreDetails.comprehension.items[0]).toMatchObject({
+      state: 'correct',
+      answer: false,
+      expectedAnswer: false,
+    });
+    expect(correct.scoreDetails.speaking.status).toBe('not_scored');
+
+    const incorrect = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      slots: [
+        slot(1, { referenceAnswer: 'False — 35 minutes.', booleanValue: true }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(incorrect.kind).toBe('synthetic_provisional');
+    expect(incorrect.kind === 'synthetic_provisional' && incorrect.finalScore).toBe('0');
+    expect(incorrect.scoreDetails.comprehension).toMatchObject({
+      status: 'scored',
+      correct: 0,
+      incorrect: 1,
+      earnedPoints: 0,
+    });
   });
 
   test('invalid answer representation is never counted as a valid answer', () => {
